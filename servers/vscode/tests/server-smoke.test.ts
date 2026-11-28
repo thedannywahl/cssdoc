@@ -197,6 +197,178 @@ function ipcServer(
   return { server, request };
 }
 
+type Diagnostic = { code: string; severity: number };
+type IpcServer = ReturnType<typeof ipcServer>["server"];
+
+async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnostic[]> {
+  const { promise, resolve, reject } = Promise.withResolvers<Diagnostic[]>();
+  const timer = setTimeout(() => {
+    server.off("message", onMessage);
+    reject(new Error(`No diagnostics for ${uri}`));
+  }, 10_000);
+  function onMessage(message: unknown): void {
+    if (typeof message !== "object" || message === null || !("method" in message)) return;
+    if (message.method !== "textDocument/publishDiagnostics" || !("params" in message)) return;
+    const { params } = message;
+    if (!isRecord(params)) {
+      reject(new TypeError("Expected diagnostic parameters"));
+      return;
+    }
+    if (params.uri !== uri) return;
+    if (
+      !Array.isArray(params.diagnostics) ||
+      !params.diagnostics.every(
+        (diagnostic: unknown): diagnostic is Diagnostic =>
+          isRecord(diagnostic) &&
+          typeof diagnostic.code === "string" &&
+          typeof diagnostic.severity === "number",
+      )
+    ) {
+      reject(new TypeError("Expected diagnostics with codes and severities"));
+      return;
+    }
+    clearTimeout(timer);
+    server.off("message", onMessage);
+    resolve(params.diagnostics);
+  }
+  server.on("message", onMessage);
+  const diagnostics = await promise;
+  return diagnostics;
+}
+
+function openDocument(server: IpcServer, uri: string, languageId: string, text: string): void {
+  server.send({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: { textDocument: { uri, languageId, version: 1, text } },
+  });
+}
+
+async function diagnosticsForDocument(
+  server: IpcServer,
+  uri: string,
+  languageId: string,
+  text: string,
+): Promise<Diagnostic[]> {
+  const diagnostics = nextDiagnostics(server, uri);
+  openDocument(server, uri, languageId, text);
+  const result = await diagnostics;
+  return result;
+}
+
+async function getOverrideScopeDiagnostics(
+  server: IpcServer,
+  fixture: string,
+  source: string,
+): Promise<{ source: Diagnostic[]; docs: Diagnostic[]; embedded: Diagnostic[] }> {
+  const srcUri = pathToFileURL(join(fixture, "src", "widget.css")).href;
+  const docsUri = pathToFileURL(join(fixture, "docs", "widget.css")).href;
+  const embeddedUri = pathToFileURL(join(fixture, "docs", "widget.vue")).href;
+  const sourceDiagnostics = await diagnosticsForDocument(server, srcUri, "css", source);
+  const docsDiagnostics = await diagnosticsForDocument(server, docsUri, "css", source);
+  const embedded = await diagnosticsForDocument(
+    server,
+    embeddedUri,
+    "vue",
+    `<style>\n${source}\n</style>`,
+  );
+  return { source: sourceDiagnostics, docs: docsDiagnostics, embedded };
+}
+
+async function reloadOverrideDiagnostics(
+  server: IpcServer,
+  docsUri: string,
+  configPath: string,
+  writeConfig: (severity: "off" | "warn") => void,
+): Promise<Diagnostic[]> {
+  const reloadedDiagnostics = nextDiagnostics(server, docsUri);
+  writeConfig("warn");
+  server.send({
+    jsonrpc: "2.0",
+    method: "workspace/didChangeWatchedFiles",
+    params: { changes: [{ uri: pathToFileURL(configPath).href, type: 2 }] },
+  });
+  const diagnostics = await reloadedDiagnostics;
+  return diagnostics;
+}
+
+type Hover = () => Promise<string | undefined>;
+
+async function waitForHoverContaining(hover: Hover, expected: string): Promise<void> {
+  const deadline = Date.now() + 5000;
+  let matched = false;
+  while (Date.now() < deadline && !matched) {
+    matched = Boolean((await hover())?.includes(expected));
+    if (!matched) await delay(50);
+  }
+  await expect(hover()).resolves.toContain(expected);
+}
+
+function notifyWatchedFile(server: IpcServer, uri: string, type: 1 | 2 | 3): void {
+  server.send({
+    jsonrpc: "2.0",
+    method: "workspace/didChangeWatchedFiles",
+    params: { changes: [{ uri, type }] },
+  });
+}
+
+async function assertDiskStylesheetLoaded(
+  server: IpcServer,
+  css: string,
+  cssUri: string,
+  hover: Hover,
+  text: (summary: string) => string,
+): Promise<void> {
+  writeFileSync(css, text("Disk"));
+  notifyWatchedFile(server, cssUri, 1);
+  await waitForHoverContaining(hover, "Disk");
+}
+
+async function assertUnsavedStylesheetLoaded(
+  server: IpcServer,
+  cssUri: string,
+  hover: Hover,
+  text: (summary: string) => string,
+): Promise<void> {
+  openDocument(server, cssUri, "css", text("Unsaved"));
+  await waitForHoverContaining(hover, "Unsaved");
+}
+
+async function removeStylesheet(
+  server: IpcServer,
+  css: string,
+  cssUri: string,
+  hover: Hover,
+): Promise<void> {
+  server.send({
+    jsonrpc: "2.0",
+    method: "textDocument/didClose",
+    params: { textDocument: { uri: cssUri } },
+  });
+  unlinkSync(css);
+  notifyWatchedFile(server, cssUri, 3);
+  const deadline = Date.now() + 5000;
+  while ((await hover()) !== undefined && Date.now() < deadline) {
+    await delay(50);
+  }
+  await expect(hover()).resolves.toBeUndefined();
+}
+
+async function assertConfiguredStylesheetLoaded(
+  server: IpcServer,
+  fixture: string,
+  hover: Hover,
+  text: (summary: string) => string,
+): Promise<void> {
+  writeFileSync(join(fixture, "widget.scss"), text("Pushed settings"));
+  server.send({
+    jsonrpc: "2.0",
+    method: "workspace/didChangeConfiguration",
+    params: { settings: { cssdoc: { include: ["**/*.scss"] } } },
+  });
+  await waitForHoverContaining(hover, "Pushed settings");
+}
+
 test("the bundled server applies file overrides and reloads them for open documents", async () => {
   execFileSync("node", ["scripts/build.mjs"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-rule-overrides-"));
@@ -216,59 +388,9 @@ test("the bundled server applies file overrides and reloads them for open docume
     );
   writeConfig("off");
   const { server, request } = ipcServer();
-  type Diagnostic = { code: string; severity: number };
-  const nextDiagnostics = (uri: string): Promise<Diagnostic[]> => {
-    const { promise, resolve, reject } = Promise.withResolvers<Diagnostic[]>();
-    const timer = setTimeout(() => {
-      server.off("message", onMessage);
-      reject(new Error(`No diagnostics for ${uri}`));
-    }, 10_000);
-    function onMessage(message: unknown): void {
-      if (typeof message !== "object" || message === null || !("method" in message)) return;
-      if (message.method !== "textDocument/publishDiagnostics" || !("params" in message)) return;
-      const { params } = message;
-      if (!isRecord(params)) {
-        reject(new TypeError("Expected diagnostic parameters"));
-        return;
-      }
-      if (params.uri !== uri) return;
-      if (
-        !Array.isArray(params.diagnostics) ||
-        !params.diagnostics.every(
-          (diagnostic: unknown): diagnostic is Diagnostic =>
-            isRecord(diagnostic) &&
-            typeof diagnostic.code === "string" &&
-            typeof diagnostic.severity === "number",
-        )
-      ) {
-        reject(new TypeError("Expected diagnostics with codes and severities"));
-        return;
-      }
-      clearTimeout(timer);
-      server.off("message", onMessage);
-      resolve(params.diagnostics);
-    }
-    server.on("message", onMessage);
-    return promise;
-  };
   const source =
     "/* cssdoc-expect-error unknown-annotation-ref */\n/**\n * @component widget\n */\n.widget {}";
-  const open = (uri: string, languageId: string, text: string) =>
-    server.send({
-      jsonrpc: "2.0",
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: {
-          uri,
-          languageId,
-          version: 1,
-          text,
-        },
-      },
-    });
-  const srcUri = pathToFileURL(join(fixture, "src", "widget.css")).href;
   const docsUri = pathToFileURL(join(fixture, "docs", "widget.css")).href;
-  const embeddedUri = pathToFileURL(join(fixture, "docs", "widget.vue")).href;
   try {
     await request("initialize", {
       processId: process.pid,
@@ -277,36 +399,25 @@ test("the bundled server applies file overrides and reloads them for open docume
       initializationOptions: { css: [] },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
-
-    const srcDiagnostics = nextDiagnostics(srcUri);
-    open(srcUri, "css", source);
-    await expect(srcDiagnostics).resolves.toEqual(
+    const scoped = await getOverrideScopeDiagnostics(server, fixture, source);
+    expect(scoped.source).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: "missing-summary", severity: 1 }),
         expect.objectContaining({ code: "cssdoc-directive", severity: 1 }),
       ]),
     );
-
-    const docsDiagnostics = nextDiagnostics(docsUri);
-    open(docsUri, "css", source);
-    const before = await docsDiagnostics;
-    expect(before.find((d) => d.code === "missing-summary")).toBeUndefined();
-    expect(before.find((d) => d.code === "cssdoc-directive")?.severity).toBe(2);
-
-    const embeddedDiagnostics = nextDiagnostics(embeddedUri);
-    open(embeddedUri, "vue", `<style>\n${source}\n</style>`);
-    const embedded = await embeddedDiagnostics;
-    expect(embedded.find((d) => d.code === "missing-summary")).toBeUndefined();
-    expect(embedded.find((d) => d.code === "cssdoc-directive")?.severity).toBe(2);
-
-    const reloadedDiagnostics = nextDiagnostics(docsUri);
-    writeConfig("warn");
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeWatchedFiles",
-      params: { changes: [{ uri: pathToFileURL(configPath).href, type: 2 }] },
-    });
-    expect((await reloadedDiagnostics).find((d) => d.code === "missing-summary")?.severity).toBe(2);
+    expect(scoped.docs.find((diagnostic) => diagnostic.code === "missing-summary")).toBeUndefined();
+    expect(scoped.docs.find((diagnostic) => diagnostic.code === "cssdoc-directive")?.severity).toBe(
+      2,
+    );
+    expect(
+      scoped.embedded.find((diagnostic) => diagnostic.code === "missing-summary"),
+    ).toBeUndefined();
+    expect(
+      scoped.embedded.find((diagnostic) => diagnostic.code === "cssdoc-directive")?.severity,
+    ).toBe(2);
+    const reloaded = await reloadOverrideDiagnostics(server, docsUri, configPath, writeConfig);
+    expect(reloaded.find((diagnostic) => diagnostic.code === "missing-summary")?.severity).toBe(2);
   } finally {
     server.kill();
     rmSync(fixture, { recursive: true, force: true });
@@ -569,14 +680,6 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
         })
       ).result,
     );
-  const waitForHover = async (expected: string | undefined): Promise<void> => {
-    const deadline = Date.now() + 5000;
-    while (Date.now() < deadline) {
-      if ((await hover()) === expected) return;
-      await delay(50);
-    }
-    await expect(hover()).resolves.toBe(expected);
-  };
   try {
     await request("initialize", {
       processId: process.pid,
@@ -597,52 +700,10 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
       },
     });
     await expect(hover()).resolves.toBeUndefined();
-    writeFileSync(css, text("Disk"));
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeWatchedFiles",
-      params: { changes: [{ uri: cssUri, type: 1 }] },
-    });
-    const deadline = Date.now() + 5000;
-    while (!(await hover())?.includes("Disk") && Date.now() < deadline) {
-      await delay(50);
-    }
-    await expect(hover()).resolves.toContain("Disk");
-    server.send({
-      jsonrpc: "2.0",
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: { uri: cssUri, languageId: "css", version: 1, text: text("Unsaved") },
-      },
-    });
-    const unsavedDeadline = Date.now() + 5000;
-    while (!(await hover())?.includes("Unsaved") && Date.now() < unsavedDeadline) {
-      await delay(50);
-    }
-    await expect(hover()).resolves.toContain("Unsaved");
-    server.send({
-      jsonrpc: "2.0",
-      method: "textDocument/didClose",
-      params: { textDocument: { uri: cssUri } },
-    });
-    unlinkSync(css);
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeWatchedFiles",
-      params: { changes: [{ uri: cssUri, type: 3 }] },
-    });
-    await waitForHover(undefined);
-    writeFileSync(join(fixture, "widget.scss"), text("Pushed settings"));
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeConfiguration",
-      params: { settings: { cssdoc: { include: ["**/*.scss"] } } },
-    });
-    const configDeadline = Date.now() + 5000;
-    while (!(await hover())?.includes("Pushed settings") && Date.now() < configDeadline) {
-      await delay(50);
-    }
-    await expect(hover()).resolves.toContain("Pushed settings");
+    await assertDiskStylesheetLoaded(server, css, cssUri, hover, text);
+    await assertUnsavedStylesheetLoaded(server, cssUri, hover, text);
+    await removeStylesheet(server, css, cssUri, hover);
+    await assertConfiguredStylesheetLoaded(server, fixture, hover, text);
   } finally {
     server.kill();
     rmSync(fixture, { recursive: true, force: true });

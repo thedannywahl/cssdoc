@@ -316,7 +316,8 @@ Function length remains advisory at 80, excluding blank lines and comments. Its 
 include fixture payloads, ordered grammar tables, local capture-discovery closures, and the outer
 language-server registration function counting its nested handlers. Splitting these solely to meet
 a physical-line cap would obscure ownership or ordering. No threshold was raised, no test directory
-was exempted, and no structural disable was added. The full lint run has zero errors and 22 warnings.
+was exempted, and no structural disable was added. Stage 4 initially finished with zero errors
+and 22 warnings; the follow-up cleanup below addresses those findings.
 
 Three new scanner clone groups and a numeric-normalization clone were consolidated rather than
 ignored. The separate Markdown visitor exception was re-reviewed under its new fingerprint.
@@ -328,6 +329,32 @@ dead code, architecture, duplication, strict health, lint, types, tests, publica
 The core's 298 tests retain packed full/lite contracts; an uncached regex run passes 1,815 tests,
 including generator drift and actual Oxlint integration. The bundled VS Code smoke tests pass.
 Stages 5 and 6 remain pending; no hosted Linux run or Snyk scan is claimed.
+
+### Warning cleanup
+
+The warning cleanup keeps the existing lint thresholds. Grammar factories assemble ordered rule
+groups, and local capture discovery owns its parser/import/assertion state in one internal collector.
+The language server owns connection state in an internal instance, with bounded registration and
+scope-building methods. Definition caches still belong to each rebuilt scope; refresh timers,
+configuration generations, watcher generations, and document-close cleanup retain their behavior.
+
+Tests separate independent contracts, reusable fixtures, and process/setup phases without dropping
+assertions. Explicit undefined returns preserve optional grammar results; redundant void returns
+and a shadowed fixture parameter are removed. Coverage configuration uses explicit null/undefined
+checks. The coverage-input guard retains one narrowly documented environment-access exception:
+rejecting ambient overrides requires reading the environment. Complexity and length rules aren't
+disabled or relaxed.
+
+The complete health report now earns A 95.2 with zero structural violations. The workspace
+passes `vp check --deny-warnings` with no warnings, lint errors, or type errors.
+
+Readiness also exposed stale Vitest on-disk module caches after workspace bundles were rebuilt:
+unchanged tests failed collection with "failed to find the current suite." The shared config
+disables `fsModuleCache` rather than relying on repeated cache deletion. Vite task caching is
+unchanged.
+
+Two consecutive native index test runs pass after rebuilding core, and the complete
+`vp run ready` workflow passes all 156 tasks, including freshly bundled server smoke tests.
 
 ### Health and coverage policy
 

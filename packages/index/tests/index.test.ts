@@ -629,7 +629,7 @@ test("ordinary comments cannot steal a record's source scope occurrences", () =>
   expect(index.records[1].docCommentSpan?.start.line).toBe(7);
 });
 
-test("media members use owned source occurrences and parsed query identity", () => {
+function mediaFixture() {
   const css = `/** @component card */
 @media screen and (min-width: 40rem) {
   .card {}
@@ -652,6 +652,11 @@ test("media members use owned source occurrences and parsed query identity", () 
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
   };
+  return { css, index, resolve };
+}
+
+test("media members preserve owned source occurrences and ambiguity", () => {
+  const { index, resolve } = mediaFixture();
   expect(index.records[0].mediaOccurrences?.map((item) => item.prelude)).toEqual([
     "screen and (min-width: 40rem)",
     "(orientation: landscape)",
@@ -673,6 +678,10 @@ test("media members use owned source occurrences and parsed query identity", () 
   expect(resolve("card#media((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((width>30px))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((color), (hover))")).toMatchObject({ status: "resolved" });
+});
+
+test("media member lookup distinguishes missing, invalid, and equivalent queries", () => {
+  const { resolve } = mediaFixture();
   expect(resolve("card#media((hover), (color))")).toEqual({ status: "missing" });
   expect(resolve("card#media((width>31px))")).toEqual({ status: "missing" });
   expect(resolve("card#media((empty))")).toEqual({ status: "missing" });
@@ -697,6 +706,10 @@ test("media members use owned source occurrences and parsed query identity", () 
     status: "resolved",
     candidate: { occurrence: { prelude: "(width: 9007199254740993px)" } },
   });
+});
+
+test("media member lookup preserves incompleteness and source identity", () => {
+  const { css, index, resolve } = mediaFixture();
   expect(resolve("card#media((width:calc(30px + 1px)))")).toMatchObject({ status: "unavailable" });
   expect(resolve("card#media((color))", index, false)).toMatchObject({ status: "unavailable" });
   expect(resolve("card#media((color))", indexFromEntries(index.entries))).toMatchObject({
@@ -712,7 +725,7 @@ test("media members use owned source occurrences and parsed query identity", () 
   expect(resolve("card#media((color:1.0))", integer)).toMatchObject({ status: "unavailable" });
 });
 
-test("container members preserve occurrences, names, and complete lookup semantics", () => {
+function containerFixture() {
   const css = `/** @component card {@private} */
 @container Layout (width > 30px) {
   .card {}
@@ -732,6 +745,11 @@ test("container members preserve occurrences, names, and complete lookup semanti
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
   };
+  return { css, index, resolve };
+}
+
+test("container members preserve owned occurrences and named query identity", () => {
+  const { index, resolve } = containerFixture();
   expect(index.records[0].containerOccurrences?.map((item) => item.prelude)).toEqual([
     "Layout (width > 30px)",
     "(orientation: landscape)",
@@ -753,6 +771,10 @@ test("container members preserve occurrences, names, and complete lookup semanti
   });
   expect(resolve("card#container((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#container((width: 5e-1px))")).toMatchObject({ status: "resolved" });
+});
+
+test("container member lookup distinguishes missing, invalid, and unsupported queries", () => {
+  const { resolve } = containerFixture();
   expect(resolve("card#container((height > 1px))")).toEqual({ status: "missing" });
   expect(resolve("card#container((??))")).toEqual({ status: "invalid-subject" });
   expect(resolve("card#container(none (width > 1px))")).toEqual({ status: "invalid-subject" });
@@ -763,6 +785,20 @@ test("container members preserve occurrences, names, and complete lookup semanti
   expect(resolve("card#container(not ((width > 1px) and (height > 2px)))")).toEqual({
     status: "missing",
   });
+  const unsupported = createIndex(
+    "/** @component card */ @container scroll-state(stuck: top) { .card {} }",
+  );
+  expect(resolve("card#container((width > 1px))", unsupported)).toMatchObject({
+    status: "unavailable",
+  });
+  const integer = createIndex("/** @component card */ @container (unknown: 1) { .card {} }");
+  expect(resolve("card#container((unknown: 1.0))", integer)).toMatchObject({
+    status: "unavailable",
+  });
+});
+
+test("container member lookup preserves source completeness and privacy", () => {
+  const { css, index, resolve } = containerFixture();
   expect(resolve("card#container((width: .5px))", index, false)).toMatchObject({
     status: "unavailable",
   });
@@ -775,16 +811,6 @@ test("container members preserve occurrences, names, and complete lookup semanti
     status: "unavailable",
   });
   expect(resolve("other#container((width > 10px))")).toMatchObject({ status: "resolved" });
-  const unsupported = createIndex(
-    "/** @component card */ @container scroll-state(stuck: top) { .card {} }",
-  );
-  expect(resolve("card#container((width > 1px))", unsupported)).toMatchObject({
-    status: "unavailable",
-  });
-  const integer = createIndex("/** @component card */ @container (unknown: 1) { .card {} }");
-  expect(resolve("card#container((unknown: 1.0))", integer)).toMatchObject({
-    status: "unavailable",
-  });
   const parsed = parseReference("card#container(layout (width > 30px))");
   if (!parsed.ok) throw new Error(parsed.error);
   expect(
@@ -883,7 +909,7 @@ test("nested query conditions resolve structurally without accepting malformed o
   ).toMatchObject({ status: "unavailable" });
 });
 
-test("supports members preserve occurrences without guessing value case sensitivity", () => {
+function supportsFixture() {
   const css = `/** @component card {@private} */
 @supports (display: grid) {
   .card {}
@@ -902,6 +928,11 @@ test("supports members preserve occurrences without guessing value case sensitiv
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
   };
+  return { css, index, resolve };
+}
+
+test("supports members preserve occurrences and value case sensitivity", () => {
+  const { index, resolve } = supportsFixture();
   expect(index.records[0].supportsOccurrences?.map((item) => item.prelude)).toEqual([
     "(display: grid)",
     "(width: 1.0PX)",
@@ -923,6 +954,10 @@ test("supports members preserve occurrences without guessing value case sensitiv
   expect(resolve("card#supports((font-family: MyFont))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#supports((font-family: myfont))")).toMatchObject({ status: "unavailable" });
   expect(resolve("card#supports((display: GRID))")).toMatchObject({ status: "unavailable" });
+});
+
+test("supports member lookup distinguishes missing, invalid, and unsupported subjects", () => {
+  const { resolve } = supportsFixture();
   expect(resolve("card#supports((color: red))")).toEqual({ status: "missing" });
   expect(resolve("card#supports((??))")).toEqual({ status: "invalid-subject" });
   expect(resolve("card#supports((display: grid) foo (color: red))")).toEqual({
@@ -938,6 +973,10 @@ test("supports members preserve occurrences without guessing value case sensitiv
   expect(resolve("card#supports(not ((display:grid) and (color:red)))")).toEqual({
     status: "missing",
   });
+});
+
+test("supports member lookup preserves source completeness and privacy", () => {
+  const { css, index, resolve } = supportsFixture();
   expect(resolve("card#supports((display: grid))", index, false)).toMatchObject({
     status: "unavailable",
   });

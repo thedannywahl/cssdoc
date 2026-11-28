@@ -29,13 +29,8 @@ function init(dir) {
   run(dir, git, ["config", "user.email", "test@example.invalid"]);
 }
 
-test("opens and updates registry PRs, and rejects an older release", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-zed-registry-"));
-  temporary.push(dir);
+function createSource(dir) {
   const source = join(dir, "source");
-  const upstream = join(dir, "upstream");
-  const fork = join(dir, "fork.git");
-  const bin = join(dir, "bin");
   init(source);
   mkdirSync(join(source, "scripts"));
   for (const file of [
@@ -51,28 +46,34 @@ test("opens and updates registry PRs, and rejects an older release", () => {
     resolve(definitions, "tier-1-common.ts"),
     join(source, definitions, "tier-1-common.ts"),
   );
+  writeFileSync(
+    join(source, "packages/regex/src/index.ts"),
+    'export { RELEASE_VERSION } from "./definitions/tier-1-common.ts";\n',
+  );
   mkdirSync(join(source, "servers/zed/src"), { recursive: true });
   mkdirSync(join(source, "servers/language-server"), { recursive: true });
-  const setVersion = (version) => {
-    writeFileSync(
-      join(source, "servers/language-server/package.json"),
-      JSON.stringify({ version }),
-    );
-    writeFileSync(join(source, "servers/zed/extension.toml"), `version = "${version}"\n`);
-    writeFileSync(
-      join(source, "servers/zed/Cargo.toml"),
-      `[package]\nname = "cssdoc-zed"\nversion = "${version}"\n`,
-    );
-    writeFileSync(
-      join(source, "servers/zed/Cargo.lock"),
-      `[[package]]\nname = "cssdoc-zed"\nversion = "${version}"\n`,
-    );
-    writeFileSync(join(source, "servers/zed/src/lib.rs"), `const VERSION: &str = "${version}";\n`);
-    run(source, git, ["add", "."]);
-    run(source, git, ["commit", "-m", version]);
-    return run(source, git, ["rev-parse", "HEAD"]);
-  };
-  const initial = setVersion("1.0.0");
+  return source;
+}
+
+function setVersion(source, version) {
+  writeFileSync(join(source, "servers/language-server/package.json"), JSON.stringify({ version }));
+  writeFileSync(join(source, "servers/zed/extension.toml"), `version = "${version}"\n`);
+  writeFileSync(
+    join(source, "servers/zed/Cargo.toml"),
+    `[package]\nname = "cssdoc-zed"\nversion = "${version}"\n`,
+  );
+  writeFileSync(
+    join(source, "servers/zed/Cargo.lock"),
+    `[[package]]\nname = "cssdoc-zed"\nversion = "${version}"\n`,
+  );
+  writeFileSync(join(source, "servers/zed/src/lib.rs"), `const VERSION: &str = "${version}";\n`);
+  run(source, git, ["add", "."]);
+  run(source, git, ["commit", "-m", version]);
+  return run(source, git, ["rev-parse", "HEAD"]);
+}
+
+function createUpstream(dir, initial) {
+  const upstream = join(dir, "upstream");
   init(upstream);
   writeFileSync(
     join(upstream, "extensions.toml"),
@@ -86,10 +87,10 @@ test("opens and updates registry PRs, and rejects an older release", () => {
     `160000,${initial},extensions/cssdoc-language-server`,
   ]);
   run(upstream, git, ["commit", "-m", "initial extension"]);
-  run(dir, git, ["clone", "--bare", upstream, fork]);
-  const release = setVersion("1.1.0");
-  run(source, git, ["remote", "add", "origin", source]);
+  return upstream;
+}
 
+function createCommandStubs(bin) {
   mkdirSync(bin);
   writeFileSync(
     join(bin, "git"),
@@ -115,6 +116,61 @@ if [[ "$1 $2" == "pr create" ]]; then touch "$TEST_PR"; fi
 `,
     { mode: 0o755 },
   );
+}
+
+function assertFirstUpdate(dir, gitExecutable, fork, invoke, env) {
+  const first = invoke();
+  if (first.status !== 0) throw new Error(first.stderr);
+  const registry = run(dir, gitExecutable, [
+    "--git-dir",
+    fork,
+    "show",
+    "cssdoc-release-update:extensions.toml",
+  ]);
+  expect(
+    run(dir, gitExecutable, [
+      "--git-dir",
+      fork,
+      "rev-parse",
+      "cssdoc-release-update:extensions/cssdoc-language-server",
+    ]),
+  ).toBe(env.GITHUB_SHA);
+  const firstBranch = run(dir, gitExecutable, [
+    "--git-dir",
+    fork,
+    "rev-parse",
+    "cssdoc-release-update",
+  ]);
+  const second = invoke();
+  if (second.status !== 0) throw new Error(second.stderr);
+  expect(run(dir, gitExecutable, ["--git-dir", fork, "rev-parse", "cssdoc-release-update"])).toBe(
+    firstBranch,
+  );
+  expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr create");
+  expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr edit");
+  return registry;
+}
+
+function runOlderRelease(source, gitExecutable, invoke, release, env) {
+  run(source, gitExecutable, ["checkout", release, "--", "servers"]);
+  env.GITHUB_REF_NAME = "v1.1.0";
+  env.GITHUB_SHA = release;
+  return invoke();
+}
+
+test("opens and updates registry PRs, and rejects an older release", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-zed-registry-"));
+  temporary.push(dir);
+  const source = createSource(dir);
+  const initial = setVersion(source, "1.0.0");
+  const upstream = createUpstream(dir, initial);
+  const fork = join(dir, "fork.git");
+  run(dir, git, ["clone", "--bare", upstream, fork]);
+  const release = setVersion(source, "1.1.0");
+  run(source, git, ["remote", "add", "origin", source]);
+
+  const bin = join(dir, "bin");
+  createCommandStubs(bin);
   const env = {
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
@@ -129,37 +185,13 @@ if [[ "$1 $2" == "pr create" ]]; then touch "$TEST_PR"; fi
   };
   const invoke = () =>
     spawnSync("bash", ["scripts/update-zed-registry.sh"], { cwd: source, env, encoding: "utf8" });
-  const first = invoke();
-  if (first.status !== 0) throw new Error(first.stderr);
-  expect(
-    run(dir, git, ["--git-dir", fork, "show", "cssdoc-release-update:extensions.toml"]),
-  ).toContain('version = "1.1.0"');
-  expect(
-    run(dir, git, [
-      "--git-dir",
-      fork,
-      "rev-parse",
-      "cssdoc-release-update:extensions/cssdoc-language-server",
-    ]),
-  ).toBe(release);
-  const firstBranch = run(dir, git, ["--git-dir", fork, "rev-parse", "cssdoc-release-update"]);
-  const second = invoke();
-  if (second.status !== 0) throw new Error(second.stderr);
-  expect(run(dir, git, ["--git-dir", fork, "rev-parse", "cssdoc-release-update"])).toBe(
-    firstBranch,
-  );
-  expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr create");
-  expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr edit");
-
-  const next = setVersion("1.2.0");
+  expect(assertFirstUpdate(dir, git, fork, invoke, env)).toContain('version = "1.1.0"');
+  const next = setVersion(source, "1.2.0");
   env.GITHUB_REF_NAME = "v1.2.0";
   env.GITHUB_SHA = next;
   const newer = invoke();
   if (newer.status !== 0) throw new Error(newer.stderr);
-  run(source, git, ["checkout", release, "--", "servers"]);
-  env.GITHUB_REF_NAME = "v1.1.0";
-  env.GITHUB_SHA = release;
-  const older = invoke();
+  const older = runOlderRelease(source, git, invoke, release, env);
   expect(older.status).not.toBe(0);
   expect(older.stderr).toContain("newer or unrelated commit");
 }, 30_000);

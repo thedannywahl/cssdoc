@@ -120,71 +120,70 @@ test("every installed e18e rule has an explicit evaluated disposition", () => {
   ).toEqual(Object.keys(installed).sort());
 });
 
+function createE18eFixtures(directory: string): string[] {
+  const positive = join(directory, "positive.mjs");
+  const safe = join(directory, "safe.mjs");
+  const isolated = join(directory, "isolated.test.mjs");
+  writeFileSync(
+    positive,
+    [
+      'import pad from "left-pad";',
+      "export const padded = (value) => pad(value, 3);",
+      "export const match = (value) => /^value/u.test(value);",
+      "export const alias = (values) => values.reduce((result, value) => {",
+      "  const previous = result;",
+      "  return [...previous, value];",
+      "}, []);",
+      "export const nested = (values) => values.reduce(",
+      "  ({ list }, value) => ({ list: [...list, value] }), { list: [] });",
+      "export const loop = (values) => {",
+      "  let result = [];",
+      "  for (const value of values) result = [...result, value];",
+      "  return result;",
+      "};",
+    ].join("\n"),
+  );
+  writeFileSync(
+    safe,
+    [
+      'import { Linter } from "eslint";',
+      "export const linter = () => new Linter();",
+      "const pattern = /^value/u;",
+      "export const match = (value) => pattern.test(value);",
+      'export const fresh = (value) => new RegExp("value", "g").exec(value);',
+      "export const removed = (values) => [...values].splice(0, 1);",
+      "export const sparse = (values) => values.slice().sort();",
+      "export const getter = (value) => Array.from({ length: 3 }, () => value.count);",
+      "export const snapshot = (values, mapper) => [...values].map(mapper);",
+      "export const found = (values) => !values.find((value) => value === undefined);",
+      "export const key = (map, key) => {",
+      "  const value = map.get(key) ?? [];",
+      "  map.set(key, value);",
+      "  return value;",
+      "};",
+    ].join("\n"),
+  );
+  writeFileSync(isolated, "export const match = (value) => /^value/u.test(value);");
+  return [positive, safe, isolated];
+}
+
+function runE18eLint(root: string, cwd: string, files: string[]) {
+  const result = spawnSync(
+    "vp",
+    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
+    { cwd, encoding: "utf8" },
+  );
+  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
+}
+
 test("e18e checks add root/package coverage while preserving semantic exceptions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, ".e18e-check-"));
   try {
-    const positive = join(directory, "positive.mjs");
-    const safe = join(directory, "safe.mjs");
-    const isolated = join(directory, "isolated.test.mjs");
-    writeFileSync(
-      positive,
-      [
-        'import pad from "left-pad";',
-        "export const padded = (value) => pad(value, 3);",
-        "export const match = (value) => /^value/u.test(value);",
-        "export const alias = (values) => values.reduce((result, value) => {",
-        "  const previous = result;",
-        "  return [...previous, value];",
-        "}, []);",
-        "export const nested = (values) => values.reduce(",
-        "  ({ list }, value) => ({ list: [...list, value] }), { list: [] });",
-        "export const loop = (values) => {",
-        "  let result = [];",
-        "  for (const value of values) result = [...result, value];",
-        "  return result;",
-        "};",
-      ].join("\n"),
-    );
-    writeFileSync(
-      safe,
-      [
-        'import { Linter } from "eslint";',
-        "export const linter = () => new Linter();",
-        "const pattern = /^value/u;",
-        "export const match = (value) => pattern.test(value);",
-        'export const fresh = (value) => new RegExp("value", "g").exec(value);',
-        "export const removed = (values) => [...values].splice(0, 1);",
-        "export const sparse = (values) => values.slice().sort();",
-        "export const getter = (value) => Array.from({ length: 3 }, () => value.count);",
-        "export const snapshot = (values, mapper) => [...values].map(mapper);",
-        "export const found = (values) => !values.find((value) => value === undefined);",
-        "export const key = (map, key) => {",
-        "  const value = map.get(key) ?? [];",
-        "  map.set(key, value);",
-        "  return value;",
-        "};",
-      ].join("\n"),
-    );
-    writeFileSync(isolated, "export const match = (value) => /^value/u.test(value);");
+    const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          positive,
-          safe,
-          isolated,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-      expect([0, 1], `${result.stdout}\n${result.stderr}`).toContain(result.status);
-      const { diagnostics } = parseLintOutput(result.stdout);
+      const { status, stdout, stderr, diagnostics } = runE18eLint(root, cwd, files);
+      expect([0, 1], `${stdout}\n${stderr}`).toContain(status);
       const additions = diagnostics.filter(({ code }) => code.startsWith("e18e("));
       expect(
         additions
@@ -3091,80 +3090,80 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
   }
 });
 
+function createSeverityFixtures(directory: string): string[] {
+  writeFileSync(
+    join(directory, "tsconfig.json"),
+    JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
+  );
+  const templates = join(directory, "templates.test.ts");
+  writeFileSync(
+    templates,
+    [
+      "export function object(value: { id: string }): string { return `${value}`; }",
+      "export function missing(value: string | undefined): string { return `${value}`; }",
+      "export function symbol(value: symbol): string { return `${value}`; }",
+      "export function primitive(value: string | number | boolean): string { return `${value}`; }",
+      "export function url(value: URL): string { return `${value}`; }",
+      "export function error(value: Error): string { return `${value}`; }",
+      "export function parameters(value: URLSearchParams): string { return `${value}`; }",
+      "export function explicit(value: symbol | null): string { return `${String(value)}`; }",
+      "export function serialized(value: object): string { return `${JSON.stringify(value)}`; }",
+      "export function lookalike(): string { class URL {} const value = new URL(); return `${value}`; }",
+    ].join("\n"),
+  );
+  const execution = join(directory, "execution.mjs");
+  writeFileSync(
+    execution,
+    [
+      'setTimeout("console.error(1)", 0);',
+      "setTimeout(() => console.error(1), 0);",
+      'const dynamic = new Function("return 1");',
+      "const fixed = () => 1;",
+      "const scheduler = { setTimeout(name) { console.error(name); } };",
+      'scheduler.setTimeout("job");',
+      "function shadowed() { class Function {} return new Function(); }",
+      "console.error(dynamic(), fixed(), shadowed());",
+    ].join("\n"),
+  );
+  const exports = join(directory, "exports.cjs");
+  writeFileSync(
+    exports,
+    [
+      "exports = { value: 1 };",
+      "exports.value = 2;",
+      "module.exports = exports = { value: 3 };",
+      "exports = module.exports = { value: 4 };",
+    ].join("\n"),
+  );
+  return [templates, execution, exports];
+}
+
+function runSeverityLint(root: string, cwd: string, files: string[]) {
+  const result = spawnSync(
+    "vp",
+    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
+    { cwd, encoding: "utf8" },
+  );
+  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
+}
+
 test("lint treats dynamic execution, lost exports, and invalid interpolation as errors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.severity-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
-    const templates = join(directory, "templates.test.ts");
-    writeFileSync(
-      templates,
-      [
-        "export function object(value: { id: string }): string { return `${value}`; }",
-        "export function missing(value: string | undefined): string { return `${value}`; }",
-        "export function symbol(value: symbol): string { return `${value}`; }",
-        "export function primitive(value: string | number | boolean): string { return `${value}`; }",
-        "export function url(value: URL): string { return `${value}`; }",
-        "export function error(value: Error): string { return `${value}`; }",
-        "export function parameters(value: URLSearchParams): string { return `${value}`; }",
-        "export function explicit(value: symbol | null): string { return `${String(value)}`; }",
-        "export function serialized(value: object): string { return `${JSON.stringify(value)}`; }",
-        "export function lookalike(): string { class URL {} const value = new URL(); return `${value}`; }",
-      ].join("\n"),
-    );
-    const execution = join(directory, "execution.mjs");
-    writeFileSync(
-      execution,
-      [
-        'setTimeout("console.error(1)", 0);',
-        "setTimeout(() => console.error(1), 0);",
-        'const dynamic = new Function("return 1");',
-        "const fixed = () => 1;",
-        "const scheduler = { setTimeout(name) { console.error(name); } };",
-        'scheduler.setTimeout("job");',
-        "function shadowed() { class Function {} return new Function(); }",
-        "console.error(dynamic(), fixed(), shadowed());",
-      ].join("\n"),
-    );
-    const exports = join(directory, "exports.cjs");
-    writeFileSync(
-      exports,
-      [
-        "exports = { value: 1 };",
-        "exports.value = 2;",
-        "module.exports = exports = { value: 3 };",
-        "exports = module.exports = { value: 4 };",
-      ].join("\n"),
-    );
-    const checked = new Set([
-      "typescript(restrict-template-expressions)",
-      "eslint(no-implied-eval)",
-      "eslint(no-new-func)",
-      "node(no-exports-assign)",
-    ]);
+    const files = createSeverityFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          templates,
-          execution,
-          exports,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+      const { status, stdout, stderr, diagnostics } = runSeverityLint(root, cwd, files);
+      expect(status, `${stdout}\n${stderr}`).toBe(1);
+      const checked = new Set([
+        "typescript(restrict-template-expressions)",
+        "eslint(no-implied-eval)",
+        "eslint(no-new-func)",
+        "node(no-exports-assign)",
+      ]);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => checked.has(code))
+        diagnostics
+          .filter(({ code }) => checked.has(code))
           .toSorted(
             (a, b) => a.code.localeCompare(b.code) || a.labels[0].span.line - b.labels[0].span.line,
           )

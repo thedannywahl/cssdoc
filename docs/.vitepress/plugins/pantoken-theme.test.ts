@@ -57,7 +57,9 @@ describe("Pantoken docs theme", () => {
     );
     expect(() => themeCss(tokens)).toThrow("Missing literal Pantoken Aurora 120");
   });
+});
 
+describe("Pantoken theme expansion", () => {
   test("expands tokens in the stylesheet at build time", async () => {
     const result = await postcss([expandTheme()]).process("@cssdoc-theme;", { from: undefined });
     expect(result.css).not.toContain("@cssdoc-theme");
@@ -102,7 +104,9 @@ describe("Pantoken docs theme", () => {
       "background-color: var(--instui-color-background-pastel-info)",
     );
   });
+});
 
+describe("Pantoken theme pruning", () => {
   test("retains only the Aurora stops referenced by the actual docs theme", async () => {
     const source = readFileSync(new URL("../theme/custom.css", import.meta.url), "utf8");
     const expanded = await postcss([expandTheme()]).process(source, { from: undefined });

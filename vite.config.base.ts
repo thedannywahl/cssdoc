@@ -1,5 +1,3 @@
-import { resolve } from "node:path";
-
 import { defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
@@ -73,8 +71,8 @@ export const docsLint: Pick<NonNullable<UserConfig["lint"]>, "plugins" | "rules"
 };
 
 export const baseConfig: UserConfig = defineConfig({
-  // Root and package runs resolve Vite+ through different workspace dependencies.
-  test: { fsModuleCachePath: resolve(process.cwd(), "node_modules/.vitest-cache") },
+  // Rebuilt workspace bundles can leave stale Vitest suite imports in the on-disk module cache.
+  test: { fsModuleCache: false },
   lint: {
     categories: {
       correctness: "error",

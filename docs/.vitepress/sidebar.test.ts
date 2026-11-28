@@ -75,7 +75,7 @@ const sidebarFor = (routes: Record<string, Item[]>, path: string): Item[] => {
   return key ? routes[key] : [];
 };
 
-describe("createSidebars", () => {
+describe("createSidebars guide navigation", () => {
   test("groups guides by task and keeps API and reference reachable", () => {
     const sidebar = sidebarFor(createSidebars(generated), "/guide/config.html");
     expect(sidebar.slice(0, 4).map(({ text }) => text)).toEqual([
@@ -94,7 +94,9 @@ describe("createSidebars", () => {
     expect(find(sidebar, "API")?.link).toBe("/api/");
     expect(find(sidebar, "Reference")?.link).toBe("/guide/reference");
   });
+});
 
+describe("createSidebars reference navigation", () => {
   test("shows the same grouped navigation on all reference pages", () => {
     const routes = createSidebars(generated);
     const reference = sidebarFor(routes, "/guide/reference.html");
@@ -130,7 +132,9 @@ describe("createSidebars", () => {
       }
     }
   });
+});
 
+describe("createSidebars package navigation", () => {
   test("lists the package catalog with the API pages", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
