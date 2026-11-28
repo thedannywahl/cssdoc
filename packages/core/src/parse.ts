@@ -191,63 +191,62 @@ function parseElementToken(
   if (group !== undefined) return { kind: "group", alias: trimmed, members: group };
 
   const m = ELEMENT_TAG.exec(trimmed);
-  if (m) return { kind: "tag", name: m[1] };
+  if (m) return { kind: "tag", name: requiredCapture(m.groups.name) };
   return undefined;
 }
 
-function resolveElementProfile(chunks?: string[]): CssElementProfile {
-  if (!chunks?.length) {
-    return {
-      any: true,
-      allowed: [],
-      include: [],
-      exclude: [],
-      groups: [],
-      excludedGroups: [],
-    };
-  }
+interface ElementSelection {
+  any: boolean;
+  include: Set<string>;
+  exclude: Set<string>;
+  groups: Set<string>;
+  excludedGroups: Set<string>;
+}
 
-  let any = false;
-  const include = new Set<string>();
-  const exclude = new Set<string>();
-  const groups = new Set<string>();
-  const excludedGroups = new Set<string>();
+function applyElementTerm(item: string, selection: ElementSelection): void {
+  const term = item.trim();
+  const negated = term.startsWith("!");
+  const parsed = parseElementToken(negated ? term.slice(1) : term);
+  if (!parsed) return;
+  if (parsed.kind === "any") {
+    if (!negated) selection.any = true;
+    return;
+  }
+  const members = negated ? selection.exclude : selection.include;
+  if (parsed.kind === "group") {
+    const groups = negated ? selection.excludedGroups : selection.groups;
+    groups.add(parsed.alias);
+    for (const member of parsed.members) members.add(member);
+    return;
+  }
+  members.add(parsed.name);
+}
+
+function resolveElementProfile(chunks: string[] = []): CssElementProfile {
+  const selection: ElementSelection = {
+    any: chunks.length === 0,
+    include: new Set<string>(),
+    exclude: new Set<string>(),
+    groups: new Set<string>(),
+    excludedGroups: new Set<string>(),
+  };
   for (const chunk of chunks) {
-    for (const item of chunk.split(",")) {
-      const term = item.trim();
-      if (!term) continue;
-      const negated = term.startsWith("!");
-      const parsed = parseElementToken(negated ? term.slice(1) : term);
-      if (!parsed) continue;
-      if (parsed.kind === "any") {
-        if (!negated) any = true;
-        continue;
-      }
-      if (parsed.kind === "group") {
-        if (negated) {
-          excludedGroups.add(parsed.alias);
-          for (const member of parsed.members) exclude.add(member);
-        } else {
-          groups.add(parsed.alias);
-          for (const member of parsed.members) include.add(member);
-        }
-        continue;
-      }
-      if (negated) exclude.add(parsed.name);
-      else include.add(parsed.name);
-    }
+    for (const item of chunk.split(",")) applyElementTerm(item, selection);
   }
 
-  const allowed = new Set<string>(any ? HTML_ELEMENT_NAMES : include);
-  for (const x of exclude) allowed.delete(x);
+  // An absent profile is unconstrained but doesn't enumerate the HTML vocabulary.
+  const allowed = new Set<string>(
+    chunks.length === 0 ? [] : selection.any ? HTML_ELEMENT_NAMES : selection.include,
+  );
+  for (const x of selection.exclude) allowed.delete(x);
 
   return {
-    any,
+    any: selection.any,
     allowed: sortUnique(allowed),
-    include: sortUnique(include),
-    exclude: sortUnique(exclude),
-    groups: sortUnique(groups),
-    excludedGroups: sortUnique(excludedGroups),
+    include: sortUnique(selection.include),
+    exclude: sortUnique(selection.exclude),
+    groups: sortUnique(selection.groups),
+    excludedGroups: sortUnique(selection.excludedGroups),
   };
 }
 
@@ -288,8 +287,8 @@ function parseLegendRows(text: string): Map<number, string> {
     if (TAG_START.exec(trimmed) !== null) break;
     const marker = LEGEND_ROW.exec(trimmed);
     if (marker) {
-      current = Number(marker[1]);
-      out.set(current, marker[2].trim());
+      current = Number(requiredCapture(marker.groups.number));
+      out.set(current, requiredCapture(marker.groups.text).trim());
       continue;
     }
     if (current !== undefined) out.set(current, `${out.get(current) ?? ""}\n${trimmed}`.trim());
@@ -306,10 +305,10 @@ function parseInlineRefs(text: string): { refs: number[]; annotations: Map<numbe
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const refs: number[] = [];
   const annotations = new Map<number, string>();
-  for (const m of text.matchAll(INLINE_REF)) {
-    const n = Number(m[1]);
+  for (let m = INLINE_REF.exec(text); m; m = INLINE_REF.exec(text)) {
+    const n = Number(requiredCapture(m.groups.number));
     refs.push(n);
-    const prose = m[2].trim();
+    const prose = requiredCapture(m.groups.description).trim();
     if (prose) annotations.set(n, prose);
   }
   return { refs, annotations };
@@ -353,39 +352,146 @@ function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   const params = node.params.trim();
   const nameMatch = FUNCTION_NAME.exec(params);
   if (!nameMatch) return;
+  const name = requiredCapture(nameMatch.groups.name);
   const paren = PARAMETERS.exec(params);
-  const parameters = paren ? [...paren[1].matchAll(PARAMETER)].map((m) => m[1]) : [];
+  const parameters: string[] = [];
+  if (paren) {
+    const text = requiredCapture(paren.groups.parameters);
+    for (let match = PARAMETER.exec(text); match; match = PARAMETER.exec(text)) {
+      parameters.push(requiredCapture(match.groups.name));
+    }
+  }
   const returns = RETURNS.exec(params);
-  let result = returns?.[1]?.trim();
+  let result = returns?.groups.result?.trim();
   if (!result) {
     const resultDecl = node.nodes?.find((n) => n.type === "decl" && n.prop === "result");
     if (resultDecl && "value" in resultDecl) result = resultDecl.value.trim();
   }
-  acc.functions.set(nameMatch[1], { name: nameMatch[1], parameters, result });
+  acc.functions.set(name, { name, parameters, result });
 }
 
-/** Extract every fact from one record's nodes into `acc`. */
-function collect(
-  nodes: ChildNode[],
+interface CollectionContext {
+  matcher: ModifierMatcher;
+  baseNoDot: string;
+  prefixNoDot: string;
+  inScope: boolean;
+  inlineMode: InlineCommentMode;
+  // Always the record's own base or undefined, never a different scope's base.
+  ampBase?: string;
+  // Descendant @selector compounds must not borrow their parent's truncated base.
+  ownScopeEligible: boolean;
+}
+
+interface PendingMemberDocumentation {
+  canonical?: string;
+  description?: string;
+}
+
+function collectComment(
+  text: string,
   acc: Collected,
-  matcher: ModifierMatcher,
-  baseNoDot: string,
-  prefixNoDot: string,
-  inScope: boolean,
-  inlineMode: InlineCommentMode,
-  // The base `&`/`:scope` currently resolve to, or `undefined` if they don't resolve to this record's
-  // own base at all here (see {@link scopeMatchesBase}/{@link ampStaysAtScope}). Always `baseNoDot` or
-  // `undefined` — never a third value.
-  ampBase?: string,
-  // Whether this record's own `baseNoDot` can EVER be the target of an `&`/`:scope` substitution. False
-  // for a record whose authored `@selector` named a descendant compound (e.g. `.pfx-list > li`) that got
-  // truncated to just its leading class (`.pfx-list`) — that truncated class is indistinguishable from
-  // (often identical to) a PARENT record's own base, so treating `&` there as "this record's base" would
-  // misattribute the parent's modifiers to this member (see `scopeMatchesBase`'s docs).
-  ownScopeEligible = true,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
 ): void {
+  const legend = parseLegendFromInlineComment(text);
+  for (const [ref, prose] of legend.annotations) acc.annotations.set(ref, prose);
+  for (const ref of legend.refs) acc.refs.push(ref);
+  const dep = DEPRECATED.exec(text);
+  if (dep) {
+    pending.canonical = context.matcher.normalizeMember(requiredCapture(dep.groups.reference));
+  } else if (TODO.test(text)) {
+    const todo = stripCommentFraming(text).replace(TODO_PREFIX, "").trim();
+    if (todo) acc.todos.push(todo);
+  } else if (!CSSDOC_DIRECTIVE.test(text) && context.inlineMode !== "ignore") {
+    const prose = stripCommentFraming(text).replaceAll(WHITESPACE, " ").trim();
+    if (prose) pending.description = prose;
+  }
+}
+
+function collectConsumedTokens(value: string, acc: Collected): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const VAR = /var\(\s*(?<name>--[A-Za-z][\w\-]*)/gu as NamedRegExp<LocalCaptureNames["parse.VAR"]>;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  for (let match = VAR.exec(value); match; match = VAR.exec(value)) {
+    acc.consumed.add(requiredCapture(match.groups.name));
+  }
+}
+
+function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+  const name = node.params.trim();
+  const decl = (prop: string): string | undefined => {
+    const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
+    return d && "value" in d ? d.value : undefined;
+  };
+  const inherits = decl("inherits");
+  const initial = decl("initial-value");
+  const syntax = decl("syntax");
+  acc.declared.set(name, {
+    name,
+    syntax: syntax === undefined ? undefined : unquote(syntax),
+    inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
+    defaultValue: initial === undefined ? undefined : initial.trim(),
+  });
+}
+
+function collectContainer(params: string, acc: Collected): void {
+  let containerName: string | undefined;
+  let query = params;
+  if (params && !params.startsWith(PAREN_OPEN_CHAR)) {
+    const sp = params.indexOf(" ");
+    if (sp > 0) {
+      containerName = params.slice(0, sp);
+      query = params.slice(sp + 1).trim();
+    }
+  }
+  addCondition(acc, { type: "container", query, containerName });
+}
+
+function collectAtRule(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+  switch (node.name) {
+    case "property":
+      collectProperty(node, acc);
+      break;
+    case "function":
+      collectFunction(node, acc);
+      break;
+    case "keyframes": {
+      const name = node.params.trim();
+      if (name) acc.animations.set(name, { name });
+      break;
+    }
+    case "layer":
+      for (const raw of node.params.split(",")) {
+        const name = raw.trim();
+        if (name) acc.layers.set(name, { name });
+      }
+      break;
+    case "container":
+      collectContainer(node.params.trim(), acc);
+      break;
+    case "supports":
+    case "media":
+      addCondition(acc, { type: node.name, query: node.params.trim() });
+      break;
+    default:
+      break;
+  }
+}
+
+function atRuleContext(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  context: CollectionContext,
+): CollectionContext {
+  if (node.name !== "scope") return context;
+  const ampBase =
+    context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
+      ? context.baseNoDot
+      : undefined;
+  return { ...context, inScope: true, ampBase };
+}
+
+function collectSelectorStates(selector: string, acc: Collected, matcher: ModifierMatcher): void {
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const CUSTOM_STATE = new RegExp(
     CSSDOC_CUSTOM_STATE_SELECTOR,
     "gu",
@@ -398,207 +504,174 @@ function collect(
     CSSDOC_SHADOW_PART_SELECTOR,
     "gu",
   ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
-  const PSEUDO = new RegExp(
-    CSSDOC_SCANNED_PSEUDO_SELECTOR,
-    "gu",
-  ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  for (let match = CUSTOM_STATE.exec(selector); match; match = CUSTOM_STATE.exec(selector)) {
+    const name = requiredCapture(match.groups.name);
+    if (!acc.states.has(name)) acc.states.set(name, { name, kind: "custom" });
+  }
+  for (const state of matcher.pseudoStatesIn(selector)) {
+    if (!acc.states.has(state.name)) {
+      acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
+    }
+  }
+  for (let match = ATTRIBUTE_STATE.exec(selector); match; match = ATTRIBUTE_STATE.exec(selector)) {
+    const attribute = requiredCapture(match.groups.name);
+    const value = requiredCapture(match.groups.value);
+    const attrSelector = `${BRACKET_OPEN_CHAR}${attribute}${EQUALS_CHAR}${value}${BRACKET_CLOSE_CHAR}`;
+    const name = `${attribute}${EQUALS_CHAR}${unquote(value)}`;
+    if (!acc.states.has(name)) {
+      acc.states.set(name, { name, kind: "attribute", selector: attrSelector });
+    }
+  }
+  for (let match = SHADOW_PART.exec(selector); match; match = SHADOW_PART.exec(selector)) {
+    const name = requiredCapture(match.groups.name);
+    if (!acc.shadowParts.has(name)) acc.shadowParts.set(name, { name });
+  }
+}
+
+function collectSelectorPseudos(
+  selector: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  description?: string,
+): string {
+  for (const pe of matcher.pseudoElementsIn(selector)) {
+    if (!acc.pseudoElements.has(pe.name)) {
+      acc.pseudoElements.set(pe.name, { name: pe.name, description });
+    }
+  }
+  const PSEUDO = new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu");
+  return selector.replaceAll(PSEUDO, "");
+}
+
+function collectSelectorModifiers(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): Set<string> {
+  const mods = context.matcher.modifiersIn(selector, context.baseNoDot);
+  for (const mod of mods) {
+    const entry: CssModifier = acc.modifiers.get(mod.name) ?? {
+      name: mod.name,
+      prop: mod.prop,
+      value: mod.value,
+      ...(mod.pattern ? { pattern: true } : {}),
+    };
+    if (pending.canonical) entry.deprecated = { canonical: pending.canonical };
+    if (pending.description && !entry.description) entry.description = pending.description;
+    acc.modifiers.set(mod.name, entry);
+  }
+  return new Set(mods.map((mod) => mod.name));
+}
+
+function collectSelectorElements(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  for (const el of context.matcher.elementsIn(selector, context.baseNoDot)) {
+    const part = acc.parts.get(el.name) ?? { name: el.name };
+    if (description && !part.description) part.description = description;
+    for (const m of el.modifiers) {
+      part.modifiers ??= [];
+      if (!part.modifiers.some((x) => x.name === m.name)) {
+        part.modifiers.push({ name: m.name, prop: m.prop, value: m.value });
+      }
+    }
+    acc.parts.set(el.name, part);
+  }
+}
+
+function collectScopedParts(
+  selector: string,
+  modNames: Set<string>,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  // Ancestor compounds provide scope, not parts.
+  const finalMatch = FINAL_COMPOUND.exec(selector);
+  const finalBare = finalMatch ? requiredCapture(finalMatch.groups.selector) : selector;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const CLASS_REF = new RegExp(
     CSSDOC_BASE_CLASS_REFERENCE,
     "gu",
   ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
-  let pendingCanonical: string | undefined;
-  let pendingDescription: string | undefined;
+  for (let match = CLASS_REF.exec(finalBare); match; match = CLASS_REF.exec(finalBare)) {
+    const part = requiredCapture(match.groups.name);
+    if (modNames.has(part)) continue;
+    if (part === context.baseNoDot) continue;
+    if (context.prefixNoDot && part.startsWith(context.prefixNoDot)) continue;
+    if (!acc.parts.has(part)) acc.parts.set(part, { name: part, description });
+  }
+}
 
+function collectSelector(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  // Read states and shadow parts before stripping pseudo selectors.
+  collectSelectorStates(selector, acc, context.matcher);
+  const bare = collectSelectorPseudos(selector, acc, context.matcher, pending.description);
+  const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
+  const modNames = collectSelectorModifiers(matchable, acc, context, pending);
+  collectSelectorElements(bare, acc, context, pending.description);
+  for (const state of context.matcher.statesIn(matchable, context.baseNoDot)) {
+    if (!acc.states.has(state.name)) {
+      acc.states.set(state.name, { name: state.name, kind: "class" });
+    }
+  }
+  if (context.inScope) collectScopedParts(bare, modNames, acc, context, pending.description);
+}
+
+function collectRule(
+  node: Extract<ChildNode, { type: "rule" }>,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  for (const selector of node.selector.split(",")) collectSelector(selector, acc, context, pending);
+  for (const child of node.nodes ?? []) {
+    if (child.type === "decl") collectConsumedTokens(child.value, acc);
+  }
+  if (node.nodes !== undefined) {
+    // Every branch must keep the same root; a descendant compound changes what nested & means.
+    const ampBase =
+      context.ampBase === context.baseNoDot &&
+      node.selector.split(",").every((branch) => ampStaysAtScope(branch))
+        ? context.ampBase
+        : undefined;
+    collect(node.nodes, acc, { ...context, ampBase });
+  }
+}
+
+/** Extract facts with traversal-local scope and pending prose. Only a rule consumes pending prose. */
+function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext): void {
+  const pending: PendingMemberDocumentation = {};
   for (const node of nodes) {
-    if (node.type === "comment") {
-      const legend = parseLegendFromInlineComment(node.text);
-      for (const [ref, text] of legend.annotations) acc.annotations.set(ref, text);
-      for (const ref of legend.refs) acc.refs.push(ref);
-      const dep = DEPRECATED.exec(node.text);
-      if (dep) {
-        pendingCanonical = matcher.normalizeMember(dep[1]);
-      } else if (TODO.test(node.text)) {
-        // A `/* @todo … */` note — a record to-do, not a member description.
-        const todo = stripCommentFraming(node.text).replace(TODO_PREFIX, "").trim();
-        if (todo) acc.todos.push(todo);
-      } else if (!CSSDOC_DIRECTIVE.test(node.text) && inlineMode !== "ignore") {
-        // Any other comment is provisional prose for the next member-defining rule.
-        const text = stripCommentFraming(node.text).replaceAll(WHITESPACE, " ").trim();
-        if (text) pendingDescription = text;
-      }
-      continue;
-    }
-    if (node.type === "decl") {
-      for (const m of node.value.matchAll(VAR)) acc.consumed.add(m[1]);
-      continue;
-    }
-    if (node.type === "atrule") {
-      if (node.name === "property") {
-        const name = node.params.trim();
-        const decl = (prop: string): string | undefined => {
-          const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
-          return d && "value" in d ? d.value : undefined;
-        };
-        const inherits = decl("inherits");
-        const initial = decl("initial-value");
-        const syntax = decl("syntax");
-        acc.declared.set(name, {
-          name,
-          syntax: syntax === undefined ? undefined : unquote(syntax),
-          inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
-          defaultValue: initial === undefined ? undefined : initial.trim(),
-        });
-      } else if (node.name === "function") {
-        collectFunction(node, acc);
-      } else if (node.name === "keyframes") {
-        const animName = node.params.trim();
-        if (animName) acc.animations.set(animName, { name: animName });
-      } else if (node.name === "layer") {
-        for (const raw of node.params.split(",")) {
-          const layerName = raw.trim();
-          if (layerName) acc.layers.set(layerName, { name: layerName });
-        }
-      } else if (node.name === "container") {
-        const params = node.params.trim();
-        let containerName: string | undefined;
-        let query = params;
-        if (params && !params.startsWith(PAREN_OPEN_CHAR)) {
-          const sp = params.indexOf(" ");
-          if (sp > 0) {
-            containerName = params.slice(0, sp);
-            query = params.slice(sp + 1).trim();
-          }
-        }
-        addCondition(acc, { type: "container", query, containerName });
-      } else if (node.name === "supports") {
-        addCondition(acc, { type: "supports", query: node.params.trim() });
-      } else if (node.name === "media") {
-        addCondition(acc, { type: "media", query: node.params.trim() });
-      }
-      if (node.nodes) {
-        collect(
-          node.nodes,
-          acc,
-          matcher,
-          baseNoDot,
-          prefixNoDot,
-          inScope || node.name === "scope",
-          inlineMode,
-          node.name === "scope"
-            ? ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), baseNoDot)
-              ? baseNoDot
-              : undefined
-            : ampBase,
-          ownScopeEligible,
-        );
-      }
-      continue;
-    }
-    if (node.type === "rule") {
-      // Only let `&`/`:scope` stand in for the base here when the enclosing `@scope` actually IS this
-      // record's own base — otherwise (a different component's scope, or a sibling part's own nested
-      // scope) neutralize them so they can't be mistaken for it.
-      const ampEnabled = ampBase === baseNoDot;
-      for (const selector of node.selector.split(",")) {
-        // States, before pseudos are stripped: custom `:state(x)`, native pseudo-classes, and
-        // shadow `::part(x)` parts are all read off the raw selector.
-        for (const s of selector.matchAll(CUSTOM_STATE)) {
-          if (!acc.states.has(s[1])) acc.states.set(s[1], { name: s[1], kind: "custom" });
-        }
-        for (const ps of matcher.pseudoStatesIn(selector)) {
-          if (!acc.states.has(ps.name)) {
-            acc.states.set(ps.name, { name: ps.name, kind: "pseudo-class" });
-          }
-        }
-        for (const as of selector.matchAll(ATTRIBUTE_STATE)) {
-          const attrSelector = `${BRACKET_OPEN_CHAR}${as[1]}${EQUALS_CHAR}${as[2]}${BRACKET_CLOSE_CHAR}`;
-          const name = `${as[1]}${EQUALS_CHAR}${unquote(as[2])}`;
-          if (!acc.states.has(name)) {
-            acc.states.set(name, { name, kind: "attribute", selector: attrSelector });
-          }
-        }
-        for (const sp of selector.matchAll(SHADOW_PART)) {
-          if (!acc.shadowParts.has(sp[1])) acc.shadowParts.set(sp[1], { name: sp[1] });
-        }
-        for (const pe of matcher.pseudoElementsIn(selector)) {
-          if (!acc.pseudoElements.has(pe.name)) {
-            acc.pseudoElements.set(pe.name, { name: pe.name, description: pendingDescription });
-          }
-        }
-        const bare = selector.replaceAll(PSEUDO, ""); // drop pseudos
-        const matchable = ampEnabled ? bare : neutralizeAmp(bare);
-        const mods = matcher.modifiersIn(matchable, baseNoDot);
-        const modNames = new Set(mods.map((mod) => mod.name));
-        for (const mod of mods) {
-          const existing = acc.modifiers.get(mod.name);
-          const entry: CssModifier = existing ?? {
-            name: mod.name,
-            prop: mod.prop,
-            value: mod.value,
-            ...(mod.pattern ? { pattern: true } : {}),
-          };
-          if (pendingCanonical) entry.deprecated = { canonical: pendingCanonical };
-          if (pendingDescription && !entry.description) entry.description = pendingDescription;
-          acc.modifiers.set(mod.name, entry);
-        }
-        // BEM-style elements (`.base__x`) are parts; `.base__x--mod` gives the element a modifier.
-        for (const el of matcher.elementsIn(bare, baseNoDot)) {
-          const part = acc.parts.get(el.name) ?? { name: el.name };
-          if (pendingDescription && !part.description) part.description = pendingDescription;
-          for (const m of el.modifiers) {
-            part.modifiers ??= [];
-            if (!part.modifiers.some((x) => x.name === m.name)) {
-              part.modifiers.push({ name: m.name, prop: m.prop, value: m.value });
-            }
-          }
-          acc.parts.set(el.name, part);
-        }
-        for (const st of matcher.statesIn(matchable, baseNoDot)) {
-          if (!acc.states.has(st.name)) acc.states.set(st.name, { name: st.name, kind: "class" });
-        }
-        if (inScope) {
-          // Only derive parts from the final compound — ancestor segments are scoping context.
-          const finalBare = FINAL_COMPOUND.exec(bare)?.[1] ?? bare;
-          for (const m of finalBare.matchAll(CLASS_REF)) {
-            const part = m[1];
-            if (modNames.has(part)) continue; // a modifier, not a part
-            if (part === baseNoDot) continue; // the record's own base class, not a part of itself
-            if (prefixNoDot && part.startsWith(prefixNoDot)) continue; // a component ref, not a part
-            if (!acc.parts.has(part)) {
-              acc.parts.set(part, { name: part, description: pendingDescription });
-            }
-          }
-        }
-      }
-      for (const child of node.nodes ?? []) {
-        if (child.type === "decl") {
-          for (const m of child.value.matchAll(VAR)) acc.consumed.add(m[1]);
-        }
-      }
-      if (node.nodes !== undefined) {
-        // `&`/`:scope` keep meaning this same scope root one level deeper only while every comma branch
-        // of this rule's own selector is still just the root with no combinator (see ampStaysAtScope);
-        // once a combinator introduces a new compound (`& > .part`), a nested rule's `&` refers to THAT
-        // compound, not this one, so we stop attributing modifiers found there to this record's base.
-        const childAmpBase =
-          ampEnabled && node.selector.split(",").every((branch) => ampStaysAtScope(branch))
-            ? ampBase
-            : undefined;
-        collect(
-          node.nodes,
-          acc,
-          matcher,
-          baseNoDot,
-          prefixNoDot,
-          inScope,
-          inlineMode,
-          childAmpBase,
-          ownScopeEligible,
-        );
-      }
-      pendingCanonical = undefined;
-      pendingDescription = undefined;
+    switch (node.type) {
+      case "comment":
+        collectComment(node.text, acc, context, pending);
+        break;
+      case "decl":
+        collectConsumedTokens(node.value, acc);
+        break;
+      case "atrule":
+        collectAtRule(node, acc);
+        if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
+        break;
+      case "rule":
+        collectRule(node, acc, context, pending);
+        pending.canonical = undefined;
+        pending.description = undefined;
+        break;
+      default:
+        break;
     }
   }
 }
@@ -641,17 +714,14 @@ function buildEntry(
   // leading class (see the `@selector` grammar case) — that truncated base is indistinguishable from
   // (often identical to) a PARENT record's own base, so `&`/`:scope` must never resolve to it here.
   const ownScopeEligible = !doc.fullSelector || !SELECTOR_COMBINATOR.test(doc.fullSelector);
-  collect(
-    nodes,
-    acc,
+  collect(nodes, acc, {
     matcher,
     baseNoDot,
     prefixNoDot,
-    false,
+    inScope: false,
     inlineMode,
-    undefined,
     ownScopeEligible,
-  );
+  });
   mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
   mergePartDescriptions(doc, acc, inlineMode);
   mergeDirectDescriptions(doc.cssParts, acc.shadowParts, namedDescription);
@@ -1108,6 +1178,38 @@ export function isCssDocComment(
     : source.startsWith(DOC_COMMENT_START_TEXT, offset);
 }
 
+interface CssDocRecord {
+  name: string;
+  doc: ParsedDoc;
+  nodes: ChildNode[];
+  source?: CssSource;
+}
+
+function recordFromComment(
+  node: Extract<ChildNode, { type: "comment" }>,
+  css: string,
+  configuration: CssDocConfiguration,
+  parse: NonNullable<ParseOptions["parse"]>,
+  options: ParseOptions,
+): CssDocRecord | undefined {
+  if (!isCssDocComment(node, css)) return undefined;
+  const name = options.isRecordBoundary
+    ? options.isRecordBoundary(node.text)
+    : recordNameOf(node.toString(), configuration);
+  if (!name) return undefined;
+  const start = node.source?.start;
+  const source: CssSource | undefined =
+    options.fileName || start
+      ? { file: options.fileName, line: start?.line, column: start?.column }
+      : undefined;
+  return {
+    name,
+    doc: parseDocComment(node.toString(), configuration, parse),
+    nodes: [],
+    source,
+  };
+}
+
 /**
  * Parse a CSS string into a documentation model. Records are delimited by `/**` doc comments carrying a
  * record tag (`@component`/`@name` by default; override via {@link ParseOptions.isRecordBoundary});
@@ -1132,27 +1234,14 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
   );
   const parse = options.parse ?? parsePostcss;
   const root = parse(css);
-  type Record_ = { name: string; doc: ParsedDoc; nodes: ChildNode[]; source?: CssSource };
-  const records: Record_[] = [];
-  let current: Record_ | null = null;
+  const records: CssDocRecord[] = [];
+  let current: CssDocRecord | null = null;
 
   for (const node of root.nodes) {
-    if (node.type === "comment" && isCssDocComment(node, css)) {
-      const name = options.isRecordBoundary
-        ? options.isRecordBoundary(node.text)
-        : recordNameOf(node.toString(), configuration);
-      if (name) {
-        const start = node.source?.start;
-        const source: CssSource | undefined =
-          options.fileName || start
-            ? { file: options.fileName, line: start?.line, column: start?.column }
-            : undefined;
-        current = {
-          name,
-          doc: parseDocComment(node.toString(), configuration, parse),
-          nodes: [],
-          source,
-        };
+    if (node.type === "comment") {
+      const record = recordFromComment(node, css, configuration, parse, options);
+      if (record) {
+        current = record;
         records.push(current);
         continue;
       }

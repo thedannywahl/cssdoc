@@ -239,6 +239,27 @@ improves from 81.9 to 82.5. The core build, all 43 workspace checks, and all 28 
 including packed full/lite tests. The collector and element-profile resolver remain structural
 hotspots; strict health is not activated yet.
 
+### AST collector and record ownership
+
+The next parser slice separates comment handling, at-rule facts, selector facts, and recursion.
+Traversal context carries scope eligibility and the current `&`/`:scope` base without mutating
+the parent context. Pending descriptions and replacement notes belong to one traversal level;
+only a rule consumes them. Nested at-rules don't borrow pending parent prose, and nested rules
+retain the same root only when every selector branch preserves it.
+
+The collector moves from 79/250 cyclomatic/cognitive complexity to 7/6. Element-profile
+term application separates inclusion, exclusion, and group expansion; the resolver moves
+from 17/44 to 6/7. Record-comment construction retains opener checks, custom boundary callbacks,
+and source locations while the public parser moves from 15/20 to 8/11. Touched selector,
+function, legend, and token readers use typed named captures with fresh global cursors.
+
+No function in the parser file exceeds the structural thresholds. Its total cognitive
+complexity falls from 488 to 304, and its maintainability index improves from 82.5 to 83.1.
+The workspace warning pilot falls to 99 warnings with zero errors, and the parser file has
+no Oxlint diagnostics. The core build, all 43 checks, all 28 test tasks, all 52 publication
+checks, and the docs build pass, including the packed full/lite contracts.
+Other workspace hotspots remain; Stage 4 and strict health activation are still in progress.
+
 ### Health and coverage policy
 
 The initial health policy requires A at 85 or higher and rejects every cyclomatic/cognitive
