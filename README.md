@@ -60,9 +60,16 @@ vp run check      # generated contracts + Fallow + format + lint + types + schem
 vp run lint:json  # JSON/JSONC syntax and data-interchange checks
 vp run docs:lint  # authored docs Markdown syntax and link-text checks
 vp run type-check # run tsc across every workspace project
-vp run test       # health/lint policy probes + every package's tests
+vp run test       # health/lint/audit policy probes + every package's tests
 vp run check:publish # check each package with publint and ATTW
 ```
+
+`vp run fallow:audit --base <sha>` compares changes with the actual target commit.
+`vp run fallow:staged` reads the Git index, not unstaged or untracked files.
+Both analyses are uncached and exclude the advisory styling pilot. CI collects PR audit reports
+with read-only permissions; the full `check:fallow` gates still run once through `check`.
+Set `CSSDOC_FALLOW_STAGED=1` to opt into an index audit after the hook's existing staged fixes.
+See [the adoption record](./docs/fallow-adoption.md) for policy, timings, and pilot limitations.
 
 Package configs merge shared lint, format, and library pack settings from `vite.config.base.ts`.
 Source modules use ESM. The extension's css-tree shim retains `require` because esbuild resolves it

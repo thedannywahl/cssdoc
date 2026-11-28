@@ -136,6 +136,15 @@ const config: UserConfig = mergeConfig(
           command:
             "node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --no-cache",
         },
+        "fallow:audit": {
+          cache: false,
+          command: "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-audit.mjs",
+        },
+        "fallow:staged": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-audit.mjs --staged",
+        },
         "check:fallow:health": {
           cache: false,
           command:
@@ -148,7 +157,8 @@ const config: UserConfig = mergeConfig(
         },
         test: {
           cache: false,
-          command: "vp test scripts/fallow-health.test.mjs && vp run -r test",
+          command:
+            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs && vp run -r test",
         },
         "check:publish": {
           cache: false,

@@ -384,3 +384,38 @@ with its SHA-256 unchanged. Previous auto-detected scores remain advisory histor
 observations, not reproducible gate evidence. Focused tests prove that coverage input
 rejection preserves the files, CRAP warnings don't block, nested structural complexity
 fails while the grade stays A, and the score threshold fails independently.
+
+## Stage 5: PR and index orchestration
+
+`vp run fallow:audit --base <sha>` runs the native new-only audit against an explicit target.
+CI passes the pull request's base SHA through a quoted environment variable, fetches full
+history, and uploads reports even after a failure. Analysis permissions remain read-only.
+Release readiness also fetches history; publishing behavior hasn't changed. The existing
+`check` and `ready` paths retain exactly one full Fallow gate.
+
+The PR pilot uses `--advisory`: native quality exit 1 remains visible in its JSON report but
+doesn't block the PR audit step. Missing bases, process failures, and other tool exits still
+fail. This isn't a substitute for the required full-workspace checks. Native audit JSON
+uses kind `audit`, schema 14. Styling is excluded with `--no-css` until its independent pilot
+supports a blocking policy.
+
+`vp run fallow:staged` reads the index after `vp staged` applies fixes. Enable it locally
+with `CSSDOC_FALLOW_STAGED=1`; it remains opt-in. The hook preserves failures from both commands.
+An empty index reports that it checked nothing, not evidence of a clean full workspace.
+Both tasks run the graph-only coverage-input guard and disable analysis caching.
+
+Cold/warm native audit time on the ten-file dirty implementation tree was 1,107/1,191 ms;
+an empty-index control took 106/176 ms. These are native analysis times, not total hook
+or hosted-CI times. No caching or default hook activation is justified by the empty control.
+The populated nine-file index took 1,353/1,114 ms and returned advisory warnings; it adds
+over a second of analysis before task startup, so the regular commit hook stays opt-in.
+
+Nine isolated Git-fixture tests cover clean and docs-only target comparisons, last-import
+deletion in an untouched file, staged versus unstaged/untracked source, required health,
+architecture and clone failures, missing-base errors even in advisory mode, and preserving
+a new-error report in advisory mode. Together with the existing health/lint probes, 22 tests
+pass. Fixtures never stage or commit in the contributor's working tree.
+
+The exact `fallow-similar-code` dev dependency is loaded by Fallow's native launcher rather than
+imported by repository code. The pinned detector doesn't recognize that edge; its one-name
+`ignoreDependencies` entry records this tooling dependency, not a broader dependency exemption.

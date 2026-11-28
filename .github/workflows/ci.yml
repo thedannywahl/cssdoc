@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
@@ -35,7 +37,12 @@ jobs:
         run: |
           vp run fallow:report
           vp exec fallow dead-code --production --format json --quiet --no-cache > .fallow-reports/production.json
-      - name: Upload Fallow baseline
+      - name: Audit changes against the PR target
+        if: github.event_name == 'pull_request'
+        env:
+          FALLOW_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: vp run fallow:audit --advisory --base "$FALLOW_PR_BASE" --output-file .fallow-reports/audit.json
+      - name: Upload Fallow reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -43,7 +50,7 @@ jobs:
           path: .fallow-reports/
           if-no-files-found: error
       - run: vp run build
-      - run: vp run check # format + lint + typecheck
+      - run: vp run check # required Fallow gates + format + lint + typecheck
       - run: vp run test
       - run: vp run check:publish # publint + ATTW
 

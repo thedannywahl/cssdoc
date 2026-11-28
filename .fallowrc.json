@@ -3,6 +3,7 @@
   "minimumVersion": "3.50.0",
   "failOnParseError": true,
   "includeEntryExports": true,
+  "ignoreDependencies": ["fallow-similar-code"],
   "ignoreExports": [
     {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
@@ -48,6 +49,7 @@
     "docs/examples/x-banner.css"
   ],
   "supportEntry": [
+    "scripts/fallow-audit.mjs",
     "scripts/check-fallow-health-inputs.mjs",
     "scripts/sync-model-schema.ts",
     "scripts/sync-regex.ts",
