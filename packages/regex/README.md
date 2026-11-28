@@ -68,6 +68,11 @@ sync command scans local TypeScript and JavaScript declarations without importin
 consumer modules. It writes each owner's type-only `generated/regex-capture-names.ts`; local keys
 use the module-relative path and binding name, such as `"modifier.QUOTED"`.
 Import local maps with `import type`, and don't maintain capture unions by hand.
+Sync validates each literal's asserted key and owning generated map, including aliased type imports
+and JSDoc assertions. Shared assertions must also match their source-registry entry.
+Read individual captures through typed `.exec()` results and named `groups` fields, not positional
+slots. Keep `[0]` for the full match, check capture participation, and give shared group helpers a
+closed contract instead of a string index signature.
 
 Direct aliases retain the shared declaration's type. Clone global/sticky patterns at their original
 scope with `new RegExp(SHARED, flags) as typeof SHARED`, so capture contracts don't erase cursor
@@ -75,7 +80,9 @@ ownership. Runtime-configured regex syntax still uses native `RegExp`.
 Oxc and regexpp are root dev dependencies; neither parser nor generated type map enters a runtime bundle.
 
 Sync also checks the required identifier bodies in `CSS_IDENTIFIER`, `CSSDOC_COMPONENT_REF`,
-`CSSDOC_PART_NAME`, `CSSDOC_CSSSTATE_NAME`, and `CSSDOC_VARIANT_NAME`. It selects capture wrappers by
+`CSSDOC_PART_NAME`, `CSSDOC_CSSSTATE_NAME`, `CSSDOC_VARIANT_NAME`, and `CSSDOC_MODIFIER_NAME`, plus the
+unit in `CSS_DIMENSION` and the identifier suffixes after the optional custom-property prefix in
+`CSS_PROPERTY_NAME` and `CSSDOC_CSSPROP_NAME`. It selects capture wrappers by
 AST position, not by capture name. Keep their fragment spelling and matching flags (`i`, `m`, `s`,
 `u`, and `v`) aligned, including after lint autofixes. Inline flag modifiers fail explicitly until
 the check supports them. Cursor/index flags (`g`, `y`, and `d`) aren't fragment matching flags.
@@ -86,6 +93,8 @@ Sync removes only recognized generated local maps whose owner no longer has name
 The root check runs it before lint/type-checking. Fragment drift prevents generation from writing,
 so regeneration can't hide an inconsistent literal. Capture-only renames update the map without
 fragment drift, and TypeScript then reports callers that still use the old name.
+Capture-map rendering and file checks run in-process. The CLI applies workspace formatting at the
+output boundary; unit tests don't start a formatter for each generation.
 
 All patterns are exported from `definitions.ts` as a single `PATTERN_DEFINITIONS` object:
 

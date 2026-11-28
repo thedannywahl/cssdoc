@@ -13,19 +13,29 @@ import { parseRegExpLiteral, visitRegExpAST, type AST } from "@eslint-community/
 
 import { PATTERN_DEFINITIONS } from "../packages/regex/src/definitions/patterns.ts";
 import type { UnifiedPatternDef } from "../packages/regex/src/types.ts";
-import { localCaptureMaps, localCaptureTargets } from "./regex-local.ts";
+import {
+  localCaptureMaps,
+  localCaptureTargets,
+  validateSharedCaptureAssertions,
+} from "./regex-local.ts";
 
 type Registry = Readonly<Record<string, Pick<UnifiedPatternDef, "regex">>>;
 
 const TARGET = fileURLToPath(
   new URL("../packages/regex/src/generated/capture-names.ts", import.meta.url),
 );
-const IDENTIFIER_FRAGMENTS: Readonly<Record<string, "outer" | "first-nested">> = {
+const IDENTIFIER_FRAGMENTS: Readonly<
+  Record<string, "outer" | "first-nested" | "dimension-unit" | "property-suffix">
+> = {
   CSS_IDENTIFIER: "outer",
   CSSDOC_COMPONENT_REF: "first-nested",
   CSSDOC_PART_NAME: "outer",
   CSSDOC_CSSSTATE_NAME: "outer",
   CSSDOC_VARIANT_NAME: "outer",
+  CSSDOC_MODIFIER_NAME: "outer",
+  CSS_DIMENSION: "dimension-unit",
+  CSS_PROPERTY_NAME: "property-suffix",
+  CSSDOC_CSSPROP_NAME: "property-suffix",
 };
 
 function identifierFragment(name: string, ast: AST.RegExpLiteral): string {
@@ -37,6 +47,25 @@ function identifierFragment(name: string, ast: AST.RegExpLiteral): string {
     },
   });
   const { alternatives } = ast.pattern;
+  if (IDENTIFIER_FRAGMENTS[name] === "dimension-unit") {
+    const elements = alternatives[0]?.elements;
+    const boundary = elements?.[0];
+    const value = elements?.[1];
+    const unit = elements?.[2];
+    if (
+      alternatives.length !== 1 ||
+      elements?.length !== 3 ||
+      boundary?.type !== "Assertion" ||
+      boundary.kind !== "lookbehind" ||
+      !boundary.negate ||
+      value?.type !== "CapturingGroup" ||
+      unit?.type !== "CapturingGroup" ||
+      unit.alternatives.length !== 1
+    ) {
+      throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
+    }
+    return unit.alternatives[0].raw;
+  }
   const outer = alternatives[0]?.elements[0];
   if (
     alternatives.length !== 1 ||
@@ -54,6 +83,25 @@ function identifierFragment(name: string, ast: AST.RegExpLiteral): string {
     throw new Error(
       `${name}: expected the first nested capture inside the outer reference capture`,
     );
+  }
+  if (IDENTIFIER_FRAGMENTS[name] === "property-suffix") {
+    const [prefix, ...identifier] = selected.alternatives[0].elements;
+    if (
+      prefix?.type !== "Quantifier" ||
+      prefix.min !== 0 ||
+      prefix.max !== 1 ||
+      prefix.element.type !== "CapturingGroup" ||
+      prefix.element.alternatives.length !== 1 ||
+      prefix.element.alternatives[0].raw !== "--" ||
+      identifier.length !== 2 ||
+      identifier[0].type !== "CharacterClass" ||
+      identifier[1].type !== "Quantifier"
+    ) {
+      throw new Error(
+        `${name}: expected an optional custom-property capture followed by an identifier`,
+      );
+    }
+    return identifier.map((element) => element.raw).join("");
   }
   return selected.alternatives[0].raw;
 }
@@ -93,7 +141,7 @@ function validateIdentifiers(asts: ReadonlyMap<string, AST.RegExpLiteral>): void
   }
 }
 
-/** Derive a formatted capture map after validating required shared fragments. */
+/** Render a deterministic capture map in-process after validating required shared fragments. */
 export function generateCaptureNames(definitions: Registry = PATTERN_DEFINITIONS): string {
   const asts = new Map<string, AST.RegExpLiteral>();
   const entries: string[] = [];
@@ -125,7 +173,12 @@ export interface CaptureNames {
 ${entries.join("\n")}
 }
 `;
-  return execFileSync("vp", ["fmt", "--stdin-filepath", TARGET], {
+  return source;
+}
+
+/** Apply workspace formatting only at the CLI boundary. */
+export function formatCaptureMap(source: string, target: string): string {
+  return execFileSync("vp", ["fmt", "--stdin-filepath", target], {
     input: source,
     encoding: "utf8",
   });
@@ -137,8 +190,12 @@ export function syncRegex(
   target: string = TARGET,
   definitions: Registry = PATTERN_DEFINITIONS,
   root?: string,
+  format: (source: string, target: string) => string = formatCaptureMap,
 ): void {
-  const source = generateCaptureNames(definitions);
+  if (target === TARGET) {
+    validateSharedCaptureAssertions(fileURLToPath(new URL("..", import.meta.url)), definitions);
+  }
+  const source = format(generateCaptureNames(definitions), target);
   const outputs = new Map([[target, source]]);
   const localRoot =
     root ?? (target === TARGET ? fileURLToPath(new URL("..", import.meta.url)) : undefined);
@@ -157,13 +214,7 @@ export interface CaptureNames {
 ${entries.join("\n")}
 }
 `;
-      outputs.set(
-        localTarget,
-        execFileSync("vp", ["fmt", "--stdin-filepath", localTarget], {
-          input: localSource,
-          encoding: "utf8",
-        }),
-      );
+      outputs.set(localTarget, format(localSource, localTarget));
     }
   }
   const orphans = localRoot
@@ -190,4 +241,6 @@ ${entries.join("\n")}
   if (!check) for (const path of orphans) unlinkSync(path);
 }
 
-if (import.meta.main) syncRegex(process.argv.includes("--check"));
+if (import.meta.main) {
+  syncRegex(process.argv.includes("--check"));
+}

@@ -106,7 +106,10 @@ const dialectFromLang = (lang: string | undefined): CssDialect => {
  * (including plain `.css`/`.scss`/`.less`, which callers should feed through as-is rather than project).
  */
 export const detectEmbeddedHost = (filename?: string): EmbeddedHost | undefined => {
-  const ext = filename?.toLowerCase().match(FILE_EXTENSION)?.[1];
+  const ext =
+    filename === undefined
+      ? undefined
+      : FILE_EXTENSION.exec(filename.toLowerCase())?.groups.extension;
   if (!ext) return undefined;
   if (["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"].includes(ext)) return "js";
   if (["html", "htm", "vue", "svelte", "astro"].includes(ext)) return "html";
@@ -230,7 +233,9 @@ function scanHtml(src: string): { regions: Region[] } {
     closeTag.lastIndex = contentStart;
     const close = closeTag.exec(maskedSource)?.index ?? -1;
     const end = close === -1 ? maskedSource.length : close;
-    const lang = LANG_ATTRIBUTE.exec(m[1])?.[1];
+    const { attributes } = m.groups;
+    if (attributes === undefined) throw new Error("Style opener is missing its attributes capture");
+    const lang = LANG_ATTRIBUTE.exec(attributes)?.groups.language;
     regions.push({ start: contentStart, end, host: "html", dialect: dialectFromLang(lang) });
     open.lastIndex = close === -1 ? maskedSource.length : close;
     m = open.exec(maskedSource);
@@ -248,7 +253,9 @@ function scanMarkdown(src: string): { regions: Region[] } {
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   let m = fence.exec(src);
   while (m) {
-    const lang = m[2].toLowerCase();
+    const { language } = m.groups;
+    if (language === undefined) throw new Error("Markdown fence is missing its language capture");
+    const lang = language.toLowerCase();
     const contentStart = m.index + m[0].length;
     const close = src.indexOf(`${LINE_FEED_CHAR}${MARKDOWN_BACKTICK_FENCE_TEXT}`, contentStart - 1);
     const end = close === -1 ? src.length : close + 1;
@@ -452,6 +459,28 @@ const WORD = new RegExp(NON_WHITESPACE_RUN, "gu");
 // form guards against `://` (URLs) so a `href="http://…"` isn't mistaken for a line comment.
 const COMMENT_RES = [/<!--[\s\S]*?-->/gu, /\/\*[\s\S]*?\*\//gu, /(?<![:/])\/{2}[^\n]*/gu];
 
+function* namedMatches<Names extends string>(pattern: NamedRegExp<Names>, source: string) {
+  if (!pattern.global) throw new TypeError("Named match iteration requires a global regex");
+  // Like matchAll, iterate a clone so callers retain their cursor, including on early exit.
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Native clones retain their source capture contract. */
+  const matcher = new RegExp(pattern) as NamedRegExp<Names>;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  matcher.lastIndex = pattern.lastIndex;
+  for (let match = matcher.exec(source); match; match = matcher.exec(source)) {
+    if (match[0].length === 0) {
+      const point = source.codePointAt(matcher.lastIndex);
+      matcher.lastIndex +=
+        (matcher.unicode || matcher.unicodeSets) && point !== undefined && point > 0xff_ff ? 2 : 1;
+    }
+    yield match;
+  }
+}
+
+function requiredClassCapture(value: string | undefined): string {
+  if (value === undefined) throw new Error("Required class-usage capture did not participate");
+  return value;
+}
+
 /** Blank every `${ … }` interpolation in a template-literal body to same-length spaces, so a static
  * prefix like `-icon-` followed by an interpolation still tokenizes to `-icon-` instead of the raw expression
  * text (which would never match a documented modifier or its `*` family). */
@@ -497,10 +526,10 @@ export function scanClassUsages(source: string): ClassUsageSite[] {
   // Blank comments first (same length, so offsets still map to `source`) — commented-out markup like
   // `<!-- <div class="tabs tabs--boxed"></div> -->` must not be read as a real usage.
   const scanned = maskComments(source);
-  for (const tag of scanned.matchAll(TAG)) {
-    const attrs = tag[2];
+  for (const tag of namedMatches(TAG, scanned)) {
+    const attrs = tag.groups.attributes;
     if (!attrs) continue;
-    const elementName = tag[1]?.toLowerCase();
+    const elementName = tag.groups.name?.toLowerCase();
     const base = (tag.index ?? 0) + tag[0].length - 1 - attrs.length; // absolute start of the attrs
     const tokens: ClassToken[] = [];
     const pushWords = (raw: string, rawBase: number): void => {
@@ -510,25 +539,28 @@ export function scanClassUsages(source: string): ClassUsageSite[] {
       }
     };
     const pushLiterals = (expr: string, exprBase: number): void => {
-      for (const s of expr.matchAll(STRING_LITERAL)) {
-        const body = s[1] === BACKTICK_CHAR ? maskTemplateInterpolations(s[2]) : s[2];
+      for (const s of namedMatches(STRING_LITERAL, expr)) {
+        const value = requiredClassCapture(s.groups.value);
+        const body = s.groups.quote === BACKTICK_CHAR ? maskTemplateInterpolations(value) : value;
         pushWords(body, exprBase + (s.index ?? 0) + 1); // +1 skips the opening quote
       }
     };
-    for (const a of attrs.matchAll(STATIC_CLASS)) {
-      const raw = a[2] ?? a[3] ?? "";
+    for (const a of namedMatches(STATIC_CLASS, attrs)) {
+      const raw = a.groups.doubleValue ?? a.groups.singleValue ?? "";
       pushWords(raw, base + (a.index ?? 0) + a[0].length - 1 - raw.length);
     }
-    for (const a of attrs.matchAll(JSX_CLASS)) {
-      pushLiterals(a[1], base + (a.index ?? 0) + a[0].length - 1 - a[1].length);
+    for (const a of namedMatches(JSX_CLASS, attrs)) {
+      const expression = requiredClassCapture(a.groups.expression);
+      pushLiterals(expression, base + a.index + a[0].length - 1 - expression.length);
     }
-    for (const a of attrs.matchAll(VUE_BOUND)) {
-      const raw = a[2] ?? a[3] ?? "";
+    for (const a of namedMatches(VUE_BOUND, attrs)) {
+      const raw = a.groups.doubleValue ?? a.groups.singleValue ?? "";
       pushLiterals(raw, base + (a.index ?? 0) + a[0].length - 1 - raw.length);
     }
-    for (const a of attrs.matchAll(SVELTE_CLASS)) {
-      const start = base + (a.index ?? 0) + a[0].length - a[1].length;
-      tokens.push({ token: a[1], start, end: start + a[1].length });
+    for (const a of namedMatches(SVELTE_CLASS, attrs)) {
+      const name = requiredClassCapture(a.groups.name);
+      const start = base + a.index + a[0].length - name.length;
+      tokens.push({ token: name, start, end: start + name.length });
     }
     if (tokens.length > 0) sites.push({ tokens, ...(elementName ? { elementName } : {}) });
   }

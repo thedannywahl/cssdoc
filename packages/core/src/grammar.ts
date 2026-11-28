@@ -476,7 +476,7 @@ export function deriveSelectorName(sel: string): string {
   if (sel.startsWith(POUND_CHAR)) return sel.slice(1);
   if (sel.startsWith(":host")) return "host";
 
-  const attrKey = SELECTOR_ATTR_KEY.exec(sel)?.[1];
+  const attrKey = SELECTOR_ATTR_KEY.exec(sel)?.groups.name;
   if (attrKey) return attrKey;
 
   return sel.replace(LEADING_NON_WORD, "") || sel;
@@ -497,17 +497,32 @@ function deriveModifierKey(sel: string): string {
   return sel;
 }
 
+function requiredCapture(value: string | undefined): string {
+  if (value === undefined) throw new Error("Required doc-grammar capture did not participate");
+  return value;
+}
+
 /** Split a tag's argument into `head` (a selector/name/token) and `description` on ` — ` or ` - `. */
 function splitDesc(rest: string): { head: string; description?: string } {
   const m = DESCRIPTION.exec(rest);
-  if (m) return { head: m[1], description: normalizeMultilineDescription(m[2]) };
+  if (m) {
+    return {
+      head: requiredCapture(m.groups.name),
+      description: normalizeMultilineDescription(requiredCapture(m.groups.description)),
+    };
+  }
   return { head: rest.trim() || rest };
 }
 
 /** Split any argument into `query` (everything before the first ` — `/` - `) and `description`. */
 function splitQuery(rest: string): { query: string; description?: string } {
   const m = QUERY.exec(rest);
-  if (m) return { query: m[1].trim(), description: normalizeMultilineDescription(m[2]) };
+  if (m) {
+    return {
+      query: requiredCapture(m.groups.selector).trim(),
+      description: normalizeMultilineDescription(requiredCapture(m.groups.description)),
+    };
+  }
   return { query: rest.trim() };
 }
 
@@ -535,7 +550,7 @@ function parseCanonicalAndNote(
 
   const link = LINK.exec(trimmed);
   if (link) {
-    const canonical = normalizeCanonical(link[1]);
+    const canonical = normalizeCanonical(requiredCapture(link.groups.reference));
 
     const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
     return { canonical, note };
@@ -543,8 +558,8 @@ function parseCanonicalAndNote(
   if (allowBareCanonical) {
     const bare = BARE.exec(trimmed);
     if (bare) {
-      const canonical = normalizeCanonical(bare[1]);
-      const note = bare[2].trim() || undefined;
+      const canonical = normalizeCanonical(requiredCapture(bare.groups.reference));
+      const note = requiredCapture(bare.groups.note).trim() || undefined;
       return { canonical, note };
     }
   }
@@ -556,43 +571,56 @@ function parseModifierBody(description: string | undefined): DocModifier {
   // A description beginning `@deprecated …` marks the modifier deprecated. A `{@link -canonical}` in the
   // remainder names the modifier to use instead; any other text is the free-text note.
 
-  const dep = description?.match(DEPRECATED);
+  const dep = description === undefined ? undefined : DEPRECATED.exec(description);
   if (dep) {
-    const parsed = parseCanonicalAndNote(dep[1], false);
+    const parsed = parseCanonicalAndNote(requiredCapture(dep.groups.note), false);
     if (!parsed.note && !parsed.canonical) return { deprecatedFlag: true };
     return { deprecated: parsed.note, deprecatedCanonical: parsed.canonical };
   }
   // A description beginning `@alias …` maps this modifier to a canonical one while keeping both names
   // valid. The canonical may be authored as `{@link -canonical}` or `-canonical` directly.
 
-  const alias = description?.match(ALIAS);
+  const alias = description === undefined ? undefined : ALIAS.exec(description);
   if (alias) {
-    const parsed = parseCanonicalAndNote(alias[1], true);
+    const parsed = parseCanonicalAndNote(requiredCapture(alias.groups.note), true);
     return { alias: parsed.note, aliasCanonical: parsed.canonical };
   }
   // A description beginning `@interaction …` marks a JS-toggled class with no CSS declarations of its
   // own (e.g. `@modifier -should-animate — @interaction Toggled while the ring grows.`); it's exempt
   // from the "documented modifier isn't defined by any selector" check.
 
-  const inter = description?.match(INTERACTION);
-  if (inter) return { description: inter[1].trim() || undefined, interaction: true };
+  const inter = description === undefined ? undefined : INTERACTION.exec(description);
+  if (inter) {
+    return {
+      description: requiredCapture(inter.groups.note).trim() || undefined,
+      interaction: true,
+    };
+  }
   // A description beginning `@global …` marks this modifier as applying to any record.
 
-  const glob = description?.match(GLOBAL);
-  if (glob) return { description: glob[1].trim() || undefined, global: true };
+  const glob = description === undefined ? undefined : GLOBAL.exec(description);
+  if (glob) {
+    return { description: requiredCapture(glob.groups.note).trim() || undefined, global: true };
+  }
   // A description beginning `@affects <component>.<target> …` names a descendant record (a part, pseudo,
   // or state on it) whose rendering this modifier changes — e.g. a `-layout-stacked` modifier on `table`
   // that changes how `table-cell` renders, via `.table.-layout-stacked .table-cell::before {…}` in
   // table-cell's own stylesheet, which otherwise has nothing on `table`'s side pointing a reader there.
 
-  const aff = description?.match(AFFECTS_TAG);
+  const aff = description === undefined ? undefined : AFFECTS_TAG.exec(description);
   if (aff) {
-    const rest = aff[1].trim();
+    const rest = requiredCapture(aff.groups.note).trim();
 
     const m = AFFECTS.exec(rest);
     if (m) {
       return {
-        affects: [{ component: m[1], target: m[2], description: m[3]?.trim() || undefined }],
+        affects: [
+          {
+            component: requiredCapture(m.groups.component),
+            target: requiredCapture(m.groups.modifier),
+            description: m.groups.description?.trim() || undefined,
+          },
+        ],
       };
     }
     return { description: rest || undefined };
@@ -662,8 +690,11 @@ export function parseDocComment(
   for (const [blockIndex, block] of blocks.entries()) {
     const m = BLOCK_HEADER.exec(block.text);
     if (!m) continue;
-    const tagName = m[1];
-    const rest = m[2].trim();
+    const { tag: tagName, text } = m.groups;
+    if (tagName === undefined || text === undefined) {
+      throw new Error("Doc block header is missing its tag or text capture");
+    }
+    const rest = text.trim();
     const definition = configuration.tryGetTagDefinition(tagName);
     if (!definition || !configuration.isTagSupported(definition)) continue;
 
@@ -706,9 +737,9 @@ export function parseDocComment(
       const parsedHeader = HEADER.exec(header);
       if (PRIVATE.test(header)) (doc.privateExamples ??= []).push(doc.examples.length);
       if (proseStart !== undefined && parsedHeader) {
-        if (parsedHeader[1]) {
+        if (parsedHeader.groups.labels) {
           (doc.exampleLabels ??= {})[doc.examples.length] = [
-            ...new Set(parsedHeader[1].split(",").map((label) => label.trim())),
+            ...new Set(parsedHeader.groups.labels.split(",").map((label) => label.trim())),
           ];
         }
         let bodyEnd = block.text.length;
@@ -730,11 +761,11 @@ export function parseDocComment(
         continue;
       }
 
-      const legacyBody = m[2].replace(HEADER_WHITESPACE, "");
+      const legacyBody = text.replace(HEADER_WHITESPACE, "");
       const legacyHeader = LABELS_HEADER.exec(legacyBody);
-      if (legacyHeader) {
+      if (legacyHeader?.groups.labels !== undefined) {
         (doc.exampleLabels ??= {})[doc.examples.length] = [
-          ...new Set(legacyHeader[1].split(",").map((label) => label.trim())),
+          ...new Set(legacyHeader.groups.labels.split(",").map((label) => label.trim())),
         ];
       }
       // Unescape Markdown fences authored inside a JS `css` template.
@@ -890,10 +921,12 @@ function applyBlockTag(
 
       const propMatch = PROPERTY.exec(rest);
       if (propMatch) {
-        const description = propMatch[3].trim().replace(DESCRIPTION_MARKER, "");
+        const description = requiredCapture(propMatch.groups.description)
+          .trim()
+          .replace(DESCRIPTION_MARKER, "");
         doc.cssProperties.push({
-          name: propMatch[1],
-          syntax: propMatch[2],
+          name: requiredCapture(propMatch.groups.name),
+          syntax: propMatch.groups.syntax,
           description: description ? normalizeMultilineDescription(description) : undefined,
         });
       }
@@ -913,7 +946,12 @@ function applyBlockTag(
         const head = selMatch?.[0] ?? rest;
 
         const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
-        doc.cssStates.set(head, descMatch ? normalizeMultilineDescription(descMatch[1]) : "");
+        doc.cssStates.set(
+          head,
+          descMatch
+            ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
+            : "",
+        );
         break;
       }
       const { head, description } = splitDesc(rest);
@@ -928,8 +966,8 @@ function applyBlockTag(
     }
     case "element": {
       const m = ELEMENT.exec(rest);
-      const profile = m ? m[1] : "";
-      const body = (m ? m[2] : rest).trim();
+      const profile = m ? requiredCapture(m.groups.name) : "";
+      const body = (m ? requiredCapture(m.groups.value) : rest).trim();
       if (!body) break;
       const existing = doc.elements.get(profile) ?? [];
       existing.push(body);
@@ -939,7 +977,7 @@ function applyBlockTag(
     case "function": {
       const nameMatch = FUNCTION_NAME.exec(rest);
       const { description } = splitDesc(rest);
-      if (nameMatch) doc.functions.set(nameMatch[1], description ?? "");
+      if (nameMatch) doc.functions.set(requiredCapture(nameMatch.groups.name), description ?? "");
       break;
     }
     case "keyframes": {
@@ -979,8 +1017,8 @@ function applyBlockTag(
       const cleaned = rest.replace("{@private}", "").trim();
       const match = ANNOTATION_ROW.exec(cleaned);
       if (match) {
-        const id = match[1];
-        const text = match[2].trim();
+        const id = requiredCapture(match.groups.name);
+        const text = requiredCapture(match.groups.description).trim();
         doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
         if (privateMarker) doc.privateAnnotationIds.add(id);
       }
@@ -991,10 +1029,12 @@ function applyBlockTag(
       const cleaned = rest.replace("{@private}", "").trim();
       const numeric = NUMERIC_REF_ROW.exec(cleaned);
       if (numeric) {
-        const ref = Number(numeric[1]);
+        const ref = Number(requiredCapture(numeric.groups.number));
         if (privateMarker) doc.privateAnnotationIds.add(ref);
         doc.refs.push(ref);
-        const text = numeric[2].replace(NUMERIC_REF_PREFIX, "").trim();
+        const text = requiredCapture(numeric.groups.description)
+          .replace(NUMERIC_REF_PREFIX, "")
+          .trim();
         if (text) {
           if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
           if (privateMarker) doc.privateAnnotationIds.add(ref);
@@ -1003,8 +1043,10 @@ function applyBlockTag(
       }
       const named = NAMED_REF_ROW.exec(cleaned);
       if (named) {
-        const id = named[1];
-        const text = named[2].replace(NAMED_REF_PREFIX, "").trim() || undefined;
+        const id = requiredCapture(named.groups.name);
+        const text =
+          requiredCapture(named.groups.description).replace(NAMED_REF_PREFIX, "").trim() ||
+          undefined;
         doc.namedRefs.push({
           ref: NUMERIC_REF_ID.test(id) ? Number(id) : id,
           ...(text ? { text } : {}),
@@ -1064,8 +1106,17 @@ function applyBlockTag(
     case "member": {
       const m = MEMBER.exec(rest);
       if (m) {
-        if (canonical === "memberOf") doc.memberOf = { component: m[1], private: Boolean(m[2]) };
-        else doc.memberEntries.push({ name: m[1], private: Boolean(m[2]) });
+        if (canonical === "memberOf") {
+          doc.memberOf = {
+            component: requiredCapture(m.groups.name),
+            private: Boolean(m.groups.private),
+          };
+        } else {
+          doc.memberEntries.push({
+            name: requiredCapture(m.groups.name),
+            private: Boolean(m.groups.private),
+          });
+        }
       }
       break;
     }
@@ -1215,8 +1266,8 @@ export function splitPartArg(rest: string): {
   // Split on the description separator to isolate selector+alias from description.
 
   const descM = QUERY.exec(rest);
-  const selectorPlusAlias = (descM ? descM[1] : rest).trim();
-  const rawDescription = descM?.[2];
+  const selectorPlusAlias = (descM ? requiredCapture(descM.groups.selector) : rest).trim();
+  const rawDescription = descM?.groups.description;
   const description = rawDescription ? normalizeMultilineDescription(rawDescription) : undefined;
 
   // Greedy-match the last bare [\w-]+ token as a potential alias. A CSS selector segment always
@@ -1224,13 +1275,17 @@ export function splitPartArg(rest: string): {
   // token is the next selector segment, not an alias.
 
   const aliasM = SPLIT_PART_ARG_ALIAS.exec(selectorPlusAlias);
-  if (aliasM && TRAILING_COMBINATOR.exec(aliasM[1]) === null) {
-    return { selector: aliasM[1].trim(), name: aliasM[2], description };
+  if (aliasM && TRAILING_COMBINATOR.exec(requiredCapture(aliasM.groups.selector)) === null) {
+    return {
+      selector: requiredCapture(aliasM.groups.selector).trim(),
+      name: requiredCapture(aliasM.groups.alias),
+      description,
+    };
   }
 
   // No alias — derive the name from the final compound of the (possibly chained) selector.
 
-  const finalSeg = FINAL_SEGMENT.exec(selectorPlusAlias)?.[1] ?? selectorPlusAlias;
+  const finalSeg = FINAL_SEGMENT.exec(selectorPlusAlias)?.groups.selector ?? selectorPlusAlias;
   return { selector: selectorPlusAlias, name: deriveSelectorName(finalSeg), description };
 }
 
@@ -1255,8 +1310,8 @@ export function splitModifierArg(rest: string): {
   if (aliasMatch) {
     return {
       selector,
-      name: aliasMatch[1],
-      description: normalizeMultilineDescription(aliasMatch[2]),
+      name: requiredCapture(aliasMatch.groups.alias),
+      description: normalizeMultilineDescription(requiredCapture(aliasMatch.groups.description)),
     };
   }
 
@@ -1264,7 +1319,9 @@ export function splitModifierArg(rest: string): {
   return {
     selector,
     name: deriveModifierKey(selector),
-    description: descMatch ? normalizeMultilineDescription(descMatch[1]) : undefined,
+    description: descMatch
+      ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
+      : undefined,
   };
 }
 
@@ -1291,7 +1348,10 @@ function parseAnnotationsBody(raw: string): DocAnnotation[] {
     const marker = MARKER.exec(trimmed);
     if (marker) {
       if (current) rows.push(current);
-      current = { ref: Number(marker[1]), text: marker[2].trim() };
+      current = {
+        ref: Number(requiredCapture(marker.groups.number)),
+        text: requiredCapture(marker.groups.text).trim(),
+      };
       continue;
     }
     if (current) current.text = current.text ? `${current.text}\n${trimmed}` : trimmed;
@@ -1349,25 +1409,31 @@ function normalizeStructureAtRuleRef(
     const typedMedia = STRUCTURE_REF_TYPED_CUSTOM_MEDIA.exec(trimmed);
     if (typedMedia) {
       return {
-        selector: `@${name} ${typedMedia[1]} (${typedMedia[2]})`,
+        selector: `@${name} ${requiredCapture(typedMedia.groups.identifier)} (${requiredCapture(typedMedia.groups.profile)})`,
         cardinality: cardSplit.cardinality,
       };
     }
     const typed = STRUCTURE_REF_TYPED.exec(trimmed);
     if (!typed) return undefined;
     return {
-      selector: `@${name} ${typed[1]}${typed[2] ? `:${typed[2]}` : ""}`,
+      selector: `@${name} ${requiredCapture(typed.groups.identifier)}${typed.groups.profile ? `:${typed.groups.profile}` : ""}`,
       cardinality: cardSplit.cardinality,
     };
   }
   if (!trimmed) return { selector: `@${name}`, cardinality: cardSplit.cardinality };
   const customMedia = STRUCTURE_REF_CUSTOM_MEDIA.exec(trimmed);
   if (customMedia) {
-    return { selector: `@${name} (${customMedia[1]})`, cardinality: cardSplit.cardinality };
+    return {
+      selector: `@${name} (${requiredCapture(customMedia.groups.profile)})`,
+      cardinality: cardSplit.cardinality,
+    };
   }
   const profile = STRUCTURE_REF_PROFILE.exec(trimmed);
   if (!profile) return undefined;
-  return { selector: `@${name}:${profile[1]}`, cardinality: cardSplit.cardinality };
+  return {
+    selector: `@${name}:${requiredCapture(profile.groups.profile)}`,
+    cardinality: cardSplit.cardinality,
+  };
 }
 
 function resolveStructureMemberRef(
@@ -1379,9 +1445,9 @@ function resolveStructureMemberRef(
   const cardSplit = splitTrailingCardinality(params);
   const m = STRUCTURE_MEMBER.exec(cardSplit.params.trim());
   if (!m) return undefined;
-  const name = m[1];
-  const profile = m[2];
-  const privateFlag = Boolean(m[3]);
+  const name = requiredCapture(m.groups.name);
+  const { profile } = m.groups;
+  const privateFlag = Boolean(m.groups.private);
   return {
     selector: `@component ${currentParent}.${name}${profile ? `:${profile}` : ""}${privateFlag ? " private" : ""}`,
     cardinality: cardSplit.cardinality,
@@ -1393,10 +1459,12 @@ function structureReferenceComponentName(selector: string): string | undefined {
 
   const raw = selector.slice(1).trim();
   const typed = TYPED.exec(raw);
-  if (typed) return typed[1];
+  if (typed) return requiredCapture(typed.groups.identifier);
   const shorthand = SHORTHAND.exec(raw);
-  if (!shorthand || STRUCTURE_REF_KINDS.has(shorthand[1])) return undefined;
-  return shorthand[1];
+  if (!shorthand || STRUCTURE_REF_KINDS.has(requiredCapture(shorthand.groups.identifier))) {
+    return undefined;
+  }
+  return requiredCapture(shorthand.groups.identifier);
 }
 
 /** Build a {@link StructureNode} tree from one already-parsed level of a `@structure` body. */
@@ -1460,13 +1528,13 @@ function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string
     const rawSel = rule.selector.trim();
     const coloc = COLOC.exec(rawSel);
     const withoutColoc = coloc ? rawSel.replace(COLOC, "").trim() : rawSel;
-    const card = withoutColoc.match(STRUCTURE_CARDINALITY);
+    const card = STRUCTURE_CARDINALITY.exec(withoutColoc);
     const node: StructureNode = {
       selector: card ? withoutColoc.slice(0, card.index).trim() : withoutColoc,
       children: buildStructureNodes(rule.nodes ?? [], currentParent),
     };
     if (card?.groups) node.cardinality = cardinalityFromMatch(card.groups);
-    if (coloc) node.colocated = coloc[1].trim();
+    if (coloc) node.colocated = requiredCapture(coloc.groups.selector).trim();
     out.push(node);
   }
   return out;

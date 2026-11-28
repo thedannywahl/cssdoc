@@ -10,6 +10,13 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import type { StructureNode } from "./model.ts";
 
 type Cardinality = NonNullable<StructureNode["cardinality"]>;
+type CardinalityGroups = Record<
+  Extract<
+    LocalCaptureNames["cardinality.STRUCTURE_CARDINALITY"],
+    LocalCaptureNames["cardinality.TRAILING_CARDINALITY"]
+  >,
+  string | undefined
+>;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Match a structure cardinality suffix at the end of a string. */
 export const STRUCTURE_CARDINALITY =
@@ -32,9 +39,7 @@ function isBoundedCardinality(value: string): value is Cardinality {
 }
 
 /** Convert captured cardinality groups to a canonical value, if one is recognized. */
-export function cardinalityFromMatch(
-  groups: Record<string, string | undefined>,
-): Cardinality | undefined {
+export function cardinalityFromMatch(groups: CardinalityGroups): Cardinality | undefined {
   const bounded = groups.oomMax
     ? `one-or-more-max-${groups.oomMax}`
     : groups.max
@@ -72,9 +77,11 @@ export function cardinalityToken(cardinality: Cardinality): string {
       return "1..n";
     default: {
       const boundedMax = BOUNDED_MAX.exec(cardinality);
-      if (boundedMax) return `0..${boundedMax[1]}`;
+      if (boundedMax?.groups.max !== undefined) return `0..${boundedMax.groups.max}`;
       const boundedOneOrMoreMax = BOUNDED_ONE_OR_MORE_MAX.exec(cardinality);
-      if (boundedOneOrMoreMax) return `1..${boundedOneOrMoreMax[1]}`;
+      if (boundedOneOrMoreMax?.groups.max !== undefined) {
+        return `1..${boundedOneOrMoreMax.groups.max}`;
+      }
       return cardinality;
     }
   }

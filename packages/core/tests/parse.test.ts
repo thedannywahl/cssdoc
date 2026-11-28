@@ -2851,12 +2851,16 @@ test("@structure bounded `:max-<n>` and chained `:one-or-more:max-<n>` cardinali
 });
 
 test("cardinality captures preserve numeric spelling and reject invalid bounds", () => {
-  expect(cardinalityFromMatch({ max: "002" })).toBe("max-002");
-  expect(cardinalityFromMatch({ oomMax: "9007199254740993" })).toBe(
+  expect(cardinalityFromMatch({ max: "002", oomMax: undefined, kw: undefined })).toBe("max-002");
+  expect(cardinalityFromMatch({ oomMax: "9007199254740993", max: undefined, kw: undefined })).toBe(
     "one-or-more-max-9007199254740993",
   );
-  expect(cardinalityFromMatch({ max: "2px" })).toBeUndefined();
-  expect(cardinalityFromMatch({ oomMax: "-2" })).toBeUndefined();
+  expect(cardinalityFromMatch({ max: "2px", oomMax: undefined, kw: undefined })).toBeUndefined();
+  expect(cardinalityFromMatch({ oomMax: "-2", max: undefined, kw: undefined })).toBeUndefined();
+  const renamed = { renamedMax: "2", oomMax: undefined, kw: undefined };
+  // @ts-expect-error A renamed capture can't satisfy the helper's closed group contract.
+  const invalid = cardinalityFromMatch(renamed);
+  expect(invalid).toBeUndefined();
 });
 
 test("@structure bounded cardinality also parses on `@component` at-rule refs", () => {
