@@ -207,18 +207,33 @@ function formatPretty(results: FileResult[]): string {
   let errors = 0;
   let warnings = 0;
   for (const { file, violations } of results) {
-    if (violations.length === 0) continue;
-    lines.push(file);
-    for (const v of violations) {
-      if (v.severity === "error") errors++;
-      else warnings++;
-      lines.push(`  ${v.line}:0  ${v.severity}  [${v.rule}] ${v.message}`);
-    }
+    const counts = appendPrettyFile(file, violations, lines);
+    errors += counts.errors;
+    warnings += counts.warnings;
   }
   if (errors || warnings) {
     lines.push("", `${errors + warnings} problems (${errors} errors, ${warnings} warnings)`);
   }
   return lines.join("\n");
+}
+
+function appendPrettyFile(
+  file: string,
+  violations: FileResult["violations"],
+  lines: string[],
+): { errors: number; warnings: number } {
+  if (violations.length === 0) return { errors: 0, warnings: 0 };
+  lines.push(file);
+  let errors = 0;
+  let warnings = 0;
+  for (const violation of violations) {
+    if (violation.severity === "error") errors++;
+    else warnings++;
+    lines.push(
+      `  ${violation.line}:0  ${violation.severity}  [${violation.rule}] ${violation.message}`,
+    );
+  }
+  return { errors, warnings };
 }
 
 function formatGithub(results: FileResult[]): string {
