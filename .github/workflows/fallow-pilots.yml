@@ -23,6 +23,9 @@ jobs:
   report:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,12 +53,12 @@ jobs:
         run: |
           base=$(git rev-parse --verify --end-of-options "$FALLOW_BASE^{commit}")
           vp run fallow:mutation:plan --base "$base" --function-scope --output-file ../../.fallow-reports/mutation-plan.json
-          vp run fallow:mutation --base "$base" --function-scope --output-file ../../.fallow-reports/mutation.json
+          vp run fallow:mutation --base "$base" --function-scope --output-file ../../.fallow-reports/mutation.json 2>&1 | tee .fallow-reports/mutation-run.log
       - name: Regex fixture mutation pilot
         if: inputs.analysis == 'mutation-regex'
         run: |
           vp run @cssdoc/regex#fallow:mutation:plan --output-file ../../.fallow-reports/mutation-plan.json
-          vp run @cssdoc/regex#fallow:mutation --output-file ../../.fallow-reports/mutation.json
+          vp run @cssdoc/regex#fallow:mutation --output-file ../../.fallow-reports/mutation.json 2>&1 | tee .fallow-reports/mutation-run.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:

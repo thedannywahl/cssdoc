@@ -545,6 +545,7 @@ the changed-code scope. The manual workflow validates the base safely. The regex
 the primitive file, `--operators regex-literal`, and the regex package config.
 Output paths are relative to the package cwd. Side-effect pruning stays enabled.
 Release, publishing, and network suites stay outside both runner roots.
+An empty changed-code plan checked no mutants; it isn't evidence of test strength.
 
 An initial isolated core pilot against `6d3b79ff` plans 21 mutants in `supportedBlockTag`.
 It runs five: three killed, two survived, one additional no-coverage mutant, and fifteen
@@ -552,8 +553,15 @@ pending; score 60%, completion partial (`mutant-limit`). There are no baseline/r
 or changed tracked paths. The two survivors remove defensive guards whose scan/configuration
 invariants retain the same public behavior; don't silently mark them killed or equivalent.
 The no-coverage capture-error branch is also retained. No observable assertion gap was verified.
-The regex-literal plan selects 17 primitive-pattern mutants. These are bounded pilots,
-not a score or completion gate; inspect the full native counts before interpreting a score.
+The package-local core run repeats the same five executed outcomes with caching disabled,
+no errors, and no changed paths. It also prunes four framework-config candidates, for 25 total.
+The regex-literal plan selects 17 primitive-pattern mutants, but execution fails the
+native Vitest control self-check with exit 2 (`bad-request`: invalid JSON). Root-level,
+package-local, and literal-only runner configurations reproduce that failure; the literal-only
+control suite itself passes all 1,792 tests. No regex mutants ran, so there's no regex score,
+kill, survivor, or completion claim. The manual job retains its error log and fails explicitly.
+Further native-runner investigation is deferred rather than patching the dependency or
+silently treating an unavailable run as clean. These remain pilots, not score/completion gates.
 
 ### Security candidates
 
@@ -565,6 +573,7 @@ uses constrained types and fixed HTTPS MDN URLs with `noopener noreferrer`.
 
 Blind spots remain explicit: no client roots or policy rule packs, and 691 unresolved call
 sites (624 dynamic dispatch, 66 computed members, one unsupported assignment object).
+These counts describe the initial `0039ddb0` source baseline with the companion setup.
 No unresolved edge files isn't the same as complete call resolution.
 `security --gate new --changed-since HEAD~1` scopes seven files and passes; an 87-file older
 comparison yields seven candidates and exit 8 (review required). An invalid base exits 2
@@ -580,3 +589,17 @@ two test reads, not deployment flag lifecycles. Keep `vp run fallow:flags` advis
 native stdout redirection when saving its JSON, since the pin rejects `--output-file` for flags.
 No bindings, flag gate, paid monitoring, automatic similarity refactor, or Stage 7 tightening
 has been enabled.
+
+### Final verification and deferred work
+
+`vp run ready` passes all 156 tasks after the pilot integration, including full and production
+gates, generated contracts, lint/types, all package tests, packed full/lite checks, publication
+checks, bundled-server tests, and the built docs. `vp check --deny-warnings` reports zero warnings
+or errors. Graph-only health remains A 95.2, with 3,847 functions, zero structural violations,
+and 118 advisory estimated-CRAP findings.
+
+The temporary mutation checkout was removed after preserving its reports locally. The PR audit
+and opt-in staged hook are implemented; all seven additional analyses have evidence and a scoped
+decision. Semantic completeness, regex mutation execution, and licensed runtime classification
+remain explicit limitations, not clean results. Hosted CI and Snyk weren't run from this session.
+Stage 7, pushing, releasing, and paid/cloud monitoring remain outside this work.
