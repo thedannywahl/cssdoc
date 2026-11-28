@@ -1089,7 +1089,7 @@ test("buildSidebar puts @group records in a named group after the kind groups", 
 
 test("buildSidebar honors an explicit groups order", () => {
   const entries = parseCssDocs(GROUP_CSS);
-  const sidebar = buildSidebar(entries, "/api/css/", ["Plugins"]);
+  const sidebar = buildSidebar(entries, "/api/css/", ["Plugins", "Plugins", "Missing"]);
   expect(sidebar.map((s) => s.text)).toEqual(["Overview", "Plugins", "Components"]);
 });
 

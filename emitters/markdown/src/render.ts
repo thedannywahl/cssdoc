@@ -275,6 +275,28 @@ export interface EntryGroup {
   entries: CssDocEntry[];
 }
 
+function addEntryToGroup(
+  byLabel: Map<string, CssDocEntry[]>,
+  kindLabel: Map<CssRecordKind, string>,
+  entry: CssDocEntry,
+): void {
+  // An empty `@group` (a bare tag) is treated as absent, matching the per-page meta line's truthy check.
+  const label = entry.group || kindLabel.get(entry.kind) || entry.kind;
+  const bucket = byLabel.get(label);
+  if (bucket) bucket.push(entry);
+  else byLabel.set(label, [entry]);
+}
+
+function orderedGroupLabels(
+  groups: readonly string[] | undefined,
+  customLabels: Iterable<string>,
+): string[] {
+  const order = new Set(groups);
+  for (const group of KIND_GROUPS) order.add(group.label);
+  for (const label of customLabels) order.add(label);
+  return [...order];
+}
+
 /**
  * Bucket records into display groups for the sidebar and index. A record with `@group Foo` joins a group
  * labelled `Foo`; a record without one falls back to its {@link KIND_GROUPS} kind label. Order: any
@@ -296,20 +318,13 @@ export function groupEntries(
 ): EntryGroup[] {
   const kindLabel = new Map(KIND_GROUPS.map((g) => [g.kind, g.label]));
   const byLabel = new Map<string, CssDocEntry[]>();
-  for (const e of [...entries].toSorted((a, b) => a.name.localeCompare(b.name))) {
-    // An empty `@group` (a bare tag) is treated as absent, matching the per-page meta line's truthy check.
-    const label = e.group || kindLabel.get(e.kind) || e.kind;
-    const bucket = byLabel.get(label);
-    if (bucket) bucket.push(e);
-    else byLabel.set(label, [e]);
+  for (const entry of [...entries].toSorted((a, b) => a.name.localeCompare(b.name))) {
+    addEntryToGroup(byLabel, kindLabel, entry);
   }
-  const order: string[] = [];
-  for (const label of groups ?? []) if (!order.includes(label)) order.push(label);
-  for (const g of KIND_GROUPS) if (!order.includes(g.label)) order.push(g.label);
-  for (const label of byLabel.keys()) if (!order.includes(label)) order.push(label);
-  return order
-    .filter((label) => byLabel.has(label))
-    .map((label) => ({ label, entries: byLabel.get(label)! }));
+  return orderedGroupLabels(groups, byLabel.keys()).flatMap((label) => {
+    const grouped = byLabel.get(label);
+    return grouped ? [{ label, entries: grouped }] : [];
+  });
 }
 
 const LIST_ITEM_PREFIX: RegExp = /^(?:[-*+]|\d+\.) /u;
@@ -832,38 +847,41 @@ function memberSections(entry: CssDocEntry, fragments: Fragments): void {
   }
 }
 
+function renderStructureContent(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): Array<{ name: string; href: string }> {
+  if (!entry.structure?.length && !entry.structureVariants?.length) return [];
+  fragments.structure.push("## Structure", "");
+  if (entry.structureDescription) {
+    fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
+  }
+  // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
+  // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
+  const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
+  const view = options.structureView ?? "both";
+  const variants = entry.structureVariants?.map((variant) => ({
+    ...variant,
+    nodes: normalizeStructureRefCardinality(variant.nodes),
+  }));
+  const normalizedStructure = normalizeStructureRefCardinality(entry.structure ?? []);
+
+  renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
+  if (!options.resolveComponent) return [];
+  const groups = variants?.length
+    ? variants.map((variant) => variant.nodes)
+    : [normalizedStructure];
+  return subcomponentsOf(groups, self, options.resolveComponent);
+}
+
 function structureSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
 ): void {
-  const structuralSubs: Array<{ name: string; href: string }> = [];
-  if (entry.structure?.length || entry.structureVariants?.length) {
-    fragments.structure.push("## Structure", "");
-    if (entry.structureDescription) {
-      fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
-    }
-    // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
-    // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
-    const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
-    const view = options.structureView ?? "both";
-    const variants = entry.structureVariants?.map((variant) => ({
-      ...variant,
-      nodes: normalizeStructureRefCardinality(variant.nodes),
-    }));
-    const normalizedStructure = normalizeStructureRefCardinality(entry.structure ?? []);
-
-    renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
-    // Composition is derived from the structure tree(s): sibling components referenced as children.
-    if (options.resolveComponent) {
-      const groups = variants?.length ? variants.map((v) => v.nodes) : [normalizedStructure];
-      structuralSubs.push(...subcomponentsOf(groups, self, options.resolveComponent));
-    }
-  }
-
-  // Subcomponents come from two directions: structurally nested/co-located children (above, when this
-  // record has a `@structure`), and sibling records that declared `@memberOf` naming this one as their
-  // parent (below) — a member doesn't need to be nested in this record's own `@structure` tree.
+  // Structural children and declared sibling members both populate the Subcomponents section.
+  const structuralSubs = renderStructureContent(entry, options, fragments);
   subcomponentSection(structuralSubs, options, fragments);
 }
 
