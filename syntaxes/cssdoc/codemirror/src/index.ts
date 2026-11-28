@@ -149,6 +149,96 @@ const GROUP_TYPE: Record<string, CssdocTokenType> = {
   cprop: "property",
 };
 
+type DocHighlight = ReturnType<typeof highlightDocComment>[number];
+type HighlightRange = { start: number; end: number };
+const BLOCK_TAG_GROUPS = ["rtag", "mtag", "ptag", "proptag", "reftag", "membertag", "btag"];
+
+function protectedHighlight(range: DocHighlight, offset: number): boolean {
+  return (
+    (range.role.startsWith("inline") ||
+      range.role.startsWith("structure") ||
+      range.role === "markdown") &&
+    offset >= range.start &&
+    offset < range.end
+  );
+}
+
+function groupTokens(groups: Record<string, [number, number] | undefined>): CssdocToken[] {
+  const out: CssdocToken[] = [];
+  for (const key of Object.keys(groups)) {
+    const gi = groups[key];
+    if (gi !== undefined && gi[0] !== gi[1] && GROUP_TYPE[key]) {
+      out.push({ from: gi[0], to: gi[1], type: GROUP_TYPE[key] });
+    }
+  }
+  return out;
+}
+
+function tokenizeTagMatches(
+  text: string,
+  highlights: DocHighlight[],
+  allowedTags: Set<number>,
+  fences: HighlightRange[],
+): CssdocToken[] {
+  const out: CssdocToken[] = [];
+  for (const m of text.matchAll(TOKEN)) {
+    const groups = m.indices?.groups;
+    if (!groups) continue;
+    if (fences.some((range) => m.index >= range.start && m.index < range.end)) continue;
+    if (highlights.some((range) => protectedHighlight(range, m.index))) continue;
+    const blockTag = BLOCK_TAG_GROUPS.map((key) => groups[key]).find(
+      (range) => range !== undefined,
+    );
+    if (blockTag !== undefined && !allowedTags.has(blockTag[0])) continue;
+    out.push(...groupTokens(groups));
+  }
+  return out;
+}
+
+function argumentTokenType(tag: string): CssdocTokenType {
+  if (RECORD_TAGS.includes(tag)) return "record";
+  if (tag === "modifier") return "modifier";
+  if (tag === "part" || tag === "selector") return "part";
+  if (tag === "cssproperty" || tag === "property") return "property";
+  return "keyword";
+}
+
+function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefined {
+  if (highlight.role.startsWith("structure")) {
+    return highlight.role === "structureSelector"
+      ? "part"
+      : highlight.role === "structureAtRule"
+        ? "tag"
+        : "punct";
+  }
+  if (highlight.role === "markdown") {
+    const { markdownKind } = highlight;
+    return markdownKind === "emphasis" ||
+      markdownKind === "strong" ||
+      markdownKind === "heading" ||
+      markdownKind === "link"
+      ? `markdown-${markdownKind}`
+      : "markdown";
+  }
+  if (highlight.role === "inlineTag") return "tag";
+  if (highlight.role === "inlinePunctuation" || highlight.role === "divider") return "punct";
+  if (highlight.role === "inlineContent") return "link";
+  return undefined;
+}
+
+function appendArgumentTokens(highlight: DocHighlight, out: CssdocToken[]): void {
+  const type = argumentTokenType(highlight.tag);
+  let cursor = highlight.start;
+  const overlaps = out
+    .filter((token) => token.from < highlight.end && token.to > highlight.start)
+    .toSorted((a, b) => a.from - b.from);
+  for (const token of overlaps) {
+    if (cursor < token.from) out.push({ from: cursor, to: token.from, type });
+    cursor = Math.max(cursor, token.to);
+  }
+  if (cursor < highlight.end) out.push({ from: cursor, to: highlight.end, type });
+}
+
 /**
  * Tokenize one CSS comment into doc-tag spans.
  *
@@ -160,7 +250,6 @@ export const tokenizeComment = (
   text: string,
   configuration?: CssDocConfiguration,
 ): CssdocToken[] => {
-  const out: CssdocToken[] = [];
   const directives = highlightDirectives(text);
   if (directives.length > 0) {
     return directives.map((range) => ({
@@ -177,94 +266,18 @@ export const tokenizeComment = (
     ...docCommentFenceRanges(blocks),
     ...highlights.filter((highlight) => highlight.role === "code"),
   ];
-  for (const m of text.matchAll(TOKEN)) {
-    const groups = m.indices?.groups;
-    if (!groups) continue;
-    if (fences.some((range) => m.index >= range.start && m.index < range.end)) continue;
-    if (
-      highlights.some(
-        (range) =>
-          (range.role.startsWith("inline") ||
-            range.role.startsWith("structure") ||
-            range.role === "markdown") &&
-          m.index >= range.start &&
-          m.index < range.end,
-      )
-    ) {
-      continue;
-    }
-    const blockTag =
-      groups.rtag ??
-      groups.mtag ??
-      groups.ptag ??
-      groups.proptag ??
-      groups.reftag ??
-      groups.membertag ??
-      groups.btag;
-    if (blockTag !== undefined && !allowedTags.has(blockTag[0])) continue;
-    for (const key of Object.keys(groups)) {
-      const gi = groups[key];
-      if (gi !== undefined && gi[0] !== gi[1] && GROUP_TYPE[key]) {
-        out.push({ from: gi[0], to: gi[1], type: GROUP_TYPE[key] });
-      }
-    }
-  }
+  const out = tokenizeTagMatches(text, highlights, allowedTags, fences);
   for (const tag of blockTags) {
     if (!out.some((token) => token.type === "tag" && token.from === tag.start)) {
       out.push({ from: tag.start, to: tag.end, type: "tag" });
     }
   }
   for (const highlight of highlights) {
-    if (highlight.role.startsWith("structure")) {
-      const type: CssdocTokenType =
-        highlight.role === "structureSelector"
-          ? "part"
-          : highlight.role === "structureAtRule"
-            ? "tag"
-            : "punct";
-      out.push({ from: highlight.start, to: highlight.end, type });
-      continue;
-    }
-    if (highlight.role === "markdown") {
-      const type: CssdocTokenType =
-        highlight.markdownKind === "emphasis" ||
-        highlight.markdownKind === "strong" ||
-        highlight.markdownKind === "heading" ||
-        highlight.markdownKind === "link"
-          ? `markdown-${highlight.markdownKind}`
-          : "markdown";
-      out.push({ from: highlight.start, to: highlight.end, type });
-      continue;
-    }
     if (highlight.role === "argument") {
-      const type: CssdocTokenType = RECORD_TAGS.includes(highlight.tag)
-        ? "record"
-        : highlight.tag === "modifier"
-          ? "modifier"
-          : highlight.tag === "part" || highlight.tag === "selector"
-            ? "part"
-            : highlight.tag === "cssproperty" || highlight.tag === "property"
-              ? "property"
-              : "keyword";
-      let cursor = highlight.start;
-      const overlaps = out
-        .filter((token) => token.from < highlight.end && token.to > highlight.start)
-        .toSorted((a, b) => a.from - b.from);
-      for (const token of overlaps) {
-        if (cursor < token.from) out.push({ from: cursor, to: token.from, type });
-        cursor = Math.max(cursor, token.to);
-      }
-      if (cursor < highlight.end) out.push({ from: cursor, to: highlight.end, type });
+      appendArgumentTokens(highlight, out);
       continue;
     }
-    const type =
-      highlight.role === "inlineTag"
-        ? "tag"
-        : highlight.role === "inlinePunctuation" || highlight.role === "divider"
-          ? "punct"
-          : highlight.role === "inlineContent"
-            ? "link"
-            : undefined;
+    const type = highlightTokenType(highlight);
     if (type) out.push({ from: highlight.start, to: highlight.end, type });
   }
   return out.toSorted((a, b) => a.from - b.from);

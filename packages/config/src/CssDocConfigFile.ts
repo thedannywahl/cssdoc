@@ -188,6 +188,75 @@ interface ConfigFileInit {
   render: RenderConfig;
 }
 
+function readConfig(filePath: string, messages: string[]): RawConfig | undefined {
+  const parseErrors: ParseError[] = [];
+  const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
+    allowTrailingComma: true,
+  });
+  if (parseErrors.length > 0 || raw === undefined) {
+    for (const err of parseErrors) {
+      messages.push(`Invalid JSON at offset ${err.offset}: ${printParseErrorCode(err.error)}`);
+    }
+    if (parseErrors.length === 0) messages.push("Invalid JSON: empty or unparseable config.");
+    return undefined;
+  }
+  if (!validateSchema(raw)) {
+    for (const err of validateSchema.errors ?? []) {
+      messages.push(`Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}`);
+    }
+    return undefined;
+  }
+  return raw;
+}
+
+function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefinition[] {
+  const definitions: CssDocTagDefinition[] = [];
+  for (const definition of raw.tagDefinitions ?? []) {
+    try {
+      definitions.push(new CssDocTagDefinition(definition));
+    } catch (error) {
+      messages.push(isErrorInstance(error) ? error.message : String(error));
+    }
+  }
+  return definitions;
+}
+
+function validatedProse(
+  prose: RawConfig["prose"],
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+  messages: string[],
+): RawConfig["prose"] {
+  if (!prose) return prose;
+  const configuration = new CssDocConfiguration();
+  for (const extended of extendsFiles) extended.configureParser(configuration);
+  configuration.addTagDefinitions(tagDefinitions, true);
+  try {
+    configuration.setProseSettings(prose);
+    return prose;
+  } catch (error) {
+    messages.push(isErrorInstance(error) ? error.message : String(error));
+    return undefined;
+  }
+}
+
+function providerAndRenderSettings(raw: RawConfig, filePath: string) {
+  return {
+    providers: raw.providers ?? [],
+    rules: raw.rules ?? {},
+    overrides: (raw.overrides ?? []).map((override) => ({
+      files: Array.isArray(override.files) ? override.files : [override.files],
+      rules: override.rules,
+      basePath: dirname(filePath),
+    })),
+    ruleOptions: raw.ruleOptions ?? {},
+    naming: raw.naming ?? {},
+    structureIgnore: raw.structureIgnore ?? [],
+    globalPrecedence: raw.globalPrecedence,
+    render: raw.render ?? {},
+  };
+}
+
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */
 export class CssDocConfigFile {
   /** The absolute path the file was loaded from (or would be, when not found). */
@@ -443,64 +512,16 @@ export class CssDocConfigFile {
 
     if (!existsSync(filePath)) return empty(true);
 
-    // Parse as JSON-with-comments (a superset of JSON), so both cssdoc.json and cssdoc.jsonc accept
-    // comments and trailing commas. Syntax errors are collected, not thrown.
-    const parseErrors: ParseError[] = [];
-    const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
-      allowTrailingComma: true,
-    });
-    if (parseErrors.length > 0 || raw === undefined) {
-      for (const err of parseErrors) {
-        messages.push(`Invalid JSON at offset ${err.offset}: ${printParseErrorCode(err.error)}`);
-      }
-      if (parseErrors.length === 0) messages.push("Invalid JSON: empty or unparseable config.");
-      return empty(false);
-    }
-
-    if (!validateSchema(raw)) {
-      for (const err of validateSchema.errors ?? []) {
-        messages.push(`Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}`);
-      }
-      return empty(false);
-    }
-
-    // Resolve extends relative to this file (local paths start with `.`; else Node resolution).
-    const requireFrom = createRequire(filePath);
-    const extendsFiles: CssDocConfigFile[] = [];
-    for (const ref of raw.extends ?? []) {
-      let resolved: string;
-      try {
-        resolved = ref.startsWith(".") ? resolve(dirname(filePath), ref) : requireFrom.resolve(ref);
-      } catch (error) {
-        const message = isErrorInstance(error) ? error.message : String(error);
-        messages.push(`Cannot resolve extends "${ref}": ${message}`);
-        continue;
-      }
-      extendsFiles.push(CssDocConfigFile.loadFileRecursive(resolved, visited));
-    }
-
-    const tagDefinitions: CssDocTagDefinition[] = [];
-    for (const rawDefinition of raw.tagDefinitions ?? []) {
-      try {
-        tagDefinitions.push(new CssDocTagDefinition(rawDefinition));
-      } catch (error) {
-        const message = isErrorInstance(error) ? error.message : String(error);
-        messages.push(message);
-      }
-    }
-
-    let { prose } = raw;
-    if (prose) {
-      const configuration = new CssDocConfiguration();
-      for (const extended of extendsFiles) extended.configureParser(configuration);
-      configuration.addTagDefinitions(tagDefinitions, true);
-      try {
-        configuration.setProseSettings(prose);
-      } catch (error) {
-        messages.push(isErrorInstance(error) ? error.message : String(error));
-        prose = undefined;
-      }
-    }
+    const raw = readConfig(filePath, messages);
+    if (!raw) return empty(false);
+    const extendsFiles = CssDocConfigFile.loadExtends(
+      filePath,
+      raw.extends ?? [],
+      visited,
+      messages,
+    );
+    const tagDefinitions = readTagDefinitions(raw, messages);
+    const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
 
     return new CssDocConfigFile({
       filePath,
@@ -513,18 +534,29 @@ export class CssDocConfigFile {
       modifierConvention: raw.modifierConvention,
       inlineComments: raw.inlineComments,
       prose,
-      providers: raw.providers ?? [],
-      rules: raw.rules ?? {},
-      overrides: (raw.overrides ?? []).map((override) => ({
-        files: Array.isArray(override.files) ? override.files : [override.files],
-        rules: override.rules,
-        basePath: dirname(filePath),
-      })),
-      ruleOptions: raw.ruleOptions ?? {},
-      naming: raw.naming ?? {},
-      structureIgnore: raw.structureIgnore ?? [],
-      globalPrecedence: raw.globalPrecedence,
-      render: raw.render ?? {},
+      ...providerAndRenderSettings(raw, filePath),
     });
+  }
+
+  private static loadExtends(
+    filePath: string,
+    refs: string[],
+    visited: Set<string>,
+    messages: string[],
+  ): CssDocConfigFile[] {
+    const requireFrom = createRequire(filePath);
+    const files: CssDocConfigFile[] = [];
+    for (const ref of refs) {
+      let resolved: string;
+      try {
+        resolved = ref.startsWith(".") ? resolve(dirname(filePath), ref) : requireFrom.resolve(ref);
+      } catch (error) {
+        const message = isErrorInstance(error) ? error.message : String(error);
+        messages.push(`Cannot resolve extends "${ref}": ${message}`);
+        continue;
+      }
+      files.push(CssDocConfigFile.loadFileRecursive(resolved, visited));
+    }
+    return files;
   }
 }

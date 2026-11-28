@@ -10,4 +10,5 @@ export interface CaptureNames {
   "pattern-reference.test.TAB_IDS": "id";
   "plugins/pantoken-theme.test.CUSTOM_PROPERTY_REFERENCE": "dependency";
   "plugins/pantoken-theme.test.SVG_DATA": "data";
+  "theme/playground-prose.ESCAPED_VALUE_TYPE": "type";
 }

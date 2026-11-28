@@ -105,6 +105,74 @@ function rewriteEntryPrefix(
   return { ...entry, className: `${DOT_CHAR}${bare.replace(re, prefix.to ?? "")}` };
 }
 
+interface ProviderCollection {
+  entries: CssDocEntry[];
+  messages: string[];
+  hrefByClass: Map<string, string>;
+}
+
+function resolveProviderPaths(
+  provider: ProviderRef,
+  from: string,
+  requireFrom: ReturnType<typeof createRequire>,
+  expandGlobs: boolean,
+  messages: string[],
+): string[] {
+  try {
+    const pattern = provider.path.startsWith(".")
+      ? resolve(from, provider.path)
+      : requireFrom.resolve(provider.path);
+    const paths =
+      expandGlobs && hasGlobPattern(pattern)
+        ? globSync(pattern, { cwd: from }).toSorted()
+        : [pattern];
+    if (paths.length === 0) {
+      messages.push(`Provider "${provider.path}": glob pattern matched no files`);
+    }
+    return paths;
+  } catch (error) {
+    const message = isErrorInstance(error) ? error.message : String(error);
+    messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
+    return [];
+  }
+}
+
+function skipRepeatedProvider(
+  path: string,
+  seen: Set<string>,
+  mode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>,
+  messages: string[],
+): boolean {
+  if (!seen.has(path)) return false;
+  const message = `Circular provider reference detected: ${path}`;
+  if (mode === "error") throw new Error(message);
+  if (mode === "warn") messages.push(message);
+  return mode === "first" || mode === "last" || mode === "ignore";
+}
+
+function collectProviderFile(
+  path: string,
+  provider: ProviderRef,
+  collection: ProviderCollection,
+): void {
+  let loaded: CssDocEntry[];
+  try {
+    loaded = path.endsWith(".json") ? loadModel(path) : loadStylesheet(path);
+  } catch (error) {
+    const message = isErrorInstance(error) ? error.message : String(error);
+    collection.messages.push(`Cannot load provider "${path}": ${message}`);
+    return;
+  }
+  const base = provider.baseHref?.replace(HREF_TRAILING_SLASH, "/");
+  for (const raw of loaded) {
+    const entry = provider.prefix ? rewriteEntryPrefix(raw, provider.prefix) : raw;
+    collection.entries.push(entry);
+    if (base && entry.className) {
+      collection.hrefByClass.set(stripDot(entry.className), `${base}${entry.name}.md`);
+    }
+  }
+}
+
 /**
  * Resolve every provider a config declares. `.json` paths load a published model; other paths are
  * parsed as stylesheets. Paths starting with `.` resolve relative to the config file; the rest go
@@ -124,73 +192,14 @@ export function resolveProviders(
   const requireFrom = createRequire(configFile.filePath);
   const from = dirname(configFile.filePath);
   const seen = new Set<string>();
+  const collection: ProviderCollection = { entries, messages, hrefByClass };
 
   for (const provider of configFile.providers) {
-    // Resolve the provider path (might be a glob pattern if expandGlobs is true)
-    let resolvedPaths: string[];
-    try {
-      const pathPattern = provider.path.startsWith(".")
-        ? resolve(from, provider.path)
-        : requireFrom.resolve(provider.path);
-
-      // If it's a glob pattern and expandGlobs is enabled, expand it
-      if (expandGlobs && hasGlobPattern(pathPattern)) {
-        resolvedPaths = globSync(pathPattern, { cwd: from }).toSorted();
-      } else {
-        resolvedPaths = [pathPattern];
-      }
-
-      if (resolvedPaths.length === 0) {
-        messages.push(`Provider "${provider.path}": glob pattern matched no files`);
-        continue;
-      }
-    } catch (error) {
-      const message = isErrorInstance(error) ? error.message : String(error);
-      messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
-      continue;
-    }
-
-    // Process each resolved file
-    for (const resolvedPath of resolvedPaths) {
-      // Check for circular references
-      if (seen.has(resolvedPath)) {
-        const msg = `Circular provider reference detected: ${resolvedPath}`;
-        if (circularReferenceMode === "error") {
-          throw new Error(msg);
-        } else if (circularReferenceMode === "warn") {
-          messages.push(msg);
-        }
-        // "first" and "last" modes: skip (for "first" we already have it; "last" will pick it up in next iteration if needed)
-        if (circularReferenceMode === "first" || circularReferenceMode === "last") {
-          continue;
-        }
-        // "ignore" mode: continue silently
-        if (circularReferenceMode === "ignore") {
-          continue;
-        }
-      }
-      seen.add(resolvedPath);
-
-      let loaded: CssDocEntry[];
-      try {
-        loaded = resolvedPath.endsWith(".json")
-          ? loadModel(resolvedPath)
-          : loadStylesheet(resolvedPath);
-      } catch (error) {
-        const message = isErrorInstance(error) ? error.message : String(error);
-        messages.push(`Cannot load provider "${resolvedPath}": ${message}`);
-        continue;
-      }
-
-      // A trailing slash keeps `baseHref` join-safe; the page slug matches the markdown emitter (`<name>.md`).
-      const base = provider.baseHref?.replace(HREF_TRAILING_SLASH, "/");
-      for (const raw of loaded) {
-        const entry = provider.prefix ? rewriteEntryPrefix(raw, provider.prefix) : raw;
-        entries.push(entry);
-        if (base && entry.className) {
-          hrefByClass.set(stripDot(entry.className), `${base}${entry.name}.md`);
-        }
-      }
+    const paths = resolveProviderPaths(provider, from, requireFrom, expandGlobs, messages);
+    for (const path of paths) {
+      if (skipRepeatedProvider(path, seen, circularReferenceMode, messages)) continue;
+      seen.add(path);
+      collectProviderFile(path, provider, collection);
     }
   }
 

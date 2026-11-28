@@ -1,0 +1,211 @@
+/**
+ * cssdoc dogfoods itself — this playground's own styles are documented with cssdoc doc-comments.
+ *
+ * @component pg
+ * @summary The interactive cssdoc playground: a preset switcher, editors, and the resolved model.
+ * @part .pg__preset — A convention-preset toggle button.
+ * @part .pg__resolved — The resolved-model panel beside an editor.
+ * @part .pg__facet — One group of extracted facts (modifiers, parts, states, …).
+ * @part .pg__member — A single documented member within a facet.
+ * @slot label — A panel's heading (`.pg__label`).
+ * @cssproperty --pg-gap — The vertical gap between the playground's sections.
+ * @cssstate is-active — The selected preset toggle.
+ * @a11y The preset switcher is a `role="group"`; each toggle is a real `<button>`.
+ * @structure
+ * .pg {
+ *   .pg__presets {
+ *     .pg__preset {}
+ *   }
+ *   .pg__row {
+ *     .pg__resolved {
+ *       .pg__facet {
+ *         .pg__member {}
+ *       }
+ *     }
+ *   }
+ * }
+ */
+@property --pg-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1rem;
+}
+
+.pg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pg-gap);
+  margin: 1rem 0;
+}
+.pg__presets {
+  display: flex;
+  gap: 0.5rem;
+}
+.pg__preset {
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  background: var(--vp-c-bg-alt);
+  color: var(--vp-c-text-2);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pg__preset.is-active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+.pg__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+/* The config/schema row is compact — cap its editors well below the 30rem the code rows use. */
+.pg__row--config :deep(.cm-editor) {
+  max-height: 15rem;
+}
+@media (max-width: 640px) {
+  .pg__row {
+    grid-template-columns: 1fr;
+  }
+}
+.pg__cell {
+  min-width: 0;
+}
+.pg__label {
+  margin: 0.5rem 0;
+}
+.pg__resolved {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+  background: var(--vp-c-bg-alt);
+  /* Match the editor's cap so the two columns line up; scroll past it. */
+  max-height: 30rem;
+  overflow: auto;
+}
+.pg__entry-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.25rem 0 0.5rem;
+}
+.pg__cls {
+  font-weight: 700;
+}
+.pg__pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+.pg__pill--stage {
+  background: var(--vp-c-default-soft);
+  color: var(--vp-c-text-2);
+}
+.pg__pill--resolved {
+  background: var(--vp-c-green-soft);
+  color: var(--vp-c-green-1);
+}
+.pg__pill a {
+  color: inherit;
+  text-decoration: underline;
+}
+.pg__example {
+  font-size: 0.8rem;
+}
+.pg__example :deep(pre) {
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--vp-c-bg);
+  overflow-x: auto;
+}
+.pg__summary {
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+}
+.pg__facet {
+  margin: 0.75rem 0;
+}
+.pg__facet-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-3);
+  margin: 0 0 0.35rem;
+  border: 0;
+  padding: 0;
+}
+.pg__a11y {
+  border-left: 3px solid var(--vp-c-brand-1);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+.pg__a11y p {
+  margin: 0;
+}
+.pg__member {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  margin: 0.2rem 0;
+}
+.pg__desc {
+  color: var(--vp-c-text-2);
+  flex-basis: 100%;
+  margin-left: 0.2rem;
+}
+.pg__badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--vp-c-yellow-soft);
+  color: var(--vp-c-yellow-1);
+}
+.pg__meta {
+  color: var(--vp-c-text-3);
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+.pg__meta code {
+  margin-left: 0.3rem;
+}
+/* Pinned to the bottom of the scrolling panel so lint findings stay visible while the model scrolls. */
+.pg__findings {
+  position: sticky;
+  bottom: -0.5rem;
+  font-size: 0.85rem;
+  /* Bleed to the panel edges (which pad 0.5rem 1rem) so scrolling content can't peek at the sides. */
+  margin: 0.5rem -1rem 0;
+  padding: 0.5rem 1rem 0.25rem;
+  border-top: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-alt);
+}
+.pg__ok {
+  color: var(--vp-c-green-1);
+  margin: 0.25rem 0;
+}
+.pg__diag {
+  margin: 0.25rem 0;
+  padding-left: 0.5rem;
+  border-left: 2px solid currentColor;
+}
+.pg__diag--warning {
+  color: var(--vp-c-yellow-1);
+}
+.pg__diag--error {
+  color: var(--vp-c-red-1);
+}
+.pg__error {
+  color: var(--vp-c-red-1);
+  font-size: 0.85rem;
+}

@@ -79,68 +79,87 @@ function matchAt(pattern: RegExp, text: string, pos: number): RegExpExecArray | 
   return pattern.exec(text);
 }
 
+type AddToken = (from: number, to: number, type: GrammarkdownTokenType) => void;
+
+function productionAt(line: string, pos: number, add: AddToken): number | undefined {
+  const production = matchAt(patterns.production, line, pos);
+  if (!production?.indices) return undefined;
+  const [, name, parameters, separator] = production.indices;
+  if (name) add(name[0], name[1], "production");
+  if (parameters) {
+    add(parameters[0], parameters[0] + 1, "punct");
+    let p = parameters[0] + 1;
+    while (p < parameters[1] - 1) {
+      const parameter = matchAt(patterns.parameter, line, p);
+      if (parameter) {
+        add(p, p + parameter[0].length, "parameter");
+        p += parameter[0].length;
+      } else {
+        p++;
+      }
+    }
+    add(parameters[1] - 1, parameters[1], "punct");
+  }
+  if (separator) add(separator[0], separator[1], "operator");
+  return production[0].length;
+}
+
+function ruleAt(
+  rules: Array<[RegExp, GrammarkdownTokenType]>,
+  line: string,
+  pos: number,
+  add: AddToken,
+): number | undefined {
+  for (const [pattern, type] of rules) {
+    const match = matchAt(pattern, line, pos);
+    if (match) {
+      add(pos, pos + match[0].length, type);
+      return match[0].length;
+    }
+  }
+  return undefined;
+}
+
+function tokenizeLine(
+  line: string,
+  lineOffset: number,
+  inConstraint: boolean,
+  tokens: GrammarkdownToken[],
+): boolean {
+  let constraint = inConstraint;
+  const add = (from: number, to: number, type: GrammarkdownTokenType): void => {
+    if (from < to) tokens.push({ from: lineOffset + from, to: lineOffset + to, type });
+  };
+  for (let pos = 0; pos < line.length;) {
+    const production = constraint ? undefined : productionAt(line, pos, add);
+    if (production !== undefined) {
+      pos += production;
+      continue;
+    }
+
+    if (
+      (!constraint && line[pos] === BRACKET_OPEN_CHAR) ||
+      (constraint && line[pos] === BRACKET_CLOSE_CHAR)
+    ) {
+      add(pos, pos + 1, "punct");
+      constraint = !constraint;
+      pos++;
+      continue;
+    }
+
+    const rules = constraint ? constraintRules : outsideRules;
+    pos += ruleAt(rules, line, pos, add) ?? 1;
+  }
+  return constraint;
+}
+
 /** Tokenize grammarkdown text into ordered, non-overlapping highlighted spans. */
 export function tokenizeGrammarkdown(text: string): GrammarkdownToken[] {
   const tokens: GrammarkdownToken[] = [];
   let offset = 0;
   let inConstraint = false;
-
   for (const line of text.split("\n")) {
-    const lineOffset = offset;
-    const add = (from: number, to: number, type: GrammarkdownTokenType): void => {
-      if (from < to) tokens.push({ from: lineOffset + from, to: lineOffset + to, type });
-    };
-
-    for (let pos = 0; pos < line.length;) {
-      if (!inConstraint) {
-        const production = matchAt(patterns.production, line, pos);
-        if (production?.indices) {
-          const [, name, parameters, separator] = production.indices;
-          if (name) add(name[0], name[1], "production");
-          if (parameters) {
-            add(parameters[0], parameters[0] + 1, "punct");
-            let p = parameters[0] + 1;
-            while (p < parameters[1] - 1) {
-              const parameter = matchAt(patterns.parameter, line, p);
-              if (parameter) {
-                add(p, p + parameter[0].length, "parameter");
-                p += parameter[0].length;
-              } else {
-                p++;
-              }
-            }
-            add(parameters[1] - 1, parameters[1], "punct");
-          }
-          if (separator) add(separator[0], separator[1], "operator");
-          pos += production[0].length;
-          continue;
-        }
-      }
-
-      if (
-        (!inConstraint && line[pos] === BRACKET_OPEN_CHAR) ||
-        (inConstraint && line[pos] === BRACKET_CLOSE_CHAR)
-      ) {
-        add(pos, pos + 1, "punct");
-        inConstraint = !inConstraint;
-        pos++;
-        continue;
-      }
-
-      const rules = inConstraint ? constraintRules : outsideRules;
-      let matched = false;
-      for (const [pattern, type] of rules) {
-        const match = matchAt(pattern, line, pos);
-        if (match) {
-          add(pos, pos + match[0].length, type);
-          pos += match[0].length;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) pos++;
-    }
-
+    inConstraint = tokenizeLine(line, offset, inConstraint, tokens);
     offset += line.length + 1;
   }
 

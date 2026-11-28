@@ -295,27 +295,21 @@ test("@annotations is highlighted as a block tag", () => {
 
 test("at-rule grammar highlights typed record refs and profile suffixes", () => {
   const g = buildAtRuleInjectionGrammar();
+  const recordCaptures = g.repository["record-ref-atrule"]?.captures;
+  const untypedCaptures = g.repository["untyped-ref-atrule"]?.captures;
   expect(g.repository["record-ref-atrule"]?.match).toContain("component");
   expect(new RegExp(g.repository["record-ref-atrule"]?.match ?? "").test("@layout shell")).toBe(
     false,
   );
   expect(g.repository["record-ref-atrule"]?.match).toContain("utility");
   expect(g.repository["record-ref-atrule"]?.match).toContain("declaration");
-  expect(g.repository["record-ref-atrule"]?.captures?.["1"]?.name).toBe(
-    "storage.type.class.cssdoc",
-  );
-  expect(g.repository["record-ref-atrule"]?.captures?.["2"]?.name).toBe("entity.name.type.cssdoc");
-  expect(g.repository["record-ref-atrule"]?.captures?.["3"]?.name).toBe(
-    "support.type.custom-property.cssdoc",
-  );
+  expect(recordCaptures?.["1"]?.name).toBe("storage.type.class.cssdoc");
+  expect(recordCaptures?.["2"]?.name).toBe("entity.name.type.cssdoc");
+  expect(recordCaptures?.["3"]?.name).toBe("support.type.custom-property.cssdoc");
   expect(g.repository["untyped-ref-atrule"]?.match).toContain("@(?!(?:");
   expect(g.repository["untyped-ref-atrule"]?.match).toContain("media");
-  expect(g.repository["untyped-ref-atrule"]?.captures?.["1"]?.name).toBe(
-    "storage.type.class.cssdoc",
-  );
-  expect(g.repository["untyped-ref-atrule"]?.captures?.["2"]?.name).toBe(
-    "support.type.custom-property.cssdoc",
-  );
+  expect(untypedCaptures?.["1"]?.name).toBe("storage.type.class.cssdoc");
+  expect(untypedCaptures?.["2"]?.name).toBe("support.type.custom-property.cssdoc");
 });
 
 test("the removed record tag is not highlighted in doc comments", () => {

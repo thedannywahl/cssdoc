@@ -8,7 +8,7 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseRegExpLiteral, visitRegExpAST, type AST } from "@eslint-community/regexpp";
-import { parseSync, Visitor, type TSAsExpression } from "oxc-parser";
+import { parseSync, Visitor, type TSAsExpression, type VariableDeclarator } from "oxc-parser";
 
 const FILE_EXTENSION = /\.[^.]+$/u;
 
@@ -24,6 +24,22 @@ export function namedCaptureNames(ast: AST.RegExpLiteral): string[] {
     },
   });
   return [...names].toSorted();
+}
+
+function unwrapAssertions(initializer: VariableDeclarator["init"]) {
+  const assertions: CaptureType[] = [];
+  let expression = initializer;
+  while (
+    expression?.type === "TSAsExpression" ||
+    expression?.type === "TSSatisfiesExpression" ||
+    expression?.type === "ParenthesizedExpression"
+  ) {
+    if (expression.type === "TSAsExpression" || expression.type === "TSSatisfiesExpression") {
+      assertions.push(expression.typeAnnotation);
+    }
+    expression = expression.expression;
+  }
+  return { expression, assertions };
 }
 
 /** Collect named capture contracts from a source file's literal declarations. */
@@ -108,6 +124,42 @@ export function localCaptureNames(
       );
     }
   };
+  const commentAssertions = (node: VariableDeclarator, expressionStart: number): CaptureType[] => {
+    const assertions: CaptureType[] = [];
+    for (const comment of parsed.comments) {
+      if (comment.start < node.start || comment.end > expressionStart) continue;
+      const start = comment.value.indexOf("@type {");
+      if (start === -1) continue;
+      const end = comment.value.lastIndexOf("}");
+      const annotation = parseSync(
+        "capture-assertion.ts",
+        `type CaptureAssertion = ${comment.value.slice(start + "@type {".length, end)};`,
+      );
+      if (annotation.errors.length > 0) {
+        throw new Error(`${filename}: invalid JSDoc capture assertion`);
+      }
+      const declaration = annotation.program.body[0];
+      if (declaration?.type === "TSTypeAliasDeclaration") {
+        assertions.push(declaration.typeAnnotation);
+      }
+    }
+    return assertions;
+  };
+  const validateRegistry = (
+    name: string,
+    regex: { pattern: string; flags: string },
+    hasContract: boolean,
+  ): void => {
+    if (!options.registry || !hasContract) return;
+    const registered = options.registry[name]?.regex;
+    if (
+      !registered ||
+      registered.source !== regex.pattern ||
+      registered.flags !== regex.flags.split("").toSorted().join("")
+    ) {
+      throw new Error(`${filename}: ${name} does not match its shared registry entry`);
+    }
+  };
   new Visitor({
     VariableDeclarator(node) {
       if (node.id.type !== "Identifier") return;
@@ -115,51 +167,15 @@ export function localCaptureNames(
       const expected = options.shared
         ? name
         : `${options.module ?? filename.replace(FILE_EXTENSION, "")}.${name}`;
-      const assertions: CaptureType[] = [];
-      let expression = node.init;
-      while (
-        expression?.type === "TSAsExpression" ||
-        expression?.type === "TSSatisfiesExpression" ||
-        expression?.type === "ParenthesizedExpression"
-      ) {
-        if (expression.type === "TSAsExpression" || expression.type === "TSSatisfiesExpression") {
-          assertions.push(expression.typeAnnotation);
-        }
-        expression = expression.expression;
-      }
+      const { expression, assertions } = unwrapAssertions(node.init);
       if (expression?.type !== "Literal" || !("regex" in expression)) return;
       if (typeof expression.raw !== "string") {
         throw new TypeError(`${filename}: missing regex literal text`);
       }
-      for (const comment of parsed.comments) {
-        if (comment.start < node.start || comment.end > expression.start) continue;
-        const start = comment.value.indexOf("@type {");
-        if (start === -1) continue;
-        const end = comment.value.lastIndexOf("}");
-        const annotation = parseSync(
-          "capture-assertion.ts",
-          `type CaptureAssertion = ${comment.value.slice(start + "@type {".length, end)};`,
-        );
-        if (annotation.errors.length > 0) {
-          throw new Error(`${filename}: invalid JSDoc capture assertion`);
-        }
-        const declaration = annotation.program.body[0];
-        if (declaration?.type === "TSTypeAliasDeclaration") {
-          assertions.push(declaration.typeAnnotation);
-        }
-      }
+      assertions.push(...commentAssertions(node, expression.start));
       const captureContracts = assertions.flatMap((assertion) => contracts(assertion));
       for (const assertion of captureContracts) validateAssertion(assertion, expected);
-      if (options.registry && captureContracts.length > 0) {
-        const registered = options.registry[name]?.regex;
-        if (
-          !registered ||
-          registered.source !== expression.regex.pattern ||
-          registered.flags !== expression.regex.flags.split("").toSorted().join("")
-        ) {
-          throw new Error(`${filename}: ${name} does not match its shared registry entry`);
-        }
-      }
+      validateRegistry(name, expression.regex, captureContracts.length > 0);
       const ast = parseRegExpLiteral(expression.raw, { ecmaVersion: 2025 });
       const names = namedCaptureNames(ast);
       if (names.length === 0) return;

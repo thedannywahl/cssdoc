@@ -193,6 +193,39 @@ function skipTemplate(src: string, start: number): number {
   return i;
 }
 
+function scanBlockComment(src: string, start: number, comments: Mask[]): number {
+  let end = start + 2;
+  while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
+    end++;
+  }
+  if (src[start + 2] === ASTERISK_CHAR && end < src.length) {
+    comments.push({ start, end: Math.min(end + 2, src.length) });
+  }
+  return end + 1;
+}
+
+function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
+  let end = start;
+  for (; end < src.length; end++) {
+    if (src[end] === BACKSLASH_CHAR) end++;
+    else if (src[end] === BACKTICK_CHAR) break;
+    else if (src[end] === DOLLAR_CHAR && src[end + 1] === BRACE_OPEN_CHAR) {
+      const next = skipInterpolation(src, end);
+      masks.push({ start: end, end: next });
+      end = next - 1;
+    }
+  }
+  return { start, end, host: "js", dialect: "css" };
+}
+
+function skipLineComment(src: string, start: number): number {
+  let end = start;
+  while (end < src.length && src[end] !== LINE_FEED_CHAR && src[end] !== CARRIAGE_RETURN_CHAR) {
+    end++;
+  }
+  return end;
+}
+
 /** Find embedded CSS regions in JS/TS: tagged-template literals whose tag is in {@link EmbeddedOptions.tags}. */
 function scanJs(
   src: string,
@@ -210,17 +243,9 @@ function scanJs(
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (c === FORWARD_SLASH_CHAR && src[i + 1] === FORWARD_SLASH_CHAR) {
-      while (i < src.length && src[i] !== LINE_FEED_CHAR && src[i] !== CARRIAGE_RETURN_CHAR) i++;
+      i = skipLineComment(src, i);
     } else if (c === FORWARD_SLASH_CHAR && src[i + 1] === ASTERISK_CHAR) {
-      const start = i;
-      const isDoc = src[i + 2] === ASTERISK_CHAR;
-      i += 2;
-      while (i < src.length && !(src[i] === ASTERISK_CHAR && src[i + 1] === FORWARD_SLASH_CHAR)) {
-        i++;
-      }
-      const closed = i < src.length;
-      i += 1; // land on the '/'; loop's i++ moves past
-      if (isDoc && closed) comments.push({ start, end: Math.min(i + 1, src.length) });
+      i = scanBlockComment(src, i, comments);
     } else if (c === QUOTE_SINGLE_CHAR || c === QUOTE_DOUBLE_CHAR) {
       i = skipString(src, i, c);
     } else if (c === BACKTICK_CHAR) {
@@ -229,19 +254,9 @@ function scanJs(
         i = skipTemplate(src, i);
         continue;
       }
-      const start = i + 1;
-      let j = start;
-      for (; j < src.length; j++) {
-        if (src[j] === BACKSLASH_CHAR) j++;
-        else if (src[j] === BACKTICK_CHAR) break;
-        else if (src[j] === DOLLAR_CHAR && src[j + 1] === BRACE_OPEN_CHAR) {
-          const end = skipInterpolation(src, j);
-          masks.push({ start: j, end });
-          j = end - 1;
-        }
-      }
-      regions.push({ start, end: j, host: "js", dialect: "css" });
-      i = j;
+      const region = scanCssTemplate(src, i + 1, masks);
+      regions.push(region);
+      i = region.end;
     }
   }
   return { regions, masks, comments };
@@ -322,6 +337,21 @@ function scan(
   };
 }
 
+function nearestDocComment(comments: Mask[], start: number): Mask | undefined {
+  let best: Mask | undefined;
+  for (const comment of comments) {
+    if (comment.end <= start && (!best || comment.end > best.end)) best = comment;
+  }
+  return best;
+}
+
+function writeProjectionRange(out: string[], source: string, range: Mask, mask: boolean): void {
+  for (let i = range.start; i < range.end && i < source.length; i++) {
+    const char = source[i];
+    out[i] = mask && char !== LINE_FEED_CHAR && char !== CARRIAGE_RETURN_CHAR ? "a" : char;
+  }
+}
+
 /**
  * Project a host source down to a CSS string: same length and line structure, with embedded-CSS
  * regions and outer `/** … *\/` doc comments kept in place, everything else blanked, and JS `${…}`
@@ -337,24 +367,15 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   // Keeping all comments lets TSDoc prose containing `@component`-like examples trigger false records.
   const commentSet = new Set<Mask>();
   for (const region of regions) {
-    let best: Mask | undefined;
-    for (const c of comments) {
-      if (c.end <= region.start && (!best || c.end > best.end)) best = c;
-    }
+    const best = nearestDocComment(comments, region.start);
     if (best) commentSet.add(best);
   }
   const keep = [...regions.map((r) => ({ start: r.start, end: r.end })), ...commentSet];
   const out: string[] = Array.from({ length: source.length }, (_, i) =>
     source[i] === LINE_FEED_CHAR || source[i] === CARRIAGE_RETURN_CHAR ? source[i] : " ",
   );
-  for (const k of keep) {
-    for (let i = k.start; i < k.end && i < source.length; i++) out[i] = source[i];
-  }
-  for (const m of masks) {
-    for (let i = m.start; i < m.end && i < source.length; i++) {
-      out[i] = source[i] === LINE_FEED_CHAR || source[i] === CARRIAGE_RETURN_CHAR ? source[i] : "a";
-    }
-  }
+  for (const range of keep) writeProjectionRange(out, source, range, false);
+  for (const range of masks) writeProjectionRange(out, source, range, true);
   return out.join("");
 }
 
@@ -543,6 +564,47 @@ function maskComments(source: string): string {
   return out.join("");
 }
 
+function pushClassWords(tokens: ClassToken[], raw: string, rawBase: number): void {
+  for (const word of raw.matchAll(WORD)) {
+    const start = rawBase + (word.index ?? 0);
+    tokens.push({ token: word[0], start, end: start + word[0].length });
+  }
+}
+
+function pushClassLiterals(tokens: ClassToken[], expression: string, expressionBase: number): void {
+  for (const match of namedMatches(STRING_LITERAL, expression)) {
+    const value = requiredClassCapture(match.groups.value);
+    const body = match.groups.quote === BACKTICK_CHAR ? maskTemplateInterpolations(value) : value;
+    pushClassWords(tokens, body, expressionBase + match.index + 1);
+  }
+}
+
+function classAttributeTokens(attrs: string, base: number): ClassToken[] {
+  const tokens: ClassToken[] = [];
+  for (const match of namedMatches(STATIC_CLASS, attrs)) {
+    const raw = match.groups.doubleValue ?? match.groups.singleValue ?? "";
+    pushClassWords(tokens, raw, base + match.index + match[0].length - 1 - raw.length);
+  }
+  for (const match of namedMatches(JSX_CLASS, attrs)) {
+    const expression = requiredClassCapture(match.groups.expression);
+    pushClassLiterals(
+      tokens,
+      expression,
+      base + match.index + match[0].length - 1 - expression.length,
+    );
+  }
+  for (const match of namedMatches(VUE_BOUND, attrs)) {
+    const raw = match.groups.doubleValue ?? match.groups.singleValue ?? "";
+    pushClassLiterals(tokens, raw, base + match.index + match[0].length - 1 - raw.length);
+  }
+  for (const match of namedMatches(SVELTE_CLASS, attrs)) {
+    const name = requiredClassCapture(match.groups.name);
+    const start = base + match.index + match[0].length - name.length;
+    tokens.push({ token: name, start, end: start + name.length });
+  }
+  return tokens;
+}
+
 /**
  * Scan a host document (HTML, JSX, Vue, Svelte, …) for the places component classes are **used**, so
  * the consumer-usage rules (unknown-modifier/part/state) can run in templates. Returns one site per
@@ -565,37 +627,7 @@ export function scanClassUsages(source: string): ClassUsageSite[] {
     if (!attrs) continue;
     const elementName = tag.groups.name?.toLowerCase();
     const base = (tag.index ?? 0) + tag[0].length - 1 - attrs.length; // absolute start of the attrs
-    const tokens: ClassToken[] = [];
-    const pushWords = (raw: string, rawBase: number): void => {
-      for (const w of raw.matchAll(WORD)) {
-        const start = rawBase + (w.index ?? 0);
-        tokens.push({ token: w[0], start, end: start + w[0].length });
-      }
-    };
-    const pushLiterals = (expr: string, exprBase: number): void => {
-      for (const s of namedMatches(STRING_LITERAL, expr)) {
-        const value = requiredClassCapture(s.groups.value);
-        const body = s.groups.quote === BACKTICK_CHAR ? maskTemplateInterpolations(value) : value;
-        pushWords(body, exprBase + (s.index ?? 0) + 1); // +1 skips the opening quote
-      }
-    };
-    for (const a of namedMatches(STATIC_CLASS, attrs)) {
-      const raw = a.groups.doubleValue ?? a.groups.singleValue ?? "";
-      pushWords(raw, base + (a.index ?? 0) + a[0].length - 1 - raw.length);
-    }
-    for (const a of namedMatches(JSX_CLASS, attrs)) {
-      const expression = requiredClassCapture(a.groups.expression);
-      pushLiterals(expression, base + a.index + a[0].length - 1 - expression.length);
-    }
-    for (const a of namedMatches(VUE_BOUND, attrs)) {
-      const raw = a.groups.doubleValue ?? a.groups.singleValue ?? "";
-      pushLiterals(raw, base + (a.index ?? 0) + a[0].length - 1 - raw.length);
-    }
-    for (const a of namedMatches(SVELTE_CLASS, attrs)) {
-      const name = requiredClassCapture(a.groups.name);
-      const start = base + a.index + a[0].length - name.length;
-      tokens.push({ token: name, start, end: start + name.length });
-    }
+    const tokens = classAttributeTokens(attrs, base);
     if (tokens.length > 0) sites.push({ tokens, ...(elementName ? { elementName } : {}) });
   }
   return sites;

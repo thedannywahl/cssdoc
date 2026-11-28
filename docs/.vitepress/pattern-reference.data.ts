@@ -72,6 +72,45 @@ const tierSections: Record<
   },
 };
 
+function authoredDeclarations(file: ts.SourceFile): Map<string, ts.Expression> {
+  const declarations = new Map<string, ts.Expression>();
+  for (const statement of file.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (ts.isIdentifier(declaration.name) && declaration.initializer) {
+        declarations.set(declaration.name.text, declaration.initializer);
+      }
+    }
+  }
+  return declarations;
+}
+
+function recordAuthoredPattern(
+  node: ts.ObjectLiteralExpression,
+  file: ts.SourceFile,
+  declarations: Map<string, ts.Expression>,
+  authored: Map<string, string>,
+): void {
+  const properties = node.properties.filter(ts.isPropertyAssignment);
+  const name = properties.find((property) => property.name.getText(file) === "name")?.initializer;
+  const sourceProperty = properties.find((property) => {
+    const key = property.name.getText(file);
+    return key === "regex" || key === "source";
+  });
+  if (!name || !ts.isStringLiteral(name) || !sourceProperty) return;
+  const start = sourceProperty.getStart(file);
+  const { line } = file.getLineAndCharacterOfPosition(start);
+  const indent = file.text.slice(file.getLineStarts()[line], start);
+  const { initializer } = sourceProperty;
+  const declaration = ts.isIdentifier(initializer)
+    ? declarations.get(initializer.text)
+    : initializer;
+  if (!declaration) {
+    throw new Error(`Missing authored declaration for ${name.text} in ${file.fileName}`);
+  }
+  authored.set(name.text, declaration.getText(file).replaceAll(`\n${indent}`, "\n"));
+}
+
 function readAuthoredPatterns(): Map<string, string> {
   const authored = new Map<string, string>();
   for (const filename of readdirSync(definitions)) {
@@ -81,39 +120,10 @@ function readAuthoredPatterns(): Map<string, string> {
       readFileSync(new URL(filename, definitions), "utf8"),
       ts.ScriptTarget.Latest,
     );
-    const declarations = new Map<string, ts.Expression>();
-    for (const statement of file.statements) {
-      if (!ts.isVariableStatement(statement)) continue;
-      for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name) && declaration.initializer) {
-          declarations.set(declaration.name.text, declaration.initializer);
-        }
-      }
-    }
+    const declarations = authoredDeclarations(file);
     const visit = (node: ts.Node): void => {
       if (ts.isObjectLiteralExpression(node)) {
-        const properties = node.properties.filter(ts.isPropertyAssignment);
-        const name = properties.find(
-          (property) => property.name.getText(file) === "name",
-        )?.initializer;
-        const sourceProperty = properties.find((property) => {
-          const key = property.name.getText(file);
-          return key === "regex" || key === "source";
-        });
-        if (name && ts.isStringLiteral(name) && sourceProperty) {
-          const start = sourceProperty.getStart(file);
-          const { line } = file.getLineAndCharacterOfPosition(start);
-          const indent = file.text.slice(file.getLineStarts()[line], start);
-          const { initializer } = sourceProperty;
-          const declaration = ts.isIdentifier(initializer)
-            ? declarations.get(initializer.text)
-            : initializer;
-          if (!declaration) {
-            throw new Error(`Missing authored declaration for ${name.text} in ${filename}`);
-          }
-          const expression = declaration.getText(file);
-          authored.set(name.text, expression.replaceAll(`\n${indent}`, "\n"));
-        }
+        recordAuthoredPattern(node, file, declarations, authored);
       }
       ts.forEachChild(node, visit);
     };

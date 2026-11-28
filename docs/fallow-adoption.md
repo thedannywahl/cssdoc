@@ -169,7 +169,8 @@ incomplete model-only lookup policy.
 Each key includes its exact occurrence count. These are local similarities, not package-wide
 exclusions. Re-review them when the fingerprint or count changes. The pre-exception JSON report
 retains all 15 Stage 3 groups and their source fragments. Stage 4 retires the canonical-note
-parser exception after consolidating that behavior; the current table contains 14 exceptions.
+parser, obsolete editor legend fallback, and repeated playground state/slot fragments.
+The current pre-exception report contains exactly the 12 groups in this table.
 
 A restored scratch copy of the typed pseudo-name scanner produced two unreviewed groups and
 native exit 1 while remaining below the 1% cap. This verifies the group gate independently of
@@ -185,13 +186,11 @@ All 28 builds, 43 checks, 27 test tasks, 52 publication checks, and the docs bui
 | `dup:814da8ae:2` | `packages/index/src/reference.ts`                                       | Index           | Thin media/container dispatch wrappers select different key parsers and conservative uncertainty policies. The shared lookup implementation is extracted. |
 | `dup:0688d6f5:2` | `packages/index/src/reference.ts`                                       | Index           | Prelude and selector lookups share short status guards but require different occurrence-completeness evidence.                                            |
 | `dup:1d2cb5b7:2` | `packages/index/src/index.ts`                                           | Index           | Separate typed property/function getters retain distinct public result shapes.                                                                            |
-| `dup:d26861bf:2` | `packages/core/src/parse.ts`, `servers/language-server/src/service.ts`  | Core / editor   | Model legend parsing and editor fallback hover retain different comment framing and tag-boundary handling.                                                |
 | `dup:8a19d451:2` | `emitters/markdown/src/prose.ts`, `packages/core/src/markdown-links.ts` | Emitters / core | Similar AST edit application serves different policies: Vue-safe prose escaping versus unsafe URL removal.                                                |
 | `dup:a26e6385:2` | Same two prose files                                                    | Emitters / core | Re-reviewed after extracting the URL visitor: Vue-safe escaping and unsafe URL removal retain separate transformation policies.                           |
 | `dup:a6e47571:2` | `emitters/html/src/index.ts`, `emitters/markdown/src/build.ts`          | Emitters        | Short filtering/sorting assembly remains format-owned; parsing and projection are shared.                                                                 |
 | `dup:470d0f55:2` | `packages/embedded/src/index.ts`                                        | Embedded        | Parsing and linting are thin adapters over the same projection, with different results and options.                                                       |
 | `dup:dcf53727:2` | `plugins/eslint/src/index.ts`, `plugins/stylelint/src/index.ts`         | Lint adapters   | Each adapter owns an independent config-cache lifetime. An eight-line loader doesn't justify a new public cache abstraction.                              |
-| `dup:11b9ca2f:2` | `docs/.vitepress/theme/CssdocPlayground.vue`                            | Docs            | Small state/slot display fragments stay explicit in the component template.                                                                               |
 | `dup:cbf306bc:2` | `packages/providers/src/aspects.ts`                                     | Providers       | Separate diagnostic aspects share five lookup guards but apply different rules.                                                                           |
 
 ## Stage 4: complexity pilot

@@ -49,6 +49,75 @@ function strings(input: unknown, name: string): string[] {
   return input;
 }
 
+function hoverSections(value: unknown): NonNullable<ClientSettings["hoverSections"]> {
+  if (!isRecord(value)) throw new TypeError("cssdoc.hover.sections must be an object");
+  const sections: NonNullable<ClientSettings["hoverSections"]> = {};
+  for (const [key, mode] of Object.entries(value)) {
+    if (mode !== "on" && mode !== "off" && mode !== "auto") {
+      throw new TypeError(`cssdoc.hover.sections.${key} must be on, off, or auto`);
+    }
+    sections[key] = mode;
+  }
+  return sections;
+}
+
+function hoverSettings(value: unknown, settings: ClientSettings): void {
+  if (!isRecord(value)) throw new TypeError("cssdoc.hover must be an object");
+  if ("detail" in value) {
+    if (value.detail !== "compact" && value.detail !== "full" && value.detail !== "custom") {
+      throw new TypeError("cssdoc.hover.detail must be compact, full, or custom");
+    }
+    settings.hoverDetail = value.detail;
+  }
+  if ("sectionOrder" in value) {
+    settings.hoverSectionOrder = strings(value.sectionOrder, "hover.sectionOrder").map((name) => {
+      const key = HOVER_SECTION_KEYS.find((section) => section === name);
+      if (key === undefined) {
+        throw new TypeError(`cssdoc.hover.sectionOrder has unknown section: ${name}`);
+      }
+      return key;
+    });
+  }
+  if ("sections" in value) settings.hoverSections = hoverSections(value.sections);
+}
+
+function circularReferenceMode(
+  value: unknown,
+): NonNullable<ClientSettings["circularReferenceMode"]> {
+  if (
+    value !== "first" &&
+    value !== "last" &&
+    value !== "ignore" &&
+    value !== "warn" &&
+    value !== "error"
+  ) {
+    throw new TypeError("cssdoc.editor.circularReferenceMode is invalid");
+  }
+  return value;
+}
+
+function editorSettings(value: unknown, settings: ClientSettings): void {
+  if (!isRecord(value)) throw new TypeError("cssdoc.editor must be an object");
+  for (const key of ["providerDiscovery", "providerGlobs"] as const) {
+    if (key in value) {
+      if (typeof value[key] !== "boolean") {
+        throw new TypeError(`cssdoc.editor.${key} must be a boolean`);
+      }
+      settings[key] = value[key];
+    }
+  }
+  if ("providerScanDepth" in value) {
+    const depth = value.providerScanDepth;
+    if (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0) {
+      throw new TypeError("cssdoc.editor.providerScanDepth must be a non-negative integer");
+    }
+    settings.providerScanDepth = depth;
+  }
+  if ("circularReferenceMode" in value) {
+    settings.circularReferenceMode = circularReferenceMode(value.circularReferenceMode);
+  }
+}
+
 /**
  * Translate a client's `cssdoc` configuration section into server options.
  *
@@ -69,76 +138,20 @@ export function parseClientSettings(value: unknown): ClientSettings {
   }
   if ("include" in config) settings.include = strings(config.include, "include");
   if ("exclude" in config) settings.exclude = strings(config.exclude, "exclude");
-  if ("hover" in config) {
-    if (!isRecord(config.hover)) {
-      throw new TypeError("cssdoc.hover must be an object");
-    }
-    const { hover } = config;
-    if ("detail" in hover) {
-      if (hover.detail !== "compact" && hover.detail !== "full" && hover.detail !== "custom") {
-        throw new TypeError("cssdoc.hover.detail must be compact, full, or custom");
-      }
-      settings.hoverDetail = hover.detail;
-    }
-    if ("sectionOrder" in hover) {
-      settings.hoverSectionOrder = strings(hover.sectionOrder, "hover.sectionOrder").map((name) => {
-        const key = HOVER_SECTION_KEYS.find((section) => section === name);
-        if (key === undefined) {
-          throw new TypeError(`cssdoc.hover.sectionOrder has unknown section: ${name}`);
-        }
-        return key;
-      });
-    }
-    if ("sections" in hover) {
-      if (!isRecord(hover.sections)) {
-        throw new TypeError("cssdoc.hover.sections must be an object");
-      }
-      const sections: Record<string, "on" | "off" | "auto"> = {};
-      const sectionValues = hover.sections;
-      for (const [key, mode] of Object.entries(sectionValues)) {
-        if (mode !== "on" && mode !== "off" && mode !== "auto") {
-          throw new TypeError(`cssdoc.hover.sections.${key} must be on, off, or auto`);
-        }
-        sections[key] = mode;
-      }
-      settings.hoverSections = sections;
-    }
-  }
-  if ("editor" in config) {
-    if (!isRecord(config.editor)) {
-      throw new TypeError("cssdoc.editor must be an object");
-    }
-    const { editor } = config;
-    for (const key of ["providerDiscovery", "providerGlobs"] as const) {
-      if (key in editor) {
-        if (typeof editor[key] !== "boolean") {
-          throw new TypeError(`cssdoc.editor.${key} must be a boolean`);
-        }
-        settings[key] = editor[key];
-      }
-    }
-    if ("providerScanDepth" in editor) {
-      const depth = editor.providerScanDepth;
-      if (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0) {
-        throw new TypeError("cssdoc.editor.providerScanDepth must be a non-negative integer");
-      }
-      settings.providerScanDepth = depth;
-    }
-    if ("circularReferenceMode" in editor) {
-      const mode = editor.circularReferenceMode;
-      if (
-        mode !== "first" &&
-        mode !== "last" &&
-        mode !== "ignore" &&
-        mode !== "warn" &&
-        mode !== "error"
-      ) {
-        throw new TypeError("cssdoc.editor.circularReferenceMode is invalid");
-      }
-      settings.circularReferenceMode = mode;
-    }
-  }
+  if ("hover" in config) hoverSettings(config.hover, settings);
+  if ("editor" in config) editorSettings(config.editor, settings);
   return settings;
+}
+
+function initializationFields(
+  options: Record<string, unknown>,
+  names: Readonly<Record<string, string>>,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [source, target] of Object.entries(names)) {
+    if (source in options) result[target] = options[source];
+  }
+  return result;
 }
 
 /**
@@ -162,22 +175,18 @@ export function parseInitializationOptions(value: unknown): ClientSettings {
     throw new TypeError("cssdoc initialization hoverPresentation must be vscode or markdown");
   }
   const settings = parseClientSettings({
-    ...("css" in options ? { css: options.css } : {}),
-    ...("include" in options ? { include: options.include } : {}),
-    ...("exclude" in options ? { exclude: options.exclude } : {}),
-    hover: {
-      ...("hoverDetail" in options ? { detail: options.hoverDetail } : {}),
-      ...("hoverSections" in options ? { sections: options.hoverSections } : {}),
-      ...("hoverSectionOrder" in options ? { sectionOrder: options.hoverSectionOrder } : {}),
-    },
-    editor: {
-      ...("providerDiscovery" in options ? { providerDiscovery: options.providerDiscovery } : {}),
-      ...("providerScanDepth" in options ? { providerScanDepth: options.providerScanDepth } : {}),
-      ...("providerGlobs" in options ? { providerGlobs: options.providerGlobs } : {}),
-      ...("circularReferenceMode" in options
-        ? { circularReferenceMode: options.circularReferenceMode }
-        : {}),
-    },
+    ...initializationFields(options, { css: "css", include: "include", exclude: "exclude" }),
+    hover: initializationFields(options, {
+      hoverDetail: "detail",
+      hoverSections: "sections",
+      hoverSectionOrder: "sectionOrder",
+    }),
+    editor: initializationFields(options, {
+      providerDiscovery: "providerDiscovery",
+      providerScanDepth: "providerScanDepth",
+      providerGlobs: "providerGlobs",
+      circularReferenceMode: "circularReferenceMode",
+    }),
   });
   if ("css" in options && settings.css === undefined) settings.css = [];
   if (options.hoverPresentation === "vscode" || options.hoverPresentation === "markdown") {

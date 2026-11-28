@@ -27,6 +27,57 @@ const lineIndent = (text: string, offset: number): string => {
 
 const isCssDocRecord = (line: string): boolean => RECORD_TAG.test(line);
 
+function recordLineEnd(text: string, openerStart: number): number | undefined {
+  const bodyStart = text.indexOf("\n", openerStart + 3);
+  if (bodyStart === -1) return undefined;
+  const recordStart = bodyStart + 1;
+  const recordEnd = lineEnd(text, recordStart);
+  return isCssDocRecord(text.slice(recordStart, recordEnd)) ? recordEnd : undefined;
+}
+
+function closingCommentEdit(
+  text: string,
+  recordEnd: number,
+  indent: string,
+  newline: string,
+): CssDocEdit {
+  // Continuation lines stay inside the comment; following CSS stays outside it.
+  let bodyEnd = recordEnd + 1;
+  while (bodyEnd < text.length) {
+    const end = lineEnd(text, bodyEnd);
+    const line = text.slice(bodyEnd, end).trim();
+    if (line !== "" && !line.startsWith("*")) break;
+    bodyEnd = end + 1;
+  }
+  const insertAt = Math.min(bodyEnd, text.length);
+  return {
+    start: insertAt,
+    end: insertAt,
+    newText:
+      insertAt < text.length
+        ? `${indent} ${COMMENT_END_TEXT}${newline}`
+        : `${text.endsWith("\n") ? "" : newline}${indent} ${COMMENT_END_TEXT}`,
+  };
+}
+
+function blankLineEdits(
+  text: string,
+  recordEnd: number,
+  closeStart: number,
+  indent: string,
+): CssDocEdit[] {
+  const edits: CssDocEdit[] = [];
+  let current = recordEnd + 1;
+  while (current < closeStart) {
+    const end = lineEnd(text, current);
+    if (text.slice(current, end).trim() === "") {
+      edits.push({ start: current, end, newText: `${indent} * ` });
+    }
+    current = end + 1;
+  }
+  return edits;
+}
+
 /**
  * Find edits needed after a document change. Only the first body line of a `/**` block can identify it
  * as CSSDoc, which keeps TSDoc and ordinary block comments out of the formatter.
@@ -38,49 +89,20 @@ export function cssDocEdits(text: string, formatBlankLines: boolean): CssDocEdit
 
   while ((match = opener.exec(text))) {
     const openerStart = match.index;
-    const bodyStart = text.indexOf("\n", openerStart + 3);
-    if (bodyStart === -1) continue;
-
-    const recordStart = bodyStart + 1;
-    const recordEnd = lineEnd(text, recordStart);
-    if (!isCssDocRecord(text.slice(recordStart, recordEnd))) continue;
+    const recordEnd = recordLineEnd(text, openerStart);
+    if (recordEnd === undefined) continue;
 
     const closeStart = text.indexOf(COMMENT_END_TEXT, recordEnd);
     const indent = lineIndent(text, openerStart);
     const newline = text.includes("\r\n") ? "\r\n" : "\n";
 
     if (closeStart === -1) {
-      // Close after the last continuation line of the doc comment (blank lines and lines starting
-      // with `*`), not right after the record tag — a `@summary`/etc. line below it is still part of
-      // the same block, while the CSS the block documents must stay outside the comment.
-      let bodyEnd = recordEnd + 1;
-      while (bodyEnd < text.length) {
-        const end = lineEnd(text, bodyEnd);
-        const line = text.slice(bodyEnd, end).trim();
-        if (line !== "" && !line.startsWith("*")) break;
-        bodyEnd = end + 1;
-      }
-      const insertAt = Math.min(bodyEnd, text.length);
-      const hasTrailingContent = insertAt < text.length;
-      edits.push({
-        start: insertAt,
-        end: insertAt,
-        newText: hasTrailingContent
-          ? `${indent} ${COMMENT_END_TEXT}${newline}`
-          : `${text.endsWith("\n") ? "" : newline}${indent} ${COMMENT_END_TEXT}`,
-      });
+      edits.push(closingCommentEdit(text, recordEnd, indent, newline));
       continue;
     }
 
     if (!formatBlankLines) continue;
-    let current = recordEnd + 1;
-    while (current < closeStart) {
-      const end = lineEnd(text, current);
-      if (text.slice(current, end).trim() === "") {
-        edits.push({ start: current, end, newText: `${indent} * ` });
-      }
-      current = end + 1;
-    }
+    edits.push(...blankLineEdits(text, recordEnd, closeStart, indent));
   }
 
   return edits;

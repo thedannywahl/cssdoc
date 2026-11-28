@@ -23,6 +23,40 @@ const frame = (msg: unknown): string => {
   return `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
 };
 
+function diagnosticCodes(params: unknown): string[] | undefined {
+  if (
+    typeof params !== "object" ||
+    params === null ||
+    !("diagnostics" in params) ||
+    !Array.isArray(params.diagnostics) ||
+    !params.diagnostics.every(
+      (diagnostic: unknown): diagnostic is { code: string } =>
+        typeof diagnostic === "object" &&
+        diagnostic !== null &&
+        "code" in diagnostic &&
+        typeof diagnostic.code === "string",
+    )
+  ) {
+    return undefined;
+  }
+  return params.diagnostics.map((diagnostic) => diagnostic.code);
+}
+
+function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buffer {
+  let remaining = buffer;
+  for (;;) {
+    const header = CONTENT_LENGTH.exec(remaining.toString("latin1"));
+    if (!header) break;
+    const start = header.index + header[0].length;
+    const length = Number(header[1]);
+    if (remaining.length < start + length) break;
+    const message: unknown = JSON.parse(remaining.subarray(start, start + length).toString("utf8"));
+    remaining = remaining.subarray(start + length);
+    receive(message);
+  }
+  return remaining;
+}
+
 test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
@@ -41,18 +75,10 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   server.on("error", reject);
   server.on("exit", (code) => reject(new Error(`server exited early (code ${String(code)})`)));
 
-  let buf = Buffer.alloc(0);
+  let buf: Buffer = Buffer.alloc(0);
   server.stdout.on("data", (chunk: Buffer) => {
     buf = Buffer.concat([buf, chunk]);
-    for (;;) {
-      const header = CONTENT_LENGTH.exec(buf.toString("latin1"));
-      if (!header) break;
-      const start = (header.index ?? 0) + header[0].length;
-      const len = Number(header[1]);
-      if (buf.length < start + len) break;
-      const msg: unknown = JSON.parse(buf.subarray(start, start + len).toString("utf8"));
-      buf = buf.subarray(start + len);
-
+    buf = consumeFrames(buf, (msg) => {
       if (typeof msg !== "object" || msg === null) {
         reject(new Error("Expected an LSP message object"));
         return;
@@ -73,27 +99,15 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
         });
       }
       if ("method" in msg && msg.method === "textDocument/publishDiagnostics") {
-        if (
-          !("params" in msg) ||
-          typeof msg.params !== "object" ||
-          msg.params === null ||
-          !("diagnostics" in msg.params) ||
-          !Array.isArray(msg.params.diagnostics) ||
-          !msg.params.diagnostics.every(
-            (diagnostic: unknown): diagnostic is { code: string } =>
-              typeof diagnostic === "object" &&
-              diagnostic !== null &&
-              "code" in diagnostic &&
-              typeof diagnostic.code === "string",
-          )
-        ) {
+        const codes = "params" in msg ? diagnosticCodes(msg.params) : undefined;
+        if (codes === undefined) {
           reject(new Error("Expected LSP diagnostics with string codes"));
           return;
         }
         clearTimeout(timer);
-        resolve(msg.params.diagnostics.map((diagnostic) => diagnostic.code));
+        resolve(codes);
       }
-    }
+    });
   });
 
   send({
