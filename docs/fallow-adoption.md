@@ -49,3 +49,21 @@ Existing build, check, test, and publish checks remain required.
 Dead-code, architecture, duplication, and health gates aren't required yet.
 The remaining rollout stages must resolve findings and demonstrate regression failures before
 the corresponding gate joins release readiness.
+
+## Dependency cleanup
+
+The three generators consume `CssDocIndex`, not core directly. The CLI consumes config, index,
+and lint-core, not core or regex directly. Their redundant dependency declarations are removed.
+The ESLint adapter doesn't consume the Stylelint adapter.
+
+Root CodeMirror state/view declarations aren't used by root tooling. Each consumer retains its
+own dependencies. The docs' Mermaid component is hand-written; the unused upstream plugin and
+its catalog entry are removed. The obsolete VS Code type catalog entry and markdown-it entry
+are also removed; the extension retains its explicit type version.
+
+The unused nested regex definitions barrel is removed. The public regex package entry and the
+source registry used by generators retain their existing paths.
+
+This batch removes nine redundant dependency declarations and 63 installed packages.
+All 28 build tasks, 39 check tasks, 27 test tasks, 52 packed-publication checks, and the docs build
+pass after installation. No unused catalog entries remain.

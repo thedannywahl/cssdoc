@@ -15,8 +15,6 @@
   },
   "dependencies": {
     "@codemirror/language": "catalog:",
-    "@codemirror/state": "catalog:",
-    "@codemirror/view": "catalog:",
     "@types/node": "catalog:"
   },
   "devDependencies": {
@@ -37,8 +35,7 @@
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:",
-    "vitepress-plugin-mermaid": "catalog:"
+    "vite-plus": "catalog:"
   },
   "devEngines": {
     "packageManager": {

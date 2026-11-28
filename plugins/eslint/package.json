@@ -41,7 +41,6 @@
     "@cssdoc/regex": "workspace:*"
   },
   "devDependencies": {
-    "@cssdoc/stylelint-plugin": "workspace:*",
     "@eslint/css": "catalog:",
     "@html-eslint/parser": "catalog:",
     "@types/node": "catalog:",
