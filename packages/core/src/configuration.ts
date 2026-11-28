@@ -140,6 +140,33 @@ function applyProseModes(
   }
 }
 
+function collectTagProseModes(
+  tags: ProseSettings["tags"],
+  findDefinition: (name: string) => CssDocTagDefinition | undefined,
+): Array<[string, ProseMode | null]> {
+  const modes: Array<[string, ProseMode | null]> = [];
+  for (const [name, mode] of Object.entries(tags ?? {})) {
+    validProseMode(mode);
+    const definition = findDefinition(name);
+    if (!definition || definition.syntaxKind === "inline") {
+      throw new Error(`Unknown prose block tag: ${JSON.stringify(name)}`);
+    }
+    modes.push([definition.canonicalName, mode]);
+  }
+  return modes;
+}
+
+function collectRemarkProseModes(
+  remarkKinds: ProseSettings["remarkKinds"],
+): Array<[string, ProseMode | null]> {
+  const modes = Object.entries(remarkKinds ?? {});
+  for (const [kind, mode] of modes) {
+    validProseMode(mode);
+    if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);
+  }
+  return modes;
+}
+
 /**
  * A parse configuration: the set of tag definitions plus which are supported. Construct one to get the
  * full standard vocabulary, then add custom tags or disable standard ones.
@@ -209,25 +236,13 @@ export class CssDocConfiguration {
    */
   setProseSettings(settings: ProseSettings): void {
     validProseMode(settings.mode);
-    const tags: Array<[string, ProseMode | null]> = [];
-    for (const [name, mode] of Object.entries(settings.tags ?? {})) {
-      validProseMode(mode);
-      const definition = this.tryGetTagDefinition(name);
-      if (!definition || definition.syntaxKind === "inline") {
-        throw new Error(`Unknown prose block tag: ${JSON.stringify(name)}`);
-      }
-      tags.push([definition.canonicalName, mode]);
-    }
-
-    for (const [kind, mode] of Object.entries(settings.remarkKinds ?? {})) {
-      validProseMode(mode);
-      if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);
-    }
+    const tags = collectTagProseModes(settings.tags, (name) => this.tryGetTagDefinition(name));
+    const remarkKinds = collectRemarkProseModes(settings.remarkKinds);
     if (settings.mode !== undefined) this.configuredProseMode = settings.mode ?? undefined;
     if (settings.tags === null) this.proseTagModes.clear();
     applyProseModes(this.proseTagModes, tags);
     if (settings.remarkKinds === null) this.proseRemarkModes.clear();
-    applyProseModes(this.proseRemarkModes, Object.entries(settings.remarkKinds ?? {}));
+    applyProseModes(this.proseRemarkModes, remarkKinds);
   }
 
   /**

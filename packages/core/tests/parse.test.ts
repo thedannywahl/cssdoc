@@ -374,6 +374,21 @@ test("mode settings resolve aliases and clear inherited overrides", () => {
   );
 });
 
+test("invalid prose settings do not partially update the configuration", () => {
+  const config = new CssDocConfiguration();
+  config.setProseSettings({ mode: "plain" });
+
+  expect(() =>
+    config.setProseSettings({
+      mode: "auto",
+      tags: { component: "markdown" },
+      remarkKinds: { "invalid kind": "plain" },
+    }),
+  ).toThrow("Invalid remark kind");
+
+  expect(config.proseModeFor("component")).toBe("plain");
+});
+
 test.each(["plain", "markdown", "auto"] as const)(
   "unclosed fenced examples retain ownership and spans in %s mode",
   (mode) => {
