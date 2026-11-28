@@ -59,6 +59,7 @@ const common = {
   format: "cjs",
   target: "node24",
   minify: true,
+  sourcemap: process.argv.includes("--sourcemap") ? "linked" : false,
   logLevel: "info",
 };
 

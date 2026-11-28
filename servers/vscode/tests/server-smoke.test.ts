@@ -60,7 +60,9 @@ function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buf
 test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  const buildArgs = ["scripts/build.mjs"];
+  if (process.env.NODE_V8_COVERAGE) buildArgs.push("--sourcemap");
+  execFileSync("node", buildArgs, { cwd: root });
 
   const server: ChildProcessWithoutNullStreams = spawn("node", [serverBundle, "--stdio"]);
   const send = (msg: unknown): void => {
@@ -68,12 +70,15 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   };
 
   const { resolve, reject, promise } = Promise.withResolvers<string[]>();
+  const stopped = Promise.withResolvers<undefined>();
+  const deadline = Promise.withResolvers<never>();
   const timer = setTimeout(
-    () => reject(new Error("no diagnostics within 10s — server dead?")),
+    () => deadline.reject(new Error("server diagnostics or shutdown didn't finish within 10s")),
     10_000,
   );
   server.on("error", reject);
   server.on("exit", (code) => reject(new Error(`server exited early (code ${String(code)})`)));
+  server.on("exit", () => stopped.resolve(undefined));
 
   let buf: Buffer = Buffer.alloc(0);
   server.stdout.on("data", (chunk: Buffer) => {
@@ -98,13 +103,13 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
           },
         });
       }
+      if ("id" in msg && msg.id === 2) send({ jsonrpc: "2.0", method: "exit" });
       if ("method" in msg && msg.method === "textDocument/publishDiagnostics") {
         const codes = "params" in msg ? diagnosticCodes(msg.params) : undefined;
         if (codes === undefined) {
           reject(new Error("Expected LSP diagnostics with string codes"));
           return;
         }
-        clearTimeout(timer);
         resolve(codes);
       }
     });
@@ -122,10 +127,15 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
     },
   });
 
-  const codes = await promise;
-
-  // `missing-summary` is opt-in; the server must not report it with default settings.
-  expect(codes).not.toContain("missing-summary");
+  try {
+    const codes = await Promise.race([promise, deadline.promise]);
+    expect(codes).not.toContain("missing-summary");
+    send({ jsonrpc: "2.0", id: 2, method: "shutdown" });
+    await Promise.race([stopped.promise, deadline.promise]);
+  } finally {
+    clearTimeout(timer);
+    if (server.exitCode === null) server.kill();
+  }
 }, 20_000);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

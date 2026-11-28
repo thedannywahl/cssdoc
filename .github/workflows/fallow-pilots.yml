@@ -1,0 +1,65 @@
+name: Fallow advisory pilots
+
+on:
+  workflow_dispatch:
+    inputs:
+      analysis:
+        description: Local analysis to report (no pilot is a required PR gate)
+        required: true
+        type: choice
+        options: [type-aware, css, security, mutation-core, mutation-regex]
+      base:
+        description: Base commit/ref for the changed core grammar pilot
+        default: HEAD~1
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FALLOW_UPDATE_CHECK: "off"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - run: mkdir -p .fallow-reports
+      - run: vp run build
+      - name: Type-aware report (partial evidence stays advisory)
+        if: inputs.analysis == 'type-aware'
+        run: vp run fallow:type-aware --output-file .fallow-reports/type-aware.json
+      - name: Styling report
+        if: inputs.analysis == 'css'
+        run: |
+          vp run docs:build
+          vp run fallow:css --output-file .fallow-reports/css.json
+      - name: Security candidates, not verified vulnerabilities
+        if: inputs.analysis == 'security'
+        run: vp run fallow:security --output-file .fallow-reports/security.json
+      - name: Changed core grammar mutation pilot
+        if: inputs.analysis == 'mutation-core'
+        env:
+          FALLOW_BASE: ${{ inputs.base }}
+        run: |
+          base=$(git rev-parse --verify --end-of-options "$FALLOW_BASE^{commit}")
+          git diff "$base" HEAD -- packages/core/src/grammar.ts > .fallow-reports/mutation.patch
+          vp run fallow:mutation:plan --base "$base" --diff-file .fallow-reports/mutation.patch --function-scope --runner-config packages/core/vite.config.ts --output-file .fallow-reports/mutation-plan.json
+          vp run fallow:mutation --base "$base" --diff-file .fallow-reports/mutation.patch --function-scope --runner-config packages/core/vite.config.ts --output-file .fallow-reports/mutation.json
+      - name: Regex fixture mutation pilot
+        if: inputs.analysis == 'mutation-regex'
+        run: |
+          vp run fallow:mutation:plan packages/regex/src/definitions/tier-0-primitives.ts --operators regex-literal --runner-config packages/regex/vite.config.ts --output-file .fallow-reports/mutation-plan.json
+          vp run fallow:mutation packages/regex/src/definitions/tier-0-primitives.ts --operators regex-literal --runner-config packages/regex/vite.config.ts --output-file .fallow-reports/mutation.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fallow-${{ inputs.analysis }}
+          path: .fallow-reports/
+          if-no-files-found: error

@@ -6,6 +6,7 @@ import { libraryConfig } from "../../vite.config.base.ts";
 const config: UserConfig = mergeConfig(
   libraryConfig,
   defineConfig({
+    root: import.meta.dirname,
     fmt: { ignorePatterns: ["src/generated/model-schema.ts"] },
     run: {
       tasks: {

@@ -6,6 +6,7 @@ import { baseConfig } from "../../vite.config.base.ts";
 const config: UserConfig = mergeConfig(
   baseConfig,
   defineConfig({
+    root: import.meta.dirname,
     pack: {
       entry: "src/index.ts",
       dts: true,

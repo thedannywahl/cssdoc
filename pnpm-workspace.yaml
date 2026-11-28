@@ -64,6 +64,9 @@ catalog:
   vitepress: 2.0.0-alpha.21
   # Quality gates
   fallow: 3.50.0
+  fallow-similar-code: 3.50.0
+  fallow-type-aware: 3.50.0
+  "@fallow-cli/fallow-cov": 0.5.2
   "@e18e/eslint-plugin": ^0.8.1
   "@eslint/json": ^2.1.1
   "@eslint/markdown": ^9.0.0
@@ -112,6 +115,7 @@ allowBuilds:
   esbuild: true
   "@vscode/vsce-sign": false
   keytar: false
+  "@fallow-cli/fallow-cov": false
 
 minimumReleaseAgeExclude:
   - "@voidzero-dev/*"
@@ -132,6 +136,14 @@ minimumReleaseAgeExclude:
   - "@fallow-cli/win32-arm64-msvc@3.50.0"
   - "@fallow-cli/win32-x64-msvc@3.50.0"
   - fallow@3.50.0
+  - "@fallow-cli/fallow-cov-darwin-arm64@0.5.2"
+  - "@fallow-cli/fallow-cov-darwin-x64@0.5.2"
+  - "@fallow-cli/fallow-cov-linux-arm64-gnu@0.5.2"
+  - "@fallow-cli/fallow-cov-linux-arm64-musl@0.5.2"
+  - "@fallow-cli/fallow-cov-linux-x64-gnu@0.5.2"
+  - "@fallow-cli/fallow-cov-linux-x64-musl@0.5.2"
+  - "@fallow-cli/fallow-cov-win32-x64-msvc@0.5.2"
+  - "@fallow-cli/fallow-cov@0.5.2"
 peerDependencyRules:
   allowAny:
     - vitest

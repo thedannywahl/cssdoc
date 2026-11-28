@@ -71,6 +71,12 @@ with read-only permissions; the full `check:fallow` gates still run once through
 Set `CSSDOC_FALLOW_STAGED=1` to opt into an index audit after the hook's existing staged fixes.
 See [the adoption record](./docs/fallow-adoption.md) for policy, timings, and pilot limitations.
 
+Additional `fallow:type-aware`, `fallow:similar`, `fallow:css`, `fallow:security`, and
+`fallow:flags` tasks are advisory and uncached. Build before `fallow:runtime`; it records
+local source-mapped CRAP, not licensed temporal verdicts. Mutation pilots use
+`fallow:mutation:plan`/`fallow:mutation` in a clean isolated checkout with an explicit
+`--runner-config`. The manual Fallow pilot workflow doesn't add required PR gates.
+
 Package configs merge shared lint, format, and library pack settings from `vite.config.base.ts`.
 Source modules use ESM. The extension's css-tree shim retains `require` because esbuild resolves it
 to the dependency's CommonJS implementation for the bundled server.

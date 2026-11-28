@@ -419,3 +419,156 @@ pass. Fixtures never stage or commit in the contributor's working tree.
 The exact `fallow-similar-code` dev dependency is loaded by Fallow's native launcher rather than
 imported by repository code. The pinned detector doesn't recognize that edge; its one-name
 `ignoreDependencies` entry records this tooling dependency, not a broader dependency exemption.
+
+## Stage 6: independent advisory pilots
+
+These pilots don't tighten Stage 4's required gates. The manual **Fallow advisory pilots**
+workflow selects type-aware, styling, security, or one of two bounded mutation scopes.
+It uses a separate checkout, read-only permissions, full history, and always uploads reports.
+Similarity and runtime captures stay local and on demand. No hosted Linux run is claimed here.
+Generated `.fallow-reports` output is excluded from author-source JSON linting, including
+empty report files a native tool can leave on failure.
+
+### Type-aware analysis
+
+Fallow and both semantic companions are pinned to 3.50.0 in the root dev-tool catalog.
+`vp run fallow:type-aware` selects core/full/lite, regex, index, providers, language server,
+the linter/TypeDoc adapters, and both docs tsconfigs explicitly. It retains the native
+best-effort default; add `--type-aware-require complete` to probe completeness.
+This doesn't replace workspace TypeScript or Oxlint.
+
+The syntactic control reports zero issues. The semantic run reports 50 private-type-leak
+candidates, but its API-surface query is partial: nine blocking-diagnostic omissions, three
+unknown entry points, and 1,952 evidence-limit omissions. The complete-required probe exits 1.
+Protocol 10's bundled TypeScript-Go 7.0.2 rejects the workspace's ES2026 lib setting; all ten
+selected configs pass with workspace TypeScript 7.1 beta. Don't downgrade the workspace to
+make the companion green.
+
+A generated type-only import through an isolated cross-package re-export yields complete,
+high-confidence symbol impact with one consumer. A TypeDoc-scoped `parseCssDocs` query has
+four direct consumers and complete evidence; `CssDocEntry` has 14 but partial evidence.
+Zero consumers for `parseDocComment` in that project doesn't invalidate the public `/lite`
+entry. Keep broad semantic findings advisory and don't delete public APIs from partial queries.
+Dead-code report schema is 11; semantic schema is 3; companion status schema is 8.
+
+### Similar functions
+
+`vp run fallow:similar` is an offline, opt-in discovery command, not an equivalence gate.
+Setup downloaded the model only after explicit approval. The pinned Apache-2.0 model is
+`jinaai/jina-embeddings-v2-base-code`, revision
+`516f4baf13dec4ddddda8631e019b5737c8bc250`; integrity verification passes.
+Status/discovery schema is 1, protocol 2, with 768-dimensional embeddings.
+
+The twelve-path pilot embeds 909 functions from 248 files and compares 200,460 pairs.
+Extraction is partial because some function forms exceed its limits. Raw discovery,
+six inspections, reviewer verdicts, and the joined review remain separate local evidence.
+
+| Pair                              | Similarity | Disposition                                                                    |
+| --------------------------------- | ---------: | ------------------------------------------------------------------------------ |
+| Required-capture helpers          |       .961 | Different error contracts; keep separate.                                      |
+| Custom-property completion facade |       .923 | Equivalent delegation, but public/bundle boundaries make consolidation unsafe. |
+| Markdown syntax/code ranges       |       .915 | Different output contracts.                                                    |
+| Private/general prose handling    |       .901 | Different privacy, ownership, and structure behavior.                          |
+| Header start/end trimming         |       .899 | Opposite source bounds.                                                        |
+| Hover-list helpers                |       .897 | Different sections.                                                            |
+
+No pair is refactor-safe. The regex AST fixtures, focused parser/Markdown/provider tests,
+and full/lite boundaries pass. Standalone regexes still belong to the existing AST checks,
+not a function-embedding model.
+
+### Styling
+
+Run `vp run fallow:css` from the repository root, not from `docs`: inherited boundary and
+workspace paths are root-relative. The corrected schema-13 report covers 12 CSS files,
+109 rules, and 297 declarations, with zero unreferenced classes or broken class references.
+Styling is 100/A; the separate docs overall-health score is 78/B.
+
+Eighteen styling advisories remain: three raw values, twelve selector-complexity findings,
+two important-density findings, and one specificity finding. The earlier eighteen dead-class
+candidates were an incorrect-cwd artifact. Built HTML, authored Markdown, Pantoken output,
+and dynamic fixtures confirm their consumers. Keep Stylelint and CSSDoc authoring rules;
+don't turn this pilot or the docs health grade into the whole-project health gate.
+
+### Local runtime and measured CRAP
+
+Build first, then run `vp run fallow:runtime`. It captures built full/lite parsing, Markdown
+rendering, index/provider calls, the built CLI's lint action, and the existing bundled-server
+LSP smoke scenario. Assertions verify actual outputs. Each local report directory contains
+raw V8 dumps, a native health report, and the commit/dirty-state plus SHA-256 identity of
+the loaded bundles and source-map chunks. Identity must remain unchanged during capture.
+Missing artifacts fail explicitly. The server smoke exits gracefully so Node flushes coverage.
+
+The extension build supports opt-in `--sourcemap`; normal builds remain unchanged. Runtime
+capture and its selected smoke test use that option. Wrapper entry modules can have no map
+of their own, so identity includes the generated chunks and their maps too.
+
+Core test coverage maps 397 functions across all 25 input files into a 3,831-function report.
+The representative V8 run maps 1,313 of 3,842 functions across 67 input files. Native schema 13
+reports `coverage_source_consistency: mixed`; mapping isn't proof that a function ran.
+Test and runtime CRAP remain advisory, outside the required graph-only coverage policy.
+Cold paths and public APIs are not deletion candidates from these small workloads.
+Electron/client and browser behavior are unobserved; Node server coverage is a smoke scenario,
+not production traffic.
+
+The runtime add-on has its own version: `@fallow-cli/fallow-cov` 0.5.2, protocol 0.9.0, rather
+than the CLI's 3.50.0 version. It's dev-only. Its postinstall is deliberately disabled: native
+package-store discovery works without replacing global files under `~/.fallow/bin`.
+The exact dependency exemption records that native-loaded edge, like `fallow-similar-code`.
+
+Despite advertising free single captures, this CLI/add-on combination rejects both a V8
+directory and one selected API/CLI process file with exit 3: no license material. Don't bypass
+that check or start a trial automatically. `fallow:runtime` therefore explicitly uses the
+supported free `health --coverage` path for source-mapped CRAP, not temporal runtime verdicts.
+`vp run fallow:runtime:classify <v8-file-or-directory>` preserves the native license failure.
+Hot/cold classification, continuous/multi-capture monitoring, and cloud integration remain
+blocked/deferred pending a separately approved compatible license/tool evaluation.
+
+### Mutation
+
+Use a clean isolated checkout with the pinned dependencies. The root declares the existing
+Vitest catalog version directly because the native runner can't resolve Vite+'s private copy.
+Core and regex configs set an explicit package root, so invocation from the repository root
+doesn't collect unrelated projects. Vite+'s Vitest 5.1.1 is supported (`>=4.1.0 <6.0.0`).
+
+`vp run fallow:mutation:plan` runs no code; `vp run fallow:mutation` limits execution to five
+covered mutants, one runner, and 90 seconds. Pass an explicit `--runner-config`.
+The native pin rejects `--workspace` for mutation and rejects mixing a file path with `--base`.
+For a changed core function, pass the base and a core-only `--diff-file --function-scope`;
+the manual workflow generates that diff safely. For regex fixtures, pass the primitive file,
+`--operators regex-literal`, and the regex package config. Side-effect pruning stays enabled.
+Release, publishing, and network suites stay outside both runner roots.
+
+An initial isolated core pilot against `6d3b79ff` plans 21 mutants in `supportedBlockTag`.
+It runs five: three killed, two survived, one additional no-coverage mutant, and fifteen
+pending; score 60%, completion partial (`mutant-limit`). There are no baseline/runtime errors
+or changed tracked paths. The two survivors remove defensive guards whose scan/configuration
+invariants retain the same public behavior; don't silently mark them killed or equivalent.
+The no-coverage capture-error branch is also retained. No observable assertion gap was verified.
+The regex-literal plan selects 17 primitive-pattern mutants. These are bounded pilots,
+not a score or completion gate; inspect the full native counts before interpreting a score.
+
+### Security candidates
+
+The schema-8 security report has seven low-severity `dangerous-html` candidates:
+three in `PlaygroundEntry.vue` (21, 30, 36), two in `PlaygroundMembers.vue` (31, 42),
+and two in `PlaygroundProperties.vue` (30, 34). Review finds no verified vulnerabilities.
+The Markdown renderer disables raw HTML; unsafe Markdown URLs remain inert. Syntax markup
+uses constrained types and fixed HTTPS MDN URLs with `noopener noreferrer`.
+
+Blind spots remain explicit: no client roots or policy rule packs, and 691 unresolved call
+sites (624 dynamic dispatch, 66 computed members, one unsupported assignment object).
+No unresolved edge files isn't the same as complete call resolution.
+`security --gate new --changed-since HEAD~1` scopes seven files and passes; an 87-file older
+comparison yields seven candidates and exit 8 (review required). An invalid base exits 2
+(tool failure). Keep `vp run fallow:security` and PR security signals advisory/manual.
+Existing defensive emitter, config/provider, CLI, and bundled-server tests remain authoritative.
+
+### Bindings and flag inventory
+
+The CLI and its native reports/exit codes meet the integration needs. No measured demand
+justifies adding `@fallow-cli/fallow-node`; platform-addon/schema parity remains untested,
+not assumed. Eight schema-8 flag candidates are ordinary TypeDoc option reads, including
+two test reads, not deployment flag lifecycles. Keep `vp run fallow:flags` advisory; use
+native stdout redirection when saving its JSON, since the pin rejects `--output-file` for flags.
+No bindings, flag gate, paid monitoring, automatic similarity refactor, or Stage 7 tightening
+has been enabled.

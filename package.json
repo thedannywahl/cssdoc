@@ -24,6 +24,7 @@
     "@e18e/eslint-plugin": "catalog:",
     "@eslint-community/regexpp": "catalog:",
     "@eslint/json": "catalog:",
+    "@fallow-cli/fallow-cov": "catalog:",
     "bumpp": "catalog:",
     "changelogen": "catalog:",
     "eslint": "catalog:",
@@ -31,11 +32,14 @@
     "eslint-plugin-tsdoc": "catalog:",
     "eslint-plugin-tsdoc-require-2": "catalog:",
     "fallow": "catalog:",
+    "fallow-similar-code": "catalog:",
+    "fallow-type-aware": "catalog:",
     "oxc-parser": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "devEngines": {
     "packageManager": {

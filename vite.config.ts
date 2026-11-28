@@ -145,6 +145,48 @@ const config: UserConfig = mergeConfig(
           command:
             "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-audit.mjs --staged",
         },
+        "fallow:type-aware": {
+          cache: false,
+          command:
+            "vp exec fallow dead-code --type-aware --workspace @cssdoc/core,@cssdoc/regex,@cssdoc/index,@cssdoc/providers,@cssdoc/language-server,@cssdoc/typedoc,@cssdoc/eslint-plugin,@cssdoc/stylelint-plugin,@cssdoc/docs --type-aware-project packages/core/tsconfig.json --type-aware-project packages/regex/tsconfig.json --type-aware-project packages/index/tsconfig.json --type-aware-project packages/providers/tsconfig.json --type-aware-project servers/language-server/tsconfig.json --type-aware-project plugins/typedoc/tsconfig.json --type-aware-project plugins/eslint/tsconfig.json --type-aware-project plugins/stylelint/tsconfig.json --type-aware-project docs/.vitepress/tsconfig.json --type-aware-project docs/tsconfig.typedoc.json --format json --quiet --no-cache",
+        },
+        "fallow:similar": {
+          cache: false,
+          command:
+            "vp exec fallow similar-code --file packages/core/src/grammar.ts --file packages/core/src/reference.ts --file packages/providers/src/index.ts --top 6 --format json --quiet --no-cache",
+        },
+        "fallow:css": {
+          cache: false,
+          command:
+            "vp exec fallow health --css --workspace @cssdoc/docs --report-only --format json --quiet --no-cache",
+        },
+        "fallow:security": {
+          cache: false,
+          command: "vp exec fallow security --format json --quiet --no-cache",
+        },
+        "fallow:flags": {
+          cache: false,
+          command: "vp exec fallow flags --format json --quiet --no-cache",
+        },
+        "fallow:runtime": {
+          cache: false,
+          command: "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-runtime.mjs",
+        },
+        "fallow:runtime:classify": {
+          cache: false,
+          command:
+            "vp exec fallow health --report-only --format json --quiet --no-cache --runtime-coverage",
+        },
+        "fallow:mutation:plan": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --plan --max-mutants 5 --concurrency 1 --format json --quiet --no-cache",
+        },
+        "fallow:mutation": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --format json --quiet --no-cache",
+        },
         "check:fallow:health": {
           cache: false,
           command:
