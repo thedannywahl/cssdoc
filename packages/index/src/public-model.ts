@@ -35,6 +35,7 @@ export interface PublicModelOptions {
   literalText?: (text: string, mode: "plain" | "markdown", path: string) => string;
 }
 
+/** Creates a source-aware projector for prose fields on one original record. */
 function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
   return (
     text: string | undefined,
@@ -74,6 +75,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
   };
 }
 
+/** Builds recursive projectors for prose-bearing member and structure model objects. */
 function memberProjectors(project: ReturnType<typeof proseProjector>) {
   const described = <T extends { description?: string }>(item: T, path: string): T => ({
     ...item,
@@ -121,6 +123,7 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
   return { described, modifier, part, structure, variant };
 }
 
+/** Projects entry-level prose and nested structure prose into the public snapshot. */
 function projectEntryProse(
   entry: CssDocEntry,
   original: CssDocEntry,

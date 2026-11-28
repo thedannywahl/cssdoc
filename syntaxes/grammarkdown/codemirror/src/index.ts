@@ -34,14 +34,17 @@ export interface GrammarkdownToken {
   type: GrammarkdownTokenType;
 }
 
+/** Loads the generated TextMate grammar used as the token-pattern source. */
 const grammar = buildGrammar();
 
+/** Compiles one named TextMate match rule as an anchored, indexed regex. */
 function rulePattern(name: string): RegExp {
   const source = grammar.repository[name]?.match;
   if (!source) throw new Error(`Missing grammarkdown TextMate match rule: ${name}`);
   return new RegExp(source, "dy");
 }
 
+/** Caches the grammar patterns used by the line tokenizer. */
 const patterns = {
   comment: rulePattern("comment"),
   prose: rulePattern("prose"),
@@ -56,6 +59,7 @@ const patterns = {
   parameter: rulePattern("parameters"),
 };
 
+/** Lists patterns matched outside a bracketed grammar constraint. */
 const outsideRules: Array<[RegExp, GrammarkdownTokenType]> = [
   [patterns.comment, "comment"],
   [patterns.prose, "prose"],
@@ -67,6 +71,7 @@ const outsideRules: Array<[RegExp, GrammarkdownTokenType]> = [
   [patterns.optional, "operator"],
   [patterns.nonterminal, "nonterminal"],
 ];
+/** Lists patterns matched inside a bracketed grammar constraint. */
 const constraintRules: Array<[RegExp, GrammarkdownTokenType]> = [
   [patterns.keyword, "keyword"],
   [patterns.terminal, "terminal"],
@@ -74,13 +79,16 @@ const constraintRules: Array<[RegExp, GrammarkdownTokenType]> = [
   [patterns.parameter, "parameter"],
 ];
 
+/** Executes a pattern at a specific offset in a line. */
 function matchAt(pattern: RegExp, text: string, pos: number): RegExpExecArray | null {
   pattern.lastIndex = pos;
   return pattern.exec(text);
 }
 
+/** Adds a token span in line-relative coordinates. */
 type AddToken = (from: number, to: number, type: GrammarkdownTokenType) => void;
 
+/** Recognizes and emits a production declaration at the current position. */
 function productionAt(line: string, pos: number, add: AddToken): number | undefined {
   const production = matchAt(patterns.production, line, pos);
   if (!production?.indices) return undefined;
@@ -104,6 +112,7 @@ function productionAt(line: string, pos: number, add: AddToken): number | undefi
   return production[0].length;
 }
 
+/** Applies the first matching pattern from a rule set at the current position. */
 function ruleAt(
   rules: Array<[RegExp, GrammarkdownTokenType]>,
   line: string,
@@ -120,6 +129,7 @@ function ruleAt(
   return undefined;
 }
 
+/** Emits a grammar-constraint delimiter and updates the constraint state. */
 function consumeConstraintDelimiter(
   line: string,
   pos: number,
@@ -133,6 +143,7 @@ function consumeConstraintDelimiter(
   return !constraint;
 }
 
+/** Tokenizes one line while carrying bracketed-constraint state across lines. */
 function tokenizeLine(
   line: string,
   lineOffset: number,
@@ -176,6 +187,7 @@ export function tokenizeGrammarkdown(text: string): GrammarkdownToken[] {
   return tokens;
 }
 
+/** Converts tokenizer spans into a CodeMirror decoration set. */
 function decorations(text: string): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
   for (const token of tokenizeGrammarkdown(text)) {
@@ -184,6 +196,7 @@ function decorations(text: string): DecorationSet {
   return builder.finish();
 }
 
+/** Keeps the current grammarkdown decorations synchronized with editor changes. */
 const highlights = StateField.define<DecorationSet>({
   create: (state) => decorations(state.doc.toString()),
   update: (value, transaction) =>

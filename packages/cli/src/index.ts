@@ -56,6 +56,7 @@ export interface LintCliResult {
 
 /** Cache loaded `cssdoc.json` per start folder — reused across every linted stylesheet. */
 const configCache = new Map<string, CssDocConfigFile>();
+/** Loads and caches the nearest config file for a source folder. */
 function loadConfig(folder: string): CssDocConfigFile {
   let cached = configCache.get(folder);
   if (!cached) {
@@ -65,15 +66,18 @@ function loadConfig(folder: string): CssDocConfigFile {
   return cached;
 }
 
+/** Stores one Git ignore glob and whether it negates an earlier match. */
 interface IgnorePattern {
   pattern: string;
   negated: boolean;
 }
 
+/** Converts a relative path to slash-separated form for glob matching. */
 function posixRelative(from: string, to: string): string {
   return relative(from, to).split(sep).join("/");
 }
 
+/** Finds the enclosing Git root, falling back to the requested working directory. */
 function findIgnoreRoot(cwd: string): string {
   let current = resolve(cwd);
   const { root } = parsePath(current);
@@ -84,6 +88,7 @@ function findIgnoreRoot(cwd: string): string {
   }
 }
 
+/** Reads non-empty Git ignore patterns from the root's `.gitignore`, if present. */
 function readIgnorePatterns(root: string): IgnorePattern[] {
   const file = resolve(root, ".gitignore");
   if (!existsSync(file)) return [];
@@ -98,6 +103,7 @@ function readIgnorePatterns(root: string): IgnorePattern[] {
     .filter((entry) => entry.pattern.length > 0);
 }
 
+/** Checks a repository-relative path against one Git ignore pattern. */
 function ignorePatternMatches(file: string, pattern: string): boolean {
   const directoryOnly = pattern.endsWith("/");
   let glob = pattern.startsWith("/") ? pattern.slice(1) : pattern;
@@ -110,6 +116,7 @@ function ignorePatternMatches(file: string, pattern: string): boolean {
   );
 }
 
+/** Applies Git ignore rules and always excludes dependency directories. */
 function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePattern[]): boolean {
   const relativeFile = posixRelative(ignoreRoot, file);
   if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
@@ -135,6 +142,7 @@ export function resolveFiles(globs: string[], cwd: string): string[] {
   return [...found].toSorted();
 }
 
+/** Converts a 1-based source position into a bounded UTF-16 offset. */
 function offsetAt(source: string, position: SourceSpan["start"]): number {
   const lineStarts = [0];
   for (let i = 0; i < source.length; i++) {
@@ -145,6 +153,7 @@ function offsetAt(source: string, position: SourceSpan["start"]): number {
   return Math.min(lineStart + position.column - 1, nextLineStart - 1);
 }
 
+/** Applies non-overlapping autofix edits in reverse source order. */
 function applyFixes(source: string, violations: readonly Violation[]): string {
   const edits = violations.flatMap((violation) => violation.fix?.edits ?? []);
   if (edits.length === 0) return source;
@@ -202,6 +211,7 @@ export function lintFiles(
   });
 }
 
+/** Formats per-file violations and aggregate counts for terminal output. */
 function formatPretty(results: FileResult[]): string {
   const lines: string[] = [];
   let errors = 0;
@@ -217,6 +227,7 @@ function formatPretty(results: FileResult[]): string {
   return lines.join("\n");
 }
 
+/** Appends one file's pretty violations and returns its severity counts. */
 function appendPrettyFile(
   file: string,
   violations: FileResult["violations"],
@@ -236,6 +247,7 @@ function appendPrettyFile(
   return { errors, warnings };
 }
 
+/** Formats violations as GitHub Actions workflow commands. */
 function formatGithub(results: FileResult[]): string {
   const lines: string[] = [];
   for (const { file, violations } of results) {

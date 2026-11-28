@@ -11,18 +11,24 @@ import type { CssDocEntry, StructureNode } from "./model.ts";
 
 export { ArkErrors } from "arktype";
 
+/** Matches zero-based example indexes in serialized label maps. */
 const EXAMPLE_INDEX = /^(?:0|[1-9]\d*)$/;
+/** Matches the lowercase, hyphen-separated example-label vocabulary. */
 const EXAMPLE_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Matches cardinality values supported by the serialized structure model. */
 const STORED_CARDINALITY = /^(?:optional|many|one-or-more|max-\d+|one-or-more-max-\d+)$/;
 
+/** Checks that a model array contains no duplicate values. */
 function uniqueItems(items: readonly unknown[]): boolean {
   return new Set(items).size === items.length;
 }
 
+/** Narrows a string to a supported serialized structure cardinality. */
 function isCardinality(value: string): value is NonNullable<StructureNode["cardinality"]> {
   return STORED_CARDINALITY.test(value);
 }
 
+/** Defines runtime validators and JSON Schema export behavior for the model. */
 const model = scope(
   {
     FiniteNumber: type.number.narrow(Number.isFinite),
@@ -221,19 +227,24 @@ const model = scope(
   },
 ).export();
 
+/** Removes readonly modifiers recursively for comparison with ArkType inference. */
 type Mutable<T> =
   T extends ReadonlyArray<infer Item>
     ? Array<Mutable<Item>>
     : T extends object
       ? { -readonly [Key in keyof T as Key extends number ? string : Key]: Mutable<T[Key]> }
       : T;
+/** ArkType's inferred entry shape used to verify model-interface parity. */
 type RuntimeEntry = typeof model.CssDocEntry.infer;
 /* oxlint-disable typescript/no-unnecessary-type-parameters -- Fresh generic signatures distinguish exact types, including optional-field drift. */
+/** Evaluates to true only when two types are mutually assignable. */
 type Equal<Left, Right> =
   (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 /* oxlint-enable typescript/no-unnecessary-type-parameters */
+/** Preserves runtime inference only when it exactly matches the public entry model. */
 type CheckedRuntimeEntry =
   Equal<Mutable<CssDocEntry>, RuntimeEntry> extends true ? RuntimeEntry : never;
+/** Compiled validator for complete serialized documentation models. */
 const validateModel = model.CssDocModel;
 
 /**

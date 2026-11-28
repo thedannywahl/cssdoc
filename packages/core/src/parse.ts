@@ -66,42 +66,66 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 
+/** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
+/** Matches a closing parenthesis at the end of an `@scope` prelude. */
 const CLOSE_PAREN: RegExp = /\)$/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Parses a simple class selector from an `@scope` prelude. */
 const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<LocalCaptureNames["parse.SCOPE_CLASS"]>;
+/** Recognizes scope-root selectors using ampersand or :scope. */
 const SCOPE_ROOT: RegExp = /^(?:&|:scope)/u;
+/** Parses a single HTML element name from an element constraint. */
 const ELEMENT_TAG = /^<?\s*(?<name>[a-z][a-z0-9-]*)\s*>?$/u as NamedRegExp<
   LocalCaptureNames["parse.ELEMENT_TAG"]
 >;
+/** Recognizes the start of a documentation tag line. */
 const TAG_START: RegExp = /^@[A-Za-z]/u;
+/** Parses a numbered row in an annotation legend. */
 const LEGEND_ROW: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
+/** Recognizes the `@annotations` legend directive. */
 const LEGEND_TAG: RegExp = /^@annotations\b/u;
+/** Matches the shared prefix for CSS custom-function names. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+/** Captures a custom function's parameter list. */
 const PARAMETERS = /^[^(]*\((?<parameters>[^)]*)\)/u as NamedRegExp<
   LocalCaptureNames["parse.PARAMETERS"]
 >;
+/** Captures the return type from custom function parameters. */
 const RETURNS = /\breturns\s(?<result>.+)$/iu as NamedRegExp<LocalCaptureNames["parse.RETURNS"]>;
+/** Captures the replacement selector from an inline deprecation comment. */
 const DEPRECATED = /@deprecated.*?use\s+(?<reference>\.[\w-]+|\[[^\]]*\])/u as NamedRegExp<
   LocalCaptureNames["parse.DEPRECATED"]
 >;
+/** Recognizes TODO markers in inline comments. */
 const TODO: RegExp = /(?:^|\s)@todo\b/u;
+/** Removes a leading TODO marker and its separator. */
 const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
+/** Recognizes cssdoc control directives that are not prose. */
 const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
+/** Parses a true value in a CSS property descriptor. */
 const TRUE: RegExp = /^true$/iu;
+/** Reuses the shared final-compound selector pattern. */
 const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
+/** Parses an authored ARIA or data-state selector. */
 const ATTRIBUTE_STATE_TAG =
   /^\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u as NamedRegExp<
     LocalCaptureNames["parse.ATTRIBUTE_STATE_TAG"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
+/** Matches inline syntax that marks an authored modifier deprecated. */
 const DEPRECATED_INLINE: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
+/** Matches inline syntax that marks an authored modifier as an alias. */
 const ALIAS_INLINE: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
 
+/** Matches whitespace runs when normalizing inline comment prose. */
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
+/** Recognizes selector combinators that split compound selectors. */
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
 
+/** Returns a required named capture or throws when it did not participate. */
 function requiredCapture(value: string | undefined): string {
   if (value === undefined) throw new Error("A required regex capture did not participate");
   return value;
@@ -170,13 +194,16 @@ const SINGLE_CLASS: RegExp = /^\.[A-Za-z_][\w-]*$/u;
 // A curated allow-list of ARIA/data-* attributes that reflect element *state* (not identity or
 // labeling) — avoids false positives on incidental attribute selectors like `[data-testid]`.
 
+/** Trims surrounding quotes from a CSS string value. */
 const unquote = (value: string): string => {
   const QUOTES: RegExp = /^["']|["']$/gu;
   return value.trim().replaceAll(QUOTES, "");
 };
+/** Lowercases, de-duplicates, and sorts a collection of names. */
 const sortUnique = (values: Iterable<string>): string[] =>
   [...new Set([...values].map((v) => v.toLowerCase()))].toSorted((a, b) => a.localeCompare(b));
 
+/** Parses one wildcard, element-group, or element-name token. */
 function parseElementToken(
   token: string,
 ):
@@ -195,6 +222,7 @@ function parseElementToken(
   return undefined;
 }
 
+/** Accumulates included and excluded element names and groups. */
 interface ElementSelection {
   any: boolean;
   include: Set<string>;
@@ -203,6 +231,7 @@ interface ElementSelection {
   excludedGroups: Set<string>;
 }
 
+/** Represents a successfully parsed element-constraint token. */
 type ParsedElementToken = NonNullable<ReturnType<typeof parseElementToken>>;
 
 /** Apply one parsed include, exclude, group, or wildcard term to the profile selection. */
@@ -234,6 +263,7 @@ function applyElementTerm(item: string, selection: ElementSelection): void {
   applyParsedElementToken(parsed, negated, selection);
 }
 
+/** Resolves include and exclude terms into an element profile. */
 function resolveElementProfile(chunks: string[] = []): CssElementProfile {
   const selection: ElementSelection = {
     any: chunks.length === 0,
@@ -262,6 +292,7 @@ function resolveElementProfile(chunks: string[] = []): CssElementProfile {
   };
 }
 
+/** Builds the default and named element profiles from parsed documentation. */
 function resolveElementConstraints(profiles: ParsedDoc["elements"]): CssElementConstraints {
   const named: Record<string, CssElementProfile> = {};
   for (const [name, chunks] of profiles) {
@@ -271,6 +302,7 @@ function resolveElementConstraints(profiles: ParsedDoc["elements"]): CssElementC
   return { default: resolveElementProfile(profiles.get("")), profiles: named };
 }
 
+/** Accumulates AST-derived and inline-comment facts for one record. */
 interface Collected {
   className: string;
   modifiers: Map<string, CssModifier>;
@@ -382,6 +414,7 @@ function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   acc.functions.set(name, { name, parameters, result });
 }
 
+/** Holds traversal-local selector, scope, and inline-comment settings. */
 interface CollectionContext {
   matcher: ModifierMatcher;
   baseNoDot: string;
@@ -394,11 +427,13 @@ interface CollectionContext {
   ownScopeEligible: boolean;
 }
 
+/** Holds prose and deprecation data until the next CSS rule consumes it. */
 interface PendingMemberDocumentation {
   canonical?: string;
   description?: string;
 }
 
+/** Collects annotation refs, TODOs, and pending prose from an inline comment. */
 function collectComment(
   text: string,
   acc: Collected,
@@ -420,6 +455,7 @@ function collectComment(
   }
 }
 
+/** Collects custom properties consumed by var() references. */
 function collectConsumedTokens(value: string, acc: Collected): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const VAR = /var\(\s*(?<name>--[A-Za-z][\w\-]*)/gu as NamedRegExp<LocalCaptureNames["parse.VAR"]>;
@@ -429,6 +465,7 @@ function collectConsumedTokens(value: string, acc: Collected): void {
   }
 }
 
+/** Collects the descriptors declared by an `@property` rule. */
 function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
   const name = node.params.trim();
   const decl = (prop: string): string | undefined => {
@@ -446,6 +483,7 @@ function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   });
 }
 
+/** Adds a container condition from an `@container` prelude. */
 function collectContainer(params: string, acc: Collected): void {
   let containerName: string | undefined;
   let query = params;
@@ -459,6 +497,7 @@ function collectContainer(params: string, acc: Collected): void {
   addCondition(acc, { type: "container", query, containerName });
 }
 
+/** Collects model facts represented by supported CSS at-rules. */
 function collectAtRule(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
   switch (node.name) {
     case "property":
@@ -490,6 +529,7 @@ function collectAtRule(node: Extract<ChildNode, { type: "atrule" }>, acc: Collec
   }
 }
 
+/** Updates selector-scope context when traversing an `@scope` rule. */
 function atRuleContext(
   node: Extract<ChildNode, { type: "atrule" }>,
   context: CollectionContext,
@@ -578,6 +618,7 @@ function collectSelectorStates(selector: string, acc: Collected, matcher: Modifi
   collectShadowPartSelectors(selector, acc, SHADOW_PART);
 }
 
+/** Collects pseudo-elements and removes scanned pseudo selectors. */
 function collectSelectorPseudos(
   selector: string,
   acc: Collected,
@@ -593,6 +634,7 @@ function collectSelectorPseudos(
   return selector.replaceAll(PSEUDO, "");
 }
 
+/** Collects modifiers found in a selector and returns their names. */
 function collectSelectorModifiers(
   selector: string,
   acc: Collected,
@@ -614,6 +656,7 @@ function collectSelectorModifiers(
   return new Set(mods.map((mod) => mod.name));
 }
 
+/** Collects class-based parts and their modifier variants. */
 function collectSelectorElements(
   selector: string,
   acc: Collected,
@@ -673,6 +716,7 @@ function collectScopedParts(
   }
 }
 
+/** Collects selector-derived states, modifiers, parts, and scoped classes. */
 function collectSelector(
   selector: string,
   acc: Collected,
@@ -693,6 +737,7 @@ function collectSelector(
   if (context.inScope) collectScopedParts(bare, modNames, acc, context, pending.description);
 }
 
+/** Processes a CSS rule and traverses its children with updated scope. */
 function collectRule(
   node: Extract<ChildNode, { type: "rule" }>,
   acc: Collected,
@@ -740,6 +785,7 @@ function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext)
   }
 }
 
+/** Sorts named model entries alphabetically by name. */
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
 
 /**
@@ -799,6 +845,7 @@ function buildEntry(
   return assembleEntry(name, doc, acc, source);
 }
 
+/** Selects record header fields from the parsed documentation. */
 function entryHeaderFields(doc: ParsedDoc) {
   return {
     summary: doc.summary,
@@ -812,6 +859,7 @@ function entryHeaderFields(doc: ParsedDoc) {
   };
 }
 
+/** Selects prose and structure fields for a record entry. */
 function entryDocumentationFields(doc: ParsedDoc) {
   return {
     examples: doc.examples,
@@ -828,6 +876,7 @@ function entryDocumentationFields(doc: ParsedDoc) {
   };
 }
 
+/** Combines parsed and inline annotation legend entries. */
 function entryAnnotations(doc: ParsedDoc, acc: Collected): CssDocEntry["annotations"] {
   return [
     ...[...doc.annotations, ...acc.annotations].map(([ref, text]) => ({
@@ -843,6 +892,7 @@ function entryAnnotations(doc: ParsedDoc, acc: Collected): CssDocEntry["annotati
   ];
 }
 
+/** Converts parsed record decorator flags into model values. */
 function entryDecorators(doc: ParsedDoc): CssDocEntry["decorators"] {
   return [
     ...(doc.decorators.isReadonly ? (["readonly"] as const) : []),
@@ -852,6 +902,7 @@ function entryDecorators(doc: ParsedDoc): CssDocEntry["decorators"] {
   ];
 }
 
+/** Combines parsed prose and collected CSS facts into a record entry. */
 function assembleEntry(
   name: string,
   doc: ParsedDoc,
@@ -908,6 +959,7 @@ function assembleEntry(
   };
 }
 
+/** Infers a record's base class from its name and top-level rules. */
 function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): string {
   let className = doc.className ?? "";
   if (!className) {
@@ -933,6 +985,7 @@ function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): stri
   return className;
 }
 
+/** Creates an empty accumulator for one record's derived CSS facts. */
 function createCollected(className: string): Collected {
   return {
     className,
@@ -953,8 +1006,10 @@ function createCollected(className: string): Collected {
   };
 }
 
+/** Selects authored description, deprecation, and alias fields for a modifier. */
 type ModifierDocumentation = Pick<CssModifier, "description" | "deprecated" | "alias">;
 
+/** Combines authored modifier status fields with inline status syntax. */
 function modifierAnnotation(
   note: string | undefined,
   canonical: string | undefined,
@@ -974,6 +1029,7 @@ function modifierAnnotation(
   };
 }
 
+/** Separates modifier prose from inline alias and deprecation annotations. */
 function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
   const { description } = mdoc;
   const depInline = description === undefined ? undefined : DEPRECATED_INLINE.exec(description);
@@ -997,6 +1053,7 @@ function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
   };
 }
 
+/** Builds a modifier model entry from authored documentation. */
 function createAuthoredModifier(
   name: string,
   mdoc: DocModifier,
@@ -1019,6 +1076,7 @@ function createAuthoredModifier(
   };
 }
 
+/** Merges authored modifier details into an AST-derived modifier. */
 function mergeExistingModifier(
   existing: CssModifier,
   mdoc: DocModifier,
@@ -1039,6 +1097,7 @@ function mergeExistingModifier(
   if (mdoc.affects) existing.affects = [...(existing.affects ?? []), ...mdoc.affects];
 }
 
+/** Adds authored modifiers and merges them with selector-derived entries. */
 function mergeAuthoredModifiers(
   doc: ParsedDoc,
   acc: Collected,
@@ -1092,14 +1151,17 @@ function mergePartDescriptions(
   }
 }
 
+/** Builds a named model entry with its optional description. */
 function namedDescription(name: string, description: string | undefined) {
   return { name, description };
 }
 
+/** Builds a custom-function entry with authored prose. */
 function functionDescription(name: string, description: string | undefined): CssFunction {
   return { name, parameters: [], description };
 }
 
+/** Merges authored descriptions into a map of derived model entries. */
 function mergeDirectDescriptions<T extends { name: string; description?: string }>(
   descriptions: ReadonlyMap<string, string>,
   collected: Map<string, T>,
@@ -1112,6 +1174,7 @@ function mergeDirectDescriptions<T extends { name: string; description?: string 
   }
 }
 
+/** Merges authored descriptions into pseudo-element entries. */
 function mergePseudoDescriptions(
   doc: ParsedDoc,
   acc: Collected,
@@ -1129,6 +1192,7 @@ function mergePseudoDescriptions(
   }
 }
 
+/** Normalizes an authored state selector to its model identity. */
 function authoredStateIdentity(rawState: string): Pick<CssState, "name" | "kind" | "selector"> {
   // Attribute keys match AST-derived states; selectors retain the authored quoting.
   const attrMatch = ATTRIBUTE_STATE_TAG.exec(rawState);
@@ -1145,6 +1209,7 @@ function authoredStateIdentity(rawState: string): Pick<CssState, "name" | "kind"
   };
 }
 
+/** Merges authored state descriptions with selector-derived states. */
 function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const [rawState, description] of doc.cssStates) {
     const identity = authoredStateIdentity(rawState);
@@ -1161,6 +1226,7 @@ function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
   }
 }
 
+/** Merges authored custom-property details with CSS declarations. */
 function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const prop of doc.cssProperties) {
     const existing = acc.declared.get(prop.name);
@@ -1174,6 +1240,7 @@ function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
   }
 }
 
+/** Merges authored prose into matching condition entries. */
 function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const cond of doc.conditions) {
     const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
@@ -1182,6 +1249,7 @@ function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   }
 }
 
+/** Combines consumed custom properties with authored descriptions. */
 function entryConsumedTokens(doc: ParsedDoc, acc: Collected): Map<string, CssTokenConsumed> {
   const consumedTokens = new Map<string, CssTokenConsumed>();
   for (const tokenName of acc.consumed) consumedTokens.set(tokenName, { name: tokenName });
@@ -1189,6 +1257,7 @@ function entryConsumedTokens(doc: ParsedDoc, acc: Collected): Map<string, CssTok
   return consumedTokens;
 }
 
+/** Finds authored prose for a structure wrapper selector. */
 function wrapperDescription(doc: ParsedDoc, selector: string): string | undefined {
   const direct = doc.wrappers.get(deriveSelectorName(selector));
   if (direct !== undefined) return direct;
@@ -1198,6 +1267,7 @@ function wrapperDescription(doc: ParsedDoc, selector: string): string | undefine
   return undefined;
 }
 
+/** Applies authored wrapper descriptions throughout a structure tree. */
 function applyWrappersToNodes(doc: ParsedDoc, nodes: StructureNode[]): void {
   for (const node of nodes) {
     const description = wrapperDescription(doc, node.selector);
@@ -1207,6 +1277,7 @@ function applyWrappersToNodes(doc: ParsedDoc, nodes: StructureNode[]): void {
   }
 }
 
+/** Applies wrapper prose to the parsed structure and its variants. */
 function applyWrapperDescriptions(doc: ParsedDoc): void {
   const { structure } = doc;
   if (doc.wrappers.size === 0 || !structure?.length) return;
@@ -1216,6 +1287,7 @@ function applyWrapperDescriptions(doc: ParsedDoc): void {
   }
 }
 
+/** Combines member names and declarations while preserving private flags. */
 function entryMemberDeclarations(doc: ParsedDoc): NonNullable<CssDocEntry["memberDeclarations"]> {
   const memberDeclsByName = new Map<string, { name: string; private: boolean }>();
   for (const memberName of doc.members ?? []) {
@@ -1256,6 +1328,7 @@ export function isCssDocComment(
     : source.startsWith(DOC_COMMENT_START_TEXT, offset);
 }
 
+/** Stores one parsed documentation boundary and its following CSS nodes. */
 interface CssDocRecord {
   name: string;
   doc: ParsedDoc;
@@ -1263,6 +1336,7 @@ interface CssDocRecord {
   source?: CssSource;
 }
 
+/** Creates a record segment when a comment is a configured documentation boundary. */
 function recordFromComment(
   node: Extract<ChildNode, { type: "comment" }>,
   css: string,

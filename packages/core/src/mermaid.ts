@@ -40,9 +40,13 @@ import {
 import { cardinalityIsDashed, cardinalityToken } from "./cardinality.ts";
 import type { StructureNode } from "./model.ts";
 
+/** Reuses the shared typed record-reference pattern. */
 const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
+/** Reuses the shared shorthand record-reference pattern. */
 const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
+/** Reuses the shared structure-reference kind pattern. */
 const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
+/** Reuses the shared full slot-selector pattern. */
 const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
 
 /** Resolve a bare class name (no leading dot) to the sibling component it is the base class of. */
@@ -65,6 +69,7 @@ export interface MermaidOptions {
   resolveComponent?: ResolveStructureComponent;
 }
 
+/** Lists the Mermaid classes used for roots, parts, slots, and components. */
 type NodeClass = "cssdoc-root" | "cssdoc-part" | "cssdoc-slot" | "cssdoc-component";
 
 /** The child edge for a cardinality (dashed for `:optional`; a solid, count-labelled arrow otherwise). */
@@ -152,6 +157,7 @@ const esc = (text: string): string => {
   return text.replaceAll(QUOTE, "&quot;");
 };
 
+/** Stores a structure node's Mermaid class, label, and optional link. */
 interface Classified {
   klass: NodeClass;
   label: string;
@@ -159,6 +165,7 @@ interface Classified {
   href?: string;
 }
 
+/** Classifies resolved sibling classes as linked component nodes. */
 function resolvedClasses(node: StructureNode, options: MermaidOptions): Classified | undefined {
   const primary = allClasses(node.selector).filter((c) => c !== options.self);
   const resolved = primary
@@ -172,6 +179,7 @@ function resolvedClasses(node: StructureNode, options: MermaidOptions): Classifi
   };
 }
 
+/** Builds the label for a structure tree's root node. */
 function classifyRoot(node: StructureNode, options: MermaidOptions): Classified {
   const card = node.cardinality ? ` (${cardinalityToken(node.cardinality)})` : "";
   const colocSuffix = node.colocated
@@ -180,6 +188,7 @@ function classifyRoot(node: StructureNode, options: MermaidOptions): Classified 
   return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
 }
 
+/** Recognizes and labels a slot selector as a slot node. */
 function classifySlot(node: StructureNode): Classified | undefined {
   const slot = SLOT_NODE.exec(node.selector);
   if (!slot) return undefined;
@@ -187,6 +196,7 @@ function classifySlot(node: StructureNode): Classified | undefined {
   return { klass: "cssdoc-slot", label: name ? `‹content: ${name}›` : "‹content›" };
 }
 
+/** Resolves a component record reference for Mermaid display. */
 function classifyComponentReference(
   node: StructureNode,
   options: MermaidOptions,
@@ -199,6 +209,7 @@ function classifyComponentReference(
   return { klass: "cssdoc-component", label, href: component?.href };
 }
 
+/** Classifies a co-located component selector and its optional link. */
 function classifyColocated(node: StructureNode, options: MermaidOptions): Classified | undefined {
   if (node.colocated) {
     const component = options.resolveComponent?.(colocNormalize(node.colocated));
@@ -208,6 +219,7 @@ function classifyColocated(node: StructureNode, options: MermaidOptions): Classi
   return undefined;
 }
 
+/** Selects component or part classification for a non-root node. */
 function classifyNonRoot(node: StructureNode, options: MermaidOptions): Classified {
   return (
     classifyComponentReference(node, options) ??
@@ -294,10 +306,12 @@ interface MermaidRenderState {
   counter: number;
 }
 
+/** Allocates a stable identifier for a node or subgraph. */
 function nextMermaidId(state: MermaidRenderState, kind: "node" | "subgraph"): string {
   return `${kind === "node" ? "n" : "sg"}${state.counter++}`;
 }
 
+/** Renders a scope boundary as a labeled subgraph containing its children. */
 function renderScopeNode(
   node: StructureNode,
   scope: string,
@@ -311,6 +325,7 @@ function renderScopeNode(
   return id;
 }
 
+/** Renders nested structure variants inside a choose-one subgraph. */
 function renderVariantNode(
   variants: NonNullable<StructureNode["variants"]>,
   state: MermaidRenderState,
@@ -328,6 +343,7 @@ function renderVariantNode(
   return id;
 }
 
+/** Renders a classified structure node and its child edges. */
 function renderStructureLeaf(
   node: StructureNode,
   isRoot: boolean,
@@ -346,6 +362,7 @@ function renderStructureLeaf(
   return id;
 }
 
+/** Dispatches structure nodes to scope, variant, or leaf rendering. */
 function renderStructureNode(
   node: StructureNode,
   isRoot: boolean,
@@ -357,6 +374,7 @@ function renderStructureNode(
   return renderStructureLeaf(node, isRoot, state, options);
 }
 
+/** Renders an unlabeled root group or a labeled variant subgraph. */
 function renderTreeGroup(
   group: { roots: StructureNode[]; label?: string },
   state: MermaidRenderState,
@@ -372,6 +390,7 @@ function renderTreeGroup(
   state.nodes.push("  end");
 }
 
+/** Renders multiple structure groups into shared node, edge, and link arrays. */
 function renderTrees(
   groups: ReadonlyArray<{ roots: StructureNode[]; label?: string }>,
   options: MermaidOptions,

@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import type { CssDocIndex } from "@cssdoc/index";
 
+/** Removes a leading selector dot for HTML class-value completions. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
 
 /** A CSS custom-data property entry. */

@@ -100,6 +100,7 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
   return { ...result, sidebarMerged };
 }
 
+/** Resolves TypeDoc options and config-file defaults into Markdown builder options. */
 function cssBuildOptions(options: EmitCssApiOptions) {
   // Render defaults come from the `cssdoc.json` `render` block when a `configFile` is supplied; any
   // explicit option passed here wins over it. The parse `configuration` likewise falls back to the file.
@@ -143,6 +144,7 @@ function cssBuildOptions(options: EmitCssApiOptions) {
   return { buildOptions, groups, baseHref, label };
 }
 
+/** Resolves structure and grouping defaults from explicit options and config. */
 function renderDefaults(options: EmitCssApiOptions) {
   const render = options.configFile?.render;
   return {

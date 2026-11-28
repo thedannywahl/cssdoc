@@ -31,6 +31,7 @@ import { renderProse } from "./prose.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
+/** Escapes text for safe inclusion in HTML text and attribute values. */
 const esc = (text: string | undefined): string =>
   (text ?? "")
     .replaceAll(AMPERSAND_CHAR, "&amp;")
@@ -40,18 +41,25 @@ const esc = (text: string | undefined): string =>
     .replaceAll("{", "&#123;")
     .replaceAll("}", "&#125;");
 
+/** Renders an optional value in an escaped code element. */
 const code = (text: string | undefined): string => (text ? `<code>${esc(text)}</code>` : "—");
 
+/** Renders optional prose as HTML. */
 const prose = (text: string | undefined): string => (text ? renderProse(text, true) : "");
 
 // Base64 encode helper for TypeScript 6 compatibility (Uint8Array.toBase64 is ES2026)
+/** Encodes SVG bytes as a base64 string. */
 const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");
 
 // Embed the shared mark as a favicon data URI so generated pages stay self-contained.
+/** Stores the shared vector mark embedded in generated pages. */
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><mask id="cut"><rect x="8" y="8" width="112" height="112" rx="24" fill="white"/><g fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="7"><path d="M 84 64 q -6 0 -6 6 l 0 11 q 0 6 -6 6 q 6 0 6 6 l 0 11 q 0 6 6 6"/><path d="M 100 64 q 6 0 6 6 l 0 11 q 0 6 6 6 q -6 0 -6 6 l 0 11 q 0 6 -6 6"/></g><g stroke-width="5"><path d="M 92 80 L 92 94"/><path d="M 86 83.5 L 98 90.5"/><path d="M 86 90.5 L 98 83.5"/></g></g></mask><rect x="8" y="8" width="112" height="112" rx="24" fill="#007352" mask="url(#cut)"/></svg>`;
+/** Embeds the shared mark as a light-mode SVG data URI. */
 const FAVICON = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(ICON_SVG))}`;
+/** Embeds the dark-mode color variant as an SVG data URI. */
 const FAVICON_DARK = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(ICON_SVG.replace("#007352", "#2BC692")))}`;
 
+/** Defines the inline styles included in every generated page. */
 const STYLE = `
 :root { color-scheme: light dark; }
 body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
@@ -66,6 +74,7 @@ a { color: inherit; }
 .prose-plain { white-space: pre-wrap; }
 `;
 
+/** Wraps page content in a self-contained HTML document. */
 function doc(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
@@ -78,6 +87,7 @@ ${body}
 `;
 }
 
+/** Renders a table from headers and preformatted cell content. */
 function table(headers: string[], rows: string[][]): string {
   if (rows.length === 0) return "";
   const head = `<tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
@@ -85,6 +95,7 @@ function table(headers: string[], rows: string[][]): string {
   return `<table>${head}\n${body}</table>`;
 }
 
+/** Renders structure nodes and their variants as nested HTML lists. */
 function structureList(nodes: StructureNode[]): string {
   if (nodes.length === 0) return "";
   const items = nodes
@@ -102,12 +113,14 @@ function structureList(nodes: StructureNode[]): string {
   return `<ul>${items}</ul>`;
 }
 
+/** Adds a safe link back to the index when one is available. */
 function pageIndexLink(indexHref: string | undefined): string[] {
   if (!indexHref) return [];
   const link = safeProseUrl(indexHref) ? `<a href="${esc(indexHref)}">← Index</a>` : "← Index";
   return [`<p>${link}</p>`];
 }
 
+/** Renders a record title, release metadata, class, and summary. */
 function pageHeading(entry: CssDocEntry): string {
   const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
   const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
@@ -117,17 +130,20 @@ function pageHeading(entry: CssDocEntry): string {
   ].join("\n");
 }
 
+/** Renders a warning for a deprecated record. */
 function deprecatedSection(entry: CssDocEntry): string[] {
   if (!entry.deprecated) return [];
   return [`<div class="warn"><strong>Deprecated</strong> — ${prose(entry.deprecated)}</div>`];
 }
 
+/** Renders record remarks using their configured prose mode. */
 function remarksSection(entry: CssDocEntry): string[] {
   if (!entry.remarks) return [];
   const mode = entry.prose?.find((body) => body.field === "remarks")?.mode;
   return [renderProse(entry.remarks, false, mode)];
 }
 
+/** Renders optional since and group metadata. */
 function pageMeta(entry: CssDocEntry): string[] {
   const meta = [
     entry.since && `<strong>Since:</strong> ${esc(entry.since)}`,
@@ -136,6 +152,7 @@ function pageMeta(entry: CssDocEntry): string[] {
   return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
 }
 
+/** Builds the record page introduction and metadata. */
 function pageIntro(entry: CssDocEntry, indexHref: string | undefined): string[] {
   return [
     ...pageIndexLink(indexHref),
@@ -146,6 +163,7 @@ function pageIntro(entry: CssDocEntry, indexHref: string | undefined): string[] 
   ];
 }
 
+/** Creates a helper that appends non-empty titled sections. */
 function pageSection(parts: string[]): HtmlSection {
   return (title, html) => {
     if (html) parts.push(`<h2>${title}</h2>`, html);
@@ -184,8 +202,10 @@ export function renderPage(
   return doc(entry.name, parts.join("\n"));
 }
 
+/** Describes the callback used to append a titled HTML section. */
 type HtmlSection = (title: string, html: string) => void;
 
+/** Formats deprecation and alias details for one modifier. */
 function modifierStatusDetails(modifier: CssDocEntry["modifiers"][number]): string[] {
   const details: string[] = [];
   if (modifier.deprecated) {
@@ -203,12 +223,14 @@ function modifierStatusDetails(modifier: CssDocEntry["modifiers"][number]): stri
   return details;
 }
 
+/** Builds a table row for a modifier and its status or description. */
 function modifierRow(modifier: CssDocEntry["modifiers"][number]): string[] {
   const details = modifierStatusDetails(modifier);
   const description = details.length > 0 ? details.join(" ") : prose(modifier.description) || "—";
   return [code(`.${modifier.name}`), description];
 }
 
+/** Renders annotation, modifier, part, and pseudo-element tables. */
 function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
@@ -257,6 +279,7 @@ function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
   );
 }
 
+/** Renders state and slot tables. */
 function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
   section(
     "States",
@@ -286,6 +309,7 @@ function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
   );
 }
 
+/** Renders custom-property and other declaration tables. */
 function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void {
   section(
     "Custom properties",
@@ -338,6 +362,7 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
   );
 }
 
+/** Renders structure, example, accessibility, and reference sections. */
 function htmlClosingSections(
   entry: CssDocEntry,
   exampleFilter: ExampleFilter | null | undefined,

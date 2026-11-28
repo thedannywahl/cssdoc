@@ -109,21 +109,23 @@ export type {
   SupportsMemberCandidate,
   SupportsMemberResolution,
 } from "./reference.ts";
-/**
- * Every class reference in a selector (name captured, dot dropped). The leading `[A-Za-z_]` accepts any
- * case, so a PascalCase or namespaced/prefixed class (`.Button`, `.PFX-badge`) is picked up as a part —
- * `-`-led modifiers and digit-led idents are excluded. Shares the parser's class-name pattern.
- */
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/**
+ * Matches class references in selectors; the shared pattern accepts PascalCase names and excludes
+ * modifier- and digit-led identifiers.
+ */
 const CLASS_REF = new RegExp(
   CSSDOC_BASE_CLASS_REFERENCE,
   "gu",
 ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
+/** Captures modifier and part tags with their remaining authored text. */
 const AUTHORED_MEMBER = /^@(?<kind>modifier|part)\s(?<text>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["index.AUTHORED_MEMBER"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Reuses the shared custom-function name pattern. */
 const CUSTOM_FUNCTION: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+/** Recognizes reset-like CSS keywords in declaration values. */
 const RESET_VALUE = /\b(?:unset|initial|inherit|revert|revert-layer)\b/u;
 
 /** A 1-based line/column position (matching PostCSS). */
@@ -307,8 +309,10 @@ export interface CssDocManifest {
   entries: CssDocEntry[];
 }
 
+/** Removes one leading class-selector dot. */
 const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
 
+/** Reads a PostCSS node's one-based source span when available. */
 const spanOf = (node: ChildNode): SourceSpan | undefined => {
   const { source } = node;
   if (!source?.start) return undefined;
@@ -319,10 +323,12 @@ const spanOf = (node: ChildNode): SourceSpan | undefined => {
   };
 };
 
+/** Stores the first source span associated with an authored member name. */
 function recordFirstTagLine(lines: Map<string, SourceSpan>, name: string, span: SourceSpan): void {
   if (!lines.has(name)) lines.set(name, span);
 }
 
+/** Parses an authored modifier or part name and records its tag span. */
 function recordAuthoredTagLine(
   kind: string,
   argument: string,
@@ -694,6 +700,7 @@ export function indexFromEntries(
   return new CssDocIndex(records, file, matcher, new Map(), globalPrecedence);
 }
 
+/** Extends record metadata with source occurrences collected during the CSS pass. */
 interface Build extends RecordInfo {
   scopeOccurrences: ScopeOccurrence[];
   mediaOccurrences: MediaOccurrence[];
@@ -701,6 +708,7 @@ interface Build extends RecordInfo {
   supportsOccurrences: SupportsOccurrence[];
 }
 
+/** Checks whether an at-rule contains a style rule or an in-rule declaration. */
 function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
   return nodes.some((node) => {
     if (node.type === "rule") return true;
@@ -715,6 +723,7 @@ function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): b
   });
 }
 
+/** Collects selector-derived member spans and record selector text. */
 function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierMatcher): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const customState = new RegExp(
@@ -743,6 +752,7 @@ function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierM
   }
 }
 
+/** Collects modifier, part, and state spans from a pseudo-stripped selector. */
 function scanBareSelector(
   bare: string,
   base: string,
@@ -764,11 +774,13 @@ function scanBareSelector(
   }
 }
 
+/** Stores the first source span for a member key. */
 function setMemberSpan(build: Build, key: string, node: ChildNode): void {
   const span = spanOf(node);
   if (span && !build.memberSpans.has(key)) build.memberSpans.set(key, span);
 }
 
+/** Collects property values and reset-like declaration usage spans. */
 function scanDeclarations(node: Rule, build: Build): void {
   for (const child of node.nodes ?? []) {
     if (child.type !== "decl") continue;
@@ -783,6 +795,7 @@ function scanDeclarations(node: Rule, build: Build): void {
   }
 }
 
+/** Collects supported condition occurrences and at-rule member spans. */
 function scanAtRule(node: AtRule, build: Build, inStyleRule: boolean): void {
   const name = node.name.toLowerCase();
   if (
@@ -800,6 +813,7 @@ function scanAtRule(node: AtRule, build: Build, inStyleRule: boolean): void {
   scanAtRuleMember(node, build);
 }
 
+/** Records a source span for each comma-separated layer name. */
 function scanLayerMembers(node: AtRule, build: Build): void {
   for (const raw of node.params.split(",")) {
     const layer = raw.trim();
@@ -807,6 +821,7 @@ function scanLayerMembers(node: AtRule, build: Build): void {
   }
 }
 
+/** Maps a supported at-rule to its index member key. */
 function atRuleMemberKey(node: AtRule): string | undefined {
   if (node.name === "property") return memberKey("property", node.params.trim());
   if (node.name === "function") {
@@ -820,6 +835,7 @@ function atRuleMemberKey(node: AtRule): string | undefined {
   return undefined;
 }
 
+/** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
   if (node.name === "layer") {
     scanLayerMembers(node, build);
@@ -849,6 +865,7 @@ function scanNodes(
   }
 }
 
+/** Creates a source-aware record build from its parsed entry and doc comment. */
 function createBuild(
   entry: CssDocEntry,
   node: Comment,
@@ -882,6 +899,7 @@ function createBuild(
   };
 }
 
+/** Combines a parsed entry with collected spans and authored-member metadata. */
 function recordFromBuild(
   entry: CssDocEntry,
   build: Build | undefined,
@@ -910,6 +928,7 @@ function recordFromBuild(
   };
 }
 
+/** Returns authored member metadata or empty collections when unavailable. */
 function authoredFromBuild(build: Build | undefined) {
   return {
     authoredModifiers: build?.authoredModifiers ?? new Set<string>(),
@@ -920,6 +939,7 @@ function authoredFromBuild(build: Build | undefined) {
   };
 }
 
+/** Groups parsed entries by name while preserving duplicate record order. */
 function entryQueues(entries: CssDocEntry[]): Map<string, CssDocEntry[]> {
   const queues = new Map<string, CssDocEntry[]>();
   for (const entry of entries) {
@@ -930,6 +950,7 @@ function entryQueues(entries: CssDocEntry[]): Map<string, CssDocEntry[]> {
   return queues;
 }
 
+/** Starts a record build when a comment matches the next parsed record. */
 function buildForComment(
   node: ChildNode,
   css: string,
@@ -947,6 +968,7 @@ function buildForComment(
   return build;
 }
 
+/** Associates parsed entries with source comments and scans their CSS nodes. */
 function collectBuilds(
   root: ReturnType<typeof parsePostcss>,
   css: string,

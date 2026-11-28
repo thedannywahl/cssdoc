@@ -7,26 +7,32 @@ interface CssDocEdit {
   newText: string;
 }
 
+/** Matches the first body line that identifies a CSSDoc record comment. */
 const RECORD_TAG = /^\s*(?:\*\s*)?@(?:component|name|utility|declaration)\s+\S+/u;
 
+/** Returns the start offset of the line containing a document offset. */
 const lineStart = (text: string, offset: number): number => {
   const newline = text.lastIndexOf("\n", offset - 1);
   return newline === -1 ? 0 : newline + 1;
 };
 
+/** Returns the exclusive end offset of the line starting at the given offset. */
 const lineEnd = (text: string, start: number): number => {
   const newline = text.indexOf("\n", start);
   return newline === -1 ? text.length : newline;
 };
 
+/** Extracts the leading indentation from the line containing an offset. */
 const lineIndent = (text: string, offset: number): string => {
   const start = lineStart(text, offset);
   const line = text.slice(start, lineEnd(text, start));
   return line.slice(0, line.length - line.trimStart().length);
 };
 
+/** Checks whether a comment body line begins with a supported record tag. */
 const isCssDocRecord = (line: string): boolean => RECORD_TAG.test(line);
 
+/** Finds the end of the record line immediately following a doc-comment opener. */
 function recordLineEnd(text: string, openerStart: number): number | undefined {
   const bodyStart = text.indexOf("\n", openerStart + 3);
   if (bodyStart === -1) return undefined;
@@ -35,6 +41,7 @@ function recordLineEnd(text: string, openerStart: number): number | undefined {
   return isCssDocRecord(text.slice(recordStart, recordEnd)) ? recordEnd : undefined;
 }
 
+/** Creates an insertion that closes the doc comment after its continuation lines. */
 function closingCommentEdit(
   text: string,
   recordEnd: number,
@@ -60,6 +67,7 @@ function closingCommentEdit(
   };
 }
 
+/** Creates replacements that format blank lines within a CSSDoc comment. */
 function blankLineEdits(
   text: string,
   recordEnd: number,

@@ -9,8 +9,10 @@ import packageMetadata from "../package.json" with { type: "json" };
 import { runLint, type LintCliOptions, type LintCliResult } from "./index.ts";
 
 const { version } = packageMetadata;
+/** Matches signed integer input for the warning-count option. */
 const INTEGER = /^-?\d+$/u;
 
+/** Abstracts prompt and console operations for interactive CLI flows. */
 interface PromptAdapter {
   intro: (message: string) => void;
   outro: (message: string) => void;
@@ -32,6 +34,7 @@ export interface CliRuntime {
   lint: (options: LintCliOptions) => LintCliResult;
 }
 
+/** Checks whether a Node stream is attached to a terminal. */
 function isTerminal(stream: { readonly isTTY?: boolean }): boolean {
   return stream.isTTY === true;
 }
@@ -57,6 +60,7 @@ export const defaultRuntime: CliRuntime = {
   lint: runLint,
 };
 
+/** Parses the warning threshold, allowing only integers of at least -1. */
 function parseMaxWarnings(value: string): number {
   if (INTEGER.exec(value) === null) {
     throw new InvalidArgumentError("must be an integer greater than or equal to -1");
@@ -68,10 +72,12 @@ function parseMaxWarnings(value: string): number {
   return parsed;
 }
 
+/** Writes a non-empty message with one trailing newline. */
 function writeLine(write: (message: string) => void, message: string): void {
   if (message) write(`${message}\n`);
 }
 
+/** Displays one violation through the interactive prompt logger. */
 function presentViolation(
   violation: LintCliResult["results"][number]["violations"][number],
   prompts: PromptAdapter,
@@ -81,6 +87,7 @@ function presentViolation(
   else prompts.log.warn(message);
 }
 
+/** Displays a filename and its violations through the prompt logger. */
 function presentFile(
   file: string,
   violations: LintCliResult["results"][number]["violations"],
@@ -91,6 +98,7 @@ function presentFile(
   for (const violation of violations) presentViolation(violation, prompts);
 }
 
+/** Displays all lint results and counts in the interactive terminal format. */
 function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void {
   if (result.errorCount === 0 && result.warningCount === 0) {
     prompts.log.success("No problems found.");
@@ -105,6 +113,7 @@ function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void
   );
 }
 
+/** Runs lint and selects terminal or machine-readable output. */
 function runLintAction(
   runtime: CliRuntime,
   globs: string[],
@@ -119,6 +128,7 @@ function runLintAction(
   runtime.setExitCode(result.exitCode);
 }
 
+/** Runs the interactive prompt sequence for a terminal-only lint invocation. */
 async function runGuidedLint(runtime: CliRuntime): Promise<void> {
   if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) return;
 

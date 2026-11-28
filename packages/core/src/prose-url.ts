@@ -1,5 +1,6 @@
 import { BACKSLASH_CHAR, FORWARD_SLASH_CHAR } from "@cssdoc/regex";
 
+/** Rejects empty, padded, protocol-relative, and backslash-containing destinations. */
 function hasUnsafeUrlShape(value: string): boolean {
   return (
     !value ||
@@ -9,6 +10,7 @@ function hasUnsafeUrlShape(value: string): boolean {
   );
 }
 
+/** Detects ASCII and C1 control characters in a decoded URL. */
 function hasControlCharacters(value: string): boolean {
   for (const char of value) {
     const codePoint = char.codePointAt(0)!;
@@ -17,6 +19,7 @@ function hasControlCharacters(value: string): boolean {
   return false;
 }
 
+/** Allows web URLs and, for links only, mailto destinations. */
 function isAllowedProtocol(protocol: string, image: boolean): boolean {
   return protocol === "https:" || protocol === "http:" || (!image && protocol === "mailto:");
 }

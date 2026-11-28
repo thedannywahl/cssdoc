@@ -21,8 +21,10 @@ import { tokenize, tokenTypes } from "./css-tokenizer.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { DEFAULT_RULE_SEVERITIES, type Diagnostic, type RuleSeverity } from "./types.ts";
 
+/** Names the supported comment-based diagnostic suppression directives. */
 type DirectiveKind = "disable" | "enable" | "disable-line" | "disable-next-line" | "expect-error";
 
+/** Stores a parsed directive's target rules and source lines. */
 interface Directive {
   kind: DirectiveKind;
   /** Rule ids the directive scopes to, or `null` for every rule. */
@@ -34,15 +36,20 @@ interface Directive {
   endLine: number;
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches suppression directive comments and captures their kind and rule list. */
 const DIRECTIVE =
   /\/\*\s*cssdoc-(?<kind>(?:disable-next-line|disable-line|disable|enable|expect-error)\b)(?<rules>[^*]*)\*\//dgu as NamedRegExp<
     LocalCaptureNames["directives.DIRECTIVE"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Separates a trailing justification from a directive's rule list. */
 const REASON_SEPARATOR = /\s-\s/u;
+/** Splits rule identifiers separated by commas or whitespace. */
 const RULE_SEPARATOR = /[\s,]+/u;
+/** Finds individual rule identifiers in directive text. */
 const RULE = /[^\s,]+/gu;
 
+/** Finds recognized directive comments and retains their source offsets. */
 function directiveMatches(source: string): Array<{ start: number; match: RegExpMatchArray }> {
   const matches: Array<{ start: number; match: RegExpMatchArray }> = [];
   tokenize(source, (type, start, end) => {
@@ -93,6 +100,7 @@ export function highlightDirectives(source: string): DirectiveHighlight[] {
   return result;
 }
 
+/** Returns the 1-based line containing a source offset. */
 const lineAt = (source: string, index: number): number => {
   let line = 1;
   for (let i = 0; i < index && i < source.length; i++) if (source[i] === "\n") line += 1;
@@ -130,15 +138,18 @@ export function parseDirectives(source: string): Directive[] {
   return out;
 }
 
+/** Checks whether a directive applies to a given rule. */
 const scopesRule = (d: Directive, rule: string): boolean =>
   d.rules === null || d.rules.includes(rule);
 
+/** Tracks block-wide suppression and per-rule exceptions. */
 interface BlockDirectiveState {
   all: boolean;
   disabled: Set<string>;
   exceptions: Set<string>;
 }
 
+/** Applies an opening or closing block directive to the active suppression state. */
 function applyBlockDirective(state: BlockDirectiveState, directive: Directive): void {
   if (directive.kind === "disable" && directive.rules === null) {
     state.all = true;
@@ -154,6 +165,7 @@ function applyBlockDirective(state: BlockDirectiveState, directive: Directive): 
   updateBlockRules(state, directive);
 }
 
+/** Updates disabled-rule sets for a rule-specific block directive. */
 function updateBlockRules(state: BlockDirectiveState, directive: Directive): void {
   for (const rule of directive.rules ?? []) {
     if (directive.kind === "disable") {
@@ -167,6 +179,7 @@ function updateBlockRules(state: BlockDirectiveState, directive: Directive): voi
   }
 }
 
+/** Determines whether a rule is disabled at a source line by block directives. */
 function blockDisabled(block: Directive[], line: number, rule: string): boolean {
   const state: BlockDirectiveState = {
     all: false,
@@ -180,6 +193,7 @@ function blockDisabled(block: Directive[], line: number, rule: string): boolean 
   return state.all ? !state.exceptions.has(rule) : state.disabled.has(rule);
 }
 
+/** Finds a line-scoped directive that applies to a diagnostic at the given line. */
 function lineDirectiveFor(perLine: Directive[], line: number, rule: string): Directive | undefined {
   return perLine.find((directive) => {
     if (!scopesRule(directive, rule)) return false;
@@ -223,6 +237,7 @@ export function applyDirectives(
   return kept;
 }
 
+/** Filters suppressed diagnostics and records which expectations matched a diagnostic. */
 function survivingDiagnostics(
   diagnostics: Diagnostic[],
   block: Directive[],
@@ -246,6 +261,7 @@ function survivingDiagnostics(
   return kept;
 }
 
+/** Creates diagnostics for unsatisfied expectations not themselves suppressed. */
 function unusedExpectationDiagnostics(
   perLine: Directive[],
   block: Directive[],
@@ -262,6 +278,7 @@ function unusedExpectationDiagnostics(
   return diagnostics;
 }
 
+/** Checks whether an unused-expectation diagnostic would be suppressed by another directive. */
 function suppressUnusedExpectation(
   directive: Directive,
   perLine: Directive[],
@@ -276,6 +293,7 @@ function suppressUnusedExpectation(
   return blockDisabled(block, directive.startLine, "cssdoc-directive");
 }
 
+/** Creates the diagnostic reported for an expectation with no matching problem. */
 function unusedExpectationDiagnostic(directive: Directive, severity: RuleSeverity): Diagnostic {
   return {
     aspect: "directive",

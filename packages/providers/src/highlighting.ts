@@ -21,7 +21,9 @@ import {
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
 
+/** Reuses the shared pattern for leading documentation tags. */
 const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
+/** Matches source line endings in comment blocks. */
 const LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 export { highlightDirectives } from "./directives.ts";
@@ -52,6 +54,7 @@ export interface DocHighlight {
   markdownKind?: MarkdownSyntaxRange["kind"];
 }
 
+/** Adds source-mapped highlights for selectors and punctuation in a structure block. */
 function addStructureHighlights(
   result: DocHighlight[],
   block: DocCommentBlock,
@@ -75,6 +78,7 @@ function addStructureHighlights(
   }
 }
 
+/** Tracks selector token state while highlighting structure prose. */
 interface StructureHighlightState {
   text: string;
   dot: number | undefined;
@@ -83,6 +87,7 @@ interface StructureHighlightState {
   consume: (from: number, to: number, role: DocHighlight["role"]) => void;
 }
 
+/** Classifies a structure token and updates bracket and class state. */
 function consumeStructureToken(
   state: StructureHighlightState,
   type: number,
@@ -104,6 +109,7 @@ function consumeStructureToken(
   else if (isStructureBrace(type)) state.consume(from, to, "structurePunctuation");
 }
 
+/** Consumes a nested attribute-selector token range. */
 function consumeBracketToken(state: StructureHighlightState, type: number, to: number): void {
   if (type === tokenTypes.LeftSquareBracket) state.brackets++;
   if (type !== tokenTypes.RightSquareBracket) return;
@@ -113,6 +119,7 @@ function consumeBracketToken(state: StructureHighlightState, type: number, to: n
   state.bracketStart = undefined;
 }
 
+/** Highlights an identifier immediately following a class-selector dot. */
 function consumeClassToken(
   state: StructureHighlightState,
   type: number,
@@ -127,10 +134,12 @@ function consumeClassToken(
   return true;
 }
 
+/** Checks whether a token is a structure block brace. */
 function isStructureBrace(type: number): boolean {
   return type === tokenTypes.LeftCurlyBracket || type === tokenTypes.RightCurlyBracket;
 }
 
+/** Adds source-mapped spans for recognized Markdown syntax. */
 function addMarkdownHighlights(
   result: DocHighlight[],
   text: string,
@@ -159,6 +168,7 @@ function addMarkdownHighlights(
   }
 }
 
+/** Checks whether a range overlaps code or inline-tag content. */
 function isBlockedRange(
   ranges: ReadonlyArray<{ start: number; end: number }>,
   from: number,
@@ -167,6 +177,7 @@ function isBlockedRange(
   return ranges.some((range) => from < range.end && to > range.start);
 }
 
+/** Finds the most deeply nested Markdown range covering a span. */
 function markdownScopeAt(
   ranges: readonly MarkdownSyntaxRange[],
   from: number,
@@ -177,6 +188,7 @@ function markdownScopeAt(
     .toSorted((a, b) => b.depth - a.depth)[0];
 }
 
+/** Maps a source offset into its corresponding prose-block offset. */
 function textOffset(block: DocCommentBlock, sourceOffset: number): number {
   const segment = block.segments.find(
     (part) => sourceOffset >= part.sourceStart && sourceOffset < part.sourceStart + part.length,
@@ -185,6 +197,7 @@ function textOffset(block: DocCommentBlock, sourceOffset: number): number {
   return segment.textStart + sourceOffset - segment.sourceStart;
 }
 
+/** Maps block-local offsets to source spans, excluding line-ending characters. */
 function mappedRanges(
   block: DocCommentBlock,
   start: number,
@@ -203,6 +216,7 @@ function mappedRanges(
   });
 }
 
+/** Adds a highlight for each source range mapped from a block span. */
 function appendMappedHighlight(
   result: DocHighlight[],
   map: (start: number, end: number) => Array<{ start: number; end: number }>,
@@ -214,6 +228,7 @@ function appendMappedHighlight(
   for (const source of map(start, end)) result.push({ ...source, role, tag });
 }
 
+/** Adds punctuation, name, and content highlights for an inline tag. */
 function addInlineTagHighlights(
   result: DocHighlight[],
   text: string,
@@ -240,6 +255,7 @@ function addInlineTagHighlights(
   }
 }
 
+/** Adds protected-code and inline-tag highlights to a prose range. */
 function addInlineHighlights(
   result: DocHighlight[],
   text: string,
@@ -275,6 +291,7 @@ export function highlightDocComment(
   return result.toSorted((a, b) => a.start - b.start);
 }
 
+/** Highlights Markdown and inline tags in prose outside parsed tag blocks. */
 function highlightUnscopedProse(text: string, configuration: CssDocConfiguration): DocHighlight[] {
   const result: DocHighlight[] = [];
   const mode = configuration.proseModeFor("remarks");
@@ -290,6 +307,7 @@ function highlightUnscopedProse(text: string, configuration: CssDocConfiguration
   return result;
 }
 
+/** Splits a source span into non-empty line ranges. */
 function sourceLineRanges(
   text: string,
   start: number,
@@ -306,6 +324,7 @@ function sourceLineRanges(
   return ranges;
 }
 
+/** Highlights the tag header, prose, and structure content of one block. */
 function highlightBlock(
   result: DocHighlight[],
   text: string,
@@ -359,12 +378,14 @@ function highlightBlock(
   }
 }
 
+/** Finds the start of structure content after its tag header. */
 function structureOffset(block: DocCommentBlock, tag: string): number {
   if (tag !== "structure") return block.text.length;
   const ending = LINE_ENDING.exec(block.text);
   return ending ? ending.index + ending[0].length : block.text.length;
 }
 
+/** Highlights block-tag arguments, inline tags, and the header divider. */
 function addHeaderHighlights(
   result: DocHighlight[],
   block: DocCommentBlock,
@@ -386,18 +407,21 @@ function addHeaderHighlights(
   appendMapped(result, block, headerEnd, headerEnd + 1, "divider", tag);
 }
 
+/** Advances past whitespace at the start of a header segment. */
 function trimHeaderStart(header: string, start: number, end: number): number {
   let offset = start;
   while (offset < end && header[offset].trim() === "") offset++;
   return offset;
 }
 
+/** Moves before trailing whitespace in a header segment. */
 function trimHeaderEnd(header: string, start: number, end: number): number {
   let offset = end;
   while (offset > start && header[offset - 1].trim() === "") offset--;
   return offset;
 }
 
+/** Adds a highlight for every source range mapped from a block span. */
 function appendMapped(
   result: DocHighlight[],
   block: DocCommentBlock,
@@ -409,6 +433,7 @@ function appendMapped(
   for (const source of mappedRanges(block, start, end)) result.push({ ...source, role, tag });
 }
 
+/** Splits a block into header prose and parsed prose before highlighting. */
 function addBlockProse(
   result: DocHighlight[],
   block: DocCommentBlock,
@@ -428,6 +453,7 @@ function addBlockProse(
   for (const part of parts) addProsePart(result, block, part, configuration, tag);
 }
 
+/** Highlights inline tags, code, and Markdown within one prose part. */
 function addProsePart(
   result: DocHighlight[],
   block: DocCommentBlock,

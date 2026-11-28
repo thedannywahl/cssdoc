@@ -6,6 +6,7 @@ import {
   type RuleSeverities,
 } from "../../packages/providers/src/index.ts";
 
+/** Display metadata for each lint-rule reference section. */
 const sections = {
   "doc-comments": {
     title: "Doc comments",
@@ -34,8 +35,10 @@ const sections = {
   },
 };
 
+/** Identifiers for the documented lint-rule groups. */
 type LintRuleGroupId = keyof typeof sections;
 
+/** Maps every rule to its reference section and user-facing summary. */
 const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]> = {
   "affects-unknown-component": [
     "structure-and-record-relationships",

@@ -21,6 +21,7 @@ export interface PublicProseProjection {
   unavailable: boolean;
 }
 
+/** Parses a link tag into a structured reference when its target is not a URL. */
 function referencedLink(
   text: string,
   tag: InlineTag,
@@ -33,10 +34,12 @@ function referencedLink(
   return { reference: parsed.reference, label: link.label };
 }
 
+/** Stores a confirmed private link replacement or an unresolved visibility lookup. */
 type PrivateLinkProjection =
   | { kind: "private"; start: number; end: number; label: string }
   | { kind: "unavailable" };
 
+/** Resolves one link's visibility and returns a replacement only for private targets. */
 function projectLink(
   text: string,
   tag: InlineTag,
@@ -55,6 +58,7 @@ function projectLink(
   };
 }
 
+/** Appends prose before a private link and its label as a literal fragment. */
 function appendPrivateLink(
   text: string,
   link: Extract<PrivateLinkProjection, { kind: "private" }>,

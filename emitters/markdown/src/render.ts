@@ -45,8 +45,10 @@ import {
   sanitizeMarkdownLinks,
 } from "./prose.ts";
 
+/** Matches whitespace runs when normalizing code spans. */
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 
+/** Wraps text in a code fence longer than any backtick run in the text. */
 function fencedBlock(language: string, text: string): string[] {
   let longest = 2;
   let run = 0;
@@ -275,6 +277,7 @@ export interface EntryGroup {
   entries: CssDocEntry[];
 }
 
+/** Adds a record to its authored or kind-based display group. */
 function addEntryToGroup(
   byLabel: Map<string, CssDocEntry[]>,
   kindLabel: Map<CssRecordKind, string>,
@@ -287,6 +290,7 @@ function addEntryToGroup(
   else byLabel.set(label, [entry]);
 }
 
+/** Combines explicit group order with kind and authored groups. */
 function orderedGroupLabels(
   groups: readonly string[] | undefined,
   customLabels: Iterable<string>,
@@ -327,6 +331,7 @@ export function groupEntries(
   });
 }
 
+/** Recognizes unordered and ordered Markdown list markers. */
 const LIST_ITEM_PREFIX: RegExp = /^(?:[-*+]|\d+\.) /u;
 
 /**
@@ -394,8 +399,11 @@ function table(headers: string[], rows: string[][]): string[] {
 /** Match a `slot` / `slot[name="x"]` structure node (a light-DOM content region → the default/named slot). */
 const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches class references while scanning structure selectors. */
 const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
+/** Recognizes inline alias notes at the start of modifier descriptions. */
 const ALIAS_PREFIX: RegExp = /^@alias\b\s*/u;
+/** Captures an inline documentation link reference. */
 const INLINE_LINK = /\{@link\s+(?!\s)(?<reference>[^}]+)\}/u as NamedRegExp<
   LocalCaptureNames["render.INLINE_LINK"]
 >;
@@ -404,6 +412,7 @@ const INLINE_LINK = /\{@link\s+(?!\s)(?<reference>[^}]+)\}/u as NamedRegExp<
 const allClasses = (selector: string): string[] =>
   [...selector.matchAll(CLASS_REFERENCE)].map((m) => m[1]);
 
+/** Formats a parsed structure reference as a normalized selector. */
 const normalizedStructureRefSelector = (ref: {
   kind?: string;
   name: string;
@@ -413,10 +422,12 @@ const normalizedStructureRefSelector = (ref: {
   return `@${ref.name}${ref.private ? " private" : ""}`;
 };
 
+/** Adds cardinality metadata to record refs throughout a structure tree. */
 function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
   return nodes.map((node) => normalizeStructureRefCardinalityNode(node));
 }
 
+/** Normalizes structure refs recursively within one node and its variants. */
 function normalizeStructureRefCardinalityNode(node: StructureNode): StructureNode {
   const children = normalizeStructureRefCardinality(node.children);
   const variants = node.variants?.map((variant) => ({
@@ -432,6 +443,7 @@ function normalizeStructureRefCardinalityNode(node: StructureNode): StructureNod
   };
 }
 
+/** Extracts a supported cardinality profile from a structure record ref. */
 function structureRefCardinality(
   node: StructureNode,
 ): { selector: string; cardinality: NonNullable<StructureNode["cardinality"]> } | undefined {
@@ -475,6 +487,7 @@ function structureLabel(
   return node.description ? `${label} — ${node.description}` : label;
 }
 
+/** Chooses a display label for a slot, component reference, sibling class, or selector. */
 function structureBase(
   node: StructureNode,
   self?: string,
@@ -535,6 +548,7 @@ function renderTree(
 /** The sibling components referenced anywhere across one or more structure trees, resolved + de-duped by name. */
 type ResolvedSubcomponent = { name: string; href: string };
 
+/** Adds a resolved component to the de-duplicated subcomponent map. */
 function addSubcomponent(
   name: string,
   resolve: (className: string) => ResolvedSubcomponent | undefined,
@@ -544,6 +558,7 @@ function addSubcomponent(
   if (component) byName.set(component.name, component);
 }
 
+/** Collects component references from one structure node. */
 function collectDirectSubcomponents(
   node: StructureNode,
   self: string,
@@ -558,6 +573,7 @@ function collectDirectSubcomponents(
   if (node.colocated) addSubcomponent(colocNormalize(node.colocated), resolve, byName);
 }
 
+/** Collects components from each nested structure variant. */
 function collectVariantSubcomponents(
   variants: StructureNode["variants"],
   self: string,
@@ -569,6 +585,7 @@ function collectVariantSubcomponents(
   }
 }
 
+/** Recursively collects components from structure nodes and variants. */
 function collectStructureSubcomponents(
   nodes: StructureNode[],
   self: string,
@@ -582,6 +599,7 @@ function collectStructureSubcomponents(
   }
 }
 
+/** Collects unique component references from one or more structure trees. */
 function subcomponentsOf(
   groups: readonly StructureNode[][],
   self: string,
@@ -592,8 +610,10 @@ function subcomponentsOf(
   return [...byName.values()];
 }
 
+/** Stores the rendered lines for each reorderable page section. */
 type Fragments = Record<SectionKey, string[]>;
 
+/** Builds the page title, class line, notices, and metadata. */
 function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] {
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
@@ -611,6 +631,7 @@ function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] 
   return lines;
 }
 
+/** Adds deprecation, private-membership, and remarks notices. */
 function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
   if (entry.deprecated) {
     lines.push(
@@ -637,6 +658,7 @@ function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: st
   }
 }
 
+/** Adds release metadata, decorators, and an optional source link. */
 function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
   const meta: string[] = [];
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
@@ -649,6 +671,7 @@ function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: s
   if (meta.length > 0) lines.push(meta.join(" · "), "");
 }
 
+/** Renders demo, example, usage, and annotation sections. */
 function introductorySections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -660,6 +683,7 @@ function introductorySections(
   usageAndAnnotations(entry, options, fragments);
 }
 
+/** Adds the examples section when filtered examples are available. */
 function exampleSection(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -672,6 +696,7 @@ function exampleSection(
   }
 }
 
+/** Renders an example as prose or a language-fenced code block. */
 function renderExample(entry: CssDocEntry, index: number, lines: string[]): void {
   const raw = entry.examples[index];
   const prose = entry.prose?.find((body) => body.exampleIndex === index);
@@ -688,6 +713,7 @@ function renderExample(entry: CssDocEntry, index: number, lines: string[]): void
   }
 }
 
+/** Renders usage and optional annotation content. */
 function usageAndAnnotations(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -697,6 +723,7 @@ function usageAndAnnotations(
   annotationSection(entry, options, fragments);
 }
 
+/** Renders authored usage prose and an optional import snippet. */
 function usageSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
   const importSnippet = options.importSnippet?.(entry);
   if (!entry.usage && !importSnippet) return;
@@ -705,12 +732,14 @@ function usageSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   if (importSnippet) fragments.usage.push(...fencedBlock("css", importSnippet), "");
 }
 
+/** Renders usage text according to its authored prose mode. */
 function renderUsageProse(entry: CssDocEntry, usage: string): string {
   const prose = entry.prose?.find((body) => body.field === "usage");
   if (prose?.mode === "plain") return plainProse(usage);
   return safeMarkdownBlock(prose ? usage : normalizeProseMarkdown(usage));
 }
 
+/** Renders annotation legends and refs when explicitly enabled. */
 function annotationSection(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -737,6 +766,7 @@ function annotationSection(
   }
 }
 
+/** Builds the modifier table when the record has modifiers. */
 function modifierSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -748,6 +778,7 @@ function modifierSections(
   }
 }
 
+/** Renders a modifier row with its status, interaction, or affects marker. */
 function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOptions): string[] {
   const aliasFromDescription: { canonical?: string; note?: string } | undefined =
     !m.alias && m.description?.match(ALIAS_PREFIX)
@@ -777,6 +808,7 @@ function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOp
   return [`\`.${m.name}\``, cell(m.description)];
 }
 
+/** Formats a modifier deprecation marker and its replacement advice. */
 function deprecatedModifierNote(
   modifier: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
@@ -789,6 +821,7 @@ function deprecatedModifierNote(
   return `${marker} — ${escProse(via)}`;
 }
 
+/** Formats an alias marker and its canonical target or note. */
 function aliasModifierNote(
   alias: { canonical?: string; note?: string } | undefined,
   options: RenderEntryOptions,
@@ -803,6 +836,7 @@ function aliasModifierNote(
   return `${marker} — ${escProse(via)}`;
 }
 
+/** Combines deprecation, alias, and description text for a modifier row. */
 function modifierStatusRow(
   m: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
@@ -817,6 +851,7 @@ function modifierStatusRow(
   return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
+/** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
 function memberSections(entry: CssDocEntry, fragments: Fragments): void {
   if (entry.parts.length > 0) {
     fragments.parts.push(
@@ -885,6 +920,7 @@ function memberSections(entry: CssDocEntry, fragments: Fragments): void {
   }
 }
 
+/** Renders structure views and returns resolved child components. */
 function renderStructureContent(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -913,6 +949,7 @@ function renderStructureContent(
   return subcomponentsOf(groups, self, options.resolveComponent);
 }
 
+/** Renders structure content and its combined subcomponent section. */
 function structureSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -923,6 +960,7 @@ function structureSections(
   subcomponentSection(structuralSubs, options, fragments);
 }
 
+/** Merges structural and declared members into a sorted link list. */
 function subcomponentSection(
   structuralSubs: Array<{ name: string; href: string }>,
   options: RenderEntryOptions,
@@ -939,6 +977,7 @@ function subcomponentSection(
   }
 }
 
+/** Selects single-tree or variant rendering based on options. */
 function renderStructureViews(
   variants: CssDocEntry["structureVariants"],
   normalizedStructure: StructureNode[],
@@ -958,6 +997,7 @@ function renderStructureViews(
   }
 }
 
+/** Renders one structure as text, a diagram, or both. */
 function renderSingleStructure(
   structure: StructureNode[],
   self: string,
@@ -976,6 +1016,7 @@ function renderSingleStructure(
   if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
 }
 
+/** Renders all variants as text blocks and/or one combined diagram. */
 function renderCombinedVariants(
   variants: NonNullable<CssDocEntry["structureVariants"]>,
   self: string,
@@ -1005,6 +1046,7 @@ function renderCombinedVariants(
   }
 }
 
+/** Renders each structure variant in its own subsection. */
 function renderVariantSections(
   variants: NonNullable<CssDocEntry["structureVariants"]>,
   self: string,
@@ -1033,6 +1075,7 @@ function renderVariantSections(
   });
 }
 
+/** Renders tables for declared properties, functions, animations, layers, and conditions. */
 function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
   if (entry.cssPropertiesDeclared.length > 0) {
     fragments.cssProperties.push(
@@ -1104,6 +1147,7 @@ function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
   }
 }
 
+/** Renders consumed-token and trailing prose sections. */
 function trailingSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -1113,6 +1157,7 @@ function trailingSections(
   trailingProseSections(entry, options, fragments);
 }
 
+/** Builds one consumed-token row using the configured token resolver. */
 function resolvedTokenRow(
   token: CssDocEntry["cssPropertiesConsumed"][number],
   resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
@@ -1124,6 +1169,7 @@ function resolvedTokenRow(
   return row;
 }
 
+/** Renders consumed tokens with resolved type and value columns. */
 function renderResolvedTokens(
   consumed: CssDocEntry["cssPropertiesConsumed"],
   resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
@@ -1141,6 +1187,7 @@ function renderResolvedTokens(
   );
 }
 
+/** Renders consumed tokens as a Markdown bullet list. */
 function renderTokenBullets(consumed: CssDocEntry["cssPropertiesConsumed"], lines: string[]): void {
   for (const token of consumed) {
     const description = token.description ? ` — ${escProse(token.description)}` : "";
@@ -1149,6 +1196,7 @@ function renderTokenBullets(consumed: CssDocEntry["cssPropertiesConsumed"], line
   lines.push("");
 }
 
+/** Renders consumed custom properties not declared by the same record. */
 function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
   // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
   const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
@@ -1164,6 +1212,7 @@ function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   }
 }
 
+/** Renders browser support, accessibility, related, and see-also content. */
 function trailingProseSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
@@ -1192,6 +1241,7 @@ function trailingProseSections(
   }
 }
 
+/** Renders links or plain names for related records. */
 function relatedSection(
   entry: CssDocEntry,
   options: RenderEntryOptions,

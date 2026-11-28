@@ -28,6 +28,7 @@ import {
   WORD_BOUNDARY,
 } from "@cssdoc/regex";
 
+/** TextMate rule shape used to build the grammarkdown repository. */
 interface TmRule {
   name?: string;
   match?: string;
@@ -54,7 +55,9 @@ export interface GrammarkdownGrammar {
   repository: Record<string, TmRule>;
 }
 
+/** Regex source for a grammarkdown identifier. */
 const identifier = `${ALPHA.source}${ALPHANUMERIC.source}*`;
+/** Regex source for an identifier bounded from adjacent word characters. */
 const boundedIdentifier = `${WORD_BOUNDARY.source}${identifier}${WORD_BOUNDARY.source}`;
 
 /** Build the grammarkdown TextMate grammar. */
@@ -83,6 +86,7 @@ export function buildGrammar(): GrammarkdownGrammar {
   };
 }
 
+/** Builds the named TextMate rules used by the top-level grammar patterns. */
 function grammarRules(): GrammarkdownGrammar["repository"] {
   return {
     comment: {

@@ -1,7 +1,10 @@
 import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
 
+/** Matches indentation and an optional conventional asterisk on a comment line. */
 const FRAMED_COMMENT_LINE_PREFIX: RegExp = /^[ \t]*\* ?/u;
+/** Matches a block-comment opener at the beginning of the input. */
 const COMMENT_OPENING: RegExp = /^\/\*\*?/u;
+/** Matches a block-comment terminator at the end of the input. */
 const COMMENT_CLOSING: RegExp = /\*\/$/u;
 
 /** One comment line after optional framing removal, with offsets into the original input. */
@@ -16,6 +19,7 @@ export interface FramedCommentLine {
   ending: typeof LINE_FEED_CHAR | typeof CARRIAGE_RETURN_CHAR | "";
 }
 
+/** Finds the end of one source line, treating CRLF as a single line ending. */
 function framedLineEnd(raw: string, cursor: number, end: number): number {
   let lineEnd = cursor;
   while (
@@ -35,11 +39,13 @@ function framedLineEnd(raw: string, cursor: number, end: number): number {
   return lineEnd;
 }
 
+/** Returns the source line-ending character at a line boundary. */
 function commentLineEnding(raw: string, lineEnd: number, end: number): FramedCommentLine["ending"] {
   if (lineEnd >= end) return "";
   return raw[lineEnd] === LINE_FEED_CHAR ? LINE_FEED_CHAR : CARRIAGE_RETURN_CHAR;
 }
 
+/** Computes the length of a conventional comment prefix to remove. */
 function commentPrefixLength(rawLine: string, prefixes: "framed" | "none"): number {
   if (prefixes === "none") return 0;
   return FRAMED_COMMENT_LINE_PREFIX.exec(rawLine)?.[0].length ?? 0;

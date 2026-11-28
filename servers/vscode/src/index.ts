@@ -16,6 +16,7 @@ import {
 import { cssDocEdits } from "./comment-format.ts";
 import { DOCUMENT_SELECTOR } from "./config.ts";
 
+/** Active language client, retained for deactivation and editor event handlers. */
 let client: LanguageClient | undefined;
 
 /** Build a language client wired to the bundled server. */

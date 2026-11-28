@@ -10,6 +10,7 @@
 //   - Try removing a @modifier description .. "undocumented-modifier" appears
 //   - Examine how prop names and values are extracted from the selector
 
+/** CSS template tag used by the embedded-CSS example. */
 const css = String.raw;
 
 /** Form field stylesheet demonstrating rscss modifiers. */

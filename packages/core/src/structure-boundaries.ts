@@ -15,7 +15,9 @@ import {
 
 import type { FramedCommentLine } from "./framing.ts";
 
+/** Matches an inline tag at the start of structure metadata. */
 const INLINE_TAG: RegExp = /^\{@\w+\b[^}]*\}?/u;
+/** Matches a description divider that isn't part of a longer hyphen run. */
 const DESCRIPTION_SEPARATOR: RegExp = /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u;
 
 /** CSS string, comment, and escape state for source scanners. */
@@ -107,6 +109,7 @@ export function docProseStart(line: string): number | undefined {
   return result?.proseStart;
 }
 
+/** Determines whether a following line can continue an at-rule header. */
 function continuesAtRuleHeader(
   index: number,
   lineIndex: number,
@@ -120,6 +123,7 @@ function continuesAtRuleHeader(
   return !trimmed || trimmed.startsWith(BRACE_OPEN_CHAR);
 }
 
+/** Distinguishes a CSS block opener from braces inside inline metadata. */
 function isAtRuleCssBlock(text: string, openAt: number): boolean {
   const tag = INLINE_TAG.exec(text.slice(openAt))?.[0];
   return !(tag?.endsWith(BRACE_CLOSE_CHAR) && !tag.includes(BRACE_OPEN_CHAR, 1));
@@ -196,6 +200,7 @@ export function startCssQuoteOrComment(
   return 0;
 }
 
+/** Updates nested CSS delimiters and reports a newly opened top-level block. */
 function updateStructureNesting(char: string, state: StructureBoundaryState): boolean {
   if (char === BRACE_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) {
     const opened = char === BRACE_OPEN_CHAR && state.stack.length === 0;
@@ -211,6 +216,7 @@ function updateStructureNesting(char: string, state: StructureBoundaryState): bo
   return false;
 }
 
+/** Finds a description divider outside nested CSS constructs. */
 function structureDivider(
   line: string,
   index: number,
@@ -221,6 +227,7 @@ function structureDivider(
   return DESCRIPTION_SEPARATOR.exec(line.slice(index))?.[0];
 }
 
+/** Accumulates nesting, at-rule, and optional description-divider results. */
 interface StructureScanResult {
   opened: boolean;
   divider: boolean;
@@ -229,6 +236,7 @@ interface StructureScanResult {
   dividerLength?: number;
 }
 
+/** Scans one structure character and updates the shared boundary result. */
 function scanStructureCharacter(
   line: string,
   index: number,
@@ -256,6 +264,7 @@ function scanStructureCharacter(
   return 0;
 }
 
+/** Scans structure text for CSS boundaries and an optional top-level divider. */
 function scanStructure(
   input: string,
   state: StructureBoundaryState,

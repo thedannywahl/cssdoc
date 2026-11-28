@@ -9,6 +9,7 @@
 //   - Add @example with no label (old style)... Still works; mixed style is supported
 //   - Modify cssdoc.json exampleFilters ....... See which examples render in Markdown vs HTML
 
+/** CSS template tag used by the embedded-CSS example. */
 const css = String.raw;
 
 /** Alert stylesheet demonstrating labeled examples and modifiers. */

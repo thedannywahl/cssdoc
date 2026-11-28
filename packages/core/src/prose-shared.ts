@@ -12,10 +12,14 @@ import type { CssDocConfiguration } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 
+/** Reuses the shared pattern for block-tag names. */
 const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
+/** Reuses the shared pattern for line endings in comment text. */
 const ENDING: RegExp = LINE_ENDING;
+/** Reuses the shared pattern for private inline remarks. */
 const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures the first header word used as a remark kind. */
 const FIRST_WORD = /^[ \t]*(?<word>[^\s{]+)/u as NamedRegExp<
   LocalCaptureNames["prose-shared.FIRST_WORD"]
 >;
@@ -47,6 +51,7 @@ export interface DocCommentProse {
   };
 }
 
+/** Computes the prose range in a block while preserving source line endings. */
 function proseRange(
   raw: string,
   block: DocCommentBlock,
@@ -68,6 +73,7 @@ function proseRange(
   return { start, end };
 }
 
+/** Holds the parsed first-line header and prose offsets for one block. */
 interface ProseHeader {
   firstLine: string;
   lineEnd: number;
@@ -76,6 +82,7 @@ interface ProseHeader {
   remarkKind?: string;
 }
 
+/** Parses the tag header, description divider, and optional remark kind. */
 function proseHeader(
   block: DocCommentBlock,
   tag: string,
@@ -93,6 +100,7 @@ function proseHeader(
   return { firstLine, lineEnd, proseStart, header, ...(remarkKind ? { remarkKind } : {}) };
 }
 
+/** Builds one source-mapped prose item from a block and its parsed header. */
 function proseBody(
   raw: string,
   block: DocCommentBlock,

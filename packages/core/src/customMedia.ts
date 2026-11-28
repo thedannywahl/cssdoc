@@ -3,17 +3,21 @@ import { type NamedRegExp, CSSDOC_STRUCTURE_RECORD_KIND } from "@cssdoc/regex";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { CssDocEntry, CssRecordKind, StructureNode } from "./model.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches a typed record reference to a custom-media profile in a structure selector. */
 const TYPED_STRUCTURE_MEDIA =
   /^@(?<kind>component|name|utility|declaration)[ \t]+(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
     LocalCaptureNames["customMedia.TYPED_STRUCTURE_MEDIA"]
   >;
+/** Matches an untyped record reference to a custom-media profile in a structure selector. */
 const UNTYPED_STRUCTURE_MEDIA =
   /^@(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
     LocalCaptureNames["customMedia.UNTYPED_STRUCTURE_MEDIA"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches reserved structure record-kind names. */
 const STRUCTURE_RECORD_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 
+/** Resolves the `@name` alias to the canonical component record kind. */
 function canonicalRecordKind(kind: string): CssRecordKind | undefined {
   if (kind === "name") return "component";
   if (kind === "component" || kind === "utility" || kind === "declaration") {
@@ -55,6 +59,7 @@ export interface BuildCustomMediaOptions {
   sort?: boolean;
 }
 
+/** Parses a typed or untyped structure selector that references a profile. */
 function parseStructureCustomMediaSelector(selector: string): {
   record: string;
   recordKind?: CssRecordKind;
@@ -151,6 +156,7 @@ export function buildCustomMediaDeclarations(
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
 
+/** Formats a profile and resolved query as a CSS custom-media declaration. */
 function customMediaDeclaration(profile: string, value: string | boolean): string | undefined {
   const query = typeof value === "string" ? value.trim() : value ? "true" : "false";
   return query ? `@custom-media ${profile} ${query};` : undefined;

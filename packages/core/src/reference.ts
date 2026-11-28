@@ -92,9 +92,13 @@ export type ReferenceParseResult =
       error: "invalid-reference" | "invalid-source-key" | "invalid-provider-id";
     };
 
+/** Matches dotted record names composed of word characters and hyphens. */
 const RECORD_NAME = /^[\w-]+(?:\.[\w-]+)*$/u;
+/** Validates provider identifiers against the shared lowercase hyphenated-name pattern. */
 const PROVIDER_ID = LOWERCASE_HYPHENATED_NAME;
+/** Recognizes a Windows drive-rooted source path. */
 const DRIVE_ROOT: RegExp = /^[A-Za-z]:\//u;
+/** Lists the member kinds accepted in structured record references. */
 const MEMBER_KINDS: readonly ReferenceMemberKind[] = [
   "modifier",
   "part",
@@ -114,6 +118,7 @@ const MEMBER_KINDS: readonly ReferenceMemberKind[] = [
   "scope",
 ];
 
+/** Parses and validates a portable workspace source key. */
 function sourceKey(text: string): string | undefined {
   let value: unknown;
   try {
@@ -139,6 +144,7 @@ function sourceKey(text: string): string | undefined {
   return value;
 }
 
+/** Finds the closing parenthesis of a reference qualifier, respecting quoted text. */
 function qualifierEnd(text: string, start: number): number | undefined {
   let quoted = false;
   let escaped = false;
@@ -152,6 +158,7 @@ function qualifierEnd(text: string, start: number): number | undefined {
   return undefined;
 }
 
+/** Returns the matching opener for a closing delimiter. */
 function expectedOpener(char: string): string | undefined {
   if (char === PAREN_CLOSE_CHAR) return PAREN_OPEN_CHAR;
   if (char === BRACKET_CLOSE_CHAR) return BRACKET_OPEN_CHAR;
@@ -159,6 +166,7 @@ function expectedOpener(char: string): string | undefined {
   return undefined;
 }
 
+/** Updates nested member delimiters and reports mismatches or completion. */
 function updateMemberDelimiters(char: string, stack: string[]): "mismatch" | "closed" | undefined {
   if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === BRACE_OPEN_CHAR) {
     stack.push(char);
@@ -170,6 +178,7 @@ function updateMemberDelimiters(char: string, stack: string[]): "mismatch" | "cl
   return stack.length === 0 ? "closed" : undefined;
 }
 
+/** Parses a typed member suffix and preserves its authored CSS subject. */
 function memberReference(text: string): CssDocReference["member"] | undefined {
   const open = text.indexOf(PAREN_OPEN_CHAR);
   if (open < 1) return undefined;
@@ -182,6 +191,7 @@ function memberReference(text: string): CssDocReference["member"] | undefined {
   return { kind, subject };
 }
 
+/** Finds the balanced closing parenthesis of a member subject. */
 function memberClosingParen(text: string, open: number): number | undefined {
   const stack = [PAREN_OPEN_CHAR];
   const state: CssLexicalState = { comment: false, escaped: false };
@@ -199,16 +209,19 @@ function memberClosingParen(text: string, open: number): number | undefined {
   return undefined;
 }
 
+/** Stores a parsed lookup scope with its remaining record-reference text. */
 type ScopeResult =
   | { ok: true; scope: ReferenceScope; text: string }
   | { ok: false; error: "invalid-reference" | "invalid-source-key" | "invalid-provider-id" };
 
+/** Validates a source qualifier and constructs its lookup scope. */
 function sourceReferenceScope(argument: string, text: string): ScopeResult {
   const key = sourceKey(argument);
   if (key === undefined) return { ok: false, error: "invalid-source-key" };
   return { ok: true, scope: { kind: "source", sourceKey: key }, text };
 }
 
+/** Validates a provider qualifier and optional source key. */
 function providerReferenceScope(argument: string, text: string): ScopeResult {
   const comma = argument.indexOf(",");
   const id = (comma === -1 ? argument : argument.slice(0, comma)).trim();
@@ -219,6 +232,7 @@ function providerReferenceScope(argument: string, text: string): ScopeResult {
   return { ok: true, scope: { kind: "provider", providerId: id, sourceKey: key }, text };
 }
 
+/** Parses an optional source or provider qualifier from a reference target. */
 function referenceScope(text: string): ScopeResult {
   const sourcePrefix = `source${PAREN_OPEN_CHAR}`;
   const providerPrefix = `provider${PAREN_OPEN_CHAR}`;
@@ -236,8 +250,10 @@ function referenceScope(text: string): ScopeResult {
   return provider ? providerReferenceScope(argument, rest) : sourceReferenceScope(argument, rest);
 }
 
+/** Stores a validated record kind and canonical record name. */
 type RecordIdentity = { kind?: CssRecordKind; name: string };
 
+/** Parses and validates the record identity under its lookup scope. */
 function recordIdentity(record: string, scope: ReferenceScope): RecordIdentity | undefined {
   const colon = record.indexOf(COLON_CHAR);
   const name = colon === -1 ? record : record.slice(colon + 1);

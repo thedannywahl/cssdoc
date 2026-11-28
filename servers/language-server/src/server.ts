@@ -46,6 +46,7 @@ const fsPathOf = (uri: string): string | undefined => {
   }
 };
 
+/** Collects files governed by one configuration within a workspace folder. */
 interface ScopeGroup {
   dir: string;
   workspaceRoot?: string;
@@ -53,6 +54,7 @@ interface ScopeGroup {
   files: string[];
 }
 
+/** Connects LSP requests and workspace events to the shared CSSDoc language service. */
 class LanguageServer {
   private readonly connection = createConnection(ProposedFeatures.all);
 

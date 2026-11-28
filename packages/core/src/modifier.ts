@@ -37,6 +37,7 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
+/** Collects allowed pseudo-state names once each from a selector. */
 function selectedPseudoNames(
   selector: string,
   pattern: NamedRegExp<LocalCaptureNames["modifier.PSEUDO_STATE"]>,
@@ -55,14 +56,20 @@ function selectedPseudoNames(
   return out;
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures the quote and contents of a quoted attribute value. */
 const QUOTED = /^(?<quote>["'])(?<value>[\s\S]*)\1$/u as NamedRegExp<
   LocalCaptureNames["modifier.QUOTED"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches trailing hyphens stripped from a modifier's canonical name. */
 const TRAILING_DASHES: RegExp = /(?<!-)-+$/u;
+/** Matches a leading bracket in an attribute selector. */
 const OPEN_BRACKET: RegExp = LEADING_BRACKET;
+/** Matches a trailing bracket in an attribute selector. */
 const CLOSE_BRACKET: RegExp = TRAILING_BRACKET;
+/** Matches a leading dot before a class selector. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
+/** Matches the final operator character in an attribute selector. */
 const ATTRIBUTE_OPERATOR: RegExp = /[~|^$*]$/u;
 
 /**
@@ -230,8 +237,10 @@ export interface ModifierHit {
 /** Strip one layer of matching quotes from an attribute value. */
 const unquote = (v: string): string => v.trim().replace(QUOTED, "$2");
 
+/** Matches supported attribute selectors used to derive modifier families. */
 const ATTRIBUTE: RegExp = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 
+/** Builds a matcher for attribute selectors following a component base selector. */
 function attributeChain(baseEsc: string): RegExp {
   return new RegExp(
     `(?:${DOT.source}${baseEsc}|${COLON.source}scope|&)((?:${ATTRIBUTE.source})+)`,
@@ -239,6 +248,7 @@ function attributeChain(baseEsc: string): RegExp {
   );
 }
 
+/** Normalizes separator inputs and orders them longest-first for matching. */
 const longestFirst = (value: string | string[]): string[] =>
   (Array.isArray(value) ? value : [value]).toSorted((a: string, b: string) => b.length - a.length);
 

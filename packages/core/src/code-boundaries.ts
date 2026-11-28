@@ -1,5 +1,6 @@
 import { BACKTICK_CHAR, CARRIAGE_RETURN_CHAR, GREATER_THAN_CHAR, TILDE_CHAR } from "@cssdoc/regex";
 
+/** Represents a block quote or list container around Markdown content. */
 type Container = { kind: "quote" } | { kind: "list"; indent: number };
 
 /** State for recognizing code blocks in framing-free documentation text. */
@@ -28,6 +29,7 @@ export function normalizedCodeBoundaryText(text: string): string {
   return result;
 }
 
+/** Finds a matching backtick run of the same length as the opener. */
 function closingBackticks(text: string, start: number, openingLength: number): number | undefined {
   let end = start + openingLength;
   while (end < text.length) {
@@ -67,8 +69,10 @@ export function inlineCodeRanges(text: string): Array<{
   return ranges;
 }
 
+/** Tracks source index, visual column, and pending tab width. */
 type Cursor = { index: number; column: number; virtual: number };
 
+/** Checks whether a line contains only spaces, tabs, or carriage returns. */
 function isBlank(text: string): boolean {
   for (const char of text) {
     if (char !== " " && char !== "\t" && char !== CARRIAGE_RETURN_CHAR) return false;
@@ -76,6 +80,7 @@ function isBlank(text: string): boolean {
   return true;
 }
 
+/** Consumes indentation up to a visual-column limit, accounting for tabs. */
 function whitespace(line: string, cursor: Cursor, limit: number): number {
   const start = cursor.column;
   while (cursor.column - start < limit) {
@@ -94,6 +99,7 @@ function whitespace(line: string, cursor: Cursor, limit: number): number {
   return cursor.column - start;
 }
 
+/** Consumes one block-quote marker after allowed indentation. */
 function quotePrefix(line: string, cursor: Cursor): boolean {
   const saved = { ...cursor };
   whitespace(line, cursor, 3);
@@ -107,6 +113,7 @@ function quotePrefix(line: string, cursor: Cursor): boolean {
   return true;
 }
 
+/** Parses one list marker and its indentation when present. */
 function listPrefix(line: string, cursor: Cursor, allowEmpty: boolean): number | undefined {
   const saved = { ...cursor };
   whitespace(line, cursor, 3);
@@ -117,6 +124,7 @@ function listPrefix(line: string, cursor: Cursor, allowEmpty: boolean): number |
   return finishListPrefix(line, cursor, saved, allowEmpty);
 }
 
+/** Consumes list-marker padding and computes the container indentation. */
 function finishListPrefix(
   line: string,
   cursor: Cursor,
@@ -140,6 +148,7 @@ function finishListPrefix(
   return cursor.column - saved.column;
 }
 
+/** Handles optional list padding on an otherwise blank line. */
 function finishBlankListPrefix(
   line: string,
   cursor: Cursor,
@@ -156,6 +165,7 @@ function finishBlankListPrefix(
   return cursor.column - saved.column;
 }
 
+/** Consumes a bullet or ordered-list marker. */
 function listMarker(line: string, cursor: Cursor): boolean {
   const markerStart = cursor.index;
   const char = line[cursor.index];
@@ -183,6 +193,7 @@ function listMarker(line: string, cursor: Cursor): boolean {
   return true;
 }
 
+/** Adds successive quote and list containers from the current line. */
 function appendContainers(
   line: string,
   cursor: Cursor,
@@ -203,6 +214,7 @@ function appendContainers(
   }
 }
 
+/** Matches existing containers and optionally parses nested containers. */
 function containerPrefix(
   line: string,
   previous: readonly Container[],
@@ -221,6 +233,7 @@ function containerPrefix(
   return { cursor, containers, matched: true };
 }
 
+/** Consumes the prefix for one previously opened container. */
 function matchContainerPrefix(line: string, cursor: Cursor, container: Container): boolean {
   if (container.kind === "quote") return quotePrefix(line, cursor);
   const saved = { ...cursor };
@@ -230,6 +243,7 @@ function matchContainerPrefix(line: string, cursor: Cursor, container: Container
   return false;
 }
 
+/** Parses a Markdown fence opener or closer at the current cursor. */
 function fenceAt(
   line: string,
   cursor: Cursor,
@@ -246,6 +260,7 @@ function fenceAt(
   return { marker, length, rest: line.slice(at.index) };
 }
 
+/** Checks whether a line consists of a valid thematic-break marker. */
 function isThematicBreak(line: string): boolean {
   const marker = line[0];
   if (marker !== "-" && marker !== "*" && marker !== "_") return false;
@@ -257,6 +272,7 @@ function isThematicBreak(line: string): boolean {
   return count >= 3;
 }
 
+/** Checks whether a heading, thematic break, or underline ends a paragraph. */
 function endsParagraph(line: string): boolean {
   let index = 0;
   while (line[index] === "#") index++;
@@ -275,12 +291,14 @@ function endsParagraph(line: string): boolean {
   return isSetextUnderline(line);
 }
 
+/** Checks whether a line is a valid setext heading underline. */
 function isSetextUnderline(line: string): boolean {
   const marker = line[0];
   if (marker !== "=" && marker !== "-") return false;
   return validSetextUnderline(line, marker);
 }
 
+/** Validates a sequence of underline markers and trailing whitespace. */
 function validSetextUnderline(line: string, marker: string): boolean {
   let seenSpace = false;
   for (const char of line) {
@@ -294,6 +312,7 @@ function validSetextUnderline(line: string, marker: string): boolean {
   return true;
 }
 
+/** Closes an active fence when a matching container-aligned marker appears. */
 function scanFencedLine(
   line: string,
   state: CodeBoundaryState,
@@ -308,6 +327,7 @@ function scanFencedLine(
   return true;
 }
 
+/** Matches current containers or resets state for a new container context. */
 function resolveContainerPrefix(
   line: string,
   state: CodeBoundaryState,
@@ -328,6 +348,7 @@ function resolveContainerPrefix(
   return prefix;
 }
 
+/** Updates code-block and paragraph state for a non-blank content line. */
 function scanContentLine(
   line: string,
   prefix: ReturnType<typeof containerPrefix>,
@@ -351,6 +372,7 @@ function scanContentLine(
   return scanParagraphLine(line, indentation.index, indent, prefix, state);
 }
 
+/** Detects fence openers and updates paragraph continuation state. */
 function scanParagraphLine(
   line: string,
   contentStart: number,

@@ -69,26 +69,36 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
+/** Matches line endings when splitting semantic-token comment lines. */
 const SEMANTIC_TOKENS_LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
+/** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {
   const rel = relative(root, path);
   return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
+/** Matches complete JSDoc-style comments in document text. */
 const DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?\*\//gu;
+/** Matches complete or unterminated doc comments for highlighting. */
 const SEMANTIC_DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?(?:\*\/|$)/gu;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures annotation reference numbers in comments. */
 const ANNOTATION_REF = /@ref\s+(?<number>\d+)\.?/gu as NamedRegExp<
   LocalCaptureNames["service.ANNOTATION_REF"]
 >;
+/** Matches class tokens separated by whitespace. */
 const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
+/** Recognizes a partially typed documentation tag at the cursor. */
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
+/** Captures the typed suffix of a documentation tag name. */
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
+/** Captures a partially typed custom property inside var(). */
 const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
   LocalCaptureNames["service.COMPLETION_VAR"]
 >;
+/** Captures a documentation tag name and its inline value. */
 const SEMANTIC_TAG =
   /@(?<name>[\w-]+)(?:\s+(?<text>\S(?:[^*]*?[^\s*])?))?(?=\s*(?:\*|$))/gu as NamedRegExp<
     LocalCaptureNames["service.SEMANTIC_TAG"]
@@ -216,11 +226,15 @@ interface LspInlayHint {
   tooltip?: string;
 }
 
+/** Aliases a syntax highlight produced for a documentation comment. */
 type DocHighlight = ReturnType<typeof highlightDocComment>[number];
 
+/** Maps semantic token roles to their LSP legend indexes. */
 const SEMANTIC_TYPES = { keyword: 0, variable: 1, type: 2, comment: 3, decorator: 4 };
+/** Maps semantic token modifiers to their LSP legend bit indexes. */
 const SEMANTIC_MODIFIERS = { deprecated: 0, modification: 1, optional: 2 };
 
+/** Returns a required named capture or throws when it did not participate. */
 function requiredCapture(value: string | undefined): string {
   if (value === undefined) {
     throw new Error("A required language-service regex capture did not participate");
@@ -228,6 +242,7 @@ function requiredCapture(value: string | undefined): string {
   return value;
 }
 
+/** Builds semantic token modifier bits for a documentation tag. */
 function semanticModifierFlags(tagName: string): number {
   let flags = 0;
   if (tagName === "deprecated") flags |= 1 << SEMANTIC_MODIFIERS.deprecated;
@@ -236,6 +251,7 @@ function semanticModifierFlags(tagName: string): number {
   return flags;
 }
 
+/** Maps a comment highlight role to its semantic token type. */
 function semanticHighlightType(role: DocHighlight["role"]): number {
   switch (role) {
     case "inlineTag":
@@ -252,12 +268,14 @@ function semanticHighlightType(role: DocHighlight["role"]): number {
   }
 }
 
+/** Maps a comment highlight to semantic token modifier bits. */
 function semanticHighlightModifiers(highlight: DocHighlight): number {
   if (highlight.role !== "argument") return 0;
   if (highlight.tag === "modifier") return 1 << SEMANTIC_MODIFIERS.modification;
   return highlight.tag.startsWith("css") ? 1 << SEMANTIC_MODIFIERS.optional : 0;
 }
 
+/** Converts one documentation highlight into an LSP semantic token. */
 function semanticHighlightToken(
   text: string,
   blockStart: number,
@@ -275,6 +293,7 @@ function semanticHighlightToken(
   };
 }
 
+/** Creates semantic tokens for unhighlighted content within a tag value. */
 function semanticValueTokens(
   text: string,
   blockStart: number,
@@ -305,6 +324,7 @@ function semanticValueTokens(
   return tokens;
 }
 
+/** Creates semantic tokens for a block tag and its value. */
 function semanticBlockTagTokens(
   text: string,
   blockText: string,
@@ -345,6 +365,7 @@ function semanticBlockTagTokens(
   return tokens;
 }
 
+/** Converts cssdoc directive highlights into semantic tokens. */
 function semanticDirectiveTokens(text: string, projected: string): LspSemanticToken[] {
   const tokens: LspSemanticToken[] = [];
   for (const directive of highlightDirectives(projected)) {
@@ -360,6 +381,7 @@ function semanticDirectiveTokens(text: string, projected: string): LspSemanticTo
   return tokens;
 }
 
+/** Converts all highlights in one comment into semantic tokens. */
 function semanticCommentTokens(
   text: string,
   blockText: string,
@@ -379,6 +401,7 @@ function semanticCommentTokens(
   return tokens;
 }
 
+/** Collects semantic tokens from every doc comment in a document. */
 function semanticDocCommentTokens(
   text: string,
   projected: string,
@@ -391,6 +414,7 @@ function semanticDocCommentTokens(
   return tokens;
 }
 
+/** Builds an inlay tooltip from custom-property metadata. */
 function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {
   const parts = [`Property: ${property.name}`, `Declared in: ${record}`];
   if (property.description) parts.push(`Description: ${property.description}`);
@@ -399,6 +423,7 @@ function propertyHintTooltip(property: CssPropertyDeclared, record: string): str
   return parts.join("\n");
 }
 
+/** Converts a zero-based LSP position into a document offset. */
 function offsetAt(text: string, position: LspPosition): number {
   const lines = text.split("\n");
   let offset = 0;
@@ -406,16 +431,19 @@ function offsetAt(text: string, position: LspPosition): number {
   return offset + position.character;
 }
 
+/** Converts a document offset into a zero-based LSP position. */
 function positionAt(text: string, offset: number): LspPosition {
   const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const upto = text.slice(0, offset).split(LINE_ENDING);
   return { line: upto.length - 1, character: upto.at(-1)!.length };
 }
 
+/** Builds an LSP range from document offsets. */
 function rangeOf(text: string, start: number, end: number): LspRange {
   return { start: positionAt(text, start), end: positionAt(text, end) };
 }
 
+/** Builds a one-based source span from document offsets. */
 function spanFromOffsets(text: string, start: number, end: number): SourceSpan {
   const s = positionAt(text, start);
   const e = positionAt(text, end);
@@ -425,6 +453,7 @@ function spanFromOffsets(text: string, start: number, end: number): SourceSpan {
   };
 }
 
+/** Resolves an annotation reference within one comment. */
 function refHoverInComment(
   raw: string,
   offset: number,
@@ -466,6 +495,7 @@ function refHoverAt(
   return undefined;
 }
 
+/** Builds a CSS index and falls back to an empty index on parse failure. */
 function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1]): CssDocIndex {
   try {
     return createIndex(text, options);
@@ -529,26 +559,31 @@ function spanToRange(span: SourceSpan): LspRange {
   };
 }
 
+/** Stores a class or attribute token and its document offsets. */
 interface AttrToken {
   token: string;
   start: number;
   end: number;
 }
+/** Stores the component and class tokens associated with a usage site. */
 interface UsageSiteContext {
   base: string;
   tokens: string[];
   elementName?: string;
 }
+/** Pairs a class usage with its source offsets. */
 interface UsageCandidate {
   usage: ClassUsage;
   start: number;
   end: number;
 }
+/** Stores a class token and its optional component base. */
 interface UsageToken {
   token: string;
   base?: string;
 }
 
+/** Builds a class-usage candidate with source coordinates. */
 function usageCandidate(text: string, site: UsageSiteContext, member: AttrToken): UsageCandidate {
   return {
     usage: {
@@ -563,6 +598,7 @@ function usageCandidate(text: string, site: UsageSiteContext, member: AttrToken)
   };
 }
 
+/** Converts a provider class-usage diagnostic into an LSP diagnostic. */
 function usageDiagnostic(
   text: string,
   candidate: UsageCandidate,
@@ -584,6 +620,7 @@ function usageDiagnostic(
   };
 }
 
+/** Extracts class and className tokens with document offsets. */
 function attributeClassTokens(attrs: RegExpExecArray[], tagStart: number): AttrToken[] {
   const tokens: AttrToken[] = [];
   for (const attr of attrs) {
@@ -598,6 +635,7 @@ function attributeClassTokens(attrs: RegExpExecArray[], tagStart: number): AttrT
   return tokens;
 }
 
+/** Stores token offsets and the value range of a class attribute. */
 interface ClassAttr {
   tokens: string[];
   members: AttrToken[];
@@ -605,17 +643,21 @@ interface ClassAttr {
   valueEnd: number;
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures the quoted value of a class or className attribute. */
 const CLASS_ATTR =
   /\b(?:className|class)\s*=\s*(?:\{\s*)?(?<quote>["'])(?<value>(?:(?!\1)[\s\S])*)\1/gu as NamedRegExp<
     LocalCaptureNames["service.CLASS_ATTR"]
   >;
+/** Captures an opening HTML-like tag and its attributes. */
 const ATTRIBUTE_USAGE_TAG =
   /<(?<name>[A-Za-z][\w-]*)(?![\w-])(?<attributes>[^<>]*?)\/?>/gu as NamedRegExp<
     LocalCaptureNames["service.ATTRIBUTE_USAGE_TAG"]
   >;
+/** Reuses the shared quoted HTML-attribute pattern. */
 const QUOTED_ATTRIBUTE = new RegExp(HTML_QUOTED_ATTRIBUTE, "gu") as typeof HTML_QUOTED_ATTRIBUTE;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 
+/** Finds modifier-like usages in attributes other than class. */
 function nonClassAttributeUsages(
   text: string,
   tag: RegExpExecArray,
@@ -635,6 +677,7 @@ function nonClassAttributeUsages(
   return results;
 }
 
+/** Builds component and modifier usages for one opening tag. */
 function attributeUsagesForTag(
   text: string,
   tag: RegExpExecArray,
@@ -695,8 +738,10 @@ function classAttrAt(text: string, offset: number): ClassAttr | undefined {
   return classAttributes(text).find((a) => offset >= a.valueStart && offset <= a.valueEnd);
 }
 
+/** Removes one leading class-selector dot. */
 const stripLeadingDot = (s: string): string => (s.startsWith(DOT_CHAR) ? s.slice(1) : s);
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures CSS class selector names while excluding decimal fragments. */
 const CSS_CLASS_TOKEN = /(?<!\d)\.(?<name>[\w\-]+)/gu as NamedRegExp<
   LocalCaptureNames["service.CSS_CLASS_TOKEN"]
 >;
@@ -728,6 +773,7 @@ function resolveCssClass(
   return owner === undefined ? undefined : { base: stripLeadingDot(owner.className), token };
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Reuses the shared class-attribute selector pattern. */
 const CLASS_ATTR_SELECTOR = new RegExp(
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   "gu",
@@ -768,6 +814,7 @@ function baseComponentInSelector(
   return undefined;
 }
 
+/** Derives a sibling record name from a token and component prefix. */
 function siblingNameFromToken(
   token: string,
   className: string,
@@ -782,6 +829,7 @@ function siblingNameFromToken(
   return token.slice(prefix.length);
 }
 
+/** Finds the projected base class for a named sibling component. */
 function projectSiblingClass(name: string, project: CssDocIndex): string | undefined {
   const target = project.entries.find((entry) => entry.kind === "component" && entry.name === name);
   return target?.className ? stripLeadingDot(target.className) : undefined;
@@ -1624,6 +1672,7 @@ export class CssDocLanguageService {
   }
 }
 
+/** Copies provider completion data into the LSP completion shape. */
 function toCompletion(c: {
   label: string;
   detail?: string;

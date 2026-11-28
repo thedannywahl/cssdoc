@@ -125,6 +125,7 @@ export interface ProviderRef {
   };
 }
 
+/** Raw custom-tag fields accepted from the config file before construction. */
 interface RawTagDefinition {
   tagName: string;
   syntaxKind: CssDocSyntaxKind;
@@ -133,6 +134,7 @@ interface RawTagDefinition {
   aliasFor?: string;
 }
 
+/** Parsed configuration-file shape before schema and semantic validation. */
 interface RawConfig {
   $schema?: string;
   extends?: string[];
@@ -152,7 +154,9 @@ interface RawConfig {
   render?: RenderConfig;
 }
 
+/** Schema validator configured to collect all config errors. */
 const ajv = new Ajv({ allErrors: true });
+/** Compiled validator for the raw configuration shape. */
 const validateSchema = ajv.compile<RawConfig>(cssDocSchema);
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
@@ -167,6 +171,7 @@ export const CSSDOC_CONFIG_FILENAMES = ["cssdoc.json", "cssdoc.jsonc"] as const;
 /** The primary config file name (`cssdoc.json`). See {@link CSSDOC_CONFIG_FILENAMES} for all names. */
 export const CSSDOC_CONFIG_FILENAME: string = CSSDOC_CONFIG_FILENAMES[0];
 
+/** Constructor state after parsing, validation, and parent-config resolution. */
 interface ConfigFileInit {
   filePath: string;
   fileNotFound: boolean;
@@ -188,6 +193,7 @@ interface ConfigFileInit {
   render: RenderConfig;
 }
 
+/** Parses JSONC from disk and records syntax errors without throwing. */
 function parseConfig(filePath: string, messages: string[]): unknown {
   const parseErrors: ParseError[] = [];
   const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
@@ -203,6 +209,7 @@ function parseConfig(filePath: string, messages: string[]): unknown {
   return raw;
 }
 
+/** Validates the parsed value against the config schema and collects failures. */
 function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
   if (!validateSchema(raw)) {
     for (const err of validateSchema.errors ?? []) {
@@ -213,11 +220,13 @@ function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined
   return raw;
 }
 
+/** Reads and validates one config file, returning undefined when it is invalid. */
 function readConfig(filePath: string, messages: string[]): RawConfig | undefined {
   const raw = parseConfig(filePath, messages);
   return raw === undefined ? undefined : validateConfig(raw, messages);
 }
 
+/** Constructs custom tag definitions and records invalid definition errors. */
 function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefinition[] {
   const definitions: CssDocTagDefinition[] = [];
   for (const definition of raw.tagDefinitions ?? []) {
@@ -230,6 +239,7 @@ function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefini
   return definitions;
 }
 
+/** Validates prose settings against inherited and local tag definitions. */
 function validatedProse(
   prose: RawConfig["prose"],
   extendsFiles: CssDocConfigFile[],
@@ -249,6 +259,7 @@ function validatedProse(
   }
 }
 
+/** Resolves file-relative overrides and supplies defaults for provider/render settings. */
 function providerAndRenderSettings(raw: RawConfig, filePath: string) {
   return {
     providers: raw.providers ?? [],

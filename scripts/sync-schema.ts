@@ -41,6 +41,7 @@ const SCHEMA_TARGETS = [
 /** The canonical bytes every target must contain (2-space JSON + trailing newline). */
 const SCHEMA_JSON: string = `${JSON.stringify(cssDocSchema, null, 2)}\n`;
 
+/** Resolves a repository-relative schema path against this script's location. */
 const resolve = (rel: string): string => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 
 /** Return the targets whose on-disk bytes differ from the source (missing files count as drifted). */

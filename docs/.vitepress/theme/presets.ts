@@ -21,6 +21,7 @@ export interface Preset {
 // with a one-line note on what uncommenting it does. Description and code are separate comments so you
 // can drop the code's own delimiters to run it without un-commenting the prose. Convention-agnostic —
 // these all hang off the base `.tabs` class and its `--tabs-gap` property, which every preset shares.
+/** Commented examples users can enable to explore documented CSS model changes. */
 const CSS_SANDBOX = `
 
 /* ─── Sandbox — uncomment a snippet to change the resolved model. ─── */
@@ -59,6 +60,7 @@ const htmlSandbox = (
 <!-- <div class="tabs ${deprecated}"></div> -->
 `;
 
+/** Builds the base tabs consumer example with the selected modifier. */
 const tabsHtml = (modifier: string): string => `<div class="tabs ${modifier}">
   <ul class="list">
     <li class="tab">One</li>

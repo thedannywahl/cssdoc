@@ -31,6 +31,7 @@ import {
   renderIndex,
 } from "./render.ts";
 
+/** Removes a leading selector dot from a component class name. */
 const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
 
 /** A `typedoc-vitepress-theme`-compatible sidebar node. */
@@ -45,6 +46,7 @@ export interface SidebarItem {
   items?: SidebarItem[];
 }
 
+/** Validates the supported sidebar fields while allowing theme-specific extras. */
 function isSidebarItem(value: unknown): value is SidebarItem {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   return (
@@ -207,9 +209,12 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   return { entries, pages, indexPath, sidebarPath };
 }
 
+/** Stores a component display name and its generated or provider page URL. */
 type ComponentLink = { name: string; href: string };
+/** Stores a member display name and its generated page URL. */
 type MemberLink = { name: string; href: string };
 
+/** Adds local record names and selector classes to the component lookup. */
 function addLocalComponents(
   componentByClass: Map<string, ComponentLink>,
   entries: CssDocEntry[],
@@ -222,6 +227,7 @@ function addLocalComponents(
   }
 }
 
+/** Adds visible provider components after local component mappings are available. */
 function addProviderComponents(
   componentByClass: Map<string, ComponentLink>,
   options: BuildCssApiOptions,
@@ -233,6 +239,7 @@ function addProviderComponents(
   }
 }
 
+/** Adds one provider component under its class and record name when it has a link. */
 function addProviderComponent(
   componentByClass: Map<string, ComponentLink>,
   entry: NonNullable<BuildCssApiOptions["providers"]>["entries"][number],
@@ -251,6 +258,7 @@ function addProviderComponent(
   }
 }
 
+/** Builds component links with local entries taking precedence over providers. */
 function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, baseHref: string) {
   // Resolve sibling components from local entries first, then visible upstream providers.
   const componentByClass = new Map<string, ComponentLink>();
@@ -259,6 +267,7 @@ function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, ba
   return componentByClass;
 }
 
+/** Adds member links declared from each member's `@memberOf` relationship. */
 function addMemberOfLinks(
   membersByParent: Map<string, MemberLink[]>,
   entries: CssDocEntry[],
@@ -272,6 +281,7 @@ function addMemberOfLinks(
   }
 }
 
+/** Adds parent-declared member links, avoiding duplicates by member name. */
 function addDeclaredMemberLinks(
   membersByParent: Map<string, MemberLink[]>,
   entries: CssDocEntry[],
@@ -288,6 +298,7 @@ function addDeclaredMemberLinks(
   }
 }
 
+/** Merges inverse and parent-declared member relationships into a lookup. */
 function memberLookup(entries: CssDocEntry[], baseHref: string) {
   // `@memberOf` feeds the parent's Subcomponents section from the inverse direction — a member doesn't
   // need to be nested in the parent's own `@structure` tree.
@@ -299,6 +310,7 @@ function memberLookup(entries: CssDocEntry[], baseHref: string) {
   return membersByParent;
 }
 
+/** Removes generated Markdown pages that no longer correspond to current entries. */
 function removeStalePages(entries: CssDocEntry[], outDir: string): void {
   // Clean up stale entry files from previous runs that are no longer being generated
   // (e.g., internal entries filtered by includeInternal option).

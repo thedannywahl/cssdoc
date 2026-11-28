@@ -6,6 +6,7 @@
  * @module
  */
 
+/** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
   description: "Select examples by label; null disables an inherited filter.",
   oneOf: [
@@ -26,6 +27,7 @@ const exampleFilter: Record<string, unknown> = {
   ],
 };
 
+/** JSON Schema fragment enumerating supported lint-rule severity overrides. */
 const ruleSeverities: Record<string, unknown> = {
   "missing-summary": { enum: ["off", "warn", "error"] },
   "undocumented-modifier": { enum: ["off", "warn", "error"] },

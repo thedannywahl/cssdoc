@@ -11,14 +11,19 @@ import { type Lexer, fork } from "css-tree";
 
 // css-tree matches values against *property* grammars, so we register the syntax under a throwaway
 // property name and match against that. Forked lexers are cached per syntax string.
+/** Temporary property name used to register custom syntax descriptors with css-tree. */
 const PROBE = "-cssdoc-syntax-probe";
 // CSS-wide keywords: initial, inherit, unset, revert, revert-layer (from CSS_KEYWORD pattern)
+/** Matches CSS-wide keywords that should bypass static syntax validation. */
 const CSS_WIDE: RegExp = /^(?:auto|inherit|initial|revert-layer|revert|unset)$/iu;
 // var() or env() substitution: use CSS_FUNCTION pattern which matches function calls
+/** Matches function-call-shaped values that may depend on runtime substitution. */
 const SUBSTITUTION: RegExp = /\b[a-z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*[ \t]*\(/iu;
 
+/** Caches css-tree lexers, including null for syntax descriptors that cannot be parsed. */
 const lexerCache = new Map<string, Lexer | null>();
 
+/** Returns a cached lexer for a syntax descriptor, or null when it cannot be compiled. */
 function lexerFor(syntax: string): Lexer | null {
   const cached = lexerCache.get(syntax);
   if (cached !== undefined) return cached;

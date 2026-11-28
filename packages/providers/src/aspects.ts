@@ -87,22 +87,33 @@ const linkedSyntax = (syntax: string): string => {
   return linked === syntax ? `${BACKTICK_CHAR}${syntax}${BACKTICK_CHAR}` : linked; // no `<type>` to link → plain code span
 };
 
+/** Wraps text in a Markdown inline-code span. */
 const codeSpan = (text: string): string => `${BACKTICK_CHAR}${text}${BACKTICK_CHAR}`;
+/** Matches line endings when formatting hover prose. */
 const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
+/** Escapes plain prose for Markdown hover while preserving line breaks. */
 const plainHoverProse = (text: string): string =>
   literalMarkdownText(unescapeInlineOpeners(text, "plain")).replaceAll(
     LINE_ENDING,
     `  ${LINE_FEED_CHAR}`,
   );
+/** Wraps a label in Markdown bold markers. */
 const bold = (text: string): string =>
   `${ASTERISK_CHAR.repeat(2)}${text}${ASTERISK_CHAR.repeat(2)}`;
+/** Formats a VS Code codicon reference. */
 const codicon = (name: string): string =>
   `${DOLLAR_CHAR}${PAREN_OPEN_CHAR}${name}${PAREN_CLOSE_CHAR}`;
+/** Formats an optional description after a separator. */
 const dash = (d?: string): string => (d ? ` — ${d}` : "");
+/** Marks an explicitly requested hover section with no content. */
 const emptySection = `${UNDERSCORE_CHAR}—${UNDERSCORE_CHAR}`;
+/** Recognizes class and ID selector prefixes. */
 const SELECTOR_PREFIX: RegExp = /^[.#]/u;
+/** Removes one leading class-selector dot. */
 const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
+/** Creates a diagnostic with warning severity. */
 const warn = (d: Omit<Diagnostic, "severity">): Diagnostic => ({ ...d, severity: "warning" });
+/** Builds an insertion edit for a missing documentation line. */
 const scaffoldDocLine = (commentSpan: SourceSpan | undefined, line: string): Diagnostic["fix"] => {
   if (!commentSpan) return undefined;
   const column = Math.max(1, commentSpan.start.column);
@@ -118,6 +129,7 @@ const scaffoldDocLine = (commentSpan: SourceSpan | undefined, line: string): Dia
   };
 };
 
+/** Recognizes custom-element tag names. */
 const CUSTOM_ELEMENT: RegExp = /^[a-z][\d._a-z]*-[\d\-._a-z]+$/u;
 
 /** A `*`-glob name (e.g. `-icon-*`) as a regex source over one class token (`*` → any `[\w-]` run). */
@@ -128,10 +140,12 @@ const globSource = (name: string): string =>
     .join(`${ALPHANUMERIC_EXTENDED.source}*`);
 /** `class` attribute selectors, capturing the operator (`~`/`^`/`$`/`*`/`|`/none) and the value. */
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches class attribute selectors and their operator/value captures. */
 const CLASS_ATTR = new RegExp(
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   "gu",
 ) as typeof CSS_CLASS_ATTRIBUTE_SELECTOR;
+/** Matches class references in selector text. */
 const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
 /**
  * Whether `selectorText` (the record's concatenated selectors) defines the modifier/part `selector`.
@@ -150,6 +164,7 @@ export const selectorDefines = (selectorText: string, selector: string): boolean
   return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
 };
 
+/** Checks whether a selector defines a literal or globbed class token. */
 function classSelectorDefines(selectorText: string, name: string): boolean {
   const CLASS: RegExp = new RegExp(
     `${DOT.source}${globSource(name)}(?!${ALPHANUMERIC_EXTENDED.source})`,
@@ -158,6 +173,7 @@ function classSelectorDefines(selectorText: string, name: string): boolean {
   return CLASS.exec(selectorText) !== null;
 }
 
+/** Checks class attribute selectors for a matching class name. */
 function classAttributeDefines(selectorText: string, name: string): boolean {
   const wild = name.includes(ASTERISK_CHAR);
   const prefix = name.split(ASTERISK_CHAR)[0];
@@ -168,6 +184,7 @@ function classAttributeDefines(selectorText: string, name: string): boolean {
   return false;
 }
 
+/** Evaluates a parsed class attribute selector against a class name. */
 function classAttributeMatches(
   match: RegExpMatchArray,
   name: string,
@@ -181,6 +198,7 @@ function classAttributeMatches(
   return classAttributeOperatorMatch(operator, value, name, prefix, wild) ?? glob.test(value);
 }
 
+/** Evaluates substring and suffix class attribute operators. */
 function classAttributeOperatorMatch(
   operator: string | undefined,
   value: string,
@@ -213,20 +231,26 @@ const globMatch = (pattern: string, value: string): boolean => {
   return re.test(value);
 };
 
+/** Reuses the shared typed structure-reference kind pattern. */
 const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
+/** Parses a typed structure reference with a custom-media profile. */
 const TYPED_CUSTOM_MEDIA =
   /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
     LocalCaptureNames["aspects.TYPED_CUSTOM_MEDIA"]
   >;
+/** Parses a shorthand structure reference with a custom-media profile. */
 const SHORTHAND_CUSTOM_MEDIA =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
     LocalCaptureNames["aspects.SHORTHAND_CUSTOM_MEDIA"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Reuses the shared final-compound selector pattern. */
 const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 
+/** Stores the parsed identity and optional profile of a structure reference. */
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 
+/** Holds sibling indexes and lookup data for record diagnostics. */
 interface RecordModelContext {
   siblingIndex: CssDocIndex;
   naming?: ResolvedNaming;
@@ -240,6 +264,7 @@ interface RecordModelContext {
   disallowedKeyword: (value: string) => string | undefined;
 }
 
+/** Tracks known selectors, visited references, and diagnostics during structure checks. */
 interface StructureValidationContext {
   info: RecordInfo;
   siblingNameKinds: Map<string, Set<string>>;
@@ -253,12 +278,14 @@ interface StructureValidationContext {
   out: Diagnostic[];
 }
 
+/** Adds a record kind to a name's kind set. */
 function addKind(map: Map<string, Set<string>>, name: string, kind: string): void {
   const kinds = map.get(name) ?? new Set<string>();
   kinds.add(kind);
   map.set(name, kinds);
 }
 
+/** Builds cross-record lookup data for model diagnostics. */
 function recordModelContext(
   index: CssDocIndex,
   naming: ResolvedNaming | undefined,
@@ -296,6 +323,7 @@ function recordModelContext(
   };
 }
 
+/** Finds the first reset keyword disallowed by the active rule options. */
 function disallowedRecordKeyword(
   value: string,
   options: ReturnType<typeof resolveRuleOptions>,
@@ -315,6 +343,7 @@ function disallowedRecordKeyword(
   );
 }
 
+/** Reports duplicate record IDs within and across kinds. */
 function duplicateRecordDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
   const { entry } = info;
@@ -344,6 +373,7 @@ function duplicateRecordDiagnostics(info: RecordInfo, context: RecordModelContex
   return result;
 }
 
+/** Reports references without a matching annotation legend entry. */
 function annotationRefDiagnostics(info: RecordInfo): Diagnostic[] {
   const refs = info.entry.refs ?? [];
   if (refs.length === 0) return [];
@@ -365,6 +395,7 @@ function annotationRefDiagnostics(info: RecordInfo): Diagnostic[] {
   return result;
 }
 
+/** Reports multiple values for properties on readonly or frozen records. */
 function propertyValueDiagnostics(info: RecordInfo): Diagnostic[] {
   const decorators = new Set(info.entry.decorators);
   const result: Diagnostic[] = [];
@@ -386,6 +417,7 @@ function propertyValueDiagnostics(info: RecordInfo): Diagnostic[] {
   return result;
 }
 
+/** Reports disallowed reset values on sealed or frozen properties. */
 function sealedValueDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const decorators = new Set(info.entry.decorators);
   if (!decorators.has("sealed") && !decorators.has("frozen")) return [];
@@ -407,6 +439,7 @@ function sealedValueDiagnostics(info: RecordInfo, context: RecordModelContext): 
   return result;
 }
 
+/** Reports missing summaries and configured component-name violations. */
 function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
   if (!info.entry.summary?.trim()) {
@@ -441,16 +474,19 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
   return result;
 }
 
+/** Returns each structure variant as a validation root group. */
 function structureGroups(info: RecordInfo): StructureNode[][] {
   return info.entry.structureVariants?.length
     ? info.entry.structureVariants.map((variant) => variant.nodes)
     : [info.entry.structure ?? []];
 }
 
+/** Extracts class names from a selector string. */
 function structureClasses(selector: string): string[] {
   return [...selector.matchAll(CLASS_REFERENCE)].map((match) => match[1]);
 }
 
+/** Checks recursively whether a structure subtree contains a class. */
 function structureHasClass(nodes: StructureNode[], className: string): boolean {
   return nodes.some(
     (node) =>
@@ -460,6 +496,7 @@ function structureHasClass(nodes: StructureNode[], className: string): boolean {
   );
 }
 
+/** Builds the class names recognized in a record structure. */
 function structureKnownClasses(info: RecordInfo, context: RecordModelContext): Set<string> {
   const { entry } = info;
   const known = new Set<string>([
@@ -484,6 +521,7 @@ function structureKnownClasses(info: RecordInfo, context: RecordModelContext): S
   return known;
 }
 
+/** Initializes state for validating one record's structure tree. */
 function structureValidationContext(
   info: RecordInfo,
   context: RecordModelContext,
@@ -508,6 +546,7 @@ function structureValidationContext(
   };
 }
 
+/** Creates a record-scoped structure diagnostic. */
 function structureWarning(
   info: RecordInfo,
   rule: string,
@@ -524,6 +563,7 @@ function structureWarning(
   });
 }
 
+/** Checks that a co-located selector names a known component unambiguously. */
 function coLocatedDiagnostics(node: StructureNode, context: StructureValidationContext): void {
   if (!node.colocated) return;
   const key = `colocated:${node.colocated}`;
@@ -563,6 +603,7 @@ function coLocatedDiagnostics(node: StructureNode, context: StructureValidationC
   }
 }
 
+/** Checks that a typed structure reference resolves to a documented record. */
 function recordReferenceDiagnostics(
   node: StructureNode,
   ref: StructureRecordRef,
@@ -603,6 +644,7 @@ function recordReferenceDiagnostics(
   }
 }
 
+/** Checks whether a structure class is known or explicitly ignored. */
 function structureClassIsKnown(className: string, context: StructureValidationContext): boolean {
   const isSibling =
     context.prefix !== "" &&
@@ -616,6 +658,7 @@ function structureClassIsKnown(className: string, context: StructureValidationCo
   );
 }
 
+/** Reports class selectors absent from the record and its documented members. */
 function structureClassDiagnostics(node: StructureNode, context: StructureValidationContext): void {
   for (const match of node.selector.matchAll(CLASS_REFERENCE)) {
     const className = match[1];
@@ -632,6 +675,7 @@ function structureClassDiagnostics(node: StructureNode, context: StructureValida
   }
 }
 
+/** Recursively validates structure nodes, references, and variants. */
 function walkStructure(nodes: StructureNode[], context: StructureValidationContext): void {
   for (const node of nodes) {
     coLocatedDiagnostics(node, context);
@@ -647,6 +691,7 @@ function walkStructure(nodes: StructureNode[], context: StructureValidationConte
   }
 }
 
+/** Validates all structure variants for one record. */
 function structureDiagnostics(
   info: RecordInfo,
   context: RecordModelContext,
@@ -657,6 +702,7 @@ function structureDiagnostics(
   for (const roots of structureGroups(info)) walkStructure(roots, validation);
 }
 
+/** Checks that private memberOf relationships resolve and are reciprocal. */
 function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const relation = info.entry.memberOf;
   if (!relation) return [];
@@ -690,6 +736,7 @@ function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContex
   ];
 }
 
+/** Reports member names that do not resolve to documented records. */
 function unknownMembersDiagnostics(
   info: RecordInfo,
   siblingNameKinds: Map<string, Set<string>>,
@@ -708,6 +755,7 @@ function unknownMembersDiagnostics(
   return result;
 }
 
+/** Finds a named component record, preferring component-kind matches. */
 function findMemberRecord(
   info: RecordInfo,
   name: string,
@@ -720,6 +768,7 @@ function findMemberRecord(
   );
 }
 
+/** Checks private member declarations against their target records. */
 function privateMemberDeclarationDiagnostics(
   info: RecordInfo,
   context: RecordModelContext,
@@ -735,6 +784,7 @@ function privateMemberDeclarationDiagnostics(
   return result;
 }
 
+/** Verifies a private member's reciprocal declaration and structure reference. */
 function privateMemberDeclarationDiagnostic(
   info: RecordInfo,
   name: string,
@@ -761,6 +811,7 @@ function privateMemberDeclarationDiagnostic(
   );
 }
 
+/** Reports modifier affects targets with no documented record. */
 function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const modifier of info.entry.modifiers) {
@@ -778,6 +829,7 @@ function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diag
   return result;
 }
 
+/** Parses custom-media and shorthand structure record references. */
 function parseStructureRecordRef(selector: string): StructureRecordRef | undefined {
   const base = parseBaseStructureRecordRef(selector);
   if (base) return base;
@@ -864,9 +916,12 @@ const renderStructureTree = (nodes: StructureNode[], depth = 0): string[] =>
       : [`${pad}${label}${note}`];
   });
 
+/** Aliases the indexed model entry used to render record hovers. */
 type RecordHoverEntry = RecordInfo["entry"];
+/** Describes whether a hover section renders content, an empty marker, or nothing. */
 type HoverSectionMode = "content" | "empty" | "skip";
 
+/** Stores presentation settings and section fragments for a record hover. */
 interface RecordHoverContext {
   presentation: HoverPresentation;
   detail: HoverDetail;
@@ -878,6 +933,7 @@ interface RecordHoverContext {
   selectorFor: (name: string) => string;
 }
 
+/** Creates render helpers and section storage for one hover presentation. */
 function recordHoverContext(
   index: CssDocIndex,
   detail: HoverDetail,
@@ -902,6 +958,7 @@ function recordHoverContext(
   };
 }
 
+/** Selects how a hover section behaves for the configured detail level. */
 function hoverSectionMode(
   context: RecordHoverContext,
   key: HoverSectionKey,
@@ -913,6 +970,7 @@ function hoverSectionMode(
   return mode === "on" ? "empty" : "skip";
 }
 
+/** Adds a prose fragment when its hover section is enabled. */
 function setHoverProse(
   context: RecordHoverContext,
   key: HoverSectionKey,
@@ -927,6 +985,7 @@ function setHoverProse(
   ];
 }
 
+/** Adds a list fragment when its hover section is enabled. */
 function setHoverList(
   context: RecordHoverContext,
   key: HoverSectionKey,
@@ -944,6 +1003,7 @@ function setHoverList(
   ];
 }
 
+/** Formats the record's deprecation notice for the selected presentation. */
 function recordHoverDeprecated(
   entry: RecordHoverEntry,
   context: RecordHoverContext,
@@ -952,6 +1012,7 @@ function recordHoverDeprecated(
   return `${context.icon("warning")}${context.warnHtml("Deprecated")} — ${entry.deprecated}`;
 }
 
+/** Builds the record heading and its release metadata. */
 function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
   const head = [
     `${context.icon("symbol-class")}${context.styled(entry.className, "class")}`,
@@ -962,10 +1023,12 @@ function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext
   return [head.join(" · ")];
 }
 
+/** Formats a non-empty count for the hover summary. */
 function hoverFacet(label: string, count: number): string | undefined {
   return count > 0 ? `${count} ${label}` : undefined;
 }
 
+/** Collects counts for the record's non-empty hover facets. */
 function recordHoverFacets(entry: RecordHoverEntry): string[] {
   return [
     hoverFacet("modifiers", entry.modifiers.length),
@@ -979,6 +1042,7 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
   ].filter((facet): facet is string => facet !== undefined);
 }
 
+/** Builds the compact record hover from its summary and facet counts. */
 function compactRecordHover(
   entry: RecordHoverEntry,
   lines: string[],
@@ -991,6 +1055,7 @@ function compactRecordHover(
   return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
 }
 
+/** Adds summary, deprecation, remarks, and accessibility fragments. */
 function addRecordHoverProse(
   entry: RecordHoverEntry,
   context: RecordHoverContext,
@@ -1017,6 +1082,7 @@ function addRecordHoverProse(
   setHoverProse(context, "accessibility", context.icon("accessibility"), entry.accessibility);
 }
 
+/** Formats one modifier row, including deprecation details. */
 function modifierHoverRow(
   modifier: RecordHoverEntry["modifiers"][number],
   context: RecordHoverContext,
@@ -1029,6 +1095,7 @@ function modifierHoverRow(
   return `- ${selector} — ${context.warnHtml("deprecated")}${replacement}`;
 }
 
+/** Formats one custom or native state row. */
 function stateHoverRow(
   state: RecordHoverEntry["states"][number],
   context: RecordHoverContext,
@@ -1040,6 +1107,7 @@ function stateHoverRow(
   return `- ${context.styled(name, "variable")}${dash(state.description)}`;
 }
 
+/** Adds modifier, part, state, and property lists to the hover. */
 function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverContext): void {
   setHoverList(
     context,
@@ -1099,6 +1167,7 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
   );
 }
 
+/** Adds function, slot, animation, layer, condition, and reference lists. */
 function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHoverContext): void {
   setHoverList(
     context,
@@ -1158,6 +1227,7 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
   );
 }
 
+/** Renders the record structure section and its variants. */
 function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
   const mode = hoverSectionMode(
     context,
@@ -1192,6 +1262,7 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
   return fragment;
 }
 
+/** Formats an example according to its prose mode and inferred language. */
 function formatRecordExample(text: string, mode: string | undefined): string {
   if (mode === "plain") return plainHoverProse(text);
   if (mode === "markdown") return unescapeInlineOpeners(text, "markdown");
@@ -1201,6 +1272,7 @@ function formatRecordExample(text: string, mode: string | undefined): string {
   return `${MARKDOWN_BACKTICK_FENCE_TEXT}${language}\n${example}\n${MARKDOWN_BACKTICK_FENCE_TEXT}`;
 }
 
+/** Renders the selected examples section for a record hover. */
 function recordExamplesFragment(
   entry: RecordHoverEntry,
   context: RecordHoverContext,
@@ -1222,6 +1294,7 @@ function recordExamplesFragment(
   return fragment;
 }
 
+/** Renders a record hover in compact or configurable section mode. */
 function renderRecordHover(
   base: string,
   index: CssDocIndex,
@@ -1337,6 +1410,7 @@ export const record = {
   },
 };
 
+/** Reports a modifier without a description or documented family coverage. */
 function undocumentedModifierDiagnostic(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
@@ -1369,6 +1443,7 @@ function undocumentedModifierDiagnostic(
   ];
 }
 
+/** Reports aliases that do not specify a canonical target. */
 function modifierAliasDiagnostics(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
@@ -1386,6 +1461,7 @@ function modifierAliasDiagnostics(
   ];
 }
 
+/** Reports deprecated modifiers missing a replacement or note. */
 function modifierDeprecationDiagnostics(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
@@ -1405,6 +1481,7 @@ function modifierDeprecationDiagnostics(
   ];
 }
 
+/** Finds the source span for a modifier, with record-level fallback. */
 function modifierSpan(info: RecordInfo, name: string): SourceSpan | undefined {
   return (
     info.memberSpans.get(memberKey("modifier", name)) ??
@@ -1413,6 +1490,7 @@ function modifierSpan(info: RecordInfo, name: string): SourceSpan | undefined {
   );
 }
 
+/** Reports modifiers that conflict with matching global modifiers. */
 function globalModifierConflicts(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
@@ -1441,6 +1519,7 @@ function globalModifierConflicts(
   ];
 }
 
+/** Collects all author-side diagnostics for one modifier. */
 function modifierMemberDiagnostics(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
@@ -1455,6 +1534,7 @@ function modifierMemberDiagnostics(
   ];
 }
 
+/** Checks whether an affects target defines a selector. */
 function modifierAffectsDefine(
   info: RecordInfo,
   name: string,
@@ -1470,6 +1550,7 @@ function modifierAffectsDefine(
   );
 }
 
+/** Reports authored modifier names not represented by selectors or affects targets. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
   const cssExempt = new Set(
     info.entry.modifiers
@@ -1497,7 +1578,7 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
 
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
 
-/** Providers for modifier documentation and usage. */
+/** Formats the modifiers affected by a modifier as a hover line. */
 function modifierAffectsHoverLine(
   affects: RecordInfo["entry"]["modifiers"][number]["affects"],
 ): string | undefined {
@@ -1509,6 +1590,7 @@ function modifierAffectsHoverLine(
   return `${bold("Affects")} — ${notes.join("; ")}`;
 }
 
+/** Formats an alias or deprecation line for modifier hover. */
 function modifierStatusHoverLine(
   label: string,
   verb: string,
@@ -1521,6 +1603,7 @@ function modifierStatusHoverLine(
   return `${bold(label)} — ${advice}`;
 }
 
+/** Builds the interaction, affects, description, alias, and deprecation hover lines. */
 function modifierHoverDetails(
   modifier: RecordInfo["entry"]["modifiers"][number],
   index: CssDocIndex,
@@ -1656,6 +1739,7 @@ export const modifier = {
 
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
+/** Reports a part with no description or authored selector coverage. */
 function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
   const selector = `${DOT_CHAR}${name}`;
   const covered = [...info.authoredParts.values()].some(
@@ -1675,6 +1759,7 @@ function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic 
   });
 }
 
+/** Reports a part name that violates the configured naming rule. */
 function partNameDiagnostic(
   info: RecordInfo,
   name: string,
@@ -1690,6 +1775,7 @@ function partNameDiagnostic(
   });
 }
 
+/** Reports authored part selectors absent from the record's CSS. */
 function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const [name, selector] of info.authoredParts) {
@@ -1707,6 +1793,7 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
   return result;
 }
 
+/** Checks documented part descriptions and configured naming conventions. */
 function documentedPartDiagnostics(
   info: RecordInfo,
   naming: ResolvedNaming | undefined,
@@ -1835,6 +1922,7 @@ export function partUsage(usage: ClassUsage, index: CssDocIndex): Diagnostic[] {
 
 // ── custom-property ─────────────────────────────────────────────────────────────────────────────
 
+/** Finds a declared custom property and its index in the owning record. */
 function findProperty(
   index: CssDocIndex,
   name: string,

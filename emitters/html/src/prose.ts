@@ -5,18 +5,22 @@ import { toHtml } from "hast-util-to-html";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toHast } from "mdast-util-to-hast";
 
+/** Minimal Markdown AST shape needed to neutralize raw HTML recursively. */
 type MarkdownNode = {
   type: string;
   children?: MarkdownNode[];
 };
 
+/** Converts raw HTML nodes to text and applies the same conversion to descendants. */
 function escapeRawHtml(node: MarkdownNode): void {
   if (node.type === "html") node.type = "text";
   for (const child of node.children ?? []) escapeRawHtml(child);
 }
 
+/** HAST node shape returned by the Markdown-to-HTML converter. */
 type HtmlNode = ReturnType<typeof toHast>;
 
+/** Removes unsafe href/src values from an HTML element destination. */
 function sanitizeElementDestination(node: Extract<HtmlNode, { type: "element" }>): void {
   const property = node.tagName === "a" ? "href" : node.tagName === "img" ? "src" : undefined;
   if (!property) return;
@@ -26,6 +30,7 @@ function sanitizeElementDestination(node: Extract<HtmlNode, { type: "element" }>
   }
 }
 
+/** Sanitizes URL-bearing elements recursively before HTML serialization. */
 function sanitizeHtml(node: HtmlNode): void {
   if (node.type === "element") sanitizeElementDestination(node);
   if ("children" in node) {

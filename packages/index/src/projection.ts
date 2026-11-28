@@ -12,10 +12,12 @@ import {
   type ReferenceLookup,
 } from "./reference.ts";
 
+/** Checks whether a member kind resolves through selector-derived member metadata. */
 function selectorMember(kind: NonNullable<CssDocReference["member"]>["kind"]): boolean {
   return ["modifier", "part", "wrapper", "state", "pseudo-element"].includes(kind);
 }
 
+/** Dispatches member visibility lookups to the resolver for their reference kind. */
 function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLookup) {
   switch (reference.member?.kind) {
     case "scope":
@@ -37,6 +39,7 @@ function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLo
   }
 }
 
+/** Resolves record visibility, treating unresolved record-like names as unavailable. */
 function recordVisibility(
   reference: CssDocReference,
   lookup: ReferenceLookup,

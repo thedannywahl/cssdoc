@@ -89,125 +89,181 @@ import type {
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures an attribute selector name before its value operator. */
 const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
   LocalCaptureNames["grammar.SELECTOR_ATTR_KEY"]
 >;
+/** Matches leading non-word characters before an identifier. */
 const LEADING_NON_WORD: RegExp = /^\W+/u;
+/** Splits a leading name from its prose description. */
 const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.DESCRIPTION"]
 >;
+/** Splits a selector or query from trailing prose. */
 const QUERY =
   /^(?<selector>[\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.QUERY"]
   >;
+/** Matches standalone carriage returns and line feeds. */
 const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
+/** Reuses the shared leading-dot pattern. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
+/** Reuses the shared leading-bracket pattern. */
 const LEADING_BRACKET: RegExp = REGEX_LEADING_BRACKET;
+/** Reuses the shared trailing-bracket pattern. */
 const TRAILING_BRACKET: RegExp = REGEX_TRAILING_BRACKET;
+/** Reuses the legacy inline-link grammar. */
 const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
+/** Matches inline-link syntax within surrounding prose. */
 const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
+/** Reuses the bare canonical-reference grammar. */
 const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
+/** Reuses the deprecated-modifier annotation grammar. */
 const DEPRECATED: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
+/** Reuses the modifier-alias annotation grammar. */
 const ALIAS: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
+/** Captures the note following an interaction marker. */
 const INTERACTION = /^@interaction\b(?<note>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.INTERACTION"]
 >;
+/** Captures the note following a global marker. */
 const GLOBAL = /^@global\b(?<note>[\s\S]*)$/u as NamedRegExp<LocalCaptureNames["grammar.GLOBAL"]>;
+/** Captures the note following an affects marker. */
 const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.AFFECTS_TAG"]
 >;
+/** Parses a descendant component and modifier reference. */
 const AFFECTS =
   /^(?<component>[\w-]+)\.(?<modifier>[\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})(?<description>[\s\S]*))?$/u as NamedRegExp<
     LocalCaptureNames["grammar.AFFECTS"]
   >;
+/** Parses a block tag name and its remaining text. */
 const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.BLOCK_HEADER"]
 >;
+/** Reuses the private inline-tag grammar. */
 const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
+/** Matches a whitespace character. */
 const WHITESPACE: RegExp = /\s/u;
+/** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
+/** Parses an example header with labels and privacy metadata. */
 const HEADER =
   /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(?<private>\{@private\}))?|(?<privateOnly>\{@private\}))[ \t]*)?$/u as NamedRegExp<
     LocalCaptureNames["grammar.HEADER"]
   >;
+/** Parses the legacy labels header in an example body. */
 const LABELS_HEADER =
   /^labels=\[(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u as NamedRegExp<
     LocalCaptureNames["grammar.LABELS_HEADER"]
   >;
+/** Matches horizontal whitespace at a header start. */
 const HEADER_WHITESPACE: RegExp = /^[ \t]+/u;
+/** Matches a complete selector token at an argument start. */
 const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u");
+/** Detects punctuation that begins a selector token. */
 const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
+/** Matches the leading double colon of a pseudo-element. */
 const LEADING_PSEUDO: RegExp = /^:{2}/u;
+/** Parses a custom property name, syntax, and description. */
 const PROPERTY =
   /^(?<name>--[\w-]+)(?![\w-])(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.PROPERTY"]
   >;
+/** Matches a prose separator at the start of a description. */
 const DESCRIPTION_MARKER: RegExp = /^(?:—|-{1,2})\s*/u;
+/** Matches a CSS attribute selector at an argument start. */
 const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`, "u");
+/** Parses a description after a block-tag separator. */
 const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.APPLY_BLOCK_TAG_DESCRIPTION"]
 >;
+/** Parses a named element profile and its required value. */
 const ELEMENT = /^(?<name>[\w-]+)\s*:(?<value>[\s\S]+)$/u as NamedRegExp<
   LocalCaptureNames["grammar.ELEMENT"]
 >;
+/** Reuses the custom-function prefix grammar. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+/** Parses a member name and optional private marker. */
 const MEMBER = /^(?<name>[\w-]+)(?:\s+(?<private>private))?\s*$/u as NamedRegExp<
   LocalCaptureNames["grammar.MEMBER"]
 >;
+/** Recognizes Markdown structures that require preserved line breaks. */
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
+/** Splits a part selector from a possible trailing alias. */
 const SPLIT_PART_ARG_ALIAS = /^(?<selector>[\s\S]*\S)\s+(?<alias>[\w-]+)$/u as NamedRegExp<
   LocalCaptureNames["grammar.SPLIT_PART_ARG_ALIAS"]
 >;
+/** Detects a selector ending in a combinator. */
 const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
+/** Reuses the shared final-compound selector grammar. */
 const FINAL_SEGMENT: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
+/** Parses a modifier alias followed by its description. */
 const SPLIT_MODIFIER_ARG_ALIAS =
   /^(?<alias>[\w-]+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.SPLIT_MODIFIER_ARG_ALIAS"]
   >;
+/** Detects selector punctuation before structure CSS. */
 const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
+/** Reuses the annotation-row marker grammar. */
 const MARKER: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
+/** Validates a bare structure reference. */
 const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
+/** Parses a profile introduced by a colon. */
 const STRUCTURE_REF_PROFILE = /^:\s*(?<profile>[\w-]+)$/u as NamedRegExp<
   LocalCaptureNames["grammar.STRUCTURE_REF_PROFILE"]
 >;
+/** Parses a typed structure reference and optional profile. */
 const STRUCTURE_REF_TYPED =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?$/u as NamedRegExp<
     LocalCaptureNames["grammar.STRUCTURE_REF_TYPED"]
   >;
+/** Parses a custom-media structure profile. */
 const STRUCTURE_REF_CUSTOM_MEDIA = /^\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
   LocalCaptureNames["grammar.STRUCTURE_REF_CUSTOM_MEDIA"]
 >;
+/** Parses a typed structure reference with a custom-media profile. */
 const STRUCTURE_REF_TYPED_CUSTOM_MEDIA =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
     LocalCaptureNames["grammar.STRUCTURE_REF_TYPED_CUSTOM_MEDIA"]
   >;
+/** Parses a structure member name and optional metadata. */
 const STRUCTURE_MEMBER =
   /^(?<name>[\w-]+)(?::(?<profile>[\w-]+))?(?:\s+(?<private>private))?$/u as NamedRegExp<
     LocalCaptureNames["grammar.STRUCTURE_MEMBER"]
   >;
+/** Parses the typed form of a structure record reference. */
 const TYPED =
   /^(?:component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
     LocalCaptureNames["grammar.TYPED"]
   >;
+/** Parses the shorthand form of a structure record reference. */
 const SHORTHAND = /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
   LocalCaptureNames["grammar.SHORTHAND"]
 >;
+/** Matches the co-location selector marker. */
 const COLOC = /:is\((?<selector>[^,)]+)\)/u as NamedRegExp<LocalCaptureNames["grammar.COLOC"]>;
 
+/** Parses a named annotation row and its description. */
 const ANNOTATION_ROW =
   /^(?<name>[\w.-]+)(?![\w.-])(?:\s*[-—])?(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.ANNOTATION_ROW"]
   >;
+/** Parses a numbered reference row and its description. */
 const NUMERIC_REF_ROW = /^(?<number>\d+)(?:\.|\s|$)(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.NUMERIC_REF_ROW"]
 >;
+/** Parses a named reference row and its description. */
 const NAMED_REF_ROW =
   /^(?<name>[A-Za-z][\w.-]*)(?![\w.-])(?:\s*[-—])?(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.NAMED_REF_ROW"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches separators before a numbered reference description. */
 const NUMERIC_REF_PREFIX: RegExp = /^[.\s\-—]+/u;
+/** Matches separators before a named reference description. */
 const NAMED_REF_PREFIX: RegExp = /^[\s\-—]+/u;
+/** Recognizes an all-numeric reference identifier. */
 const NUMERIC_REF_ID: RegExp = /^\d+$/u;
 
 /** One parsed annotation legend row from an `@annotations` block. */
@@ -224,6 +280,7 @@ interface DocDecorators {
   isReadonly: boolean;
 }
 
+/** Lists release-stage values accepted by the grammar. */
 const RELEASE_STAGES = new Set<string>([
   "alpha",
   "beta",
@@ -231,6 +288,7 @@ const RELEASE_STAGES = new Set<string>([
   "stable",
 ] satisfies CssReleaseStage[]);
 
+/** Checks whether a value is a supported release stage. */
 function isReleaseStage(value: string): value is CssReleaseStage {
   return RELEASE_STAGES.has(value);
 }
@@ -497,6 +555,7 @@ function deriveModifierKey(sel: string): string {
   return sel;
 }
 
+/** Returns a required capture or fails when it is absent. */
 function requiredCapture(value: string | undefined): string {
   if (value === undefined) throw new Error("Required doc-grammar capture did not participate");
   return value;
@@ -534,10 +593,12 @@ export function stripCommentFraming(raw: string): string {
     .trim();
 }
 
+/** Splits comment text on supported line endings. */
 function splitCommentLines(raw: string): string[] {
   return raw.split(LINE_ENDING);
 }
 
+/** Removes selector framing from a canonical reference. */
 function normalizeCanonical(value: string): string {
   return value.replace(LEADING_DOT, "").replace(LEADING_BRACKET, "").replace(TRAILING_BRACKET, "");
 }
@@ -669,6 +730,7 @@ export function parsePlainDocComment(
   return doc;
 }
 
+/** Infers immediate parent membership from a dotted component name. */
 function inferParentMembership(doc: ParsedDoc): void {
   // A dotted component name (`menu.item`) implies membership in its immediate parent (`menu`), unless
   // an explicit @memberOf already said otherwise.
@@ -678,6 +740,7 @@ function inferParentMembership(doc: ParsedDoc): void {
   }
 }
 
+/** Stores a recognized tag header and its configuration definition. */
 interface SupportedBlockTag {
   tagName: string;
   text: string;
@@ -685,11 +748,13 @@ interface SupportedBlockTag {
   definition: CssDocTagDefinition;
 }
 
+/** Tracks which tag owns remarks and usage prose. */
 interface ProseOwnership {
   remarks?: DocCommentProse | undefined;
   usage?: DocCommentProse | undefined;
 }
 
+/** Carries the state needed to apply one parsed doc block. */
 interface DocBlockContext {
   raw: string;
   blocks: DocCommentBlock[];
@@ -698,6 +763,7 @@ interface DocBlockContext {
   parse?: CssParse;
 }
 
+/** Applies a supported tag and reports whether it marks a private record. */
 function applySupportedDocBlock(
   context: DocBlockContext,
   blockIndex: number,
@@ -724,6 +790,7 @@ function applySupportedDocBlock(
   return false;
 }
 
+/** Initializes the parsed-document model and its collections. */
 function createParsedDoc(
   raw: string,
   blocks: DocCommentBlock[],
@@ -770,6 +837,7 @@ function createParsedDoc(
   };
 }
 
+/** Parses a block header and checks whether its tag is enabled. */
 function supportedBlockTag(
   block: DocCommentBlock,
   configuration: CssDocConfiguration,
@@ -785,6 +853,7 @@ function supportedBlockTag(
   return { tagName, text, rest: text.trim(), definition };
 }
 
+/** Detects a private marker in a record-tag header. */
 function isPrivateRecordBlock(block: DocCommentBlock): boolean {
   const firstLineEnd = block.text.search(FIRST_LINE_END);
   const firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
@@ -800,12 +869,14 @@ function isPrivateRecordBlock(block: DocCommentBlock): boolean {
   );
 }
 
+/** Associates parsed labels with the next example entry. */
 function storeExampleLabels(doc: ParsedDoc, labels: string): void {
   (doc.exampleLabels ??= {})[doc.examples.length] = [
     ...new Set(labels.split(",").map((label) => label.trim())),
   ];
 }
 
+/** Stores an example body and its source span. */
 function appendStructuredExample(
   doc: ParsedDoc,
   block: DocCommentBlock,
@@ -828,6 +899,7 @@ function appendStructuredExample(
   doc.examples.push(block.text.slice(bodyStart, bodyEnd));
 }
 
+/** Parses labels and privacy metadata from an example header. */
 function parseExampleHeader(
   block: DocCommentBlock,
   tag: SupportedBlockTag,
@@ -862,6 +934,7 @@ function parseExampleHeader(
   };
 }
 
+/** Parses and stores an example block and its metadata. */
 function applyExampleBlock(
   doc: ParsedDoc,
   block: DocCommentBlock,
@@ -885,6 +958,7 @@ function applyExampleBlock(
   appendLegacyExample(doc, tag);
 }
 
+/** Parses the legacy example-header form. */
 function appendLegacyExample(doc: ParsedDoc, tag: SupportedBlockTag): void {
   const legacyBody = tag.text.replace(HEADER_WHITESPACE, "");
   const legacyHeader = LABELS_HEADER.exec(legacyBody);
@@ -901,6 +975,7 @@ function appendLegacyExample(doc: ParsedDoc, tag: SupportedBlockTag): void {
   );
 }
 
+/** Applies a private prose block without exposing private fields. */
 function applyPrivateProseBlock(
   doc: ParsedDoc,
   block: DocCommentBlock,
@@ -923,6 +998,7 @@ function applyPrivateProseBlock(
   applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse);
 }
 
+/** Routes prose blocks to ownership handling or tag parsing. */
 function applyProseBlock(
   doc: ParsedDoc,
   block: DocCommentBlock,
@@ -946,6 +1022,7 @@ function applyProseBlock(
   applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse);
 }
 
+/** Defines the handler signature for recognized block tags. */
 type BlockTagHandler = (
   doc: ParsedDoc,
   rest: string,
@@ -953,6 +1030,7 @@ type BlockTagHandler = (
   canonical: string,
 ) => void;
 
+/** Handles member and memberOf block tags. */
 const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
   const m = MEMBER.exec(rest);
   if (m) {
@@ -970,6 +1048,7 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
   }
 };
 
+/** Stores reference prose while preserving privacy and precedence. */
 function storeReferenceDescription(
   doc: ParsedDoc,
   ref: string | number,
@@ -987,6 +1066,7 @@ function storeReferenceDescription(
   });
 }
 
+/** Parses and stores a named reference row. */
 function applyNamedReference(doc: ParsedDoc, cleaned: string, privateMarker: boolean): void {
   const named = NAMED_REF_ROW.exec(cleaned);
   if (!named) return;
@@ -1004,6 +1084,7 @@ function applyNamedReference(doc: ParsedDoc, cleaned: string, privateMarker: boo
   if (text) storeReferenceDescription(doc, ref, text, privateMarker);
 }
 
+/** Parses and stores a numeric reference row. */
 function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: boolean): boolean {
   const numeric = NUMERIC_REF_ROW.exec(cleaned);
   if (!numeric) return false;
@@ -1018,6 +1099,7 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
   return true;
 }
 
+/** Stores a part description and any non-default selector. */
 function applyPartDescription(
   descriptions: Map<string, string>,
   selectors: Map<string, string>,
@@ -1028,6 +1110,7 @@ function applyPartDescription(
   if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
 }
 
+/** Maps supported block-tag names to model updates. */
 const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   selector: (doc, rest) => {
     // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
@@ -1236,6 +1319,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   member: MEMBERSHIP_TAG,
 };
 
+/** Dispatches condition tags, standard handlers, and custom tags. */
 function applyBlockTag(
   doc: ParsedDoc,
   canonical: string,
@@ -1290,6 +1374,7 @@ export function recordNameOf(
   return undefined;
 }
 
+/** Joins prose while preserving Markdown structure. */
 function appendMarkdownDescriptionLine(
   result: string[],
   currentParagraph: string,
@@ -1448,6 +1533,7 @@ export function splitModifierArg(rest: string): {
   };
 }
 
+/** Separates leading prose from nested CSS in a structure body. */
 function splitStructureBody(raw: string): { description?: string; css: string } {
   const lines = splitCommentLines(raw);
   const braceLine = lines.findIndex((l) => l.includes(BRACE_OPEN_CHAR));
@@ -1471,6 +1557,7 @@ function parseAnnotationsBody(raw: string): DocAnnotation[] {
   return rows;
 }
 
+/** Appends annotation continuation text or starts a numbered legend row. */
 function appendAnnotationLine(
   rows: DocAnnotation[],
   current: DocAnnotation | undefined,
@@ -1515,13 +1602,16 @@ function appendAnnotationLine(
 // (required) when the component is used. A pseudo, not a `/* … *\/` comment, because `@structure`
 // lives inside a doc comment where a nested comment would close it early — an unknown pseudo-class is
 // valid selector syntax, and it's stripped from the stored selector here.
+/** Lists typed record kinds accepted in structure references. */
 const STRUCTURE_REF_KINDS = new Set(["component", "name", "utility", "rule", "declaration"]);
 
+/** Stores a normalized at-rule selector and optional cardinality. */
 type StructureAtRuleReference = {
   selector: string;
   cardinality?: NonNullable<StructureNode["cardinality"]>;
 };
 
+/** Creates a normalized structure at-rule reference. */
 function structureAtRuleReference(
   selector: string,
   cardinality: StructureAtRuleReference["cardinality"],
@@ -1529,6 +1619,7 @@ function structureAtRuleReference(
   return { selector, cardinality };
 }
 
+/** Parses a typed at-rule reference from its parameters. */
 function typedStructureReferenceSelector(name: string, params: string): string | undefined {
   const typedMedia = STRUCTURE_REF_TYPED_CUSTOM_MEDIA.exec(params);
   if (typedMedia) {
@@ -1539,6 +1630,7 @@ function typedStructureReferenceSelector(name: string, params: string): string |
   return `@${name} ${requiredCapture(typed.groups.identifier)}${typed.groups.profile ? `:${typed.groups.profile}` : ""}`;
 }
 
+/** Normalizes a qualified structure at-rule reference. */
 function qualifiedStructureAtRuleRef(
   name: string,
   params: string,
@@ -1550,6 +1642,7 @@ function qualifiedStructureAtRuleRef(
   return structureAtRuleReference(`@${record}:${profile}`, cardinality);
 }
 
+/** Normalizes an unqualified structure at-rule reference. */
 function unqualifiedStructureAtRuleRef(
   name: string,
   params: string,
@@ -1576,6 +1669,7 @@ function unqualifiedStructureAtRuleRef(
   );
 }
 
+/** Parses and normalizes a structure at-rule reference and cardinality. */
 function normalizeStructureAtRuleRef(
   name: string,
   params: string,
@@ -1587,6 +1681,7 @@ function normalizeStructureAtRuleRef(
     : unqualifiedStructureAtRuleRef(name, cardSplit.params, cardSplit.cardinality);
 }
 
+/** Resolves a member reference relative to its parent component. */
 function resolveStructureMemberRef(
   params: string,
   currentParent: string | undefined,
@@ -1605,6 +1700,7 @@ function resolveStructureMemberRef(
   };
 }
 
+/** Extracts a component name from a typed structure selector. */
 function structureReferenceComponentName(selector: string): string | undefined {
   if (!selector.startsWith(AT_CHAR)) return undefined;
 
@@ -1629,6 +1725,7 @@ function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string
   return out;
 }
 
+/** Builds the structure node at an index and returns the next index. */
 function buildStructureNodeAt(
   nodes: readonly ChildNode[],
   index: number,
@@ -1648,6 +1745,7 @@ function buildStructureNodeAt(
   return { node: undefined, nextIndex: index + 1 };
 }
 
+/** Collects adjacent variants into one structure child. */
 function collectStructureVariantRun(
   nodes: readonly ChildNode[],
   start: number,
@@ -1667,6 +1765,7 @@ function collectStructureVariantRun(
   return { node: { selector: "", variants, children: [] }, nextIndex };
 }
 
+/** Builds a structure node from an at-rule and its children. */
 function buildStructureAtRuleNode(
   rule: AtRule,
   currentParent: string | undefined,
@@ -1691,6 +1790,7 @@ function buildStructureAtRuleNode(
   };
 }
 
+/** Builds a structure node from a CSS rule selector. */
 function buildStructureRuleNode(rule: Rule, currentParent: string | undefined): StructureNode {
   // A single-class :is() marks co-location rather than another structural child.
   const rawSel = rule.selector.trim();

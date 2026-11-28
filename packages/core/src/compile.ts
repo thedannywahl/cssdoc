@@ -6,10 +6,12 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import type { ParseOptions } from "./model.ts";
 import { parseCssDocs } from "./parse.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures a custom-media profile and its authored query from an at-rule parameter. */
 const INLINE_CUSTOM_MEDIA_PARAMS = /^(?<name>--[A-Za-z][\w-]*)[ \t](?<query>.+)$/u as NamedRegExp<
   LocalCaptureNames["compile.INLINE_CUSTOM_MEDIA_PARAMS"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Reads literal values from inline `@custom-media` declarations in the stylesheet. */
 function inlineCustomMediaMap(
   css: string,
   parse?: ParseOptions["parse"],

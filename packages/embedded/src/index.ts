@@ -115,21 +115,25 @@ export const DEFAULT_TAGS: readonly string[] = [
   "injectGlobal",
 ];
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures the stylesheet language from a style-block attribute. */
 const LANG_ATTRIBUTE = /\blang\s*=\s*["']?(?<language>[a-z]+)/iu as NamedRegExp<
   LocalCaptureNames["index.LANG_ATTRIBUTE"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Stores the source range, host type, and dialect of an embedded CSS region. */
 interface Region {
   start: number;
   end: number;
   host: EmbeddedHost;
   dialect: CssDialect;
 }
+/** Stores a source range whose contents are masked during scanning or projection. */
 interface Mask {
   start: number;
   end: number;
 }
 
+/** Maps a language attribute to a supported stylesheet dialect. */
 const dialectFromLang = (lang: string | undefined): CssDialect => {
   const l = lang?.toLowerCase();
   return l === "scss" || l === "sass" || l === "less" ? l : "css";
@@ -193,6 +197,7 @@ function skipTemplate(src: string, start: number): number {
   return i;
 }
 
+/** Skips a block comment and records doc-comment ranges. */
 function scanBlockComment(src: string, start: number, comments: Mask[]): number {
   let end = start + 2;
   while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
@@ -204,6 +209,7 @@ function scanBlockComment(src: string, start: number, comments: Mask[]): number 
   return end + 1;
 }
 
+/** Scans a tagged CSS template and records interpolation masks. */
 function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
   let end = start;
   for (; end < src.length; end++) {
@@ -218,6 +224,7 @@ function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
   return { start, end, host: "js", dialect: "css" };
 }
 
+/** Returns the position at the end of a JavaScript line comment. */
 function skipLineComment(src: string, start: number): number {
   let end = start;
   while (end < src.length && src[end] !== LINE_FEED_CHAR && src[end] !== CARRIAGE_RETURN_CHAR) {
@@ -226,6 +233,7 @@ function skipLineComment(src: string, start: number): number {
   return end;
 }
 
+/** Skips JavaScript comments and quoted strings during template scanning. */
 function skipJsLexeme(src: string, index: number, comments: Mask[]): number | undefined {
   const character = src[index];
   if (character === FORWARD_SLASH_CHAR && src[index + 1] === FORWARD_SLASH_CHAR) {
@@ -240,6 +248,7 @@ function skipJsLexeme(src: string, index: number, comments: Mask[]): number | un
   return undefined;
 }
 
+/** Scans a tagged template as CSS or skips an ordinary template. */
 function scanTaggedTemplate(
   src: string,
   index: number,
@@ -334,6 +343,7 @@ function scanMarkdown(src: string): { regions: Region[] } {
   return { regions };
 }
 
+/** Runs the selected host scanner or unions all scanners in auto mode. */
 function scan(
   source: string,
   opts: EmbeddedOptions,
@@ -354,6 +364,7 @@ function scan(
   };
 }
 
+/** Finds the closest preceding doc comment for an embedded region. */
 function nearestDocComment(comments: Mask[], start: number): Mask | undefined {
   let best: Mask | undefined;
   for (const comment of comments) {
@@ -362,6 +373,7 @@ function nearestDocComment(comments: Mask[], start: number): Mask | undefined {
   return best;
 }
 
+/** Copies or masks a source range without changing offsets or line breaks. */
 function writeProjectionRange(out: string[], source: string, range: Mask, mask: boolean): void {
   for (let i = range.start; i < range.end && i < source.length; i++) {
     const char = source[i];
@@ -500,37 +512,47 @@ export interface ClassUsageSite {
   tokens: ClassToken[];
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures an opening tag name and its attribute text. */
 const TAG = /<(?<name>[A-Za-z][\w.-]*)\b(?<attributes>[^>]*)>/gu as NamedRegExp<
   LocalCaptureNames["index.TAG"]
 >;
 // Static `class="…"` / `className="…"` — not `:class` / `v-bind:class` (excluded by the lookbehind).
+/** Captures static class and className attribute values. */
 const STATIC_CLASS =
   /(?<![:\w-])(?:className|class)\s*=\s*(?<quoted>"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/gu as NamedRegExp<
     LocalCaptureNames["index.STATIC_CLASS"]
   >;
 // JSX brace value: `className={ … }` / `class={ … }` (string/template literals inside are class names).
+/** Captures a braced JSX class or className expression. */
 const JSX_CLASS = /(?<![:\w-])(?:className|class)\s*=\s*\{(?<expression>[^{}]*)\}/gu as NamedRegExp<
   LocalCaptureNames["index.JSX_CLASS"]
 >;
 // Vue bound value: `:class="…"` / `v-bind:class="…"` (string literals inside the expression).
+/** Captures a quoted Vue-bound class expression. */
 const VUE_BOUND =
   /(?::class|v-bind:class)\s*=\s*(?<quoted>"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/gu as NamedRegExp<
     LocalCaptureNames["index.VUE_BOUND"]
   >;
 // Svelte directive: `class:name` toggles the class `name`.
+/** Captures a Svelte class directive and its class name. */
 const SVELTE_CLASS = /\bclass:(?<name>[\w-]+)/gu as NamedRegExp<
   LocalCaptureNames["index.SVELTE_CLASS"]
 >;
+/** Reuses the shared JavaScript string and template-literal pattern. */
 const STRING_LITERAL = new RegExp(
   JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE,
   "gu",
 ) as typeof JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches non-whitespace class tokens. */
 const WORD = new RegExp(NON_WHITESPACE_RUN, "gu");
 // Comment forms to blank before scanning, so commented-out markup isn't read as a usage. The `//`
 // form guards against `://` (URLs) so a `href="http://…"` isn't mistaken for a line comment.
+/** Matches host comment forms to exclude from class-usage scanning. */
 const COMMENT_RES = [/<!--[\s\S]*?-->/gu, /\/\*[\s\S]*?\*\//gu, /(?<![:/])\/{2}[^\n]*/gu];
 
+/* oxlint-disable jsdoc/require-yields -- @yields is not part of the repository's TSDoc vocabulary. */
+/** Iterates a clone of a global named-capture regex without changing its cursor. */
 function* namedMatches<Names extends string>(pattern: NamedRegExp<Names>, source: string) {
   if (!pattern.global) throw new TypeError("Named match iteration requires a global regex");
   // Like matchAll, iterate a clone so callers retain their cursor, including on early exit.
@@ -547,7 +569,9 @@ function* namedMatches<Names extends string>(pattern: NamedRegExp<Names>, source
     yield match;
   }
 }
+/* oxlint-enable jsdoc/require-yields */
 
+/** Returns a required class-usage capture or throws when absent. */
 function requiredClassCapture(value: string | undefined): string {
   if (value === undefined) throw new Error("Required class-usage capture did not participate");
   return value;
@@ -567,6 +591,7 @@ function maskTemplateInterpolations(body: string): string {
   return out;
 }
 
+/** Collects source offsets for all recognized host comments. */
 function commentRanges(source: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
   for (const re of COMMENT_RES) {
@@ -578,6 +603,7 @@ function commentRanges(source: string): Array<[number, number]> {
   return ranges;
 }
 
+/** Blanks a comment range while preserving its newlines and offsets. */
 function maskCommentRange(out: string[], source: string, start: number, end: number): void {
   for (let index = start; index < end && index < source.length; index++) {
     if (out[index] !== LINE_FEED_CHAR) out[index] = " ";
@@ -593,6 +619,7 @@ function maskComments(source: string): string {
   return out.join("");
 }
 
+/** Adds whitespace-separated class tokens with absolute source offsets. */
 function pushClassWords(tokens: ClassToken[], raw: string, rawBase: number): void {
   for (const word of raw.matchAll(WORD)) {
     const start = rawBase + (word.index ?? 0);
@@ -600,6 +627,7 @@ function pushClassWords(tokens: ClassToken[], raw: string, rawBase: number): voi
   }
 }
 
+/** Extracts string literals from an expression and adds their class tokens. */
 function pushClassLiterals(tokens: ClassToken[], expression: string, expressionBase: number): void {
   for (const match of namedMatches(STRING_LITERAL, expression)) {
     const value = requiredClassCapture(match.groups.value);
@@ -608,6 +636,7 @@ function pushClassLiterals(tokens: ClassToken[], expression: string, expressionB
   }
 }
 
+/** Collects class tokens from static, JSX, Vue, and Svelte attributes. */
 function classAttributeTokens(attrs: string, base: number): ClassToken[] {
   const tokens: ClassToken[] = [];
   for (const match of namedMatches(STATIC_CLASS, attrs)) {

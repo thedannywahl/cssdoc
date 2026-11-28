@@ -3,6 +3,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { literalMarkdownText } from "./prose-text.ts";
 import { safeProseUrl } from "./prose-url.ts";
 
+/** Minimal Markdown AST shape needed to inspect links and source ranges. */
 type Node = {
   type: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
@@ -12,16 +13,20 @@ type Node = {
   alt?: string | null;
 };
 
+/** Stores a source replacement for an unsafe Markdown construct. */
 type Edit = { start: number; end: number; text: string };
 
+/** Checks whether a node represents an image or image reference. */
 function isImage(node: Node): boolean {
   return node.type === "image" || node.type === "imageReference";
 }
 
+/** Checks whether a node resolves its destination through a reference definition. */
 function isReference(node: Node): boolean {
   return node.type === "linkReference" || node.type === "imageReference";
 }
 
+/** Resolves a direct or reference-style link destination. */
 function linkDestination(node: Node, definitions: Map<string, string>): string | undefined {
   if (isReference(node)) {
     return node.identifier === undefined ? undefined : definitions.get(node.identifier);
@@ -29,6 +34,7 @@ function linkDestination(node: Node, definitions: Map<string, string>): string |
   return node.type === "link" || node.type === "image" ? node.url : undefined;
 }
 
+/** Produces safe literal text for a link whose destination must be removed. */
 function unsafeLinkLabel(node: Node, text: string, image: boolean): string {
   const first = node.children?.[0]?.position?.start.offset;
   const last = node.children?.at(-1)?.position?.end.offset;
@@ -38,6 +44,7 @@ function unsafeLinkLabel(node: Node, text: string, image: boolean): string {
   return sanitizeMarkdownLinks(text.slice(first, last));
 }
 
+/** Creates an edit that replaces a link or image with its safe label. */
 function unsafeLinkEdit(
   node: Node,
   text: string,
@@ -51,6 +58,7 @@ function unsafeLinkEdit(
   return { start, end, text: unsafeLinkLabel(node, text, image) };
 }
 
+/** Creates an edit that removes an unsafe reference-definition node. */
 function unsafeDefinitionEdit(node: Node, start: number, end: number): Edit | undefined {
   if (node.type !== "definition" || node.url === undefined || safeProseUrl(node.url)) {
     return undefined;
@@ -58,6 +66,7 @@ function unsafeDefinitionEdit(node: Node, start: number, end: number): Edit | un
   return { start, end, text: "" };
 }
 
+/** Selects the required sanitizing edit for one positioned Markdown node. */
 function nodeEdit(
   node: Node,
   text: string,
@@ -70,6 +79,7 @@ function nodeEdit(
   );
 }
 
+/** Collects sanitizing edits recursively while leaving code nodes untouched. */
 function collectEdits(
   node: Node,
   text: string,

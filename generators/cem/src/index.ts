@@ -11,18 +11,22 @@ import { dirname } from "node:path";
 
 import type { CssDocIndex } from "@cssdoc/index";
 
+/** Removes a leading selector dot to produce a CEM tag name. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
 
+/** Stores a declared CSS custom property in CEM format. */
 interface CemCssProperty {
   name: string;
   syntax?: string;
   default?: string;
   description?: string;
 }
+/** Stores a named CEM member with optional prose. */
 interface CemNamed {
   name: string;
   description?: string;
 }
+/** Stores a cssdoc record as a CEM class declaration. */
 interface CemDeclaration {
   kind: "class";
   customElement: true;
@@ -34,6 +38,7 @@ interface CemDeclaration {
   cssParts: CemNamed[];
   cssStates: CemNamed[];
 }
+/** Stores one generated JavaScript module and its declarations. */
 interface CemModule {
   kind: "javascript-module";
   path: string;

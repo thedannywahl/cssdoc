@@ -1,7 +1,9 @@
 import { MarkdownExit, type Token } from "markdown-exit";
 
+/** Markdown renderer used to convert hover content into plain text. */
 const markdown = new MarkdownExit();
 
+/** Flattens inline Markdown tokens and retains link destinations in parentheses. */
 const inlineText = (tokens: readonly Token[]): string => {
   let text = "";
   const links: Array<string | null> = [];

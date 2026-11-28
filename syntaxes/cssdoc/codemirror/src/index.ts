@@ -77,11 +77,17 @@ export interface CssdocToken {
 }
 
 // The tag groups the matcher needs, all derived from the canonical vocabulary in @cssdoc/spec.
+/** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
+/** Stores the canonical record tag vocabulary. */
 const RECORD_TAGS = cssdocTagNamesByKind("record");
+/** Stores tags whose argument is a modifier name. */
 const MODIFIER_TAGS = cssdocTagNamesByArgument("modifier-name");
+/** Stores tags whose argument names a part or selector. */
 const PART_TAGS = [...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"];
+/** Stores tags whose argument names a custom property. */
 const PROPERTY_TAGS = cssdocTagNamesByArgument("custom-property");
+/** Stores supported block tags without a specialized argument kind. */
 const PLAIN_TAGS = CSSDOC_TAGS.filter(
   (t) =>
     t.kind !== "inline" &&
@@ -115,6 +121,7 @@ const injectTags = (pattern: string, tags: readonly string[]): string =>
 
 // One left-to-right alternation, so matches never overlap. The `d` flag exposes per-group offsets.
 // Token patterns follow structures defined in @cssdoc/regex/TOKENIZER_* patterns.
+/** Matches recognized doc-comment tags, names, references, and custom properties. */
 const TOKEN = new RegExp(
   [
     injectTags(TOKENIZER_RECORD_TAG.source, RECORD_TAGS),
@@ -131,6 +138,7 @@ const TOKEN = new RegExp(
   "dg",
 );
 
+/** Maps token-regex capture groups to CodeMirror token categories. */
 const GROUP_TYPE: Record<string, CssdocTokenType> = {
   rtag: "tag",
   rname: "record",
@@ -149,10 +157,14 @@ const GROUP_TYPE: Record<string, CssdocTokenType> = {
   cprop: "property",
 };
 
+/** Aliases the source-mapped highlight type from the shared provider. */
 type DocHighlight = ReturnType<typeof highlightDocComment>[number];
+/** Stores an inclusive-start, exclusive-end text range. */
 type HighlightRange = { start: number; end: number };
+/** Lists regex capture groups that represent block-tag openings. */
 const BLOCK_TAG_GROUPS = ["rtag", "mtag", "ptag", "proptag", "reftag", "membertag", "btag"];
 
+/** Checks whether a position is protected from fallback token matching. */
 function protectedHighlight(range: DocHighlight, offset: number): boolean {
   return (
     (range.role.startsWith("inline") ||
@@ -163,6 +175,7 @@ function protectedHighlight(range: DocHighlight, offset: number): boolean {
   );
 }
 
+/** Converts matched named capture ranges into typed editor tokens. */
 function groupTokens(groups: Record<string, [number, number] | undefined>): CssdocToken[] {
   const out: CssdocToken[] = [];
   for (const key of Object.keys(groups)) {
@@ -174,6 +187,7 @@ function groupTokens(groups: Record<string, [number, number] | undefined>): Cssd
   return out;
 }
 
+/** Finds tag tokens while excluding fences and protected highlights. */
 function tokenizeTagMatches(
   text: string,
   highlights: DocHighlight[],
@@ -195,6 +209,7 @@ function tokenizeTagMatches(
   return out;
 }
 
+/** Selects the editor token category for a block-tag argument. */
 function argumentTokenType(tag: string): CssdocTokenType {
   if (RECORD_TAGS.includes(tag)) return "record";
   if (tag === "modifier") return "modifier";
@@ -203,12 +218,14 @@ function argumentTokenType(tag: string): CssdocTokenType {
   return "keyword";
 }
 
+/** Maps structure highlight roles to editor token categories. */
 function structureTokenType(role: DocHighlight["role"]): CssdocTokenType {
   if (role === "structureSelector") return "part";
   if (role === "structureAtRule") return "tag";
   return "punct";
 }
 
+/** Maps Markdown syntax kinds to editor token categories. */
 function markdownTokenType(kind: DocHighlight["markdownKind"]): CssdocTokenType {
   switch (kind) {
     case "emphasis":
@@ -224,6 +241,7 @@ function markdownTokenType(kind: DocHighlight["markdownKind"]): CssdocTokenType 
   }
 }
 
+/** Maps a shared doc-comment highlight to an editor token category. */
 function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefined {
   if (highlight.role.startsWith("structure")) {
     return structureTokenType(highlight.role);
@@ -242,6 +260,7 @@ function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefine
   }
 }
 
+/** Fills unclaimed portions of a tag argument with its semantic token type. */
 function appendArgumentTokens(highlight: DocHighlight, out: CssdocToken[]): void {
   const type = argumentTokenType(highlight.tag);
   let cursor = highlight.start;

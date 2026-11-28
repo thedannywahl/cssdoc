@@ -49,28 +49,39 @@ import type { JSSyntaxElement, Linter, Rule } from "eslint";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
+/** Stores a one-based source line and column. */
 type Position = { line: number; column: number };
+/** Matches complete JSDoc-style comments in CSS source. */
 const DOC_COMMENT = /\/\*\*[\s\S]*?\*\//;
+/** Reuses the shared whitespace pattern for splitting class tokens. */
 const CLASS_WHITESPACE = WHITESPACE_RUN;
+/** Matches component names that start with an uppercase letter. */
 const DEFAULT_COMPONENT_NAME = /^[A-Z]/;
+/** Splits component names at punctuation or uppercase boundaries. */
 const COMPONENT_NAME_SEPARATOR = /[-:]|(?=[A-Z])/;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures syntax descriptors from CSS property registrations. */
 const PROPERTY_SYNTAX =
   /^@property\s+--[\w-]+\s*\{[\s\S]*?syntax:\s*"(?<syntax>[^"]+)"[\s\S]*?\}/gm as NamedRegExp<
     LocalCaptureNames["index.PROPERTY_SYNTAX"]
   >;
+/** Recognizes common CSS color values and var() references. */
 const COLOR_VALUE = /(?<value>#[0-9a-f]{3,8}|rgb|hsl|var)/i as NamedRegExp<
   LocalCaptureNames["index.COLOR_VALUE"]
 >;
+/** Recognizes common CSS lengths and var() references. */
 const LENGTH_VALUE = /^\d+(?<decimal>\.\d+)?(?<unit>px|em|rem|%|vh|vw)$|var\(/ as NamedRegExp<
   LocalCaptureNames["index.LENGTH_VALUE"]
 >;
+/** Recognizes numeric values and var() references. */
 const NUMBER_VALUE = /^\d+(?<decimal>\.\d+)?$|var\(/ as NamedRegExp<
   LocalCaptureNames["index.NUMBER_VALUE"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Requires an ESLint report descriptor to include its message. */
 type ReportDescriptor = Rule.ReportDescriptor & { message: string };
 
+/** Describes the ESLint context fields used by the plugin rules. */
 interface RuleContext {
   options: readonly unknown[];
   cwd?: string;
@@ -79,16 +90,19 @@ interface RuleContext {
   report: (descriptor: ReportDescriptor) => void;
 }
 
+/** Narrows a non-null object to a string-keyed record. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+/** Checks that a value provides source text and offset lookup. */
 function isSourceCode(value: unknown): value is RuleContext["sourceCode"] {
   return (
     isRecord(value) && typeof value.text === "string" && typeof value.getLocFromIndex === "function"
   );
 }
 
+/** Validates an optional context property as a string. */
 function isOptionalStringProperty(
   value: Record<string, unknown>,
   property: "cwd" | "filename",
@@ -96,6 +110,7 @@ function isOptionalStringProperty(
   return value[property] === undefined || typeof value[property] === "string";
 }
 
+/** Checks that a value has the context shape required by the rules. */
 function isRuleContext(value: unknown): value is RuleContext {
   if (!isRecord(value)) return false;
   return (
@@ -107,6 +122,7 @@ function isRuleContext(value: unknown): value is RuleContext {
   );
 }
 
+/** Validates and returns the rule context or throws a type error. */
 function ruleContext(value: unknown): RuleContext {
   if (!isRuleContext(value)) {
     throw new TypeError("cssdoc rules require a text source and report callback");
@@ -116,6 +132,7 @@ function ruleContext(value: unknown): RuleContext {
 
 /** Cache loaded `cssdoc.json` per start folder — reused across every linted stylesheet. */
 const docConfigCache = new Map<string, CssDocConfigFile>();
+/** Loads and caches cssdoc configuration by its starting folder. */
 const loadDocConfig = (folder: string): CssDocConfigFile => {
   let cached = docConfigCache.get(folder);
   if (!cached) {
@@ -125,6 +142,7 @@ const loadDocConfig = (folder: string): CssDocConfigFile => {
   return cached;
 };
 
+/** Describes the metadata and visitor factory for a plugin rule. */
 interface RuleModule {
   meta: {
     type: "problem" | "suggestion";
@@ -135,11 +153,13 @@ interface RuleModule {
 }
 
 // Functions have `name` metadata, so callable presets also satisfy ESLint's config shape.
+/** Describes a callable preset that creates ESLint flat configs. */
 interface ConfigFactory {
   (options?: { css?: string[] }): Linter.Config[];
   readonly name: string;
 }
 
+/** Describes the ESLint plugin metadata, rules, and presets. */
 interface Plugin {
   meta: { name: string; version: string };
   rules: Record<string, RuleModule>;
@@ -154,6 +174,7 @@ interface Plugin {
 
 // ── cssdoc/valid-doc-comments (author-side, @eslint/css) ─────────────────────────────────────────
 
+/** Holds configuration for author-side doc-comment validation. */
 interface DocCommentsOptions {
   rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
   modifierConvention?: ModifierConventionInput;
@@ -161,6 +182,7 @@ interface DocCommentsOptions {
   structureIgnore?: string[];
 }
 
+/** Validates CSS documentation comments through the lint-core rules. */
 const validDocComments: RuleModule = {
   meta: {
     type: "problem",
@@ -222,6 +244,7 @@ const validDocComments: RuleModule = {
 
 // ── cssdoc/valid-class-usage (consumer-side, JSX + HTML) ──────────────────────────────────────────
 
+/** Holds CSS paths and modifier convention for usage validation. */
 interface ClassUsageOptions {
   css?: string[];
   modifierConvention?: ModifierConventionInput;
@@ -230,6 +253,7 @@ interface ClassUsageOptions {
 /** Per-(css-set + convention) index cache, so the model is parsed once per lint run, not once per file. */
 const indexCache = new Map<string, CssDocIndex>();
 
+/** Builds or reuses the documented CSS index for resolved stylesheet paths. */
 function indexFor(
   cssPaths: string[],
   cwd: string,
@@ -246,16 +270,19 @@ function indexFor(
   return index;
 }
 
+/** Stores a class-usage diagnostic and its source offsets. */
 interface ClassUsageLocation {
   start: number;
   end: number;
   message: string;
 }
 
+/** Collects class-usage diagnostics from an embedded source document. */
 function classUsageDiagnosticsForSource(source: string, index: CssDocIndex): ClassUsageLocation[] {
   return scanClassUsages(source).flatMap((site) => classUsageDiagnosticsForSite(site, index));
 }
 
+/** Checks all class tokens at one component usage site. */
 function classUsageDiagnosticsForSite(
   site: ReturnType<typeof scanClassUsages>[number],
   index: CssDocIndex,
@@ -281,6 +308,7 @@ function classUsageDiagnosticsForSite(
   return locations;
 }
 
+/** Checks one class token and maps provider diagnostics to source offsets. */
 function diagnosticsForToken(
   location: { start: number; end: number },
   base: string,
@@ -296,16 +324,19 @@ function diagnosticsForToken(
   }));
 }
 
+/** Describes the JSX attribute fields read by class-usage analysis. */
 interface JsxAttribute extends JSSyntaxElement {
   name?: { name?: string };
   value?: JSSyntaxElement & { value?: unknown };
 }
 
+/** Describes the JSX opening-element fields read by class-usage analysis. */
 interface JsxOpeningElement extends JSSyntaxElement {
   name?: { name?: string };
   attributes?: JsxAttribute[];
 }
 
+/** Returns a normalized JSX element name when available. */
 function jsxTagName(node: JsxOpeningElement): string | undefined {
   const raw = node.name?.name;
   return typeof raw === "string" ? raw.toLowerCase() : undefined;
@@ -318,17 +349,20 @@ function jsxLiteral(attr: JsxAttribute): string | undefined {
     : undefined;
 }
 
+/** Pairs a JSX syntax node with a class-usage message. */
 interface JsxUsageDiagnostic {
   node: JSSyntaxElement;
   message: string;
 }
 
+/** Extracts static class and className tokens from JSX attributes. */
 function jsxClassTokens(attributes: JsxAttribute[]): string[] {
   return attributes
     .filter((attribute) => attribute.name?.name === "class" || attribute.name?.name === "className")
     .flatMap((attribute) => (jsxLiteral(attribute) ?? "").split(CLASS_WHITESPACE).filter(Boolean));
 }
 
+/** Checks the component base class against element constraints. */
 function jsxBaseUsageDiagnostics(
   node: JSSyntaxElement,
   base: string,
@@ -342,6 +376,7 @@ function jsxBaseUsageDiagnostics(
   }));
 }
 
+/** Checks modifier-like values in static non-class JSX attributes. */
 function jsxAttributeUsageDiagnostics(
   attributes: JsxAttribute[],
   base: string,
@@ -366,6 +401,7 @@ function jsxAttributeUsageDiagnostics(
   return diagnostics;
 }
 
+/** Collects component and attribute diagnostics for one JSX element. */
 function jsxElementUsageDiagnostics(
   node: JsxOpeningElement,
   index: CssDocIndex,
@@ -382,6 +418,7 @@ function jsxElementUsageDiagnostics(
   ];
 }
 
+/** Validates consumer class usage in JSX, JavaScript, and HTML. */
 const validClassUsage: RuleModule = {
   meta: {
     type: "problem",
@@ -437,33 +474,39 @@ const validClassUsage: RuleModule = {
   },
 };
 
+/** Extracts a string selector from an ESLint CSS rule node. */
 function ruleSelector(node: JSSyntaxElement): string | undefined {
   const selector = "selector" in node ? node.selector : undefined;
   return isRecord(selector) && typeof selector.value === "string" ? selector.value : undefined;
 }
 
+/** Extracts a component-like name from a class selector. */
 function componentNameForSelector(selector: string, pattern: RegExp): string | undefined {
   if (!selector.startsWith(".")) return undefined;
   const name = selector.slice(1).split(COMPONENT_NAME_SEPARATOR)[0] ?? "";
   return pattern.test(name) ? name : undefined;
 }
 
+/** Reads the comment text immediately before a CSS rule. */
 function ruleDocComment(node: JSSyntaxElement): string {
   const raws = "raws" in node ? node.raws : undefined;
   return isRecord(raws) && typeof raws.between === "string" ? raws.between : "";
 }
 
+/** Checks whether a rule has a doc comment or an allowed utility marker. */
 function isRuleDocumented(docComment: string, skipUtilities: boolean): boolean {
   return (
     DOC_COMMENT.exec(docComment) !== null || (skipUtilities && docComment.includes("@utility"))
   );
 }
 
+/** Returns a declaration name when it is a CSS custom property. */
 function customPropertyName(node: JSSyntaxElement): string | undefined {
   const name = "property" in node && typeof node.property === "string" ? node.property : undefined;
   return name?.startsWith("--") ? name : undefined;
 }
 
+/** Finds the documented syntax for a custom property in the source. */
 function declaredPropertySyntax(source: string, propertyName: string): string | undefined {
   const definitions = new Map<string, string>();
   for (const match of source.matchAll(PROPERTY_SYNTAX)) {
@@ -474,10 +517,12 @@ function declaredPropertySyntax(source: string, propertyName: string): string | 
   return definitions.get(propertyName);
 }
 
+/** Reads a string value from a CSS declaration node. */
 function customPropertyValue(node: JSSyntaxElement): string {
   return "value" in node && typeof node.value === "string" ? node.value : "";
 }
 
+/** Validates a custom-property value against supported syntax categories. */
 function customPropertyError(
   propertyName: string,
   syntax: string,
@@ -597,6 +642,7 @@ const plugin: Plugin = {
   },
 };
 
+/** Stores the recommended rule set from the CSS language plugin. */
 const cssRecommendedRules = css.configs.recommended.rules;
 
 /** A flat-config array that lints `**\/*.css` with the CSS language and enables doc-comment hygiene. */

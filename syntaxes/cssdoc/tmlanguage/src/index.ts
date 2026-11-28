@@ -90,7 +90,9 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
   injectTo: string[];
 }
 
+/** TextMate scope assigned to recognized cssdoc tag names. */
 const TAG_SCOPE = "storage.type.class.cssdoc";
+/** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
 
 /**
@@ -100,14 +102,20 @@ const alt = (names: readonly string[]): string => names.join("|");
 const createTagAlternation = (tags: readonly string[]): string => `@(?:${alt(tags)})`;
 
 // Pattern builders for TextMate grammar (simple patterns from Tier 0/1 character classes)
+/** Builds the regex source for a simple identifier. */
 const buildIdentifier = (): string => `${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
+/** Builds the regex source for a dotted qualified identifier. */
 const buildQualifiedIdentifier = (): string =>
   `${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${DOT.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*)*`;
+/** Builds the regex source for a modifier name with an optional leading hyphen. */
 const buildModifierName = (): string => `-?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
+/** Builds the regex source for an optionally dotted class selector. */
 const buildClassSelector = (): string =>
   `${DOT.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
+/** Builds the regex source for a custom-property name. */
 const buildCustomProperty = (): string =>
   `${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
+/** Builds the regex source for a state name with an optional function argument. */
 const buildStateValue = (): string =>
   `${COLON.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${PAREN_OPEN.source}${ALPHANUMERIC_EXTENDED.source}*${PAREN_CLOSE.source})?`;
 
@@ -148,6 +156,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
   };
 }
 
+/** Builds TextMate rules for inline tags, code fences, and suppression directives. */
 function inlineRules(): InjectionGrammar["repository"] {
   const fencePrefix = `(?:${SPACE_TAB.source}*${ASTERISK.source}${SPACE_TAB.source}?)?${SPACE_TAB.source}{0,3}`;
   const fenceRule = (marker: string): TmRule => ({
@@ -187,6 +196,7 @@ function inlineRules(): InjectionGrammar["repository"] {
   };
 }
 
+/** Builds TextMate rules for record, modifier, and state tag arguments. */
 function recordRules(): InjectionGrammar["repository"] {
   const recordTags = alt(cssdocTagNamesByKind("record"));
   const modifierTags = alt(cssdocTagNamesByArgument("modifier-name"));
@@ -222,6 +232,7 @@ function recordRules(): InjectionGrammar["repository"] {
   };
 }
 
+/** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function valueRules(): InjectionGrammar["repository"] {
   const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
   const propertyTags = alt(cssdocTagNamesByArgument("custom-property"));
@@ -277,6 +288,7 @@ function valueRules(): InjectionGrammar["repository"] {
   };
 }
 
+/** Builds TextMate rules for nested structure syntax and custom properties. */
 function structureRules(): InjectionGrammar["repository"] {
   return {
     // The `@structure` body is nested CSS. We light up structure tags, nested @scope at-rules,

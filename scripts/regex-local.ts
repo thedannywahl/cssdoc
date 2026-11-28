@@ -10,11 +10,16 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseRegExpLiteral, visitRegExpAST, type AST } from "@eslint-community/regexpp";
 import { parseSync, Visitor, type TSAsExpression, type VariableDeclarator } from "oxc-parser";
 
+/** Matches the final filename extension. */
 const FILE_EXTENSION = /\.[^.]+$/u;
 
+/** Captures the type annotation node of a TypeScript assertion. */
 type CaptureType = TSAsExpression["typeAnnotation"];
+/** Describes shared regex registry entries used to validate native literals. */
 type Registry = Readonly<Record<string, { regex?: RegExp }>>;
+/** Maps a local import binding to its imported name and module source. */
 type TypeImport = { name: string; source: string };
+/** Narrows parsed import declarations for import-specifier traversal. */
 type ParsedImportDeclaration = Extract<
   ReturnType<typeof parseSync>["program"]["body"][number],
   { type: "ImportDeclaration" }
@@ -31,6 +36,7 @@ export function namedCaptureNames(ast: AST.RegExpLiteral): string[] {
   return [...names].toSorted();
 }
 
+/** Removes enclosing expressions while collecting TypeScript assertion types. */
 function unwrapAssertions(initializer: VariableDeclarator["init"]) {
   const assertions: CaptureType[] = [];
   let expression = initializer;
@@ -47,8 +53,10 @@ function unwrapAssertions(initializer: VariableDeclarator["init"]) {
   return { expression, assertions };
 }
 
+/** Configures capture discovery for local or shared registry declarations. */
 type CaptureOptions = { module?: string; shared?: boolean; registry?: Registry; target?: string };
 
+/** Collects type-only imports needed to resolve capture-contract assertions. */
 function collectTypeImports(
   parsed: ReturnType<typeof parseSync>,
   imports: Map<string, TypeImport>,
@@ -61,6 +69,7 @@ function collectTypeImports(
   }
 }
 
+/** Records a type import specifier under its local binding name. */
 function collectTypeImportSpecifier(
   specifier: ParsedImportDeclaration["specifiers"][number],
   source: string,
@@ -76,6 +85,7 @@ function collectTypeImportSpecifier(
   imports.set(specifier.local.name, { name, source });
 }
 
+/** Discovers capture names and validates generated contracts in one source file. */
 class CaptureSource {
   private readonly result: Record<string, string[]> = {};
   private readonly imports = new Map<string, TypeImport>();
@@ -242,6 +252,7 @@ export function localCaptureNames(
   return new CaptureSource(source, filename, options).collect();
 }
 
+/** Lists source files eligible for local capture-contract discovery. */
 function localSourcePaths(root: string): string[] {
   return globSync(
     [
@@ -265,12 +276,14 @@ function localSourcePaths(root: string): string[] {
     .toSorted();
 }
 
+/** Finds the owning source root for a repository-relative path. */
 function localSourceRoot(path: string): string {
   const sourceIndex = path.indexOf("/src/");
   if (sourceIndex !== -1) return path.slice(0, sourceIndex + 4);
   return path.startsWith("docs/") ? "docs/.vitepress" : "scripts";
 }
 
+/** Computes a file's generated capture-map module key and output path. */
 function localCaptureOwner(root: string, path: string): { module: string; target: string } {
   const sourceRoot = localSourceRoot(path);
   const module = relative(sourceRoot, path).split(sep).join("/").replace(FILE_EXTENSION, "");
@@ -278,6 +291,7 @@ function localCaptureOwner(root: string, path: string): { module: string; target
   return { module, target };
 }
 
+/** Adds one source file's captures to its owner map, rejecting duplicate keys. */
 function mergeLocalCaptures(
   map: Record<string, string[]>,
   path: string,

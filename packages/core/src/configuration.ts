@@ -23,6 +23,7 @@ import {
   type ModifierConventionInput,
 } from "./modifier.ts";
 
+/** Matches lowercase, hyphenated remark-kind identifiers. */
 const KIND: RegExp = LOWERCASE_HYPHENATED_NAME;
 
 /**
@@ -47,8 +48,10 @@ export interface CssDocTagDefinitionOptions {
   description?: string;
 }
 
+/** Validates tag names with an optional leading at sign. */
 const TAG_NAME: RegExp = /^@?[A-Za-z][0-9A-Za-z-]*$/u;
 
+/** Removes one leading at sign from a validated tag name. */
 const LEADING_AT: RegExp = /^@/u;
 
 /** One tag in the vocabulary: its name, kind, and how it may be used. */
@@ -94,6 +97,7 @@ export class CssDocTagDefinition {
   }
 }
 
+/** Constructs a built-in tag definition from its metadata. */
 function def(options: CssDocTagDefinitionOptions): CssDocTagDefinition {
   return new CssDocTagDefinition(options);
 }
@@ -118,6 +122,7 @@ export interface ProseSettings {
   remarkKinds?: Readonly<Record<string, ProseMode | null>> | null;
 }
 
+/** Throws when a prose-mode value is outside the supported union. */
 function validProseMode(mode: ProseMode | null | undefined): void {
   if (
     mode !== null &&
@@ -130,6 +135,7 @@ function validProseMode(mode: ProseMode | null | undefined): void {
   }
 }
 
+/** Applies prose-mode overrides, deleting inherited entries for null values. */
 function applyProseModes(
   target: Map<string, ProseMode>,
   entries: Iterable<[string, ProseMode | null]>,
@@ -140,6 +146,7 @@ function applyProseModes(
   }
 }
 
+/** Validates configured tag prose modes and resolves aliases to canonical names. */
 function collectTagProseModes(
   tags: ProseSettings["tags"],
   findDefinition: (name: string) => CssDocTagDefinition | undefined,
@@ -156,6 +163,7 @@ function collectTagProseModes(
   return modes;
 }
 
+/** Validates and returns prose-mode overrides keyed by remark kind. */
 function collectRemarkProseModes(
   remarkKinds: ProseSettings["remarkKinds"],
 ): Array<[string, ProseMode | null]> {

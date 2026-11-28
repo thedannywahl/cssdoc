@@ -6,6 +6,7 @@
 //   - Hover .badge { padding } to see the ..... ref annotation prose in the tooltip
 //   - Hover .chip to see labeled examples .... multi-example feature in action
 
+/** CSS template tag recognized by the embedded-CSS scanner. */
 const css = String.raw; // any tag named `css`/`styled`/… is treated as a CSS template
 
 /** Badge stylesheet demonstrating CSS-in-JS documentation and labeled examples. */

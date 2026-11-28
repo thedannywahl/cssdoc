@@ -10,7 +10,9 @@ import postcss, {
 } from "postcss";
 import type { Plugin } from "vite-plus";
 
+/** Prefix shared by the Aurora primitive colors used in site backgrounds. */
 const auroraPrefix = "--instui-primitive-color-aurora-aurora";
+/** Semantic status colors retained alongside the Pantoken color ramps. */
 const semanticColorTokens = new Set([
   "--instui-color-text-success",
   "--instui-color-text-error",
@@ -19,6 +21,7 @@ const semanticColorTokens = new Set([
   "--instui-color-background-pastel-error",
   "--instui-color-background-pastel-info",
 ]);
+/** Validates the literal six-digit colors required for generated gradients. */
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /** Render Pantoken theme colors, VitePress brand bridges, and home-page backgrounds as CSS. */

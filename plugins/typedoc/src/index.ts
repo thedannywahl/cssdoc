@@ -27,6 +27,7 @@ import { type Application, ParameterType, RendererEvent } from "typedoc";
 
 import { emitCssApi } from "./emit.ts";
 
+/** Adds cssdoc-specific options to TypeDoc's typed option map. */
 declare module "typedoc" {
   interface TypeDocOptionMap {
     /** CSS source paths for the reference. */

@@ -22,6 +22,7 @@ import {
   type CssLexicalState,
 } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches an inline tag name and captures it for the generated contract. */
 const NAME = /^(?<name>[A-Za-z][\w-]*)(?=\s|\}|$)/u as NamedRegExp<
   LocalCaptureNames["inline.NAME"]
 >;
@@ -90,6 +91,7 @@ export function fencedProseRanges(text: string): Array<{
   return ranges;
 }
 
+/** Updates nested argument delimiters and reports a top-level closing brace. */
 function inlineDelimiter(char: string, stack: string[]): boolean {
   if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR) stack.push(char);
   else if (char === PAREN_CLOSE_CHAR && stack.at(-1) === PAREN_OPEN_CHAR) stack.pop();
@@ -98,6 +100,7 @@ function inlineDelimiter(char: string, stack: string[]): boolean {
   return false;
 }
 
+/** Tracks delimiter, CSS lexical, and link-label state while scanning an inline tag. */
 interface InlineTagScanState {
   stack: string[];
   lexical: CssLexicalState;
@@ -106,6 +109,7 @@ interface InlineTagScanState {
   separator?: number;
 }
 
+/** Consumes one lexical unit or delimiter while scanning an inline tag. */
 function advanceInlineTag(
   text: string,
   index: number,
@@ -125,6 +129,7 @@ function advanceInlineTag(
   return inlineDelimiter(char, state.stack) ? undefined : 0;
 }
 
+/** Scans from the tag name to its closing brace or the end of incomplete input. */
 function inlineTagEnd(
   text: string,
   nameEnd: number,
@@ -148,12 +153,14 @@ function inlineTagEnd(
   return { end, ...(state.separator === undefined ? {} : { separator: state.separator }) };
 }
 
+/** Checks whether an opening brace is escaped by an odd run of backslashes. */
 function isEscapedOpener(text: string, start: number): boolean {
   let slashes = 0;
   for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
   return slashes % 2 !== 0;
 }
 
+/** Recognizes a supported inline tag at one source offset. */
 function inlineTagAt(
   text: string,
   start: number,
@@ -276,6 +283,7 @@ export function parseInlineLink(text: string, tag: InlineTag): InlineLinkResult 
   return { ok: true, target, ...(label === undefined ? {} : { label }) };
 }
 
+/** Validates the offsets and tag kind before interpreting an inline link. */
 function assertInlineLinkRange(text: string, tag: InlineTag): void {
   if (
     tag.tag !== "link" ||
@@ -289,6 +297,7 @@ function assertInlineLinkRange(text: string, tag: InlineTag): void {
   }
 }
 
+/** Decodes supported escapes in a link label, rejecting malformed escapes. */
 function parseLinkLabel(raw: string): string | null {
   let label = "";
   for (let i = 0; i < raw.length; i++) {
@@ -303,6 +312,7 @@ function parseLinkLabel(raw: string): string | null {
   return label.trim() ? label : null;
 }
 
+/** Decodes a `url(...)` target represented by a JSON string. */
 function decodeUrlTarget(rawTarget: string): string | undefined {
   try {
     const decoded: unknown = JSON.parse(rawTarget.slice(4, -1).trim());
@@ -313,6 +323,7 @@ function decodeUrlTarget(rawTarget: string): string | undefined {
   }
 }
 
+/** Checks whether a decoded URL uses an allowed scheme and has a safe shape. */
 function isAllowedUrlTarget(value: string): boolean {
   if (!safeProseUrl(value)) return false;
   try {
@@ -327,6 +338,7 @@ function isAllowedUrlTarget(value: string): boolean {
   }
 }
 
+/** Distinguishes authored record references from validated URL targets. */
 function parseLinkTarget(
   rawTarget: string,
 ): { kind: "reference" | "url"; value: string } | undefined {

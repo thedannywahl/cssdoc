@@ -23,6 +23,7 @@ const SYNTAX_TO_TYPE: Record<string, string> = {
   "<angle>": "number",
 };
 
+/** Returns the DTCG type mapped from a supported CSS property syntax. */
 function dtcgType(syntax: string | undefined): string | undefined {
   return syntax ? SYNTAX_TO_TYPE[syntax.trim()] : undefined;
 }
@@ -40,8 +41,10 @@ export interface DtcgToken {
 /** A DTCG token document: a group per record, each holding its custom-property tokens. */
 export type DtcgDocument = Record<string, Record<string, DtcgToken>>;
 
+/** Selects the declared custom-property model used by the DTCG adapter. */
 type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][number];
 
+/** Converts one declared custom property into a DTCG token. */
 function dtcgToken(property: DeclaredProperty): DtcgToken {
   const token: DtcgToken = { $value: property.defaultValue ?? "" };
   const type = dtcgType(property.syntax);
@@ -50,6 +53,7 @@ function dtcgToken(property: DeclaredProperty): DtcgToken {
   return token;
 }
 
+/** Converts a record's declared properties into a token-name map. */
 function recordTokens(properties: readonly DeclaredProperty[]): Record<string, DtcgToken> {
   const group: Record<string, DtcgToken> = {};
   for (const property of properties) {

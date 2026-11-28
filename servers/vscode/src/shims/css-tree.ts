@@ -1,3 +1,4 @@
+/** Runtime surface required from the bundled css-tree parser. */
 interface BundledCssTree {
   fork?: (...args: unknown[]) => unknown;
   generate: (...args: unknown[]) => unknown;
@@ -8,10 +9,12 @@ interface BundledCssTree {
   walk: (...args: unknown[]) => unknown;
 }
 
+/** Narrows imported module values to plain records before property inspection. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Checks that a loaded css-tree module exposes the parser APIs this extension needs. */
 function isBundledCssTree(value: unknown): value is BundledCssTree {
   return (
     isRecord(value) &&
@@ -25,11 +28,13 @@ function isBundledCssTree(value: unknown): value is BundledCssTree {
   );
 }
 
+/** Unvalidated css-tree module loaded from the extension bundle. */
 const loadedCssTree: unknown = require("css-tree");
 
 if (!isBundledCssTree(loadedCssTree)) {
   throw new Error("css-tree parser exports are unavailable in the bundled build");
 }
+/** Validated css-tree API used by the typed exports below. */
 const cssTree = loadedCssTree;
 
 /** CSS identifier helpers from the bundled parser. */

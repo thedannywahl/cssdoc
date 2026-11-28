@@ -33,11 +33,16 @@ export interface RenderLlmsOptions {
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
 }
 
+/** Reuses the shared pattern for collapsing whitespace in digest prose. */
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
+/** Removes whitespace immediately before a closing modifier-tag parenthesis. */
 const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
+/** Collapses whitespace and trims optional prose fields for compact output. */
 const clean = (text: string | undefined): string => (text ?? "").replaceAll(WHITESPACE, " ").trim();
+/** Removes one leading hyphen from a modifier name. */
 const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);
 
+/** Formats a deprecated or alias modifier marker and its optional explanation. */
 function modifierTag(
   label: string,
   canonical: string | undefined,
@@ -47,6 +52,7 @@ function modifierTag(
   return `${label} ${via}`.trim();
 }
 
+/** Collects deprecation and alias markers for a modifier. */
 function modifierTags(m: CssModifier): string[] {
   const tags: string[] = [];
   if (m.deprecated) {
@@ -56,6 +62,7 @@ function modifierTags(m: CssModifier): string[] {
   return tags;
 }
 
+/** Renders one modifier and its optional relationship or description. */
 function modifier(m: CssModifier): string {
   const selector = `-${stripDash(m.name)}`;
   const tags = modifierTags(m);
@@ -94,6 +101,7 @@ export function renderLlms(
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
+/** Appends one record's non-empty facets to the digest. */
 function renderDigestEntry(e: CssDocEntry, lines: string[]): void {
   const annotations = e.annotations ?? [];
   const refs = e.refs ?? [];

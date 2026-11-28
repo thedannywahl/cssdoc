@@ -32,6 +32,7 @@ import type {
   SupportsOccurrence,
 } from "./index.ts";
 
+/** Maps each supported named-member kind to its model type. */
 type NamedMemberByKind = {
   csspart: CssPart;
   slot: CssSlot;
@@ -147,6 +148,7 @@ export type RecordReferenceResolution =
       candidates: readonly ReferenceCandidate[];
     };
 
+/** Adds source provenance and occurrence completeness to a record candidate. */
 function referenceCandidate(
   source: ReferenceSource,
   record: RecordInfo,
@@ -171,6 +173,7 @@ function referenceCandidate(
   return candidate;
 }
 
+/** Selects records matching the reference name and optional kind. */
 function matchingRecords(source: ReferenceSource, reference: CssDocReference): RecordInfo[] {
   return source.index.records.filter(
     (record) =>
@@ -179,6 +182,7 @@ function matchingRecords(source: ReferenceSource, reference: CssDocReference): R
   );
 }
 
+/** Collects matching records and notes missing source provenance. */
 function collectReferenceCandidates(
   scope: ReferenceLookupScope,
   reference: CssDocReference,
@@ -234,6 +238,7 @@ export function resolveRecordReference(
   return { status: "resolved", candidate: candidates[0] };
 }
 
+/** Adds the record-ambiguity stage to member-resolution results. */
 type MemberRecordResolution =
   | Exclude<RecordReferenceResolution, { status: "ambiguous" }>
   | {
@@ -242,6 +247,7 @@ type MemberRecordResolution =
       candidates: readonly ReferenceCandidate[];
     };
 
+/** Resolves the owning record for a typed member reference. */
 function resolveMemberRecord(
   reference: CssDocReference,
   lookup: ReferenceLookup,
@@ -250,17 +256,20 @@ function resolveMemberRecord(
   return resolution.status === "ambiguous" ? { ...resolution, stage: "record" } : resolution;
 }
 
+/** Describes missing, ambiguous, or unique member candidates. */
 type MemberCandidatesResolution<Candidate> =
   | { status: "missing" }
   | { status: "ambiguous"; stage: "member"; candidates: Candidate[] }
   | { status: "resolved"; candidate: Candidate };
 
+/** Carries a resolved record and validated key into member lookup. */
 type PreparedMemberReference<Key extends { status: "valid" }> =
   | { status: "invalid-subject" }
   | { status: "unavailable"; candidates: [] }
   | Exclude<MemberRecordResolution, { status: "resolved" }>
   | { status: "resolved"; candidate: ReferenceCandidate; key: Key };
 
+/** Classifies a member candidate list by its cardinality. */
 function resolveMemberCandidates<Candidate>(
   candidates: Candidate[],
 ): MemberCandidatesResolution<Candidate> {
@@ -269,6 +278,7 @@ function resolveMemberCandidates<Candidate>(
   return { status: "resolved", candidate: candidates[0] };
 }
 
+/** Validates a member subject before resolving its owning record. */
 function prepareMemberReference<Key extends { status: "valid" }>(
   reference: CssDocReference,
   lookup: ReferenceLookup,
@@ -281,6 +291,7 @@ function prepareMemberReference<Key extends { status: "valid" }>(
   return { status: "resolved", candidate: resolution.candidate, key };
 }
 
+/** Resolves a member whose identity is a parsed CSS at-rule prelude. */
 function resolvePreludeMember<
   Occurrence extends { prelude: string },
   Key extends { status: "valid"; key: string },
@@ -370,6 +381,7 @@ export type NamedMemberResolution =
       status: "invalid-subject";
     };
 
+/** Tokenizes a CSS identifier or dotted layer name into decoded segments. */
 function identifierParts(input: string, layer: boolean): string[] | undefined {
   const parts: string[] = [];
   let expectingName = true;
@@ -388,6 +400,7 @@ function identifierParts(input: string, layer: boolean): string[] | undefined {
   return !invalid && !expectingName ? parts : undefined;
 }
 
+/** Checks that a parsed AST has the expected identifier or layer shape. */
 function validIdentifierAst(ast: CssNode, layer: boolean): boolean {
   if (layer) {
     if (ast.type !== "AtrulePrelude" || ast.children.size !== 1) return false;
@@ -399,6 +412,7 @@ function validIdentifierAst(ast: CssNode, layer: boolean): boolean {
   );
 }
 
+/** Parses and canonicalizes a member identifier for exact comparison. */
 function identifierKey(input: string, layer: boolean, empty: boolean): string[] | undefined {
   if (empty) {
     let hasToken = false;
@@ -423,6 +437,7 @@ function identifierKey(input: string, layer: boolean, empty: boolean): string[] 
   }
 }
 
+/** Selects modeled members for the requested named-member kind. */
 function modeledNamedMembers(
   entry: RecordInfo["entry"],
   kind: ReferenceMemberKind,
@@ -445,6 +460,7 @@ function modeledNamedMembers(
   }
 }
 
+/** Finds named-member occurrences with an equivalent canonical key. */
 function matchingNamedMembers(
   record: ReferenceCandidate,
   kind: ReferenceMemberKind,
@@ -555,21 +571,26 @@ export type SelectorMemberResolution =
       status: "invalid-subject";
     };
 
+/** Represents a valid, invalid, or unsupported normalized selector key. */
 type SelectorKey =
   | { status: "valid"; key: string }
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/** Matches ASCII uppercase letters for CSS name normalization. */
 const ASCII_UPPER = /[A-Z]/gu;
+/** Lowercases ASCII letters without locale-dependent transformations. */
 const asciiLower = (text: string): string =>
   text.replaceAll(ASCII_UPPER, (char) => char.toLowerCase());
 
+/** Tracks unsupported selector syntax and nodes normalized by kind. */
 interface SelectorNormalization {
   invalid: boolean;
   unsupported: boolean;
   normalizedRaw: Set<object>;
 }
 
+/** Validates and canonicalizes the argument of a state pseudo-class. */
 function normalizeStateSelector(node: CssNode, state: SelectorNormalization): void {
   if (node.type !== "PseudoClassSelector" || asciiLower(ident.decode(node.name)) !== "state") {
     return;
@@ -588,6 +609,7 @@ function normalizeStateSelector(node: CssNode, state: SelectorNormalization): vo
   state.normalizedRaw.add(raw);
 }
 
+/** Normalizes one selector AST node or marks it unsupported. */
 function normalizeSelectorNode(node: CssNode, state: SelectorNormalization): void {
   normalizeStateSelector(node, state);
   switch (node.type) {
@@ -614,6 +636,7 @@ function normalizeSelectorNode(node: CssNode, state: SelectorNormalization): voi
   }
 }
 
+/** Canonicalizes selector names while preserving class and ID case. */
 function normalizeSelectorName(
   node: Extract<
     CssNode,
@@ -630,11 +653,13 @@ function normalizeSelectorName(
   );
 }
 
+/** Decodes and re-encodes an identifier selector node. */
 function normalizeSelectorIdentifier(node: Identifier, state: SelectorNormalization): void {
   if (node.name.includes("|")) state.unsupported = true;
   else node.name = ident.encode(ident.decode(node.name));
 }
 
+/** Normalizes attribute values, flags, and insensitive comparisons. */
 function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSelector" }>): void {
   if (node.value?.type === "Identifier") {
     node.value = { type: "String", value: ident.decode(node.value.name) };
@@ -645,6 +670,7 @@ function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSel
   }
 }
 
+/** Checks selector structure allowed for the requested member kind. */
 function validSelectorShape(
   ast: Extract<CssNode, { type: "Selector" }>,
   kind: SelectorMemberOccurrence["kind"],
@@ -662,6 +688,7 @@ function validSelectorShape(
   );
 }
 
+/** Builds a canonical selector key unless normalization is incomplete. */
 function normalizedSelectorKey(ast: Extract<CssNode, { type: "Selector" }>): SelectorKey {
   const state: SelectorNormalization = {
     invalid: false,
@@ -674,6 +701,7 @@ function normalizedSelectorKey(ast: Extract<CssNode, { type: "Selector" }>): Sel
   return { status: "valid", key: generate(ast) };
 }
 
+/** Parses and canonicalizes one selector-backed member subject. */
 function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): SelectorKey {
   try {
     const ast = parse(input, {
@@ -692,6 +720,7 @@ function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): Sel
   }
 }
 
+/** Narrows member kinds to selector-backed surfaces. */
 function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMemberOccurrence["kind"] {
   return (
     kind === "modifier" ||
@@ -702,6 +731,7 @@ function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMember
   );
 }
 
+/** Finds matching selector occurrences in a complete record source. */
 function resolveSelectorOccurrences(
   record: ReferenceCandidate,
   memberKind: SelectorMemberOccurrence["kind"],
@@ -794,6 +824,7 @@ export type ScopeMemberResolution =
       status: "invalid-subject";
     };
 
+/** Canonicalizes one root or limit selector list from a scope prelude. */
 function scopeComponent(
   list: Extract<CssNode, { type: "Scope" }>["root"],
 ): { status: "valid"; selectors: string[] | null } | { status: "invalid" | "unsupported" } {
@@ -809,6 +840,7 @@ function scopeComponent(
   return { status: "valid", selectors };
 }
 
+/** Parses a scope prelude and builds its canonical root/limit key. */
 function scopeKey(input: string): SelectorKey {
   try {
     const ast = parse(input, {
@@ -998,6 +1030,7 @@ export type SupportsMemberResolution =
       status: "invalid-subject";
     };
 
+/** Converts a CSS numeric token to a precision-preserving canonical form. */
 function canonicalCssNumber(text: string): string | undefined {
   const negative = text.startsWith("-");
   const unsigned = text.startsWith("-") || text.startsWith("+") ? text.slice(1) : text;
@@ -1015,22 +1048,26 @@ function canonicalCssNumber(text: string): string | undefined {
   return `${negative ? "-" : ""}${digits.slice(start, end)}e${exponent}`;
 }
 
+/** Finds the first significant digit in a decimal digit sequence. */
 function firstNonZeroDigit(digits: string): number {
   let start = 0;
   while (start < digits.length && digits[start] === "0") start++;
   return start;
 }
 
+/** Finds the end of significant digits before trailing zeroes. */
 function lastNonZeroDigitEnd(digits: string): number {
   let end = digits.length;
   while (digits[end - 1] === "0") end--;
   return end;
 }
 
+/** Distinguishes integer tokens from decimal or exponent numbers. */
 function numberTokenType(text: string): "integer" | "number" {
   return text.includes(".") || text.toLowerCase().includes("e") ? "number" : "integer";
 }
 
+/** Validates the grammar of a parsed media or supports condition. */
 function validQueryCondition(condition: Condition): boolean {
   const children = condition.children.toArray();
   const operator = (index: number): string | undefined => {
@@ -1042,6 +1079,7 @@ function validQueryCondition(condition: Condition): boolean {
   return validQueryOperands(children, operator) && validQueryConnectors(children, operator);
 }
 
+/** Checks that condition operand positions are not logical operators. */
 function validQueryOperands(
   children: readonly CssNode[],
   operator: (index: number) => string | undefined,
@@ -1052,6 +1090,7 @@ function validQueryOperands(
   return true;
 }
 
+/** Checks that logical connectors use one consistent operator. */
 function validQueryConnectors(
   children: readonly CssNode[],
   operator: (index: number) => string | undefined,
@@ -1066,6 +1105,7 @@ function validQueryConnectors(
   return true;
 }
 
+/** Classifies a condition as valid, invalid, or unsupported. */
 function classifyQueryCondition(
   condition: Condition,
   nestedConditions: Set<Condition>,
@@ -1080,6 +1120,7 @@ function classifyQueryCondition(
   return "invalid";
 }
 
+/** Detects nested functions or parentheses in a query prelude. */
 function hasNestedQuery(input: string): boolean {
   let depth = 0;
   let nested = false;
@@ -1094,6 +1135,7 @@ function hasNestedQuery(input: string): boolean {
   return nested;
 }
 
+/** Detects syntax that may be an unsupported general-enclosed query. */
 function mayBeGeneralEnclosed(input: string): boolean {
   let afterOpening = false;
   let possible = false;
@@ -1107,15 +1149,18 @@ function mayBeGeneralEnclosed(input: string): boolean {
   return possible;
 }
 
+/** Represents normalized supports syntax and its case-folded form. */
 type SupportsKey =
   | { status: "valid"; key: string; caseFoldedKey: string }
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/** Represents a successfully parsed supports prelude or its failure state. */
 type ParsedSupportsPrelude =
   | { status: "valid"; ast: Extract<CssNode, { type: "AtrulePrelude" }> }
   | { status: "invalid" | "unsupported" };
 
+/** Tracks validity and case-sensitive values while normalizing supports syntax. */
 interface SupportsNormalization {
   invalid: boolean;
   unsupported: boolean;
@@ -1126,6 +1171,7 @@ interface SupportsNormalization {
   nestedConditions: Set<Condition>;
 }
 
+/** Canonicalizes a supported selector() feature expression. */
 function normalizeSupportsFeature(node: Extract<CssNode, { type: "FeatureFunction" }>): boolean {
   if (asciiLower(ident.decode(node.feature)) !== "selector" || node.value.type !== "Selector") {
     return false;
@@ -1139,6 +1185,7 @@ function normalizeSupportsFeature(node: Extract<CssNode, { type: "FeatureFunctio
   return true;
 }
 
+/** Validates a supports condition and tracks its operator identifiers. */
 function normalizeSupportsCondition(node: Condition, state: SupportsNormalization): void {
   const status = classifyQueryCondition(node, state.nestedConditions);
   if (status === "invalid") state.invalid = true;
@@ -1148,6 +1195,7 @@ function normalizeSupportsCondition(node: Condition, state: SupportsNormalizatio
   }
 }
 
+/** Classifies general-enclosed syntax as invalid or unsupported. */
 function normalizeGeneralEnclosed(
   node: Extract<CssNode, { type: "GeneralEnclosed" }>,
   state: { invalid: boolean; unsupported: boolean },
@@ -1157,6 +1205,7 @@ function normalizeGeneralEnclosed(
   return walk.skip;
 }
 
+/** Normalizes a supports declaration and rejects unsupported custom properties. */
 function normalizeSupportsDeclaration(
   node: Extract<CssNode, { type: "Declaration" }>,
   state: SupportsNormalization,
@@ -1166,12 +1215,14 @@ function normalizeSupportsDeclaration(
   node.property = ident.encode(asciiLower(property));
 }
 
+/** Normalizes an identifier according to operator or value semantics. */
 function normalizeSupportsIdentifier(node: Identifier, state: SupportsNormalization): void {
   node.name = ident.encode(ident.decode(node.name));
   if (state.operators.has(node)) node.name = ident.encode(asciiLower(ident.decode(node.name)));
   else state.valueIdentifiers.push(node);
 }
 
+/** Normalizes a feature-function node and skips its children. */
 function normalizeSupportsFeatureNode(
   node: Extract<CssNode, { type: "FeatureFunction" }>,
   state: SupportsNormalization,
@@ -1180,6 +1231,7 @@ function normalizeSupportsFeatureNode(
   return walk.skip;
 }
 
+/** Normalizes one supports AST node and records unsupported forms. */
 function normalizeSupportsNode(
   node: CssNode,
   state: SupportsNormalization,
@@ -1217,6 +1269,7 @@ function normalizeSupportsNode(
   return undefined;
 }
 
+/** Canonicalizes a CSS number and records its token type. */
 function normalizeNumericValue(
   node: Extract<CssNode, { type: "Dimension" | "Number" | "Percentage" }>,
   state: { unsupported: boolean; numberTypes: string[] },
@@ -1229,6 +1282,7 @@ function normalizeNumericValue(
   else node.value = value;
 }
 
+/** Parses and classifies one supports condition prelude. */
 function parseSupportsPrelude(input: string): ParsedSupportsPrelude {
   try {
     // Nested conditions use css-tree's recovery path; validate the resulting nodes below.
@@ -1250,6 +1304,7 @@ function parseSupportsPrelude(input: string): ParsedSupportsPrelude {
   }
 }
 
+/** Builds a canonical key for a parsed supports prelude. */
 function normalizeSupportsKey(ast: CssNode, state: SupportsNormalization): SupportsKey {
   walk(ast, (node) => normalizeSupportsNode(node, state));
   if (state.invalid) return { status: "invalid" };
@@ -1262,6 +1317,7 @@ function normalizeSupportsKey(ast: CssNode, state: SupportsNormalization): Suppo
   return { status: "valid", key, caseFoldedKey: generate(ast) };
 }
 
+/** Parses and normalizes a supports prelude for comparison. */
 function supportsKey(input: string): SupportsKey {
   const parsed = parseSupportsPrelude(input);
   if (parsed.status !== "valid") return parsed;
@@ -1277,15 +1333,18 @@ function supportsKey(input: string): SupportsKey {
   return normalizeSupportsKey(parsed.ast, state);
 }
 
+/** Represents a normalized query key and whether it contains opaque syntax. */
 type QueryKey =
   | { status: "valid"; key: string; numericKey: string; opaque: boolean }
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/** Represents a valid media/container prelude and optional container name. */
 type QueryPrelude =
   | { status: "valid"; containerName?: object }
   | { status: "invalid" | "unsupported" };
 
+/** Lists identifiers that cannot name a CSS container. */
 const RESERVED_CONTAINER_NAMES = new Set([
   "none",
   "and",
@@ -1299,6 +1358,7 @@ const RESERVED_CONTAINER_NAMES = new Set([
   "revert-layer",
 ]);
 
+/** Validates the media-query-list shape of a parsed prelude. */
 function mediaQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>): QueryPrelude {
   if (ast.children.size !== 1) return { status: "invalid" };
   const list = ast.children.first;
@@ -1307,10 +1367,12 @@ function mediaQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>): Qu
     : { status: "invalid" };
 }
 
+/** Checks whether a name is reserved in container query syntax. */
 function reservedContainerName(name: string): boolean {
   return RESERVED_CONTAINER_NAMES.has(name);
 }
 
+/** Validates a container query prelude and extracts its name. */
 function containerQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>): QueryPrelude {
   const children = ast.children.toArray();
   let containerName: object | undefined;
@@ -1323,6 +1385,7 @@ function containerQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>)
   return { status: "valid", containerName };
 }
 
+/** Dispatches prelude validation to the media or container parser. */
 function queryPrelude(
   ast: Extract<CssNode, { type: "AtrulePrelude" }>,
   kind: "media" | "container",
@@ -1330,6 +1393,7 @@ function queryPrelude(
   return kind === "media" ? mediaQueryPrelude(ast) : containerQueryPrelude(ast);
 }
 
+/** Tracks state needed to normalize media and container query ASTs. */
 interface QueryNormalization {
   kind: "media" | "container";
   containerName?: object;
@@ -1340,12 +1404,14 @@ interface QueryNormalization {
   nestedConditions: Set<Condition>;
 }
 
+/** Normalizes a query keyword and flags unsupported custom identifiers. */
 function queryKeyword(name: string, state: QueryNormalization): string {
   const decoded = ident.decode(name);
   if (decoded.startsWith("--")) state.unsupported = true;
   return ident.encode(asciiLower(decoded));
 }
 
+/** Normalizes the supported style() feature in container queries. */
 function normalizeQueryFeature(
   node: Extract<CssNode, { type: "FeatureFunction" }>,
   state: QueryNormalization,
@@ -1364,6 +1430,7 @@ function normalizeQueryFeature(
   state.opaque = true;
 }
 
+/** Canonicalizes media type and modifier names in a media query. */
 function normalizeMediaQuery(
   node: Extract<CssNode, { type: "MediaQuery" }>,
   state: QueryNormalization,
@@ -1381,6 +1448,7 @@ function normalizeMediaQuery(
   if (node.modifier) node.modifier = asciiLower(node.modifier);
 }
 
+/** Normalizes query identifiers while preserving container-name case. */
 function normalizeQueryIdentifier(node: Identifier, state: QueryNormalization): void {
   node.name =
     node === state.containerName
@@ -1388,12 +1456,14 @@ function normalizeQueryIdentifier(node: Identifier, state: QueryNormalization): 
       : queryKeyword(node.name, state);
 }
 
+/** Validates a query condition and updates normalization state. */
 function normalizeQueryCondition(node: Condition, state: QueryNormalization): void {
   const status = classifyQueryCondition(node, state.nestedConditions);
   if (status === "invalid") state.invalid = true;
   else if (status === "unsupported") state.unsupported = true;
 }
 
+/** Normalizes one media or container query AST node. */
 function normalizeQueryNode(
   node: CssNode,
   state: QueryNormalization,
@@ -1431,6 +1501,7 @@ function normalizeQueryNode(
   return undefined;
 }
 
+/** Represents a parsed query and its optional container-name node. */
 type ParsedQueryPrelude =
   | {
       status: "valid";
@@ -1439,6 +1510,7 @@ type ParsedQueryPrelude =
     }
   | { status: "invalid" | "unsupported" };
 
+/** Parses and validates a media or container query prelude. */
 function parseQueryPrelude(input: string, kind: "media" | "container"): ParsedQueryPrelude {
   try {
     // Nested conditions use css-tree's recovery path; validate the resulting nodes below.
@@ -1460,6 +1532,7 @@ function parseQueryPrelude(input: string, kind: "media" | "container"): ParsedQu
   }
 }
 
+/** Builds canonical and numeric comparison keys for a query AST. */
 function normalizeQueryKey(
   ast: Extract<CssNode, { type: "AtrulePrelude" }>,
   kind: "media" | "container",
@@ -1486,6 +1559,7 @@ function normalizeQueryKey(
   };
 }
 
+/** Parses and normalizes a media or container prelude for comparison. */
 function queryKey(input: string, kind: "media" | "container"): QueryKey {
   const parsed = parseQueryPrelude(input, kind);
   if (parsed.status !== "valid") return parsed;

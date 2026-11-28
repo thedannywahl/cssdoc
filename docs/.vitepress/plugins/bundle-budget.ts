@@ -2,7 +2,9 @@ import { gzipSync } from "node:zlib";
 
 import type { Plugin } from "vite-plus";
 
+/** Default compressed and uncompressed limits for ordinary client chunks. */
 const ordinaryBudget = { bytes: 500_000, gzipBytes: 200_000 };
+/** Per-payload exceptions for large, indivisible documentation assets. */
 const payloadBudgets = [
   {
     name: "ELK layout engine",

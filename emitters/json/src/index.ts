@@ -38,6 +38,7 @@ export interface JsonProjectionOptions {
   configuration?: CssDocConfiguration;
 }
 
+/** Filters or projects records according to the requested public/private output policy. */
 function projectEntries(
   entries: readonly CssDocEntry[],
   options: JsonProjectionOptions,

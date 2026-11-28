@@ -8,6 +8,7 @@ import { isAbsolute, join, resolve } from "node:path";
 
 import { HOVER_SECTION_KEYS, type HoverSectionOrder } from "@cssdoc/providers";
 
+/** Narrows JSON-like settings values to non-null, non-array objects. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -42,6 +43,7 @@ export interface ClientSettings extends WorkspaceDiscoveryOptions {
   hoverPresentation?: "vscode" | "markdown";
 }
 
+/** Validates and returns a string-array client setting. */
 function strings(input: unknown, name: string): string[] {
   if (!Array.isArray(input) || !input.every((item) => typeof item === "string")) {
     throw new TypeError(`cssdoc.${name} must be an array of strings`);
@@ -49,6 +51,7 @@ function strings(input: unknown, name: string): string[] {
   return input;
 }
 
+/** Validates per-section hover visibility modes. */
 function hoverSections(value: unknown): NonNullable<ClientSettings["hoverSections"]> {
   if (!isRecord(value)) throw new TypeError("cssdoc.hover.sections must be an object");
   const sections: NonNullable<ClientSettings["hoverSections"]> = {};
@@ -61,6 +64,7 @@ function hoverSections(value: unknown): NonNullable<ClientSettings["hoverSection
   return sections;
 }
 
+/** Validates hover settings and copies supported values into client settings. */
 function hoverSettings(value: unknown, settings: ClientSettings): void {
   if (!isRecord(value)) throw new TypeError("cssdoc.hover must be an object");
   if ("detail" in value) {
@@ -81,6 +85,7 @@ function hoverSettings(value: unknown, settings: ClientSettings): void {
   if ("sections" in value) settings.hoverSections = hoverSections(value.sections);
 }
 
+/** Validates the configured policy for repeated provider paths. */
 function circularReferenceMode(
   value: unknown,
 ): NonNullable<ClientSettings["circularReferenceMode"]> {
@@ -96,6 +101,7 @@ function circularReferenceMode(
   return value;
 }
 
+/** Copies validated boolean provider-discovery settings into client settings. */
 function editorBooleanSettings(value: Record<string, unknown>, settings: ClientSettings): void {
   for (const key of ["providerDiscovery", "providerGlobs"] as const) {
     if (!(key in value)) continue;
@@ -106,6 +112,7 @@ function editorBooleanSettings(value: Record<string, unknown>, settings: ClientS
   }
 }
 
+/** Validates an optional non-negative provider directory scan depth. */
 function editorScanDepth(value: Record<string, unknown>): number | undefined {
   if (!("providerScanDepth" in value)) return undefined;
   const depth = value.providerScanDepth;
@@ -115,6 +122,7 @@ function editorScanDepth(value: Record<string, unknown>): number | undefined {
   return depth;
 }
 
+/** Validates editor-specific options and stores supported values. */
 function editorSettings(value: unknown, settings: ClientSettings): void {
   if (!isRecord(value)) throw new TypeError("cssdoc.editor must be an object");
   editorBooleanSettings(value, settings);
@@ -150,6 +158,7 @@ export function parseClientSettings(value: unknown): ClientSettings {
   return settings;
 }
 
+/** Copies present initialization options while translating their field names. */
 function initializationFields(
   options: Record<string, unknown>,
   names: Readonly<Record<string, string>>,
@@ -233,10 +242,12 @@ export function discoverConfigDirectories(root: string, depth: number): string[]
   return [...found].toSorted();
 }
 
+/** Resolves explicit stylesheet paths against every workspace root. */
 function explicitStylesheets(bases: readonly string[], paths: readonly string[]): string[] {
   return [...new Set(bases.flatMap((root) => paths.map((path) => resolve(root, path))))].toSorted();
 }
 
+/** Finds matching stylesheet files across roots using include and exclude globs. */
 function globbedStylesheets(
   roots: readonly string[],
   include: readonly string[],

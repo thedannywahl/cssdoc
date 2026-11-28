@@ -25,12 +25,15 @@ import {
   type StructureBoundaryState,
 } from "./structure-boundaries.ts";
 
+/** Recognizes a structure tag block before Markdown fence scanning. */
 const STRUCTURE: RegExp = /^@structure(?:\s|$)/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches the tag name at the start of a framed doc-comment line. */
 const TAG_LINE = /^\s*@(?<name>[A-Za-z][\w-]*)/u as NamedRegExp<
   LocalCaptureNames["blocks.TAG_LINE"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Recognizes indented at-rules that belong to a structure block. */
 const INDENTED_AT_RULE: RegExp = /^\s+@/u;
 
 /** A tag block and its source range within a doc-comment input. */
@@ -79,6 +82,7 @@ export function docCommentFenceRanges(blocks: readonly DocCommentBlock[]): Array
   return ranges;
 }
 
+/** Adds fenced-code ranges from one non-structure block to the output. */
 function appendBlockFenceRanges(
   block: DocCommentBlock,
   endingPattern: RegExp,
@@ -95,11 +99,13 @@ function appendBlockFenceRanges(
   }
 }
 
+/** Tracks code-boundary and first-line state while scanning a block for fences. */
 interface FenceScanState {
   code: CodeBoundaryState;
   first: boolean;
 }
 
+/** Scans one line for code fences and appends its original-source range when needed. */
 function appendFenceLineRange(
   block: DocCommentBlock,
   ending: RegExpMatchArray | undefined,
@@ -165,6 +171,7 @@ export function blockSourceRange(
   return { start: sourceStart, end: start === end ? sourceStart : point(end, true) };
 }
 
+/** Tracks collected blocks and active structure/code scanning state. */
 interface BlockScanState {
   blocks: DocCommentBlock[];
   inStructure: boolean;
@@ -173,6 +180,7 @@ interface BlockScanState {
   code: CodeBoundaryState;
 }
 
+/** Determines whether a tag-looking line begins a new block. */
 function isBlockStart(
   line: string,
   lines: readonly FramedCommentLine[],
@@ -194,6 +202,7 @@ function isBlockStart(
   return tagName === "structure" || !INDENTED_AT_RULE.test(line);
 }
 
+/** Creates a block for a tag line and initializes its structure or prose state. */
 function startBlock(
   line: string,
   sourceStart: number,
@@ -224,6 +233,7 @@ function startBlock(
   }
 }
 
+/** Adds a continuation line and its source mapping to the current block. */
 function appendBlockLine(
   line: string,
   sourceStart: number,
@@ -255,6 +265,7 @@ function appendBlockLine(
   scanStructureLine(line, state.structure);
 }
 
+/** Computes the end offset of block text, excluding closing-comment framing. */
 function blockTextEnd(
   raw: string,
   framed: boolean,
@@ -271,12 +282,14 @@ function blockTextEnd(
   return end;
 }
 
+/** Stores a line index and offsets used to begin a block scan. */
 interface BlockScanPosition {
   lineIndex: number;
   lineStart: number;
   leadingTrim: number;
 }
 
+/** Finds the line and leading offset containing a source position. */
 function blockScanPosition(lines: readonly FramedCommentLine[], start: number): BlockScanPosition {
   let lineIndex = 0;
   let lineStart = 0;
@@ -287,6 +300,7 @@ function blockScanPosition(lines: readonly FramedCommentLine[], start: number): 
   return { lineIndex, lineStart, leadingTrim: start - lineStart };
 }
 
+/** Scans one framed line for a new tag block or continuation text. */
 function scanBlockLine(
   lines: readonly FramedCommentLine[],
   lineIndex: number,
@@ -320,6 +334,7 @@ function scanBlockLine(
   if (state.blocks.length > 0) appendBlockLine(line, sourceStart, lines[lineIndex - 1], state);
 }
 
+/** Scans framed lines from a starting position through the requested text end. */
 function scanBlockLines(
   lines: readonly FramedCommentLine[],
   end: number,
@@ -337,6 +352,7 @@ function scanBlockLines(
   return { lineIndex, lineStart };
 }
 
+/** Preserves the final line ending when it lies within the scanned block text. */
 function appendTrailingBlockEnding(
   lines: readonly FramedCommentLine[],
   end: number,

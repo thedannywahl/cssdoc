@@ -1,8 +1,11 @@
 import type { DefaultTheme } from "vitepress";
 
+/** Uses VitePress's sidebar item model throughout route construction. */
 type SidebarItem = DefaultTheme.SidebarItem;
+/** Maps each VitePress route prefix to its sidebar tree. */
 type SidebarRoutes = Record<string, SidebarItem[]>;
 
+/** Hand-authored guide navigation. */
 const guides: SidebarItem[] = [
   {
     text: "Overview",
@@ -38,6 +41,7 @@ const guides: SidebarItem[] = [
   },
 ];
 
+/** Hand-authored reference navigation. */
 const reference: SidebarItem[] = [
   {
     text: "Authoring",
@@ -64,9 +68,12 @@ const reference: SidebarItem[] = [
   },
 ];
 
+/** Route used for the documentation reference landing page. */
 const referenceHome = "/guide/reference";
+/** Route used for the generated package catalog. */
 const packageCatalog = "/guide/packages";
 
+/** Organizes API packages into their documentation sidebar groups. */
 const apiGroups = [
   {
     text: "Model and providers",
@@ -112,8 +119,10 @@ const apiGroups = [
   },
 ];
 
+/** Creates a sidebar section containing a single linked item. */
 const sectionLink = (text: string, link: string): SidebarItem => ({ items: [{ text, link }] });
 
+/** Builds the shared guide, API, and reference sections for one route type. */
 const sectionSidebar = (
   active: "guides" | "api" | "reference",
   apiItems: SidebarItem[] = [],
@@ -133,6 +142,7 @@ const sectionSidebar = (
   ...(active === "reference" ? reference : []),
 ];
 
+/** Flattens TypeDoc's nested sidebar to package-level links. */
 const packageEntries = (items: SidebarItem[]): SidebarItem[] =>
   items.flatMap((item) => {
     if (item.link) {
@@ -143,12 +153,14 @@ const packageEntries = (items: SidebarItem[]): SidebarItem[] =>
     return packageEntries(item.items ?? []);
   });
 
+/** Removes nested symbol navigation unless this is the active package. */
 const compactPackage = (item: SidebarItem, activePackage?: string): SidebarItem => {
   if (item.link === activePackage) return { ...item, collapsed: true };
   const { items: _items, collapsed: _collapsed, ...entry } = item;
   return entry;
 };
 
+/** Groups package links by category and collects any unlisted packages. */
 const groupedPackages = (packages: SidebarItem[], activePackage?: string): SidebarItem[] => {
   const known = new Set(apiGroups.flatMap((group) => group.packages));
   const groups = apiGroups.map((group) => ({

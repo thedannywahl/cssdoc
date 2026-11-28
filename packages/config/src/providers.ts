@@ -36,8 +36,11 @@ export interface ResolveProvidersOptions {
   circularReferenceMode?: "first" | "last" | "ignore" | "warn" | "error";
 }
 
+/** Removes a leading selector dot before using a class as a lookup key. */
 const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
+/** Detects characters that make a provider path a glob pattern. */
 const GLOB_SPECIAL = /[*?[\]{}()!]/;
+/** Matches an optional final slash when normalizing provider page URLs. */
 const HREF_TRAILING_SLASH = /\/?$/u;
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
@@ -105,12 +108,14 @@ function rewriteEntryPrefix(
   return { ...entry, className: `${DOT_CHAR}${bare.replace(re, prefix.to ?? "")}` };
 }
 
+/** Mutable output accumulated while loading configured provider files. */
 interface ProviderCollection {
   entries: CssDocEntry[];
   messages: string[];
   hrefByClass: Map<string, string>;
 }
 
+/** Resolves a provider path or expands its glob, recording resolution failures. */
 function resolveProviderPaths(
   provider: ProviderRef,
   from: string,
@@ -137,6 +142,7 @@ function resolveProviderPaths(
   }
 }
 
+/** Applies the configured policy when a provider path has already been visited. */
 function skipRepeatedProvider(
   path: string,
   seen: Set<string>,
@@ -150,6 +156,7 @@ function skipRepeatedProvider(
   return mode === "first" || mode === "last" || mode === "ignore";
 }
 
+/** Loads one provider model or stylesheet and accumulates entries and page links. */
 function collectProviderFile(
   path: string,
   provider: ProviderRef,

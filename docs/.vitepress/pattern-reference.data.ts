@@ -34,14 +34,18 @@ interface PatternReferenceGroup {
 declare const data: PatternReferenceGroup[];
 export { data };
 
+/** Directory containing the native regex definitions shown in the reference. */
 const definitions = new URL("../../packages/regex/src/definitions/", import.meta.url);
+/** Matches rendered input and label tags in fenced code-group HTML. */
 const CODE_GROUP_TAG = /<(?:input|label) [^>]+>/gu;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures tab-group attributes that need unique IDs in each rendered pattern card. */
 const CODE_GROUP_ATTRIBUTE =
   /(?<attribute>name|id|for)="(?<identifier>(?:group|tab)-\d+)"/gu as NamedRegExp<
     LocalCaptureNames["pattern-reference.data.CODE_GROUP_ATTRIBUTE"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Provides display names and descriptions for regex tiers. */
 const tierSections: Record<
   UnifiedPatternDef["tier"],
   Pick<PatternReferenceGroup, "name" | "description">
@@ -72,6 +76,7 @@ const tierSections: Record<
   },
 };
 
+/** Collects top-level variable initializers from an authored TypeScript file. */
 function authoredDeclarations(file: ts.SourceFile): Map<string, ts.Expression> {
   const declarations = new Map<string, ts.Expression>();
   for (const statement of file.statements) {
@@ -85,6 +90,7 @@ function authoredDeclarations(file: ts.SourceFile): Map<string, ts.Expression> {
   return declarations;
 }
 
+/** Records the authored source text for one regex definition object. */
 function recordAuthoredPattern(
   node: ts.ObjectLiteralExpression,
   file: ts.SourceFile,
@@ -111,6 +117,7 @@ function recordAuthoredPattern(
   authored.set(name.text, declaration.getText(file).replaceAll(`\n${indent}`, "\n"));
 }
 
+/** Reads native regex declarations and maps pattern names to their authored source. */
 function readAuthoredPatterns(): Map<string, string> {
   const authored = new Map<string, string>();
   for (const filename of readdirSync(definitions)) {
@@ -132,6 +139,7 @@ function readAuthoredPatterns(): Map<string, string> {
   return authored;
 }
 
+/** Renders code with a fence longer than any tilde run in its contents. */
 function codeFence(language: string, title: string, source: string): string {
   // A fence longer than any run of tildes keeps the code literal.
   const fenceLength = Math.max(
@@ -142,6 +150,7 @@ function codeFence(language: string, title: string, source: string): string {
   return `${fence}${language} [${title}]\n${source}\n${fence}`;
 }
 
+/** Renders actual and resolved regex source in an isolated VitePress code group. */
 async function renderPatternCodeGroup(
   markdown: Awaited<ReturnType<typeof createMarkdownRenderer>>,
   pattern: UnifiedPatternDef,
@@ -161,6 +170,7 @@ async function renderPatternCodeGroup(
   );
 }
 
+/** Selects the documentation group associated with a registry pattern. */
 function patternGroup(
   pattern: UnifiedPatternDef,
   cssdoc: PatternReferenceGroup,
@@ -177,6 +187,7 @@ function patternGroup(
   return group;
 }
 
+/** Creates the serializable row consumed by the pattern reference page. */
 function patternReferenceRow(
   pattern: UnifiedPatternDef,
   codeGroupHtml: string,

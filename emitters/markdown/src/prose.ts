@@ -13,6 +13,7 @@ import {
 import { toHtml } from "hast-util-to-html";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
+/** Minimal Markdown AST shape needed to preserve source ranges and code values. */
 type Node = {
   type: string;
   position?: { start: { offset?: number }; end: { offset?: number } };
@@ -20,8 +21,10 @@ type Node = {
   value?: string;
 };
 
+/** Stores a source replacement when generated Markdown needs Vue-safe code markup. */
 type Edit = { start: number; end: number; text: string };
 
+/** Renders code as Vue-protected HTML while escaping Markdown table separators and line feeds. */
 function vueSafeCode(value: string, inline: boolean): string {
   const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const code = {
@@ -52,6 +55,7 @@ export function plainProse(text: string): string {
   );
 }
 
+/** Escapes Vue interpolation and tag-like syntax outside protected code spans. */
 function escapeFree(text: string): string {
   return text
     .replaceAll(LESS_THAN_CHAR, "&lt;")
@@ -107,6 +111,7 @@ export function sanitizeMarkdownLinks(text: string): string {
   return sanitizeLinks(text);
 }
 
+/** Protects code containing Vue interpolation and escapes prose outside code regions. */
 function escapeMarkdown(text: string): string {
   const tree: Node = fromMarkdown(text);
   const edits: Edit[] = [];

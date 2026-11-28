@@ -21,11 +21,14 @@ import type { ModifierConventionInput } from "@cssdoc/core";
 import { type NamingRules, type RuleName, type RuleSeverity, lintCssDocs } from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
 
+/** Retains Stylelint's typed plugin factory for the default export. */
 const createPlugin: typeof stylelint.createPlugin = stylelint.createPlugin;
+/** Retains Stylelint's typed utility surface for validation and reporting. */
 const utils: typeof stylelint.utils = stylelint.utils;
 
 /** Cache loaded `cssdoc.json` per start folder — the same file is reused across every linted stylesheet. */
 const configCache = new Map<string, CssDocConfigFile>();
+/** Loads and caches the nearest cssdoc configuration for each lint folder. */
 const loadConfig = (folder: string): CssDocConfigFile => {
   let cached = configCache.get(folder);
   if (!cached) {
@@ -60,6 +63,7 @@ interface SecondaryOptions {
   structureIgnore?: string[];
 }
 
+/** Runs the shared cssdoc lint rules and reports violations through Stylelint. */
 const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (root, result) => {
   const valid = utils.validateOptions(
     result,

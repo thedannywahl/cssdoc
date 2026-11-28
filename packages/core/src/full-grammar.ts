@@ -182,6 +182,7 @@ export function unescapeInlineOpeners(
   return result + text.slice(cursor);
 }
 
+/** Masks recognized inline tags while preserving line breaks and source offsets. */
 function maskInlineTags(text: string, tags: readonly InlineTag[]): string {
   const masked = text.split("");
   for (const tag of tags) {
@@ -193,8 +194,10 @@ function maskInlineTags(text: string, tags: readonly InlineTag[]): string {
   return masked.join("");
 }
 
+/** Minimal Markdown AST node shape used by prose-mode inference. */
 type MarkdownAstNode = { type: string } & Record<string, unknown>;
 
+/** Validates the discriminant required to inspect a Markdown AST node. */
 function assertMarkdownAstNode(node: unknown): asserts node is MarkdownAstNode {
   if (
     typeof node !== "object" ||
@@ -206,6 +209,7 @@ function assertMarkdownAstNode(node: unknown): asserts node is MarkdownAstNode {
   }
 }
 
+/** Checks whether an AST node is a reference link with a matching definition. */
 function isResolvedReference(node: MarkdownAstNode, references: Set<string>): boolean {
   return (
     (node.type === "linkReference" || node.type === "imageReference") &&
@@ -214,6 +218,7 @@ function isResolvedReference(node: MarkdownAstNode, references: Set<string>): bo
   );
 }
 
+/** Resolves automatic prose mode by checking parsed Markdown syntax signals. */
 function effectiveMode(
   text: string,
   mode: ProseMode,
