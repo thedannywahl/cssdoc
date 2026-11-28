@@ -168,7 +168,8 @@ incomplete model-only lookup policy.
 
 Each key includes its exact occurrence count. These are local similarities, not package-wide
 exclusions. Re-review them when the fingerprint or count changes. The pre-exception JSON report
-retains all 15 groups and their source fragments.
+retains all 15 Stage 3 groups and their source fragments. Stage 4 retires the canonical-note
+parser exception after consolidating that behavior; the current table contains 14 exceptions.
 
 A restored scratch copy of the typed pseudo-name scanner produced two unreviewed groups and
 native exit 1 while remaining below the 1% cap. This verifies the group gate independently of
@@ -176,23 +177,22 @@ the percentage budget. Focused tests cover source joining and entry precedence, 
 private-target snapshot projection, and incomplete-lookup rejection.
 All 28 builds, 43 checks, 27 test tasks, 52 publication checks, and the docs build passed.
 
-| Key              | Paths                                                                   | Owner           | Reason                                                                                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dup:97972171:3` | `docs/examples/tabs{,.bare,.rscss}.css`                                 | Docs            | Complete standalone examples demonstrate three selector conventions with the same CSS behavior.                                                                                  |
-| `dup:871d6c16:3` | Same three tab examples                                                 | Docs            | Each example must independently declare its properties and base rule.                                                                                                            |
-| `dup:cc7741d4:2` | `docs/examples/tabs.bare.css`, `tabs.rscss.css`                         | Docs            | Overlapping subset of the same standalone fixture family.                                                                                                                        |
-| `dup:814da8ae:2` | `packages/index/src/reference.ts`                                       | Index           | Thin media/container dispatch wrappers select different key parsers and conservative uncertainty policies. The shared lookup implementation is extracted.                        |
-| `dup:0688d6f5:2` | `packages/index/src/reference.ts`                                       | Index           | Prelude and selector lookups share short status guards but require different occurrence-completeness evidence.                                                                   |
-| `dup:1d2cb5b7:2` | `packages/index/src/index.ts`                                           | Index           | Separate typed property/function getters retain distinct public result shapes.                                                                                                   |
-| `dup:d26861bf:2` | `packages/core/src/parse.ts`, `servers/language-server/src/service.ts`  | Core / editor   | Model legend parsing and editor fallback hover retain different comment framing and tag-boundary handling.                                                                       |
-| `dup:8da40c98:2` | `packages/core/src/grammar.ts`, `parse.ts`                              | Core            | Authored grammar and AST compilation normalize canonical selectors in their own contexts. Their small shared-shaped note guards don't justify a configurable parser abstraction. |
-| `dup:8a19d451:2` | `emitters/markdown/src/prose.ts`, `packages/core/src/markdown-links.ts` | Emitters / core | Similar AST edit application serves different policies: Vue-safe prose escaping versus unsafe URL removal.                                                                       |
-| `dup:814be31c:2` | Same two prose files                                                    | Emitters / core | The matching visitor setup belongs to those separate transformations, not a shared sanitizer policy.                                                                             |
-| `dup:a6e47571:2` | `emitters/html/src/index.ts`, `emitters/markdown/src/build.ts`          | Emitters        | Short filtering/sorting assembly remains format-owned; parsing and projection are shared.                                                                                        |
-| `dup:470d0f55:2` | `packages/embedded/src/index.ts`                                        | Embedded        | Parsing and linting are thin adapters over the same projection, with different results and options.                                                                              |
-| `dup:dcf53727:2` | `plugins/eslint/src/index.ts`, `plugins/stylelint/src/index.ts`         | Lint adapters   | Each adapter owns an independent config-cache lifetime. An eight-line loader doesn't justify a new public cache abstraction.                                                     |
-| `dup:11b9ca2f:2` | `docs/.vitepress/theme/CssdocPlayground.vue`                            | Docs            | Small state/slot display fragments stay explicit in the component template.                                                                                                      |
-| `dup:cbf306bc:2` | `packages/providers/src/aspects.ts`                                     | Providers       | Separate diagnostic aspects share five lookup guards but apply different rules.                                                                                                  |
+| Key              | Paths                                                                   | Owner           | Reason                                                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dup:97972171:3` | `docs/examples/tabs{,.bare,.rscss}.css`                                 | Docs            | Complete standalone examples demonstrate three selector conventions with the same CSS behavior.                                                           |
+| `dup:871d6c16:3` | Same three tab examples                                                 | Docs            | Each example must independently declare its properties and base rule.                                                                                     |
+| `dup:cc7741d4:2` | `docs/examples/tabs.bare.css`, `tabs.rscss.css`                         | Docs            | Overlapping subset of the same standalone fixture family.                                                                                                 |
+| `dup:814da8ae:2` | `packages/index/src/reference.ts`                                       | Index           | Thin media/container dispatch wrappers select different key parsers and conservative uncertainty policies. The shared lookup implementation is extracted. |
+| `dup:0688d6f5:2` | `packages/index/src/reference.ts`                                       | Index           | Prelude and selector lookups share short status guards but require different occurrence-completeness evidence.                                            |
+| `dup:1d2cb5b7:2` | `packages/index/src/index.ts`                                           | Index           | Separate typed property/function getters retain distinct public result shapes.                                                                            |
+| `dup:d26861bf:2` | `packages/core/src/parse.ts`, `servers/language-server/src/service.ts`  | Core / editor   | Model legend parsing and editor fallback hover retain different comment framing and tag-boundary handling.                                                |
+| `dup:8a19d451:2` | `emitters/markdown/src/prose.ts`, `packages/core/src/markdown-links.ts` | Emitters / core | Similar AST edit application serves different policies: Vue-safe prose escaping versus unsafe URL removal.                                                |
+| `dup:814be31c:2` | Same two prose files                                                    | Emitters / core | The matching visitor setup belongs to those separate transformations, not a shared sanitizer policy.                                                      |
+| `dup:a6e47571:2` | `emitters/html/src/index.ts`, `emitters/markdown/src/build.ts`          | Emitters        | Short filtering/sorting assembly remains format-owned; parsing and projection are shared.                                                                 |
+| `dup:470d0f55:2` | `packages/embedded/src/index.ts`                                        | Embedded        | Parsing and linting are thin adapters over the same projection, with different results and options.                                                       |
+| `dup:dcf53727:2` | `plugins/eslint/src/index.ts`, `plugins/stylelint/src/index.ts`         | Lint adapters   | Each adapter owns an independent config-cache lifetime. An eight-line loader doesn't justify a new public cache abstraction.                              |
+| `dup:11b9ca2f:2` | `docs/.vitepress/theme/CssdocPlayground.vue`                            | Docs            | Small state/slot display fragments stay explicit in the component template.                                                                               |
+| `dup:cbf306bc:2` | `packages/providers/src/aspects.ts`                                     | Providers       | Separate diagnostic aspects share five lookup guards but apply different rules.                                                                           |
 
 ## Stage 4: complexity pilot
 
@@ -221,6 +221,23 @@ index stays at 84.1. Its remaining four findings are estimated-coverage CRAP fin
 not structural threshold violations. The warning pilot now reports 120 workspace warnings.
 Other structural hotspots still need review before health or these lint rules join the
 required workspace gate.
+
+### AST-to-model builder phases
+
+`buildEntry` moves from 125/189 cyclomatic/cognitive complexity to 3/2. It now orchestrates
+base-class inference, AST collection, authored-description merges, and model assembly.
+The extracted helpers remain below the structural thresholds. Contiguous header and prose
+field groups preserve serialized property order; status merges retain AST replacements,
+and wrapper lookup keeps direct-name precedence, first-alias selection, and recursive traversal.
+Function-description merging still requires a constructor that supplies parameters.
+
+Typed named readers in these paths expose the grammar and compiler's equivalent canonical-note
+parsers. The compiler now uses the existing grammar helper internally, without adding a public
+export or full-only dependency to `/lite`. The `dup:8da40c98:2` exception is retired.
+Parser-file total cognitive complexity falls from 576 to 488, and its maintainability index
+improves from 81.9 to 82.5. The core build, all 43 workspace checks, and all 28 test tasks pass,
+including packed full/lite tests. The collector and element-profile resolver remain structural
+hotspots; strict health is not activated yet.
 
 ### Health and coverage policy
 

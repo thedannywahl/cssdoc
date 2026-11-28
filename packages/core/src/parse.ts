@@ -14,18 +14,13 @@ import {
   CSSDOC_ALIAS_ANNOTATION,
   CSSDOC_ANNOTATION_MARKER,
   CSSDOC_BASE_CLASS_REFERENCE,
-  CSSDOC_CANONICAL_AND_NOTE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
   CSSDOC_DEPRECATED_ANNOTATION,
   CSSDOC_FINAL_COMPOUND,
-  CSSDOC_INLINE_LINK_CONTENT,
-  CSSDOC_LEGACY_INLINE_LINK,
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
-  LEADING_BRACKET,
   LEADING_DOT as REGEX_LEADING_DOT,
-  TRAILING_BRACKET,
   WHITESPACE_RUN,
   ASTERISK_CHAR,
   BRACKET_CLOSE_CHAR,
@@ -45,8 +40,10 @@ import { parseDocComment } from "./full-grammar.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   deriveSelectorName,
+  parseCanonicalAndNote,
   recordNameOf,
   stripCommentFraming,
+  type DocModifier,
   type ParsedDoc,
 } from "./grammar.ts";
 import type {
@@ -99,41 +96,16 @@ const ATTRIBUTE_STATE_TAG =
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-const OPEN_BRACKET: RegExp = LEADING_BRACKET;
-const CLOSE_BRACKET: RegExp = TRAILING_BRACKET;
-const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
-const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
-const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
 const DEPRECATED_INLINE: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
 const ALIAS_INLINE: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
 
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
 
-const normalizeCanonical = (value: string): string =>
-  value.replace(LEADING_DOT, "").replace(OPEN_BRACKET, "").replace(CLOSE_BRACKET, "");
-
-const parseCanonicalAndNote = (
-  raw: string,
-  allowBareCanonical: boolean,
-): { canonical?: string; note?: string } => {
-  const trimmed = raw.trim();
-  const link = LINK.exec(trimmed);
-  if (link) {
-    const canonical = normalizeCanonical(link[1]);
-    const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
-    return { canonical, note };
-  }
-  if (allowBareCanonical) {
-    const bare = BARE.exec(trimmed);
-    if (bare) {
-      const canonical = normalizeCanonical(bare[1]);
-      const note = bare[2].trim() || undefined;
-      return { canonical, note };
-    }
-  }
-  return { note: trimmed || undefined };
-};
+function requiredCapture(value: string | undefined): string {
+  if (value === undefined) throw new Error("A required regex capture did not participate");
+  return value;
+}
 
 /**
  * Reduce an `@scope` at-rule's `params` (e.g. `(.pfx-alert)`) to a bare class name, or `undefined` for
@@ -142,7 +114,7 @@ const parseCanonicalAndNote = (
  */
 export function scopePreludeBase(params: string): string | undefined {
   const inner = params.trim().replace(OPEN_PAREN, "").replace(CLOSE_PAREN, "").trim();
-  return SCOPE_CLASS.exec(inner)?.[1];
+  return SCOPE_CLASS.exec(inner)?.groups.name;
 }
 
 /**
@@ -659,49 +631,8 @@ function buildEntry(
   inlineMode: InlineCommentMode,
   source?: CssSource,
 ): CssDocEntry {
-  // Base selector: an explicit @selector wins immediately when set.
-  // Otherwise infer from bare single-class rules — preferring the one ending with the record name.
-  let className = doc.className ?? "";
-  if (className && !SINGLE_CLASS.test(className)) {
-    // Non-class explicit selector (attribute, ID, :host, compound, …) — trust it as-is.
-  } else if (!className) {
-    const bare = nodes
-      .filter((n): n is ChildNode & { selector: string } => n.type === "rule")
-      .map((n) => n.selector.trim())
-      .filter((sel) => SINGLE_CLASS.test(sel));
-    const nameEsc = RegExp.escape(name);
-    const endsWithName: RegExp = new RegExp(`(?:^|${DASH.source})${nameEsc}$`, "u");
-    // A masked `${p}` prefix abuts the name with no `-` (`.aaaabadge`), so the boundary match above
-    // misses it and would fall through to the first bare rule — a wrapper like `.aaaabadge-wrapper`.
-    // Fall back to any bare class ending in the name (shortest first, so `.badge` beats `.superbadge`).
-    const endsLoose: RegExp = new RegExp(`${nameEsc}$`, "u");
-    className =
-      bare.find((sel) => endsWithName.test(sel.slice(1))) ??
-      bare
-        .filter((sel) => endsLoose.test(sel.slice(1)))
-        .toSorted((a, b) => a.length - b.length)[0] ??
-      bare[0] ??
-      "";
-  }
-  if (!className) className = `${DOT_CHAR}${name}`;
-
-  const acc: Collected = {
-    className,
-    modifiers: new Map(),
-    parts: new Map(),
-    shadowParts: new Map(),
-    pseudoElements: new Map(),
-    states: new Map(),
-    consumed: new Set(),
-    declared: new Map(),
-    functions: new Map(),
-    animations: new Map(),
-    layers: new Map(),
-    conditions: [],
-    todos: [],
-    annotations: new Map(),
-    refs: [],
-  };
+  const className = inferEntryClass(name, doc, nodes);
+  const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");
   const prefixNoDot = className.endsWith(name)
     ? className.slice(1, className.length - name.length) // ".button" − "button" → ""
@@ -721,233 +652,21 @@ function buildEntry(
     undefined,
     ownScopeEligible,
   );
+  mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
+  mergePartDescriptions(doc, acc, inlineMode);
+  mergeDirectDescriptions(doc.cssParts, acc.shadowParts, namedDescription);
+  mergePseudoDescriptions(doc, acc, inlineMode);
+  mergeStateDescriptions(doc, acc);
+  mergePropertyDescriptions(doc, acc);
+  mergeDirectDescriptions(doc.functions, acc.functions, functionDescription);
+  mergeDirectDescriptions(doc.animations, acc.animations, namedDescription);
+  mergeDirectDescriptions(doc.layers, acc.layers, namedDescription);
+  mergeConditionDescriptions(doc, acc);
+  return assembleEntry(name, doc, acc, source);
+}
 
-  // Merge in authored prose; authored @modifier/@part entries also appear even if extraction missed.
-  for (const [modName, mdoc] of doc.modifiers) {
-    const existing = acc.modifiers.get(modName);
-
-    const depInline = mdoc.description?.match(DEPRECATED_INLINE);
-    const aliasInline = mdoc.description?.match(ALIAS_INLINE);
-    const depInlineParsed = depInline ? parseCanonicalAndNote(depInline[1], false) : undefined;
-    const aliasInlineParsed = aliasInline ? parseCanonicalAndNote(aliasInline[1], true) : undefined;
-    const authoredDescription = depInline || aliasInline ? undefined : mdoc.description;
-    // An authored `@deprecated {@link -x}` contributes a canonical; plain text contributes a note. Build
-    // with only the defined keys so merging onto an AST-derived deprecation never clobbers with undefined.
-    // A bare `@deprecated` (no note, no link) still marks the modifier deprecated — as an empty object —
-    // so lint can flag that it lacks a replacement.
-    const dep =
-      mdoc.deprecated || mdoc.deprecatedCanonical || mdoc.deprecatedFlag || depInline
-        ? {
-            ...(mdoc.deprecated ? { note: mdoc.deprecated } : {}),
-            ...(mdoc.deprecatedCanonical ? { canonical: mdoc.deprecatedCanonical } : {}),
-            ...(depInlineParsed?.note ? { note: depInlineParsed.note } : {}),
-            ...(depInlineParsed?.canonical ? { canonical: depInlineParsed.canonical } : {}),
-          }
-        : undefined;
-    const alias =
-      mdoc.alias || mdoc.aliasCanonical || aliasInline
-        ? {
-            ...(mdoc.alias ? { note: mdoc.alias } : {}),
-            ...(mdoc.aliasCanonical ? { canonical: mdoc.aliasCanonical } : {}),
-            ...(aliasInlineParsed?.note ? { note: aliasInlineParsed.note } : {}),
-            ...(aliasInlineParsed?.canonical ? { canonical: aliasInlineParsed.canonical } : {}),
-          }
-        : undefined;
-    if (existing) {
-      existing.description = combineDescription(
-        inlineMode,
-        authoredDescription,
-        existing.description,
-      );
-      if (dep) existing.deprecated = { ...existing.deprecated, ...dep };
-      if (alias) existing.alias = { ...existing.alias, ...alias };
-      if (mdoc.interaction) existing.interaction = true;
-      if (mdoc.global) existing.global = true;
-      if (mdoc.affects) existing.affects = [...(existing.affects ?? []), ...mdoc.affects];
-    } else {
-      const { prop, value } = matcher.analyze(modName);
-      const modSel = doc.modifierSelectors.get(modName);
-      acc.modifiers.set(modName, {
-        name: modName,
-        prop,
-        value,
-        ...(modName.includes(ASTERISK_CHAR) ? { pattern: true } : {}),
-        description: authoredDescription,
-        deprecated: dep,
-        alias,
-        ...(modSel ? { selector: modSel } : {}),
-        ...(mdoc.interaction ? { interaction: true } : {}),
-        ...(mdoc.global ? { global: true } : {}),
-        ...(mdoc.affects ? { affects: mdoc.affects } : {}),
-      });
-    }
-  }
-  for (const [part, description] of doc.parts) {
-    const existing = acc.parts.get(part);
-    const selector = doc.partSelectors.get(part);
-    if (existing) {
-      existing.description = combineDescription(
-        inlineMode,
-        description || undefined,
-        existing.description,
-      );
-      if (selector && !existing.selector) existing.selector = selector;
-    } else {
-      acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
-    }
-  }
-  for (const [part, description] of doc.cssParts) {
-    const existing = acc.shadowParts.get(part);
-    if (existing) existing.description = description || existing.description;
-    else acc.shadowParts.set(part, { name: part, description: description || undefined });
-  }
-  for (const [pseudo, description] of doc.pseudoElements) {
-    const existing = acc.pseudoElements.get(pseudo);
-    if (existing) {
-      existing.description = combineDescription(
-        inlineMode,
-        description || undefined,
-        existing.description,
-      );
-    } else acc.pseudoElements.set(pseudo, { name: pseudo, description: description || undefined });
-  }
-  for (const [rawState, description] of doc.cssStates) {
-    // A `:`-prefixed authored name (`@cssstate :disabled`) is a native pseudo-class state; a bracketed
-    // authored name (`@cssstate [aria-sort="ascending"]`) is an attribute-reflected state. The stored
-    // name/selector for the attribute form must match the auto-derivation below (`key=unquoted-value`),
-    // so an authored description and a CSS-derived usage merge into one state, not two.
-    const isPseudo = rawState.startsWith(COLON_CHAR);
-    const attrMatch = ATTRIBUTE_STATE_TAG.exec(rawState);
-    const state = isPseudo
-      ? rawState.slice(1)
-      : attrMatch
-        ? `${attrMatch[1]}${EQUALS_CHAR}${unquote(attrMatch[2])}`
-        : rawState;
-    const existing = acc.states.get(state);
-    if (existing) existing.description = description || existing.description;
-    else {
-      acc.states.set(state, {
-        name: state,
-        kind: isPseudo ? "pseudo-class" : attrMatch ? "attribute" : "custom",
-        description: description || undefined,
-        ...(attrMatch
-          ? {
-              selector: `${BRACKET_OPEN_CHAR}${attrMatch[1]}${EQUALS_CHAR}${attrMatch[2]}${BRACKET_CLOSE_CHAR}`,
-            }
-          : {}),
-      });
-    }
-  }
-  for (const prop of doc.cssProperties) {
-    const existing = acc.declared.get(prop.name);
-    acc.declared.set(prop.name, {
-      name: prop.name,
-      syntax: prop.syntax ?? existing?.syntax,
-      inherits: existing?.inherits,
-      defaultValue: prop.defaultValue ?? existing?.defaultValue,
-      description: prop.description ?? existing?.description,
-    });
-  }
-  for (const [fnName, description] of doc.functions) {
-    const existing = acc.functions.get(fnName);
-    if (existing) existing.description = description || existing.description;
-    else {
-      acc.functions.set(fnName, {
-        name: fnName,
-        parameters: [],
-        description: description || undefined,
-      });
-    }
-  }
-  for (const [animName, description] of doc.animations) {
-    const existing = acc.animations.get(animName);
-    if (existing) existing.description = description || existing.description;
-    else acc.animations.set(animName, { name: animName, description: description || undefined });
-  }
-  for (const [layerName, description] of doc.layers) {
-    const existing = acc.layers.get(layerName);
-    if (existing) existing.description = description || existing.description;
-    else acc.layers.set(layerName, { name: layerName, description: description || undefined });
-  }
-  for (const cond of doc.conditions) {
-    const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
-    if (existing) existing.description = cond.description || existing.description;
-    else acc.conditions.push({ type: cond.type, query: cond.query, description: cond.description });
-  }
-
-  const modifiers = [...acc.modifiers.values()].toSorted(
-    (a, b) => a.prop.localeCompare(b.prop) || (a.value ?? "").localeCompare(b.value ?? ""),
-  );
-
-  // Consumed tokens: the AST-derived set, annotated with `@tokens` prose. Authored tokens with no
-  // matching `var()` are added too (a token may be consumed indirectly or set outside these rules).
-  const consumedTokens = new Map<string, CssTokenConsumed>();
-  for (const tokenName of acc.consumed) consumedTokens.set(tokenName, { name: tokenName });
-  for (const [tokenName, description] of doc.tokens) {
-    const existing = consumedTokens.get(tokenName);
-    if (existing) existing.description = description || existing.description;
-    else consumedTokens.set(tokenName, { name: tokenName, description: description || undefined });
-  }
-
-  const { structure } = doc;
-
-  // Attach `@wrapper` prose to the matching `@structure` node(s) by derived selector name or aliased selector.
-  if (doc.wrappers.size > 0 && structure?.length) {
-    const applyWrappers = (wrapperNodes: StructureNode[]): void => {
-      for (const node of wrapperNodes) {
-        const derivedName = deriveSelectorName(node.selector);
-        // Try direct lookup by derived name; fall back to alias-based lookup via wrapperSelectors.
-        const description =
-          doc.wrappers.get(derivedName) ??
-          (() => {
-            for (const [key, sel] of doc.wrapperSelectors) {
-              if (sel === node.selector) return doc.wrappers.get(key);
-            }
-            return undefined;
-          })();
-        if (description) node.description = description;
-        applyWrappers(node.children);
-        // A nested `@variant` group has its alternatives in `variants`, not `children`.
-        for (const variant of node.variants ?? []) applyWrappers(variant.nodes);
-      }
-    };
-    applyWrappers(structure);
-    // `structure` is only the first variant's nodes; annotate the rest too when `@variant` is used.
-    for (const variant of doc.structureVariants ?? []) {
-      if (variant.nodes !== structure) applyWrappers(variant.nodes);
-    }
-  }
-
-  const decorators = [
-    ...(doc.decorators.isReadonly ? (["readonly"] as const) : []),
-    ...(doc.decorators.preventExtensions ? (["preventExtensions"] as const) : []),
-    ...(doc.decorators.sealed ? (["sealed"] as const) : []),
-    ...(doc.decorators.frozen ? (["frozen"] as const) : []),
-  ];
-
-  const elements = resolveElementConstraints(doc.elements);
-
-  const memberDeclsByName = new Map<string, { name: string; private: boolean }>();
-  for (const memberName of doc.members ?? []) {
-    if (!memberDeclsByName.has(memberName)) {
-      memberDeclsByName.set(memberName, { name: memberName, private: false });
-    }
-  }
-  for (const member of doc.memberEntries) {
-    const existing = memberDeclsByName.get(member.name);
-    if (existing) {
-      existing.private ||= member.private;
-      continue;
-    }
-    memberDeclsByName.set(member.name, { ...member });
-  }
-  const memberDeclarations = [...memberDeclsByName.values()];
-  const members = memberDeclarations.map((m) => m.name);
-
+function entryHeaderFields(doc: ParsedDoc) {
   return {
-    name,
-    kind: doc.kind ?? "component",
-    className,
     summary: doc.summary,
     remarks: doc.remarks,
     privateRemarks: doc.privateRemarks,
@@ -956,6 +675,66 @@ function buildEntry(
     since: doc.since,
     group: doc.group,
     accessibility: doc.accessibility,
+  };
+}
+
+function entryDocumentationFields(doc: ParsedDoc) {
+  return {
+    examples: doc.examples,
+    ...(doc.prose.length > 0 ? { prose: doc.prose } : {}),
+    ...(doc.exampleLabels ? { exampleLabels: doc.exampleLabels } : {}),
+    ...(doc.privateExamples ? { privateExamples: doc.privateExamples } : {}),
+    structure: doc.structure,
+    structureVariants: doc.structureVariants,
+    structureDescription: doc.structureDescription,
+    demo: doc.demo,
+    deprecated: doc.deprecated,
+    see: doc.see,
+    usage: doc.usage,
+  };
+}
+
+function entryAnnotations(doc: ParsedDoc, acc: Collected): CssDocEntry["annotations"] {
+  return [
+    ...[...doc.annotations, ...acc.annotations].map(([ref, text]) => ({
+      ref,
+      text,
+      ...(doc.privateAnnotationIds?.has(ref) ? { private: true } : {}),
+    })),
+    ...[...(doc.namedAnnotations?.entries() ?? [])].map(([ref, annotation]) => ({
+      ref,
+      text: annotation.text,
+      ...(annotation.private || doc.privateAnnotationIds?.has(ref) ? { private: true } : {}),
+    })),
+  ];
+}
+
+function assembleEntry(
+  name: string,
+  doc: ParsedDoc,
+  acc: Collected,
+  source?: CssSource,
+): CssDocEntry {
+  const { className } = acc;
+  const modifiers = [...acc.modifiers.values()].toSorted(
+    (a, b) => a.prop.localeCompare(b.prop) || (a.value ?? "").localeCompare(b.value ?? ""),
+  );
+  const consumedTokens = entryConsumedTokens(doc, acc);
+  applyWrapperDescriptions(doc);
+  const decorators = [
+    ...(doc.decorators.isReadonly ? (["readonly"] as const) : []),
+    ...(doc.decorators.preventExtensions ? (["preventExtensions"] as const) : []),
+    ...(doc.decorators.sealed ? (["sealed"] as const) : []),
+    ...(doc.decorators.frozen ? (["frozen"] as const) : []),
+  ];
+  const elements = resolveElementConstraints(doc.elements);
+  const memberDeclarations = entryMemberDeclarations(doc);
+  const members = memberDeclarations.map((m) => m.name);
+  return {
+    name,
+    kind: doc.kind ?? "component",
+    className,
+    ...entryHeaderFields(doc),
     modifiers,
     parts: [...acc.parts.values()]
       .toSorted(byName)
@@ -976,29 +755,8 @@ function buildEntry(
     animations: [...acc.animations.values()].toSorted(byName),
     layers: [...acc.layers.values()].toSorted(byName),
     conditions: acc.conditions,
-    examples: doc.examples,
-    ...(doc.prose.length > 0 ? { prose: doc.prose } : {}),
-    ...(doc.exampleLabels ? { exampleLabels: doc.exampleLabels } : {}),
-    ...(doc.privateExamples ? { privateExamples: doc.privateExamples } : {}),
-    structure,
-    structureVariants: doc.structureVariants,
-    structureDescription: doc.structureDescription,
-    demo: doc.demo,
-    deprecated: doc.deprecated,
-    see: doc.see,
-    usage: doc.usage,
-    annotations: [
-      ...[...doc.annotations, ...acc.annotations].map(([ref, text]) => ({
-        ref,
-        text,
-        ...(doc.privateAnnotationIds?.has(ref) ? { private: true } : {}),
-      })),
-      ...[...(doc.namedAnnotations?.entries() ?? [])].map(([ref, annotation]) => ({
-        ref,
-        text: annotation.text,
-        ...(annotation.private || doc.privateAnnotationIds?.has(ref) ? { private: true } : {}),
-      })),
-    ],
+    ...entryDocumentationFields(doc),
+    annotations: entryAnnotations(doc, acc),
     refs: [...doc.refs, ...acc.refs, ...(doc.namedRefs ?? [])],
     decorators,
     compat: doc.compat,
@@ -1011,6 +769,322 @@ function buildEntry(
     ...(source ? { source } : {}),
     ...(doc.customBlocks.size > 0 ? { customBlocks: Object.fromEntries(doc.customBlocks) } : {}),
   };
+}
+
+function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): string {
+  let className = doc.className ?? "";
+  if (!className) {
+    const bare = nodes
+      .filter((n): n is ChildNode & { selector: string } => n.type === "rule")
+      .map((n) => n.selector.trim())
+      .filter((sel) => SINGLE_CLASS.test(sel));
+    const nameEsc = RegExp.escape(name);
+    const endsWithName: RegExp = new RegExp(`(?:^|${DASH.source})${nameEsc}$`, "u");
+    // A masked `${p}` prefix abuts the name with no `-` (`.aaaabadge`), so the boundary match above
+    // misses it and would fall through to the first bare rule — a wrapper like `.aaaabadge-wrapper`.
+    // Fall back to any bare class ending in the name (shortest first, so `.badge` beats `.superbadge`).
+    const endsLoose: RegExp = new RegExp(`${nameEsc}$`, "u");
+    className =
+      bare.find((sel) => endsWithName.test(sel.slice(1))) ??
+      bare
+        .filter((sel) => endsLoose.test(sel.slice(1)))
+        .toSorted((a, b) => a.length - b.length)[0] ??
+      bare[0] ??
+      "";
+  }
+  if (!className) className = `${DOT_CHAR}${name}`;
+  return className;
+}
+
+function createCollected(className: string): Collected {
+  return {
+    className,
+    modifiers: new Map(),
+    parts: new Map(),
+    shadowParts: new Map(),
+    pseudoElements: new Map(),
+    states: new Map(),
+    consumed: new Set(),
+    declared: new Map(),
+    functions: new Map(),
+    animations: new Map(),
+    layers: new Map(),
+    conditions: [],
+    todos: [],
+    annotations: new Map(),
+    refs: [],
+  };
+}
+
+type ModifierDocumentation = Pick<CssModifier, "description" | "deprecated" | "alias">;
+
+function modifierAnnotation(
+  note: string | undefined,
+  canonical: string | undefined,
+  flag: boolean | undefined,
+  inline: string | undefined,
+  allowBareCanonical: boolean,
+): CssModifier["deprecated"] {
+  // Undefined authored keys mustn't erase AST replacements; a bare marker still yields {}.
+  if (!note && !canonical && !flag && inline === undefined) return undefined;
+  const parsed =
+    inline === undefined ? undefined : parseCanonicalAndNote(inline, allowBareCanonical);
+  return {
+    ...(note ? { note } : {}),
+    ...(canonical ? { canonical } : {}),
+    ...(parsed?.note ? { note: parsed.note } : {}),
+    ...(parsed?.canonical ? { canonical: parsed.canonical } : {}),
+  };
+}
+
+function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
+  const { description } = mdoc;
+  const depInline = description === undefined ? undefined : DEPRECATED_INLINE.exec(description);
+  const aliasInline = description === undefined ? undefined : ALIAS_INLINE.exec(description);
+  return {
+    description: depInline || aliasInline ? undefined : description,
+    deprecated: modifierAnnotation(
+      mdoc.deprecated,
+      mdoc.deprecatedCanonical,
+      mdoc.deprecatedFlag,
+      depInline ? requiredCapture(depInline.groups.note) : undefined,
+      false,
+    ),
+    alias: modifierAnnotation(
+      mdoc.alias,
+      mdoc.aliasCanonical,
+      false,
+      aliasInline ? requiredCapture(aliasInline.groups.note) : undefined,
+      true,
+    ),
+  };
+}
+
+function createAuthoredModifier(
+  name: string,
+  mdoc: DocModifier,
+  doc: ParsedDoc,
+  matcher: ModifierMatcher,
+  documentation: ModifierDocumentation,
+): CssModifier {
+  const { prop, value } = matcher.analyze(name);
+  const selector = doc.modifierSelectors.get(name);
+  return {
+    name,
+    prop,
+    value,
+    ...(name.includes(ASTERISK_CHAR) ? { pattern: true } : {}),
+    ...documentation,
+    ...(selector ? { selector } : {}),
+    ...(mdoc.interaction ? { interaction: true } : {}),
+    ...(mdoc.global ? { global: true } : {}),
+    ...(mdoc.affects ? { affects: mdoc.affects } : {}),
+  };
+}
+
+function mergeExistingModifier(
+  existing: CssModifier,
+  mdoc: DocModifier,
+  documentation: ModifierDocumentation,
+  inlineMode: InlineCommentMode,
+): void {
+  existing.description = combineDescription(
+    inlineMode,
+    documentation.description,
+    existing.description,
+  );
+  if (documentation.deprecated) {
+    existing.deprecated = { ...existing.deprecated, ...documentation.deprecated };
+  }
+  if (documentation.alias) existing.alias = { ...existing.alias, ...documentation.alias };
+  if (mdoc.interaction) existing.interaction = true;
+  if (mdoc.global) existing.global = true;
+  if (mdoc.affects) existing.affects = [...(existing.affects ?? []), ...mdoc.affects];
+}
+
+function mergeAuthoredModifiers(
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): void {
+  for (const [modName, mdoc] of doc.modifiers) {
+    const existing = acc.modifiers.get(modName);
+
+    const documentation = modifierDocumentation(mdoc);
+    if (existing) {
+      mergeExistingModifier(existing, mdoc, documentation, inlineMode);
+    } else {
+      acc.modifiers.set(
+        modName,
+        createAuthoredModifier(modName, mdoc, doc, matcher, documentation),
+      );
+    }
+  }
+}
+
+function mergePartDescriptions(
+  doc: ParsedDoc,
+  acc: Collected,
+  inlineMode: InlineCommentMode,
+): void {
+  for (const [part, description] of doc.parts) {
+    const existing = acc.parts.get(part);
+    const selector = doc.partSelectors.get(part);
+    if (existing) {
+      existing.description = combineDescription(
+        inlineMode,
+        description || undefined,
+        existing.description,
+      );
+      if (selector && !existing.selector) existing.selector = selector;
+    } else {
+      acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
+    }
+  }
+}
+
+function namedDescription(name: string, description: string | undefined) {
+  return { name, description };
+}
+
+function functionDescription(name: string, description: string | undefined): CssFunction {
+  return { name, parameters: [], description };
+}
+
+function mergeDirectDescriptions<T extends { name: string; description?: string }>(
+  descriptions: ReadonlyMap<string, string>,
+  collected: Map<string, T>,
+  create: (name: string, description: string | undefined) => T,
+): void {
+  for (const [name, description] of descriptions) {
+    const existing = collected.get(name);
+    if (existing) existing.description = description || existing.description;
+    else collected.set(name, create(name, description || undefined));
+  }
+}
+
+function mergePseudoDescriptions(
+  doc: ParsedDoc,
+  acc: Collected,
+  inlineMode: InlineCommentMode,
+): void {
+  for (const [pseudo, description] of doc.pseudoElements) {
+    const existing = acc.pseudoElements.get(pseudo);
+    if (existing) {
+      existing.description = combineDescription(
+        inlineMode,
+        description || undefined,
+        existing.description,
+      );
+    } else acc.pseudoElements.set(pseudo, { name: pseudo, description: description || undefined });
+  }
+}
+
+function authoredStateIdentity(rawState: string): Pick<CssState, "name" | "kind" | "selector"> {
+  // Attribute keys match AST-derived states; selectors retain the authored quoting.
+  const attrMatch = ATTRIBUTE_STATE_TAG.exec(rawState);
+  if (rawState.startsWith(COLON_CHAR)) {
+    return { name: rawState.slice(1), kind: "pseudo-class" };
+  }
+  if (!attrMatch) return { name: rawState, kind: "custom" };
+  const name = requiredCapture(attrMatch.groups.name);
+  const value = requiredCapture(attrMatch.groups.value);
+  return {
+    name: `${name}${EQUALS_CHAR}${unquote(value)}`,
+    kind: "attribute",
+    selector: `${BRACKET_OPEN_CHAR}${name}${EQUALS_CHAR}${value}${BRACKET_CLOSE_CHAR}`,
+  };
+}
+
+function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
+  for (const [rawState, description] of doc.cssStates) {
+    const identity = authoredStateIdentity(rawState);
+    const existing = acc.states.get(identity.name);
+    if (existing) existing.description = description || existing.description;
+    else {
+      acc.states.set(identity.name, {
+        name: identity.name,
+        kind: identity.kind,
+        description: description || undefined,
+        ...(identity.selector ? { selector: identity.selector } : {}),
+      });
+    }
+  }
+}
+
+function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
+  for (const prop of doc.cssProperties) {
+    const existing = acc.declared.get(prop.name);
+    acc.declared.set(prop.name, {
+      name: prop.name,
+      syntax: prop.syntax ?? existing?.syntax,
+      inherits: existing?.inherits,
+      defaultValue: prop.defaultValue ?? existing?.defaultValue,
+      description: prop.description ?? existing?.description,
+    });
+  }
+}
+
+function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
+  for (const cond of doc.conditions) {
+    const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
+    if (existing) existing.description = cond.description || existing.description;
+    else acc.conditions.push({ type: cond.type, query: cond.query, description: cond.description });
+  }
+}
+
+function entryConsumedTokens(doc: ParsedDoc, acc: Collected): Map<string, CssTokenConsumed> {
+  const consumedTokens = new Map<string, CssTokenConsumed>();
+  for (const tokenName of acc.consumed) consumedTokens.set(tokenName, { name: tokenName });
+  mergeDirectDescriptions(doc.tokens, consumedTokens, namedDescription);
+  return consumedTokens;
+}
+
+function wrapperDescription(doc: ParsedDoc, selector: string): string | undefined {
+  const direct = doc.wrappers.get(deriveSelectorName(selector));
+  if (direct !== undefined) return direct;
+  for (const [key, candidate] of doc.wrapperSelectors) {
+    if (candidate === selector) return doc.wrappers.get(key);
+  }
+  return undefined;
+}
+
+function applyWrappersToNodes(doc: ParsedDoc, nodes: StructureNode[]): void {
+  for (const node of nodes) {
+    const description = wrapperDescription(doc, node.selector);
+    if (description) node.description = description;
+    applyWrappersToNodes(doc, node.children);
+    for (const variant of node.variants ?? []) applyWrappersToNodes(doc, variant.nodes);
+  }
+}
+
+function applyWrapperDescriptions(doc: ParsedDoc): void {
+  const { structure } = doc;
+  if (doc.wrappers.size === 0 || !structure?.length) return;
+  applyWrappersToNodes(doc, structure);
+  for (const variant of doc.structureVariants ?? []) {
+    if (variant.nodes !== structure) applyWrappersToNodes(doc, variant.nodes);
+  }
+}
+
+function entryMemberDeclarations(doc: ParsedDoc): NonNullable<CssDocEntry["memberDeclarations"]> {
+  const memberDeclsByName = new Map<string, { name: string; private: boolean }>();
+  for (const memberName of doc.members ?? []) {
+    if (!memberDeclsByName.has(memberName)) {
+      memberDeclsByName.set(memberName, { name: memberName, private: false });
+    }
+  }
+  for (const member of doc.memberEntries) {
+    const existing = memberDeclsByName.get(member.name);
+    if (existing) {
+      existing.private ||= member.private;
+      continue;
+    }
+    memberDeclsByName.set(member.name, { ...member });
+  }
+  const memberDeclarations = [...memberDeclsByName.values()];
+  return memberDeclarations;
 }
 
 /**

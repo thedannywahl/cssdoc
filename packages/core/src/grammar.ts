@@ -538,14 +538,26 @@ function splitCommentLines(raw: string): string[] {
   return raw.split(LINE_ENDING);
 }
 
-function normalizeCanonical(value: string | undefined): string | undefined {
-  return value?.replace(LEADING_DOT, "").replace(LEADING_BRACKET, "").replace(TRAILING_BRACKET, "");
+function normalizeCanonical(value: string): string {
+  return value.replace(LEADING_DOT, "").replace(LEADING_BRACKET, "").replace(TRAILING_BRACKET, "");
 }
 
-function parseCanonicalAndNote(
+/**
+ * Parse a modifier replacement reference and its accompanying prose.
+ *
+ * @param raw - The annotation body.
+ * @param allowBareCanonical - Whether a bare reference can stand in for an inline link.
+ * @returns The normalized reference and optional note.
+ */
+export function parseCanonicalAndNote(
   raw: string,
   allowBareCanonical: boolean,
-): { canonical?: string; note?: string } {
+): {
+  /** Reference without its class or attribute selector framing. */
+  canonical?: string;
+  /** Prose remaining after the reference. */
+  note?: string;
+} {
   const trimmed = raw.trim();
 
   const link = LINK.exec(trimmed);
