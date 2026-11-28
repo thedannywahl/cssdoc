@@ -14,6 +14,7 @@ type NamedRegExpExecArray<Names extends string> = Omit<RegExpExecArray, "groups"
 
 /** A native regex whose exec method exposes a known set of named captures. */
 export type NamedRegExp<Names extends string> = {
+  /** Execute the native regex, returning typed captures or null when it doesn't match. */
   // oxlint-disable-next-line typescript/method-signature-style -- Preserve the narrowed exec overload before RegExp.
   exec(input: string): NamedRegExpExecArray<Names> | null;
 } & RegExp;
