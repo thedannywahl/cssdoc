@@ -554,6 +554,9 @@ help explain the contract. Keep examples consistent with the implementation and 
 
 The root lint configuration checks TSDoc syntax, requires comments on exported source declarations, and
 uses Oxlint's built-in JSDoc rules to check parameter tags, modifier tags, and `@returns` descriptions.
+It also requires doc comments on unexported top-level function declarations in the refactored core
+and Markdown renderer modules listed in the root Vite config. Describe the helper's contract or the
+reason for the extraction in a short summary.
 If a function documents any parameters, all its parameters must have tags. Functions without any
 parameter tags aren't checked for missing tags. The native parameter-description rule treats a lone
 TSDoc hyphen as a description, so review descriptions for substance. CSS doc-comment examples use the

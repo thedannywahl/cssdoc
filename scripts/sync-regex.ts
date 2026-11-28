@@ -38,6 +38,7 @@ const IDENTIFIER_FRAGMENTS: Readonly<
   CSSDOC_CSSPROP_NAME: "property-suffix",
 };
 
+/** Selects the dimension boundary, numeric capture, and unit capture from a pattern. */
 function dimensionElements(
   name: string,
   ast: AST.RegExpLiteral,
@@ -48,9 +49,6 @@ function dimensionElements(
     throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
   }
   const [boundary, value, unit] = elements;
-  if (!boundary || !value || !unit) {
-    throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
-  }
   return [boundary, value, unit];
 }
 

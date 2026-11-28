@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 import { build, type Metafile } from "esbuild";
 import { expect, test } from "vite-plus/test";
 
-const root = fileURLToPath(new URL("../../..", import.meta.url));
+const workspaceRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 function isMarkdownEngine(path: string): boolean {
   const packages = [
@@ -80,7 +80,7 @@ function packLite(outDir: string): string {
       "--out-dir",
       outDir,
     ],
-    { cwd: root, stdio: "pipe" },
+    { cwd: workspaceRoot, stdio: "pipe" },
   );
   const output = readdirSync(outDir).find((file) => file === "lite.js" || file === "lite.mjs");
   if (!output) throw new Error("The lite pack didn't produce an entry module");
@@ -139,12 +139,16 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
     } as const;
     const sourceGraph = await build({
       ...options,
-      absWorkingDir: root,
+      absWorkingDir: workspaceRoot,
       entryPoints: ["packages/core/src/lite.ts"],
     });
-    const packedGraph = await build({ ...options, absWorkingDir: root, entryPoints: [packed] });
+    const packedGraph = await build({
+      ...options,
+      absWorkingDir: workspaceRoot,
+      entryPoints: [packed],
+    });
     const paths = collectBundleSourcePaths(
-      root,
+      workspaceRoot,
       packed,
       Object.keys(sourceGraph.metafile.inputs),
       Object.keys(packedGraph.metafile.inputs),
@@ -168,7 +172,7 @@ test("phase two bundle gate reports lite, full core, and highlighter sizes", asy
       ] as const
     ).map(async ([name, entry]) => {
       const result = await build({
-        absWorkingDir: root,
+        absWorkingDir: workspaceRoot,
         entryPoints: [entry],
         bundle: true,
         platform: "browser",
@@ -204,10 +208,10 @@ test("phase two bundle gate reports lite, full core, and highlighter sizes", asy
 
 test("the lite dependency audit recognizes a transitive Markdown engine", async () => {
   const graph = await build({
-    absWorkingDir: root,
+    absWorkingDir: workspaceRoot,
     stdin: {
       contents: 'export { fromMarkdown } from "mdast-util-from-markdown";',
-      resolveDir: resolve(root, "packages/core"),
+      resolveDir: resolve(workspaceRoot, "packages/core"),
     },
     bundle: true,
     platform: "browser",
@@ -221,10 +225,10 @@ test("the lite dependency audit recognizes a transitive Markdown engine", async 
 
 test("the lite dependency audit recognizes the runtime model validator", async () => {
   const graph = await build({
-    absWorkingDir: root,
+    absWorkingDir: workspaceRoot,
     stdin: {
       contents: 'export { validateCssDocModel } from "@cssdoc/core/schema";',
-      resolveDir: resolve(root, "packages/core"),
+      resolveDir: resolve(workspaceRoot, "packages/core"),
     },
     bundle: true,
     platform: "browser",

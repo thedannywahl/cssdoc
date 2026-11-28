@@ -54,7 +54,8 @@ const config: UserConfig = mergeConfig(
         { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
         { name: "tsdoc", specifier: "eslint-plugin-tsdoc" },
         // Per-tag mandates aren't applicability-aware; tsdoc.json owns the allowed tag vocabulary.
-        { name: "tsdoc-require-2", specifier: "eslint-plugin-tsdoc-require-2" },
+        { name: "tsdoc-public", specifier: "eslint-plugin-tsdoc-require-2" },
+        { name: "tsdoc-internal", specifier: "./scripts/oxlint-tsdoc-internal.mjs" },
       ],
       rules: { "vite-plus/prefer-vite-plus-imports": "error" },
       overrides: [
@@ -84,7 +85,8 @@ const config: UserConfig = mergeConfig(
           ],
           rules: {
             "tsdoc/syntax": "error",
-            "tsdoc-require-2/require": "error",
+            "tsdoc-public/require": "error",
+            "tsdoc-internal/require": ["warn", { exportMode: "non-exported" }],
             "jsdoc/check-access": "error",
             "jsdoc/check-property-names": "error",
             "jsdoc/empty-tags": "error",

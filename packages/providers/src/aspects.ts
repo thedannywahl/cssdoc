@@ -740,7 +740,7 @@ function privateMemberDeclarationDiagnostic(
   name: string,
   member: RecordInfo,
 ): Diagnostic | undefined {
-  const memberOf = member.entry.memberOf;
+  const { memberOf } = member.entry;
   if (memberOf?.component !== info.entry.name || !memberOf?.private) {
     return structureWarning(
       info,
@@ -1541,6 +1541,7 @@ function modifierHoverDetails(
   return lines;
 }
 
+/** Provides model, usage, completion, hover, and definition aspects for modifiers. */
 export const modifier = {
   /** Check modifier documentation and selector drift across indexed records. */
   model(index: CssDocIndex): Diagnostic[] {
@@ -1639,8 +1640,8 @@ export const modifier = {
     if (!m) return undefined;
     const lines = [
       `${codeSpan(index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry!.className)}`,
+      ...modifierHoverDetails(m, index),
     ];
-    lines.push(...modifierHoverDetails(m, index));
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },
 
@@ -1728,8 +1729,7 @@ export const part = {
   model(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const info of index.records) {
-      out.push(...documentedPartDiagnostics(info, naming));
-      out.push(...authoredPartDiagnostics(info));
+      out.push(...documentedPartDiagnostics(info, naming), ...authoredPartDiagnostics(info));
     }
     return out;
   },

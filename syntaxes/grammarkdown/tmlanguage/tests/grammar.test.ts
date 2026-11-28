@@ -16,8 +16,12 @@ function addIncludeValue(
   }
 }
 
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
 function visitIncludeNode(node: unknown, references: Set<string>, pending: unknown[]): void {
-  if (Array.isArray(node)) {
+  if (isUnknownArray(node)) {
     pending.push(...node);
     return;
   }

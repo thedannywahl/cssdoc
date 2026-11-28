@@ -1,5 +1,7 @@
 <script setup lang="ts">
-defineProps<{ active: string; presets: Record<string, { label: string }> }>();
+import type { Preset } from "./presets.ts";
+
+defineProps<{ active: string; presets: Record<string, Preset> }>();
 const emit = defineEmits<{ select: [key: string] }>();
 </script>
 

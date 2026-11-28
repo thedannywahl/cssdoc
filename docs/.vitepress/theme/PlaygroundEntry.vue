@@ -4,6 +4,7 @@ import type { CssDocEntry } from "@cssdoc/core";
 import PlaygroundEntryFacets from "./PlaygroundEntryFacets.vue";
 import PlaygroundEntryIntro from "./PlaygroundEntryIntro.vue";
 import PlaygroundEntryStructure from "./PlaygroundEntryStructure.vue";
+
 defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
 </script>
 

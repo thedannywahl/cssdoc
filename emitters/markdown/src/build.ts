@@ -226,7 +226,7 @@ function addProviderComponents(
   componentByClass: Map<string, ComponentLink>,
   options: BuildCssApiOptions,
 ): void {
-  const providers = options.providers;
+  const { providers } = options;
   if (!providers) return;
   for (const entry of providers.entries) {
     addProviderComponent(componentByClass, entry, providers, options.includeInternal ?? false);

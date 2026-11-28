@@ -129,7 +129,7 @@ class CaptureSource {
 
   private captureMapAndKey(type: CaptureType): { map?: TypeImport; key?: unknown } {
     if (type.type !== "TSIndexedAccessType") return {};
-    const indexType = type.indexType;
+    const { indexType } = type;
     const key =
       indexType.type === "TSLiteralType" && indexType.literal.type === "Literal"
         ? indexType.literal.value
