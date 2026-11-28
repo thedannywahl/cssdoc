@@ -3,6 +3,7 @@ import type { UserConfig } from "vite-plus";
 
 import { CSSDOC_TAG_NAMES } from "./packages/spec/src/index.ts";
 
+/** Lint plugins shared by workspace and documentation configurations. */
 const lintPlugins: NonNullable<NonNullable<UserConfig["lint"]>["plugins"]> = [
   "eslint",
   "import",
@@ -70,6 +71,7 @@ export const docsLint: Pick<NonNullable<UserConfig["lint"]>, "plugins" | "rules"
   },
 };
 
+/** Shared lint, formatting, and test settings for workspace tooling. */
 export const baseConfig: UserConfig = defineConfig({
   // Rebuilt workspace bundles can leave stale Vitest suite imports in the on-disk module cache.
   test: { fsModuleCache: false },
@@ -724,6 +726,35 @@ export const baseConfig: UserConfig = defineConfig({
   },
 });
 
+/** Base configuration for published libraries. */
 export const libraryConfig: UserConfig = mergeConfig(baseConfig, {
   pack: { deps: { resolveDepSubpath: true }, dts: true, exports: true },
 });
+
+/** Adds standard library tasks with a package-relative type-check script. */
+function libraryTasks(packageTypesScript: string): UserConfig {
+  return mergeConfig(libraryConfig, {
+    run: {
+      tasks: {
+        build: "vp pack",
+        dev: { command: "vp pack --watch", cache: false },
+        test: "vp test",
+        check: "vp check",
+        "type-check": "tsc --noEmit",
+        publint: "publint",
+        attw: `node ${packageTypesScript}`,
+      },
+    },
+  });
+}
+
+/** Common tasks for packages two directories below the workspace root. */
+export const standardLibraryConfig: UserConfig = libraryTasks(
+  "../../scripts/check-package-types.mjs",
+);
+
+/** CodeMirror packages use hand-managed exports and live one directory deeper. */
+export const codemirrorLibraryConfig: UserConfig = mergeConfig(
+  libraryTasks("../../../scripts/check-package-types.mjs"),
+  { pack: { exports: false } },
+);

@@ -525,14 +525,21 @@ export interface ParsedDoc {
   customBlocks: Map<string, string[]>;
 }
 
+/** Normalize the selector prefixes common to part and modifier keys. */
+function simpleSelectorName(sel: string): string | undefined {
+  if (sel.startsWith(DOT_CHAR)) return sel.slice(1);
+  if (sel.startsWith(POUND_CHAR)) return sel.slice(1);
+  if (sel.startsWith(":host")) return "host";
+  return undefined;
+}
+
 /**
  * Derive a short human-readable name from any CSS simple selector — the key used to store and look up
  * `@part`, `@wrapper`, and similar tags keyed by element identity rather than full modifier expression.
  */
 export function deriveSelectorName(sel: string): string {
-  if (sel.startsWith(DOT_CHAR)) return sel.slice(1);
-  if (sel.startsWith(POUND_CHAR)) return sel.slice(1);
-  if (sel.startsWith(":host")) return "host";
+  const simple = simpleSelectorName(sel);
+  if (simple !== undefined) return simple;
 
   const attrKey = SELECTOR_ATTR_KEY.exec(sel)?.groups.name;
   if (attrKey) return attrKey;
@@ -546,9 +553,8 @@ export function deriveSelectorName(sel: string): string {
  * is the convention-normalized form); IDs and `:host` strip their prefix.
  */
 function deriveModifierKey(sel: string): string {
-  if (sel.startsWith(DOT_CHAR)) return sel.slice(1);
-  if (sel.startsWith(POUND_CHAR)) return sel.slice(1);
-  if (sel.startsWith(":host")) return "host";
+  const simple = simpleSelectorName(sel);
+  if (simple !== undefined) return simple;
   if (sel.startsWith(BRACKET_OPEN_CHAR) && sel.endsWith(BRACKET_CLOSE_CHAR)) {
     return sel.slice(1, -1);
   }
@@ -1110,6 +1116,16 @@ function applyPartDescription(
   if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
 }
 
+/** Stores a description under a normalized CSS part, pseudo-element, or slot name. */
+function applyNamedDescription(
+  descriptions: Map<string, string>,
+  rest: string,
+  prefix: RegExp,
+): void {
+  const { head, description } = splitDesc(rest);
+  descriptions.set(head.replace(prefix, ""), description ?? "");
+}
+
 /** Maps supported block-tag names to model updates. */
 const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   selector: (doc, rest) => {
@@ -1174,15 +1190,11 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   csspart: (doc, rest) => {
     // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
-    const { head, description } = splitDesc(rest);
-
-    doc.cssParts.set(head.replace(LEADING_DOT, ""), description ?? "");
+    applyNamedDescription(doc.cssParts, rest, LEADING_DOT);
   },
   pseudo: (doc, rest) => {
     // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
-    const { head, description } = splitDesc(rest);
-
-    doc.pseudoElements.set(head.replace(LEADING_PSEUDO, ""), description ?? "");
+    applyNamedDescription(doc.pseudoElements, rest, LEADING_PSEUDO);
   },
   wrapper: (doc, rest) => {
     applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
@@ -1227,9 +1239,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.cssStates.set(head, description ?? "");
   },
   slot: (doc, rest) => {
-    const { head, description } = splitDesc(rest);
-
-    doc.slots.set(head.replace(LEADING_DOT, ""), description ?? "");
+    applyNamedDescription(doc.slots, rest, LEADING_DOT);
   },
   element: (doc, rest) => {
     const m = ELEMENT.exec(rest);

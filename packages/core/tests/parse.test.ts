@@ -1,9 +1,10 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
-import { blockSourceRange, collectDocCommentBlocks } from "../src/blocks.ts";
+import { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from "../src/blocks.ts";
 import { cardinalityFromMatch } from "../src/cardinality.ts";
 import { frameCommentLines } from "../src/framing.ts";
+import { cssDocEntrySchema } from "../src/generated/model-schema.ts";
 import {
   parsePlainDocComment as parseDocComment,
   parseStructure,
@@ -32,6 +33,7 @@ import { inlineCodeRanges, parseDocComment as parseLiteDocComment } from "../src
 import { ModifierMatcher } from "../src/modifier.ts";
 import { safeProseUrl } from "../src/prose-url.ts";
 import { projectPrivateLinks } from "../src/prose.ts";
+import { createModelJsonSchemas } from "../src/schema.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
 
 test("URL safety handles supplementary characters and rejects control characters", () => {
@@ -877,6 +879,27 @@ test("fences protect tag boundaries and record discovery until a matching closer
   expect(raw.slice(blocks[0].start, blocks[0].end)).toContain("@remarks - Still code.");
   expect(raw.slice(blocks[1].start, blocks[1].end)).toBe("@component real-record");
   expect(recordNameOf(raw)).toBe("real-record");
+});
+
+test("fence ranges retain original CRLF source offsets and exclude structure blocks", () => {
+  const raw = [
+    "/**",
+    " * @example - ```css",
+    " * .button { color: red; }",
+    " * ```",
+    " * @structure - .button",
+    " */",
+  ].join("\r\n");
+  const ranges = docCommentFenceRanges(collectDocCommentBlocks(raw));
+  expect(ranges.map(({ start, end }) => raw.slice(start, end))).toEqual([
+    "```css",
+    ".button { color: red; }",
+    "```",
+  ]);
+});
+
+test("runtime entry schema generation agrees with the published static schema", () => {
+  expect(createModelJsonSchemas().entry).toEqual(cssDocEntrySchema);
 });
 
 test("unclosed nested fences protect all remaining tag-shaped lines", () => {

@@ -96,24 +96,58 @@
   ],
   "duplicates": {
     "mode": "mild",
-    "minTokens": 50,
-    "minLines": 5,
+    "minTokens": 40,
+    "minLines": 4,
     "minOccurrences": 2,
     "skipLocal": false,
     "near": true,
     "threshold": 1,
     // Fingerprint-specific exceptions are reviewed against current clone evidence.
     // Remove stale entries and never replace them with broad path-based ignores.
+    // See docs/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
+      // docs/examples/tabs{,.bare,.rscss}.css: standalone examples share CSS behavior.
       "dup:97972171:3",
+      // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
       "dup:814da8ae:2",
+      // docs/examples/tabs{,.bare,.rscss}.css: each example declares its own properties and base rule.
       "dup:871d6c16:3",
+      // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
       "dup:a6e47571:2",
+      // packages/embedded/src/index.ts: parsing and linting project the same source into different results.
       "dup:470d0f55:2",
+      // packages/index/src/index.ts: property and function getters return different public shapes.
       "dup:1d2cb5b7:2",
+      // plugins/eslint/src/index.ts and plugins/stylelint/src/index.ts: independent config-cache lifetimes.
       "dup:dcf53727:2",
+      // docs/examples/tabs.bare.css and tabs.rscss.css: overlapping standalone example fragments.
       "dup:cc7741d4:2",
+      // packages/providers/src/aspects.ts: diagnostic aspects share guards but apply different rules.
       "dup:cbf306bc:2",
+      // packages/cli/src/index.ts and plugins/stylelint/src/index.ts: host-specific config-cache lifetimes.
+      "dup:5ad131e3:2",
+      // packages/core/src/modifier.ts: pseudo-class and pseudo-element scanners use distinct typed patterns.
+      "dup:446b8ba8:2",
+      // emitters/html/src/index.ts and emitters/json/src/index.ts: sorting and directory setup for different formats.
+      "dup:f19bd55a:2",
+      // emitters/markdown/src/build.ts: component and member lookups have different sources and value types.
+      "dup:2407f8e1:2",
+      // emitters/llms/src/index.ts and emitters/markdown/src/render.ts: shared public projection options.
+      "dup:8d53edf7:2",
+      // scripts/benchmark-metadata.mjs and scripts/summarize-coverage.mjs: short local tool-version reads.
+      "dup:1e4e61d9:2",
+      // emitters/markdown/src/render.ts: section coordinators preserve different output ordering.
+      "dup:dafd8a44:2",
+      // packages/index/src/index.ts: deprecation and alias methods expose different public meanings.
+      "dup:a82e6145:2",
+      // packages/providers/src/highlighting.ts: matching parameters feed different highlighting logic.
+      "dup:22fe5590:2",
+      // packages/index/src/index.ts: overlapping subset of the deprecation and alias signatures.
+      "dup:44be2490:2",
+      // servers/language-server/src/service.ts: hover and definition use different embedded-CSS resolution paths.
+      "dup:02fc4f24:2",
+      // servers/language-server/src/server.ts: change and close handlers perform different lifecycle work.
+      "dup:de51eb4c:2",
     ],
   },
   "rules": {
@@ -339,7 +373,8 @@
           "docs/scripts/**",
           "**/scripts/**",
           "**/*.config.{ts,mjs}",
-          "vite.config.base.ts",
+          "vite.shared.ts",
+          "eslint.shared.mjs",
         ],
       },
     ],

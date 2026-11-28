@@ -260,14 +260,7 @@ function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions)
  */
 export function toMermaid(roots: StructureNode[], options: MermaidOptions = {}): string {
   if (roots.length === 0) return "";
-  const { nodes, edges, links } = renderTrees([{ roots }], options);
-  return [
-    `flowchart ${options.direction ?? "TD"}`,
-    ...nodes,
-    ...edges,
-    ...links,
-    ...CLASS_DEFS.map((d) => `  ${d}`),
-  ].join("\n");
+  return renderFlowchart(renderTrees([{ roots }], options), options);
 }
 
 /**
@@ -288,7 +281,14 @@ export function toMermaidVariants(
     .filter((v) => v.nodes.length)
     .map((v, i) => ({ roots: v.nodes, label: v.name ?? `Variant ${i + 1}` }));
   if (groups.length === 0) return "";
-  const { nodes, edges, links } = renderTrees(groups, options);
+  return renderFlowchart(renderTrees(groups, options), options);
+}
+
+/** Assembles a flowchart from the shared node rendering. */
+function renderFlowchart(
+  { nodes, edges, links }: Pick<MermaidRenderState, "nodes" | "edges" | "links">,
+  options: MermaidOptions,
+): string {
   return [
     `flowchart ${options.direction ?? "TD"}`,
     ...nodes,

@@ -1,7 +1,7 @@
 import { configDefaults, defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
-import { baseConfig, docsLint } from "./vite.config.base.ts";
+import { baseConfig, docsLint } from "./vite.shared.ts";
 
 // Coding agents create git worktrees here; each holds a full copy of the repo whose stale source would
 // otherwise be linted, formatted, and (via Vitest's file discovery) test-run. Ignore both the bare and
@@ -251,7 +251,7 @@ const config: UserConfig = mergeConfig(
         "fallow:health:measured": {
           cache: false,
           command:
-            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json",
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
         },
         bench: {
           cache: false,

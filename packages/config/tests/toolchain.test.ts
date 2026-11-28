@@ -20,10 +20,12 @@ import { type ParseError, parse as parseJsonc } from "jsonc-parser";
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import docsConfig from "../../../docs/vite.config.ts";
+import htmlConfig from "../../../emitters/html/vite.config.ts";
+import codemirrorConfig from "../../../syntaxes/cssdoc/codemirror/vite.config.ts";
 import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
-import { baseConfig } from "../../../vite.config.base.ts";
 import rootConfig from "../../../vite.config.ts";
+import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import { CSSDOC_TAG_NAMES, CSSDOC_TAGS } from "../../spec/src/index.ts";
@@ -576,6 +578,20 @@ test("the TypeScript catalog matches the compiler revision targeted by Vite+'s t
 });
 
 test("merged Vite configs retain package-specific pack settings and tasks", () => {
+  expect(htmlConfig).toMatchObject({
+    pack: { deps: { resolveDepSubpath: true }, dts: true, exports: true },
+    run: {
+      tasks: {
+        build: "vp pack",
+        dev: { command: "vp pack --watch", cache: false },
+        test: "vp test",
+        check: "vp check",
+        "type-check": "tsc --noEmit",
+        publint: "publint",
+        attw: "node ../../scripts/check-package-types.mjs",
+      },
+    },
+  });
   expect(cliConfig).toMatchObject({
     lint: { options: { typeAware: true, typeCheck: true } },
     pack: {
@@ -589,6 +605,10 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   expect(grammarConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
     run: { tasks: { generate: { command: "node scripts/generate.mjs", cache: false } } },
+  });
+  expect(codemirrorConfig).toMatchObject({
+    pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
+    run: { tasks: { attw: "node ../../../scripts/check-package-types.mjs" } },
   });
   expect(regexConfig.pack).toEqual({ entry: "src/index.ts", dts: true });
   expect(docsConfig).not.toHaveProperty("pack");

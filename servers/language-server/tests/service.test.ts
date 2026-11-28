@@ -3,6 +3,7 @@ import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES, resolveRuleSeverities } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { hoverPlaintext } from "../src/plaintext.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 const CSS = `
@@ -25,6 +26,24 @@ const summaryWarnSeverities = resolveRuleSeverities({ "missing-summary": "warn" 
 
 // Single-line helper: cursor at `character` on line 0.
 const positionAt = (character: number) => ({ line: 0, character });
+
+test("plaintext hover preserves readable structure and link destinations", () => {
+  const markdown = [
+    "# Button",
+    "",
+    "Use [the guide](https://example.com) and `--button-gap`.",
+    "",
+    "- First",
+    "- Second",
+    "",
+    "```css",
+    ".button { color: red; }",
+    "```",
+  ].join("\n");
+  expect(hoverPlaintext(markdown)).toBe(
+    "Button\nUse the guide (https://example.com) and --button-gap.\n\n- First\n- Second\n\n.button { color: red; }",
+  );
+});
 
 test("CSS diagnostics honor the configured unused-expectation severity", () => {
   const index = createIndex("");

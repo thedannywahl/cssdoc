@@ -75,7 +75,9 @@ vp run bench                  # serial Vitest 5 workloads; separate from tests a
 Coverage includes hand-authored TypeScript under the workspace `src` directories and
 `docs/.vitepress`; generated files, tests, declarations, fixtures, examples, vendored inputs, and
 build output are excluded. Reports and per-package summaries go to the ignored
-`.coverage-reports/` directory. CI uploads HTML, Istanbul JSON, and the measured Fallow result.
+`.coverage-reports/` directory. CI uploads HTML, Istanbul JSON, and both full-workspace and
+production-mode measured Fallow reports. Production mode excludes tests and many tooling files, but still
+includes the docs site; neither report is a complete measurement of subprocess or browser execution.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
 The benchmark task writes one JSON result per stable workload plus runner metadata to the ignored
@@ -99,10 +101,10 @@ local source-mapped CRAP, not licensed temporal verdicts. Mutation pilots use
 runner, while `vp run @cssdoc/regex#fallow:mutation` selects regex fixtures.
 The manual Fallow pilot workflow doesn't add required PR gates.
 
-Package configs merge shared lint, format, and library pack settings from `vite.config.base.ts`.
+Package configs merge shared lint, format, and library pack settings from `vite.shared.ts`.
 Source modules use ESM. The extension's css-tree shim retains `require` because esbuild resolves it
 to the dependency's CommonJS implementation for the bundled server.
-Package commands remain in each package's `vite.config.ts` as Vite tasks. The remaining
+Package commands use shared Vite tasks where they match and package-specific config where they differ. The remaining
 `package.json` scripts bridge the install-time `prepare` and publish-time `prepublishOnly` lifecycle
 hooks to those tasks.
 The extension's Lit example is type-checked, not exempted from safety rules. Browser examples use

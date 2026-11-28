@@ -1,7 +1,7 @@
 import markdown from "@eslint/markdown";
 import { defineConfig } from "eslint/config";
 
-import jsonConfig from "../eslint.config.mjs";
+import jsonConfig from "../eslint.shared.mjs";
 
 export default defineConfig([
   ...jsonConfig,

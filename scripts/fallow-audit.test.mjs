@@ -14,7 +14,7 @@ const config = {
   failOnParseError: true,
   health: { maxCyclomatic: 20, maxCognitive: 15 },
   rules: { "complexity-cyclomatic": "error", "complexity-cognitive": "error" },
-  duplicates: { minTokens: 50, minLines: 5, threshold: 1, near: true },
+  duplicates: { minTokens: 40, minLines: 4, threshold: 1, near: true },
   boundaries: {
     zones: [
       { name: "app", patterns: ["main.ts"] },
@@ -149,6 +149,24 @@ test.each(["health", "architecture", "dupes"])(
     expect(failed.status).toBe(1);
   },
 );
+
+test("the duplication gate detects a four-line clone below the former line floor", () => {
+  const dir = fixture();
+  const body = [
+    "const first = input * 7 + 11 + input * 3;",
+    "const second = input * 13 + 17 + input * 5;",
+    "return first + second + input * 19 + first * second;",
+  ].join("\n");
+  writeFileSync(join(dir, "library.ts"), `export function value(input: number) {\n${body} }`);
+  writeFileSync(
+    join(dir, "main.ts"),
+    `function clone(input: number) {\n${body} }\nconsole.log(clone(1));`,
+  );
+  expect(run(dir, "dupes", "--min-lines", "5", "--fail-on-issues").status).toBe(0);
+  const failed = run(dir, "dupes", "--fail-on-issues");
+  expect(failed.status).toBe(1);
+  expect(JSON.parse(failed.stdout).stats.clone_groups).toBeGreaterThan(0);
+});
 
 test.each([[[]], [["--advisory"]]])(
   "missing base remains a tool failure with wrapper flags %j",

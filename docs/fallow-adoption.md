@@ -147,7 +147,7 @@ The native architecture command returned exit 1 and reported each category.
 
 ## Stage 3: duplication and capture consistency
 
-The frozen scan uses mild normalization, 50 tokens, five lines, two occurrences, local clones,
+The initial scan used mild normalization, 50 tokens, five lines, two occurrences, local clones,
 and near-miss detection. Its positive adjusted percentage cap is 1%. The native `--fail-on-issues`
 gate separately rejects every unreviewed group, including a changed exception fingerprint or count.
 
@@ -704,20 +704,76 @@ report scores **97.1/A** across 4,241 analyzed functions and retains 57 CRAP adv
 health functions, so the CRAP results are mixed rather than fully measured; they remain
 advisory. The coverage workload is not evidence that every function ran.
 
-The final `ignoredClones` configuration contains nine active fingerprints. A no-exceptions
+At the Stage 7 checkpoint, the `ignoredClones` configuration contained nine active fingerprints. A no-exceptions
 report confirms all nine fingerprints and occurrence counts match; three fingerprints from
 the earlier 12-entry set are stale and have been removed. At the frozen 50-token / 5-line
 floor, the raw report has nine groups and 20 instances (0.583%); the reviewed exceptions leave
 0% adjusted duplication, and the required duplication gate passes.
 
-A sensitivity run at 40 tokens / 4 lines finds 27 groups and 71 instances (1.952% raw).
-The same nine exact exceptions leave 18 groups and 51 instances (1.399% adjusted), above the
-1% cap. The lower floor remains unpromoted pending review or consolidation of the newly exposed
-groups. The production dead-code scan also reports Fallow's known `*.config.*` limitation:
-it excludes imported `eslint.config.mjs` and `vite.config.base.ts` from production analysis.
+A sensitivity run at 40 tokens / 4 lines found 27 groups and 71 instances (1.952% raw).
+The same nine exact exceptions left 18 groups and 51 instances (1.399% adjusted), above the
+1% cap. The production dead-code scan also reported Fallow's `*.config.*` limitation:
+it excluded imported `eslint.config.mjs` and `vite.config.base.ts` from production analysis.
+The follow-up below addresses both.
 
 The temporary mutation checkout was removed after preserving its reports locally. The PR audit
 and opt-in staged hook are implemented; all seven additional analyses have evidence and a scoped
 decision. Semantic completeness, regex mutation execution, and licensed runtime classification
 remain explicit limitations, not clean results. Hosted Linux CI and a Snyk scan weren't run
 from this session. Pushing, releasing, and paid/cloud monitoring remain outside this work.
+
+## Follow-up: smaller clones, measured scope, and config discovery
+
+The required duplication scan now uses 40 tokens and four lines with the existing 1% cap and
+zero-unreviewed-group gate. Shared Vite tasks replace 16 identical package configurations and
+two CodeMirror configurations. Shared grammar, query-condition, and Mermaid helpers remove
+four other groups. A four-line fixture passes at the old five-line floor and fails the new gate.
+The no-exception report has 21 groups and 44 instances at 1.007% raw duplication. All 21 exact
+fingerprints and counts match the reviewed configuration; adjusted duplication is 0%.
+The original nine reviewed groups are documented above. The twelve additional groups are:
+
+| Key              | Paths                                   | Owner      | Reason                                                                                               |
+| ---------------- | --------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `dup:5ad131e3:2` | CLI, Stylelint adapter                  | CLI / lint | Separate config caches have different host lifetimes.                                                |
+| `dup:446b8ba8:2` | core modifier matcher                   | Core       | State and element scanners use different typed regexes and sets; their selection helper is shared.   |
+| `dup:f19bd55a:2` | HTML and JSON emitters                  | Emitters   | A short sort-and-create-directory fragment precedes different output formats.                        |
+| `dup:2407f8e1:2` | Markdown build                          | Markdown   | Component and member lookup maps have different value types and sources.                             |
+| `dup:8d53edf7:2` | LLM and Markdown emitters               | Emitters   | Independent renderers pass the same public projection options to the shared projection.              |
+| `dup:1e4e61d9:2` | Benchmark and coverage metadata scripts | Tooling    | Two short local version reads don't justify a separate shared module.                                |
+| `dup:dafd8a44:2` | Markdown renderer                       | Markdown   | Two section coordinators preserve different output ordering.                                         |
+| `dup:a82e6145:2` | Index                                   | Index      | Deprecation and alias methods have distinct public meanings and documentation.                       |
+| `dup:22fe5590:2` | Provider highlighting                   | Providers  | The same parameter shape feeds different Markdown and inline highlighting.                           |
+| `dup:44be2490:2` | Index                                   | Index      | Overlapping subset of the deprecation and alias signature group.                                     |
+| `dup:02fc4f24:2` | Language service                        | Editor     | Hover and definition independently project embedded CSS before different resolution paths.           |
+| `dup:de51eb4c:2` | Language server                         | Editor     | Document change and close handlers share a short refresh guard but perform different lifecycle work. |
+
+`vp run fallow:health:measured` now writes both `fallow-measured.json` and
+`fallow-measured-production.json` from the same fresh coverage run. The latter uses Fallow's
+production mode, excluding tests and many tooling files while retaining the docs site; it isn't a pure
+published-package scope. Fallow reports global mapping totals even when a path or workspace
+filters findings, so those filters can't locate every unmatched function.
+
+The follow-up run passed 51 test files and 2,914 tests; coverage was 83.90% lines and 72.67%
+branches, with all configured floors met. The full report matched 1,829 of 4,237 functions and
+has 53 CRAP advisories: 37 Istanbul and 16 estimated. The production report matched 1,805 of
+1,869 functions and 101 of 103 Istanbul files; it has 38 advisories, including three estimates
+in Vue components. Source-level tests now exercise plaintext hover, source-mapped fenced ranges,
+and runtime schema generation. Those remove four formerly critical advisories. The remaining
+critical advisory is the docs `transformHead` callback, which the coverage workload doesn't
+exercise. Browser, subprocess, and uninstrumented Vue execution remain gaps, so CRAP isn't a
+blocking gate. A matching Istanbul entry, including zero coverage, is not proof of runtime absence.
+
+An exploratory production report with `--max-crap 0.01` exposes all 64 estimated functions:
+36 in Vue components; 19 in instrumented TypeScript source (13 provider aspects, three ESLint
+adapter methods, two index callbacks, and one core constructor); and nine in docs plugin JS,
+VS Code tooling/examples, and shared Vite tooling. For the 19 TypeScript functions, Istanbul has
+nearby entries with suffixed names or different start columns; those discrepancies are a likely
+matching limitation, not evidence that the functions lack tests. The two coverage files outside
+production discovery are the intentionally excluded docs build plugins `bundle-budget.ts` and
+`pantoken-theme.ts`. A broader gate needs verified mapping for these forms and an instrumented
+browser/subprocess workload, not just a lower estimated-function count.
+
+The shared Vite and ESLint definitions now live in `vite.shared.ts` and `eslint.shared.mjs`,
+outside Fallow's built-in `*.config.*` production exclusion. Actual configuration entry files
+retain their normal names. The full and production dead-code scans pass without the former
+excluded-import warning, and the shared files are explicitly owned by the tools boundary.

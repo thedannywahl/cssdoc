@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
-import { baseConfig } from "../../vite.config.base.ts";
+import { baseConfig } from "../../vite.shared.ts";
 
 // This package is bundled with esbuild (see the `build` task), not `vp pack`, because a VS Code
 // extension must ship as a self-contained CommonJS bundle. Vite+ still handles format, lint, and

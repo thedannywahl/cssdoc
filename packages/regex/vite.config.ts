@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
-import { baseConfig } from "../../vite.config.base.ts";
+import { baseConfig } from "../../vite.shared.ts";
 
 const config: UserConfig = mergeConfig(
   baseConfig,

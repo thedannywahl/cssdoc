@@ -1187,9 +1187,7 @@ function normalizeSupportsFeature(node: Extract<CssNode, { type: "FeatureFunctio
 
 /** Validates a supports condition and tracks its operator identifiers. */
 function normalizeSupportsCondition(node: Condition, state: SupportsNormalization): void {
-  const status = classifyQueryCondition(node, state.nestedConditions);
-  if (status === "invalid") state.invalid = true;
-  else if (status === "unsupported") state.unsupported = true;
+  normalizeQueryCondition(node, state);
   for (const child of node.children) {
     if (child.type === "Identifier") state.operators.add(child);
   }
@@ -1457,7 +1455,10 @@ function normalizeQueryIdentifier(node: Identifier, state: QueryNormalization): 
 }
 
 /** Validates a query condition and updates normalization state. */
-function normalizeQueryCondition(node: Condition, state: QueryNormalization): void {
+function normalizeQueryCondition(
+  node: Condition,
+  state: Pick<QueryNormalization, "invalid" | "unsupported" | "nestedConditions">,
+): void {
   const status = classifyQueryCondition(node, state.nestedConditions);
   if (status === "invalid") state.invalid = true;
   else if (status === "unsupported") state.unsupported = true;
