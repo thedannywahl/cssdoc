@@ -38,25 +38,48 @@ const IDENTIFIER_FRAGMENTS: Readonly<
   CSSDOC_CSSPROP_NAME: "property-suffix",
 };
 
-function dimensionFragment(name: string, ast: AST.RegExpLiteral): string {
+function dimensionElements(
+  name: string,
+  ast: AST.RegExpLiteral,
+): readonly [AST.Element, AST.Element, AST.Element] {
   const { alternatives } = ast.pattern;
   const elements = alternatives[0]?.elements;
-  const boundary = elements?.[0];
-  const value = elements?.[1];
-  const unit = elements?.[2];
+  if (alternatives.length !== 1 || elements?.length !== 3) {
+    throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
+  }
+  const [boundary, value, unit] = elements;
+  if (!boundary || !value || !unit) {
+    throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
+  }
+  return [boundary, value, unit];
+}
+
+function assertDimensionBoundary(name: string, boundary: AST.Element): void {
+  if (boundary.type !== "Assertion" || boundary.kind !== "lookbehind" || !boundary.negate) {
+    throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
+  }
+}
+
+function dimensionUnitCapture(
+  name: string,
+  value: AST.Element,
+  unit: AST.Element,
+): AST.CapturingGroup {
   if (
-    alternatives.length !== 1 ||
-    elements?.length !== 3 ||
-    boundary?.type !== "Assertion" ||
-    boundary.kind !== "lookbehind" ||
-    !boundary.negate ||
-    value?.type !== "CapturingGroup" ||
-    unit?.type !== "CapturingGroup" ||
+    value.type !== "CapturingGroup" ||
+    unit.type !== "CapturingGroup" ||
     unit.alternatives.length !== 1
   ) {
     throw new Error(`${name}: expected a dimension boundary, numeric capture, and unit capture`);
   }
-  return unit.alternatives[0].raw;
+  return unit;
+}
+
+function dimensionFragment(name: string, ast: AST.RegExpLiteral): string {
+  const [boundary, value, unit] = dimensionElements(name, ast);
+  assertDimensionBoundary(name, boundary);
+  const unitCapture = dimensionUnitCapture(name, value, unit);
+  return unitCapture.alternatives[0].raw;
 }
 
 function outerCapture(name: string, ast: AST.RegExpLiteral): AST.CapturingGroup {
