@@ -96,23 +96,30 @@ function circularReferenceMode(
   return value;
 }
 
+function editorBooleanSettings(value: Record<string, unknown>, settings: ClientSettings): void {
+  for (const key of ["providerDiscovery", "providerGlobs"] as const) {
+    if (!(key in value)) continue;
+    if (typeof value[key] !== "boolean") {
+      throw new TypeError(`cssdoc.editor.${key} must be a boolean`);
+    }
+    settings[key] = value[key];
+  }
+}
+
+function editorScanDepth(value: Record<string, unknown>): number | undefined {
+  if (!("providerScanDepth" in value)) return undefined;
+  const depth = value.providerScanDepth;
+  if (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0) {
+    throw new TypeError("cssdoc.editor.providerScanDepth must be a non-negative integer");
+  }
+  return depth;
+}
+
 function editorSettings(value: unknown, settings: ClientSettings): void {
   if (!isRecord(value)) throw new TypeError("cssdoc.editor must be an object");
-  for (const key of ["providerDiscovery", "providerGlobs"] as const) {
-    if (key in value) {
-      if (typeof value[key] !== "boolean") {
-        throw new TypeError(`cssdoc.editor.${key} must be a boolean`);
-      }
-      settings[key] = value[key];
-    }
-  }
-  if ("providerScanDepth" in value) {
-    const depth = value.providerScanDepth;
-    if (typeof depth !== "number" || !Number.isInteger(depth) || depth < 0) {
-      throw new TypeError("cssdoc.editor.providerScanDepth must be a non-negative integer");
-    }
-    settings.providerScanDepth = depth;
-  }
+  editorBooleanSettings(value, settings);
+  const depth = editorScanDepth(value);
+  if (depth !== undefined) settings.providerScanDepth = depth;
   if ("circularReferenceMode" in value) {
     settings.circularReferenceMode = circularReferenceMode(value.circularReferenceMode);
   }
@@ -206,8 +213,7 @@ export function discoverConfigDirectories(root: string, depth: number): string[]
   const found = new Set<string>();
   const pending = [{ dir: root, level: 0 }];
   const excluded = new Set(["node_modules", "dist", "build"]);
-  while (pending.length > 0) {
-    const { dir, level } = pending.pop()!;
+  const scanDirectory = (dir: string, level: number): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === "cssdoc.json" || entry.name === "cssdoc.jsonc") found.add(dir);
       if (
@@ -219,8 +225,31 @@ export function discoverConfigDirectories(root: string, depth: number): string[]
         pending.push({ dir: join(dir, entry.name), level: level + 1 });
       }
     }
+  };
+  while (pending.length > 0) {
+    const { dir, level } = pending.pop()!;
+    scanDirectory(dir, level);
   }
   return [...found].toSorted();
+}
+
+function explicitStylesheets(bases: readonly string[], paths: readonly string[]): string[] {
+  return [...new Set(bases.flatMap((root) => paths.map((path) => resolve(root, path))))].toSorted();
+}
+
+function globbedStylesheets(
+  roots: readonly string[],
+  include: readonly string[],
+  exclude: readonly string[],
+): string[] {
+  const files = new Set<string>();
+  for (const root of roots) {
+    for (const path of globSync([...include], { cwd: root, exclude: [...exclude] })) {
+      const file = isAbsolute(path) ? path : resolve(root, path);
+      if (statSync(file).isFile()) files.add(file);
+    }
+  }
+  return [...files].toSorted();
 }
 
 /**
@@ -237,16 +266,9 @@ export function discoverStylesheets(
   const bases = roots.length > 0 ? roots : [process.cwd()];
   const explicit = options.css;
   if (explicit !== undefined) {
-    return [...new Set(bases.flatMap((root) => explicit.map((p) => resolve(root, p))))].toSorted();
+    return explicitStylesheets(bases, explicit);
   }
   const include = options.include ?? ["**/*.css"];
   const exclude = options.exclude ?? ["**/node_modules/**"];
-  const files = new Set<string>();
-  for (const root of roots) {
-    for (const path of globSync([...include], { cwd: root, exclude: [...exclude] })) {
-      const file = isAbsolute(path) ? path : resolve(root, path);
-      if (statSync(file).isFile()) files.add(file);
-    }
-  }
-  return [...files].toSorted();
+  return globbedStylesheets(roots, include, exclude);
 }
