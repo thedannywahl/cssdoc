@@ -193,6 +193,27 @@ function maskInlineTags(text: string, tags: readonly InlineTag[]): string {
   return masked.join("");
 }
 
+type MarkdownAstNode = { type: string } & Record<string, unknown>;
+
+function assertMarkdownAstNode(node: unknown): asserts node is MarkdownAstNode {
+  if (
+    typeof node !== "object" ||
+    node === null ||
+    !("type" in node) ||
+    typeof node.type !== "string"
+  ) {
+    throw new Error("Invalid Markdown AST node");
+  }
+}
+
+function isResolvedReference(node: MarkdownAstNode, references: Set<string>): boolean {
+  return (
+    (node.type === "linkReference" || node.type === "imageReference") &&
+    typeof node.identifier === "string" &&
+    references.has(node.identifier)
+  );
+}
+
 function effectiveMode(
   text: string,
   mode: ProseMode,
@@ -232,22 +253,8 @@ function effectiveMode(
   let markdown = false;
   let paragraphs = 0;
   const visit = (node: unknown): void => {
-    if (
-      typeof node !== "object" ||
-      node === null ||
-      !("type" in node) ||
-      typeof node.type !== "string"
-    ) {
-      throw new Error("Invalid Markdown AST node");
-    }
-    if (
-      (node.type === "linkReference" || node.type === "imageReference") &&
-      "identifier" in node &&
-      typeof node.identifier === "string" &&
-      references.has(node.identifier)
-    ) {
-      markdown = true;
-    }
+    assertMarkdownAstNode(node);
+    if (isResolvedReference(node, references)) markdown = true;
     if (signals.has(node.type)) markdown = true;
     if (node.type === "paragraph") paragraphs++;
     if ("children" in node) {

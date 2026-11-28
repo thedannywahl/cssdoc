@@ -633,6 +633,16 @@ have no findings under either policy.
 | @cssdoc/stylelint-plugin        |             1 |              1 |       0 |        1 |
 | **Total**                       |       **118** |        **172** | **112** |   **60** |
 
+### Stage 7 refactoring progress (ongoing)
+
+Using the same temporary 15/10 candidate config, the latest report has 149 findings: 78
+error-level complexity findings and 71 advisory findings. That is 34 fewer blockers than the
+112-error starting candidate; the warning count is tracked separately because it includes
+estimated-CRAP findings. Refactoring has covered the core block and Markdown boundary scanners,
+index selector and prelude normalization, and core reference, inline-tag, prose, Markdown-mode,
+and doc-comment grammar paths. The current 20/15 health gate remains unchanged and passes at
+96 (A); stricter budgets remain unpromoted pending the remaining refactors and pass/fail fixtures.
+
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail
 fixtures prove the gate. The Oxlint production targets (complexity 12/modified, depth 3, and

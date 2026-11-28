@@ -159,6 +159,17 @@ function expectedOpener(char: string): string | undefined {
   return undefined;
 }
 
+function updateMemberDelimiters(char: string, stack: string[]): "mismatch" | "closed" | undefined {
+  if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === BRACE_OPEN_CHAR) {
+    stack.push(char);
+    return undefined;
+  }
+  const expected = expectedOpener(char);
+  if (!expected) return undefined;
+  if (stack.pop() !== expected) return "mismatch";
+  return stack.length === 0 ? "closed" : undefined;
+}
+
 function memberReference(text: string): CssDocReference["member"] | undefined {
   const open = text.indexOf(PAREN_OPEN_CHAR);
   if (open < 1) return undefined;
@@ -181,14 +192,9 @@ function memberClosingParen(text: string, open: number): number | undefined {
       i += consumed - 1;
       continue;
     }
-    if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === BRACE_OPEN_CHAR) {
-      stack.push(char);
-      continue;
-    }
-    const expected = expectedOpener(char);
-    if (!expected) continue;
-    if (stack.pop() !== expected) return undefined;
-    if (stack.length === 0) return i;
+    const delimiter = updateMemberDelimiters(char, stack);
+    if (delimiter === "mismatch") return undefined;
+    if (delimiter === "closed") return i;
   }
   return undefined;
 }
@@ -196,6 +202,22 @@ function memberClosingParen(text: string, open: number): number | undefined {
 type ScopeResult =
   | { ok: true; scope: ReferenceScope; text: string }
   | { ok: false; error: "invalid-reference" | "invalid-source-key" | "invalid-provider-id" };
+
+function sourceReferenceScope(argument: string, text: string): ScopeResult {
+  const key = sourceKey(argument);
+  if (key === undefined) return { ok: false, error: "invalid-source-key" };
+  return { ok: true, scope: { kind: "source", sourceKey: key }, text };
+}
+
+function providerReferenceScope(argument: string, text: string): ScopeResult {
+  const comma = argument.indexOf(",");
+  const id = (comma === -1 ? argument : argument.slice(0, comma)).trim();
+  if (!PROVIDER_ID.test(id)) return { ok: false, error: "invalid-provider-id" };
+  if (comma === -1) return { ok: true, scope: { kind: "provider", providerId: id }, text };
+  const key = sourceKey(argument.slice(comma + 1).trim());
+  if (key === undefined) return { ok: false, error: "invalid-source-key" };
+  return { ok: true, scope: { kind: "provider", providerId: id, sourceKey: key }, text };
+}
 
 function referenceScope(text: string): ScopeResult {
   const sourcePrefix = `source${PAREN_OPEN_CHAR}`;
@@ -211,18 +233,23 @@ function referenceScope(text: string): ScopeResult {
   }
   const argument = text.slice(prefix.length, close).trim();
   const rest = text.slice(close + 3);
-  if (!provider) {
-    const key = sourceKey(argument);
-    if (key === undefined) return { ok: false, error: "invalid-source-key" };
-    return { ok: true, scope: { kind: "source", sourceKey: key }, text: rest };
+  return provider ? providerReferenceScope(argument, rest) : sourceReferenceScope(argument, rest);
+}
+
+type RecordIdentity = { kind?: CssRecordKind; name: string };
+
+function recordIdentity(record: string, scope: ReferenceScope): RecordIdentity | undefined {
+  const colon = record.indexOf(COLON_CHAR);
+  const name = colon === -1 ? record : record.slice(colon + 1);
+  const kind = colon === -1 ? undefined : record.slice(0, colon);
+  if (
+    !RECORD_NAME.test(name) ||
+    (kind !== undefined && kind !== "component" && kind !== "utility" && kind !== "declaration") ||
+    (scope.kind !== "workspace" && kind === undefined)
+  ) {
+    return undefined;
   }
-  const comma = argument.indexOf(",");
-  const id = (comma === -1 ? argument : argument.slice(0, comma)).trim();
-  if (!PROVIDER_ID.test(id)) return { ok: false, error: "invalid-provider-id" };
-  if (comma === -1) return { ok: true, scope: { kind: "provider", providerId: id }, text: rest };
-  const key = sourceKey(argument.slice(comma + 1).trim());
-  if (key === undefined) return { ok: false, error: "invalid-source-key" };
-  return { ok: true, scope: { kind: "provider", providerId: id, sourceKey: key }, text: rest };
+  return { ...(kind === undefined ? {} : { kind }), name };
 }
 
 /**
@@ -239,27 +266,15 @@ export function parseReference(input: string): ReferenceParseResult {
   const { text, scope } = scoped;
   const hash = text.indexOf(POUND_CHAR);
   const record = hash === -1 ? text : text.slice(0, hash);
-  const colon = record.indexOf(COLON_CHAR);
-  const name = colon === -1 ? record : record.slice(colon + 1);
-  const rawKind = colon === -1 ? undefined : record.slice(0, colon);
-  if (
-    !RECORD_NAME.test(name) ||
-    (rawKind !== undefined &&
-      rawKind !== "component" &&
-      rawKind !== "utility" &&
-      rawKind !== "declaration") ||
-    (scope.kind !== "workspace" && rawKind === undefined)
-  ) {
-    return { ok: false, error: "invalid-reference" };
-  }
+  const identity = recordIdentity(record, scope);
+  if (!identity) return { ok: false, error: "invalid-reference" };
   const member = hash === -1 ? undefined : memberReference(text.slice(hash + 1));
   if (hash !== -1 && !member) return { ok: false, error: "invalid-reference" };
   return {
     ok: true,
     reference: {
       scope,
-      ...(rawKind === undefined ? {} : { kind: rawKind }),
-      name,
+      ...identity,
       ...(member ? { member } : {}),
     },
   };

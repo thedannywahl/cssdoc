@@ -68,13 +68,19 @@ function proseRange(
   return { start, end };
 }
 
-function proseBody(
-  raw: string,
+interface ProseHeader {
+  firstLine: string;
+  lineEnd: number;
+  proseStart: number;
+  header: string;
+  remarkKind?: string;
+}
+
+function proseHeader(
   block: DocCommentBlock,
   tag: string,
   tagLength: number,
-  exampleIndex: number | undefined,
-): DocCommentProse | undefined {
+): ProseHeader | undefined {
   const lineEnd = block.text.search(ENDING);
   let firstLine = block.text.slice(0, lineEnd < 0 ? undefined : lineEnd);
   if (lineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) firstLine = firstLine.slice(0, -1);
@@ -82,7 +88,21 @@ function proseBody(
   if (proseStart === undefined) return undefined;
   const dividerEnd = proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
   const header = firstLine.slice(0, dividerEnd - 1);
-  const remarkKind = tag === "remarks" ? FIRST_WORD.exec(header.slice(tagLength))?.[1] : undefined;
+  const remarkKind =
+    tag === "remarks" ? FIRST_WORD.exec(header.slice(tagLength))?.groups.word : undefined;
+  return { firstLine, lineEnd, proseStart, header, ...(remarkKind ? { remarkKind } : {}) };
+}
+
+function proseBody(
+  raw: string,
+  block: DocCommentBlock,
+  tag: string,
+  tagLength: number,
+  exampleIndex: number | undefined,
+): DocCommentProse | undefined {
+  const parsedHeader = proseHeader(block, tag, tagLength);
+  if (!parsedHeader) return undefined;
+  const { firstLine, lineEnd, proseStart, header, remarkKind } = parsedHeader;
   const { start, end } = proseRange(raw, block, tag, firstLine, lineEnd, proseStart);
   return {
     tag,

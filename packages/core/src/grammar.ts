@@ -578,67 +578,63 @@ export function parseCanonicalAndNote(
   return { note: trimmed || undefined };
 }
 
+/** A deprecated modifier may link to the modifier that replaces it. */
+function parseDeprecatedModifier(description: string): DocModifier | undefined {
+  const dep = DEPRECATED.exec(description);
+  if (!dep) return undefined;
+  const parsed = parseCanonicalAndNote(requiredCapture(dep.groups.note), false);
+  if (!parsed.note && !parsed.canonical) return { deprecatedFlag: true };
+  return { deprecated: parsed.note, deprecatedCanonical: parsed.canonical };
+}
+
+/** An alias keeps both the authored and canonical modifier names valid. */
+function parseAliasModifier(description: string): DocModifier | undefined {
+  const alias = ALIAS.exec(description);
+  if (!alias) return undefined;
+  const parsed = parseCanonicalAndNote(requiredCapture(alias.groups.note), true);
+  return { alias: parsed.note, aliasCanonical: parsed.canonical };
+}
+
+/** Parse a flag marker while preserving its note and marker-specific behavior. */
+function parseFlagModifier(
+  description: string,
+  pattern: { exec: (input: string) => { groups: { note: string | undefined } } | null },
+  flag: "interaction" | "global",
+): DocModifier | undefined {
+  const match = pattern.exec(description);
+  if (!match) return undefined;
+  const details = { description: requiredCapture(match.groups.note).trim() || undefined };
+  return flag === "interaction" ? { ...details, interaction: true } : { ...details, global: true };
+}
+
+/** An affects marker can point readers to the descendant record changed by a modifier. */
+function parseAffectsModifier(description: string): DocModifier | undefined {
+  const aff = AFFECTS_TAG.exec(description);
+  if (!aff) return undefined;
+  const rest = requiredCapture(aff.groups.note).trim();
+  const target = AFFECTS.exec(rest);
+  if (!target) return { description: rest || undefined };
+  return {
+    affects: [
+      {
+        component: requiredCapture(target.groups.component),
+        target: requiredCapture(target.groups.modifier),
+        description: target.groups.description?.trim() || undefined,
+      },
+    ],
+  };
+}
+
 /** Parse the inner body of a `@modifier` line's argument into a {@link DocModifier}. */
 function parseModifierBody(description: string | undefined): DocModifier {
   if (description === undefined) return { description: "" };
-  // A description beginning `@deprecated …` marks the modifier deprecated. A `{@link -canonical}` in the
-  // remainder names the modifier to use instead; any other text is the free-text note.
-
-  const dep = DEPRECATED.exec(description);
-  if (dep) {
-    const parsed = parseCanonicalAndNote(requiredCapture(dep.groups.note), false);
-    if (!parsed.note && !parsed.canonical) return { deprecatedFlag: true };
-    return { deprecated: parsed.note, deprecatedCanonical: parsed.canonical };
-  }
-  // A description beginning `@alias …` maps this modifier to a canonical one while keeping both names
-  // valid. The canonical may be authored as `{@link -canonical}` or `-canonical` directly.
-
-  const alias = ALIAS.exec(description);
-  if (alias) {
-    const parsed = parseCanonicalAndNote(requiredCapture(alias.groups.note), true);
-    return { alias: parsed.note, aliasCanonical: parsed.canonical };
-  }
-  // A description beginning `@interaction …` marks a JS-toggled class with no CSS declarations of its
-  // own (e.g. `@modifier -should-animate — @interaction Toggled while the ring grows.`); it's exempt
-  // from the "documented modifier isn't defined by any selector" check.
-
-  const inter = INTERACTION.exec(description);
-  if (inter) {
-    return {
-      description: requiredCapture(inter.groups.note).trim() || undefined,
-      interaction: true,
-    };
-  }
-  // A description beginning `@global …` marks this modifier as applying to any record.
-
-  const glob = GLOBAL.exec(description);
-  if (glob) {
-    return { description: requiredCapture(glob.groups.note).trim() || undefined, global: true };
-  }
-  // A description beginning `@affects <component>.<target> …` names a descendant record (a part, pseudo,
-  // or state on it) whose rendering this modifier changes — e.g. a `-layout-stacked` modifier on `table`
-  // that changes how `table-cell` renders, via `.table.-layout-stacked .table-cell::before {…}` in
-  // table-cell's own stylesheet, which otherwise has nothing on `table`'s side pointing a reader there.
-
-  const aff = AFFECTS_TAG.exec(description);
-  if (aff) {
-    const rest = requiredCapture(aff.groups.note).trim();
-
-    const m = AFFECTS.exec(rest);
-    if (m) {
-      return {
-        affects: [
-          {
-            component: requiredCapture(m.groups.component),
-            target: requiredCapture(m.groups.modifier),
-            description: m.groups.description?.trim() || undefined,
-          },
-        ],
-      };
-    }
-    return { description: rest || undefined };
-  }
-  return { description };
+  return (
+    parseDeprecatedModifier(description) ??
+    parseAliasModifier(description) ??
+    parseFlagModifier(description, INTERACTION, "interaction") ??
+    parseFlagModifier(description, GLOBAL, "global") ??
+    parseAffectsModifier(description) ?? { description }
+  );
 }
 
 /**
@@ -659,30 +655,12 @@ export function parsePlainDocComment(
   const blocks = collectDocCommentBlocks(raw, configuration);
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
+  const context: DocBlockContext = { raw, blocks, doc, ownership, parse };
   let privateRecord = false;
   for (const [blockIndex, block] of blocks.entries()) {
     const tag = supportedBlockTag(block, configuration);
     if (!tag) continue;
-    const { definition, rest } = tag;
-
-    if (definition.syntaxKind === "record") {
-      doc.component = rest.split(WHITESPACE)[0];
-      doc.kind = definition.recordKind;
-      privateRecord ||= isPrivateRecordBlock(block);
-      continue;
-    }
-    if (definition.syntaxKind === "inline") continue; // inline tags live inside descriptions
-
-    if (definition.canonicalName === "example") {
-      applyExampleBlock(doc, block, tag, raw);
-      continue;
-    }
-
-    const next = blocks[blockIndex + 1]?.start ?? raw.length;
-    const body = doc.prose.find(
-      (prose) => prose.span.start >= block.start && prose.span.start < next,
-    );
-    applyProseBlock(doc, block, tag, body, ownership, parse);
+    privateRecord = applySupportedDocBlock(context, blockIndex, block, tag) || privateRecord;
   }
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (ownership.usage) ownership.usage.field = "usage";
@@ -710,6 +688,40 @@ interface SupportedBlockTag {
 interface ProseOwnership {
   remarks?: DocCommentProse | undefined;
   usage?: DocCommentProse | undefined;
+}
+
+interface DocBlockContext {
+  raw: string;
+  blocks: DocCommentBlock[];
+  doc: ParsedDoc;
+  ownership: ProseOwnership;
+  parse?: CssParse;
+}
+
+function applySupportedDocBlock(
+  context: DocBlockContext,
+  blockIndex: number,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+): boolean {
+  const { doc, raw, blocks, ownership, parse } = context;
+  const { definition, rest } = tag;
+  if (definition.syntaxKind === "record") {
+    doc.component = rest.split(WHITESPACE)[0];
+    doc.kind = definition.recordKind;
+    return isPrivateRecordBlock(block);
+  }
+  if (definition.syntaxKind === "inline") return false;
+  if (definition.canonicalName === "example") {
+    applyExampleBlock(doc, block, tag, raw);
+    return false;
+  }
+  const next = blocks[blockIndex + 1]?.start ?? raw.length;
+  const body = doc.prose.find(
+    (prose) => prose.span.start >= block.start && prose.span.start < next,
+  );
+  applyProseBlock(doc, block, tag, body, ownership, parse);
+  return false;
 }
 
 function createParsedDoc(
@@ -816,12 +828,17 @@ function appendStructuredExample(
   doc.examples.push(block.text.slice(bodyStart, bodyEnd));
 }
 
-function applyExampleBlock(
-  doc: ParsedDoc,
+function parseExampleHeader(
   block: DocCommentBlock,
   tag: SupportedBlockTag,
-  raw: string,
-): void {
+): {
+  firstLine: string;
+  firstLineEnd: number;
+  proseStart: number | undefined;
+  header: string;
+  hasStructuredHeader: boolean;
+  labels?: string;
+} {
   const firstLineEnd = block.text.search(FIRST_LINE_END);
   let firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
   if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
@@ -835,10 +852,34 @@ function applyExampleBlock(
     dividerEnd === undefined ? undefined : dividerEnd - 1,
   );
   const parsedHeader = HEADER.exec(header);
-  if (PRIVATE.test(header)) (doc.privateExamples ??= []).push(doc.examples.length);
-  if (proseStart !== undefined && parsedHeader) {
-    if (parsedHeader.groups.labels) storeExampleLabels(doc, parsedHeader.groups.labels);
-    appendStructuredExample(doc, block, raw, proseStart, firstLine.length, firstLineEnd);
+  return {
+    firstLine,
+    firstLineEnd,
+    proseStart,
+    header,
+    hasStructuredHeader: parsedHeader !== null,
+    ...(parsedHeader?.groups?.labels ? { labels: parsedHeader.groups.labels } : {}),
+  };
+}
+
+function applyExampleBlock(
+  doc: ParsedDoc,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  raw: string,
+): void {
+  const parsed = parseExampleHeader(block, tag);
+  if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
+  if (parsed.proseStart !== undefined && parsed.hasStructuredHeader) {
+    if (parsed.labels) storeExampleLabels(doc, parsed.labels);
+    appendStructuredExample(
+      doc,
+      block,
+      raw,
+      parsed.proseStart,
+      parsed.firstLine.length,
+      parsed.firstLineEnd,
+    );
     return;
   }
   appendLegacyExample(doc, tag);
@@ -961,6 +1002,20 @@ function applyNamedReference(doc: ParsedDoc, cleaned: string, privateMarker: boo
   });
   if (privateMarker) doc.privateAnnotationIds.add(ref);
   if (text) storeReferenceDescription(doc, ref, text, privateMarker);
+}
+
+function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: boolean): boolean {
+  const numeric = NUMERIC_REF_ROW.exec(cleaned);
+  if (!numeric) return false;
+  const ref = Number(requiredCapture(numeric.groups.number));
+  if (privateMarker) doc.privateAnnotationIds.add(ref);
+  doc.refs.push(ref);
+  const text = requiredCapture(numeric.groups.description).replace(NUMERIC_REF_PREFIX, "").trim();
+  if (text) {
+    if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
+    if (privateMarker) doc.privateAnnotationIds.add(ref);
+  }
+  return true;
 }
 
 function applyPartDescription(
@@ -1144,21 +1199,9 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   ref: (doc, rest) => {
     const privateMarker = rest.includes("{@private}");
     const cleaned = rest.replace("{@private}", "").trim();
-    const numeric = NUMERIC_REF_ROW.exec(cleaned);
-    if (numeric) {
-      const ref = Number(requiredCapture(numeric.groups.number));
-      if (privateMarker) doc.privateAnnotationIds.add(ref);
-      doc.refs.push(ref);
-      const text = requiredCapture(numeric.groups.description)
-        .replace(NUMERIC_REF_PREFIX, "")
-        .trim();
-      if (text) {
-        if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
-        if (privateMarker) doc.privateAnnotationIds.add(ref);
-      }
-      return;
+    if (!applyNumericReference(doc, cleaned, privateMarker)) {
+      applyNamedReference(doc, cleaned, privateMarker);
     }
-    applyNamedReference(doc, cleaned, privateMarker);
   },
   readonly: (doc) => {
     doc.decorators.isReadonly = true;
@@ -1247,6 +1290,19 @@ export function recordNameOf(
   return undefined;
 }
 
+function appendMarkdownDescriptionLine(
+  result: string[],
+  currentParagraph: string,
+  line: string,
+): string {
+  if (line !== "" && !MARKDOWN_STRUCTURE.test(line)) {
+    return currentParagraph ? `${currentParagraph} ${line}` : line;
+  }
+  if (currentParagraph) result.push(currentParagraph);
+  result.push(line);
+  return "";
+}
+
 /**
  * Peel an optional leading prose description off a `@structure` body. The nested CSS begins at the
  * first line that opens a rule (contains `{`); any prose before it is the description. If the body
@@ -1299,14 +1355,7 @@ function normalizeMultilineDescription(text: string): string {
   let currentParagraph = "";
 
   for (const line of lines) {
-    if (line !== "" && !MARKDOWN_STRUCTURE.test(line)) {
-      // Regular text — accumulate in the current paragraph.
-      currentParagraph = currentParagraph ? `${currentParagraph} ${line}` : line;
-      continue;
-    }
-    if (currentParagraph) result.push(currentParagraph);
-    currentParagraph = "";
-    result.push(line);
+    currentParagraph = appendMarkdownDescriptionLine(result, currentParagraph, line);
   }
 
   // Flush any remaining paragraph.
@@ -1414,24 +1463,31 @@ function splitStructureBody(raw: string): { description?: string; css: string } 
 /** Parse an `@annotations` body into numbered legend rows. */
 function parseAnnotationsBody(raw: string): DocAnnotation[] {
   const rows: DocAnnotation[] = [];
-
   let current: DocAnnotation | undefined;
   for (const line of splitCommentLines(raw)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const marker = MARKER.exec(trimmed);
-    if (marker) {
-      if (current) rows.push(current);
-      current = {
-        ref: Number(requiredCapture(marker.groups.number)),
-        text: requiredCapture(marker.groups.text).trim(),
-      };
-      continue;
-    }
-    if (current) current.text = current.text ? `${current.text}\n${trimmed}` : trimmed;
+    current = appendAnnotationLine(rows, current, line);
   }
   if (current) rows.push(current);
   return rows;
+}
+
+function appendAnnotationLine(
+  rows: DocAnnotation[],
+  current: DocAnnotation | undefined,
+  line: string,
+): DocAnnotation | undefined {
+  const trimmed = line.trim();
+  if (!trimmed) return current;
+  const marker = MARKER.exec(trimmed);
+  if (!marker) {
+    if (current) current.text = current.text ? `${current.text}\n${trimmed}` : trimmed;
+    return current;
+  }
+  if (current) rows.push(current);
+  return {
+    ref: Number(requiredCapture(marker.groups.number)),
+    text: requiredCapture(marker.groups.text).trim(),
+  };
 }
 
 /**
@@ -1461,6 +1517,18 @@ function parseAnnotationsBody(raw: string): DocAnnotation[] {
 // valid selector syntax, and it's stripped from the stored selector here.
 const STRUCTURE_REF_KINDS = new Set(["component", "name", "utility", "rule", "declaration"]);
 
+type StructureAtRuleReference = {
+  selector: string;
+  cardinality?: NonNullable<StructureNode["cardinality"]>;
+};
+
+function structureAtRuleReference(
+  selector: string,
+  cardinality: StructureAtRuleReference["cardinality"],
+): StructureAtRuleReference {
+  return { selector, cardinality };
+}
+
 function typedStructureReferenceSelector(name: string, params: string): string | undefined {
   const typedMedia = STRUCTURE_REF_TYPED_CUSTOM_MEDIA.exec(params);
   if (typedMedia) {
@@ -1471,42 +1539,52 @@ function typedStructureReferenceSelector(name: string, params: string): string |
   return `@${name} ${requiredCapture(typed.groups.identifier)}${typed.groups.profile ? `:${typed.groups.profile}` : ""}`;
 }
 
+function qualifiedStructureAtRuleRef(
+  name: string,
+  params: string,
+  cardinality: StructureAtRuleReference["cardinality"],
+): StructureAtRuleReference | undefined {
+  if (params.trim()) return undefined;
+  const [record, profile] = name.split(":", 2);
+  if (!STRUCTURE_REF.test(record) || !profile || !STRUCTURE_REF.test(profile)) return undefined;
+  return structureAtRuleReference(`@${record}:${profile}`, cardinality);
+}
+
+function unqualifiedStructureAtRuleRef(
+  name: string,
+  params: string,
+  cardinality: StructureAtRuleReference["cardinality"],
+): StructureAtRuleReference | undefined {
+  if (!STRUCTURE_REF.test(name)) return undefined;
+  if (STRUCTURE_REF_KINDS.has(name)) {
+    const selector = typedStructureReferenceSelector(name, params);
+    return selector === undefined ? undefined : structureAtRuleReference(selector, cardinality);
+  }
+  if (!params) return structureAtRuleReference(`@${name}`, cardinality);
+  const customMedia = STRUCTURE_REF_CUSTOM_MEDIA.exec(params);
+  if (customMedia) {
+    return structureAtRuleReference(
+      `@${name} (${requiredCapture(customMedia.groups.profile)})`,
+      cardinality,
+    );
+  }
+  const profile = STRUCTURE_REF_PROFILE.exec(params);
+  if (!profile) return undefined;
+  return structureAtRuleReference(
+    `@${name}:${requiredCapture(profile.groups.profile)}`,
+    cardinality,
+  );
+}
+
 function normalizeStructureAtRuleRef(
   name: string,
   params: string,
-): { selector: string; cardinality?: NonNullable<StructureNode["cardinality"]> } | undefined {
-  if (name === "member") {
-    return undefined;
-  }
+): StructureAtRuleReference | undefined {
+  if (name === "member") return undefined;
   const cardSplit = splitTrailingCardinality(params);
-  if (name.includes(":")) {
-    if (cardSplit.params.trim()) return undefined;
-    const [record, profile] = name.split(":", 2);
-    if (!STRUCTURE_REF.test(record) || !profile || !STRUCTURE_REF.test(profile)) {
-      return undefined;
-    }
-    return { selector: `@${record}:${profile}`, cardinality: cardSplit.cardinality };
-  }
-  if (!STRUCTURE_REF.test(name)) return undefined;
-  const trimmed = cardSplit.params;
-  if (STRUCTURE_REF_KINDS.has(name)) {
-    const selector = typedStructureReferenceSelector(name, trimmed);
-    return selector === undefined ? undefined : { selector, cardinality: cardSplit.cardinality };
-  }
-  if (!trimmed) return { selector: `@${name}`, cardinality: cardSplit.cardinality };
-  const customMedia = STRUCTURE_REF_CUSTOM_MEDIA.exec(trimmed);
-  if (customMedia) {
-    return {
-      selector: `@${name} (${requiredCapture(customMedia.groups.profile)})`,
-      cardinality: cardSplit.cardinality,
-    };
-  }
-  const profile = STRUCTURE_REF_PROFILE.exec(trimmed);
-  if (!profile) return undefined;
-  return {
-    selector: `@${name}:${requiredCapture(profile.groups.profile)}`,
-    cardinality: cardSplit.cardinality,
-  };
+  return name.includes(":")
+    ? qualifiedStructureAtRuleRef(name, cardSplit.params, cardSplit.cardinality)
+    : unqualifiedStructureAtRuleRef(name, cardSplit.params, cardSplit.cardinality);
 }
 
 function resolveStructureMemberRef(
@@ -1543,22 +1621,31 @@ function structureReferenceComponentName(selector: string): string | undefined {
 /** Build a {@link StructureNode} tree from one already-parsed level of a `@structure` body. */
 function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string): StructureNode[] {
   const out: StructureNode[] = [];
-  for (let i = 0; i < nodes.length; i++) {
-    const rule = nodes[i];
-    if (rule.type === "atrule" && rule.name === "variant") {
-      const run = collectStructureVariantRun(nodes, i, currentParent);
-      i = run.nextIndex - 1;
-      out.push(run.node);
-      continue;
-    }
-    if (rule.type === "atrule") {
-      const node = buildStructureAtRuleNode(rule, currentParent);
-      if (node) out.push(node);
-      continue;
-    }
-    if (rule.type === "rule") out.push(buildStructureRuleNode(rule, currentParent));
+  for (let index = 0; index < nodes.length;) {
+    const step = buildStructureNodeAt(nodes, index, currentParent);
+    if (step.node) out.push(step.node);
+    index = step.nextIndex;
   }
   return out;
+}
+
+function buildStructureNodeAt(
+  nodes: readonly ChildNode[],
+  index: number,
+  currentParent: string | undefined,
+): { node: StructureNode | undefined; nextIndex: number } {
+  const rule = nodes[index];
+  if (rule.type === "atrule" && rule.name === "variant") {
+    const run = collectStructureVariantRun(nodes, index, currentParent);
+    return { node: run.node, nextIndex: run.nextIndex };
+  }
+  if (rule.type === "atrule") {
+    return { node: buildStructureAtRuleNode(rule, currentParent), nextIndex: index + 1 };
+  }
+  if (rule.type === "rule") {
+    return { node: buildStructureRuleNode(rule, currentParent), nextIndex: index + 1 };
+  }
+  return { node: undefined, nextIndex: index + 1 };
 }
 
 function collectStructureVariantRun(

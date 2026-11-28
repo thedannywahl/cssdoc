@@ -98,6 +98,33 @@ function inlineDelimiter(char: string, stack: string[]): boolean {
   return false;
 }
 
+interface InlineTagScanState {
+  stack: string[];
+  lexical: CssLexicalState;
+  isLink: boolean;
+  label: boolean;
+  separator?: number;
+}
+
+function advanceInlineTag(
+  text: string,
+  index: number,
+  state: InlineTagScanState,
+): number | undefined {
+  const consumed = consumeCssLexical(text, index, state.lexical, !state.label);
+  if (consumed) return consumed - 1;
+  const char = text[index];
+  if (state.label) return char === BRACE_CLOSE_CHAR ? undefined : 0;
+  const started = startCssQuoteOrComment(text, index, state.lexical);
+  if (started) return started - 1;
+  if (state.isLink && char === PIPE_CHAR && state.stack.length === 0) {
+    state.label = true;
+    state.separator = index;
+    return 0;
+  }
+  return inlineDelimiter(char, state.stack) ? undefined : 0;
+}
+
 function inlineTagEnd(
   text: string,
   nameEnd: number,
@@ -106,34 +133,58 @@ function inlineTagEnd(
   end: number;
   separator?: number;
 } {
-  const stack: string[] = [];
-  const state: CssLexicalState = { comment: false, escaped: false };
-  let label = false;
-  let separator: number | undefined;
+  const state: InlineTagScanState = {
+    stack: [],
+    lexical: { comment: false, escaped: false },
+    isLink,
+    label: false,
+  };
   let end = nameEnd;
   for (; end < text.length; end++) {
-    const char = text[end];
-    const consumed = consumeCssLexical(text, end, state, !label);
-    if (consumed) {
-      end += consumed - 1;
-    } else if (label) {
-      if (char === BRACE_CLOSE_CHAR) break;
-    } else {
-      const started = startCssQuoteOrComment(text, end, state);
-      if (started) end += started - 1;
-      else if (isLink && char === PIPE_CHAR && stack.length === 0) {
-        label = true;
-        separator = end;
-      } else if (inlineDelimiter(char, stack)) break;
-    }
+    const advance = advanceInlineTag(text, end, state);
+    if (advance === undefined) break;
+    end += advance;
   }
-  return { end, separator };
+  return { end, ...(state.separator === undefined ? {} : { separator: state.separator }) };
 }
 
 function isEscapedOpener(text: string, start: number): boolean {
   let slashes = 0;
   for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
   return slashes % 2 !== 0;
+}
+
+function inlineTagAt(
+  text: string,
+  start: number,
+  configuration: CssDocConfiguration,
+): { tag: InlineTag; end: number } | undefined {
+  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
+  if (isEscapedOpener(text, start)) return undefined;
+  const name = NAME.exec(text.slice(start + 2))?.groups.name;
+  if (!name) return undefined;
+  const definition = configuration.tryGetTagDefinition(name);
+  if (
+    !definition ||
+    definition.syntaxKind !== "inline" ||
+    !configuration.isTagSupported(definition)
+  ) {
+    return undefined;
+  }
+  const nameEnd = start + 2 + name.length;
+  const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
+  const closed = end < text.length;
+  return {
+    tag: {
+      start,
+      end: closed ? end + 1 : end,
+      nameEnd,
+      tag: definition.canonicalName,
+      closed,
+      ...(separator === undefined ? {} : { separator }),
+    },
+    end,
+  };
 }
 
 /**
@@ -149,31 +200,10 @@ export function scanInlineTags(
 ): InlineTag[] {
   const result: InlineTag[] = [];
   for (let start = 0; start + 1 < text.length; start++) {
-    if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) continue;
-    if (isEscapedOpener(text, start)) continue;
-    const name = NAME.exec(text.slice(start + 2))?.[1];
-    if (!name) continue;
-    const definition = configuration.tryGetTagDefinition(name);
-    if (
-      !definition ||
-      definition.syntaxKind !== "inline" ||
-      !configuration.isTagSupported(definition)
-    ) {
-      continue;
-    }
-
-    const nameEnd = start + 2 + name.length;
-    const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
-    const closed = end < text.length;
-    result.push({
-      start,
-      end: closed ? end + 1 : end,
-      nameEnd,
-      tag: definition.canonicalName,
-      closed,
-      ...(separator === undefined ? {} : { separator }),
-    });
-    start = end;
+    const scanned = inlineTagAt(text, start, configuration);
+    if (!scanned) continue;
+    result.push(scanned.tag);
+    start = scanned.end;
   }
   return result;
 }
@@ -231,16 +261,7 @@ export function scanInlineTagsOutsideCode(
  * @throws If the tag isn't a link or its offsets don't describe the supplied text.
  */
 export function parseInlineLink(text: string, tag: InlineTag): InlineLinkResult {
-  if (
-    tag.tag !== "link" ||
-    tag.start < 0 ||
-    tag.nameEnd < tag.start + 2 ||
-    tag.end < tag.nameEnd ||
-    tag.end > text.length ||
-    (tag.separator !== undefined && (tag.separator < tag.nameEnd || tag.separator >= tag.end))
-  ) {
-    throw new RangeError("Invalid inline link range");
-  }
+  assertInlineLinkRange(text, tag);
   if (!tag.closed) return { ok: false, error: "incomplete" };
   const end = tag.end - 1;
   const rawTarget = text.slice(tag.nameEnd, tag.separator ?? end).trim();
@@ -253,6 +274,19 @@ export function parseInlineLink(text: string, tag: InlineTag): InlineLinkResult 
   const target = parseLinkTarget(rawTarget);
   if (!target) return { ok: false, error: "invalid-url" };
   return { ok: true, target, ...(label === undefined ? {} : { label }) };
+}
+
+function assertInlineLinkRange(text: string, tag: InlineTag): void {
+  if (
+    tag.tag !== "link" ||
+    tag.start < 0 ||
+    tag.nameEnd < tag.start + 2 ||
+    tag.end < tag.nameEnd ||
+    tag.end > text.length ||
+    (tag.separator !== undefined && (tag.separator < tag.nameEnd || tag.separator >= tag.end))
+  ) {
+    throw new RangeError("Invalid inline link range");
+  }
 }
 
 function parseLinkLabel(raw: string): string | null {
@@ -269,6 +303,30 @@ function parseLinkLabel(raw: string): string | null {
   return label.trim() ? label : null;
 }
 
+function decodeUrlTarget(rawTarget: string): string | undefined {
+  try {
+    const decoded: unknown = JSON.parse(rawTarget.slice(4, -1).trim());
+    return typeof decoded === "string" ? decoded : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+function isAllowedUrlTarget(value: string): boolean {
+  if (!safeProseUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:") &&
+      (url.protocol !== "mailto:" || Boolean(url.pathname))
+    );
+  } catch (error) {
+    if (error instanceof TypeError) return false;
+    throw error;
+  }
+}
+
 function parseLinkTarget(
   rawTarget: string,
 ): { kind: "reference" | "url"; value: string } | undefined {
@@ -276,25 +334,7 @@ function parseLinkTarget(
     return { kind: "reference", value: rawTarget };
   }
   if (!rawTarget.endsWith(PAREN_CLOSE_CHAR)) return undefined;
-  let decoded: unknown;
-  try {
-    decoded = JSON.parse(rawTarget.slice(4, -1).trim());
-  } catch (error) {
-    if (error instanceof SyntaxError) return undefined;
-    throw error;
-  }
-  if (typeof decoded !== "string" || !safeProseUrl(decoded)) return undefined;
-  try {
-    const url = new URL(decoded);
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:" && url.protocol !== "mailto:") ||
-      (url.protocol === "mailto:" && !url.pathname)
-    ) {
-      return undefined;
-    }
-  } catch (error) {
-    if (error instanceof TypeError) return undefined;
-    throw error;
-  }
+  const decoded = decodeUrlTarget(rawTarget);
+  if (decoded === undefined || !isAllowedUrlTarget(decoded)) return undefined;
   return { kind: "url", value: decoded };
 }

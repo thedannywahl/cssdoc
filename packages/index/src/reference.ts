@@ -255,12 +255,30 @@ type MemberCandidatesResolution<Candidate> =
   | { status: "ambiguous"; stage: "member"; candidates: Candidate[] }
   | { status: "resolved"; candidate: Candidate };
 
+type PreparedMemberReference<Key extends { status: "valid" }> =
+  | { status: "invalid-subject" }
+  | { status: "unavailable"; candidates: [] }
+  | Exclude<MemberRecordResolution, { status: "resolved" }>
+  | { status: "resolved"; candidate: ReferenceCandidate; key: Key };
+
 function resolveMemberCandidates<Candidate>(
   candidates: Candidate[],
 ): MemberCandidatesResolution<Candidate> {
   if (candidates.length === 0) return { status: "missing" };
   if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
   return { status: "resolved", candidate: candidates[0] };
+}
+
+function prepareMemberReference<Key extends { status: "valid" }>(
+  reference: CssDocReference,
+  lookup: ReferenceLookup,
+  key: Key | { status: "invalid" } | { status: "unsupported" },
+): PreparedMemberReference<Key> {
+  if (key.status === "invalid") return { status: "invalid-subject" };
+  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
+  const resolution = resolveMemberRecord(reference, lookup);
+  if (resolution.status !== "resolved") return resolution;
+  return { status: "resolved", candidate: resolution.candidate, key };
 }
 
 function resolvePreludeMember<
@@ -277,12 +295,9 @@ function resolvePreludeMember<
   | Exclude<MemberRecordResolution, { status: "resolved" }>
   | { status: "invalid-subject" }
   | MemberCandidatesResolution<{ record: ReferenceCandidate; occurrence: Occurrence }> {
-  const key = parseKey(subject);
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveMemberRecord(reference, lookup);
-  if (resolution.status !== "resolved") return resolution;
-  const record = resolution.candidate;
+  const prepared = prepareMemberReference(reference, lookup, parseKey(subject));
+  if (prepared.status !== "resolved") return prepared;
+  const { key, candidate: record } = prepared;
   const occurrences = getOccurrences(record.record);
   if (!occurrences) return { status: "unavailable", candidates: [record] };
   const candidates: Array<{ record: ReferenceCandidate; occurrence: Occurrence }> = [];
@@ -723,12 +738,13 @@ export function resolveSelectorMemberReference(
   if (!member || !isSelectorMemberKind(member.kind)) {
     return { status: "unavailable", candidates: [] };
   }
-  const key = selectorKey(member.subject, member.kind);
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveMemberRecord(reference, lookup);
-  if (resolution.status !== "resolved") return resolution;
-  return resolveSelectorOccurrences(resolution.candidate, member.kind, key.key);
+  const prepared = prepareMemberReference(
+    reference,
+    lookup,
+    selectorKey(member.subject, member.kind),
+  );
+  if (prepared.status !== "resolved") return prepared;
+  return resolveSelectorOccurrences(prepared.candidate, member.kind, prepared.key.key);
 }
 
 /** One CSS `@scope` occurrence and its owning record. */
@@ -992,13 +1008,23 @@ function canonicalCssNumber(text: string): string | undefined {
   const dot = mantissa.indexOf(".");
   const fractionLength = dot === -1 ? 0 : mantissa.length - dot - 1;
   const digits = dot === -1 ? mantissa : mantissa.slice(0, dot) + mantissa.slice(dot + 1);
-  let start = 0;
-  while (start < digits.length && digits[start] === "0") start++;
+  const start = firstNonZeroDigit(digits);
   if (start === digits.length) return "0";
-  let end = digits.length;
-  while (digits[end - 1] === "0") end--;
+  const end = lastNonZeroDigitEnd(digits);
   const exponent = BigInt(rawExponent) - BigInt(fractionLength) + BigInt(digits.length - end);
   return `${negative ? "-" : ""}${digits.slice(start, end)}e${exponent}`;
+}
+
+function firstNonZeroDigit(digits: string): number {
+  let start = 0;
+  while (start < digits.length && digits[start] === "0") start++;
+  return start;
+}
+
+function lastNonZeroDigitEnd(digits: string): number {
+  let end = digits.length;
+  while (digits[end - 1] === "0") end--;
+  return end;
 }
 
 function numberTokenType(text: string): "integer" | "number" {
@@ -1013,12 +1039,28 @@ function validQueryCondition(condition: Condition): boolean {
   };
   if (operator(0) === "not") return children.length === 2 && operator(1) === undefined;
   if (children.length === 0 || children.length % 2 === 0) return false;
+  return validQueryOperands(children, operator) && validQueryConnectors(children, operator);
+}
+
+function validQueryOperands(
+  children: readonly CssNode[],
+  operator: (index: number) => string | undefined,
+): boolean {
+  for (let i = 0; i < children.length; i += 2) {
+    if (operator(i) !== undefined) return false;
+  }
+  return true;
+}
+
+function validQueryConnectors(
+  children: readonly CssNode[],
+  operator: (index: number) => string | undefined,
+): boolean {
   let connector: string | undefined;
-  for (let i = 0; i < children.length; i++) {
+  for (let i = 1; i < children.length; i += 2) {
     const value = operator(i);
-    if (i % 2 === 0 && value !== undefined) return false;
-    if (i % 2 === 0) continue;
-    if ((value !== "and" && value !== "or") || (connector && connector !== value)) return false;
+    if (value !== "and" && value !== "or") return false;
+    if (connector !== undefined && connector !== value) return false;
     connector = value;
   }
   return true;
@@ -1070,6 +1112,10 @@ type SupportsKey =
   | { status: "invalid" }
   | { status: "unsupported" };
 
+type ParsedSupportsPrelude =
+  | { status: "valid"; ast: Extract<CssNode, { type: "AtrulePrelude" }> }
+  | { status: "invalid" | "unsupported" };
+
 interface SupportsNormalization {
   invalid: boolean;
   unsupported: boolean;
@@ -1102,6 +1148,38 @@ function normalizeSupportsCondition(node: Condition, state: SupportsNormalizatio
   }
 }
 
+function normalizeGeneralEnclosed(
+  node: Extract<CssNode, { type: "GeneralEnclosed" }>,
+  state: { invalid: boolean; unsupported: boolean },
+): typeof walk.skip {
+  if (mayBeGeneralEnclosed(generate(node))) state.unsupported = true;
+  else state.invalid = true;
+  return walk.skip;
+}
+
+function normalizeSupportsDeclaration(
+  node: Extract<CssNode, { type: "Declaration" }>,
+  state: SupportsNormalization,
+): void {
+  const property = ident.decode(node.property);
+  if (property.startsWith("--")) state.unsupported = true;
+  node.property = ident.encode(asciiLower(property));
+}
+
+function normalizeSupportsIdentifier(node: Identifier, state: SupportsNormalization): void {
+  node.name = ident.encode(ident.decode(node.name));
+  if (state.operators.has(node)) node.name = ident.encode(asciiLower(ident.decode(node.name)));
+  else state.valueIdentifiers.push(node);
+}
+
+function normalizeSupportsFeatureNode(
+  node: Extract<CssNode, { type: "FeatureFunction" }>,
+  state: SupportsNormalization,
+): typeof walk.skip {
+  if (!normalizeSupportsFeature(node)) state.unsupported = true;
+  return walk.skip;
+}
+
 function normalizeSupportsNode(
   node: CssNode,
   state: SupportsNormalization,
@@ -1111,22 +1189,14 @@ function normalizeSupportsNode(
       normalizeSupportsCondition(node, state);
       break;
     case "FeatureFunction":
-      if (!normalizeSupportsFeature(node)) state.unsupported = true;
-      return walk.skip;
+      return normalizeSupportsFeatureNode(node, state);
     case "GeneralEnclosed":
-      if (mayBeGeneralEnclosed(generate(node))) state.unsupported = true;
-      else state.invalid = true;
-      return walk.skip;
-    case "Declaration": {
-      const property = ident.decode(node.property);
-      if (property.startsWith("--")) state.unsupported = true;
-      node.property = ident.encode(asciiLower(property));
+      return normalizeGeneralEnclosed(node, state);
+    case "Declaration":
+      normalizeSupportsDeclaration(node, state);
       break;
-    }
     case "Identifier":
-      node.name = ident.encode(ident.decode(node.name));
-      if (state.operators.has(node)) node.name = ident.encode(asciiLower(ident.decode(node.name)));
-      else state.valueIdentifiers.push(node);
+      normalizeSupportsIdentifier(node, state);
       break;
     case "String":
       state.valueStrings.push(node);
@@ -1159,7 +1229,7 @@ function normalizeNumericValue(
   else node.value = value;
 }
 
-function supportsKey(input: string): SupportsKey {
+function parseSupportsPrelude(input: string): ParsedSupportsPrelude {
   try {
     // Nested conditions use css-tree's recovery path; validate the resulting nodes below.
     const ast = parse(input, {
@@ -1169,25 +1239,7 @@ function supportsKey(input: string): SupportsKey {
     if (ast.type !== "AtrulePrelude" || ast.children.size !== 1) return { status: "invalid" };
     const condition = ast.children.first;
     if (condition?.type !== "Condition") return { status: "unsupported" };
-
-    const state: SupportsNormalization = {
-      invalid: false,
-      unsupported: false,
-      valueIdentifiers: [],
-      valueStrings: [],
-      numberTypes: [],
-      operators: new Set(),
-      nestedConditions: new Set(),
-    };
-    walk(ast, (node) => normalizeSupportsNode(node, state));
-    if (state.invalid) return { status: "invalid" };
-    if (state.unsupported) return { status: "unsupported" };
-    const key = JSON.stringify([generate(ast), state.numberTypes]);
-    for (const node of state.valueIdentifiers) {
-      node.name = ident.encode(asciiLower(ident.decode(node.name)));
-    }
-    for (const node of state.valueStrings) node.value = asciiLower(node.value);
-    return { status: "valid", key, caseFoldedKey: generate(ast) };
+    return { status: "valid", ast };
   } catch (error) {
     if (error instanceof SyntaxError) {
       return {
@@ -1198,45 +1250,84 @@ function supportsKey(input: string): SupportsKey {
   }
 }
 
+function normalizeSupportsKey(ast: CssNode, state: SupportsNormalization): SupportsKey {
+  walk(ast, (node) => normalizeSupportsNode(node, state));
+  if (state.invalid) return { status: "invalid" };
+  if (state.unsupported) return { status: "unsupported" };
+  const key = JSON.stringify([generate(ast), state.numberTypes]);
+  for (const node of state.valueIdentifiers) {
+    node.name = ident.encode(asciiLower(ident.decode(node.name)));
+  }
+  for (const node of state.valueStrings) node.value = asciiLower(node.value);
+  return { status: "valid", key, caseFoldedKey: generate(ast) };
+}
+
+function supportsKey(input: string): SupportsKey {
+  const parsed = parseSupportsPrelude(input);
+  if (parsed.status !== "valid") return parsed;
+  const state: SupportsNormalization = {
+    invalid: false,
+    unsupported: false,
+    valueIdentifiers: [],
+    valueStrings: [],
+    numberTypes: [],
+    operators: new Set(),
+    nestedConditions: new Set(),
+  };
+  return normalizeSupportsKey(parsed.ast, state);
+}
+
 type QueryKey =
   | { status: "valid"; key: string; numericKey: string; opaque: boolean }
   | { status: "invalid" }
   | { status: "unsupported" };
 
-function queryPrelude(
-  ast: Extract<CssNode, { type: "AtrulePrelude" }>,
-  kind: "media" | "container",
-): { status: "valid"; containerName?: object } | { status: "invalid" | "unsupported" } {
-  if (kind === "media") {
-    if (ast.children.size !== 1) return { status: "invalid" };
-    const list = ast.children.first;
-    if (list?.type !== "MediaQueryList" || list.children.size === 0) return { status: "invalid" };
-    return { status: "valid" };
-  }
+type QueryPrelude =
+  | { status: "valid"; containerName?: object }
+  | { status: "invalid" | "unsupported" };
+
+const RESERVED_CONTAINER_NAMES = new Set([
+  "none",
+  "and",
+  "or",
+  "not",
+  "default",
+  "initial",
+  "inherit",
+  "unset",
+  "revert",
+  "revert-layer",
+]);
+
+function mediaQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>): QueryPrelude {
+  if (ast.children.size !== 1) return { status: "invalid" };
+  const list = ast.children.first;
+  return list?.type === "MediaQueryList" && list.children.size > 0
+    ? { status: "valid" }
+    : { status: "invalid" };
+}
+
+function reservedContainerName(name: string): boolean {
+  return RESERVED_CONTAINER_NAMES.has(name);
+}
+
+function containerQueryPrelude(ast: Extract<CssNode, { type: "AtrulePrelude" }>): QueryPrelude {
   const children = ast.children.toArray();
   let containerName: object | undefined;
   if (children.length === 2 && children[0].type === "Identifier") {
     containerName = children[0];
     const name = asciiLower(ident.decode(children[0].name));
-    if (
-      [
-        "none",
-        "and",
-        "or",
-        "not",
-        "default",
-        "initial",
-        "inherit",
-        "unset",
-        "revert",
-        "revert-layer",
-      ].includes(name)
-    ) {
-      return { status: "invalid" };
-    }
+    if (reservedContainerName(name)) return { status: "invalid" };
   } else if (children.length !== 1) return { status: "invalid" };
-  if (children.at(-1)!.type !== "Condition") return { status: "unsupported" };
+  if (children.at(-1)?.type !== "Condition") return { status: "unsupported" };
   return { status: "valid", containerName };
+}
+
+function queryPrelude(
+  ast: Extract<CssNode, { type: "AtrulePrelude" }>,
+  kind: "media" | "container",
+): QueryPrelude {
+  return kind === "media" ? mediaQueryPrelude(ast) : containerQueryPrelude(ast);
 }
 
 interface QueryNormalization {
@@ -1290,15 +1381,26 @@ function normalizeMediaQuery(
   if (node.modifier) node.modifier = asciiLower(node.modifier);
 }
 
+function normalizeQueryIdentifier(node: Identifier, state: QueryNormalization): void {
+  node.name =
+    node === state.containerName
+      ? ident.encode(ident.decode(node.name))
+      : queryKeyword(node.name, state);
+}
+
+function normalizeQueryCondition(node: Condition, state: QueryNormalization): void {
+  const status = classifyQueryCondition(node, state.nestedConditions);
+  if (status === "invalid") state.invalid = true;
+  else if (status === "unsupported") state.unsupported = true;
+}
+
 function normalizeQueryNode(
   node: CssNode,
   state: QueryNormalization,
 ): typeof walk.skip | undefined {
   switch (node.type) {
     case "GeneralEnclosed":
-      if (mayBeGeneralEnclosed(generate(node))) state.unsupported = true;
-      else state.invalid = true;
-      return walk.skip;
+      return normalizeGeneralEnclosed(node, state);
     case "FeatureFunction":
       normalizeQueryFeature(node, state);
       return walk.skip;
@@ -1309,21 +1411,15 @@ function normalizeQueryNode(
       node.name = queryKeyword(node.name, state);
       break;
     case "Identifier":
-      node.name =
-        node === state.containerName
-          ? ident.encode(ident.decode(node.name))
-          : queryKeyword(node.name, state);
+      normalizeQueryIdentifier(node, state);
       break;
     case "Dimension":
     case "Number":
       normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
       break;
-    case "Condition": {
-      const status = classifyQueryCondition(node, state.nestedConditions);
-      if (status === "invalid") state.invalid = true;
-      else if (status === "unsupported") state.unsupported = true;
+    case "Condition":
+      normalizeQueryCondition(node, state);
       break;
-    }
     case "AtrulePrelude":
     case "MediaQueryList":
     case "FeatureRange":
@@ -1335,7 +1431,15 @@ function normalizeQueryNode(
   return undefined;
 }
 
-function queryKey(input: string, kind: "media" | "container"): QueryKey {
+type ParsedQueryPrelude =
+  | {
+      status: "valid";
+      ast: Extract<CssNode, { type: "AtrulePrelude" }>;
+      containerName?: object;
+    }
+  | { status: "invalid" | "unsupported" };
+
+function parseQueryPrelude(input: string, kind: "media" | "container"): ParsedQueryPrelude {
   try {
     // Nested conditions use css-tree's recovery path; validate the resulting nodes below.
     const ast = parse(input, {
@@ -1345,25 +1449,7 @@ function queryKey(input: string, kind: "media" | "container"): QueryKey {
     if (ast.type !== "AtrulePrelude") return { status: "invalid" };
     const prelude = queryPrelude(ast, kind);
     if (prelude.status !== "valid") return { status: prelude.status };
-    const state: QueryNormalization = {
-      kind,
-      containerName: prelude.containerName,
-      unsupported: false,
-      invalid: false,
-      opaque: false,
-      numberTypes: [],
-      nestedConditions: new Set(),
-    };
-    walk(ast, (node) => normalizeQueryNode(node, state));
-    if (state.invalid) return { status: "invalid" };
-    if (state.unsupported) return { status: "unsupported" };
-    const numericKey = generate(ast);
-    return {
-      status: "valid",
-      key: JSON.stringify([numericKey, state.numberTypes]),
-      numericKey,
-      opaque: state.opaque,
-    };
+    return { status: "valid", ast, containerName: prelude.containerName };
   } catch (error) {
     if (error instanceof SyntaxError) {
       return {
@@ -1372,6 +1458,38 @@ function queryKey(input: string, kind: "media" | "container"): QueryKey {
     }
     throw error;
   }
+}
+
+function normalizeQueryKey(
+  ast: Extract<CssNode, { type: "AtrulePrelude" }>,
+  kind: "media" | "container",
+  containerName: object | undefined,
+): QueryKey {
+  const state: QueryNormalization = {
+    kind,
+    containerName,
+    unsupported: false,
+    invalid: false,
+    opaque: false,
+    numberTypes: [],
+    nestedConditions: new Set(),
+  };
+  walk(ast, (node) => normalizeQueryNode(node, state));
+  if (state.invalid) return { status: "invalid" };
+  if (state.unsupported) return { status: "unsupported" };
+  const numericKey = generate(ast);
+  return {
+    status: "valid",
+    key: JSON.stringify([numericKey, state.numberTypes]),
+    numericKey,
+    opaque: state.opaque,
+  };
+}
+
+function queryKey(input: string, kind: "media" | "container"): QueryKey {
+  const parsed = parseQueryPrelude(input, kind);
+  if (parsed.status !== "valid") return parsed;
+  return normalizeQueryKey(parsed.ast, kind, parsed.containerName);
 }
 
 /**
