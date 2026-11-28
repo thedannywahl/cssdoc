@@ -219,12 +219,34 @@ UTF-16 spans, malformed-header privacy, inline and empty examples, and full/lite
 The grammar's total cognitive complexity falls from 408 to 275, while its maintainability
 index stays at 84.1. Its remaining four findings are estimated-coverage CRAP findings,
 not structural threshold violations. The warning pilot now reports 120 workspace warnings.
-Other structural hotspots and coverage policy still need review before health or these
-lint rules can become blocking.
+Other structural hotspots still need review before health or these lint rules join the
+required workspace gate.
 
-Coverage provenance needs an explicit policy before enabling health enforcement. The pinned
-CLI layers explicit coverage, environment variables, and config, then auto-detects local
-coverage when none is supplied. This checkout currently has a docs-only coverage map that
-matches three functions. Those observations aren't workspace coverage, and an auto-detected
-score isn't a reproducible CI gate. The complete reports retain that diagnostic; the initial
-Stage 4 score and subsequent scores remain advisory.
+### Health and coverage policy
+
+The initial health policy requires A at 85 or higher and rejects every cyclomatic/cognitive
+threshold violation. Those rules stay at `error`; `complexity-crap` stays visible at `warn`
+until the Stage 6 measured-coverage pilot proves source mapping and workload completeness.
+No estimated CRAP finding alone fails the structural gate.
+
+Use `vp run fallow:health:report` for the complete advisory report and
+`vp run check:fallow:health` to exercise the prepared strict policy. Both tasks are uncached.
+The strict command explicitly selects `--complexity` alongside `--min-score 85` and
+`--min-severity moderate`. On the pin, `--min-score` alone selects score-only analysis:
+adding a severity flag without selecting complexity can falsely pass. Moderate severity
+includes every structural violation, not just the highest-severity subset.
+The strict task remains separate from `check:fallow` while the remaining structural
+refactors are in progress; it isn't expected to pass yet.
+
+These tasks and `fallow:report` first reject `FALLOW_COVERAGE`, `FALLOW_COVERAGE_ROOT`,
+`health.coverage`, `health.coverageRoot`, and either automatic coverage location:
+`coverage/coverage-final.json` or `.nyc_output/coverage-final.json`. They fail explicitly
+rather than silently adopting leftover data. Preserve coverage reports outside those
+locations. For the measured-coverage pilot, invoke the native CLI with an explicit
+`--coverage` path and record the workload, source identity, and mapping gaps separately.
+
+The old docs-only map, which matched three functions, was preserved outside the workspace
+with its SHA-256 unchanged. Previous auto-detected scores remain advisory historical
+observations, not reproducible gate evidence. Focused tests prove that coverage input
+rejection preserves the files, CRAP warnings don't block, nested structural complexity
+fails while the grade stays A, and the score threshold fails independently.

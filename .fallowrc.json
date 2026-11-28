@@ -48,6 +48,7 @@
     "docs/examples/x-banner.css"
   ],
   "supportEntry": [
+    "scripts/check-fallow-health-inputs.mjs",
     "scripts/sync-model-schema.ts",
     "scripts/sync-regex.ts",
     "scripts/sync-schema.ts",
@@ -94,6 +95,11 @@
       "dup:11b9ca2f:2",
       "dup:cbf306bc:2"
     ]
+  },
+  "rules": {
+    "complexity-cyclomatic": "error",
+    "complexity-cognitive": "error",
+    "complexity-crap": "warn"
   },
   "health": {
     "maxCyclomatic": 20,

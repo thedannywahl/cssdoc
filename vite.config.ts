@@ -129,14 +129,27 @@ const config: UserConfig = mergeConfig(
         "fallow:report": {
           cache: false,
           command:
-            "mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+            "node scripts/check-fallow-health-inputs.mjs && mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+        },
+        "fallow:health:report": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --no-cache",
+        },
+        "check:fallow:health": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
         },
         "check:fallow": {
           cache: false,
           command:
             "vp exec fallow dead-code --fail-on-issues --no-cache && vp exec fallow dead-code --production --fail-on-issues --no-cache && vp exec fallow architecture --fail-on-issues --no-cache && vp exec fallow dupes --fail-on-issues --no-cache",
         },
-        test: { cache: false, command: "vp run -r test" },
+        test: {
+          cache: false,
+          command: "vp test scripts/fallow-health.test.mjs && vp run -r test",
+        },
         "check:publish": {
           cache: false,
           command: "vp run -r publint && vp run --no-cache -r attw",
