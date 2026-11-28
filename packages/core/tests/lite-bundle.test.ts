@@ -5,7 +5,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { build } from "esbuild";
+import { build, type Metafile } from "esbuild";
 import { expect, test } from "vite-plus/test";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -65,28 +65,71 @@ function sourceMapPaths(mapPath: string): string[] {
   return value.sources.map((source: string) => resolve(dirname(mapPath), sourceRoot, source));
 }
 
+function packLite(outDir: string): string {
+  execFileSync(
+    "vp",
+    [
+      "pack",
+      "packages/core/src/lite.ts",
+      "--no-config",
+      "--no-dts",
+      "--platform",
+      "browser",
+      "--minify",
+      "--sourcemap",
+      "--out-dir",
+      outDir,
+    ],
+    { cwd: root, stdio: "pipe" },
+  );
+  const output = readdirSync(outDir).find((file) => file === "lite.js" || file === "lite.mjs");
+  if (!output) throw new Error("The lite pack didn't produce an entry module");
+  return join(outDir, output);
+}
+
+function isWorkspaceBundle(root: string, source: string): boolean {
+  return (
+    source.startsWith(join(root, "packages") + sep) &&
+    source.includes(`${sep}dist${sep}`) &&
+    (source.endsWith(".js") || source.endsWith(".mjs"))
+  );
+}
+
+function collectBundleSourcePaths(
+  root: string,
+  packed: string,
+  sourceInputs: string[],
+  packedInputs: string[],
+): string[] {
+  const paths = [...sourceInputs, ...packedInputs];
+  const workspaceMaps = sourceInputs
+    .filter((path) => path.startsWith("packages/") && path.includes("/dist/"))
+    .map((path) => resolve(root, `${path}.map`));
+  const maps = [`${packed}.map`, ...workspaceMaps];
+  const visited = new Set<string>();
+  while (maps.length > 0) {
+    const map = maps.pop()!;
+    if (visited.has(map)) continue;
+    visited.add(map);
+    const sources = sourceMapPaths(map);
+    paths.push(...sources);
+    maps.push(
+      ...sources.filter((source) => isWorkspaceBundle(root, source)).map((s) => `${s}.map`),
+    );
+  }
+  return paths;
+}
+
+function externalImports(metafile: Metafile): string[] {
+  return Object.values(metafile.outputs).flatMap((output) =>
+    output.imports.filter((entry) => entry.external).map((entry) => entry.path),
+  );
+}
+
 test("packed lite and its transitive module graph contain no Markdown engine or model validator", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-lite-audit-"));
   try {
-    execFileSync(
-      "vp",
-      [
-        "pack",
-        "packages/core/src/lite.ts",
-        "--no-config",
-        "--no-dts",
-        "--platform",
-        "browser",
-        "--minify",
-        "--sourcemap",
-        "--out-dir",
-        outDir,
-      ],
-      { cwd: root, stdio: "pipe" },
-    );
-    const output = readdirSync(outDir).find((file) => file === "lite.js" || file === "lite.mjs");
-    if (!output) throw new Error("The lite pack didn't produce an entry module");
-    const packed = join(outDir, output);
+    const packed = packLite(outDir);
     const options = {
       bundle: true,
       platform: "browser",
@@ -100,35 +143,13 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
       entryPoints: ["packages/core/src/lite.ts"],
     });
     const packedGraph = await build({ ...options, absWorkingDir: root, entryPoints: [packed] });
-    const paths = [
-      ...Object.keys(sourceGraph.metafile.inputs),
-      ...Object.keys(packedGraph.metafile.inputs),
-    ];
-    const workspaceMaps = Object.keys(sourceGraph.metafile.inputs)
-      .filter((path) => path.startsWith("packages/") && path.includes("/dist/"))
-      .map((path) => resolve(root, `${path}.map`));
-    const maps = [`${packed}.map`, ...workspaceMaps];
-    const visited = new Set<string>();
-    while (maps.length > 0) {
-      const map = maps.pop()!;
-      if (visited.has(map)) continue;
-      visited.add(map);
-      const sources = sourceMapPaths(map);
-      paths.push(...sources);
-      for (const source of sources) {
-        if (
-          source.startsWith(join(root, "packages") + sep) &&
-          source.includes(`${sep}dist${sep}`) &&
-          (source.endsWith(".js") || source.endsWith(".mjs"))
-        ) {
-          maps.push(`${source}.map`);
-        }
-      }
-    }
-    const externals = Object.values(packedGraph.metafile.outputs).flatMap((bundleOutput) =>
-      bundleOutput.imports.filter((entry) => entry.external).map((entry) => entry.path),
+    const paths = collectBundleSourcePaths(
+      root,
+      packed,
+      Object.keys(sourceGraph.metafile.inputs),
+      Object.keys(packedGraph.metafile.inputs),
     );
-    expect(externals).toEqual([]);
+    expect(externalImports(packedGraph.metafile)).toEqual([]);
     const markdownPaths = paths.filter((path) => isMarkdownEngine(path));
     expect(markdownPaths).toEqual([]);
     expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
