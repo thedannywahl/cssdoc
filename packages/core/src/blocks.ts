@@ -84,23 +84,40 @@ function appendBlockFenceRanges(
   endingPattern: RegExp,
   ranges: Array<{ start: number; end: number }>,
 ): void {
-  const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
+  const state: FenceScanState = {
+    code: { containers: [], indented: false, paragraph: false },
+    first: true,
+  };
   let start = 0;
-  let first = true;
   for (const ending of [...block.text.matchAll(endingPattern), undefined]) {
-    const end = ending?.index ?? block.text.length;
-    const line = block.text.slice(start, end);
-    const proseStart = first ? docProseStart(line) : 0;
-    const before = Boolean(state.fence);
-    if (proseStart !== undefined) {
-      scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state);
-    }
-    if ((before || state.fence) && end > start) {
-      ranges.push(blockSourceRange(block, start + (first ? (proseStart ?? 0) : 0), end));
-    }
-    first = false;
-    start = end + (ending?.[0].length ?? 0);
+    start = appendFenceLineRange(block, ending, start, state, ranges);
+    state.first = false;
   }
+}
+
+interface FenceScanState {
+  code: CodeBoundaryState;
+  first: boolean;
+}
+
+function appendFenceLineRange(
+  block: DocCommentBlock,
+  ending: RegExpMatchArray | undefined,
+  start: number,
+  state: FenceScanState,
+  ranges: Array<{ start: number; end: number }>,
+): number {
+  const end = ending?.index ?? block.text.length;
+  const line = block.text.slice(start, end);
+  const proseStart = state.first ? docProseStart(line) : 0;
+  const before = Boolean(state.code.fence);
+  if (proseStart !== undefined) {
+    scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state.code);
+  }
+  if ((before || state.code.fence) && end > start) {
+    ranges.push(blockSourceRange(block, start + (state.first ? (proseStart ?? 0) : 0), end));
+  }
+  return end + (ending?.[0].length ?? 0);
 }
 
 /**
@@ -166,17 +183,15 @@ function isBlockStart(
   known: boolean,
 ): boolean {
   if (inCode) return false;
+  if (!state.inStructure) return true;
   const nested =
-    state.inStructure &&
     state.structure.stack.length > 0 &&
     (state.structureHasBody || state.structure.stack.includes(BRACE_OPEN_CHAR));
-  const divider = state.inStructure && !nested && hasStructureDocDivider(line);
-  if (state.inStructure && !nested && !divider && opensStructureAtRule(line, lines, lineIndex)) {
-    return false;
-  }
-  if (divider) return true;
-  if (!known) return !state.inStructure;
-  return !(nested || (state.inStructure && tagName !== "structure" && INDENTED_AT_RULE.test(line)));
+  if (nested) return false;
+  if (hasStructureDocDivider(line)) return true;
+  if (opensStructureAtRule(line, lines, lineIndex)) return false;
+  if (!known) return false;
+  return tagName === "structure" || !INDENTED_AT_RULE.test(line);
 }
 
 function startBlock(
@@ -256,6 +271,91 @@ function blockTextEnd(
   return end;
 }
 
+interface BlockScanPosition {
+  lineIndex: number;
+  lineStart: number;
+  leadingTrim: number;
+}
+
+function blockScanPosition(lines: readonly FramedCommentLine[], start: number): BlockScanPosition {
+  let lineIndex = 0;
+  let lineStart = 0;
+  while (lineIndex < lines.length - 1 && lineStart + lines[lineIndex].text.length < start) {
+    lineStart += lines[lineIndex].text.length + lines[lineIndex].ending.length;
+    lineIndex++;
+  }
+  return { lineIndex, lineStart, leadingTrim: start - lineStart };
+}
+
+function scanBlockLine(
+  lines: readonly FramedCommentLine[],
+  lineIndex: number,
+  lineStart: number,
+  leadingTrim: number,
+  end: number,
+  configuration: CssDocConfiguration,
+  state: BlockScanState,
+): void {
+  const framedLine = lines[lineIndex];
+  const line = framedLine.text.slice(
+    leadingTrim,
+    Math.min(framedLine.text.length, end - lineStart),
+  );
+  const sourceStart = framedLine.start + leadingTrim;
+  const inCode =
+    state.blocks.length > 0 &&
+    !state.inStructure &&
+    scanCodeBoundaryLine(normalizedCodeBoundaryText(line), state.code);
+  const tagMatch = TAG_LINE.exec(line);
+  if (tagMatch !== null) {
+    const tagName = tagMatch.groups.name;
+    if (tagName !== undefined) {
+      const known = configuration.tryGetTagDefinition(tagName) !== undefined;
+      if (isBlockStart(line, lines, lineIndex, tagName, inCode, state, known)) {
+        startBlock(line, sourceStart, tagName, tagMatch[0].length, state);
+        return;
+      }
+    }
+  }
+  if (state.blocks.length > 0) appendBlockLine(line, sourceStart, lines[lineIndex - 1], state);
+}
+
+function scanBlockLines(
+  lines: readonly FramedCommentLine[],
+  end: number,
+  configuration: CssDocConfiguration,
+  state: BlockScanState,
+  position: BlockScanPosition,
+): { lineIndex: number; lineStart: number } {
+  let { lineIndex, lineStart, leadingTrim } = position;
+  for (; lineIndex < lines.length && lineStart < end; lineIndex++) {
+    const framedLine = lines[lineIndex];
+    scanBlockLine(lines, lineIndex, lineStart, leadingTrim, end, configuration, state);
+    lineStart += framedLine.text.length + framedLine.ending.length;
+    leadingTrim = 0;
+  }
+  return { lineIndex, lineStart };
+}
+
+function appendTrailingBlockEnding(
+  lines: readonly FramedCommentLine[],
+  end: number,
+  cursor: { lineIndex: number; lineStart: number },
+  state: BlockScanState,
+): void {
+  const { lineIndex, lineStart } = cursor;
+  if (state.blocks.length === 0 || lineStart !== end || lineIndex === 0) return;
+  const previous = lines[lineIndex - 1];
+  if (!previous.ending) return;
+  const block = state.blocks.at(-1)!;
+  block.segments.push({
+    textStart: block.text.length,
+    sourceStart: previous.end,
+    length: previous.ending.length,
+  });
+  block.text += previous.ending;
+}
+
 /**
  * Collect tag blocks while retaining their offsets in the comment input.
  *
@@ -272,13 +372,7 @@ export function collectDocCommentBlocks(
   const text = lines.map((line) => line.text + line.ending).join("");
   const start = text.length - text.trimStart().length;
   const end = blockTextEnd(raw, framed, text, lines);
-  let lineIndex = 0;
-  let lineStart = 0;
-  while (lineIndex < lines.length - 1 && lineStart + lines[lineIndex].text.length < start) {
-    lineStart += lines[lineIndex].text.length + lines[lineIndex].ending.length;
-    lineIndex++;
-  }
-
+  const position = blockScanPosition(lines, start);
   const state: BlockScanState = {
     blocks: [],
     inStructure: false,
@@ -286,39 +380,7 @@ export function collectDocCommentBlocks(
     structure: { stack: [], comment: false, escaped: false },
     code: { containers: [], indented: false, paragraph: false },
   };
-  let leadingTrim = start - lineStart;
-  for (; lineIndex < lines.length && lineStart < end; lineIndex++) {
-    const framedLine = lines[lineIndex];
-    const line = framedLine.text.slice(
-      leadingTrim,
-      Math.min(framedLine.text.length, end - lineStart),
-    );
-    const sourceStart = lines[lineIndex].start + leadingTrim;
-    const inCode =
-      state.blocks.length > 0 &&
-      !state.inStructure &&
-      scanCodeBoundaryLine(normalizedCodeBoundaryText(line), state.code);
-    const tagMatch = TAG_LINE.exec(line);
-    const known = tagMatch !== null && configuration.tryGetTagDefinition(tagMatch[1]) !== undefined;
-    if (tagMatch && isBlockStart(line, lines, lineIndex, tagMatch[1], inCode, state, known)) {
-      startBlock(line, sourceStart, tagMatch[1], tagMatch[0].length, state);
-    } else if (state.blocks.length > 0) {
-      appendBlockLine(line, sourceStart, lines[lineIndex - 1], state);
-    }
-    lineStart += framedLine.text.length + framedLine.ending.length;
-    leadingTrim = 0;
-  }
-  if (state.blocks.length > 0 && lineStart === end && lineIndex > 0) {
-    const previous = lines[lineIndex - 1];
-    if (previous.ending) {
-      const block = state.blocks.at(-1)!;
-      block.segments.push({
-        textStart: block.text.length,
-        sourceStart: previous.end,
-        length: previous.ending.length,
-      });
-      block.text += previous.ending;
-    }
-  }
+  const cursor = scanBlockLines(lines, end, configuration, state, position);
+  appendTrailingBlockEnding(lines, end, cursor, state);
   return state.blocks;
 }
