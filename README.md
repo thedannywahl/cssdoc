@@ -64,6 +64,27 @@ vp run test       # health/lint/audit policy probes + every package's tests
 vp run check:publish # check each package with publint and ATTW
 ```
 
+### Coverage and benchmarks
+
+```sh
+vp run test:coverage          # run the CI test inventory with V8 coverage
+vp run fallow:health:measured # fresh coverage run plus measured Fallow health report
+vp run bench                  # serial Vitest 5 workloads; separate from tests and coverage
+```
+
+Coverage includes hand-authored TypeScript under the workspace `src` directories and
+`docs/.vitepress`; generated files, tests, declarations, fixtures, examples, vendored inputs, and
+build output are excluded. Reports and per-package summaries go to the ignored
+`.coverage-reports/` directory. CI uploads HTML, Istanbul JSON, and the measured Fallow result.
+The branch and line floors for core and emitter packages are advisory while the baseline settles;
+`vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
+The benchmark task writes one JSON result per stable workload plus runner metadata to the ignored
+`.bench-reports/` directory. Dispatch the [benchmark comparison workflow](./.github/workflows/benchmark-comparison.yml)
+with base and head refs to run two trials in alternating order; it writes an advisory summary and
+uploads the raw results without gating pull requests on timing. Benchmarks build and import the
+package artifacts, run separately from coverage and unit tests, and record the Node, Vitest, Vite+,
+OS, architecture, runner, commit, and synthetic-fixture revision.
+
 `vp run fallow:audit --base <sha>` compares changes with the actual target commit.
 `vp run fallow:staged` reads the Git index, not unstaged or untracked files.
 Both analyses are uncached and exclude the advisory styling pilot. CI collects PR audit reports

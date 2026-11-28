@@ -51,7 +51,15 @@ jobs:
           if-no-files-found: error
       - run: vp run build
       - run: vp run check # required Fallow gates + format + lint + typecheck
-      - run: vp run test
+      - name: Run coverage and measured Fallow health
+        run: vp run fallow:health:measured
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: .coverage-reports/
+          if-no-files-found: warn
       - run: vp run check:publish # publint + ATTW
 
   commitlint:

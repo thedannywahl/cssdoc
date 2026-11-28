@@ -1,0 +1,25 @@
+export const BENCHMARK_WORKLOADS = {
+  corePlainFull: "core-plain-full",
+  corePlainLite: "core-plain-lite",
+  coreMarkdown: "core-markdown",
+  parseSmall: "parse-small",
+  parseTypical: "parse-typical",
+  parseLarge: "parse-large",
+  indexSmall: "index-small",
+  indexTypical: "index-typical",
+  indexLarge: "index-large",
+  parseIndexSmall: "parse-index-small",
+  parseIndexTypical: "parse-index-typical",
+  parseIndexLarge: "parse-index-large",
+  queryTypical: "query-typical",
+  queryLarge: "query-large",
+  lintTypical: "lint-typical",
+  highlightComment: "highlight-comment",
+  markdownEntry: "markdown-entry",
+  markdownIndex: "markdown-index",
+  htmlPage: "html-page",
+  htmlIndex: "html-index",
+  parseMarkdownIndex: "parse-markdown-index",
+};
+
+export const BENCHMARK_FIXTURE_REVISION = "synthetic-css-docs-v1";

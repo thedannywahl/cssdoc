@@ -25,6 +25,7 @@
     "@eslint-community/regexpp": "catalog:",
     "@eslint/json": "catalog:",
     "@fallow-cli/fallow-cov": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "bumpp": "catalog:",
     "changelogen": "catalog:",
     "eslint": "catalog:",

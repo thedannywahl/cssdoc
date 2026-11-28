@@ -18,7 +18,42 @@ const config: UserConfig = mergeConfig(
       ],
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
-    test: { exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE] },
+    test: {
+      // Match the root runner to `vp run test`: three root script suites plus workspace package suites.
+      include: [
+        "**/tests/**/*.test.?(c|m)[jt]s?(x)",
+        "scripts/fallow-health.test.mjs",
+        "scripts/fallow-audit.test.mjs",
+        "scripts/compare-benchmarks.test.mjs",
+      ],
+      exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
+      coverage: {
+        provider: "v8",
+        include: [
+          "packages/*/src/**/*.ts",
+          "emitters/*/src/**/*.ts",
+          "generators/*/src/**/*.ts",
+          "plugins/*/src/**/*.ts",
+          "servers/*/src/**/*.ts",
+          "syntaxes/*/*/src/**/*.ts",
+          "docs/.vitepress/**/*.ts",
+        ],
+        exclude: [
+          "**/*.d.ts",
+          "**/*.test.ts",
+          "**/*.bench.ts",
+          "**/tests/**",
+          "**/dist/**",
+          "**/generated/**",
+          "**/fixtures/**",
+          "**/examples/**",
+          "**/vendor/**",
+        ],
+        reporter: ["text", "html", "json", "json-summary"],
+        reportsDirectory: ".coverage-reports",
+        clean: true,
+      },
+    },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
     //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mjs); its markdown
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
@@ -200,7 +235,25 @@ const config: UserConfig = mergeConfig(
         test: {
           cache: false,
           command:
-            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs && vp run -r test",
+            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs && vp run -r test",
+        },
+        "test:coverage": {
+          cache: false,
+          command: "vp test --run --coverage && node scripts/summarize-coverage.mjs",
+        },
+        "coverage:ratchet": {
+          cache: false,
+          command: "node scripts/check-coverage-ratchet.mjs",
+        },
+        "fallow:health:measured": {
+          cache: false,
+          command:
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json",
+        },
+        bench: {
+          cache: false,
+          command:
+            "vp run build && node scripts/prepare-benchmark-results.mjs && vp test bench --run --no-file-parallelism --config vite.bench.config.ts && node scripts/benchmark-metadata.mjs",
         },
         "check:publish": {
           cache: false,

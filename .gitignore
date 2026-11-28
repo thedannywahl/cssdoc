@@ -14,6 +14,8 @@ servers/vscode/syntaxes
 # Local-only agent notes and personal migration seed — never committed.
 docs/internal/
 coverage/
+.coverage-reports/
+.bench-reports/
 .vitest/
 .fallow-reports/
 .claude/plans/
