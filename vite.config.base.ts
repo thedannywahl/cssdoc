@@ -460,7 +460,7 @@ export const baseConfig: UserConfig = defineConfig({
       // Error and warning output must remain visible to users.
       "eslint/no-console": ["warn", { allow: ["warn", "error"] }],
       // Parser branches and instance-oriented APIs don't fit arbitrary complexity or static-method rules.
-      "eslint/complexity": "off",
+      "eslint/complexity": ["warn", { max: 20, variant: "classic" }],
       "eslint/class-methods-use-this": "off",
       // These rules conflict with explicit test imports, precise assertions, and shared setup.
       "vitest/no-importing-vitest-globals": "off",
@@ -545,9 +545,12 @@ export const baseConfig: UserConfig = defineConfig({
       "eslint/no-inline-comments": "off",
       // Catalogs, grammars, and parser control flow don't fit fixed size and nesting limits.
       "eslint/max-classes-per-file": "off",
-      "eslint/max-depth": "off",
+      "eslint/max-depth": ["warn", { max: 4 }],
       "eslint/max-lines": "off",
-      "eslint/max-lines-per-function": "off",
+      "eslint/max-lines-per-function": [
+        "warn",
+        { max: 80, skipBlankLines: true, skipComments: true },
+      ],
       "import/max-dependencies": "off",
     },
     overrides: [

@@ -3216,6 +3216,18 @@ test("a custom tag is captured only when registered in the configuration", () =>
   });
 });
 
+test("custom block tags do not resolve inherited dispatch-table properties", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "@constructor", syntaxKind: "block" }),
+  );
+  const [entry] = parseCssDocs(
+    "/**\n * @component chip\n * @constructor First.\n * @constructor Second.\n */\n.chip {}",
+    { configuration },
+  );
+  expect(entry.customBlocks).toEqual({ constructor: ["First.", "Second."] });
+});
+
 test("setSupportForTag(false) disables a standard tag", () => {
   const configuration = new CssDocConfiguration();
   const summary = configuration.tryGetTagDefinition("summary")!;

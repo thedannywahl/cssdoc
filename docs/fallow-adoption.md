@@ -193,3 +193,29 @@ All 28 builds, 43 checks, 27 test tasks, 52 publication checks, and the docs bui
 | `dup:dcf53727:2` | `plugins/eslint/src/index.ts`, `plugins/stylelint/src/index.ts`         | Lint adapters   | Each adapter owns an independent config-cache lifetime. An eight-line loader doesn't justify a new public cache abstraction.                                                     |
 | `dup:11b9ca2f:2` | `docs/.vitepress/theme/CssdocPlayground.vue`                            | Docs            | Small state/slot display fragments stay explicit in the component template.                                                                                                      |
 | `dup:cbf306bc:2` | `packages/providers/src/aspects.ts`                                     | Providers       | Separate diagnostic aspects share five lookup guards but apply different rules.                                                                                                  |
+
+## Stage 4: complexity pilot
+
+The shared Oxlint config now pilots classic complexity at 20, nesting depth at four, and
+function length at 80 nonblank, noncomment lines. These remain warnings while the findings
+are reviewed; the initial workspace run reports 125 warnings and no errors.
+
+The canonical grammar dispatcher previously measured 110 cyclomatic and 129 cognitive
+complexity. It now dispatches through typed, own-property-checked handlers. Membership
+aliases share their handler, parts and wrappers share selector-description parsing, and
+named-reference storage separates attachment from annotation precedence and privacy.
+Unknown registered tags still accumulate in custom blocks, including names inherited
+from `Object.prototype`. No tag vocabulary, source-span, or public-entry-point change is intended.
+
+The core package passes 296 tests, including packed full/lite dependency and bundle checks.
+Generated capture checks and the full dead-code, production dead-code, architecture, and
+zero-unreviewed-clone gates pass. No new clone exception is needed. The main grammar parser
+and the other structural hotspots still need review before health or these lint rules can
+become blocking.
+
+Coverage provenance needs an explicit policy before enabling health enforcement. The pinned
+CLI layers explicit coverage, environment variables, and config, then auto-detects local
+coverage when none is supplied. This checkout currently has a docs-only coverage map that
+matches three functions. Those observations aren't workspace coverage, and an auto-detected
+score isn't a reproducible CI gate. The complete reports retain that diagnostic; the initial
+Stage 4 score and subsequent scores remain advisory.

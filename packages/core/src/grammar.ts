@@ -820,7 +820,295 @@ export function parsePlainDocComment(
   return doc;
 }
 
-/** Apply one supported block tag (resolved to its canonical name) to the accumulating {@link ParsedDoc}. */
+type BlockTagHandler = (
+  doc: ParsedDoc,
+  rest: string,
+  parse: CssParse | undefined,
+  canonical: string,
+) => void;
+
+const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
+  const m = MEMBER.exec(rest);
+  if (m) {
+    if (canonical === "memberOf") {
+      doc.memberOf = {
+        component: requiredCapture(m.groups.name),
+        private: Boolean(m.groups.private),
+      };
+    } else {
+      doc.memberEntries.push({
+        name: requiredCapture(m.groups.name),
+        private: Boolean(m.groups.private),
+      });
+    }
+  }
+  return;
+};
+
+function storeReferenceDescription(
+  doc: ParsedDoc,
+  ref: string | number,
+  text: string,
+  privateMarker: boolean,
+): void {
+  if (typeof ref === "number") {
+    if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
+    return;
+  }
+  const existing = doc.namedAnnotations.get(ref);
+  doc.namedAnnotations.set(ref, {
+    text,
+    ...(privateMarker || existing?.private ? { private: true } : {}),
+  });
+}
+
+function applyNamedReference(doc: ParsedDoc, cleaned: string, privateMarker: boolean): void {
+  const named = NAMED_REF_ROW.exec(cleaned);
+  if (!named) return;
+  const id = requiredCapture(named.groups.name);
+  const ref = NUMERIC_REF_ID.test(id) ? Number(id) : id;
+  const text =
+    requiredCapture(named.groups.description).replace(NAMED_REF_PREFIX, "").trim() || undefined;
+  doc.namedRefs.push({
+    ref,
+    ...(text ? { text } : {}),
+    ...(privateMarker ? { private: true } : {}),
+    attachment: "record",
+  });
+  if (privateMarker) doc.privateAnnotationIds.add(ref);
+  if (text) storeReferenceDescription(doc, ref, text, privateMarker);
+}
+
+function applyPartDescription(
+  descriptions: Map<string, string>,
+  selectors: Map<string, string>,
+  rest: string,
+): void {
+  const { name, selector, description } = splitPartArg(rest);
+  descriptions.set(name, description ?? "");
+  if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
+}
+
+const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
+  selector: (doc, rest) => {
+    // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
+
+    doc.className = SELECTOR.exec(rest)?.[0] ?? "";
+    doc.fullSelector = rest.trim();
+  },
+  summary: (doc, rest) => {
+    doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
+  },
+  stage: (doc, rest) => {
+    if (isReleaseStage(rest)) doc.releaseStage = rest;
+  },
+  visibility: (doc, rest) => {
+    if (rest === "internal" || rest === "public") doc.visibility = rest;
+  },
+  remarks: (doc, rest) => {
+    doc.remarks = normalizeMultilineDescription(rest);
+  },
+  privateRemarks: (doc, rest) => {
+    doc.privateRemarks = normalizeMultilineDescription(rest);
+  },
+  todo: (doc, rest) => {
+    const todo = rest.trim();
+    if (todo) doc.todos.push(todo);
+  },
+  since: (doc, rest) => {
+    doc.since = rest.trim();
+  },
+  group: (doc, rest) => {
+    doc.group = rest.trim();
+  },
+  a11y: (doc, rest) => {
+    doc.accessibility = rest.trim();
+  },
+  structure: (doc, rest, parse) => {
+    const { description, css } = splitStructureBody(rest);
+    const variants = parseStructureVariants(css, parse, doc.component);
+    doc.structure = variants
+      ? (variants[0]?.nodes ?? [])
+      : parseStructure(css, parse, doc.component);
+    if (variants) doc.structureVariants = variants;
+    if (description) doc.structureDescription = description;
+  },
+  modifier: (doc, rest) => {
+    const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(rest);
+    doc.modifiers.set(mName, parseModifierBody(mDesc));
+    // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
+
+    if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
+      doc.modifierSelectors.set(mName, mSel);
+    }
+  },
+  part: (doc, rest) => {
+    applyPartDescription(doc.parts, doc.partSelectors, rest);
+  },
+  tokens: (doc, rest) => {
+    // `--name — description`; the token set is derived from the CSS, this annotates (or adds) one.
+    const { head, description } = splitDesc(rest);
+    doc.tokens.set(head, description ?? "");
+  },
+  csspart: (doc, rest) => {
+    // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
+    const { head, description } = splitDesc(rest);
+
+    doc.cssParts.set(head.replace(LEADING_DOT, ""), description ?? "");
+  },
+  pseudo: (doc, rest) => {
+    // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
+    const { head, description } = splitDesc(rest);
+
+    doc.pseudoElements.set(head.replace(LEADING_PSEUDO, ""), description ?? "");
+  },
+  wrapper: (doc, rest) => {
+    applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
+  },
+  cssproperty: (doc, rest) => {
+    // `--name [<syntax>] [—] description`
+
+    const propMatch = PROPERTY.exec(rest);
+    if (propMatch) {
+      const description = requiredCapture(propMatch.groups.description)
+        .trim()
+        .replace(DESCRIPTION_MARKER, "");
+      doc.cssProperties.push({
+        name: requiredCapture(propMatch.groups.name),
+        syntax: propMatch.groups.syntax,
+        description: description ? normalizeMultilineDescription(description) : undefined,
+      });
+    }
+  },
+  defaultValue: (doc, rest) => {
+    // Attaches to the most recent @cssproperty in the same comment.
+    const last = doc.cssProperties.at(-1);
+    if (last) last.defaultValue = rest.trim();
+  },
+  cssstate: (doc, rest) => {
+    // A bracketed attribute expression (`[aria-sort="ascending"]`) needs bracket-aware splitting,
+    // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.
+    if (rest.startsWith(BRACKET_OPEN_CHAR)) {
+      const selMatch = ATTRIBUTE.exec(rest);
+      const head = selMatch?.[0] ?? rest;
+
+      const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
+      doc.cssStates.set(
+        head,
+        descMatch
+          ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
+          : "",
+      );
+      return;
+    }
+    const { head, description } = splitDesc(rest);
+    doc.cssStates.set(head, description ?? "");
+  },
+  slot: (doc, rest) => {
+    const { head, description } = splitDesc(rest);
+
+    doc.slots.set(head.replace(LEADING_DOT, ""), description ?? "");
+  },
+  element: (doc, rest) => {
+    const m = ELEMENT.exec(rest);
+    const profile = m ? requiredCapture(m.groups.name) : "";
+    const body = (m ? requiredCapture(m.groups.value) : rest).trim();
+    if (!body) return;
+    const existing = doc.elements.get(profile) ?? [];
+    existing.push(body);
+    doc.elements.set(profile, existing);
+  },
+  function: (doc, rest) => {
+    const nameMatch = FUNCTION_NAME.exec(rest);
+    const { description } = splitDesc(rest);
+    if (nameMatch) doc.functions.set(requiredCapture(nameMatch.groups.name), description ?? "");
+  },
+  keyframes: (doc, rest) => {
+    const { head, description } = splitDesc(rest);
+    doc.animations.set(head, description ?? "");
+  },
+  layer: (doc, rest) => {
+    const { head, description } = splitDesc(rest);
+    doc.layers.set(head, description ?? "");
+  },
+  deprecated: (doc, rest) => {
+    doc.deprecated = rest;
+  },
+  demo: (doc, rest) => {
+    doc.demo = rest.split(WHITESPACE)[0];
+  },
+  see: (doc, rest) => {
+    doc.see.push(rest);
+  },
+  usage: (doc, rest) => {
+    doc.usage = rest.trim();
+  },
+  annotations: (doc, rest) => {
+    for (const row of parseAnnotationsBody(rest)) doc.annotations.set(row.ref, row.text);
+  },
+  annotation: (doc, rest) => {
+    const privateMarker = rest.includes("{@private}");
+    const cleaned = rest.replace("{@private}", "").trim();
+    const match = ANNOTATION_ROW.exec(cleaned);
+    if (match) {
+      const id = requiredCapture(match.groups.name);
+      const text = requiredCapture(match.groups.description).trim();
+      doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
+      if (privateMarker) doc.privateAnnotationIds.add(id);
+    }
+  },
+  ref: (doc, rest) => {
+    const privateMarker = rest.includes("{@private}");
+    const cleaned = rest.replace("{@private}", "").trim();
+    const numeric = NUMERIC_REF_ROW.exec(cleaned);
+    if (numeric) {
+      const ref = Number(requiredCapture(numeric.groups.number));
+      if (privateMarker) doc.privateAnnotationIds.add(ref);
+      doc.refs.push(ref);
+      const text = requiredCapture(numeric.groups.description)
+        .replace(NUMERIC_REF_PREFIX, "")
+        .trim();
+      if (text) {
+        if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
+        if (privateMarker) doc.privateAnnotationIds.add(ref);
+      }
+      return;
+    }
+    applyNamedReference(doc, cleaned, privateMarker);
+  },
+  readonly: (doc) => {
+    doc.decorators.isReadonly = true;
+  },
+  global: (doc) => {
+    doc.global = true;
+  },
+  preventExtensions: (doc) => {
+    doc.decorators.preventExtensions = true;
+  },
+  sealed: (doc) => {
+    doc.decorators.sealed = true;
+  },
+  frozen: (doc) => {
+    doc.decorators.frozen = true;
+  },
+  compat: (doc, rest) => {
+    doc.compat.push(rest.trim());
+  },
+  related: (doc, rest) => {
+    const { head, description } = splitDesc(rest);
+
+    doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
+  },
+  members: (doc, rest) => {
+    doc.members = rest
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  },
+  memberOf: MEMBERSHIP_TAG,
+  member: MEMBERSHIP_TAG,
+};
+
 function applyBlockTag(
   doc: ParsedDoc,
   canonical: string,
@@ -828,306 +1116,20 @@ function applyBlockTag(
   rest: string,
   parse?: CssParse,
 ): void {
-  switch (canonical) {
-    case "selector":
-      // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
-
-      doc.className = SELECTOR.exec(rest)?.[0] ?? "";
-      doc.fullSelector = rest.trim();
-      break;
-    case "summary":
-      doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
-      break;
-    case "stage":
-      if (isReleaseStage(rest)) doc.releaseStage = rest;
-      break;
-    case "visibility":
-      if (rest === "internal" || rest === "public") doc.visibility = rest;
-      break;
-    case "remarks":
-      doc.remarks = normalizeMultilineDescription(rest);
-      break;
-    case "privateRemarks":
-      doc.privateRemarks = normalizeMultilineDescription(rest);
-      break;
-    case "todo": {
-      const todo = rest.trim();
-      if (todo) doc.todos.push(todo);
-      break;
-    }
-    case "since":
-      doc.since = rest.trim();
-      break;
-    case "group":
-      doc.group = rest.trim();
-      break;
-    case "a11y":
-      doc.accessibility = rest.trim();
-      break;
-    case "structure": {
-      const { description, css } = splitStructureBody(rest);
-      const variants = parseStructureVariants(css, parse, doc.component);
-      doc.structure = variants
-        ? (variants[0]?.nodes ?? [])
-        : parseStructure(css, parse, doc.component);
-      if (variants) doc.structureVariants = variants;
-      if (description) doc.structureDescription = description;
-      break;
-    }
-    case "modifier": {
-      const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(rest);
-      doc.modifiers.set(mName, parseModifierBody(mDesc));
-      // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
-
-      if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
-        doc.modifierSelectors.set(mName, mSel);
-      }
-      break;
-    }
-    case "part": {
-      const { name: pName, selector: pSel, description: pDesc } = splitPartArg(rest);
-      doc.parts.set(pName, pDesc ?? "");
-      if (pSel !== `${DOT_CHAR}${pName}`) doc.partSelectors.set(pName, pSel);
-      break;
-    }
-    case "tokens": {
-      // `--name — description`; the token set is derived from the CSS, this annotates (or adds) one.
-      const { head, description } = splitDesc(rest);
-      doc.tokens.set(head, description ?? "");
-      break;
-    }
-    case "csspart": {
-      // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
-      const { head, description } = splitDesc(rest);
-
-      doc.cssParts.set(head.replace(LEADING_DOT, ""), description ?? "");
-      break;
-    }
-    case "pseudo": {
-      // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
-      const { head, description } = splitDesc(rest);
-
-      doc.pseudoElements.set(head.replace(LEADING_PSEUDO, ""), description ?? "");
-      break;
-    }
-    case "wrapper": {
-      const { name: wName, selector: wSel, description: wDesc } = splitPartArg(rest);
-      doc.wrappers.set(wName, wDesc ?? "");
-      if (wSel !== `${DOT_CHAR}${wName}`) doc.wrapperSelectors.set(wName, wSel);
-      break;
-    }
-    case "cssproperty": {
-      // `--name [<syntax>] [—] description`
-
-      const propMatch = PROPERTY.exec(rest);
-      if (propMatch) {
-        const description = requiredCapture(propMatch.groups.description)
-          .trim()
-          .replace(DESCRIPTION_MARKER, "");
-        doc.cssProperties.push({
-          name: requiredCapture(propMatch.groups.name),
-          syntax: propMatch.groups.syntax,
-          description: description ? normalizeMultilineDescription(description) : undefined,
-        });
-      }
-      break;
-    }
-    case "defaultValue": {
-      // Attaches to the most recent @cssproperty in the same comment.
-      const last = doc.cssProperties.at(-1);
-      if (last) last.defaultValue = rest.trim();
-      break;
-    }
-    case "cssstate": {
-      // A bracketed attribute expression (`[aria-sort="ascending"]`) needs bracket-aware splitting,
-      // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.
-      if (rest.startsWith(BRACKET_OPEN_CHAR)) {
-        const selMatch = ATTRIBUTE.exec(rest);
-        const head = selMatch?.[0] ?? rest;
-
-        const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
-        doc.cssStates.set(
-          head,
-          descMatch
-            ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
-            : "",
-        );
-        break;
-      }
-      const { head, description } = splitDesc(rest);
-      doc.cssStates.set(head, description ?? "");
-      break;
-    }
-    case "slot": {
-      const { head, description } = splitDesc(rest);
-
-      doc.slots.set(head.replace(LEADING_DOT, ""), description ?? "");
-      break;
-    }
-    case "element": {
-      const m = ELEMENT.exec(rest);
-      const profile = m ? requiredCapture(m.groups.name) : "";
-      const body = (m ? requiredCapture(m.groups.value) : rest).trim();
-      if (!body) break;
-      const existing = doc.elements.get(profile) ?? [];
-      existing.push(body);
-      doc.elements.set(profile, existing);
-      break;
-    }
-    case "function": {
-      const nameMatch = FUNCTION_NAME.exec(rest);
-      const { description } = splitDesc(rest);
-      if (nameMatch) doc.functions.set(requiredCapture(nameMatch.groups.name), description ?? "");
-      break;
-    }
-    case "keyframes": {
-      const { head, description } = splitDesc(rest);
-      doc.animations.set(head, description ?? "");
-      break;
-    }
-    case "layer": {
-      const { head, description } = splitDesc(rest);
-      doc.layers.set(head, description ?? "");
-      break;
-    }
-    case "container":
-    case "supports":
-    case "media": {
-      const { query, description } = splitQuery(rest);
-      doc.conditions.push({ type: canonical, query, description });
-      break;
-    }
-    case "deprecated":
-      doc.deprecated = rest;
-      break;
-    case "demo":
-      doc.demo = rest.split(WHITESPACE)[0];
-      break;
-    case "see":
-      doc.see.push(rest);
-      break;
-    case "usage":
-      doc.usage = rest.trim();
-      break;
-    case "annotations":
-      for (const row of parseAnnotationsBody(rest)) doc.annotations.set(row.ref, row.text);
-      break;
-    case "annotation": {
-      const privateMarker = rest.includes("{@private}");
-      const cleaned = rest.replace("{@private}", "").trim();
-      const match = ANNOTATION_ROW.exec(cleaned);
-      if (match) {
-        const id = requiredCapture(match.groups.name);
-        const text = requiredCapture(match.groups.description).trim();
-        doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
-        if (privateMarker) doc.privateAnnotationIds.add(id);
-      }
-      break;
-    }
-    case "ref": {
-      const privateMarker = rest.includes("{@private}");
-      const cleaned = rest.replace("{@private}", "").trim();
-      const numeric = NUMERIC_REF_ROW.exec(cleaned);
-      if (numeric) {
-        const ref = Number(requiredCapture(numeric.groups.number));
-        if (privateMarker) doc.privateAnnotationIds.add(ref);
-        doc.refs.push(ref);
-        const text = requiredCapture(numeric.groups.description)
-          .replace(NUMERIC_REF_PREFIX, "")
-          .trim();
-        if (text) {
-          if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
-          if (privateMarker) doc.privateAnnotationIds.add(ref);
-        }
-        break;
-      }
-      const named = NAMED_REF_ROW.exec(cleaned);
-      if (named) {
-        const id = requiredCapture(named.groups.name);
-        const text =
-          requiredCapture(named.groups.description).replace(NAMED_REF_PREFIX, "").trim() ||
-          undefined;
-        doc.namedRefs.push({
-          ref: NUMERIC_REF_ID.test(id) ? Number(id) : id,
-          ...(text ? { text } : {}),
-          ...(privateMarker ? { private: true } : {}),
-          attachment: "record",
-        });
-        if (privateMarker) {
-          doc.privateAnnotationIds.add(NUMERIC_REF_ID.test(id) ? Number(id) : id);
-        }
-        if (text) {
-          const numericId = NUMERIC_REF_ID.test(id) ? Number(id) : undefined;
-          if (numericId !== undefined && !doc.annotations.has(numericId)) {
-            doc.annotations.set(numericId, text);
-          }
-          if (numericId === undefined) {
-            const existing = doc.namedAnnotations.get(id);
-            doc.namedAnnotations.set(id, {
-              text,
-              ...(privateMarker || existing?.private ? { private: true } : {}),
-            });
-          }
-        }
-      }
-      break;
-    }
-    case "readonly":
-      doc.decorators.isReadonly = true;
-      break;
-    case "global":
-      doc.global = true;
-      break;
-    case "preventExtensions":
-      doc.decorators.preventExtensions = true;
-      break;
-    case "sealed":
-      doc.decorators.sealed = true;
-      break;
-    case "frozen":
-      doc.decorators.frozen = true;
-      break;
-    case "compat":
-      doc.compat.push(rest.trim());
-      break;
-    case "related": {
-      const { head, description } = splitDesc(rest);
-
-      doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
-      break;
-    }
-    case "members":
-      doc.members = rest
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      break;
-    case "memberOf":
-    case "member": {
-      const m = MEMBER.exec(rest);
-      if (m) {
-        if (canonical === "memberOf") {
-          doc.memberOf = {
-            component: requiredCapture(m.groups.name),
-            private: Boolean(m.groups.private),
-          };
-        } else {
-          doc.memberEntries.push({
-            name: requiredCapture(m.groups.name),
-            private: Boolean(m.groups.private),
-          });
-        }
-      }
-      break;
-    }
-    default: {
-      // A supported custom block tag: capture its content, keyed by tag name.
-      const list = doc.customBlocks.get(tagName) ?? [];
-      list.push(rest);
-      doc.customBlocks.set(tagName, list);
-      break;
-    }
+  if (canonical === "container" || canonical === "supports" || canonical === "media") {
+    const { query, description } = splitQuery(rest);
+    doc.conditions.push({ type: canonical, query, description });
+    return;
   }
+  if (Object.hasOwn(BLOCK_TAG_HANDLERS, canonical)) {
+    BLOCK_TAG_HANDLERS[canonical](doc, rest, parse, canonical);
+    return;
+  }
+  // A supported custom block tag: capture its content, keyed by tag name.
+  const list = doc.customBlocks.get(tagName) ?? [];
+  list.push(rest);
+  doc.customBlocks.set(tagName, list);
+  return;
 }
 
 /**
