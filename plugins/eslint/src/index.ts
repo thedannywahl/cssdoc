@@ -79,27 +79,31 @@ interface RuleContext {
   report: (descriptor: ReportDescriptor) => void;
 }
 
-function isRuleContext(value: unknown): value is RuleContext {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("options" in value) ||
-    !Array.isArray(value.options) ||
-    !("report" in value) ||
-    typeof value.report !== "function" ||
-    !("sourceCode" in value) ||
-    typeof value.sourceCode !== "object" ||
-    value.sourceCode === null
-  ) {
-    return false;
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isSourceCode(value: unknown): value is RuleContext["sourceCode"] {
   return (
-    "text" in value.sourceCode &&
-    typeof value.sourceCode.text === "string" &&
-    "getLocFromIndex" in value.sourceCode &&
-    typeof value.sourceCode.getLocFromIndex === "function" &&
-    (!("cwd" in value) || value.cwd === undefined || typeof value.cwd === "string") &&
-    (!("filename" in value) || value.filename === undefined || typeof value.filename === "string")
+    isRecord(value) && typeof value.text === "string" && typeof value.getLocFromIndex === "function"
+  );
+}
+
+function isOptionalStringProperty(
+  value: Record<string, unknown>,
+  property: "cwd" | "filename",
+): boolean {
+  return value[property] === undefined || typeof value[property] === "string";
+}
+
+function isRuleContext(value: unknown): value is RuleContext {
+  if (!isRecord(value)) return false;
+  return (
+    Array.isArray(value.options) &&
+    typeof value.report === "function" &&
+    isSourceCode(value.sourceCode) &&
+    isOptionalStringProperty(value, "cwd") &&
+    isOptionalStringProperty(value, "filename")
   );
 }
 
@@ -249,43 +253,47 @@ interface ClassUsageLocation {
 }
 
 function classUsageDiagnosticsForSource(source: string, index: CssDocIndex): ClassUsageLocation[] {
-  const out: ClassUsageLocation[] = [];
-  for (const site of scanClassUsages(source)) {
-    const names = site.tokens.map((t) => t.token);
-    const baseToken = site.tokens.find((t) => index.componentForClass(t.token));
-    if (!baseToken) continue;
-    // One base usage per site unlocks element constraints (`@element`) on host tags.
-    for (const d of checkClassUsage(
-      [
-        {
-          base: baseToken.token,
-          tokens: names,
-          token: baseToken.token,
-          elementName: site.elementName,
-        },
-      ],
-      index,
-    )) {
-      out.push({ start: baseToken.start, end: baseToken.end, message: `[${d.rule}] ${d.message}` });
-    }
-    for (const tok of site.tokens) {
-      if (index.matcher.usageKind(tok.token, baseToken.token) === undefined) continue;
-      for (const d of checkClassUsage(
-        [
-          {
-            base: baseToken.token,
-            tokens: names,
-            token: tok.token,
-            elementName: site.elementName,
-          },
-        ],
-        index,
-      )) {
-        out.push({ start: tok.start, end: tok.end, message: `[${d.rule}] ${d.message}` });
-      }
-    }
+  return scanClassUsages(source).flatMap((site) => classUsageDiagnosticsForSite(site, index));
+}
+
+function classUsageDiagnosticsForSite(
+  site: ReturnType<typeof scanClassUsages>[number],
+  index: CssDocIndex,
+): ClassUsageLocation[] {
+  const baseToken = site.tokens.find((token) => index.componentForClass(token.token));
+  if (!baseToken) return [];
+  const tokens = site.tokens.map((token) => token.token);
+  // The base usage checks `@element` constraints against the host tag.
+  const locations = diagnosticsForToken(
+    baseToken,
+    baseToken.token,
+    baseToken.token,
+    tokens,
+    site.elementName,
+    index,
+  );
+  for (const token of site.tokens) {
+    if (index.matcher.usageKind(token.token, baseToken.token) === undefined) continue;
+    locations.push(
+      ...diagnosticsForToken(token, baseToken.token, token.token, tokens, site.elementName, index),
+    );
   }
-  return out;
+  return locations;
+}
+
+function diagnosticsForToken(
+  location: { start: number; end: number },
+  base: string,
+  token: string,
+  tokens: string[],
+  elementName: string | undefined,
+  index: CssDocIndex,
+): ClassUsageLocation[] {
+  return checkClassUsage([{ base, tokens, token, elementName }], index).map((diagnostic) => ({
+    start: location.start,
+    end: location.end,
+    message: `[${diagnostic.rule}] ${diagnostic.message}`,
+  }));
 }
 
 interface JsxAttribute extends JSSyntaxElement {
@@ -308,6 +316,70 @@ function jsxLiteral(attr: JsxAttribute): string | undefined {
   return attr.value?.type === "Literal" && typeof attr.value.value === "string"
     ? attr.value.value
     : undefined;
+}
+
+interface JsxUsageDiagnostic {
+  node: JSSyntaxElement;
+  message: string;
+}
+
+function jsxClassTokens(attributes: JsxAttribute[]): string[] {
+  return attributes
+    .filter((attribute) => attribute.name?.name === "class" || attribute.name?.name === "className")
+    .flatMap((attribute) => (jsxLiteral(attribute) ?? "").split(CLASS_WHITESPACE).filter(Boolean));
+}
+
+function jsxBaseUsageDiagnostics(
+  node: JSSyntaxElement,
+  base: string,
+  tokens: string[],
+  elementName: string | undefined,
+  index: CssDocIndex,
+): JsxUsageDiagnostic[] {
+  return checkClassUsage([{ base, tokens, token: base, elementName }], index).map((diagnostic) => ({
+    node,
+    message: `[${diagnostic.rule}] ${diagnostic.message}`,
+  }));
+}
+
+function jsxAttributeUsageDiagnostics(
+  attributes: JsxAttribute[],
+  base: string,
+  tokens: string[],
+  elementName: string | undefined,
+  index: CssDocIndex,
+): JsxUsageDiagnostic[] {
+  const diagnostics: JsxUsageDiagnostic[] = [];
+  for (const attribute of attributes) {
+    const name = attribute.name?.name;
+    const value = jsxLiteral(attribute);
+    if (!name || name === "class" || name === "className" || value === undefined) continue;
+    const token = `${name}="${value}"`;
+    if (!index.matcher.looksLikeUsage(token, base)) continue;
+    diagnostics.push(
+      ...checkClassUsage([{ base, tokens, token, elementName }], index).map((diagnostic) => ({
+        node: attribute.value ?? attribute,
+        message: `[${diagnostic.rule}] ${diagnostic.message}`,
+      })),
+    );
+  }
+  return diagnostics;
+}
+
+function jsxElementUsageDiagnostics(
+  node: JsxOpeningElement,
+  index: CssDocIndex,
+): JsxUsageDiagnostic[] {
+  const attributes = node.attributes ?? [];
+  const tokens = jsxClassTokens(attributes);
+  const base = tokens.find((token) => index.componentForClass(token));
+  if (!base) return [];
+  const elementName = jsxTagName(node);
+  // The base usage checks `@element` constraints against the host tag.
+  return [
+    ...jsxBaseUsageDiagnostics(node, base, tokens, elementName, index),
+    ...jsxAttributeUsageDiagnostics(attributes, base, tokens, elementName, index),
+  ];
 }
 
 const validClassUsage: RuleModule = {
@@ -337,26 +409,8 @@ const validClassUsage: RuleModule = {
     if (isAttribute) {
       return {
         JSXOpeningElement(node: JsxOpeningElement): void {
-          const attrs = node.attributes ?? [];
-          const elementName = jsxTagName(node);
-          const tokens = attrs
-            .filter((a) => a.name?.name === "class" || a.name?.name === "className")
-            .flatMap((a) => (jsxLiteral(a) ?? "").split(CLASS_WHITESPACE).filter(Boolean));
-          const base = tokens.find((t) => index.componentForClass(t));
-          if (!base) return;
-          // Base usage for `@element` host-tag constraints.
-          for (const d of checkClassUsage([{ base, tokens, token: base, elementName }], index)) {
-            context.report({ node, message: `[${d.rule}] ${d.message}` });
-          }
-          for (const a of attrs) {
-            const name = a.name?.name;
-            const value = jsxLiteral(a);
-            if (!name || name === "class" || name === "className" || value === undefined) continue;
-            const token = `${name}="${value}"`;
-            if (!index.matcher.looksLikeUsage(token, base)) continue;
-            for (const d of checkClassUsage([{ base, tokens, token, elementName }], index)) {
-              context.report({ node: a.value ?? a, message: `[${d.rule}] ${d.message}` });
-            }
+          for (const diagnostic of jsxElementUsageDiagnostics(node, index)) {
+            context.report({ node: diagnostic.node, message: diagnostic.message });
           }
         },
       };
@@ -382,6 +436,65 @@ const validClassUsage: RuleModule = {
     };
   },
 };
+
+function ruleSelector(node: JSSyntaxElement): string | undefined {
+  const selector = "selector" in node ? node.selector : undefined;
+  return isRecord(selector) && typeof selector.value === "string" ? selector.value : undefined;
+}
+
+function componentNameForSelector(selector: string, pattern: RegExp): string | undefined {
+  if (!selector.startsWith(".")) return undefined;
+  const name = selector.slice(1).split(COMPONENT_NAME_SEPARATOR)[0] ?? "";
+  return pattern.test(name) ? name : undefined;
+}
+
+function ruleDocComment(node: JSSyntaxElement): string {
+  const raws = "raws" in node ? node.raws : undefined;
+  return isRecord(raws) && typeof raws.between === "string" ? raws.between : "";
+}
+
+function isRuleDocumented(docComment: string, skipUtilities: boolean): boolean {
+  return (
+    DOC_COMMENT.exec(docComment) !== null || (skipUtilities && docComment.includes("@utility"))
+  );
+}
+
+function customPropertyName(node: JSSyntaxElement): string | undefined {
+  const name = "property" in node && typeof node.property === "string" ? node.property : undefined;
+  return name?.startsWith("--") ? name : undefined;
+}
+
+function declaredPropertySyntax(source: string, propertyName: string): string | undefined {
+  const definitions = new Map<string, string>();
+  for (const match of source.matchAll(PROPERTY_SYNTAX)) {
+    const name = match[0].match(CSSDOC_CUSTOM_PROPERTY_TAG_NAME)?.[0];
+    const syntax = match.groups?.syntax;
+    if (name && syntax) definitions.set(name, syntax);
+  }
+  return definitions.get(propertyName);
+}
+
+function customPropertyValue(node: JSSyntaxElement): string {
+  return "value" in node && typeof node.value === "string" ? node.value : "";
+}
+
+function customPropertyError(
+  propertyName: string,
+  syntax: string,
+  value: string,
+): string | undefined {
+  if (!value) return undefined;
+  if (syntax === "<color>" && COLOR_VALUE.exec(value) === null) {
+    return `Custom property ${propertyName} requires a color value (syntax: <color>), got: ${value}`;
+  }
+  if (syntax === "<length>" && LENGTH_VALUE.exec(value) === null) {
+    return `Custom property ${propertyName} requires a length value (syntax: <length>), got: ${value}`;
+  }
+  if (syntax === "<number>" && NUMBER_VALUE.exec(value) === null) {
+    return `Custom property ${propertyName} requires a numeric value (syntax: <number>), got: ${value}`;
+  }
+  return undefined;
+}
 
 // ── cssdoc/require-component-docs (author-side, @eslint/css) ──────────────────────────────────────
 
@@ -421,33 +534,11 @@ const requireComponentDocs: RuleModule = {
 
     return {
       Rule(node: JSSyntaxElement): void {
-        const selectorNode = "selector" in node ? node.selector : undefined;
-        const selector =
-          typeof selectorNode === "object" &&
-          selectorNode !== null &&
-          "value" in selectorNode &&
-          typeof selectorNode.value === "string"
-            ? selectorNode.value
-            : undefined;
-        if (!selector || !selector.startsWith(".")) return;
-
-        const baseName = selector.slice(1).split(COMPONENT_NAME_SEPARATOR)[0] ?? "";
-        if (!pattern.test(baseName)) return;
-
-        // Check if this rule or its peers have docs
-        const raws = "raws" in node ? node.raws : undefined;
-        const docComment =
-          typeof raws === "object" &&
-          raws !== null &&
-          "between" in raws &&
-          typeof raws.between === "string"
-            ? raws.between
-            : "";
-        const hasDoc = DOC_COMMENT.exec(docComment) !== null;
-        if (hasDoc) return;
-
-        // Check if marked as utility (skip if skipUtilities enabled)
-        if (skipUtilities && docComment.includes("@utility")) return;
+        const selector = ruleSelector(node);
+        if (selector === undefined) return;
+        const baseName = componentNameForSelector(selector, pattern);
+        if (baseName === undefined) return;
+        if (isRuleDocumented(ruleDocComment(node), skipUtilities)) return;
 
         context.report({
           node,
@@ -477,46 +568,12 @@ const validCustomProperties: RuleModule = {
 
     return {
       Declaration(node: JSSyntaxElement): void {
-        const propName =
-          "property" in node && typeof node.property === "string" ? node.property : undefined;
-        if (!propName?.startsWith("--")) return;
-
-        // Check @property syntax validation
-        const propertyDefs = new Map<string, string>();
-        for (const match of context.sourceCode.text.matchAll(PROPERTY_SYNTAX)) {
-          const name = match[0].match(CSSDOC_CUSTOM_PROPERTY_TAG_NAME)?.[0];
-          if (name) propertyDefs.set(name, match[1]);
-        }
-
-        const syntax = propertyDefs.get(propName);
-        if (!syntax) return; // No declared syntax, can't validate
-
-        // Basic syntax validation examples
-        const value = "value" in node && typeof node.value === "string" ? node.value : "";
-        const isColor = syntax === "<color>";
-        const isLength = syntax === "<length>";
-        const isNumber = syntax === "<number>";
-
-        if (isColor && value && COLOR_VALUE.exec(value) === null) {
-          context.report({
-            node,
-            message: `Custom property ${propName} requires a color value (syntax: <color>), got: ${value}`,
-          });
-        }
-
-        if (isLength && value && LENGTH_VALUE.exec(value) === null) {
-          context.report({
-            node,
-            message: `Custom property ${propName} requires a length value (syntax: <length>), got: ${value}`,
-          });
-        }
-
-        if (isNumber && value && NUMBER_VALUE.exec(value) === null) {
-          context.report({
-            node,
-            message: `Custom property ${propName} requires a numeric value (syntax: <number>), got: ${value}`,
-          });
-        }
+        const propertyName = customPropertyName(node);
+        if (!propertyName) return;
+        const syntax = declaredPropertySyntax(context.sourceCode.text, propertyName);
+        if (!syntax) return;
+        const message = customPropertyError(propertyName, syntax, customPropertyValue(node));
+        if (message) context.report({ node, message });
       },
     };
   },
