@@ -1,15 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+/* oxlint-disable node/no-process-env -- Reject ambient coverage overrides before invoking the native CLI. */
+const environment = process.env;
+/* oxlint-enable node/no-process-env */
 for (const name of ["FALLOW_COVERAGE", "FALLOW_COVERAGE_ROOT"]) {
-  if (process.env[name] !== undefined) {
+  if (environment[name] !== undefined) {
     throw new Error(`Graph-only health checks require ${name} to be unset.`);
   }
 }
 
 const config = JSON.parse(readFileSync(resolve(".fallowrc.json"), "utf8"));
 for (const name of ["coverage", "coverageRoot"]) {
-  if (config.health?.[name] != null) {
+  const value = config.health?.[name];
+  if (value !== undefined && value !== null) {
     throw new Error(`Graph-only health checks require health.${name} to be unset.`);
   }
 }

@@ -10,7 +10,7 @@ import { dirname, isAbsolute, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
-import type { ExampleFilter } from "@cssdoc/core";
+import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
@@ -46,74 +46,96 @@ const fsPathOf = (uri: string): string | undefined => {
   }
 };
 
-/** Start the language server on the Node stdio connection. */
-export function startLanguageServer(): void {
-  const connection = createConnection(ProposedFeatures.all);
-  const documents = new TextDocuments(TextDocument);
-  const service = new CssDocLanguageService(createIndex(""));
-  const hoverFilters = new Map<string, ExampleFilter | null>();
-  let cssPaths: string[] = [];
-  let workspaceRoots: string[] = [];
-  let initialOptions: ClientSettings = {};
-  let clientSettings: ClientSettings = {};
-  let folderSettings = new Map<string, ClientSettings>();
-  let watchFiles = false;
-  let watchWorkspaceFolders = false;
-  let supportsConfiguration = false;
-  let hoverFormat: "markdown" | "plaintext" = "plaintext";
-  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-  let watcher: { dispose: () => void } | undefined;
-  let watcherGeneration = 0;
-  let configurationGeneration = 0;
+interface ScopeGroup {
+  dir: string;
+  workspaceRoot?: string;
+  configFile: CssDocConfigFile;
+  files: string[];
+}
 
-  const rootFor = (path: string): string | undefined =>
-    workspaceRoots
+class LanguageServer {
+  private readonly connection = createConnection(ProposedFeatures.all);
+
+  private readonly documents = new TextDocuments(TextDocument);
+
+  private readonly service = new CssDocLanguageService(createIndex(""));
+
+  private readonly hoverFilters = new Map<string, ExampleFilter | null>();
+
+  private cssPaths: string[] = [];
+
+  private workspaceRoots: string[] = [];
+
+  private initialOptions: ClientSettings = {};
+
+  private clientSettings: ClientSettings = {};
+
+  private folderSettings = new Map<string, ClientSettings>();
+
+  private watchFiles = false;
+
+  private watchWorkspaceFolders = false;
+
+  private supportsConfiguration = false;
+
+  private hoverFormat: "markdown" | "plaintext" = "plaintext";
+
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private watcher: { dispose: () => void } | undefined;
+
+  private watcherGeneration = 0;
+
+  private configurationGeneration = 0;
+
+  private readonly rootFor = (path: string): string | undefined =>
+    this.workspaceRoots
       .filter((root) => {
         const rel = relative(root, path);
         return !rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel);
       })
       .toSorted((a, b) => b.length - a.length)[0];
 
-  const optionsFor = (root?: string): ClientSettings => ({
-    ...initialOptions,
-    ...clientSettings,
-    ...(root ? folderSettings.get(root) : undefined),
+  private readonly optionsFor = (root?: string): ClientSettings => ({
+    ...this.initialOptions,
+    ...this.clientSettings,
+    ...(root ? this.folderSettings.get(root) : undefined),
   });
 
-  const hoverFilterFor = (uri: string, path: string | undefined): ExampleFilter | null => {
+  private readonly hoverFilterFor = (
+    uri: string,
+    path: string | undefined,
+  ): ExampleFilter | null => {
     if (!path) return null;
-    if (hoverFilters.has(uri)) return hoverFilters.get(uri) ?? null;
+    if (this.hoverFilters.has(uri)) return this.hoverFilters.get(uri) ?? null;
     const config = CssDocConfigFile.loadForFolder(dirname(path));
-    if (config.hasErrors) connection.console.warn(config.getErrorSummary());
+    if (config.hasErrors) this.connection.console.warn(config.getErrorSummary());
     const filter = config.render.exampleFilters?.hover ?? null;
-    hoverFilters.set(uri, filter);
+    this.hoverFilters.set(uri, filter);
     return filter;
   };
 
-  const readSafe = (p: string): string => {
+  private readonly readSafe = (p: string): string => {
     try {
       return readFileSync(p, "utf8");
     } catch (error) {
-      connection.console.warn(`Cannot read ${p}: ${String(error)}`);
+      this.connection.console.warn(`Cannot read ${p}: ${String(error)}`);
       return "";
     }
   };
 
   // Read a file for indexing: plain stylesheets pass through; host files (`.vue`/`.ts`/`.md` …) are
   // projected to CSS first so their embedded, documented components enter the index.
-  const readIndexable = (p: string): string => {
+  private readonly readIndexable = (p: string): string => {
     const host = detectEmbeddedHost(p);
-    const raw = documents.get(pathToFileURL(p).href)?.getText() ?? readSafe(p);
+    const raw = this.documents.get(pathToFileURL(p).href)?.getText() ?? this.readSafe(p);
     return host ? projectCss(raw, { host }) : raw;
   };
 
-  const rebuild = (): void => {
+  private readonly rebuild = (): void => {
     // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
     // a config per package gets one scope per config — each with its own convention/severities/naming.
-    const groups = new Map<
-      string,
-      { dir: string; workspaceRoot?: string; configFile: CssDocConfigFile; files: string[] }
-    >();
+    const groups = new Map<string, ScopeGroup>();
     const add = (configFile: CssDocConfigFile, root?: string, file?: string): void => {
       const dir = configFile.fileNotFound ? (root ?? "") : dirname(configFile.filePath);
       const key = `${root ?? ""}\0${dir}`;
@@ -121,182 +143,139 @@ export function startLanguageServer(): void {
       if (file) g.files.push(file);
       groups.set(key, g);
     };
-    for (const root of workspaceRoots) {
+    for (const root of this.workspaceRoots) {
       add(CssDocConfigFile.loadForFolder(root), root);
-      const options = optionsFor(root);
+      const options = this.optionsFor(root);
       if (options.providerDiscovery !== false) {
         try {
           for (const dir of discoverConfigDirectories(root, options.providerScanDepth ?? 3)) {
             add(CssDocConfigFile.loadForFolder(dir), root);
           }
         } catch (error) {
-          connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
+          this.connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
         }
       }
     }
-    for (const p of cssPaths) add(CssDocConfigFile.loadForFolder(dirname(p)), rootFor(p), p);
+    for (const p of this.cssPaths) {
+      add(CssDocConfigFile.loadForFolder(dirname(p)), this.rootFor(p), p);
+    }
     if (groups.size === 0) add(CssDocConfigFile.loadForFolder(process.cwd()));
-
-    const scopes: ConfigScope[] = [...groups.values()].map((g) => {
-      if (g.configFile.hasErrors) connection.console.warn(g.configFile.getErrorSummary());
-      const configuration = g.configFile.toConfiguration();
-      const parse = resolveParser(
-        g.files.some((f) => dialectForFilename(f) === "scss")
-          ? "scss"
-          : g.files.some((f) => dialectForFilename(f) === "less")
-            ? "less"
-            : "css",
-      );
-      // Fall back to an empty index on parse errors so the server stays alive.
-      let index: ReturnType<typeof createIndex>;
-      try {
-        index = createIndex(g.files.map(readIndexable).join("\n"), {
-          file: g.files.length === 1 ? g.files[0] : undefined,
-          configuration,
-          parse,
-        });
-      } catch (error) {
-        connection.console.warn(`Cannot index CSS in ${g.dir || "workspace"}: ${String(error)}`);
-        index = createIndex("", { configuration });
-      }
-      // Declared providers add their components to the sibling set (lint + cross-component hover) — the
-      // real, span-carrying `index` stays the source for `var()` resolution. Pass this scope's own
-      // matcher so a non-BEM convention (rscss, attribute, …) still applies to the merged index.
-      const options = optionsFor(g.workspaceRoot);
-      let providers: ReturnType<typeof resolveProviders>;
-      try {
-        providers = resolveProviders(g.configFile, {
-          expandGlobs: options.providerGlobs,
-          circularReferenceMode: options.circularReferenceMode,
-        });
-      } catch (error) {
-        connection.console.error(`Cannot resolve providers for ${g.dir}: ${String(error)}`);
-        providers = { entries: [], messages: [], href: () => undefined };
-      }
-      for (const message of providers.messages) connection.console.warn(message);
-      const siblingIndex =
-        providers.entries.length > 0
-          ? indexFromEntries(
-              [...index.entries, ...providers.entries],
-              undefined,
-              undefined,
-              index.matcher,
-            )
-          : index;
-      // Keep the combined index for cross-file value resolution, but resolve definitions against
-      // individual source files: concatenation loses file URIs and shifts every later file's spans.
-      const definitionCache = new Map<string, ReturnType<typeof createIndex>>();
-      const definitionIndexes = function* definitionIndexes(): Iterable<
-        ReturnType<typeof createIndex>
-      > {
-        for (const file of g.files) {
-          let sourceIndex = definitionCache.get(file);
-          if (!sourceIndex) {
-            try {
-              sourceIndex = createIndex(readIndexable(file), {
-                file,
-                configuration,
-                parse: resolveParser(dialectForFilename(file)),
-              });
-              definitionCache.set(file, sourceIndex);
-            } catch (error) {
-              connection.console.warn(`Cannot index ${file}: ${String(error)}`);
-              continue;
-            }
-          }
-          yield sourceIndex;
-        }
-      };
-      return {
-        dir: g.dir,
-        workspaceRoot: g.workspaceRoot,
-        configuration,
-        index,
-        definitionIndexes,
-        siblingIndex,
-        providerHref: providers.href,
-        severities: resolveRuleSeverities(g.configFile.ruleSeverities),
-        severitiesForFile: (path: string) =>
-          resolveRuleSeverities(g.configFile.ruleSeveritiesForFile(path)),
-        ruleOptions: g.configFile.ruleOptions,
-        naming: resolveNaming(g.configFile.naming),
-        structureIgnore: g.configFile.structureIgnore,
-      };
-    });
-    service.setScopes(scopes);
+    this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
   };
 
-  const discover = (): void => {
+  private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
+    const parse = resolveParser(
+      group.files.some((file) => dialectForFilename(file) === "scss")
+        ? "scss"
+        : group.files.some((file) => dialectForFilename(file) === "less")
+          ? "less"
+          : "css",
+    );
     try {
-      cssPaths =
-        workspaceRoots.length > 0
+      return createIndex(group.files.map(this.readIndexable).join("\n"), {
+        file: group.files.length === 1 ? group.files[0] : undefined,
+        configuration,
+        parse,
+      });
+    } catch (error) {
+      this.connection.console.warn(
+        `Cannot index CSS in ${group.dir || "workspace"}: ${String(error)}`,
+      );
+      return createIndex("", { configuration });
+    }
+  }
+
+  private groupProviders(group: ScopeGroup): ReturnType<typeof resolveProviders> {
+    const options = this.optionsFor(group.workspaceRoot);
+    try {
+      return resolveProviders(group.configFile, {
+        expandGlobs: options.providerGlobs,
+        circularReferenceMode: options.circularReferenceMode,
+      });
+    } catch (error) {
+      this.connection.console.error(`Cannot resolve providers for ${group.dir}: ${String(error)}`);
+      return { entries: [], messages: [], href: () => undefined };
+    }
+  }
+
+  private *sourceIndexes(
+    files: string[],
+    configuration: CssDocConfiguration,
+    cache: Map<string, ReturnType<typeof createIndex>>,
+  ): Iterable<ReturnType<typeof createIndex>> {
+    for (const file of files) {
+      let index = cache.get(file);
+      if (!index) {
+        try {
+          index = createIndex(this.readIndexable(file), {
+            file,
+            configuration,
+            parse: resolveParser(dialectForFilename(file)),
+          });
+          cache.set(file, index);
+        } catch (error) {
+          this.connection.console.warn(`Cannot index ${file}: ${String(error)}`);
+          continue;
+        }
+      }
+      yield index;
+    }
+  }
+
+  private createScope(group: ScopeGroup): ConfigScope {
+    if (group.configFile.hasErrors) {
+      this.connection.console.warn(group.configFile.getErrorSummary());
+    }
+    const configuration = group.configFile.toConfiguration();
+    const index = this.groupIndex(group, configuration);
+    const providers = this.groupProviders(group);
+    for (const message of providers.messages) this.connection.console.warn(message);
+    const siblingIndex =
+      providers.entries.length > 0
+        ? indexFromEntries(
+            [...index.entries, ...providers.entries],
+            undefined,
+            undefined,
+            index.matcher,
+          )
+        : index;
+    const cache = new Map<string, ReturnType<typeof createIndex>>();
+    return {
+      dir: group.dir,
+      workspaceRoot: group.workspaceRoot,
+      configuration,
+      index,
+      definitionIndexes: () => this.sourceIndexes(group.files, configuration, cache),
+      siblingIndex,
+      providerHref: providers.href,
+      severities: resolveRuleSeverities(group.configFile.ruleSeverities),
+      severitiesForFile: (path: string) =>
+        resolveRuleSeverities(group.configFile.ruleSeveritiesForFile(path)),
+      ruleOptions: group.configFile.ruleOptions,
+      naming: resolveNaming(group.configFile.naming),
+      structureIgnore: group.configFile.structureIgnore,
+    };
+  }
+
+  private readonly discover = (): void => {
+    try {
+      this.cssPaths =
+        this.workspaceRoots.length > 0
           ? [
               ...new Set(
-                workspaceRoots.flatMap((root) => discoverStylesheets([root], optionsFor(root))),
+                this.workspaceRoots.flatMap((root) =>
+                  discoverStylesheets([root], this.optionsFor(root)),
+                ),
               ),
             ].toSorted()
-          : discoverStylesheets([], optionsFor());
+          : discoverStylesheets([], this.optionsFor());
     } catch (error) {
-      connection.console.error(`Cannot discover workspace stylesheets: ${String(error)}`);
+      this.connection.console.error(`Cannot discover workspace stylesheets: ${String(error)}`);
     }
   };
 
-  connection.onInitialize((params) => {
-    const options = parseInitializationOptions(params.initializationOptions);
-    const folders =
-      params.workspaceFolders?.map((folder) => folder.uri) ??
-      (params.rootUri ? [params.rootUri] : []);
-    workspaceRoots = folders.flatMap((uri) => {
-      const path = fsPathOf(uri);
-      if (!path) connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
-      return path ? [path] : [];
-    });
-    initialOptions = options;
-    hoverFormat =
-      params.capabilities.textDocument?.hover?.contentFormat?.find(
-        (format) => format === "markdown" || format === "plaintext",
-      ) ?? "plaintext";
-    service.setHoverPresentation(
-      hoverFormat === "markdown" ? (options.hoverPresentation ?? "markdown") : "markdown",
-    );
-    watchFiles = params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
-    watchWorkspaceFolders = params.capabilities.workspace?.workspaceFolders === true;
-    supportsConfiguration = params.capabilities.workspace?.configuration === true;
-    discover();
-    if (options?.hoverDetail) {
-      service.setHoverDetail(
-        options.hoverDetail,
-        options.hoverSections ?? {},
-        options.hoverSectionOrder,
-      );
-    }
-    rebuild();
-    return {
-      capabilities: {
-        textDocumentSync: {
-          openClose: true,
-          change: TextDocumentSyncKind.Incremental,
-          save: { includeText: false },
-        },
-        completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
-        hoverProvider: true,
-        definitionProvider: true,
-        codeActionProvider: true,
-        semanticTokensProvider: {
-          legend: {
-            tokenTypes: ["keyword", "variable", "type", "comment", "decorator"],
-            tokenModifiers: ["deprecated", "modification", "optional"],
-          },
-          full: true,
-        },
-        inlayHintProvider: true,
-        workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
-      },
-    };
-  });
-
-  const validate = (doc: TextDocument): void => {
-    const diagnostics = service
+  private readonly validate = (doc: TextDocument): void => {
+    const diagnostics = this.service
       .diagnostics(doc.getText(), doc.languageId, fsPathOf(doc.uri))
       .map((d) => ({
         range: d.range,
@@ -305,276 +284,375 @@ export function startLanguageServer(): void {
         code: d.code,
         data: d.data,
       }));
-    void connection.sendDiagnostics({ uri: doc.uri, diagnostics });
+    void this.connection.sendDiagnostics({ uri: doc.uri, diagnostics });
   };
-  const scheduleRefresh = (): void => {
-    if (refreshTimer) clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => {
-      refreshTimer = undefined;
-      discover();
-      hoverFilters.clear();
-      rebuild();
-      for (const doc of documents.all()) validate(doc);
+
+  private readonly scheduleRefresh = (): void => {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined;
+      this.discover();
+      this.hoverFilters.clear();
+      this.rebuild();
+      for (const doc of this.documents.all()) this.validate(doc);
     }, 200);
   };
 
-  const registerWatchers = async (): Promise<void> => {
-    if (!watchFiles) return;
-    const generation = ++watcherGeneration;
+  private readonly registerWatchers = async (): Promise<void> => {
+    if (!this.watchFiles) return;
+    const generation = ++this.watcherGeneration;
     const patterns = new Set([
       "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}",
-      ...(optionsFor().include ?? []),
-      ...workspaceRoots.flatMap((root) => optionsFor(root).include ?? []),
+      ...(this.optionsFor().include ?? []),
+      ...this.workspaceRoots.flatMap((root) => this.optionsFor(root).include ?? []),
     ]);
     try {
-      const registration = await connection.client.register(
+      const registration = await this.connection.client.register(
         DidChangeWatchedFilesNotification.type,
         {
           watchers: [...patterns].map((globPattern) => ({ globPattern })),
         },
       );
-      if (generation !== watcherGeneration) {
+      if (generation !== this.watcherGeneration) {
         registration.dispose();
         return;
       }
-      watcher?.dispose();
-      watcher = registration;
+      this.watcher?.dispose();
+      this.watcher = registration;
     } catch (error) {
-      connection.console.warn(`Cannot register file watchers: ${String(error)}`);
+      this.connection.console.warn(`Cannot register file watchers: ${String(error)}`);
     }
   };
 
-  const requestConfiguration = async (): Promise<void> => {
-    if (!supportsConfiguration) return;
-    const generation = ++configurationGeneration;
-    const roots = [...workspaceRoots];
+  private readonly requestConfiguration = async (): Promise<void> => {
+    if (!this.supportsConfiguration) return;
+    const generation = ++this.configurationGeneration;
+    const roots = [...this.workspaceRoots];
     const items =
       roots.length > 0
         ? roots.map((root) => ({ scopeUri: pathToFileURL(root).href, section: "cssdoc" }))
         : [{ section: "cssdoc" }];
     try {
-      const values: unknown[] = await connection.workspace.getConfiguration(items);
-      if (generation !== configurationGeneration) return;
+      const values: unknown[] = await this.connection.workspace.getConfiguration(items);
+      if (generation !== this.configurationGeneration) return;
       if (roots.length > 0) {
-        folderSettings = new Map(
+        this.folderSettings = new Map(
           roots.map((root, index) => [root, parseClientSettings(values[index])]),
         );
-        clientSettings = {};
+        this.clientSettings = {};
       } else {
-        clientSettings = parseClientSettings(values[0]);
-        folderSettings.clear();
+        this.clientSettings = parseClientSettings(values[0]);
+        this.folderSettings.clear();
       }
-      void registerWatchers();
-      scheduleRefresh();
+      void this.registerWatchers();
+      this.scheduleRefresh();
     } catch (error) {
-      connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
+      this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
     }
   };
 
-  connection.onInitialized(() => {
-    if (watchWorkspaceFolders) {
-      connection.workspace.onDidChangeWorkspaceFolders((event) => {
-        const removed = new Set(event.removed.map((folder) => fsPathOf(folder.uri)));
-        workspaceRoots = workspaceRoots.filter((root) => !removed.has(root));
-        for (const folder of event.added) {
-          const path = fsPathOf(folder.uri);
-          if (path && !workspaceRoots.includes(path)) workspaceRoots.push(path);
-          else if (!path) {
-            connection.console.warn(`Cannot discover CSS in non-file workspace ${folder.uri}`);
-          }
-        }
-        void requestConfiguration();
-        void registerWatchers();
-        scheduleRefresh();
+  private registerInitialize(): void {
+    this.connection.onInitialize((params) => {
+      const options = parseInitializationOptions(params.initializationOptions);
+      const folders =
+        params.workspaceFolders?.map((folder) => folder.uri) ??
+        (params.rootUri ? [params.rootUri] : []);
+      this.workspaceRoots = folders.flatMap((uri) => {
+        const path = fsPathOf(uri);
+        if (!path) this.connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
+        return path ? [path] : [];
       });
-    }
-    void registerWatchers();
-    void requestConfiguration();
-  });
-
-  connection.onDidChangeConfiguration((params) => {
-    if (supportsConfiguration) {
-      void requestConfiguration();
-      return;
-    }
-    try {
-      const settings: unknown = params.settings;
-      if (
-        settings !== null &&
-        settings !== undefined &&
-        (typeof settings !== "object" || Array.isArray(settings))
-      ) {
-        throw new TypeError("Client settings must be an object");
-      }
-      clientSettings = parseClientSettings(
-        settings && "cssdoc" in settings ? settings.cssdoc : undefined,
+      this.initialOptions = options;
+      this.hoverFormat =
+        params.capabilities.textDocument?.hover?.contentFormat?.find(
+          (format) => format === "markdown" || format === "plaintext",
+        ) ?? "plaintext";
+      this.service.setHoverPresentation(
+        this.hoverFormat === "markdown" ? (options.hoverPresentation ?? "markdown") : "markdown",
       );
-      void registerWatchers();
-      scheduleRefresh();
-    } catch (error) {
-      connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
-    }
-  });
+      this.watchFiles =
+        params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
+      this.watchWorkspaceFolders = params.capabilities.workspace?.workspaceFolders === true;
+      this.supportsConfiguration = params.capabilities.workspace?.configuration === true;
+      this.discover();
+      if (options?.hoverDetail) {
+        this.service.setHoverDetail(
+          options.hoverDetail,
+          options.hoverSections ?? {},
+          options.hoverSectionOrder,
+        );
+      }
+      this.rebuild();
+      return {
+        capabilities: {
+          textDocumentSync: {
+            openClose: true,
+            change: TextDocumentSyncKind.Incremental,
+            save: { includeText: false },
+          },
+          completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
+          hoverProvider: true,
+          definitionProvider: true,
+          codeActionProvider: true,
+          semanticTokensProvider: {
+            legend: {
+              tokenTypes: ["keyword", "variable", "type", "comment", "decorator"],
+              tokenModifiers: ["deprecated", "modification", "optional"],
+            },
+            full: true,
+          },
+          inlayHintProvider: true,
+          workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
+        },
+      };
+    });
+  }
 
-  documents.onDidChangeContent((e) => {
-    validate(e.document);
-    const path = fsPathOf(e.document.uri);
-    if (path && cssPaths.includes(path)) scheduleRefresh();
-  });
-  documents.onDidSave(() => {
-    scheduleRefresh();
-  });
-  documents.onDidClose((e) => {
-    hoverFilters.delete(e.document.uri);
-    void connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
-    const path = fsPathOf(e.document.uri);
-    if (path && cssPaths.includes(path)) scheduleRefresh();
-  });
-  connection.onDidChangeWatchedFiles(() => {
-    scheduleRefresh();
-  });
-  connection.onShutdown(() => {
-    if (refreshTimer) clearTimeout(refreshTimer);
-    watcherGeneration++;
-    configurationGeneration++;
-  });
+  private registerInitialized(): void {
+    this.connection.onInitialized(() => {
+      if (this.watchWorkspaceFolders) {
+        this.connection.workspace.onDidChangeWorkspaceFolders((event) => {
+          const removed = new Set(event.removed.map((folder) => fsPathOf(folder.uri)));
+          this.workspaceRoots = this.workspaceRoots.filter((root) => !removed.has(root));
+          for (const folder of event.added) {
+            const path = fsPathOf(folder.uri);
+            if (path && !this.workspaceRoots.includes(path)) this.workspaceRoots.push(path);
+            else if (!path) {
+              this.connection.console.warn(
+                `Cannot discover CSS in non-file workspace ${folder.uri}`,
+              );
+            }
+          }
+          void this.requestConfiguration();
+          void this.registerWatchers();
+          this.scheduleRefresh();
+        });
+      }
+      void this.registerWatchers();
+      void this.requestConfiguration();
+    });
+  }
 
-  connection.onCompletion((params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return [];
-    return service
-      .completions(
+  private registerDidChangeConfiguration(): void {
+    this.connection.onDidChangeConfiguration((params) => {
+      if (this.supportsConfiguration) {
+        void this.requestConfiguration();
+        return;
+      }
+      try {
+        const settings: unknown = params.settings;
+        if (
+          settings !== null &&
+          settings !== undefined &&
+          (typeof settings !== "object" || Array.isArray(settings))
+        ) {
+          throw new TypeError("Client settings must be an object");
+        }
+        this.clientSettings = parseClientSettings(
+          settings && "cssdoc" in settings ? settings.cssdoc : undefined,
+        );
+        void this.registerWatchers();
+        this.scheduleRefresh();
+      } catch (error) {
+        this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
+      }
+    });
+  }
+
+  private registerDocuments(): void {
+    this.documents.onDidChangeContent((e) => {
+      this.validate(e.document);
+      const path = fsPathOf(e.document.uri);
+      if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
+    });
+    this.documents.onDidSave(() => {
+      this.scheduleRefresh();
+    });
+    this.documents.onDidClose((e) => {
+      this.hoverFilters.delete(e.document.uri);
+      void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
+      const path = fsPathOf(e.document.uri);
+      if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
+    });
+    this.connection.onDidChangeWatchedFiles(() => {
+      this.scheduleRefresh();
+    });
+    this.connection.onShutdown(() => {
+      if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      this.watcherGeneration++;
+      this.configurationGeneration++;
+    });
+  }
+
+  private registerCompletion(): void {
+    this.connection.onCompletion((params) => {
+      const doc = this.documents.get(params.textDocument.uri);
+      if (!doc) return [];
+      return this.service
+        .completions(
+          doc.getText(),
+          params.position,
+          fsPathOf(params.textDocument.uri),
+          doc.languageId,
+        )
+        .map((c) => ({
+          label: c.label,
+          kind: c.kind,
+          detail: c.detail,
+          documentation: c.documentation,
+          tags: c.deprecated ? [CompletionItemTag.Deprecated] : undefined,
+          sortText: c.sortText,
+          textEdit: c.textEdit,
+        }));
+    });
+  }
+
+  private registerHover(): void {
+    this.connection.onHover((params) => {
+      const doc = this.documents.get(params.textDocument.uri);
+      if (!doc) return null;
+      const path = fsPathOf(doc.uri);
+      const settings = this.optionsFor(path ? this.rootFor(path) : undefined);
+      this.service.setHoverDetail(
+        settings.hoverDetail ?? "full",
+        settings.hoverSections ?? {},
+        settings.hoverSectionOrder,
+      );
+      const hover = this.service.hover(
+        doc.getText(),
+        params.position,
+        path,
+        doc.languageId,
+        this.hoverFilterFor(doc.uri, path),
+      );
+      return hover
+        ? {
+            contents: {
+              kind: this.hoverFormat,
+              value:
+                this.hoverFormat === "plaintext" ? hoverPlaintext(hover.contents) : hover.contents,
+            },
+          }
+        : null;
+    });
+  }
+
+  private registerDefinition(): void {
+    this.connection.onDefinition((params) => {
+      const doc = this.documents.get(params.textDocument.uri);
+      if (!doc) return null;
+      const location = this.service.definition(
         doc.getText(),
         params.position,
         fsPathOf(params.textDocument.uri),
         doc.languageId,
-      )
-      .map((c) => ({
-        label: c.label,
-        kind: c.kind,
-        detail: c.detail,
-        documentation: c.documentation,
-        tags: c.deprecated ? [CompletionItemTag.Deprecated] : undefined,
-        sortText: c.sortText,
-        textEdit: c.textEdit,
-      }));
-  });
-
-  connection.onHover((params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return null;
-    const path = fsPathOf(doc.uri);
-    const settings = optionsFor(path ? rootFor(path) : undefined);
-    service.setHoverDetail(
-      settings.hoverDetail ?? "full",
-      settings.hoverSections ?? {},
-      settings.hoverSectionOrder,
-    );
-    const hover = service.hover(
-      doc.getText(),
-      params.position,
-      path,
-      doc.languageId,
-      hoverFilterFor(doc.uri, path),
-    );
-    return hover
-      ? {
-          contents: {
-            kind: hoverFormat,
-            value: hoverFormat === "plaintext" ? hoverPlaintext(hover.contents) : hover.contents,
-          },
-        }
-      : null;
-  });
-
-  connection.onDefinition((params) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return null;
-    const location = service.definition(
-      doc.getText(),
-      params.position,
-      fsPathOf(params.textDocument.uri),
-      doc.languageId,
-    );
-    if (!location?.uri) return null;
-    return { uri: pathToFileURL(location.uri).href, range: location.range };
-  });
-
-  connection.onCodeAction((params) => {
-    const diagnostics: LspDiagnostic[] = params.context.diagnostics.map((d) => {
-      const data: unknown = d.data;
-      let replace: string | undefined;
-      if (typeof data === "object" && data !== null && "replace" in data) {
-        if (data.replace !== undefined && typeof data.replace !== "string") {
-          throw new TypeError("cssdoc diagnostic replacement must be a string");
-        }
-        replace = data.replace;
-      }
-      return {
-        range: d.range,
-        message: typeof d.message === "string" ? d.message : "",
-        severity: 2,
-        code: typeof d.code === "string" ? d.code : undefined,
-        data: replace === undefined ? undefined : { replace },
-      };
+      );
+      if (!location?.uri) return null;
+      return { uri: pathToFileURL(location.uri).href, range: location.range };
     });
-    return service.codeActions(diagnostics, fsPathOf(params.textDocument.uri)).map((a) => ({
-      title: a.title,
-      kind: "quickfix" as const,
-      edit: {
-        changes: { [params.textDocument.uri]: [{ range: a.edit.range, newText: a.edit.newText }] },
-      },
-    }));
-  });
+  }
 
-  connection.onRequest(
-    "textDocument/semanticTokens/full",
-    (params: { textDocument: { uri: string } }) => {
-      const doc = documents.get(params.textDocument.uri);
-      if (!doc) return { data: [] };
-      const tokens = service.semanticTokens(doc.getText(), fsPathOf(doc.uri));
-
-      // Encode tokens in LSP format: build a delta array
-      const data: number[] = [];
-      let lastLine = 0;
-      let lastStart = 0;
-
-      for (const token of tokens.toSorted(
-        (a, b) => a.line - b.line || a.startCharacter - b.startCharacter,
-      )) {
-        data.push(
-          token.line - lastLine, // deltaLine
-          token.line === lastLine ? token.startCharacter - lastStart : token.startCharacter, // deltaStart
-          token.length, // length
-          token.tokenType, // tokenType
-          token.tokenModifiers, // tokenModifiers
-        );
-        lastLine = token.line;
-        lastStart = token.startCharacter;
-      }
-
-      return { data };
-    },
-  );
-
-  connection.onRequest("textDocument/inlayHint", (params: InlayHintParams) => {
-    const doc = documents.get(params.textDocument.uri);
-    if (!doc) return [];
-    const hints = service.inlayHints(doc.getText(), fsPathOf(doc.uri));
-    const offset = (position: { line: number; character: number }): number =>
-      doc.offsetAt(position);
-    const start = offset(params.range.start);
-    const end = offset(params.range.end);
-    return hints
-      .filter((hint) => offset(hint.position) >= start && offset(hint.position) < end)
-      .map((h) => ({
-        position: h.position,
-        label: h.label,
-        kind: h.kind,
-        tooltip: h.tooltip,
+  private registerCodeAction(): void {
+    this.connection.onCodeAction((params) => {
+      const diagnostics: LspDiagnostic[] = params.context.diagnostics.map((d) => {
+        const data: unknown = d.data;
+        let replace: string | undefined;
+        if (typeof data === "object" && data !== null && "replace" in data) {
+          if (data.replace !== undefined && typeof data.replace !== "string") {
+            throw new TypeError("cssdoc diagnostic replacement must be a string");
+          }
+          replace = data.replace;
+        }
+        return {
+          range: d.range,
+          message: typeof d.message === "string" ? d.message : "",
+          severity: 2,
+          code: typeof d.code === "string" ? d.code : undefined,
+          data: replace === undefined ? undefined : { replace },
+        };
+      });
+      return this.service.codeActions(diagnostics, fsPathOf(params.textDocument.uri)).map((a) => ({
+        title: a.title,
+        kind: "quickfix" as const,
+        edit: {
+          changes: {
+            [params.textDocument.uri]: [{ range: a.edit.range, newText: a.edit.newText }],
+          },
+        },
       }));
-  });
+    });
+  }
 
-  documents.listen(connection);
-  connection.listen();
+  private registerSemanticTokens(): void {
+    this.connection.onRequest(
+      "textDocument/semanticTokens/full",
+      (params: {
+        textDocument: {
+          uri: string;
+        };
+      }) => {
+        const doc = this.documents.get(params.textDocument.uri);
+        if (!doc) return { data: [] };
+        const tokens = this.service.semanticTokens(doc.getText(), fsPathOf(doc.uri));
+        // Encode tokens in LSP format: build a delta array
+        const data: number[] = [];
+        let lastLine = 0;
+        let lastStart = 0;
+        for (const token of tokens.toSorted(
+          (a, b) => a.line - b.line || a.startCharacter - b.startCharacter,
+        )) {
+          data.push(
+            token.line - lastLine, // deltaLine
+            token.line === lastLine ? token.startCharacter - lastStart : token.startCharacter, // deltaStart
+            token.length, // length
+            token.tokenType, // tokenType
+            token.tokenModifiers,
+          );
+          lastLine = token.line;
+          lastStart = token.startCharacter;
+        }
+        return { data };
+      },
+    );
+  }
+
+  private registerInlayHints(): void {
+    this.connection.onRequest("textDocument/inlayHint", (params: InlayHintParams) => {
+      const doc = this.documents.get(params.textDocument.uri);
+      if (!doc) return [];
+      const hints = this.service.inlayHints(doc.getText(), fsPathOf(doc.uri));
+      const offset = (position: { line: number; character: number }): number =>
+        doc.offsetAt(position);
+      const start = offset(params.range.start);
+      const end = offset(params.range.end);
+      return hints
+        .filter((hint) => offset(hint.position) >= start && offset(hint.position) < end)
+        .map((h) => ({
+          position: h.position,
+          label: h.label,
+          kind: h.kind,
+          tooltip: h.tooltip,
+        }));
+    });
+  }
+
+  listen(): void {
+    this.registerInitialize();
+    this.registerInitialized();
+    this.registerDidChangeConfiguration();
+    this.registerDocuments();
+    this.registerCompletion();
+    this.registerHover();
+    this.registerDefinition();
+    this.registerCodeAction();
+    this.registerSemanticTokens();
+    this.registerInlayHints();
+    this.documents.listen(this.connection);
+    this.connection.listen();
+  }
+}
+
+/** Start the language server on the Node stdio connection. */
+export function startLanguageServer(): void {
+  new LanguageServer().listen();
 }

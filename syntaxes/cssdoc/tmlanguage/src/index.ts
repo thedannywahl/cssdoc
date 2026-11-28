@@ -117,31 +117,6 @@ const buildStateValue = (): string =>
  * that follows; the inline tags open a `{@link …}` rule; every other tag is a bare keyword.
  */
 export function buildInjectionGrammar(): InjectionGrammar {
-  const recordTags = alt(cssdocTagNamesByKind("record"));
-  const modifierTags = alt(cssdocTagNamesByArgument("modifier-name"));
-  const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
-  const propertyTags = alt(cssdocTagNamesByArgument("custom-property"));
-  // Everything argument-less that isn't a record tag or `@cssstate` — those get their own value-colouring
-  // rules below (a record's name, a state's `:state(…)`), so they must not fall through to the bare
-  // keyword rule. Also exclude selector/pseudo which are handled in part-tag.
-  const blockTags = alt(
-    CSSDOC_TAGS.filter(
-      (t) =>
-        t.kind !== "inline" &&
-        t.kind !== "record" &&
-        t.name !== "cssstate" &&
-        !t.argument &&
-        t.name !== "selector" &&
-        t.name !== "pseudo",
-    ).map((t) => t.name),
-  );
-  const fencePrefix = `(?:${SPACE_TAB.source}*${ASTERISK.source}${SPACE_TAB.source}?)?${SPACE_TAB.source}{0,3}`;
-  const fenceRule = (marker: string): TmRule => ({
-    name: "markup.fenced_code.block.cssdoc",
-    begin: `^(?!.*${COMMENT_END.source})${fencePrefix}(${marker}{3,})${marker === BACKTICK_CHAR ? `[^${BACKTICK_CHAR}]*` : ".*"}$`,
-    end: `^${fencePrefix}\\1${marker}*${SPACE_TAB.source}*$|(?=${COMMENT_END.source})`,
-  });
-
   return {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     name: "cssdoc",
@@ -165,138 +140,186 @@ export function buildInjectionGrammar(): InjectionGrammar {
       { include: "#custom-property" },
     ],
     repository: {
-      "backtick-fence": fenceRule(BACKTICK_CHAR),
-      "tilde-fence": fenceRule(TILDE_CHAR),
-      "directive-comment": {
-        begin: `(?<=/\\*)[ \\t]*(?=cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$)`,
-        end: `(?=\\*/)|(?=\\S)(?!cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,
-        patterns: [
-          {
-            begin: `(cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,
-            beginCaptures: { "1": { name: "keyword.control.directive.cssdoc" } },
-            end: `(?=\\*/)|(?=\\s-\\s)|(?=^-\\s)`,
-            patterns: [{ match: String.raw`[^\s,*/]+`, name: "entity.name.tag.rule.cssdoc" }],
+      ...inlineRules(),
+      ...recordRules(),
+      ...valueRules(),
+      ...structureRules(),
+    },
+  };
+}
+
+function inlineRules(): InjectionGrammar["repository"] {
+  const fencePrefix = `(?:${SPACE_TAB.source}*${ASTERISK.source}${SPACE_TAB.source}?)?${SPACE_TAB.source}{0,3}`;
+  const fenceRule = (marker: string): TmRule => ({
+    name: "markup.fenced_code.block.cssdoc",
+    begin: `^(?!.*${COMMENT_END.source})${fencePrefix}(${marker}{3,})${marker === BACKTICK_CHAR ? `[^${BACKTICK_CHAR}]*` : ".*"}$`,
+    end: `^${fencePrefix}\\1${marker}*${SPACE_TAB.source}*$|(?=${COMMENT_END.source})`,
+  });
+  return {
+    "backtick-fence": fenceRule(BACKTICK_CHAR),
+    "tilde-fence": fenceRule(TILDE_CHAR),
+    "directive-comment": {
+      begin: `(?<=/\\*)[ \\t]*(?=cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$)`,
+      end: `(?=\\*/)|(?=\\S)(?!cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,
+      patterns: [
+        {
+          begin: `(cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,
+          beginCaptures: { "1": { name: "keyword.control.directive.cssdoc" } },
+          end: `(?=\\*/)|(?=\\s-\\s)|(?=^-\\s)`,
+          patterns: [{ match: String.raw`[^\s,*/]+`, name: "entity.name.tag.rule.cssdoc" }],
+        },
+      ],
+    },
+    "inline-tag": {
+      name: "meta.inline-tag.cssdoc",
+      begin: `(${BRACE_OPEN.source})(${createTagAlternation(cssdocTagNamesByKind("inline"))})${WORD_BOUNDARY.source}`,
+      beginCaptures: {
+        "1": { name: "punctuation.definition.tag.begin.cssdoc" },
+        "2": { name: TAG_SCOPE },
+      },
+      end: `(${BRACE_CLOSE.source})`,
+      endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
+      patterns: [
+        { match: PIPE.source, name: "punctuation.separator.cssdoc" },
+        { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
+      ],
+    },
+  };
+}
+
+function recordRules(): InjectionGrammar["repository"] {
+  const recordTags = alt(cssdocTagNamesByKind("record"));
+  const modifierTags = alt(cssdocTagNamesByArgument("modifier-name"));
+  return {
+    // A record's name (`@component button`) reads like a type name. Listed before the bare keyword
+    // rule so it claims the tag and colours the identifier that follows.
+    "record-tag": {
+      // A dotted name (`menu.item`) is a qualified member name — highlight it as one unit, not just
+      // the segment before the first dot.
+      match: `(${AT.source}(?:${recordTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildQualifiedIdentifier()})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "entity.name.type.cssdoc" },
+      },
+    },
+    // Modifiers are spelled many ways (`-color-secondary`, `button--secondary`, `primary`); colour the
+    // whole name, using the same scope as parts so a component's members read consistently.
+    "modifier-tag": {
+      match: `(${AT.source}(?:${modifierTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildModifierName()})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "entity.other.attribute-name.part.cssdoc" },
+      },
+    },
+    // `@cssstate :state(open)` / `@cssstate :disabled` — colour the state token like a custom property.
+    "state-tag": {
+      match: `(${AT.source}(?:cssstate))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildStateValue()})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "support.type.custom-property.cssdoc" },
+      },
+    },
+  };
+}
+
+function valueRules(): InjectionGrammar["repository"] {
+  const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
+  const propertyTags = alt(cssdocTagNamesByArgument("custom-property"));
+  // Everything argument-less that isn't a record tag or `@cssstate` — those get their own value-colouring
+  // rules below (a record's name, a state's `:state(…)`), so they must not fall through to the bare
+  // keyword rule. Also exclude selector/pseudo which are handled in part-tag.
+  const blockTags = alt(
+    CSSDOC_TAGS.filter(
+      (t) =>
+        t.kind !== "inline" &&
+        t.kind !== "record" &&
+        t.name !== "cssstate" &&
+        !t.argument &&
+        t.name !== "selector" &&
+        t.name !== "pseudo",
+    ).map((t) => t.name),
+  );
+  return {
+    "part-tag": {
+      match: `(${AT.source}(?:${partTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildClassSelector()})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "entity.other.attribute-name.part.cssdoc" },
+      },
+    },
+    "property-tag": {
+      match: `(${AT.source}(?:${propertyTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildCustomProperty()})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "support.type.custom-property.cssdoc" },
+      },
+    },
+    // `@ref 1` / `@ref 1.` — numeric annotation reference index.
+    "ref-tag": {
+      match: `(${AT.source}(?:ref))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${DIGIT.source}+${DOT.source}?)?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "constant.numeric.cssdoc" },
+      },
+    },
+    "member-tag": {
+      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+)(?:${SPACE_TAB.source}+(private)(?!${ALPHANUMERIC_EXTENDED.source}))?)?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "entity.name.type.cssdoc" },
+        "3": { name: "storage.modifier.cssdoc" },
+      },
+    },
+    "block-tag": {
+      match: `(${AT.source}(?:${blockTags}))${WORD_BOUNDARY.source}`,
+      name: TAG_SCOPE,
+    },
+  };
+}
+
+function structureRules(): InjectionGrammar["repository"] {
+  return {
+    // The `@structure` body is nested CSS. We light up structure tags, nested @scope at-rules,
+    // parts (class selectors), slot declarations, cardinality modifiers, and braces that show nesting.
+    // The region runs to the next tag or the comment's end. Listed before `#block-tag` so it claims
+    // `@structure` first.
+    "structure-tag": {
+      begin: `(${AT.source}structure)${WORD_BOUNDARY.source}`,
+      beginCaptures: { "1": { name: TAG_SCOPE } },
+      end: String.raw`(?=@)|(?=\*/)`,
+      patterns: [
+        {
+          match: `(${CSSDOC_STRUCTURE_TAG.source})${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${CSSDOC_COMPONENT_REF.source})?`,
+          captures: {
+            "1": { name: TAG_SCOPE },
+            "2": { name: TAG_SCOPE },
           },
-        ],
-      },
-      "inline-tag": {
-        name: "meta.inline-tag.cssdoc",
-        begin: `(${BRACE_OPEN.source})(${createTagAlternation(cssdocTagNamesByKind("inline"))})${WORD_BOUNDARY.source}`,
-        beginCaptures: {
-          "1": { name: "punctuation.definition.tag.begin.cssdoc" },
-          "2": { name: TAG_SCOPE },
         },
-        end: `(${BRACE_CLOSE.source})`,
-        endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
-        patterns: [
-          { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-          { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-        ],
-      },
-      // A record's name (`@component button`) reads like a type name. Listed before the bare keyword
-      // rule so it claims the tag and colours the identifier that follows.
-      "record-tag": {
-        // A dotted name (`menu.item`) is a qualified member name — highlight it as one unit, not just
-        // the segment before the first dot.
-        match: `(${AT.source}(?:${recordTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildQualifiedIdentifier()})?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "entity.name.type.cssdoc" },
+        {
+          match: `${AT.source}scope(?!${ALPHANUMERIC_EXTENDED.source})`,
+          name: TAG_SCOPE,
         },
-      },
-      // Modifiers are spelled many ways (`-color-secondary`, `button--secondary`, `primary`); colour the
-      // whole name, using the same scope as parts so a component's members read consistently.
-      "modifier-tag": {
-        match: `(${AT.source}(?:${modifierTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildModifierName()})?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "entity.other.attribute-name.part.cssdoc" },
+        {
+          match: `\\bslot\\b`,
+          name: "entity.other.attribute-name.part.cssdoc",
         },
-      },
-      // `@cssstate :state(open)` / `@cssstate :disabled` — colour the state token like a custom property.
-      "state-tag": {
-        match: `(${AT.source}(?:cssstate))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildStateValue()})?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "support.type.custom-property.cssdoc" },
+        {
+          match: `:[a-z]+|:max-\\d+`,
+          name: "variable.other.modifier.cssdoc",
         },
-      },
-      "part-tag": {
-        match: `(${AT.source}(?:${partTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildClassSelector()})?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "entity.other.attribute-name.part.cssdoc" },
+        {
+          match: TOKEN_CLASS_SELECTOR.source,
+          name: "entity.other.attribute-name.part.cssdoc",
         },
-      },
-      "property-tag": {
-        match: `(${AT.source}(?:${propertyTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildCustomProperty()})?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "support.type.custom-property.cssdoc" },
+        {
+          match: `[${BRACE_OPEN_CHAR}${BRACE_CLOSE_CHAR}]`,
+          name: "punctuation.section.structure.cssdoc",
         },
-      },
-      // `@ref 1` / `@ref 1.` — numeric annotation reference index.
-      "ref-tag": {
-        match: `(${AT.source}(?:ref))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${DIGIT.source}+${DOT.source}?)?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "constant.numeric.cssdoc" },
-        },
-      },
-      "member-tag": {
-        match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+)(?:${SPACE_TAB.source}+(private)(?!${ALPHANUMERIC_EXTENDED.source}))?)?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "entity.name.type.cssdoc" },
-          "3": { name: "storage.modifier.cssdoc" },
-        },
-      },
-      "block-tag": {
-        match: `(${AT.source}(?:${blockTags}))${WORD_BOUNDARY.source}`,
-        name: TAG_SCOPE,
-      },
-      // The `@structure` body is nested CSS. We light up structure tags, nested @scope at-rules,
-      // parts (class selectors), slot declarations, cardinality modifiers, and braces that show nesting.
-      // The region runs to the next tag or the comment's end. Listed before `#block-tag` so it claims
-      // `@structure` first.
-      "structure-tag": {
-        begin: `(${AT.source}structure)${WORD_BOUNDARY.source}`,
-        beginCaptures: { "1": { name: TAG_SCOPE } },
-        end: String.raw`(?=@)|(?=\*/)`,
-        patterns: [
-          {
-            match: `(${CSSDOC_STRUCTURE_TAG.source})${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${CSSDOC_COMPONENT_REF.source})?`,
-            captures: {
-              "1": { name: TAG_SCOPE },
-              "2": { name: TAG_SCOPE },
-            },
-          },
-          {
-            match: `${AT.source}scope(?!${ALPHANUMERIC_EXTENDED.source})`,
-            name: TAG_SCOPE,
-          },
-          {
-            match: `\\bslot\\b`,
-            name: "entity.other.attribute-name.part.cssdoc",
-          },
-          {
-            match: `:[a-z]+|:max-\\d+`,
-            name: "variable.other.modifier.cssdoc",
-          },
-          {
-            match: TOKEN_CLASS_SELECTOR.source,
-            name: "entity.other.attribute-name.part.cssdoc",
-          },
-          {
-            match: `[${BRACE_OPEN_CHAR}${BRACE_CLOSE_CHAR}]`,
-            name: "punctuation.section.structure.cssdoc",
-          },
-        ],
-      },
-      "custom-property": {
-        match: `(?![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
-        name: "support.type.custom-property.cssdoc",
-      },
+      ],
+    },
+    "custom-property": {
+      match: `(?![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
+      name: "support.type.custom-property.cssdoc",
     },
   };
 }

@@ -25,10 +25,10 @@ afterEach(() => {
   for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function fixture(health = config.health) {
+function fixture(healthOptions = config.health) {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-fallow-health-"));
   temporary.push(dir);
-  writeFileSync(join(dir, ".fallowrc.json"), JSON.stringify({ ...config, health }));
+  writeFileSync(join(dir, ".fallowrc.json"), JSON.stringify({ ...config, health: healthOptions }));
   writeFileSync(join(dir, "package.json"), '{"name":"health-fixture","private":true}');
   return dir;
 }

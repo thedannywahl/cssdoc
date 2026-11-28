@@ -763,13 +763,13 @@ function supportedBlockTag(
   configuration: CssDocConfiguration,
 ): SupportedBlockTag | undefined {
   const match = BLOCK_HEADER.exec(block.text);
-  if (!match) return;
+  if (!match) return undefined;
   const { tag: tagName, text } = match.groups;
   if (tagName === undefined || text === undefined) {
     throw new Error("Doc block header is missing its tag or text capture");
   }
   const definition = configuration.tryGetTagDefinition(tagName);
-  if (!definition || !configuration.isTagSupported(definition)) return;
+  if (!definition || !configuration.isTagSupported(definition)) return undefined;
   return { tagName, text, rest: text.trim(), definition };
 }
 
@@ -927,7 +927,6 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
       });
     }
   }
-  return;
 };
 
 function storeReferenceDescription(
@@ -1214,7 +1213,6 @@ function applyBlockTag(
   const list = doc.customBlocks.get(tagName) ?? [];
   list.push(rest);
   doc.customBlocks.set(tagName, list);
-  return;
 }
 
 /**

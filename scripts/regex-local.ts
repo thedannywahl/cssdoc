@@ -42,43 +42,49 @@ function unwrapAssertions(initializer: VariableDeclarator["init"]) {
   return { expression, assertions };
 }
 
-/** Collect named capture contracts from a source file's literal declarations. */
-export function localCaptureNames(
-  source: string,
-  filename: string,
-  options: { module?: string; shared?: boolean; registry?: Registry; target?: string } = {},
-): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  const parsed = parseSync(filename, source);
-  if (parsed.errors.length > 0) {
-    throw new Error(`${filename}: ${parsed.errors.map((error) => error.message).join("; ")}`);
-  }
-  const imports = new Map<string, { name: string; source: string }>();
-  for (const statement of parsed.program.body) {
-    if (statement.type !== "ImportDeclaration") continue;
-    for (const specifier of statement.specifiers) {
-      if (specifier.type === "ImportNamespaceSpecifier") {
-        imports.set(specifier.local.name, { name: "*", source: statement.source.value });
-        continue;
+type CaptureOptions = { module?: string; shared?: boolean; registry?: Registry; target?: string };
+class CaptureSource {
+  private readonly result: Record<string, string[]> = {};
+  private readonly imports = new Map<string, { name: string; source: string }>();
+  private readonly parsed: ReturnType<typeof parseSync>;
+  private readonly filename: string;
+  private readonly options: CaptureOptions;
+
+  constructor(source: string, filename: string, options: CaptureOptions) {
+    this.filename = filename;
+    this.options = options;
+    this.parsed = parseSync(filename, source);
+    if (this.parsed.errors.length > 0) {
+      throw new Error(
+        `${this.filename}: ${this.parsed.errors.map((error) => error.message).join("; ")}`,
+      );
+    }
+    for (const statement of this.parsed.program.body) {
+      if (statement.type !== "ImportDeclaration") continue;
+      for (const specifier of statement.specifiers) {
+        if (specifier.type === "ImportNamespaceSpecifier") {
+          this.imports.set(specifier.local.name, { name: "*", source: statement.source.value });
+          continue;
+        }
+        if (specifier.type !== "ImportSpecifier") continue;
+        const name =
+          specifier.imported.type === "Identifier"
+            ? specifier.imported.name
+            : specifier.imported.value;
+        this.imports.set(specifier.local.name, { name, source: statement.source.value });
       }
-      if (specifier.type !== "ImportSpecifier") continue;
-      const name =
-        specifier.imported.type === "Identifier"
-          ? specifier.imported.name
-          : specifier.imported.value;
-      imports.set(specifier.local.name, { name, source: statement.source.value });
     }
   }
-  const reference = (type: CaptureType): { name: string; source: string } | undefined => {
+  private reference(type: CaptureType): { name: string; source: string } | undefined {
     if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
-      return imports.get(type.typeName.name);
+      return this.imports.get(type.typeName.name);
     }
     if (
       type.type === "TSTypeReference" &&
       type.typeName.type === "TSQualifiedName" &&
       type.typeName.left.type === "Identifier"
     ) {
-      const namespace = imports.get(type.typeName.left.name);
+      const namespace = this.imports.get(type.typeName.left.name);
       if (namespace?.name === "*") {
         return { name: type.typeName.right.name, source: namespace.source };
       }
@@ -87,46 +93,49 @@ export function localCaptureNames(
       return { name: type.qualifier.name, source: type.source.value };
     }
     return undefined;
-  };
-  const contracts = (type: CaptureType): CaptureType[] => {
-    if (type.type === "TSParenthesizedType") return contracts(type.typeAnnotation);
+  }
+
+  private contracts(type: CaptureType): CaptureType[] {
+    if (type.type === "TSParenthesizedType") return this.contracts(type.typeAnnotation);
     if (type.type === "TSIntersectionType" || type.type === "TSUnionType") {
-      return type.types.flatMap((member) => contracts(member));
+      return type.types.flatMap((member) => this.contracts(member));
     }
-    return reference(type)?.name === "NamedRegExp" ? [type] : [];
-  };
-  const validateAssertion = (type: CaptureType, expected: string): void => {
-    if (reference(type)?.name !== "NamedRegExp") return;
+    return this.reference(type)?.name === "NamedRegExp" ? [type] : [];
+  }
+
+  private validateAssertion(type: CaptureType, expected: string): void {
+    if (this.reference(type)?.name !== "NamedRegExp") return;
     const argument =
       type.type === "TSTypeReference" || type.type === "TSImportType"
         ? type.typeArguments?.params[0]
         : undefined;
     const map =
-      argument?.type === "TSIndexedAccessType" ? reference(argument.objectType) : undefined;
+      argument?.type === "TSIndexedAccessType" ? this.reference(argument.objectType) : undefined;
     const key =
       argument?.type === "TSIndexedAccessType" &&
       argument.indexType.type === "TSLiteralType" &&
       argument.indexType.literal.type === "Literal"
         ? argument.indexType.literal.value
         : undefined;
-    const generated = options.shared
+    const generated = this.options.shared
       ? "generated/capture-names.ts"
       : "generated/regex-capture-names.ts";
     if (
       map?.name !== "CaptureNames" ||
       !map.source.endsWith(generated) ||
       key !== expected ||
-      (options.target !== undefined &&
-        resolve(dirname(filename), map.source) !== resolve(options.target))
+      (this.options.target !== undefined &&
+        resolve(dirname(this.filename), map.source) !== resolve(this.options.target))
     ) {
       throw new Error(
-        `${filename}: capture assertion must use its own generated key ${JSON.stringify(expected)}; actual key ${JSON.stringify(key)}; map ${JSON.stringify(map?.source)}`,
+        `${this.filename}: capture assertion must use its own generated key ${JSON.stringify(expected)}; actual key ${JSON.stringify(key)}; map ${JSON.stringify(map?.source)}`,
       );
     }
-  };
-  const commentAssertions = (node: VariableDeclarator, expressionStart: number): CaptureType[] => {
+  }
+
+  private commentAssertions(node: VariableDeclarator, expressionStart: number): CaptureType[] {
     const assertions: CaptureType[] = [];
-    for (const comment of parsed.comments) {
+    for (const comment of this.parsed.comments) {
       if (comment.start < node.start || comment.end > expressionStart) continue;
       const start = comment.value.indexOf("@type {");
       if (start === -1) continue;
@@ -136,7 +145,7 @@ export function localCaptureNames(
         `type CaptureAssertion = ${comment.value.slice(start + "@type {".length, end)};`,
       );
       if (annotation.errors.length > 0) {
-        throw new Error(`${filename}: invalid JSDoc capture assertion`);
+        throw new Error(`${this.filename}: invalid JSDoc capture assertion`);
       }
       const declaration = annotation.program.body[0];
       if (declaration?.type === "TSTypeAliasDeclaration") {
@@ -144,48 +153,61 @@ export function localCaptureNames(
       }
     }
     return assertions;
-  };
-  const validateRegistry = (
+  }
+
+  private validateRegistry(
     name: string,
     regex: { pattern: string; flags: string },
     hasContract: boolean,
-  ): void => {
-    if (!options.registry || !hasContract) return;
-    const registered = options.registry[name]?.regex;
+  ): void {
+    if (!this.options.registry || !hasContract) return;
+    const registered = this.options.registry[name]?.regex;
     if (
       !registered ||
       registered.source !== regex.pattern ||
       registered.flags !== regex.flags.split("").toSorted().join("")
     ) {
-      throw new Error(`${filename}: ${name} does not match its shared registry entry`);
+      throw new Error(`${this.filename}: ${name} does not match its shared registry entry`);
     }
-  };
-  new Visitor({
-    VariableDeclarator(node) {
-      if (node.id.type !== "Identifier") return;
-      const { name } = node.id;
-      const expected = options.shared
-        ? name
-        : `${options.module ?? filename.replace(FILE_EXTENSION, "")}.${name}`;
-      const { expression, assertions } = unwrapAssertions(node.init);
-      if (expression?.type !== "Literal" || !("regex" in expression)) return;
-      if (typeof expression.raw !== "string") {
-        throw new TypeError(`${filename}: missing regex literal text`);
-      }
-      assertions.push(...commentAssertions(node, expression.start));
-      const captureContracts = assertions.flatMap((assertion) => contracts(assertion));
-      for (const assertion of captureContracts) validateAssertion(assertion, expected);
-      validateRegistry(name, expression.regex, captureContracts.length > 0);
-      const ast = parseRegExpLiteral(expression.raw, { ecmaVersion: 2025 });
-      const names = namedCaptureNames(ast);
-      if (names.length === 0) return;
-      if (Object.hasOwn(result, name)) {
-        throw new Error(`${filename}: duplicate local regex binding ${name}; use distinct names`);
-      }
-      result[name] = names;
-    },
-  }).visit(parsed.program);
-  return result;
+  }
+  private capture(node: VariableDeclarator): void {
+    if (node.id.type !== "Identifier") return;
+    const { name } = node.id;
+    const expected = this.options.shared
+      ? name
+      : `${this.options.module ?? this.filename.replace(FILE_EXTENSION, "")}.${name}`;
+    const { expression, assertions } = unwrapAssertions(node.init);
+    if (expression?.type !== "Literal" || !("regex" in expression)) return;
+    if (typeof expression.raw !== "string") {
+      throw new TypeError(`${this.filename}: missing regex literal text`);
+    }
+    assertions.push(...this.commentAssertions(node, expression.start));
+    const captureContracts = assertions.flatMap((assertion) => this.contracts(assertion));
+    for (const assertion of captureContracts) this.validateAssertion(assertion, expected);
+    this.validateRegistry(name, expression.regex, captureContracts.length > 0);
+    const ast = parseRegExpLiteral(expression.raw, { ecmaVersion: 2025 });
+    const names = namedCaptureNames(ast);
+    if (names.length === 0) return;
+    if (Object.hasOwn(this.result, name)) {
+      throw new Error(
+        `${this.filename}: duplicate local regex binding ${name}; use distinct names`,
+      );
+    }
+    this.result[name] = names;
+  }
+  collect(): Record<string, string[]> {
+    new Visitor({ VariableDeclarator: (node) => this.capture(node) }).visit(this.parsed.program);
+    return this.result;
+  }
+}
+
+/** Collect named capture contracts from a source file's literal declarations. */
+export function localCaptureNames(
+  source: string,
+  filename: string,
+  options: CaptureOptions = {},
+): Record<string, string[]> {
+  return new CaptureSource(source, filename, options).collect();
 }
 
 /** Discover per-owner local capture maps, including untracked source files. */

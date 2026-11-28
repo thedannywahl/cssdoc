@@ -78,69 +78,75 @@ export function buildGrammar(): GrammarkdownGrammar {
       { include: "#nonterminal" },
     ],
     repository: {
-      comment: {
-        match: `${FORWARD_SLASH.source}${FORWARD_SLASH.source}.*$`,
-        name: "comment.line.double-slash.grammarkdown",
-      },
-      prose: {
-        match: String.raw`^\s*>.*$`,
-        name: "string.unquoted.prose.grammarkdown",
-      },
-      directive: {
-        match: `${AT.source}(import|define|line|augments|noStrictParametricRedeclaration|noSyntacticPredicates)${WORD_BOUNDARY.source}`,
-        name: "keyword.control.directive.grammarkdown",
-      },
-      production: {
-        match: `^\\s*(${identifier})\\s*(${BRACKET_OPEN.source}[^\\]]*${BRACKET_CLOSE.source})?\\s*(${COLON.source}{3}|${COLON.source}{2}|${COLON.source})`,
-        captures: {
-          "1": { name: "entity.name.type.production.grammarkdown" },
-          "2": {
-            name: "meta.parameter-list.grammarkdown",
-            patterns: [{ include: "#parameters" }],
-          },
-          "3": { name: "keyword.operator.definition.grammarkdown" },
+      ...grammarRules(),
+    },
+  };
+}
+
+function grammarRules(): GrammarkdownGrammar["repository"] {
+  return {
+    comment: {
+      match: `${FORWARD_SLASH.source}${FORWARD_SLASH.source}.*$`,
+      name: "comment.line.double-slash.grammarkdown",
+    },
+    prose: {
+      match: String.raw`^\s*>.*$`,
+      name: "string.unquoted.prose.grammarkdown",
+    },
+    directive: {
+      match: `${AT.source}(import|define|line|augments|noStrictParametricRedeclaration|noSyntacticPredicates)${WORD_BOUNDARY.source}`,
+      name: "keyword.control.directive.grammarkdown",
+    },
+    production: {
+      match: `^\\s*(${identifier})\\s*(${BRACKET_OPEN.source}[^\\]]*${BRACKET_CLOSE.source})?\\s*(${COLON.source}{3}|${COLON.source}{2}|${COLON.source})`,
+      captures: {
+        "1": { name: "entity.name.type.production.grammarkdown" },
+        "2": {
+          name: "meta.parameter-list.grammarkdown",
+          patterns: [{ include: "#parameters" }],
         },
+        "3": { name: "keyword.operator.definition.grammarkdown" },
       },
-      constraint: {
-        begin: BRACKET_OPEN.source,
-        end: BRACKET_CLOSE.source,
-        name: "meta.annotation.grammarkdown",
-        patterns: [
-          { include: "#keywords" },
-          { include: "#terminal" },
-          { match: "[+~?]", name: "keyword.operator.parameter.grammarkdown" },
-          { match: "[∈∉≠]|!=", name: "keyword.operator.assertion.grammarkdown" },
-          { match: boundedIdentifier, name: "variable.parameter.grammarkdown" },
-        ],
-      },
-      terminal: {
-        match: "`[^`]*`",
-        name: "constant.character.terminal.grammarkdown",
-      },
-      characterClass: {
-        match: String.raw`<[^>\n]+>`,
-        name: "constant.language.character-class.grammarkdown",
-      },
-      codepoint: {
-        match: `${WORD_BOUNDARY.source}U\\+${HEX_DIGIT.source}{2,6}${WORD_BOUNDARY.source}`,
-        name: "constant.numeric.codepoint.grammarkdown",
-      },
-      keywords: {
-        match: `${WORD_BOUNDARY.source}(but\\s+not|one\\s+of|lookahead|empty|here|but|not|or|of|no)${WORD_BOUNDARY.source}`,
-        name: "keyword.control.grammarkdown",
-      },
-      optional: {
-        match: String.raw`\?`,
-        name: "keyword.operator.optional.grammarkdown",
-      },
-      nonterminal: {
-        match: `${WORD_BOUNDARY.source}${ALPHA_UPPER.source}${ALPHANUMERIC.source}*${WORD_BOUNDARY.source}`,
-        name: "variable.other.nonterminal.grammarkdown",
-      },
-      parameters: {
-        match: boundedIdentifier,
-        name: "variable.parameter.grammarkdown",
-      },
+    },
+    constraint: {
+      begin: BRACKET_OPEN.source,
+      end: BRACKET_CLOSE.source,
+      name: "meta.annotation.grammarkdown",
+      patterns: [
+        { include: "#keywords" },
+        { include: "#terminal" },
+        { match: "[+~?]", name: "keyword.operator.parameter.grammarkdown" },
+        { match: "[∈∉≠]|!=", name: "keyword.operator.assertion.grammarkdown" },
+        { match: boundedIdentifier, name: "variable.parameter.grammarkdown" },
+      ],
+    },
+    terminal: {
+      match: "`[^`]*`",
+      name: "constant.character.terminal.grammarkdown",
+    },
+    characterClass: {
+      match: String.raw`<[^>\n]+>`,
+      name: "constant.language.character-class.grammarkdown",
+    },
+    codepoint: {
+      match: `${WORD_BOUNDARY.source}U\\+${HEX_DIGIT.source}{2,6}${WORD_BOUNDARY.source}`,
+      name: "constant.numeric.codepoint.grammarkdown",
+    },
+    keywords: {
+      match: `${WORD_BOUNDARY.source}(but\\s+not|one\\s+of|lookahead|empty|here|but|not|or|of|no)${WORD_BOUNDARY.source}`,
+      name: "keyword.control.grammarkdown",
+    },
+    optional: {
+      match: String.raw`\?`,
+      name: "keyword.operator.optional.grammarkdown",
+    },
+    nonterminal: {
+      match: `${WORD_BOUNDARY.source}${ALPHA_UPPER.source}${ALPHANUMERIC.source}*${WORD_BOUNDARY.source}`,
+      name: "variable.other.nonterminal.grammarkdown",
+    },
+    parameters: {
+      match: boundedIdentifier,
+      name: "variable.parameter.grammarkdown",
     },
   };
 }
