@@ -142,6 +142,57 @@ function codeFence(language: string, title: string, source: string): string {
   return `${fence}${language} [${title}]\n${source}\n${fence}`;
 }
 
+async function renderPatternCodeGroup(
+  markdown: Awaited<ReturnType<typeof createMarkdownRenderer>>,
+  pattern: UnifiedPatternDef,
+  actual: string,
+): Promise<string> {
+  const codeGroup = await markdown.renderAsync(
+    [
+      "::: code-group",
+      codeFence("ts", "Actual", actual),
+      codeFence("regex", "Resolved", pattern.source),
+      ":::",
+    ].join("\n\n"),
+  );
+  // VitePress numbers tabs within each render. Scope the radio IDs and names to each card.
+  return codeGroup.replaceAll(CODE_GROUP_TAG, (tag) =>
+    tag.replaceAll(CODE_GROUP_ATTRIBUTE, `$<attribute>="regex-${pattern.name}-$<identifier>"`),
+  );
+}
+
+function patternGroup(
+  pattern: UnifiedPatternDef,
+  cssdoc: PatternReferenceGroup,
+  css: PatternReferenceGroup,
+  tiers: Map<number, PatternReferenceGroup>,
+): PatternReferenceGroup {
+  if (pattern.grammarSource === "cssdoc") return cssdoc;
+  if (pattern.grammarSource === "css") return css;
+  let group = tiers.get(pattern.tier);
+  if (!group) {
+    group = { id: `tier-${pattern.tier}`, ...tierSections[pattern.tier], patterns: [] };
+    tiers.set(pattern.tier, group);
+  }
+  return group;
+}
+
+function patternReferenceRow(
+  pattern: UnifiedPatternDef,
+  codeGroupHtml: string,
+): PatternReferenceRow {
+  return {
+    name: pattern.name,
+    description: pattern.description,
+    source: pattern.source,
+    codeGroupHtml,
+    flags: pattern.flags ?? "",
+    grammarRule: pattern.grammarRule,
+    grammarRelation: pattern.grammarRelation,
+    fixtures: pattern.fixtures,
+  };
+}
+
 /** Load the registry at build time for the pattern reference. */
 const loader: { watch: string; load: () => Promise<PatternReferenceGroup[]> } = {
   watch: "../packages/regex/src/**/*.ts",
@@ -166,38 +217,10 @@ const loader: { watch: string; load: () => Promise<PatternReferenceGroup[]> } = 
     for (const pattern of Object.values(PATTERN_DEFINITIONS)) {
       const actual = authored.get(pattern.name);
       if (actual === undefined) throw new Error(`Missing authored regex pattern: ${pattern.name}`);
-      const codeGroup = await markdown.renderAsync(
-        [
-          "::: code-group",
-          codeFence("ts", "Actual", actual),
-          codeFence("regex", "Resolved", pattern.source),
-          ":::",
-        ].join("\n\n"),
+      const codeGroupHtml = await renderPatternCodeGroup(markdown, pattern, actual);
+      patternGroup(pattern, cssdoc, css, tiers).patterns.push(
+        patternReferenceRow(pattern, codeGroupHtml),
       );
-      // VitePress numbers tabs within each render. Scope the radio IDs and names to each card.
-      const codeGroupHtml = codeGroup.replaceAll(CODE_GROUP_TAG, (tag) =>
-        tag.replaceAll(CODE_GROUP_ATTRIBUTE, `$<attribute>="regex-${pattern.name}-$<identifier>"`),
-      );
-      let group =
-        pattern.grammarSource === "cssdoc"
-          ? cssdoc
-          : pattern.grammarSource === "css"
-            ? css
-            : tiers.get(pattern.tier);
-      if (!group) {
-        group = { id: `tier-${pattern.tier}`, ...tierSections[pattern.tier], patterns: [] };
-        tiers.set(pattern.tier, group);
-      }
-      group.patterns.push({
-        name: pattern.name,
-        description: pattern.description,
-        source: pattern.source,
-        codeGroupHtml,
-        flags: pattern.flags ?? "",
-        grammarRule: pattern.grammarRule,
-        grammarRelation: pattern.grammarRelation,
-        fixtures: pattern.fixtures,
-      });
     }
     const groups = [cssdoc, css, ...[...tiers].sort(([a], [b]) => b - a).map(([, group]) => group)];
     for (const group of groups) group.patterns.sort((a, b) => a.name.localeCompare(b.name, "en"));
