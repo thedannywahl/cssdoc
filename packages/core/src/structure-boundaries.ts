@@ -107,6 +107,24 @@ export function docProseStart(line: string): number | undefined {
   return result?.proseStart;
 }
 
+function continuesAtRuleHeader(
+  index: number,
+  lineIndex: number,
+  text: string,
+  state: StructureBoundaryState,
+): boolean {
+  if (index === lineIndex || state.stack.length > 0 || state.comment || state.quote !== undefined) {
+    return true;
+  }
+  const trimmed = text.trim();
+  return !trimmed || trimmed.startsWith(BRACE_OPEN_CHAR);
+}
+
+function isAtRuleCssBlock(text: string, openAt: number): boolean {
+  const tag = INLINE_TAG.exec(text.slice(openAt))?.[0];
+  return !(tag?.endsWith(BRACE_CLOSE_CHAR) && !tag.includes(BRACE_OPEN_CHAR, 1));
+}
+
 /**
  * Check whether a top-level at-rule opens a CSS block rather than header metadata.
  *
@@ -123,16 +141,9 @@ export function opensStructureAtRule(
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
   for (let index = lineIndex; index < lines.length; index++) {
     const text = index === lineIndex ? line : lines[index].text;
-    if (index > lineIndex && state.stack.length === 0 && !state.comment && !state.quote) {
-      const trimmed = text.trim();
-      if (!trimmed) continue;
-      if (!trimmed.startsWith(BRACE_OPEN_CHAR)) return false;
-    }
+    if (!continuesAtRuleHeader(index, lineIndex, text, state)) return false;
     const result = scanStructure(text, state, false);
-    if (result.openAt !== undefined) {
-      const tag = INLINE_TAG.exec(text.slice(result.openAt))?.[0];
-      return !(tag?.endsWith(BRACE_CLOSE_CHAR) && !tag.includes(BRACE_OPEN_CHAR, 1));
-    }
+    if (result.openAt !== undefined) return isAtRuleCssBlock(text, result.openAt);
   }
   return false;
 }
@@ -210,46 +221,54 @@ function structureDivider(
   return DESCRIPTION_SEPARATOR.exec(line.slice(index))?.[0];
 }
 
-function scanStructure(
-  input: string,
-  state: StructureBoundaryState,
-  findDivider: boolean,
-): {
+interface StructureScanResult {
   opened: boolean;
   divider: boolean;
   openAt?: number;
   dividerAt?: number;
   dividerLength?: number;
-} {
-  const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
-  let opened = false;
-  let openAt: number | undefined;
-  let divider = false;
-  let dividerAt: number | undefined;
-  let dividerLength: number | undefined;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-    const consumed = consumeCssLexical(line, i, state);
-    if (consumed) {
-      i += consumed - 1;
-      continue;
-    }
-    const match = findDivider ? structureDivider(line, i, state) : undefined;
+}
+
+function scanStructureCharacter(
+  line: string,
+  index: number,
+  state: StructureBoundaryState,
+  findDivider: boolean,
+  result: StructureScanResult,
+): number {
+  const consumed = consumeCssLexical(line, index, state);
+  if (consumed) return consumed - 1;
+  if (findDivider) {
+    const match = structureDivider(line, index, state);
     if (match) {
-      divider = true;
-      dividerAt = i;
-      dividerLength = match.length;
-      break;
+      result.divider = true;
+      result.dividerAt = index;
+      result.dividerLength = match.length;
+      return 0;
     }
-    const started = startCssQuoteOrComment(line, i, state);
-    if (started) {
-      i += started - 1;
-    } else if (updateStructureNesting(char, state)) {
-      opened = true;
-      openAt ??= i;
-    }
+  }
+  const started = startCssQuoteOrComment(line, index, state);
+  if (started) return started - 1;
+  if (updateStructureNesting(line[index], state)) {
+    result.opened = true;
+    result.openAt ??= index;
+  }
+  return 0;
+}
+
+function scanStructure(
+  input: string,
+  state: StructureBoundaryState,
+  findDivider: boolean,
+): StructureScanResult {
+  const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
+  const result: StructureScanResult = { opened: false, divider: false };
+  for (let i = 0; i < line.length; i++) {
+    const skipped = scanStructureCharacter(line, i, state, findDivider, result);
+    if (result.divider) break;
+    i += skipped;
   }
   if (state.escaped) state.escaped = false;
   else state.quote = undefined;
-  return { opened, divider, openAt, dividerAt, dividerLength };
+  return result;
 }
