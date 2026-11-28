@@ -7,48 +7,45 @@
 import type { CaptureNames } from "../generated/capture-names.ts";
 import type { NamedRegExp, PatternDefinition } from "../types.ts";
 
+/* oxlint-disable typescript/no-unsafe-type-assertion -- CaptureNames is generated from these native literals. */
+
 /** Component reference with optional cardinality */
 export const CSSDOC_COMPONENT_REF =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<ref>(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more)))?)/ as NamedRegExp<
     CaptureNames["CSSDOC_COMPONENT_REF"]
   >;
 /** Part name */
 export const CSSDOC_PART_NAME =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
     CaptureNames["CSSDOC_PART_NAME"]
   >;
 /** Property or custom property name */
 export const CSSDOC_CSSPROP_NAME =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<name>(?<custom>--)?[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
     CaptureNames["CSSDOC_CSSPROP_NAME"]
   >;
 /** State name */
 export const CSSDOC_CSSSTATE_NAME =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
     CaptureNames["CSSDOC_CSSSTATE_NAME"]
   >;
 /** Variant name */
 export const CSSDOC_VARIANT_NAME =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
     CaptureNames["CSSDOC_VARIANT_NAME"]
   >;
 /** Slot name */
-export const CSSDOC_SLOT_NAME =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
-  /(?<name>[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)/ as NamedRegExp<
-    CaptureNames["CSSDOC_SLOT_NAME"]
-  >;
+export const CSSDOC_SLOT_NAME = /(?<name>[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)/ as NamedRegExp<
+  CaptureNames["CSSDOC_SLOT_NAME"]
+>;
 /** \@example language identifier */
 export const CSSDOC_EXAMPLE_LANG =
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
   /(?<lang>css|html|javascript|typescript|jsx|tsx|json|js|ts|markdown|md|text|plain)/ as NamedRegExp<
     CaptureNames["CSSDOC_EXAMPLE_LANG"]
   >;
+
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
 /** Horizontal whitespace (space or tab) */
 export const TOKEN_WHITESPACE: RegExp = /[ \t]*/;
 /** Base identifier (letter, then alphanumeric with dash/underscore) */

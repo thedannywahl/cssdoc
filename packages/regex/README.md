@@ -59,8 +59,9 @@ When editing a pattern:
 
 The sync task imports the source registry, derives all named captures with regexpp, and writes the
 type-only `src/generated/capture-names.ts`. Don't maintain capture-name unions by hand. Opted-in
-literals use `as NamedRegExp<CaptureNames["PATTERN_KEY"]>` with type-only imports. A narrowly scoped
-unsafe-assertion lint exception allows this generated contract; regex linting still sees the literal.
+literals use `as NamedRegExp<CaptureNames["PATTERN_KEY"]>` with type-only imports. Disable/enable
+comments bound the unsafe-assertion lint exception to each typed-literal section; regex linting still
+sees the literal.
 The parser is a root dev dependency, and neither it nor the type map enters the runtime bundle.
 
 Sync also checks the required identifier bodies in `CSS_IDENTIFIER`, `CSSDOC_COMPONENT_REF`,
