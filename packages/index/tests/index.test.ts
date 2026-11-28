@@ -10,6 +10,7 @@ import {
   indexFromEntries,
   memberKey,
   projectPublicModel,
+  projectPublicSnapshot,
   projectPrivateLinksInLookup,
   referenceVisibility,
   resolveContainerMemberReference,
@@ -38,6 +39,24 @@ const CSS = `
 `;
 
 let sharedIndex: CssDocIndex;
+
+test("snapshot projection keeps private targets in its lookup and respects explicit incompleteness", () => {
+  const index = createIndex(`/** @component public
+ * @summary See {@link secret | hidden label}.
+ */ .public {}
+ /** @component secret {@private} */ .secret {}`);
+  const { entries } = index;
+  const [entry] = projectPublicSnapshot(entries, {
+    literalText: (text) => `[${text}]`,
+  });
+  expect(entry.summary).toBe("See [hidden label].");
+  expect(projectPublicSnapshot(entries, { includePrivate: true })).toBe(entries);
+  expect(() =>
+    projectPublicSnapshot(index.entries, {
+      lookupFor: () => ({ workspace: { complete: false, sources: [{ index }] } }),
+    }),
+  ).toThrow("Cannot establish reference visibility");
+});
 
 test("public model projection removes private targets from mirrored prose without mutation", () => {
   const configuration = new CssDocConfiguration();

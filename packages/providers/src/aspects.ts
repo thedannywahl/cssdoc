@@ -10,6 +10,7 @@ import {
   type ExampleFilter,
   type StructureNode,
   literalMarkdownText,
+  parseStructureRecordRef as parseBaseStructureRecordRef,
   selectExampleIndices,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
@@ -29,9 +30,7 @@ import {
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   CSS_CLASS_REFERENCE,
   CSSDOC_FINAL_COMPOUND,
-  CSSDOC_SHORTHAND_REFERENCE,
   CSSDOC_STRUCTURE_RECORD_KIND,
-  CSSDOC_TYPED_REFERENCE,
   LINE_ENDING as REGEX_LINE_ENDING,
   ALPHANUMERIC_EXTENDED,
   ASTERISK_CHAR,
@@ -77,9 +76,6 @@ import {
   type ResolvedNaming,
   type UsageOptions,
 } from "./types.ts";
-
-const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
-const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
 
 /** Render a `@property` syntax descriptor with each `<type>` linked to its MDN reference page. */
 const linkedSyntax = (syntax: string): string => {
@@ -209,45 +205,33 @@ const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 
 const parseStructureRecordRef = (selector: string): StructureRecordRef | undefined => {
+  const base = parseBaseStructureRecordRef(selector);
+  if (base) return base;
   if (!selector.startsWith(AT_CHAR)) return undefined;
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
-  const typed = TYPED.exec(raw);
-  if (typed) {
-    return {
-      kind: typed[1] === "name" ? "component" : typed[1],
-      name: typed[2],
-      profile: typed[3],
-      private: Boolean(typed[4]),
-    };
-  }
-
   const typedCustomMedia = TYPED_CUSTOM_MEDIA.exec(raw);
-  if (typedCustomMedia) {
+  if (typedCustomMedia?.groups.kind && typedCustomMedia.groups.identifier) {
     return {
-      kind: typedCustomMedia[1] === "name" ? "component" : typedCustomMedia[1],
-      name: typedCustomMedia[2],
-      profile: typedCustomMedia[3],
-      private: Boolean(typedCustomMedia[4]),
+      kind: typedCustomMedia.groups.kind === "name" ? "component" : typedCustomMedia.groups.kind,
+      name: typedCustomMedia.groups.identifier,
+      profile: typedCustomMedia.groups.profile,
+      private: Boolean(typedCustomMedia.groups.private),
     };
   }
 
   const shorthandCustomMedia = SHORTHAND_CUSTOM_MEDIA.exec(raw);
-  if (shorthandCustomMedia) {
-    if (STRUCTURE_REF_KIND.test(shorthandCustomMedia[1])) return undefined;
+  if (shorthandCustomMedia?.groups.identifier) {
+    if (STRUCTURE_REF_KIND.test(shorthandCustomMedia.groups.identifier)) return undefined;
     return {
-      name: shorthandCustomMedia[1],
-      profile: shorthandCustomMedia[2],
-      private: Boolean(shorthandCustomMedia[3]),
+      name: shorthandCustomMedia.groups.identifier,
+      profile: shorthandCustomMedia.groups.profile,
+      private: Boolean(shorthandCustomMedia.groups.private),
     };
   }
 
-  const shorthand = SHORTHAND.exec(raw);
-  if (!shorthand) return undefined;
-  // Guard against malformed `@kind` without a name being interpreted as shorthand.
-  if (STRUCTURE_REF_KIND.test(shorthand[1])) return undefined;
-  return { name: shorthand[1], profile: shorthand[2], private: Boolean(shorthand[3]) };
+  return undefined;
 };
 
 /**

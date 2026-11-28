@@ -15,6 +15,7 @@ import { PATTERN_DEFINITIONS, type UnifiedPatternDef } from "../packages/regex/s
 import {
   localCaptureMaps,
   localCaptureTargets,
+  namedCaptureNames,
   validateSharedCaptureAssertions,
 } from "./regex-local.ts";
 
@@ -149,18 +150,10 @@ export function generateCaptureNames(definitions: Registry = PATTERN_DEFINITIONS
     if (!regex) continue;
     const ast = parseRegExpLiteral(regex, { ecmaVersion: 2025 });
     asts.set(key, ast);
-    const names = new Set<string>();
-    visitRegExpAST(ast, {
-      onCapturingGroupEnter(group) {
-        if (group.name !== null) names.add(group.name);
-      },
-    });
-    if (names.size > 0) {
+    const names = namedCaptureNames(ast);
+    if (names.length > 0) {
       entries.push(
-        `  ${JSON.stringify(key)}: ${[...names]
-          .toSorted()
-          .map((name) => JSON.stringify(name))
-          .join(" | ")};`,
+        `  ${JSON.stringify(key)}: ${[...names].map((name) => JSON.stringify(name)).join(" | ")};`,
       );
     }
   }

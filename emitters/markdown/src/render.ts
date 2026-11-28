@@ -14,23 +14,20 @@ import {
   type StructureNode,
   cardinalityToken,
   literalMarkdownText,
+  parseStructureRecordRef,
   selectExampleIndices,
   toMermaid,
   toMermaidVariants,
 } from "@cssdoc/core";
 import {
-  indexFromEntries,
-  projectPublicModel,
+  projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
   CSS_CLASS_REFERENCE,
-  CSSDOC_SHORTHAND_REFERENCE,
-  CSSDOC_STRUCTURE_RECORD_KIND,
   CSSDOC_STRUCTURE_SLOT_FULL,
-  CSSDOC_TYPED_REFERENCE,
   WHITESPACE_RUN,
   BACKTICK_CHAR,
   CSSDOC_CARDINALITY_KEYWORDS,
@@ -47,9 +44,6 @@ import {
   safeMarkdownProse,
   sanitizeMarkdownLinks,
 } from "./prose.ts";
-
-const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
-const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
 
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 
@@ -395,30 +389,6 @@ const INLINE_LINK = /\{@link\s+(?!\s)(?<reference>[^}]+)\}/u as NamedRegExp<
 const allClasses = (selector: string): string[] =>
   [...selector.matchAll(CLASS_REFERENCE)].map((m) => m[1]);
 
-const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
-const parseStructureRecordRef = (
-  selector: string,
-): { kind?: string; name: string; profile?: string; private?: boolean } | undefined => {
-  if (!selector.startsWith("@")) return undefined;
-  const raw = selector.slice(1).trim();
-  if (!raw) return undefined;
-
-  const typed = TYPED.exec(raw);
-  if (typed) {
-    return {
-      kind: typed[1] === "name" ? "component" : typed[1],
-      name: typed[2],
-      profile: typed[3],
-      private: Boolean(typed[4]),
-    };
-  }
-
-  const shorthand = SHORTHAND.exec(raw);
-  if (!shorthand) return undefined;
-  if (STRUCTURE_REF_KIND.test(shorthand[1])) return undefined;
-  return { name: shorthand[1], profile: shorthand[2], private: Boolean(shorthand[3]) };
-};
-
 const normalizedStructureRefSelector = (ref: {
   kind?: string;
   name: string;
@@ -576,17 +546,12 @@ function subcomponentsOf(
 
 /** Render one record to a markdown page. */
 export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOptions = {}): string {
-  let entry = sourceEntry;
-  if (!options.includePrivate) {
-    const index = indexFromEntries([entry]);
-    const [publicEntry] = projectPublicModel([entry], {
-      includeInternal: entry.visibility === "internal",
-      lookupFor:
-        options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
-      literalText: (text) => literalMarkdownText(text),
-    });
-    entry = publicEntry;
-  }
+  const [entry] = projectPublicSnapshot([sourceEntry], {
+    includePrivate: options.includePrivate,
+    lookupFor: options.lookupFor,
+    includeInternal: sourceEntry.visibility === "internal",
+    literalText: (text) => literalMarkdownText(text),
+  });
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
@@ -1089,17 +1054,12 @@ export function renderIndex(
   entries: readonly CssDocEntry[],
   options: RenderIndexOptions = {},
 ): string {
-  const projected = options.includePrivate
-    ? entries
-    : (() => {
-        const index = indexFromEntries([...entries]);
-        return projectPublicModel(entries, {
-          includeInternal: options.includeInternal,
-          lookupFor:
-            options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
-          literalText: (text) => literalMarkdownText(text),
-        });
-      })();
+  const projected = projectPublicSnapshot(entries, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.lookupFor,
+    literalText: (text) => literalMarkdownText(text),
+  });
   const baseHref = options.baseHref ?? "/";
   const visibleEntries = options.includeInternal
     ? projected

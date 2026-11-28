@@ -98,27 +98,48 @@ const allClasses = (selector: string): string[] => {
   return [...selector.matchAll(CLASS)].map((m) => m[1]);
 };
 
-const parseStructureRecordRef = (
+/**
+ * Parse the typed or shorthand record reference stored in a structure selector.
+ *
+ * @param selector - Structure node selector.
+ * @returns Its record identity and optional profile, or undefined for a non-record selector.
+ */
+export const parseStructureRecordRef = (
   selector: string,
-): { kind?: string; name: string; profile?: string; private?: boolean } | undefined => {
+):
+  | {
+      /** Explicit record kind, with `name` normalized to `component`. */
+      kind?: string;
+      /** Referenced record name, including any dotted member path. */
+      name: string;
+      /** Authored profile or cardinality suffix. */
+      profile?: string;
+      /** Whether the reference is marked private. */
+      private?: boolean;
+    }
+  | undefined => {
   if (!selector.startsWith(AT_CHAR)) return undefined;
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
   const typed = TYPED.exec(raw);
-  if (typed) {
+  if (typed?.groups.kind && typed.groups.identifier) {
     return {
-      kind: typed[1] === "name" ? "component" : typed[1],
-      name: typed[2],
-      profile: typed[3],
-      private: Boolean(typed[4]),
+      kind: typed.groups.kind === "name" ? "component" : typed.groups.kind,
+      name: typed.groups.identifier,
+      profile: typed.groups.profile,
+      private: Boolean(typed.groups.private),
     };
   }
 
   const shorthand = SHORTHAND.exec(raw);
-  if (!shorthand) return undefined;
-  if (STRUCTURE_REF_KIND.exec(shorthand[1]) !== null) return undefined;
-  return { name: shorthand[1], profile: shorthand[2], private: Boolean(shorthand[3]) };
+  if (!shorthand?.groups.identifier) return undefined;
+  if (STRUCTURE_REF_KIND.test(shorthand.groups.identifier)) return undefined;
+  return {
+    name: shorthand.groups.identifier,
+    profile: shorthand.groups.profile,
+    private: Boolean(shorthand.groups.private),
+  };
 };
 
 /** Strip a leading `.` or `#` so a co-located selector can be passed to a component resolver. */

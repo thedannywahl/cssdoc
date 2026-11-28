@@ -9,7 +9,12 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { CssDocConfiguration, type ProseMode } from "./configuration.ts";
 import { parsePlainDocComment, type ParsedDoc } from "./grammar.ts";
-import { fencedProseRanges, scanInlineTags, scanInlineTagsOutsideCode } from "./inline.ts";
+import {
+  fencedProseRanges,
+  scanInlineTags,
+  scanInlineTagsOutsideCode,
+  type InlineTag,
+} from "./inline.ts";
 import type { CssParse } from "./model.ts";
 
 /**
@@ -87,13 +92,7 @@ export function markdownSyntaxRanges(
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): MarkdownSyntaxRange[] {
   const code = markdownCodeRanges(text, configuration);
-  const masked = text.split("");
-  for (const tag of scanInlineTagsOutsideCode(text, code, configuration)) {
-    if (!tag.closed) continue;
-    for (let i = tag.start; i < tag.end; i++) {
-      if (text[i] !== CARRIAGE_RETURN_CHAR && text[i] !== LINE_FEED_CHAR) masked[i] = "x";
-    }
-  }
+  const masked = maskInlineTags(text, scanInlineTagsOutsideCode(text, code, configuration));
   const kinds = new Set<MarkdownSyntaxRange["kind"]>([
     "emphasis",
     "strong",
@@ -120,7 +119,7 @@ export function markdownSyntaxRanges(
     }
     for (const child of node.children ?? []) visit(child, depth + 1);
   };
-  visit(fromMarkdown(masked.join("")), 0);
+  visit(fromMarkdown(masked), 0);
   return ranges;
 }
 
@@ -183,9 +182,9 @@ export function unescapeInlineOpeners(
   return result + text.slice(cursor);
 }
 
-function maskInlineTags(text: string, configuration: CssDocConfiguration): string {
+function maskInlineTags(text: string, tags: readonly InlineTag[]): string {
   const masked = text.split("");
-  for (const tag of scanInlineTags(text, configuration)) {
+  for (const tag of tags) {
     if (!tag.closed) continue;
     for (let i = tag.start; i < tag.end; i++) {
       if (text[i] !== CARRIAGE_RETURN_CHAR && text[i] !== LINE_FEED_CHAR) masked[i] = "x";
@@ -213,7 +212,7 @@ function effectiveMode(
     "thematicBreak",
     "break",
   ]);
-  const tree = fromMarkdown(maskInlineTags(text, configuration));
+  const tree = fromMarkdown(maskInlineTags(text, scanInlineTags(text, configuration)));
   const references = new Set<string>();
   const collectReferences = (node: unknown): void => {
     if (typeof node !== "object" || node === null) return;

@@ -17,8 +17,7 @@ import {
 import { type CssDialect, resolveParser } from "@cssdoc/dialects";
 import { parseCssDocsFromSource } from "@cssdoc/embedded";
 import {
-  indexFromEntries,
-  projectPublicModel,
+  projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
@@ -166,16 +165,12 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
         })
       : parseCssDocs(css, { configuration: options.configuration, parse });
   const originalEntries = parsed;
-  const originalIndex = indexFromEntries([...originalEntries]);
-  const projectedEntries = options.includePrivate
-    ? originalEntries
-    : projectPublicModel(originalEntries, {
-        includeInternal: options.includeInternal,
-        lookupFor:
-          options.lookupFor ??
-          (() => ({ workspace: { complete: true, sources: [{ index: originalIndex }] } })),
-        literalText: (text) => literalMarkdownText(text),
-      });
+  const projectedEntries = projectPublicSnapshot(originalEntries, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.lookupFor,
+    literalText: (text) => literalMarkdownText(text),
+  });
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));

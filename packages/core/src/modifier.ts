@@ -36,6 +36,24 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+
+function selectedPseudoNames(
+  selector: string,
+  pattern: NamedRegExp<LocalCaptureNames["modifier.PSEUDO_STATE"]>,
+  allowed: ReadonlySet<string>,
+): Array<{ name: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ name: string }> = [];
+  let match;
+  while ((match = pattern.exec(selector)) !== null) {
+    const { name } = match.groups;
+    if (name !== undefined && allowed.has(name) && !seen.has(name)) {
+      seen.add(name);
+      out.push({ name });
+    }
+  }
+  return out;
+}
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 const QUOTED = /^(?<quote>["'])(?<value>[\s\S]*)\1$/u as NamedRegExp<
   LocalCaptureNames["modifier.QUOTED"]
@@ -480,16 +498,7 @@ export class ModifierMatcher {
       LocalCaptureNames["modifier.PSEUDO_STATE"]
     >;
     /* oxlint-enable typescript/no-unsafe-type-assertion */
-    const seen = new Set<string>();
-    const out: Array<{ name: string }> = [];
-    for (const m of selector.matchAll(PSEUDO_STATE)) {
-      const name = m[1];
-      if (this.statePseudoClasses.has(name) && !seen.has(name)) {
-        seen.add(name);
-        out.push({ name });
-      }
-    }
-    return out;
+    return selectedPseudoNames(selector, PSEUDO_STATE, this.statePseudoClasses);
   }
 
   /**
@@ -507,16 +516,7 @@ export class ModifierMatcher {
       LocalCaptureNames["modifier.PSEUDO_ELEMENT"]
     >;
     /* oxlint-enable typescript/no-unsafe-type-assertion */
-    const seen = new Set<string>();
-    const out: Array<{ name: string }> = [];
-    for (const m of selector.matchAll(PSEUDO_ELEMENT)) {
-      const name = m[1];
-      if (this.pseudoElements.has(name) && !seen.has(name)) {
-        seen.add(name);
-        out.push({ name });
-      }
-    }
-    return out;
+    return selectedPseudoNames(selector, PSEUDO_ELEMENT, this.pseudoElements);
   }
 
   /** Derive `prop`/`value` for a modifier `name` (as returned by {@link modifiersIn} or authored). */

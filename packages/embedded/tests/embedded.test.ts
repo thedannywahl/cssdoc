@@ -16,8 +16,23 @@ import {
   parseCssDocsFromSource,
   projectCss,
   projectionDialect,
+  resolveModelInput,
   scanClassUsages,
 } from "../src/index.ts";
+
+test("shared model input preserves source joining, embedded dialects, and entry precedence", () => {
+  const css = ["/** @component card */", ".card { color: red; }"];
+  const entries = resolveModelInput({ css });
+  expect(entries.map((entry) => entry.name)).toEqual(["card"]);
+  expect(resolveModelInput({ entries, css: "invalid css", dialect: "less" })).toBe(entries);
+  expect(resolveModelInput({ entries: [], css })).toEqual([]);
+  const embedded = resolveModelInput({
+    css: `<style lang="scss">/** @component card */ .card { $color: red; color: $color; }</style>`,
+    lang: "html",
+    dialect: "scss",
+  });
+  expect(embedded.map((entry) => entry.name)).toEqual(["card"]);
+});
 
 test("projection dialect prefers scss over less regardless of region order", () => {
   const less = "<style lang='less'>.less {}</style>";

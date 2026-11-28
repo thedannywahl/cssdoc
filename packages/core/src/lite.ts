@@ -64,7 +64,7 @@ export {
   resolveModifierConvention,
 } from "./modifier.ts";
 export type { ModifierConvention, ModifierConventionInput, ModifierHit } from "./modifier.ts";
-export { toMermaid, toMermaidVariants } from "./mermaid.ts";
+export { parseStructureRecordRef, toMermaid, toMermaidVariants } from "./mermaid.ts";
 export type { MermaidOptions } from "./mermaid.ts";
 export { cardinalityToken, cardinalityIsDashed } from "./cardinality.ts";
 export { buildCustomMediaDeclarations, structureCustomMediaRefs } from "./customMedia.ts";

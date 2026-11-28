@@ -1502,19 +1502,11 @@ function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string
       });
       continue;
     }
-    if (rule.type === "atrule" && rule.name === "member") {
-      const resolved = resolveStructureMemberRef(rule.params, currentParent);
-      if (!resolved) continue;
-      const nextParent = structureReferenceComponentName(resolved.selector) ?? currentParent;
-      out.push({
-        selector: resolved.selector,
-        cardinality: resolved.cardinality,
-        children: buildStructureNodes(rule.nodes ?? [], nextParent),
-      });
-      continue;
-    }
     if (rule.type === "atrule") {
-      const resolved = normalizeStructureAtRuleRef(rule.name, rule.params);
+      const resolved =
+        rule.name === "member"
+          ? resolveStructureMemberRef(rule.params, currentParent)
+          : normalizeStructureAtRuleRef(rule.name, rule.params);
       if (!resolved) continue;
       const nextParent = structureReferenceComponentName(resolved.selector) ?? currentParent;
       out.push({

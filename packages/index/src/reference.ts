@@ -207,6 +207,69 @@ export function resolveRecordReference(
   return { status: "resolved", candidate: candidates[0] };
 }
 
+type MemberRecordResolution =
+  | Exclude<RecordReferenceResolution, { status: "ambiguous" }>
+  | {
+      status: "ambiguous";
+      stage: "record";
+      candidates: readonly ReferenceCandidate[];
+    };
+
+function resolveMemberRecord(
+  reference: CssDocReference,
+  lookup: ReferenceLookup,
+): MemberRecordResolution {
+  const resolution = resolveRecordReference(reference, lookup);
+  return resolution.status === "ambiguous" ? { ...resolution, stage: "record" } : resolution;
+}
+
+type MemberCandidatesResolution<Candidate> =
+  | { status: "missing" }
+  | { status: "ambiguous"; stage: "member"; candidates: Candidate[] }
+  | { status: "resolved"; candidate: Candidate };
+
+function resolveMemberCandidates<Candidate>(
+  candidates: Candidate[],
+): MemberCandidatesResolution<Candidate> {
+  if (candidates.length === 0) return { status: "missing" };
+  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
+  return { status: "resolved", candidate: candidates[0] };
+}
+
+function resolvePreludeMember<
+  Occurrence extends { prelude: string },
+  Key extends { status: "valid"; key: string },
+>(
+  reference: CssDocReference,
+  lookup: ReferenceLookup,
+  subject: string,
+  getOccurrences: (record: RecordInfo) => readonly Occurrence[] | undefined,
+  parseKey: (input: string) => Key | { status: "invalid" } | { status: "unsupported" },
+  isIndeterminate: (candidate: Key, subject: Key) => boolean = () => false,
+):
+  | Exclude<MemberRecordResolution, { status: "resolved" }>
+  | { status: "invalid-subject" }
+  | MemberCandidatesResolution<{ record: ReferenceCandidate; occurrence: Occurrence }> {
+  const key = parseKey(subject);
+  if (key.status === "invalid") return { status: "invalid-subject" };
+  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
+  const resolution = resolveMemberRecord(reference, lookup);
+  if (resolution.status !== "resolved") return resolution;
+  const record = resolution.candidate;
+  const occurrences = getOccurrences(record.record);
+  if (!occurrences) return { status: "unavailable", candidates: [record] };
+  const candidates: Array<{ record: ReferenceCandidate; occurrence: Occurrence }> = [];
+  for (const occurrence of occurrences) {
+    const candidateKey = parseKey(occurrence.prelude);
+    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
+    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
+    else if (isIndeterminate(candidateKey, key)) {
+      return { status: "unavailable", candidates: [record] };
+    }
+  }
+  return resolveMemberCandidates(candidates);
+}
+
 /** One named member and the record that owns it. */
 export interface NamedMemberCandidate {
   /** Owning record and its source provenance. */
@@ -340,12 +403,8 @@ export function resolveNamedMemberReference(
   ) {
     return { status: "invalid-subject" };
   }
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
+  const resolution = resolveMemberRecord(reference, lookup);
+  if (resolution.status !== "resolved") return resolution;
   if (
     !resolution.candidate.membersComplete ||
     resolution.candidate.namedMembersAvailable === false
@@ -555,12 +614,8 @@ export function resolveSelectorMemberReference(
   const key = selectorKey(member.subject, member.kind);
   if (key.status === "invalid") return { status: "invalid-subject" };
   if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
+  const resolution = resolveMemberRecord(reference, lookup);
+  if (resolution.status !== "resolved") return resolution;
   const record = resolution.candidate;
   if (!record.selectorMembersComplete || !record.selectorMemberOccurrences) {
     return { status: "unavailable", candidates: [record] };
@@ -572,9 +627,7 @@ export function resolveSelectorMemberReference(
     if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
     if (candidateKey.key === key.key) candidates.push({ record, occurrence });
   }
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
+  return resolveMemberCandidates(candidates);
 }
 
 /** One CSS `@scope` occurrence and its owning record. */
@@ -673,27 +726,13 @@ export function resolveScopeMemberReference(
   lookup: ReferenceLookup,
 ): ScopeMemberResolution {
   if (reference.member?.kind !== "scope") return { status: "unavailable", candidates: [] };
-  const key = scopeKey(reference.member.subject);
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
-  const record = resolution.candidate;
-  const occurrences = record.record.scopeOccurrences;
-  if (!occurrences) return { status: "unavailable", candidates: [record] };
-  const candidates: ScopeMemberCandidate[] = [];
-  for (const occurrence of occurrences) {
-    const candidateKey = scopeKey(occurrence.prelude);
-    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
-    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
-  }
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
+  return resolvePreludeMember(
+    reference,
+    lookup,
+    reference.member.subject,
+    (record) => record.scopeOccurrences,
+    scopeKey,
+  );
 }
 
 /** One CSS `@media` occurrence and its owning record. */
@@ -1191,30 +1230,14 @@ export function resolveMediaMemberReference(
   lookup: ReferenceLookup,
 ): MediaMemberResolution {
   if (reference.member?.kind !== "media") return { status: "unavailable", candidates: [] };
-  const key = queryKey(reference.member.subject, "media");
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
-  const record = resolution.candidate;
-  const occurrences = record.record.mediaOccurrences;
-  if (!occurrences) return { status: "unavailable", candidates: [record] };
-  const candidates: MediaMemberCandidate[] = [];
-  for (const occurrence of occurrences) {
-    const candidateKey = queryKey(occurrence.prelude, "media");
-    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
-    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
-    else if (candidateKey.numericKey === key.numericKey) {
-      return { status: "unavailable", candidates: [record] };
-    }
-  }
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
+  return resolvePreludeMember(
+    reference,
+    lookup,
+    reference.member.subject,
+    (record) => record.mediaOccurrences,
+    (input) => queryKey(input, "media"),
+    (candidate, subject) => candidate.numericKey === subject.numericKey,
+  );
 }
 
 /**
@@ -1231,30 +1254,15 @@ export function resolveContainerMemberReference(
   lookup: ReferenceLookup,
 ): ContainerMemberResolution {
   if (reference.member?.kind !== "container") return { status: "unavailable", candidates: [] };
-  const key = queryKey(reference.member.subject, "container");
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
-  const record = resolution.candidate;
-  const occurrences = record.record.containerOccurrences;
-  if (!occurrences) return { status: "unavailable", candidates: [record] };
-  const candidates: ContainerMemberCandidate[] = [];
-  for (const occurrence of occurrences) {
-    const candidateKey = queryKey(occurrence.prelude, "container");
-    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
-    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
-    else if (candidateKey.opaque || key.opaque || candidateKey.numericKey === key.numericKey) {
-      return { status: "unavailable", candidates: [record] };
-    }
-  }
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
+  return resolvePreludeMember(
+    reference,
+    lookup,
+    reference.member.subject,
+    (record) => record.containerOccurrences,
+    (input) => queryKey(input, "container"),
+    (candidate, subject) =>
+      candidate.opaque || subject.opaque || candidate.numericKey === subject.numericKey,
+  );
 }
 
 /**
@@ -1272,28 +1280,12 @@ export function resolveSupportsMemberReference(
   lookup: ReferenceLookup,
 ): SupportsMemberResolution {
   if (reference.member?.kind !== "supports") return { status: "unavailable", candidates: [] };
-  const key = supportsKey(reference.member.subject);
-  if (key.status === "invalid") return { status: "invalid-subject" };
-  if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
-  const resolution = resolveRecordReference(reference, lookup);
-  if (resolution.status === "missing") return { status: "missing" };
-  if (resolution.status === "ambiguous") {
-    return { status: "ambiguous", stage: "record", candidates: resolution.candidates };
-  }
-  if (resolution.status === "unavailable") return resolution;
-  const record = resolution.candidate;
-  const occurrences = record.record.supportsOccurrences;
-  if (!occurrences) return { status: "unavailable", candidates: [record] };
-  const candidates: SupportsMemberCandidate[] = [];
-  for (const occurrence of occurrences) {
-    const candidateKey = supportsKey(occurrence.prelude);
-    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
-    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
-    else if (candidateKey.caseFoldedKey === key.caseFoldedKey) {
-      return { status: "unavailable", candidates: [record] };
-    }
-  }
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
+  return resolvePreludeMember(
+    reference,
+    lookup,
+    reference.member.subject,
+    (record) => record.supportsOccurrences,
+    supportsKey,
+    (candidate, subject) => candidate.caseFoldedKey === subject.caseFoldedKey,
+  );
 }

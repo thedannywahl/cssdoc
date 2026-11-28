@@ -62,8 +62,14 @@ custom-property values also return unavailable.
 It preserves labels as literal fragments and reports unavailable targets; callers must handle that
 result before publishing. `projectPublicModel` applies the projection to model prose and fails when
 visibility can't be established. Its returned strings are plain model text, not Markdown-safe
-rendering: retain and escape literal fragments separately when rendering Markdown or HTML. JSON
-uses the model projection; the other public emitters don't yet apply it automatically.
+rendering: retain and escape literal fragments separately when rendering Markdown or HTML.
+
+`projectPublicSnapshot` wraps that projection for a closed model snapshot. It retains private
+targets in the default lookup, supports a renderer's `literalText` encoding, and bypasses projection
+only when `includePrivate` is requested. Supply `lookupFor` when the snapshot isn't the complete
+original scope; incomplete lookups still fail. Markdown, HTML, and the LLM digest share this helper.
+JSON keeps its separate incomplete model-only lookup policy. All public emitters project private
+content by default.
 
 ## License
 

@@ -631,9 +631,6 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cssdoc/dialects':
-        specifier: workspace:*
-        version: link:../../packages/dialects
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../../packages/embedded
@@ -677,9 +674,6 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cssdoc/dialects':
-        specifier: workspace:*
-        version: link:../../packages/dialects
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../../packages/embedded
@@ -711,9 +705,6 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@cssdoc/dialects':
-        specifier: workspace:*
-        version: link:../../packages/dialects
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../../packages/embedded

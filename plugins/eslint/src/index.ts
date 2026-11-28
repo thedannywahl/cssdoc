@@ -362,30 +362,23 @@ const validClassUsage: RuleModule = {
       };
     }
 
+    const reportSourceDiagnostics = (): void => {
+      const sc = context.sourceCode;
+      for (const d of classUsageDiagnosticsForSource(sc.text, index)) {
+        context.report({
+          loc: { start: sc.getLocFromIndex(d.start), end: sc.getLocFromIndex(d.end) },
+          message: d.message,
+        });
+      }
+    };
     return {
       // JSX (class conventions): scan the whole source so both static `className="…"` and dynamic
       // bindings — `:class`, `class:name`, `className={\`…\`}`, arrays, quoted object keys — are read,
       // matching the language server (`scanClassUsages`). `Program` fires for JS/JSX, not HTML.
-      Program(): void {
-        const sc = context.sourceCode;
-        for (const d of classUsageDiagnosticsForSource(sc.text, index)) {
-          context.report({
-            loc: { start: sc.getLocFromIndex(d.start), end: sc.getLocFromIndex(d.end) },
-            message: d.message,
-          });
-        }
-      },
+      Program: reportSourceDiagnostics,
       // HTML (@html-eslint): class usage scans run on the document source (static classes only), and
       // now include host tag context for `@element` checks.
-      Document(): void {
-        const sc = context.sourceCode;
-        for (const d of classUsageDiagnosticsForSource(sc.text, index)) {
-          context.report({
-            loc: { start: sc.getLocFromIndex(d.start), end: sc.getLocFromIndex(d.end) },
-            message: d.message,
-          });
-        }
-      },
+      Document: reportSourceDiagnostics,
     };
   },
 };

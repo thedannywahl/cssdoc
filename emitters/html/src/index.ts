@@ -8,19 +8,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  type CssDocConfiguration,
   type CssDocEntry,
   type ExampleFilter,
   type StructureNode,
-  parseCssDocs,
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
-import { type CssDialect, resolveParser } from "@cssdoc/dialects";
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
-  indexFromEntries,
-  projectPublicModel,
+  projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
@@ -33,28 +29,7 @@ import {
 
 import { renderProse } from "./prose.ts";
 
-/** Either a CSS source or an already-parsed model. */
-export interface ModelInput {
-  /** Source strings to concatenate with newlines and parse; defaults to an empty string. */
-  css?: string | string[];
-  /** Parsed entries; when supplied, they take precedence over `css` and parser options. */
-  entries?: CssDocEntry[];
-  /** Tag configuration used when parsing CSS. */
-  configuration?: CssDocConfiguration;
-  /** The host language `css` is written in. Non-`css` values extract embedded CSS first. Default `css`. */
-  lang?: "css" | "js" | "html" | "markdown";
-  /** The stylesheet dialect of `css` (`scss`/`less` pick a dialect parser). Default `css`. */
-  dialect?: CssDialect;
-}
-
-function resolveEntries(input: ModelInput): CssDocEntry[] {
-  if (input.entries) return input.entries;
-  const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
-  const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
-  return input.lang && input.lang !== "css"
-    ? parseCssDocsFromSource(css, { host: input.lang, configuration: input.configuration, parse })
-    : parseCssDocs(css, { configuration: input.configuration, parse });
-}
+export type { ModelInput } from "@cssdoc/embedded";
 
 const esc = (text: string | undefined): string =>
   (text ?? "")
@@ -144,17 +119,12 @@ export function renderPage(
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   } = {},
 ): string {
-  let entry = sourceEntry;
-  if (!options.includePrivate) {
-    const index = indexFromEntries([entry]);
-    const [publicEntry] = projectPublicModel([entry], {
-      includeInternal: entry.visibility === "internal",
-      lookupFor:
-        options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
-      literalText: (text) => esc(text),
-    });
-    entry = publicEntry;
-  }
+  const [entry] = projectPublicSnapshot([sourceEntry], {
+    includePrivate: options.includePrivate,
+    lookupFor: options.lookupFor,
+    includeInternal: sourceEntry.visibility === "internal",
+    literalText: (text) => esc(text),
+  });
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
   const parts: string[] = [];
@@ -380,17 +350,12 @@ export function renderIndex(
   } = {},
 ): string {
   const title = options.title ?? "CSS API reference";
-  const projected = options.includePrivate
-    ? entries
-    : (() => {
-        const index = indexFromEntries([...entries]);
-        return projectPublicModel(entries, {
-          includeInternal: options.includeInternal,
-          lookupFor:
-            options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
-          literalText: (text) => esc(text),
-        });
-      })();
+  const projected = projectPublicSnapshot(entries, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.lookupFor,
+    literalText: (text) => esc(text),
+  });
   const visibleEntries = options.includeInternal
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
@@ -442,16 +407,12 @@ export interface BuildHtmlResult {
  */
 export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const originalEntries = resolveEntries(options);
-  const originalIndex = indexFromEntries([...originalEntries]);
-  const projectedEntries = options.includePrivate
-    ? originalEntries
-    : projectPublicModel(originalEntries, {
-        includeInternal: options.includeInternal,
-        lookupFor:
-          options.lookupFor ??
-          (() => ({ workspace: { complete: true, sources: [{ index: originalIndex }] } })),
-        literalText: (text) => esc(text),
-      });
+  const projectedEntries = projectPublicSnapshot(originalEntries, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.lookupFor,
+    literalText: (text) => esc(text),
+  });
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));

@@ -8,9 +8,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type CssDocConfiguration, type CssDocEntry, parseCssDocs } from "@cssdoc/core";
-import { type CssDialect, resolveParser } from "@cssdoc/dialects";
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import type { CssDocConfiguration, CssDocEntry } from "@cssdoc/core";
+import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   indexFromEntries,
   projectPublicModel,
@@ -22,19 +21,7 @@ import { cssDocSchema } from "./schema.ts";
 
 export { cssDocEntrySchema, cssDocSchema } from "./schema.ts";
 
-/** Either a CSS source or an already-parsed model. */
-export interface ModelInput {
-  /** CSS source (one string or several concatenated) to parse. */
-  css?: string | string[];
-  /** An already-parsed model (takes precedence over `css`). */
-  entries?: CssDocEntry[];
-  /** The tag configuration to parse `css` with. */
-  configuration?: CssDocConfiguration;
-  /** The host language `css` is written in. Non-`css` values extract embedded CSS first. Default `css`. */
-  lang?: "css" | "js" | "html" | "markdown";
-  /** The stylesheet dialect of `css` (`scss`/`less` pick a dialect parser). Default `css`. */
-  dialect?: CssDialect;
-}
+export type { ModelInput } from "@cssdoc/embedded";
 
 /** Privacy options for JSON output. */
 export interface JsonProjectionOptions {
@@ -65,15 +52,6 @@ function projectEntries(
     configuration: options.configuration,
     includeInternal: options.includeInternal,
   });
-}
-
-function resolveEntries(input: ModelInput): CssDocEntry[] {
-  if (input.entries) return input.entries;
-  const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
-  const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
-  return input.lang && input.lang !== "css"
-    ? parseCssDocsFromSource(css, { host: input.lang, configuration: input.configuration, parse })
-    : parseCssDocs(css, { configuration: input.configuration, parse });
 }
 
 /**

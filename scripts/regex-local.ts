@@ -7,13 +7,24 @@
 import { globSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { parseRegExpLiteral, visitRegExpAST } from "@eslint-community/regexpp";
+import { parseRegExpLiteral, visitRegExpAST, type AST } from "@eslint-community/regexpp";
 import { parseSync, Visitor, type TSAsExpression } from "oxc-parser";
 
 const FILE_EXTENSION = /\.[^.]+$/u;
 
 type CaptureType = TSAsExpression["typeAnnotation"];
 type Registry = Readonly<Record<string, { regex?: RegExp }>>;
+
+/** Collect deterministic capture names from an already parsed native pattern. */
+export function namedCaptureNames(ast: AST.RegExpLiteral): string[] {
+  const names = new Set<string>();
+  visitRegExpAST(ast, {
+    onCapturingGroupEnter(group) {
+      if (group.name !== null) names.add(group.name);
+    },
+  });
+  return [...names].toSorted();
+}
 
 /** Collect named capture contracts from a source file's literal declarations. */
 export function localCaptureNames(
@@ -150,17 +161,12 @@ export function localCaptureNames(
         }
       }
       const ast = parseRegExpLiteral(expression.raw, { ecmaVersion: 2025 });
-      const names = new Set<string>();
-      visitRegExpAST(ast, {
-        onCapturingGroupEnter(group) {
-          if (group.name !== null) names.add(group.name);
-        },
-      });
-      if (names.size === 0) return;
+      const names = namedCaptureNames(ast);
+      if (names.length === 0) return;
       if (Object.hasOwn(result, name)) {
         throw new Error(`${filename}: duplicate local regex binding ${name}; use distinct names`);
       }
-      result[name] = [...names].toSorted();
+      result[name] = names;
     },
   }).visit(parsed.program);
   return result;

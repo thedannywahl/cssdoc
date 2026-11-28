@@ -11,7 +11,12 @@
  *
  * @module \@cssdoc/embedded
  */
-import { type CssDocEntry, type ParseOptions, parseCssDocs } from "@cssdoc/core";
+import {
+  type CssDocConfiguration,
+  type CssDocEntry,
+  type ParseOptions,
+  parseCssDocs,
+} from "@cssdoc/core";
 import { type CssDialect as ParserDialect, resolveParser } from "@cssdoc/dialects";
 import { type LintOptions, type Violation, lintCssDocs } from "@cssdoc/lint-core";
 import {
@@ -42,6 +47,35 @@ export type EmbeddedHost = "js" | "html" | "markdown";
 
 /** A stylesheet dialect identified in an embedded region. `sass` is parsed as SCSS syntax. */
 export type CssDialect = "css" | "scss" | "sass" | "less";
+
+/** A parsed model or source input shared by the output adapters. */
+export interface ModelInput {
+  /** Source strings to concatenate with newlines and parse; defaults to an empty string. */
+  css?: string | string[];
+  /** Parsed entries; when supplied, they take precedence over source and parser options. */
+  entries?: CssDocEntry[];
+  /** Tag configuration used when parsing CSS. */
+  configuration?: CssDocConfiguration;
+  /** Non-CSS hosts extract embedded CSS first. Defaults to CSS. */
+  lang?: EmbeddedHost | "css";
+  /** Stylesheet dialect used to select the parser. Defaults to CSS. */
+  dialect?: ParserDialect;
+}
+
+/**
+ * Resolve source input to the documentation model without applying output projection.
+ *
+ * @param input - Parsed entries or source strings with host and dialect options.
+ * @returns The supplied entries or the parsed model.
+ */
+export function resolveModelInput(input: ModelInput): CssDocEntry[] {
+  if (input.entries) return input.entries;
+  const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
+  const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
+  return input.lang && input.lang !== "css"
+    ? parseCssDocsFromSource(css, { host: input.lang, configuration: input.configuration, parse })
+    : parseCssDocs(css, { configuration: input.configuration, parse });
+}
 
 /** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */
 export interface EmbeddedOptions {

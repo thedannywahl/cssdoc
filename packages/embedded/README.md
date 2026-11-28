@@ -23,6 +23,13 @@ const problems = lintCssDocsFromSource(tsxSource, { filename: "Button.tsx" });
 
 `host` defaults to `"auto"` (chosen from `filename`, or every scanner when there's no hint).
 
+## Shared model input
+
+Output adapters use `resolveModelInput(input)` and its `ModelInput` type to accept either parsed
+`entries` or source `css`. Entries take precedence, including an empty array. Source arrays join with
+newlines; `lang` selects the embedded host, and `dialect` selects its stylesheet parser. The helper
+doesn't project private content or format output.
+
 ## Not covered
 
 Object-syntax CSS-in-JS (Emotion object styles, JSS, vanilla-extract `style({})`) isn't CSS text and

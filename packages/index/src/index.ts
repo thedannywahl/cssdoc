@@ -47,6 +47,7 @@ import { parse as parsePostcss, type ChildNode } from "postcss";
 import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { projectPublicModel, type PublicModelOptions } from "./public-model.ts";
 
 export {
   resolveContainerMemberReference,
@@ -60,6 +61,27 @@ export {
 export { projectPrivateLinksInLookup, referenceVisibility } from "./projection.ts";
 export { projectPublicModel } from "./public-model.ts";
 export type { PublicModelOptions, PublicProseContext } from "./public-model.ts";
+
+/**
+ * Project a closed model snapshot for a renderer, retaining private content only when requested.
+ *
+ * @param entries - Original records, including private reference targets.
+ * @param options - Rendering and privacy options; absent lookups use the complete snapshot.
+ * @returns Projected records, or the original model when private content is requested.
+ * @throws If a reference's visibility can't be established.
+ */
+export function projectPublicSnapshot(
+  entries: readonly CssDocEntry[],
+  options: Partial<PublicModelOptions> & { includePrivate?: boolean } = {},
+): readonly CssDocEntry[] {
+  if (options.includePrivate) return entries;
+  const index = indexFromEntries([...entries]);
+  return projectPublicModel(entries, {
+    ...options,
+    lookupFor:
+      options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
+  });
+}
 export type {
   ContainerMemberCandidate,
   ContainerMemberResolution,
@@ -652,24 +674,11 @@ export function indexFromEntries(
   return new CssDocIndex(records, file, matcher, new Map(), globalPrecedence);
 }
 
-interface Build {
-  entry: CssDocEntry;
-  span?: SourceSpan;
-  docCommentSpan?: SourceSpan;
-  ruleSpan?: SourceSpan;
-  memberSpans: Map<string, SourceSpan>;
+interface Build extends RecordInfo {
   scopeOccurrences: ScopeOccurrence[];
   mediaOccurrences: MediaOccurrence[];
   containerOccurrences: ContainerOccurrence[];
   supportsOccurrences: SupportsOccurrence[];
-  authoredModifiers: Set<string>;
-  authoredParts: Map<string, string>;
-  authoredShadowParts: Set<string>;
-  authoredModifierLines: Map<string, SourceSpan>;
-  authoredPartLines: Map<string, SourceSpan>;
-  selectorText: string;
-  propertyValues: Map<string, Set<string>>;
-  resetValueUsages: Array<{ property: string; value: string; span?: SourceSpan }>;
 }
 
 function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
