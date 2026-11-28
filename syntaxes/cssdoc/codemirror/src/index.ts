@@ -203,27 +203,43 @@ function argumentTokenType(tag: string): CssdocTokenType {
   return "keyword";
 }
 
+function structureTokenType(role: DocHighlight["role"]): CssdocTokenType {
+  if (role === "structureSelector") return "part";
+  if (role === "structureAtRule") return "tag";
+  return "punct";
+}
+
+function markdownTokenType(kind: DocHighlight["markdownKind"]): CssdocTokenType {
+  switch (kind) {
+    case "emphasis":
+      return "markdown-emphasis";
+    case "strong":
+      return "markdown-strong";
+    case "heading":
+      return "markdown-heading";
+    case "link":
+      return "markdown-link";
+    default:
+      return "markdown";
+  }
+}
+
 function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefined {
   if (highlight.role.startsWith("structure")) {
-    return highlight.role === "structureSelector"
-      ? "part"
-      : highlight.role === "structureAtRule"
-        ? "tag"
-        : "punct";
+    return structureTokenType(highlight.role);
   }
-  if (highlight.role === "markdown") {
-    const { markdownKind } = highlight;
-    return markdownKind === "emphasis" ||
-      markdownKind === "strong" ||
-      markdownKind === "heading" ||
-      markdownKind === "link"
-      ? `markdown-${markdownKind}`
-      : "markdown";
+  if (highlight.role === "markdown") return markdownTokenType(highlight.markdownKind);
+  switch (highlight.role) {
+    case "inlineTag":
+      return "tag";
+    case "inlinePunctuation":
+    case "divider":
+      return "punct";
+    case "inlineContent":
+      return "link";
+    default:
+      return undefined;
   }
-  if (highlight.role === "inlineTag") return "tag";
-  if (highlight.role === "inlinePunctuation" || highlight.role === "divider") return "punct";
-  if (highlight.role === "inlineContent") return "link";
-  return undefined;
 }
 
 function appendArgumentTokens(highlight: DocHighlight, out: CssdocToken[]): void {
