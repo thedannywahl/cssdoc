@@ -16,6 +16,16 @@ const config: UserConfig = mergeConfig(
         build: "vp pack",
         dev: { command: "vp pack --watch", cache: false },
         test: "vp test",
+        "fallow:mutation:plan": {
+          cache: false,
+          command:
+            "vp exec fallow mutation src/definitions/tier-0-primitives.ts --config fallow.mutation.json --operators regex-literal --plan --max-mutants 5 --concurrency 1 --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
+        "fallow:mutation": {
+          cache: false,
+          command:
+            "vp exec fallow mutation src/definitions/tier-0-primitives.ts --config fallow.mutation.json --operators regex-literal --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
         check: "vp check",
         publint: "publint",
         attw: "node ../../scripts/check-package-types.mjs",

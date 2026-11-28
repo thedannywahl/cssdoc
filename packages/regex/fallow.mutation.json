@@ -1,0 +1,7 @@
+{
+  "$schema": "../../node_modules/fallow/schema.json",
+  "minimumVersion": "3.50.0",
+  "failOnParseError": true,
+  "entry": ["src/index.ts"],
+  "publicPackages": ["@cssdoc/regex"]
+}

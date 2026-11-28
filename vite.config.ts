@@ -179,13 +179,11 @@ const config: UserConfig = mergeConfig(
         },
         "fallow:mutation:plan": {
           cache: false,
-          command:
-            "vp exec fallow mutation --plan --max-mutants 5 --concurrency 1 --format json --quiet --no-cache",
+          command: "vp run @cssdoc/core#fallow:mutation:plan",
         },
         "fallow:mutation": {
           cache: false,
-          command:
-            "vp exec fallow mutation --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --format json --quiet --no-cache",
+          command: "vp run @cssdoc/core#fallow:mutation",
         },
         "check:fallow:health": {
           cache: false,

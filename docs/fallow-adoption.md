@@ -525,17 +525,22 @@ blocked/deferred pending a separately approved compatible license/tool evaluatio
 
 ### Mutation
 
-Use a clean isolated checkout with the pinned dependencies. The root declares the existing
-Vitest catalog version directly because the native runner can't resolve Vite+'s private copy.
-Core and regex configs set an explicit package root, so invocation from the repository root
-doesn't collect unrelated projects. Vite+'s Vitest 5.1.1 is supported (`>=4.1.0 <6.0.0`).
+Use a clean isolated checkout with the pinned dependencies. Core and regex declare aligned
+Vite+/Vitest dev dependencies because the native runner can't use a private framework copy
+with different peer resolution. Vite+'s Vitest 5.1.1 is supported (`>=4.1.0 <6.0.0`).
+The native root-level control run nevertheless fails with exit 2 (`bad-request`: invalid JSON).
+The tasks dispatch to package-local runners and dedicated public-entry mutation configs;
+they don't inherit root-relative architecture/workspace settings from the wrong cwd.
+The required full-workspace configuration and gates remain unchanged.
 
 `vp run fallow:mutation:plan` runs no code; `vp run fallow:mutation` limits execution to five
-covered mutants, one runner, and 90 seconds. Pass an explicit `--runner-config`.
+covered mutants, one runner, and 90 seconds. Both select the core package config explicitly.
+Use `vp run @cssdoc/regex#fallow:mutation:plan` / `fallow:mutation` for the regex fixture scope.
 The native pin rejects `--workspace` for mutation and rejects mixing a file path with `--base`.
-For a changed core function, pass the base and a core-only `--diff-file --function-scope`;
-the manual workflow generates that diff safely. For regex fixtures, pass the primitive file,
-`--operators regex-literal`, and the regex package config. Side-effect pruning stays enabled.
+For a changed core function, pass the base and `--function-scope`; the package root narrows
+the changed-code scope. The manual workflow validates the base safely. The regex task fixes
+the primitive file, `--operators regex-literal`, and the regex package config.
+Output paths are relative to the package cwd. Side-effect pruning stays enabled.
 Release, publishing, and network suites stay outside both runner roots.
 
 An initial isolated core pilot against `6d3b79ff` plans 21 mutants in `supportedBlockTag`.

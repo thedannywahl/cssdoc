@@ -49,14 +49,13 @@ jobs:
           FALLOW_BASE: ${{ inputs.base }}
         run: |
           base=$(git rev-parse --verify --end-of-options "$FALLOW_BASE^{commit}")
-          git diff "$base" HEAD -- packages/core/src/grammar.ts > .fallow-reports/mutation.patch
-          vp run fallow:mutation:plan --base "$base" --diff-file .fallow-reports/mutation.patch --function-scope --runner-config packages/core/vite.config.ts --output-file .fallow-reports/mutation-plan.json
-          vp run fallow:mutation --base "$base" --diff-file .fallow-reports/mutation.patch --function-scope --runner-config packages/core/vite.config.ts --output-file .fallow-reports/mutation.json
+          vp run fallow:mutation:plan --base "$base" --function-scope --output-file ../../.fallow-reports/mutation-plan.json
+          vp run fallow:mutation --base "$base" --function-scope --output-file ../../.fallow-reports/mutation.json
       - name: Regex fixture mutation pilot
         if: inputs.analysis == 'mutation-regex'
         run: |
-          vp run fallow:mutation:plan packages/regex/src/definitions/tier-0-primitives.ts --operators regex-literal --runner-config packages/regex/vite.config.ts --output-file .fallow-reports/mutation-plan.json
-          vp run fallow:mutation packages/regex/src/definitions/tier-0-primitives.ts --operators regex-literal --runner-config packages/regex/vite.config.ts --output-file .fallow-reports/mutation.json
+          vp run @cssdoc/regex#fallow:mutation:plan --output-file ../../.fallow-reports/mutation-plan.json
+          vp run @cssdoc/regex#fallow:mutation --output-file ../../.fallow-reports/mutation.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:

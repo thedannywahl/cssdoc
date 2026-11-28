@@ -13,6 +13,16 @@ const config: UserConfig = mergeConfig(
         build: "vpx ../../scripts/sync-model-schema.ts && vp pack",
         dev: { command: "vp pack --watch", cache: false },
         test: "vp test",
+        "fallow:mutation:plan": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --config fallow.mutation.json --plan --max-mutants 5 --concurrency 1 --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
+        "fallow:mutation": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --config fallow.mutation.json --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
         check: "vpx ../../scripts/sync-model-schema.ts --check && vp check",
         "sync:model-schema": "vpx ../../scripts/sync-model-schema.ts",
         "type-check": "tsc --noEmit",
