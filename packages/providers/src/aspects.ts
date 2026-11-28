@@ -178,13 +178,23 @@ function classAttributeMatches(
   const operator = match[1];
   const value = match[2] ?? match[3] ?? match[4] ?? "";
   if (!value || operator === CARET_CHAR) return false;
+  return classAttributeOperatorMatch(operator, value, name, prefix, wild) ?? glob.test(value);
+}
+
+function classAttributeOperatorMatch(
+  operator: string | undefined,
+  value: string,
+  name: string,
+  prefix: string,
+  wild: boolean,
+): boolean | undefined {
   if (operator === ASTERISK_CHAR) {
     return wild ? prefix.includes(value) || value.includes(prefix) : name.includes(value);
   }
   if (operator === DOLLAR_CHAR) {
     return wild ? value.endsWith(prefix) || prefix.endsWith(value) : name.endsWith(value);
   }
-  return glob.test(value);
+  return undefined;
 }
 
 /**
@@ -719,33 +729,36 @@ function privateMemberDeclarationDiagnostics(
     if (!declaration.private) continue;
     const member = findMemberRecord(info, declaration.name, context.siblingIndex);
     if (!member) continue;
-    const privateBack =
-      member.entry.memberOf?.component === info.entry.name && member.entry.memberOf.private;
-    if (!privateBack) {
-      result.push(
-        structureWarning(
-          info,
-          "private-member-orphaned",
-          `"${info.entry.name}" declares ${AT_CHAR}member "${declaration.name}" private, but "${declaration.name}" doesn't declare a matching ${AT_CHAR}memberOf "${info.entry.name}" private.`,
-        ),
-      );
-      continue;
-    }
-    const roots = info.entry.structureVariants?.length
-      ? info.entry.structureVariants.flatMap((variant) => variant.nodes)
-      : (info.entry.structure ?? []);
-    if (structureReferences(roots, stripDot(member.entry.className), member.entry.name)) {
-      continue;
-    }
-    result.push(
-      structureWarning(
-        info,
-        "private-member-orphaned",
-        `"${info.entry.name}" declares ${AT_CHAR}member "${declaration.name}" private, but "${info.entry.name}"'s own ${AT_CHAR}structure never references it back.`,
-      ),
-    );
+    const diagnostic = privateMemberDeclarationDiagnostic(info, declaration.name, member);
+    if (diagnostic) result.push(diagnostic);
   }
   return result;
+}
+
+function privateMemberDeclarationDiagnostic(
+  info: RecordInfo,
+  name: string,
+  member: RecordInfo,
+): Diagnostic | undefined {
+  const memberOf = member.entry.memberOf;
+  if (memberOf?.component !== info.entry.name || !memberOf?.private) {
+    return structureWarning(
+      info,
+      "private-member-orphaned",
+      `"${info.entry.name}" declares ${AT_CHAR}member "${name}" private, but "${name}" doesn't declare a matching ${AT_CHAR}memberOf "${info.entry.name}" private.`,
+    );
+  }
+  const roots = info.entry.structureVariants?.length
+    ? info.entry.structureVariants.flatMap((variant) => variant.nodes)
+    : (info.entry.structure ?? []);
+  if (structureReferences(roots, stripDot(member.entry.className), member.entry.name)) {
+    return undefined;
+  }
+  return structureWarning(
+    info,
+    "private-member-orphaned",
+    `"${info.entry.name}" declares ${AT_CHAR}member "${name}" private, but "${info.entry.name}"'s own ${AT_CHAR}structure never references it back.`,
+  );
 }
 
 function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
@@ -949,6 +962,23 @@ function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext
   return [head.join(" · ")];
 }
 
+function hoverFacet(label: string, count: number): string | undefined {
+  return count > 0 ? `${count} ${label}` : undefined;
+}
+
+function recordHoverFacets(entry: RecordHoverEntry): string[] {
+  return [
+    hoverFacet("modifiers", entry.modifiers.length),
+    hoverFacet("parts", entry.parts.length),
+    hoverFacet("shadow parts", entry.shadowParts.length),
+    hoverFacet("pseudo-elements", entry.pseudoElements.length),
+    hoverFacet("states", entry.states.length),
+    hoverFacet("custom properties", entry.cssPropertiesDeclared.length),
+    hoverFacet("functions", entry.functions.length),
+    hoverFacet("conditions", entry.conditions.length),
+  ].filter((facet): facet is string => facet !== undefined);
+}
+
 function compactRecordHover(
   entry: RecordHoverEntry,
   lines: string[],
@@ -956,17 +986,7 @@ function compactRecordHover(
 ): Hover {
   if (entry.summary) lines.push("", entry.summary);
   if (deprecatedLine) lines.push("", deprecatedLine);
-  const facets = [
-    entry.modifiers.length > 0 && `${entry.modifiers.length} modifiers`,
-    entry.parts.length > 0 && `${entry.parts.length} parts`,
-    entry.shadowParts.length > 0 && `${entry.shadowParts.length} shadow parts`,
-    entry.pseudoElements.length > 0 && `${entry.pseudoElements.length} pseudo-elements`,
-    entry.states.length > 0 && `${entry.states.length} states`,
-    entry.cssPropertiesDeclared.length > 0 &&
-      `${entry.cssPropertiesDeclared.length} custom properties`,
-    entry.functions.length > 0 && `${entry.functions.length} functions`,
-    entry.conditions.length > 0 && `${entry.conditions.length} conditions`,
-  ].filter(Boolean);
+  const facets = recordHoverFacets(entry);
   if (facets.length > 0) lines.push("", facets.join(" · "));
   return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
 }
@@ -1478,6 +1498,49 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
 
 /** Providers for modifier documentation and usage. */
+function modifierAffectsHoverLine(
+  affects: RecordInfo["entry"]["modifiers"][number]["affects"],
+): string | undefined {
+  if (!affects?.length) return undefined;
+  const notes = affects.map(
+    (affect) =>
+      `${codeSpan(`${affect.component}${DOT_CHAR}${affect.target}`)}${affect.description ? ` — ${affect.description}` : ""}`,
+  );
+  return `${bold("Affects")} — ${notes.join("; ")}`;
+}
+
+function modifierStatusHoverLine(
+  label: string,
+  verb: string,
+  status: { canonical?: string; note?: string },
+  index: CssDocIndex,
+): string {
+  const advice = status.canonical
+    ? `${verb} ${codeSpan(index.matcher.selectorFor(status.canonical))}`
+    : (status.note ?? "");
+  return `${bold(label)} — ${advice}`;
+}
+
+function modifierHoverDetails(
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  index: CssDocIndex,
+): string[] {
+  const lines: string[] = [];
+  if (modifier.interaction) {
+    lines.push("", `${bold("Interaction")} — a JS-toggled hook, not styled directly.`);
+  }
+  const affectsLine = modifierAffectsHoverLine(modifier.affects);
+  if (affectsLine) lines.push("", affectsLine);
+  if (modifier.description) lines.push("", modifier.description);
+  if (modifier.alias) {
+    lines.push("", modifierStatusHoverLine("Alias", "maps to", modifier.alias, index));
+  }
+  if (modifier.deprecated) {
+    lines.push("", modifierStatusHoverLine("Deprecated", "use", modifier.deprecated, index));
+  }
+  return lines;
+}
+
 export const modifier = {
   /** Check modifier documentation and selector drift across indexed records. */
   model(index: CssDocIndex): Diagnostic[] {
@@ -1577,29 +1640,7 @@ export const modifier = {
     const lines = [
       `${codeSpan(index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry!.className)}`,
     ];
-    if (m.interaction) {
-      lines.push("", `${bold("Interaction")} — a JS-toggled hook, not styled directly.`);
-    }
-    if (m.affects?.length) {
-      const notes = m.affects.map(
-        (a) =>
-          `${codeSpan(`${a.component}${DOT_CHAR}${a.target}`)}${a.description ? ` — ${a.description}` : ""}`,
-      );
-      lines.push("", `${bold("Affects")} — ${notes.join("; ")}`);
-    }
-    if (m.description) lines.push("", m.description);
-    if (m.alias) {
-      const advice = m.alias.canonical
-        ? `maps to ${codeSpan(index.matcher.selectorFor(m.alias.canonical))}`
-        : (m.alias.note ?? "");
-      lines.push("", `${bold("Alias")} — ${advice}`);
-    }
-    if (m.deprecated) {
-      const advice = m.deprecated.canonical
-        ? `use ${codeSpan(index.matcher.selectorFor(m.deprecated.canonical))}`
-        : (m.deprecated.note ?? "");
-      lines.push("", `${bold("Deprecated")} — ${advice}`);
-    }
+    lines.push(...modifierHoverDetails(m, index));
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },
 
@@ -1665,20 +1706,29 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
   return result;
 }
 
+function documentedPartDiagnostics(
+  info: RecordInfo,
+  naming: ResolvedNaming | undefined,
+): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const documentedPart of info.entry.parts) {
+    if (!documentedPart.description?.trim()) {
+      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
+      if (diagnostic) result.push(diagnostic);
+    }
+    const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
+    if (diagnostic) result.push(diagnostic);
+  }
+  return result;
+}
+
 /** Providers for documented class-based parts. */
 export const part = {
   /** Check class-based part documentation and optional naming conventions. */
   model(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const info of index.records) {
-      for (const documentedPart of info.entry.parts) {
-        if (!documentedPart.description?.trim()) {
-          const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
-          if (diagnostic) out.push(diagnostic);
-        }
-        const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
-        if (diagnostic) out.push(diagnostic);
-      }
+      out.push(...documentedPartDiagnostics(info, naming));
       out.push(...authoredPartDiagnostics(info));
     }
     return out;
