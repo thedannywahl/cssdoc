@@ -22,6 +22,11 @@ import {
   HTML_QUOTED_ATTRIBUTE_VALUE,
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
+  CSSDOC_EXAMPLE_LANG,
+  CSS_KEYWORD,
+  CSS_PERCENTAGE,
+  CSS_DIMENSION,
+  CSS_FUNCTION,
 } from "../src/index.ts";
 
 function requiredRegex(def: UnifiedPatternDef): RegExp {
@@ -131,16 +136,12 @@ test("keeps the literal fence distinct from its regex source and detects indente
 test.each(["jsx", "tsx", "json", "javascript", "typescript"])(
   "captures the complete language %s rather than a shorter alternative",
   (language) => {
-    expect(
-      requiredRegex(PATTERN_DEFINITIONS.CSSDOC_EXAMPLE_LANG).exec(language)?.groups?.lang,
-    ).toBe(language);
+    expect(CSSDOC_EXAMPLE_LANG.exec(language)?.groups.lang).toBe(language);
   },
 );
 
 test("captures revert-layer as a complete CSS keyword", () => {
-  expect(requiredRegex(PATTERN_DEFINITIONS.CSS_KEYWORD).exec("revert-layer")?.groups?.keyword).toBe(
-    "revert-layer",
-  );
+  expect(CSS_KEYWORD.exec("revert-layer")?.groups.keyword).toBe("revert-layer");
 });
 
 test.each(["\u00A0button", "\u2028button", " \tbutton"])(
@@ -242,13 +243,11 @@ test.each([
 });
 
 test("keeps numeric captures and complete Unicode function names at token boundaries", () => {
-  expect(
-    requiredRegex(PATTERN_DEFINITIONS.CSS_PERCENTAGE).exec("width: 12.5%")?.groups?.value,
-  ).toBe("12.5");
-  const dimension = requiredRegex(PATTERN_DEFINITIONS.CSS_DIMENSION).exec("width: 12.5px");
+  expect(CSS_PERCENTAGE.exec("width: 12.5%")?.groups.value).toBe("12.5");
+  const dimension = CSS_DIMENSION.exec("width: 12.5px");
   expect(dimension?.groups).toMatchObject({ value: "12.5", unit: "px" });
-  const fn = requiredRegex(PATTERN_DEFINITIONS.CSS_FUNCTION);
-  expect(fn.exec("\u00E9var (")?.groups?.name).toBe("\u00E9var");
+  const fn = CSS_FUNCTION;
+  expect(fn.exec("\u00E9var (")?.groups.name).toBe("\u00E9var");
   expect(fn.exec("1var(")).toBeNull();
 });
 

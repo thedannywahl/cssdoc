@@ -116,14 +116,16 @@ const config: UserConfig = mergeConfig(
           cache: false,
           command: 'vp exec eslint --config eslint.config.mjs --max-warnings 0 "**/*.{json,jsonc}"',
         },
-        // `check` also verifies JSON, docs Markdown, compiler projects, and schema mirrors.
+        // Verify generated capture types before lint/type-checking their consumers.
         check: {
           cache: false,
           command:
-            "vp check && vp run lint:json && vp run docs:lint && vpx scripts/sync-model-schema.ts --check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
+            "vp run sync:regex:check && vp check && vp run lint:json && vp run docs:lint && vpx scripts/sync-model-schema.ts --check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.ts" },
+        "sync:regex": { cache: false, command: "vpx scripts/sync-regex.ts" },
+        "sync:regex:check": { cache: false, command: "vpx scripts/sync-regex.ts --check" },
         test: { cache: false, command: "vp run -r test" },
         "check:publish": {
           cache: false,

@@ -1,4 +1,5 @@
 /** Native regular expressions and literal syntax primitives for CSS and cssdoc. */
+export type { NamedRegExp } from "./types.ts";
 export { PATTERN_DEFINITIONS, type UnifiedPatternDef } from "./definitions.ts";
 export {
   CARRIAGE_RETURN_CHAR,

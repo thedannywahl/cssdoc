@@ -24,6 +24,7 @@
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
     "@e18e/eslint-plugin": "catalog:",
+    "@eslint-community/regexpp": "catalog:",
     "@eslint/json": "catalog:",
     "bumpp": "catalog:",
     "changelogen": "catalog:",

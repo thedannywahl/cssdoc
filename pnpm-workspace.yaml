@@ -16,7 +16,8 @@ catalog:
   "@types/node": ^26.6.6
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
-  # Regex patterns (ArkRegex - type-safe regex)
+  # Build-time regex capture and fragment checks
+  "@eslint-community/regexpp": ^4.12.4
   # Schema validation (ArkType - TypeScript-first schema validation)
   arktype: ^2.2.10
   # Core
@@ -122,6 +123,7 @@ minimumReleaseAgeExclude:
   - "@html-eslint/parser@0.69.0"
   - "@html-eslint/template-syntax-parser@0.69.0"
   - "@html-eslint/types@0.69.0"
+  - "@eslint-community/regexpp@4.12.4"
 peerDependencyRules:
   allowAny:
     - vitest

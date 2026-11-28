@@ -6,6 +6,18 @@
  * @module
  */
 
+/** The result of executing a regex with named captures. */
+type NamedRegExpExecArray<Names extends string> = Omit<RegExpExecArray, "groups"> & {
+  0: string;
+  groups: Record<Names, string | undefined>;
+};
+
+/** A native regex whose exec method exposes a known set of named captures. */
+export type NamedRegExp<Names extends string> = {
+  // oxlint-disable-next-line typescript/method-signature-style -- Preserve the narrowed exec overload before RegExp.
+  exec(input: string): NamedRegExpExecArray<Names> | null;
+} & RegExp;
+
 /** Pattern metadata derived from a native regex or literal syntax primitive. */
 export interface UnifiedPatternDef {
   /** Related production name in the grammar identified by `grammarSource`. */

@@ -4,32 +4,61 @@
  * @module
  */
 
-import type { PatternDefinition } from "../types.ts";
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 
 /** CSS identifier */
-export const CSS_IDENTIFIER: RegExp = /(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
+export const CSS_IDENTIFIER =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_IDENTIFIER"]
+  >;
 /** CSS name */
-export const CSS_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\u0080-\uFFFF]*)/;
+export const CSS_NAME =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\u0080-\uFFFF]*)/ as NamedRegExp<CaptureNames["CSS_NAME"]>;
 /** CSS number */
-export const CSS_NUMBER: RegExp = /(?<number>(?<integer>\d+)(?:\.(?<decimal>\d+))?)/;
+export const CSS_NUMBER =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<number>(?<integer>\d+)(?:\.(?<decimal>\d+))?)/ as NamedRegExp<CaptureNames["CSS_NUMBER"]>;
 /** CSS percentage */
-export const CSS_PERCENTAGE: RegExp = /(?<!\d)(?<value>\d+(?:\.\d+)?)%/;
+export const CSS_PERCENTAGE =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<!\d)(?<value>\d+(?:\.\d+)?)%/ as NamedRegExp<CaptureNames["CSS_PERCENTAGE"]>;
 /** CSS dimension */
-export const CSS_DIMENSION: RegExp =
-  /(?<!\d)(?<value>\d+(?:\.\d+)?)(?<unit>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
+export const CSS_DIMENSION =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<!\d)(?<value>\d+(?:\.\d+)?)(?<unit>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_DIMENSION"]
+  >;
 /** CSS hex color */
-export const CSS_HASH_COLOR: RegExp = /#(?<color>[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)/;
+export const CSS_HASH_COLOR =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /#(?<color>[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)/ as NamedRegExp<CaptureNames["CSS_HASH_COLOR"]>;
 /** CSS function call */
-export const CSS_FUNCTION: RegExp =
-  /(?<![\w\-\u0080-\uFFFF])(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/;
+export const CSS_FUNCTION =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<![\w\-\u0080-\uFFFF])(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/ as NamedRegExp<
+    CaptureNames["CSS_FUNCTION"]
+  >;
 /** CSS reserved keyword */
-export const CSS_KEYWORD: RegExp = /(?<keyword>auto|inherit|initial|revert-layer|revert|unset)/;
+export const CSS_KEYWORD =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<keyword>auto|inherit|initial|revert-layer|revert|unset)/ as NamedRegExp<
+    CaptureNames["CSS_KEYWORD"]
+  >;
 /** CSS Unicode range */
-export const CSS_UNICODE_RANGE: RegExp =
-  /u\+(?<start>[0-9a-fA-F?]{1,6})(?:-(?<range>[0-9a-fA-F]{1,6}))?/;
+export const CSS_UNICODE_RANGE =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /u\+(?<start>[0-9a-fA-F?]{1,6})(?:-(?<range>[0-9a-fA-F]{1,6}))?/ as NamedRegExp<
+    CaptureNames["CSS_UNICODE_RANGE"]
+  >;
 /** CSS property or custom property name */
-export const CSS_PROPERTY_NAME: RegExp =
-  /(?<name>(?<custom>--)?[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
+export const CSS_PROPERTY_NAME =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- CaptureNames is generated from this literal.
+  /(?<name>(?<custom>--)?[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_PROPERTY_NAME"]
+  >;
 /** Pseudo-selector with arguments like :is(), :has(), :not() */
 export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][\w\-]*\([^)]*\)/;
 

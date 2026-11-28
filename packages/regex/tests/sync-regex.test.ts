@@ -1,0 +1,135 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { expect, test } from "vite-plus/test";
+
+import { generateCaptureNames, syncRegex } from "../../../scripts/sync-regex.ts";
+import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
+import { CSSDOC_PART_NAME } from "../src/index.ts";
+
+const DUPLICATE_BRANCHES = [/(?<same>a)/, /(?<same>b)/];
+
+test("generation sorts entries and deduplicates nested and optional capture names", () => {
+  const definitions = {
+    ...PATTERN_DEFINITIONS,
+    Z_EXAMPLE: { regex: /(?<outer>(?<optional>a)?)(?<last>b)/ },
+    A_EXAMPLE: { regex: new RegExp(DUPLICATE_BRANCHES.map((pattern) => pattern.source).join("|")) },
+    UNNAMED: { regex: /a/ },
+    PRIMITIVE: {},
+  };
+  const source = generateCaptureNames(definitions);
+  expect(source).toContain('Z_EXAMPLE: "last" | "optional" | "outer";');
+  expect(source).toContain('A_EXAMPLE: "same";');
+  expect(source.indexOf("A_EXAMPLE:")).toBeLessThan(source.indexOf("Z_EXAMPLE:"));
+  expect(source).not.toContain("UNNAMED:");
+  expect(source).not.toContain("PRIMITIVE:");
+  expect(generateCaptureNames(definitions)).toBe(source);
+});
+
+test("renaming only a linked capture changes its generated type without identifier drift", () => {
+  const regex = new RegExp(CSSDOC_PART_NAME.source.replace("(?<name>", "(?<renamed>"));
+  const source = generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex } });
+  expect(source).toContain('CSSDOC_PART_NAME: "renamed";');
+  expect(source).not.toContain('CSSDOC_PART_NAME: "name";');
+});
+
+test("identifier drift fails regeneration before overwriting or creating the output", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-regex-sync-"));
+  const target = join(directory, "capture-names.ts");
+  const regex = new RegExp(CSSDOC_PART_NAME.source.replace("*", "+"));
+  const definitions = { ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex } };
+  try {
+    expect(() => syncRegex(false, target, definitions)).toThrow(
+      /CSSDOC_PART_NAME: identifier fragment differs[\s\S]*Expected:[\s\S]*Actual:/,
+    );
+    expect(existsSync(target)).toBe(false);
+    writeFileSync(target, "sentinel");
+    expect(() => syncRegex(false, target, definitions)).toThrow("CSSDOC_PART_NAME");
+    expect(readFileSync(target, "utf8")).toBe("sentinel");
+    expect(() => syncRegex(true, target, definitions)).toThrow("CSSDOC_PART_NAME");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test.each(["i", "m", "s", "u", "v"])(
+  "matching flag %s drift identifies the affected pattern",
+  (flag) => {
+    const regex = new RegExp(CSSDOC_PART_NAME, flag);
+    expect(() =>
+      generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex } }),
+    ).toThrow(
+      `CSSDOC_PART_NAME: identifier flags differ from CSS_IDENTIFIER\nExpected: ""\nActual: "${flag}"`,
+    );
+  },
+);
+
+test("inline modifiers and invalid positional capture paths fail explicitly", () => {
+  const inline = new RegExp(`(?i:${CSSDOC_PART_NAME.source})`);
+  expect(() =>
+    generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex: inline } }),
+  ).toThrow("CSSDOC_PART_NAME: inline flag modifiers");
+  expect(() =>
+    generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex: /a/ } }),
+  ).toThrow("CSSDOC_PART_NAME: expected a single outer capture");
+  const nested = new RegExp(
+    PATTERN_DEFINITIONS.CSSDOC_COMPONENT_REF.source.replace("(?<identifier>", "(?:"),
+  );
+  expect(() =>
+    generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_COMPONENT_REF: { regex: nested } }),
+  ).toThrow("CSSDOC_COMPONENT_REF: expected the first nested capture");
+  expect(() => generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: {} })).toThrow(
+    "CSSDOC_PART_NAME: missing native regex",
+  );
+});
+
+test("slot spelling and cursor flags stay outside the shared identifier contract", () => {
+  expect(
+    generateCaptureNames({
+      ...PATTERN_DEFINITIONS,
+      CSSDOC_SLOT_NAME: { regex: /(?<slot>x)/i },
+      CSSDOC_PART_NAME: { regex: new RegExp(CSSDOC_PART_NAME, "dgy") },
+    }),
+  ).toContain('CSSDOC_SLOT_NAME: "slot";');
+});
+
+test("read-only checks reject missing and stale maps; repeated regeneration is byte-identical", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-regex-sync-"));
+  const target = join(directory, "capture-names.ts");
+  try {
+    expect(() => syncRegex(true, target)).toThrow("missing or stale");
+    expect(existsSync(target)).toBe(false);
+    syncRegex(false, target);
+    const first = readFileSync(target, "utf8");
+    syncRegex(false, target);
+    expect(readFileSync(target, "utf8")).toBe(first);
+    syncRegex(true, target);
+    writeFileSync(target, `${first}// stale\n`);
+    expect(() => syncRegex(true, target)).toThrow("missing or stale");
+    expect(readFileSync(target, "utf8")).toBe(`${first}// stale\n`);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Oxlint's actual regex plugin still inspects asserted native literals", () => {
+  const directory = mkdtempSync(join(import.meta.dirname, ".capture-lint-"));
+  const target = join(directory, "asserted.ts");
+  try {
+    writeFileSync(
+      target,
+      `import type { NamedRegExp } from "../../src/types.ts";
+const MATCH = /(?<name>a|a)/ as NamedRegExp<"name">;
+void MATCH.exec("a")?.groups.name;
+`,
+    );
+    const result = spawnSync("vp", ["lint", target, "--format", "json"], { encoding: "utf8" });
+    if (result.error) throw result.error;
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toContain("regexp(no-dupe-disjunctions)");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
