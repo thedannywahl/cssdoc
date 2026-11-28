@@ -319,6 +319,26 @@ const spanOf = (node: ChildNode): SourceSpan | undefined => {
   };
 };
 
+function recordFirstTagLine(lines: Map<string, SourceSpan>, name: string, span: SourceSpan): void {
+  if (!lines.has(name)) lines.set(name, span);
+}
+
+function recordAuthoredTagLine(
+  kind: string,
+  argument: string,
+  span: SourceSpan,
+  modifierLines: Map<string, SourceSpan>,
+  partLines: Map<string, SourceSpan>,
+): void {
+  if (kind === "modifier") {
+    const { name } = splitModifierArg(argument.trimStart());
+    recordFirstTagLine(modifierLines, name, span);
+    return;
+  }
+  const { name } = splitPartArg(argument.trimStart());
+  recordFirstTagLine(partLines, name, span);
+}
+
 /**
  * Scan a doc comment's raw text (PostCSS `Comment.text`, still `*`-line-prefixed) for `@modifier`/
  * `@part` tag-opening lines, deriving each one's name via the same grammar used to parse its
@@ -341,13 +361,7 @@ function scanAuthoredTagLines(
       start: { line: lineNumber, column: 1 },
       end: { line: lineNumber, column: line.length + 1 },
     };
-    if (m[1] === "modifier") {
-      const { name } = splitModifierArg(m[2].trimStart());
-      if (!modifierLines.has(name)) modifierLines.set(name, span);
-    } else {
-      const { name } = splitPartArg(m[2].trimStart());
-      if (!partLines.has(name)) partLines.set(name, span);
-    }
+    recordAuthoredTagLine(m[1], m[2], span, modifierLines, partLines);
   }
   return { modifierLines, partLines };
 }
@@ -786,21 +800,33 @@ function scanAtRule(node: AtRule, build: Build, inStyleRule: boolean): void {
   scanAtRuleMember(node, build);
 }
 
-function scanAtRuleMember(node: AtRule, build: Build): void {
-  const set = (key: string): void => setMemberSpan(build, key, node);
-  if (node.name === "property") set(memberKey("property", node.params.trim()));
-  else if (node.name === "function") {
-    const fn = CUSTOM_FUNCTION.exec(node.params.trim());
-    if (fn) set(memberKey("function", fn[1]));
-  } else if (node.name === "keyframes") set(memberKey("animation", node.params.trim()));
-  else if (node.name === "layer") {
-    for (const raw of node.params.split(",")) {
-      const layer = raw.trim();
-      if (layer) set(memberKey("layer", layer));
-    }
-  } else if (node.name === "container" || node.name === "supports" || node.name === "media") {
-    set(memberKey("condition", `${node.name}:${node.params.trim()}`));
+function scanLayerMembers(node: AtRule, build: Build): void {
+  for (const raw of node.params.split(",")) {
+    const layer = raw.trim();
+    if (layer) setMemberSpan(build, memberKey("layer", layer), node);
   }
+}
+
+function atRuleMemberKey(node: AtRule): string | undefined {
+  if (node.name === "property") return memberKey("property", node.params.trim());
+  if (node.name === "function") {
+    const fn = CUSTOM_FUNCTION.exec(node.params.trim());
+    return fn ? memberKey("function", fn[1]) : undefined;
+  }
+  if (node.name === "keyframes") return memberKey("animation", node.params.trim());
+  if (node.name === "container" || node.name === "supports" || node.name === "media") {
+    return memberKey("condition", `${node.name}:${node.params.trim()}`);
+  }
+  return undefined;
+}
+
+function scanAtRuleMember(node: AtRule, build: Build): void {
+  if (node.name === "layer") {
+    scanLayerMembers(node, build);
+    return;
+  }
+  const key = atRuleMemberKey(node);
+  if (key) setMemberSpan(build, key, node);
 }
 
 /** Scan a record's nodes for member spans, recording each member's first occurrence. */
@@ -894,6 +920,33 @@ function authoredFromBuild(build: Build | undefined) {
   };
 }
 
+function entryQueues(entries: CssDocEntry[]): Map<string, CssDocEntry[]> {
+  const queues = new Map<string, CssDocEntry[]>();
+  for (const entry of entries) {
+    const queue = queues.get(entry.name) ?? [];
+    queue.push(entry);
+    queues.set(entry.name, queue);
+  }
+  return queues;
+}
+
+function buildForComment(
+  node: ChildNode,
+  css: string,
+  queues: Map<string, CssDocEntry[]>,
+  builds: Map<CssDocEntry, Build>,
+  configuration?: CssDocConfiguration,
+): Build | undefined {
+  if (node.type !== "comment" || !isCssDocComment(node, css)) return undefined;
+  const name = recordNameOf(node.toString(), configuration);
+  if (!name) return undefined;
+  const entry = queues.get(name)?.shift();
+  if (!entry) return undefined;
+  const build = createBuild(entry, node, configuration);
+  builds.set(entry, build);
+  return build;
+}
+
 function collectBuilds(
   root: ReturnType<typeof parsePostcss>,
   css: string,
@@ -901,23 +954,14 @@ function collectBuilds(
   matcher: ModifierMatcher,
   configuration?: CssDocConfiguration,
 ): Map<CssDocEntry, Build> {
-  const entryQueues = new Map<string, CssDocEntry[]>();
-  for (const entry of entries) {
-    const queue = entryQueues.get(entry.name) ?? [];
-    queue.push(entry);
-    entryQueues.set(entry.name, queue);
-  }
+  const queues = entryQueues(entries);
   const builds = new Map<CssDocEntry, Build>();
   let current: Build | undefined;
   for (const node of root.nodes) {
-    if (node.type === "comment" && isCssDocComment(node, css)) {
-      const name = recordNameOf(node.toString(), configuration);
-      const entry = name ? entryQueues.get(name)?.shift() : undefined;
-      if (name && entry) {
-        current = createBuild(entry, node, configuration);
-        builds.set(entry, current);
-        continue;
-      }
+    const build = buildForComment(node, css, queues, builds, configuration);
+    if (build) {
+      current = build;
+      continue;
     }
     if (current) scanNodes([node], current, current.entry.className, matcher);
   }
