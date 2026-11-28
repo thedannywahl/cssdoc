@@ -180,28 +180,48 @@ function classifyRoot(node: StructureNode, options: MermaidOptions): Classified 
   return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
 }
 
-/** Classify one node: slot → root → sibling component → plain part. */
-function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
+function classifySlot(node: StructureNode): Classified | undefined {
   const slot = SLOT_NODE.exec(node.selector);
-  if (slot) return { klass: "cssdoc-slot", label: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
-  if (isRoot) {
-    // A root has no incoming edge to carry its cardinality (an optional-ancestor wrapper), so it rides
-    // the label instead — matching the text tree.
-    return classifyRoot(node, options);
-  }
+  if (!slot) return undefined;
+  const { name } = slot.groups;
+  return { klass: "cssdoc-slot", label: name ? `‹content: ${name}›` : "‹content›" };
+}
+
+function classifyComponentReference(
+  node: StructureNode,
+  options: MermaidOptions,
+): Classified | undefined {
   const ref = parseStructureRecordRef(node.selector);
-  if (ref && (!ref.kind || ref.kind === "component")) {
-    const component = options.resolveComponent?.(ref.name);
-    const base = component?.name ?? ref.name;
-    const label = ref.profile ? `${base}:${ref.profile}` : base;
-    return { klass: "cssdoc-component", label, href: component?.href };
-  }
+  if (!ref || (ref.kind && ref.kind !== "component")) return undefined;
+  const component = options.resolveComponent?.(ref.name);
+  const base = component?.name ?? ref.name;
+  const label = ref.profile ? `${base}:${ref.profile}` : base;
+  return { klass: "cssdoc-component", label, href: component?.href };
+}
+
+function classifyColocated(node: StructureNode, options: MermaidOptions): Classified | undefined {
   if (node.colocated) {
     const component = options.resolveComponent?.(colocNormalize(node.colocated));
     const label = `${node.selector} + ${component?.name ?? node.colocated}`;
     return { klass: "cssdoc-component", label, href: component?.href };
   }
-  return resolvedClasses(node, options) ?? { klass: "cssdoc-part", label: node.selector };
+  return undefined;
+}
+
+function classifyNonRoot(node: StructureNode, options: MermaidOptions): Classified {
+  return (
+    classifyComponentReference(node, options) ??
+    classifyColocated(node, options) ??
+    resolvedClasses(node, options) ?? { klass: "cssdoc-part", label: node.selector }
+  );
+}
+
+/** Classify one node: slot → root → sibling component → plain part. */
+function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
+  const slot = classifySlot(node);
+  if (slot) return slot;
+  // A root has no incoming edge to carry its cardinality, so it rides the label instead.
+  return isRoot ? classifyRoot(node, options) : classifyNonRoot(node, options);
 }
 
 /**
@@ -267,61 +287,96 @@ export function toMermaidVariants(
 }
 
 /** Shared node/edge/link rendering for {@link toMermaid} and {@link toMermaidVariants}. */
+interface MermaidRenderState {
+  nodes: string[];
+  edges: string[];
+  links: string[];
+  counter: number;
+}
+
+function nextMermaidId(state: MermaidRenderState, kind: "node" | "subgraph"): string {
+  return `${kind === "node" ? "n" : "sg"}${state.counter++}`;
+}
+
+function renderScopeNode(
+  node: StructureNode,
+  scope: string,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id} ["@scope ${esc(scope)}"]`);
+  for (const child of node.children) renderStructureNode(child, false, state, options);
+  state.nodes.push("  end");
+  return id;
+}
+
+function renderVariantNode(
+  variants: NonNullable<StructureNode["variants"]>,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id}`);
+  for (const [index, variant] of variants.entries()) {
+    const variantId = nextMermaidId(state, "subgraph");
+    state.nodes.push(`  subgraph ${variantId} ["${esc(variant.name ?? `Variant ${index + 1}`)}"]`);
+    for (const root of variant.nodes) renderStructureNode(root, true, state, options);
+    state.nodes.push("  end");
+  }
+  state.nodes.push("  end");
+  return id;
+}
+
+function renderStructureLeaf(
+  node: StructureNode,
+  isRoot: boolean,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "node");
+  const { klass, label, href } = classify(node, isRoot, options);
+  const shown = node.description ? `${label} — ${node.description}` : label;
+  state.nodes.push(`  ${SHAPE[klass](id, esc(shown))}:::${klass}`);
+  if (href) state.links.push(`  click ${id} "${href}"`);
+  for (const child of node.children) {
+    const childId = renderStructureNode(child, false, state, options);
+    state.edges.push(`  ${id} ${edgeFor(child.cardinality)} ${childId}`);
+  }
+  return id;
+}
+
+function renderStructureNode(
+  node: StructureNode,
+  isRoot: boolean,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  if (node.scope !== undefined) return renderScopeNode(node, node.scope, state, options);
+  if (node.variants !== undefined) return renderVariantNode(node.variants, state, options);
+  return renderStructureLeaf(node, isRoot, state, options);
+}
+
+function renderTreeGroup(
+  group: { roots: StructureNode[]; label?: string },
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): void {
+  if (group.label === undefined) {
+    for (const root of group.roots) renderStructureNode(root, true, state, options);
+    return;
+  }
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id} ["${esc(group.label)}"]`);
+  for (const root of group.roots) renderStructureNode(root, true, state, options);
+  state.nodes.push("  end");
+}
+
 function renderTrees(
   groups: ReadonlyArray<{ roots: StructureNode[]; label?: string }>,
   options: MermaidOptions,
 ): { nodes: string[]; edges: string[]; links: string[] } {
-  const nodes: string[] = [];
-  const edges: string[] = [];
-  const links: string[] = [];
-  let counter = 0;
-
-  const walk = (node: StructureNode, isRoot: boolean): string => {
-    // @scope boundary nodes render as a labelled subgraph around their children.
-    if (node.scope !== undefined) {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id} ["@scope ${esc(node.scope)}"]`);
-      for (const child of node.children) walk(child, false);
-      nodes.push("  end");
-      return id;
-    }
-    // A nested `@variant` group: this position is filled by exactly one alternative — render an
-    // unlabelled subgraph boundary containing one labelled subgraph per alternative.
-    if (node.variants !== undefined) {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id}`);
-      for (const [i, variant] of node.variants.entries()) {
-        const variantId = `sg${counter++}`;
-        nodes.push(`  subgraph ${variantId} ["${esc(variant.name ?? `Variant ${i + 1}`)}"]`);
-        for (const root of variant.nodes) walk(root, true);
-        nodes.push("  end");
-      }
-      nodes.push("  end");
-      return id;
-    }
-    const id = `n${counter++}`;
-    const { klass, label, href } = classify(node, isRoot, options);
-    // A node's authored prose (`@wrapper`) rides its label, matching the text tree.
-    const shown = node.description ? `${label} — ${node.description}` : label;
-    nodes.push(`  ${SHAPE[klass](id, esc(shown))}:::${klass}`);
-    if (href) links.push(`  click ${id} "${href}"`);
-    for (const child of node.children) {
-      const childId = walk(child, false);
-      edges.push(`  ${id} ${edgeFor(child.cardinality)} ${childId}`);
-    }
-    return id;
-  };
-
-  for (const group of groups) {
-    if (group.label === undefined) {
-      for (const root of group.roots) walk(root, true);
-    } else {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id} ["${esc(group.label)}"]`);
-      for (const root of group.roots) walk(root, true);
-      nodes.push("  end");
-    }
-  }
-
-  return { nodes, edges, links };
+  const state: MermaidRenderState = { nodes: [], edges: [], links: [], counter: 0 };
+  for (const group of groups) renderTreeGroup(group, state, options);
+  return { nodes: state.nodes, edges: state.edges, links: state.links };
 }
