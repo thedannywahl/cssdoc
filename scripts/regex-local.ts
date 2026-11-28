@@ -64,7 +64,7 @@ export function localCaptureNames(
   const contracts = (type: CaptureType): CaptureType[] => {
     if (type.type === "TSParenthesizedType") return contracts(type.typeAnnotation);
     if (type.type === "TSIntersectionType" || type.type === "TSUnionType") {
-      return type.types.flatMap(contracts);
+      return type.types.flatMap((member) => contracts(member));
     }
     return reference(type)?.name === "NamedRegExp" ? [type] : [];
   };
@@ -137,7 +137,7 @@ export function localCaptureNames(
           assertions.push(declaration.typeAnnotation);
         }
       }
-      const captureContracts = assertions.flatMap(contracts);
+      const captureContracts = assertions.flatMap((assertion) => contracts(assertion));
       for (const assertion of captureContracts) validateAssertion(assertion, expected);
       if (options.registry && captureContracts.length > 0) {
         const registered = options.registry[name]?.regex;

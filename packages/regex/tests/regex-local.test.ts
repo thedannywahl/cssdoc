@@ -39,7 +39,7 @@ test("untracked local sources produce deterministic maps and stale or orphan map
   const target = join(root, "shared.ts");
   const local = join(directory, "generated/regex-capture-names.ts");
   const sync = (check: boolean) =>
-    syncRegex(check, target, PATTERN_DEFINITIONS, root, (source) => source);
+    syncRegex(check, target, PATTERN_DEFINITIONS, root, (text) => text);
   try {
     mkdirSync(directory, { recursive: true });
     writeFileSync(source, 'throw new Error("not executed"); const TOKEN = /(?<value>a)?/u;');
