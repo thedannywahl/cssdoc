@@ -414,27 +414,32 @@ const normalizedStructureRefSelector = (ref: {
 };
 
 function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
-  return nodes.map((node) => {
-    const children = normalizeStructureRefCardinality(node.children);
-    const variants = node.variants?.map((variant) => ({
-      ...variant,
-      nodes: normalizeStructureRefCardinality(variant.nodes),
-    }));
-    const ref = parseStructureRecordRef(node.selector);
-    if (ref && (!ref.kind || ref.kind === "component") && !node.cardinality) {
-      const card = ref.profile ? CSSDOC_CARDINALITY_KEYWORDS[ref.profile] : undefined;
-      if (card) {
-        return {
-          ...node,
-          selector: normalizedStructureRefSelector(ref),
-          cardinality: card,
-          children,
-          ...(variants ? { variants } : {}),
-        };
-      }
-    }
-    return { ...node, children, ...(variants ? { variants } : {}) };
-  });
+  return nodes.map((node) => normalizeStructureRefCardinalityNode(node));
+}
+
+function normalizeStructureRefCardinalityNode(node: StructureNode): StructureNode {
+  const children = normalizeStructureRefCardinality(node.children);
+  const variants = node.variants?.map((variant) => ({
+    ...variant,
+    nodes: normalizeStructureRefCardinality(variant.nodes),
+  }));
+  const normalizedRef = structureRefCardinality(node);
+  return {
+    ...node,
+    ...normalizedRef,
+    children,
+    ...(variants ? { variants } : {}),
+  };
+}
+
+function structureRefCardinality(
+  node: StructureNode,
+): { selector: string; cardinality: NonNullable<StructureNode["cardinality"]> } | undefined {
+  const ref = parseStructureRecordRef(node.selector);
+  if (!ref || (ref.kind && ref.kind !== "component") || node.cardinality) return undefined;
+  const cardinality = ref.profile ? CSSDOC_CARDINALITY_KEYWORDS[ref.profile] : undefined;
+  if (!cardinality) return undefined;
+  return { selector: normalizedStructureRefSelector(ref), cardinality };
 }
 
 /** Strip a leading `.` or `#` so a co-located selector can be passed to a component resolver. */
@@ -688,22 +693,22 @@ function usageAndAnnotations(
   options: RenderEntryOptions,
   fragments: Fragments,
 ): void {
-  const importSnippet = options.importSnippet?.(entry);
-  if (entry.usage || importSnippet) {
-    fragments.usage.push("## Usage", "");
-    if (entry.usage) {
-      const prose = entry.prose?.find((body) => body.field === "usage");
-      fragments.usage.push(
-        prose?.mode === "plain"
-          ? plainProse(entry.usage)
-          : safeMarkdownBlock(prose ? entry.usage : normalizeProseMarkdown(entry.usage)),
-        "",
-      );
-    }
-    if (importSnippet) fragments.usage.push(...fencedBlock("css", importSnippet), "");
-  }
-
+  usageSection(entry, options, fragments);
   annotationSection(entry, options, fragments);
+}
+
+function usageSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
+  const importSnippet = options.importSnippet?.(entry);
+  if (!entry.usage && !importSnippet) return;
+  fragments.usage.push("## Usage", "");
+  if (entry.usage) fragments.usage.push(renderUsageProse(entry, entry.usage), "");
+  if (importSnippet) fragments.usage.push(...fencedBlock("css", importSnippet), "");
+}
+
+function renderUsageProse(entry: CssDocEntry, usage: string): string {
+  const prose = entry.prose?.find((body) => body.field === "usage");
+  if (prose?.mode === "plain") return plainProse(usage);
+  return safeMarkdownBlock(prose ? usage : normalizeProseMarkdown(usage));
 }
 
 function annotationSection(
@@ -942,28 +947,33 @@ function renderStructureViews(
   options: RenderEntryOptions,
   lines: string[],
 ): void {
-  if (variants?.length && (options.structureVariantView ?? "diagram") === "sections") {
-    renderVariantSections(variants, self, view, options, lines);
-  } else if (variants?.length) {
-    renderCombinedVariants(variants, self, view, options, lines);
-  } else {
-    if (view !== "diagram") {
-      lines.push(
-        ...fencedBlock(
-          "text",
-          renderTree(normalizedStructure, self, options.resolveComponent).join("\n"),
-        ),
-        "",
-      );
-    }
-    if (view !== "text") {
-      const mermaid = toMermaid(normalizedStructure, {
-        self,
-        resolveComponent: options.resolveComponent,
-      });
-      if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
-    }
+  if (!variants?.length) {
+    renderSingleStructure(normalizedStructure, self, view, options, lines);
+    return;
   }
+  if ((options.structureVariantView ?? "diagram") === "sections") {
+    renderVariantSections(variants, self, view, options, lines);
+  } else {
+    renderCombinedVariants(variants, self, view, options, lines);
+  }
+}
+
+function renderSingleStructure(
+  structure: StructureNode[],
+  self: string,
+  view: NonNullable<RenderEntryOptions["structureView"]>,
+  options: RenderEntryOptions,
+  lines: string[],
+): void {
+  if (view !== "diagram") {
+    lines.push(
+      ...fencedBlock("text", renderTree(structure, self, options.resolveComponent).join("\n")),
+      "",
+    );
+  }
+  if (view === "text") return;
+  const mermaid = toMermaid(structure, { self, resolveComponent: options.resolveComponent });
+  if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
 }
 
 function renderCombinedVariants(
@@ -1103,37 +1113,54 @@ function trailingSections(
   trailingProseSections(entry, options, fragments);
 }
 
+function resolvedTokenRow(
+  token: CssDocEntry["cssPropertiesConsumed"][number],
+  resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
+  hasDescriptions: boolean,
+): string[] {
+  const info = resolve(token.name);
+  const row = [`\`${token.name}\``, code(info?.syntax), code(info?.value)];
+  if (hasDescriptions) row.push(cell(token.description));
+  return row;
+}
+
+function renderResolvedTokens(
+  consumed: CssDocEntry["cssPropertiesConsumed"],
+  resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
+  hasDescriptions: boolean,
+  lines: string[],
+): void {
+  const headers = hasDescriptions
+    ? ["Token", "Type", "Value", "Description"]
+    : ["Token", "Type", "Value"];
+  lines.push(
+    ...table(
+      headers,
+      consumed.map((token) => resolvedTokenRow(token, resolve, hasDescriptions)),
+    ),
+  );
+}
+
+function renderTokenBullets(consumed: CssDocEntry["cssPropertiesConsumed"], lines: string[]): void {
+  for (const token of consumed) {
+    const description = token.description ? ` — ${escProse(token.description)}` : "";
+    lines.push(`- \`${token.name}\`${description}`);
+  }
+  lines.push("");
+}
+
 function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
   // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
   const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
   const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
-  if (consumed.length > 0) {
-    fragments.tokensConsumed.push("## Tokens consumed", "");
-    const hasDescriptions = consumed.some((t) => t.description);
-    if (options.resolveToken) {
-      const resolve = options.resolveToken;
-      const headers = hasDescriptions
-        ? ["Token", "Type", "Value", "Description"]
-        : ["Token", "Type", "Value"];
-      fragments.tokensConsumed.push(
-        ...table(
-          headers,
-          consumed.map((t) => {
-            const info = resolve(t.name);
-            const row = [`\`${t.name}\``, code(info?.syntax), code(info?.value)];
-            if (hasDescriptions) row.push(cell(t.description));
-            return row;
-          }),
-        ),
-      );
-    } else {
-      for (const t of consumed) {
-        fragments.tokensConsumed.push(
-          `- \`${t.name}\`${t.description ? ` — ${escProse(t.description)}` : ""}`,
-        );
-      }
-      fragments.tokensConsumed.push("");
-    }
+  if (consumed.length === 0) return;
+  const lines = fragments.tokensConsumed;
+  lines.push("## Tokens consumed", "");
+  const hasDescriptions = consumed.some((token) => token.description);
+  if (options.resolveToken) {
+    renderResolvedTokens(consumed, options.resolveToken, hasDescriptions, lines);
+  } else {
+    renderTokenBullets(consumed, lines);
   }
 }
 

@@ -635,17 +635,17 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 134 findings: 62
-error-level complexity findings and 72 advisory findings. That is 50 fewer blockers than the
+Using the same temporary 15/10 candidate config, the latest report has 130 findings: 58
+error-level complexity findings and 72 advisory findings. That is 54 fewer blockers than the
 112-error starting candidate; the warning count is tracked separately because it includes
 estimated-CRAP findings. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
 and core reference, inline-tag, prose configuration, Markdown-mode, doc-comment grammar, entry
 assembly, structure at-rule detection/scanning, comment framing, modifier analysis/dispatch,
 Markdown grouping, structure composition and subcomponent traversal, modifier-status rendering,
-and Mermaid classification/rendering paths. The current 20/15 health gate remains unchanged and
-passes at 96 (A); stricter budgets remain unpromoted pending the remaining refactors and pass/fail
-fixtures.
+Mermaid classification/rendering, and Markdown structure-view, usage, and token-section rendering
+paths. The current 20/15 health gate remains unchanged and passes at 96 (A); stricter budgets
+remain unpromoted pending the remaining refactors and pass/fail fixtures.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail
