@@ -345,6 +345,52 @@ function semanticBlockTagTokens(
   return tokens;
 }
 
+function semanticDirectiveTokens(text: string, projected: string): LspSemanticToken[] {
+  const tokens: LspSemanticToken[] = [];
+  for (const directive of highlightDirectives(projected)) {
+    const position = positionAt(text, directive.start);
+    tokens.push({
+      line: position.line,
+      startCharacter: position.character,
+      length: directive.end - directive.start,
+      tokenType: directive.role === "directive" ? SEMANTIC_TYPES.keyword : SEMANTIC_TYPES.variable,
+      tokenModifiers: 0,
+    });
+  }
+  return tokens;
+}
+
+function semanticCommentTokens(
+  text: string,
+  blockText: string,
+  blockStart: number,
+  configuration: CssDocConfiguration | undefined,
+): LspSemanticToken[] {
+  const tokens: LspSemanticToken[] = [];
+  const highlights = highlightDocComment(blockText, configuration);
+  for (const highlight of highlights) {
+    if (highlight.role === "blockTag") {
+      tokens.push(...semanticBlockTagTokens(text, blockText, blockStart, highlight, highlights));
+      continue;
+    }
+    const token = semanticHighlightToken(text, blockStart, highlight);
+    if (token) tokens.push(token);
+  }
+  return tokens;
+}
+
+function semanticDocCommentTokens(
+  text: string,
+  projected: string,
+  configuration: CssDocConfiguration | undefined,
+): LspSemanticToken[] {
+  const tokens: LspSemanticToken[] = [];
+  for (const block of projected.matchAll(SEMANTIC_DOC_COMMENT)) {
+    tokens.push(...semanticCommentTokens(text, block[0], block.index ?? 0, configuration));
+  }
+  return tokens;
+}
+
 function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {
   const parts = [`Property: ${property.name}`, `Declared in: ${record}`];
   if (property.description) parts.push(`Description: ${property.description}`);
@@ -498,6 +544,10 @@ interface UsageCandidate {
   start: number;
   end: number;
 }
+interface UsageToken {
+  token: string;
+  base?: string;
+}
 
 function usageCandidate(text: string, site: UsageSiteContext, member: AttrToken): UsageCandidate {
   return {
@@ -565,6 +615,46 @@ const ATTRIBUTE_USAGE_TAG =
   >;
 const QUOTED_ATTRIBUTE = new RegExp(HTML_QUOTED_ATTRIBUTE, "gu") as typeof HTML_QUOTED_ATTRIBUTE;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+
+function nonClassAttributeUsages(
+  text: string,
+  tag: RegExpExecArray,
+  attrs: RegExpExecArray[],
+  context: UsageSiteContext,
+  base: AttrToken,
+  index: CssDocIndex,
+): UsageCandidate[] {
+  const results: UsageCandidate[] = [];
+  for (const attr of attrs) {
+    if (attr[1] === "class" || attr[1] === "className") continue;
+    const token = `${attr[1]}="${attr[2] ?? attr[3] ?? ""}"`;
+    if (!index.matcher.looksLikeUsage(token, base.token)) continue;
+    const start = (tag.index ?? 0) + (attr.index ?? 0);
+    results.push(usageCandidate(text, context, { token, start, end: start + attr[0].length }));
+  }
+  return results;
+}
+
+function attributeUsagesForTag(
+  text: string,
+  tag: RegExpExecArray,
+  index: CssDocIndex,
+): UsageCandidate[] {
+  const attrs = [...tag[0].matchAll(QUOTED_ATTRIBUTE)];
+  const classTokens = attributeClassTokens(attrs, tag.index ?? 0);
+  const base = classTokens.find((token) => index.componentForClass(token.token));
+  if (!base) return [];
+  const context: UsageSiteContext = {
+    base: base.token,
+    tokens: classTokens.map((token) => token.token),
+    elementName: tag[1].toLowerCase(),
+  };
+  return [
+    usageCandidate(text, context, base),
+    ...nonClassAttributeUsages(text, tag, attrs, context, base, index),
+  ];
+}
+
 /** Every `class`/`className` attribute value in the text, with per-token offsets. */
 function classAttributes(text: string): ClassAttr[] {
   const attrs: ClassAttr[] = [];
@@ -678,6 +768,25 @@ function baseComponentInSelector(
   return undefined;
 }
 
+function siblingNameFromToken(
+  token: string,
+  className: string,
+  componentName: string | undefined,
+): string | undefined {
+  const own = stripLeadingDot(className);
+  const prefix =
+    componentName && own.endsWith(componentName)
+      ? own.slice(0, own.length - componentName.length)
+      : "";
+  if (prefix === "" || !token.startsWith(prefix)) return undefined;
+  return token.slice(prefix.length);
+}
+
+function projectSiblingClass(name: string, project: CssDocIndex): string | undefined {
+  const target = project.entries.find((entry) => entry.kind === "component" && entry.name === name);
+  return target?.className ? stripLeadingDot(target.className) : undefined;
+}
+
 /**
  * A class token that isn't a member of `perFile`'s component but names a sibling component in `project`
  * — mask-aware: the reference wears this file's own prefix (e.g. the projected `aaaa` for `${p}`), so
@@ -690,12 +799,10 @@ function siblingComponentClass(
 ): string | undefined {
   for (const e of perFile.entries) {
     if (e.kind !== "component" || !e.className) continue;
-    const own = stripLeadingDot(e.className);
-    const prefix = e.name && own.endsWith(e.name) ? own.slice(0, own.length - e.name.length) : "";
-    if (prefix === "" || !token.startsWith(prefix)) continue;
-    const name = token.slice(prefix.length);
-    const target = project.entries.find((pe) => pe.kind === "component" && pe.name === name);
-    if (target?.className) return stripLeadingDot(target.className);
+    const name = siblingNameFromToken(token, e.className, e.name);
+    if (name === undefined) continue;
+    const targetClass = projectSiblingClass(name, project);
+    if (targetClass) return targetClass;
   }
   return undefined;
 }
@@ -1029,30 +1136,46 @@ export class CssDocLanguageService {
     const scopes = this.scopesFor(text, path);
     const prop = propertyAt(text, offset);
     if (prop) {
-      for (const scope of scopes) {
-        const h = hoverForCustomProperty(prop.name, scope.index);
-        if (h) return { contents: h.contents };
-      }
+      const propertyHover = this.customPropertyUsageHover(prop.name, scopes);
+      if (propertyHover) return propertyHover;
     }
     const classScopes = governing.siblingIndex
       ? [...scopes, { ...governing, index: governing.siblingIndex }]
       : scopes;
     const token = this.usageTokenAt(text, offset, classScopes);
-    if (token) {
-      const scope = this.scopeForBase([token.base ?? token.token], classScopes) ?? governing;
-      const h = hoverForClass(
-        token.base ?? token.token,
-        token.token,
-        scope.index,
-        this.hoverDetail,
-        this.hoverSections,
-        this.hoverSectionOrder,
-        exampleFilter,
-        this.hoverPresentation,
-      );
-      if (h) return { contents: h.contents };
+    return token ? this.classUsageHover(token, classScopes, governing, exampleFilter) : undefined;
+  }
+
+  private customPropertyUsageHover(
+    propertyName: string,
+    scopes: ConfigScope[],
+  ): LspHover | undefined {
+    for (const scope of scopes) {
+      const hover = hoverForCustomProperty(propertyName, scope.index);
+      if (hover) return { contents: hover.contents };
     }
     return undefined;
+  }
+
+  private classUsageHover(
+    token: UsageToken,
+    scopes: ConfigScope[],
+    governing: ConfigScope,
+    exampleFilter?: ExampleFilter | null,
+  ): LspHover | undefined {
+    const base = token.base ?? token.token;
+    const scope = this.scopeForBase([base], scopes) ?? governing;
+    const hover = hoverForClass(
+      base,
+      token.token,
+      scope.index,
+      this.hoverDetail,
+      this.hoverSections,
+      this.hoverSectionOrder,
+      exampleFilter,
+      this.hoverPresentation,
+    );
+    return hover ? { contents: hover.contents } : undefined;
   }
 
   /**
@@ -1178,7 +1301,7 @@ export class CssDocLanguageService {
     text: string,
     offset: number,
     scopes: ConfigScope[],
-  ): { token: string; base?: string } | undefined {
+  ): UsageToken | undefined {
     for (const site of scanClassUsages(text)) {
       const member = site.tokens.find((m) => offset >= m.start && offset <= m.end);
       if (member) {
@@ -1362,27 +1485,9 @@ export class CssDocLanguageService {
   }
 
   private attributeUsages(text: string, index: CssDocIndex): UsageCandidate[] {
-    const results: UsageCandidate[] = [];
-    for (const tag of text.matchAll(ATTRIBUTE_USAGE_TAG)) {
-      const attrs = [...tag[0].matchAll(QUOTED_ATTRIBUTE)];
-      const classTokens = attributeClassTokens(attrs, tag.index);
-      const base = classTokens.find((token) => index.componentForClass(token.token));
-      if (!base) continue;
-      const context: UsageSiteContext = {
-        base: base.token,
-        tokens: classTokens.map((token) => token.token),
-        elementName: tag[1].toLowerCase(),
-      };
-      results.push(usageCandidate(text, context, base));
-      for (const attr of attrs) {
-        if (attr[1] === "class" || attr[1] === "className") continue;
-        const token = `${attr[1]}="${attr[2] ?? attr[3] ?? ""}"`;
-        if (!index.matcher.looksLikeUsage(token, base.token)) continue;
-        const start = tag.index + attr.index;
-        results.push(usageCandidate(text, context, { token, start, end: start + attr[0].length }));
-      }
-    }
-    return results;
+    return [...text.matchAll(ATTRIBUTE_USAGE_TAG)].flatMap((tag) =>
+      attributeUsagesForTag(text, tag, index),
+    );
   }
 
   /**
@@ -1477,41 +1582,13 @@ export class CssDocLanguageService {
    * Returns encoded tokens in LSP format: each token is [line, startChar, length, tokenType, modifiers].
    */
   semanticTokens(text: string, path?: string): LspSemanticToken[] {
-    const tokens: LspSemanticToken[] = [];
-
-    // Parse doc comments in CSS to find cssdoc tags
     const host = path ? detectEmbeddedHost(path) : undefined;
     const projected = host ? projectCss(text, { host }) : text;
     const { configuration } = this.scopeForPath(path);
-    for (const directive of highlightDirectives(projected)) {
-      const position = positionAt(text, directive.start);
-      tokens.push({
-        line: position.line,
-        startCharacter: position.character,
-        length: directive.end - directive.start,
-        tokenType:
-          directive.role === "directive" ? SEMANTIC_TYPES.keyword : SEMANTIC_TYPES.variable,
-        tokenModifiers: 0,
-      });
-    }
-    const docComments = projected.matchAll(SEMANTIC_DOC_COMMENT);
-    for (const block of docComments) {
-      const blockText = block[0];
-      const blockStart = block.index ?? 0;
-      const highlights = highlightDocComment(blockText, configuration);
-      for (const highlight of highlights) {
-        if (highlight.role === "blockTag") {
-          tokens.push(
-            ...semanticBlockTagTokens(text, blockText, blockStart, highlight, highlights),
-          );
-          continue;
-        }
-        const token = semanticHighlightToken(text, blockStart, highlight);
-        if (token) tokens.push(token);
-      }
-    }
-
-    return tokens;
+    return [
+      ...semanticDirectiveTokens(text, projected),
+      ...semanticDocCommentTokens(text, projected, configuration),
+    ];
   }
 
   /**
