@@ -132,34 +132,56 @@ class LanguageServer {
     return host ? projectCss(raw, { host }) : raw;
   };
 
+  private addScopeGroup(
+    groups: Map<string, ScopeGroup>,
+    configFile: CssDocConfigFile,
+    root?: string,
+    file?: string,
+  ): void {
+    const dir = configFile.fileNotFound ? (root ?? "") : dirname(configFile.filePath);
+    const key = `${root ?? ""}\0${dir}`;
+    const group = groups.get(key) ?? { dir, workspaceRoot: root, configFile, files: [] };
+    if (file) group.files.push(file);
+    groups.set(key, group);
+  }
+
+  private addWorkspaceScopeGroups(groups: Map<string, ScopeGroup>): void {
+    for (const root of this.workspaceRoots) {
+      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(root), root);
+      const options = this.optionsFor(root);
+      if (options.providerDiscovery !== false) this.addDiscoveredScopeGroups(groups, root, options);
+    }
+  }
+
+  private addDiscoveredScopeGroups(
+    groups: Map<string, ScopeGroup>,
+    root: string,
+    options: ClientSettings,
+  ): void {
+    try {
+      for (const dir of discoverConfigDirectories(root, options.providerScanDepth ?? 3)) {
+        this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(dir), root);
+      }
+    } catch (error) {
+      this.connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
+    }
+  }
+
+  private addCssScopeGroups(groups: Map<string, ScopeGroup>): void {
+    for (const p of this.cssPaths) {
+      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(dirname(p)), this.rootFor(p), p);
+    }
+  }
+
   private readonly rebuild = (): void => {
     // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
     // a config per package gets one scope per config — each with its own convention/severities/naming.
     const groups = new Map<string, ScopeGroup>();
-    const add = (configFile: CssDocConfigFile, root?: string, file?: string): void => {
-      const dir = configFile.fileNotFound ? (root ?? "") : dirname(configFile.filePath);
-      const key = `${root ?? ""}\0${dir}`;
-      const g = groups.get(key) ?? { dir, workspaceRoot: root, configFile, files: [] };
-      if (file) g.files.push(file);
-      groups.set(key, g);
-    };
-    for (const root of this.workspaceRoots) {
-      add(CssDocConfigFile.loadForFolder(root), root);
-      const options = this.optionsFor(root);
-      if (options.providerDiscovery !== false) {
-        try {
-          for (const dir of discoverConfigDirectories(root, options.providerScanDepth ?? 3)) {
-            add(CssDocConfigFile.loadForFolder(dir), root);
-          }
-        } catch (error) {
-          this.connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
-        }
-      }
+    this.addWorkspaceScopeGroups(groups);
+    this.addCssScopeGroups(groups);
+    if (groups.size === 0) {
+      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(process.cwd()));
     }
-    for (const p of this.cssPaths) {
-      add(CssDocConfigFile.loadForFolder(dirname(p)), this.rootFor(p), p);
-    }
-    if (groups.size === 0) add(CssDocConfigFile.loadForFolder(process.cwd()));
     this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
   };
 
