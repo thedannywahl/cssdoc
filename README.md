@@ -56,11 +56,11 @@ and the CSS/HTML language services share one core.
 ```sh
 vp install        # install dependencies
 vp run -r build   # build every package
-vp run check      # format + lint (including JSON) + type-check + schema check
+vp run check      # generated contracts + Fallow + format + lint + types + schemas
 vp run lint:json  # JSON/JSONC syntax and data-interchange checks
 vp run docs:lint  # authored docs Markdown syntax and link-text checks
 vp run type-check # run tsc across every workspace project
-vp run -r test    # run every package's tests
+vp run test       # health/lint policy probes + every package's tests
 vp run check:publish # check each package with publint and ATTW
 ```
 
@@ -112,6 +112,12 @@ serialization remain valid. Template interpolation also accepts Error, URL, and 
 the standard libraries or Node's declarations; a user-defined type with the same name isn't exempt.
 Syntax, layout, copying, and heuristic recommendations remain warnings rather than automatic
 correctness failures.
+
+Classic complexity above 20 and nesting deeper than four are errors. Function length above 80
+nonblank, noncomment lines remains advisory: fixture payloads, grammar tables, and nested registration
+callbacks aren't control-flow complexity. The required Fallow gate independently requires project
+grade A and rejects cyclomatic complexity above 20 or cognitive complexity above 15. Estimated CRAP
+remains advisory. See the [Fallow rollout](docs/fallow-adoption.md) for the measurements and policy.
 
 Disabled rules remain deliberate, not a waiver for existing diagnostics:
 

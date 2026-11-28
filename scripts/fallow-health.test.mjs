@@ -168,3 +168,39 @@ test("the native score gate independently rejects a project below 85", () => {
   });
   expect(result.status).toBe(1);
 });
+
+test.each([
+  ["complexity", 19, 21],
+  ["max-depth", 4, 5],
+])(
+  "the actual workspace Oxlint configuration enforces %s at its boundary",
+  (rule, safeSize, unsafeSize) => {
+    const dir = mkdtempSync(join(resolve("scripts"), ".fallow-lint-fixture-"));
+    temporary.push(dir);
+    const file = join(dir, "probe.ts");
+    const source = (size) => {
+      const body =
+        rule === "complexity"
+          ? Array.from(
+              { length: size },
+              (_, index) => `if (value === ${index}) return ${index};`,
+            ).join("\n")
+          : `${"if (value > 0) {".repeat(size)}return value;${"}".repeat(size)}`;
+      return `/** Lint policy probe. */\nexport function probe(value: number): number {\n${body}\nreturn -1;\n}\n`;
+    };
+    const lint = () =>
+      spawnSync("vp", ["check", "--no-fmt", file], {
+        cwd: resolve("."),
+        env,
+        encoding: "utf8",
+      });
+    writeFileSync(file, source(safeSize));
+    const safe = lint();
+    expect(safe.status).toBe(0);
+    writeFileSync(file, source(unsafeSize));
+    const unsafe = lint();
+    expect(unsafe.status).toBe(1);
+    expect(unsafe.stdout + unsafe.stderr).toContain(`eslint(${rule})`);
+  },
+  30_000,
+);

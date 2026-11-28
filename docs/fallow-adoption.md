@@ -195,9 +195,9 @@ All 28 builds, 43 checks, 27 test tasks, 52 publication checks, and the docs bui
 
 ## Stage 4: complexity pilot
 
-The shared Oxlint config now pilots classic complexity at 20, nesting depth at four, and
-function length at 80 nonblank, noncomment lines. These remain warnings while the findings
-are reviewed; the initial workspace run reports 125 warnings and no errors.
+Stage 4 started by piloting classic complexity at 20, nesting depth at four, and
+function length at 80 nonblank, noncomment lines. The initial warning-only workspace
+run reported 125 warnings and no errors.
 
 The canonical grammar dispatcher previously measured 110 cyclomatic and 129 cognitive
 complexity. It now dispatches through typed, own-property-checked handlers. Membership
@@ -257,7 +257,77 @@ complexity falls from 488 to 304, and its maintainability index improves from 82
 The workspace warning pilot falls to 99 warnings with zero errors, and the parser file has
 no Oxlint diagnostics. The core build, all 43 checks, all 28 test tasks, all 52 publication
 checks, and the docs build pass, including the packed full/lite contracts.
-Other workspace hotspots remain; Stage 4 and strict health activation are still in progress.
+That slice left other workspace hotspots; the workspace-wide pass below closes Stage 4.
+
+### Workspace phases and final gate
+
+The remaining refactors separate lexical scanning and recovery, index construction and reference
+resolution, diagnostic/hover/highlighting aspects, renderer assembly, configuration loading,
+embedded projection, editor lookup, semantic-token emission, and syntax highlighting.
+Shared lexical boundaries preserve escape handling, bracket depth, inclusive/exclusive cursors,
+and malformed-input recovery. Index numeric normalization shares arithmetic without merging
+different unit-uncertainty policies. No new public helper or full-only `/lite` dependency is needed.
+
+The editor now reads `ParsedDoc.annotations` directly: the parser guarantees a Map, so the legacy
+fallback parser was unreachable. The playground separates entry, member, and property presentation
+from editor state and diagnostics. Prose rendering stays consumer-owned, and each component retains
+scoped styling. All three presets render parts, states, slots, properties, examples, and diagrams.
+A browser edit assigning `--tabs-gap: 2rem` updates the resolved-property marker without page errors.
+
+The complete graph-only report improves from **A 89.2 to A 93.2**. Structural violations fall from
+**76 to zero** across 3,770 analyzed functions. All 117 remaining complexity findings are estimated
+CRAP advisories. The report has kind `health`, schema 13, and no complexity score penalty.
+The native policy-detector diagnostic remains visible: rule packs haven't been configured, so
+policy violations haven't been measured. That isn't evidence of a clean security/policy analysis.
+
+The following comparisons use the same complete before/after reports. Mean MI is the arithmetic
+mean of native per-file maintainability indices for each owner, not a reconstructed package grade.
+The last column is a separate current native `health --workspace <name>` score. Native scope
+selection recalibrates score penalties; it doesn't simply repeat the whole-project grade.
+
+| Scope                   | Mean MI, before / after | Total cognitive, before / after | Current scoped grade/score |
+| ----------------------- | ----------------------- | ------------------------------- | -------------------------- |
+| Core                    | 87.6 / 87.6             | 1,644 / 1,523                   | A 87.5                     |
+| Index                   | 87.3 / 87.6             | 677 / 513                       | B 80.0                     |
+| Providers               | 89.9 / 90.2             | 775 / 584                       | A 90.0                     |
+| Config                  | 89.2 / 89.2             | 281 / 251                       | B 80.0                     |
+| Embedded                | 86.0 / 86.1             | 188 / 164                       | A 85.9                     |
+| Markdown                | 86.8 / 86.9             | 394 / 356                       | A 85.3                     |
+| HTML                    | 87.6 / 87.6             | 98 / 98                         | B 82.9                     |
+| LLM digest              | 88.7 / 88.5             | 45 / 39                         | B 80.0                     |
+| TypeDoc                 | 91.4 / 91.4             | 26 / 26                         | B 80.0                     |
+| Language server         | 87.4 / 87.6             | 684 / 528                       | A 85.2                     |
+| VS Code                 | 95.2 / 95.2             | 126 / 114                       | A 90.0                     |
+| CSS CodeMirror          | 88.2 / 88.2             | 98 / 64                         | A 90.0                     |
+| Grammarkdown CodeMirror | 90.7 / 90.7             | 69 / 38                         | A 90.0                     |
+| Docs                    | 92.8 / 91.8             | 300 / 241                       | A 90.0                     |
+
+The core's mean MI doesn't deteriorate. The small LLM MI decline and docs decline are retained in
+the comparison, not hidden by the project average; the docs scored-file set grows from 19 to 23.
+Every scope has zero structural violations. The B scores retain native unit-size and hotspot
+penalties: the gate requires whole-project A, not package-wide A or suppression of size/churn evidence.
+
+Classic complexity at 20 and depth at four are now errors, including in tests. The final TextMate
+test shares capture-object setup rather than accumulating repeated optional-chain branches.
+Real `vp check --no-fmt` probes verify passing exact boundaries and failing excess complexity/depth
+under the workspace config. Native Fallow probes independently reject nested branching at grade A.
+
+Function length remains advisory at 80, excluding blank lines and comments. Its remaining findings
+include fixture payloads, ordered grammar tables, local capture-discovery closures, and the outer
+language-server registration function counting its nested handlers. Splitting these solely to meet
+a physical-line cap would obscure ownership or ordering. No threshold was raised, no test directory
+was exempted, and no structural disable was added. The full lint run has zero errors and 22 warnings.
+
+Three new scanner clone groups and a numeric-normalization clone were consolidated rather than
+ignored. The separate Markdown visitor exception was re-reviewed under its new fingerprint.
+All 12 remaining exceptions match the current pre-exception report: 0.76% raw duplication and
+zero unreviewed groups, with the frozen 1% adjusted cap unchanged.
+
+`vp run ready` passes all 156 tasks, including builds, generated contracts, full/production
+dead code, architecture, duplication, strict health, lint, types, tests, publication, and docs.
+The core's 298 tests retain packed full/lite contracts; an uncached regex run passes 1,815 tests,
+including generator drift and actual Oxlint integration. The bundled VS Code smoke tests pass.
+Stages 5 and 6 remain pending; no hosted Linux run or Snyk scan is claimed.
 
 ### Health and coverage policy
 
@@ -267,13 +337,13 @@ until the Stage 6 measured-coverage pilot proves source mapping and workload com
 No estimated CRAP finding alone fails the structural gate.
 
 Use `vp run fallow:health:report` for the complete advisory report and
-`vp run check:fallow:health` to exercise the prepared strict policy. Both tasks are uncached.
+`vp run check:fallow:health` to exercise the strict policy. Both tasks are uncached.
 The strict command explicitly selects `--complexity` alongside `--min-score 85` and
 `--min-severity moderate`. On the pin, `--min-score` alone selects score-only analysis:
 adding a severity flag without selecting complexity can falsely pass. Moderate severity
 includes every structural violation, not just the highest-severity subset.
-The strict task remains separate from `check:fallow` while the remaining structural
-refactors are in progress; it isn't expected to pass yet.
+`check:fallow` now invokes the strict task after its graph and duplication gates.
+The existing `check` and release-readiness paths inherit it once, before type-checking.
 
 These tasks and `fallow:report` first reject `FALLOW_COVERAGE`, `FALLOW_COVERAGE_ROOT`,
 `health.coverage`, `health.coverageRoot`, and either automatic coverage location:

@@ -144,7 +144,7 @@ const config: UserConfig = mergeConfig(
         "check:fallow": {
           cache: false,
           command:
-            "vp exec fallow dead-code --fail-on-issues --no-cache && vp exec fallow dead-code --production --fail-on-issues --no-cache && vp exec fallow architecture --fail-on-issues --no-cache && vp exec fallow dupes --fail-on-issues --no-cache",
+            "vp exec fallow dead-code --fail-on-issues --no-cache && vp exec fallow dead-code --production --fail-on-issues --no-cache && vp exec fallow architecture --fail-on-issues --no-cache && vp exec fallow dupes --fail-on-issues --no-cache && vp run check:fallow:health",
         },
         test: {
           cache: false,
