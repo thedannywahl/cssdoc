@@ -548,10 +548,7 @@ function collectCustomStateSelectors(
   acc: Collected,
   pattern: typeof CSSDOC_CUSTOM_STATE_SELECTOR,
 ): void {
-  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
-    const name = requiredCapture(match.groups.name);
-    if (!acc.states.has(name)) acc.states.set(name, { name, kind: "custom" });
-  }
+  collectNamedSelectorMatches(selector, acc.states, pattern, (name) => ({ name, kind: "custom" }));
 }
 
 /** Collect pseudo-class states exposed by the modifier convention. */
@@ -590,9 +587,19 @@ function collectShadowPartSelectors(
   acc: Collected,
   pattern: typeof CSSDOC_SHADOW_PART_SELECTOR,
 ): void {
-  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
-    const name = requiredCapture(match.groups.name);
-    if (!acc.shadowParts.has(name)) acc.shadowParts.set(name, { name });
+  collectNamedSelectorMatches(selector, acc.shadowParts, pattern, (name) => ({ name }));
+}
+
+/** Adds unique named captures from a global selector pattern to its destination map. */
+function collectNamedSelectorMatches<T>(
+  selector: string,
+  target: Map<string, T>,
+  pattern: RegExp,
+  create: (name: string) => T,
+): void {
+  for (const match of selector.matchAll(pattern)) {
+    const name = requiredCapture(match.groups?.name);
+    if (!target.has(name)) target.set(name, create(name));
   }
 }
 

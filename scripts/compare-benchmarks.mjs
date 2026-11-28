@@ -14,42 +14,55 @@ const environmentKeys = [
   "fixtureRevision",
 ];
 
-function readRun(directory) {
-  const resolvedDirectory = resolve(directory);
-  const metadata = JSON.parse(readFileSync(resolve(resolvedDirectory, "metadata.json"), "utf8"));
+function readMetadata(directory) {
+  const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
   if (metadata.schemaVersion !== 1 || !Array.isArray(metadata.workloads)) {
-    throw new Error(`Unsupported benchmark metadata in ${resolvedDirectory}.`);
+    throw new Error(`Unsupported benchmark metadata in ${directory}.`);
   }
   const missingMetadata = ["commit", ...environmentKeys].filter(
     (key) => typeof metadata[key] !== "string" || metadata[key].length === 0,
   );
   if (missingMetadata.length > 0) {
     throw new Error(
-      `Benchmark metadata in ${resolvedDirectory} is missing: ${missingMetadata.join(", ")}.`,
+      `Benchmark metadata in ${directory} is missing: ${missingMetadata.join(", ")}.`,
     );
   }
+  return metadata;
+}
 
+function readLatency(directory, filename, workload) {
+  const { latency } = JSON.parse(readFileSync(resolve(directory, filename), "utf8"));
+  const valid =
+    typeof latency?.mean === "number" &&
+    Number.isFinite(latency.mean) &&
+    latency.mean > 0 &&
+    typeof latency.rme === "number" &&
+    Number.isFinite(latency.rme) &&
+    typeof latency.samplesCount === "number" &&
+    latency.samplesCount > 0;
+  if (!valid) throw new Error(`Invalid latency result for ${workload} in ${directory}.`);
+  return latency;
+}
+
+function readResults(directory) {
   const results = new Map();
-  for (const entry of readdirSync(resolvedDirectory, { withFileTypes: true })) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".json") || entry.name === "metadata.json") {
       continue;
     }
     const workload = basename(entry.name, ".json");
-    const result = JSON.parse(readFileSync(resolve(resolvedDirectory, entry.name), "utf8"));
-    if (
-      typeof result.latency?.mean !== "number" ||
-      !Number.isFinite(result.latency.mean) ||
-      result.latency.mean <= 0 ||
-      typeof result.latency?.rme !== "number" ||
-      !Number.isFinite(result.latency.rme) ||
-      typeof result.latency?.samplesCount !== "number" ||
-      result.latency.samplesCount <= 0
-    ) {
-      throw new Error(`Invalid latency result for ${workload} in ${resolvedDirectory}.`);
-    }
-    results.set(workload, result.latency);
+    results.set(workload, readLatency(directory, entry.name, workload));
   }
-  return { directory: resolvedDirectory, metadata, results };
+  return results;
+}
+
+function readRun(directory) {
+  const resolvedDirectory = resolve(directory);
+  return {
+    directory: resolvedDirectory,
+    metadata: readMetadata(resolvedDirectory),
+    results: readResults(resolvedDirectory),
+  };
 }
 
 function median(values) {
@@ -65,41 +78,39 @@ function formatLatency(value) {
 function assertSameEnvironment(allRuns) {
   const referenceMetadata = allRuns[0].metadata;
   for (const run of allRuns.slice(1)) {
-    for (const key of environmentKeys) {
-      if (run.metadata[key] !== referenceMetadata[key]) {
-        throw new Error(
-          `Incompatible benchmark environment: ${key} differs between ` +
-            `${allRuns[0].directory} and ${run.directory}.`,
-        );
-      }
+    const changedKey = environmentKeys.find((key) => run.metadata[key] !== referenceMetadata[key]);
+    if (changedKey) {
+      throw new Error(
+        `Incompatible benchmark environment: ${changedKey} differs between ` +
+          `${allRuns[0].directory} and ${run.directory}.`,
+      );
     }
   }
 }
 
+function workloadSetChanges(run, label) {
+  const actualWorkloads = new Set(run.results.keys());
+  const missing = expectedWorkloads
+    .filter((workload) => !actualWorkloads.has(workload))
+    .map((workload) => `${label} is missing ${workload}`);
+  const unexpected = [...actualWorkloads]
+    .filter((workload) => !expectedWorkloads.includes(workload))
+    .map((workload) => `${label} has unexpected workload ${workload}`);
+  const metadataWorkloads = new Set(run.metadata.workloads);
+  const metadataMatches =
+    metadataWorkloads.size === actualWorkloads.size &&
+    [...metadataWorkloads].every((workload) => actualWorkloads.has(workload));
+  return [
+    ...missing,
+    ...unexpected,
+    ...(metadataMatches ? [] : [`${label} metadata does not match its result files`]),
+  ];
+}
+
 function findBaselineChanges(runsBySide) {
-  const baselineChanges = [];
-  for (const [side, runs] of runsBySide) {
-    for (const [index, run] of runs.entries()) {
-      const label = `trial ${index + 1} ${side}`;
-      const actualWorkloads = new Set(run.results.keys());
-      for (const workload of expectedWorkloads) {
-        if (!actualWorkloads.has(workload)) baselineChanges.push(`${label} is missing ${workload}`);
-      }
-      for (const workload of actualWorkloads) {
-        if (!expectedWorkloads.includes(workload)) {
-          baselineChanges.push(`${label} has unexpected workload ${workload}`);
-        }
-      }
-      const metadataWorkloads = new Set(run.metadata.workloads);
-      if (
-        metadataWorkloads.size !== actualWorkloads.size ||
-        [...metadataWorkloads].some((workload) => !actualWorkloads.has(workload))
-      ) {
-        baselineChanges.push(`${label} metadata does not match its result files`);
-      }
-    }
-  }
-  return baselineChanges;
+  return runsBySide.flatMap(([side, runs]) =>
+    runs.flatMap((run, index) => workloadSetChanges(run, `trial ${index + 1} ${side}`)),
+  );
 }
 
 function createRows(baseRuns, headRuns) {

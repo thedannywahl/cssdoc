@@ -788,24 +788,36 @@ function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOp
   if (m.deprecated || alias) {
     return modifierStatusRow(m, options, alias, Boolean(aliasFromDescription));
   }
-  if (m.interaction) {
-    const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
-    const cellText = m.description ? `${marker} — ${escProse(m.description)}` : marker;
-    return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
-  }
-  if (m.affects?.length) {
-    const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
-    const notes = m.affects.map((a) => {
-      const resolved = options.resolveComponent?.(a.component);
-      const target = resolved
-        ? `[${escProse(resolved.name)}](${resolved.href}).${a.target}`
-        : `\`${a.component}.${a.target}\``;
-      return a.description ? `${target} — ${escProse(a.description)}` : target;
-    });
-    const cellText = `${marker}: ${notes.join("; ")}`;
-    return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
-  }
+  if (m.interaction) return interactionModifierRow(m, options);
+  if (m.affects?.length) return affectsModifierRow(m, options);
   return [`\`.${m.name}\``, cell(m.description)];
+}
+
+/** Formats the interaction marker for one modifier row. */
+function interactionModifierRow(
+  modifier: CssDocEntry["modifiers"][number],
+  options: RenderEntryOptions,
+): string[] {
+  const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
+  const cellText = modifier.description ? `${marker} — ${escProse(modifier.description)}` : marker;
+  return [`\`.${modifier.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+}
+
+/** Formats the affects marker and any resolved component links for one modifier row. */
+function affectsModifierRow(
+  modifier: CssDocEntry["modifiers"][number],
+  options: RenderEntryOptions,
+): string[] {
+  const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
+  const notes = (modifier.affects ?? []).map((affect) => {
+    const resolved = options.resolveComponent?.(affect.component);
+    const target = resolved
+      ? `[${escProse(resolved.name)}](${resolved.href}).${affect.target}`
+      : `\`${affect.component}.${affect.target}\``;
+    return affect.description ? `${target} — ${escProse(affect.description)}` : target;
+  });
+  const cellText = `${marker}: ${notes.join("; ")}`;
+  return [`\`.${modifier.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
 /** Formats a modifier deprecation marker and its replacement advice. */
@@ -853,71 +865,61 @@ function modifierStatusRow(
 
 /** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
 function memberSections(entry: CssDocEntry, fragments: Fragments): void {
-  if (entry.parts.length > 0) {
-    fragments.parts.push(
-      "## Parts",
-      "",
-      ...table(
-        ["Part", "Description"],
-        entry.parts.map((p) => [`\`.${p.name}\``, cell(p.description)]),
-      ),
-    );
-  }
+  appendTableSection(
+    fragments.parts,
+    "Parts",
+    ["Part", "Description"],
+    entry.parts.map((part) => [`\`.${part.name}\``, cell(part.description)]),
+  );
+  appendTableSection(
+    fragments.shadowParts,
+    "Shadow parts",
+    ["Part", "Description"],
+    entry.shadowParts.map((part) => [`\`::part(${part.name})\``, cell(part.description)]),
+  );
+  appendTableSection(
+    fragments.pseudoElements,
+    "Pseudo-elements",
+    ["Pseudo-element", "Description"],
+    entry.pseudoElements.map((element) => [`\`::${element.name}\``, cell(element.description)]),
+  );
+  appendTableSection(
+    fragments.states,
+    "States",
+    ["State", "Description"],
+    entry.states.map((state) => [
+      `\`${
+        state.kind === "custom"
+          ? `:state(${state.name})`
+          : state.kind === "pseudo-class"
+            ? `:${state.name}`
+            : state.kind === "attribute"
+              ? (state.selector ?? `[${state.name}]`)
+              : `.${state.name}`
+      }\``,
+      cell(state.description),
+    ]),
+  );
+  appendTableSection(
+    fragments.slots,
+    "Slots",
+    ["Slot", "Description"],
+    entry.slots.map((slot) => [
+      slot.name ? `\`${slot.name}\`` : "_(default)_",
+      cell(slot.description),
+    ]),
+  );
+}
 
-  if (entry.shadowParts.length > 0) {
-    fragments.shadowParts.push(
-      "## Shadow parts",
-      "",
-      ...table(
-        ["Part", "Description"],
-        entry.shadowParts.map((p) => [`\`::part(${p.name})\``, cell(p.description)]),
-      ),
-    );
-  }
-
-  if (entry.pseudoElements.length > 0) {
-    fragments.pseudoElements.push(
-      "## Pseudo-elements",
-      "",
-      ...table(
-        ["Pseudo-element", "Description"],
-        entry.pseudoElements.map((p) => [`\`::${p.name}\``, cell(p.description)]),
-      ),
-    );
-  }
-
-  if (entry.states.length > 0) {
-    fragments.states.push(
-      "## States",
-      "",
-      ...table(
-        ["State", "Description"],
-        entry.states.map((s) => [
-          `\`${
-            s.kind === "custom"
-              ? `:state(${s.name})`
-              : s.kind === "pseudo-class"
-                ? `:${s.name}`
-                : s.kind === "attribute"
-                  ? (s.selector ?? `[${s.name}]`)
-                  : `.${s.name}`
-          }\``,
-          cell(s.description),
-        ]),
-      ),
-    );
-  }
-
-  if (entry.slots.length > 0) {
-    fragments.slots.push(
-      "## Slots",
-      "",
-      ...table(
-        ["Slot", "Description"],
-        entry.slots.map((s) => [s.name ? `\`${s.name}\`` : "_(default)_", cell(s.description)]),
-      ),
-    );
-  }
+/** Appends a Markdown table section only when it has rows. */
+function appendTableSection(
+  target: string[],
+  title: string,
+  headers: string[],
+  rows: string[][],
+): void {
+  if (rows.length === 0) return;
+  target.push(`## ${title}`, "", ...table(headers, rows));
 }
 
 /** Renders structure views and returns resolved child components. */
@@ -931,22 +933,41 @@ function renderStructureContent(
   if (entry.structureDescription) {
     fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
   }
+  const { variants, normalizedStructure } = normalizedStructureContent(entry);
   // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
   // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
   const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
   const view = options.structureView ?? "both";
-  const variants = entry.structureVariants?.map((variant) => ({
-    ...variant,
-    nodes: normalizeStructureRefCardinality(variant.nodes),
-  }));
-  const normalizedStructure = normalizeStructureRefCardinality(entry.structure ?? []);
-
   renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
-  if (!options.resolveComponent) return [];
+  return structureSubcomponents(variants, normalizedStructure, self, options.resolveComponent);
+}
+
+/** Normalizes structures and variants before their Markdown rendering. */
+function normalizedStructureContent(entry: CssDocEntry): {
+  variants: CssDocEntry["structureVariants"];
+  normalizedStructure: StructureNode[];
+} {
+  return {
+    variants: entry.structureVariants?.map((variant) => ({
+      ...variant,
+      nodes: normalizeStructureRefCardinality(variant.nodes),
+    })),
+    normalizedStructure: normalizeStructureRefCardinality(entry.structure ?? []),
+  };
+}
+
+/** Resolves the child components referenced by a normalized structure. */
+function structureSubcomponents(
+  variants: CssDocEntry["structureVariants"],
+  normalizedStructure: StructureNode[],
+  self: string,
+  resolveComponent: RenderEntryOptions["resolveComponent"],
+): Array<{ name: string; href: string }> {
+  if (!resolveComponent) return [];
   const groups = variants?.length
     ? variants.map((variant) => variant.nodes)
     : [normalizedStructure];
-  return subcomponentsOf(groups, self, options.resolveComponent);
+  return subcomponentsOf(groups, self, resolveComponent);
 }
 
 /** Renders structure content and its combined subcomponent section. */
@@ -1077,74 +1098,54 @@ function renderVariantSections(
 
 /** Renders tables for declared properties, functions, animations, layers, and conditions. */
 function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
-  if (entry.cssPropertiesDeclared.length > 0) {
-    fragments.cssProperties.push(
-      "## Custom properties",
-      "",
-      ...table(
-        ["Property", "Type", "Default", "Description"],
-        entry.cssPropertiesDeclared.map((p) => [
-          `\`${p.name}\``,
-          code(p.syntax),
-          code(p.defaultValue),
-          cell(p.description),
-        ]),
+  appendTableSection(
+    fragments.cssProperties,
+    "Custom properties",
+    ["Property", "Type", "Default", "Description"],
+    entry.cssPropertiesDeclared.map((property) => [
+      `\`${property.name}\``,
+      code(property.syntax),
+      code(property.defaultValue),
+      cell(property.description),
+    ]),
+  );
+  appendTableSection(
+    fragments.functions,
+    "Functions",
+    ["Function", "Parameters", "Returns", "Description"],
+    entry.functions.map((fn) => [
+      `\`${fn.name}\``,
+      fn.parameters.length > 0
+        ? fn.parameters.map((parameter) => `\`${parameter}\``).join(", ")
+        : "—",
+      code(fn.result),
+      cell(fn.description),
+    ]),
+  );
+  appendTableSection(
+    fragments.animations,
+    "Animations",
+    ["Animation", "Description"],
+    entry.animations.map((animation) => [`\`${animation.name}\``, cell(animation.description)]),
+  );
+  appendTableSection(
+    fragments.layers,
+    "Cascade layers",
+    ["Layer", "Description"],
+    entry.layers.map((layer) => [`\`${layer.name}\``, cell(layer.description)]),
+  );
+  appendTableSection(
+    fragments.conditions,
+    "Conditions",
+    ["Type", "Query", "Description"],
+    entry.conditions.map((condition) => [
+      condition.type,
+      code(
+        condition.containerName ? `${condition.containerName} ${condition.query}` : condition.query,
       ),
-    );
-  }
-
-  if (entry.functions.length > 0) {
-    fragments.functions.push(
-      "## Functions",
-      "",
-      ...table(
-        ["Function", "Parameters", "Returns", "Description"],
-        entry.functions.map((f) => [
-          `\`${f.name}\``,
-          f.parameters.length > 0 ? f.parameters.map((p) => `\`${p}\``).join(", ") : "—",
-          code(f.result),
-          cell(f.description),
-        ]),
-      ),
-    );
-  }
-
-  if (entry.animations.length > 0) {
-    fragments.animations.push(
-      "## Animations",
-      "",
-      ...table(
-        ["Animation", "Description"],
-        entry.animations.map((a) => [`\`${a.name}\``, cell(a.description)]),
-      ),
-    );
-  }
-
-  if (entry.layers.length > 0) {
-    fragments.layers.push(
-      "## Cascade layers",
-      "",
-      ...table(
-        ["Layer", "Description"],
-        entry.layers.map((l) => [`\`${l.name}\``, cell(l.description)]),
-      ),
-    );
-  }
-
-  if (entry.conditions.length > 0) {
-    fragments.conditions.push(
-      "## Conditions",
-      "",
-      ...table(
-        ["Type", "Query", "Description"],
-        entry.conditions.map((c) => [
-          c.type,
-          code(c.containerName ? `${c.containerName} ${c.query}` : c.query),
-          cell(c.description),
-        ]),
-      ),
-    );
-  }
+      cell(condition.description),
+    ]),
+  );
 }
 
 /** Renders consumed-token and trailing prose sections. */

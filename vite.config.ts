@@ -25,6 +25,9 @@ const config: UserConfig = mergeConfig(
         "scripts/fallow-health.test.mjs",
         "scripts/fallow-audit.test.mjs",
         "scripts/compare-benchmarks.test.mjs",
+        "scripts/sync-zed-version.test.mjs",
+        "scripts/update-zed-registry.test.mjs",
+        "scripts/update-zed-registry-integration.test.mjs",
       ],
       exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
       coverage: {
@@ -235,7 +238,7 @@ const config: UserConfig = mergeConfig(
         test: {
           cache: false,
           command:
-            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs && vp run -r test",
+            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs scripts/sync-zed-version.test.mjs scripts/update-zed-registry.test.mjs scripts/update-zed-registry-integration.test.mjs && vp run -r test",
         },
         "test:coverage": {
           cache: false,

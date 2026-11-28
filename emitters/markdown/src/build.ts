@@ -48,18 +48,33 @@ export interface SidebarItem {
 
 /** Validates the supported sidebar fields while allowing theme-specific extras. */
 function isSidebarItem(value: unknown): value is SidebarItem {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  if (!isRecord(value) || typeof value.text !== "string") return false;
   return (
-    "text" in value &&
-    typeof value.text === "string" &&
-    (!("link" in value) || value.link === undefined || typeof value.link === "string") &&
-    (!("collapsed" in value) ||
-      value.collapsed === undefined ||
-      typeof value.collapsed === "boolean") &&
-    (!("items" in value) ||
-      value.items === undefined ||
-      (Array.isArray(value.items) && value.items.every((item: unknown) => isSidebarItem(item))))
+    hasOptionalString(value, "link") &&
+    hasOptionalBoolean(value, "collapsed") &&
+    hasValidItems(value)
   );
+}
+
+/** Narrows a non-array object to a string-keyed record. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Checks an optional property whose defined values must be strings. */
+function hasOptionalString(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || value[key] === undefined || typeof value[key] === "string";
+}
+
+/** Checks an optional property whose defined values must be booleans. */
+function hasOptionalBoolean(value: Record<string, unknown>, key: string): boolean {
+  return !(key in value) || value[key] === undefined || typeof value[key] === "boolean";
+}
+
+/** Validates nested sidebar items recursively when the property is present. */
+function hasValidItems(value: Record<string, unknown>): boolean {
+  if (!("items" in value) || value.items === undefined) return true;
+  return Array.isArray(value.items) && value.items.every((item: unknown) => isSidebarItem(item));
 }
 
 /**

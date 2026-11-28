@@ -10,8 +10,8 @@ function hasUnsafeUrlShape(value: string): boolean {
   );
 }
 
-/** Detects ASCII and C1 control characters in a decoded URL. */
-function hasControlCharacters(value: string): boolean {
+/** Detects C0, DEL, and C1 control characters in public input strings. */
+export function hasControlCharacters(value: string): boolean {
   for (const char of value) {
     const codePoint = char.codePointAt(0)!;
     if (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) return true;

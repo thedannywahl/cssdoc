@@ -1934,6 +1934,11 @@ function findProperty(
   return undefined;
 }
 
+/** Adds a resolved custom-property value to the hover when available. */
+function appendPropertyHoverValue(lines: string[], label: string, value: string | undefined): void {
+  if (value) lines.push("", `${label}: ${codeSpan(value)}`);
+}
+
 /** Providers for custom property documentation and usage. */
 export const customProperty = {
   /** Author-side: a registered property's default (`initial-value`/`@defaultValue`) must match its syntax. */
@@ -2032,10 +2037,9 @@ export const customProperty = {
     if (!found && declared === undefined) return undefined;
     const p = found?.record.entry.cssPropertiesDeclared[found.index];
     const lines = [`${codeSpan(name)}${p?.syntax ? ` — ${linkedSyntax(p.syntax)}` : ""}`];
-    const value = declared ?? p?.defaultValue;
-    if (value) lines.push("", `Value: ${codeSpan(value)}`);
+    appendPropertyHoverValue(lines, "Value", declared ?? p?.defaultValue);
     // The value it computes to, following `var()` references through the sheet (dev-tools style).
-    if (resolved) lines.push("", `Resolves to: ${codeSpan(resolved)}`);
+    appendPropertyHoverValue(lines, "Resolves to", resolved);
     if (p?.description) lines.push("", p.description);
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },

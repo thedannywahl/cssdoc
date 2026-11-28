@@ -14,6 +14,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CssRecordKind } from "./model.ts";
+import { hasControlCharacters } from "./prose-url.ts";
 import {
   consumeCssLexical,
   startCssQuoteOrComment,
@@ -127,21 +128,21 @@ function sourceKey(text: string): string | undefined {
     if (error instanceof SyntaxError) return undefined;
     throw error;
   }
+  return isPortableSourceKey(value) ? value : undefined;
+}
+
+/** Rejects absolute, traversing, and otherwise non-portable source keys. */
+function isPortableSourceKey(value: unknown): value is string {
+  if (typeof value !== "string" || !value) return false;
   if (
-    typeof value !== "string" ||
-    !value ||
     value.startsWith(FORWARD_SLASH_CHAR) ||
     value.includes(BACKSLASH_CHAR) ||
     DRIVE_ROOT.exec(value) !== null ||
     value.split(FORWARD_SLASH_CHAR).some((part) => !part || part === "." || part === "..")
   ) {
-    return undefined;
+    return false;
   }
-  for (const char of value) {
-    const code = char.codePointAt(0)!;
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return undefined;
-  }
-  return value;
+  return !hasControlCharacters(value);
 }
 
 /** Finds the closing parenthesis of a reference qualifier, respecting quoted text. */

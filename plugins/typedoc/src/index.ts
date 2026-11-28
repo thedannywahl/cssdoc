@@ -52,6 +52,12 @@ declare module "typedoc" {
  * @param app - The TypeDoc application.
  */
 export function load(app: Application): void {
+  registerCssdocOptions(app);
+  registerCssdocRenderer(app);
+}
+
+/** Registers the options that configure CSS page generation. */
+function registerCssdocOptions(app: Application): void {
   app.options.addDeclaration({
     name: "cssdocCss",
     help: "CSS source file paths whose doc comments become the CSS reference.",
@@ -89,7 +95,10 @@ export function load(app: Application): void {
     map: { base: "base", global: "global" },
     defaultValue: "base",
   });
+}
 
+/** Connects TypeDoc's final render event to CSS page generation. */
+function registerCssdocRenderer(app: Application): void {
   app.renderer.on(RendererEvent.END, (event: RendererEvent) => {
     const css = app.options.getValue("cssdocCss");
     if (css.length === 0) return;

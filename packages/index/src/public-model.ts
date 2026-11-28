@@ -184,6 +184,74 @@ function projectEntryProse(
   };
 }
 
+/** Removes private annotations and references to their IDs from a projected entry. */
+function projectPublicReferences(entry: CssDocEntry) {
+  const privateAnnotationIds = new Set(
+    entry.annotations
+      .filter((annotation) => annotation.private)
+      .map((annotation) => String(annotation.ref)),
+  );
+  return {
+    annotations: entry.annotations.filter((annotation) => !annotation.private),
+    refs: entry.refs.filter((ref) => {
+      if (typeof ref === "object" && ref.private) return false;
+      const id = String(typeof ref === "object" ? ref.ref : ref);
+      return !privateAnnotationIds.has(id);
+    }),
+  };
+}
+
+/** Projects the prose-bearing member collections of an entry. */
+function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof memberProjectors>) {
+  const { described, modifier, part } = members;
+  return {
+    modifiers: entry.modifiers.map((item, i) => modifier(item, `modifiers[${i}]`)),
+    parts: entry.parts.map((item, i) => part(item, `parts[${i}]`)),
+    shadowParts: entry.shadowParts.map((item, i) => part(item, `shadowParts[${i}]`)),
+    pseudoElements: entry.pseudoElements.map((item, i) => described(item, `pseudoElements[${i}]`)),
+    states: entry.states.map((item, i) => described(item, `states[${i}]`)),
+    slots: entry.slots.map((item, i) => described(item, `slots[${i}]`)),
+    cssPropertiesConsumed: entry.cssPropertiesConsumed.map((item, i) =>
+      described(item, `cssPropertiesConsumed[${i}]`),
+    ),
+    cssPropertiesDeclared: entry.cssPropertiesDeclared.map((item, i) =>
+      described(item, `cssPropertiesDeclared[${i}]`),
+    ),
+    functions: entry.functions.map((item, i) => described(item, `functions[${i}]`)),
+    animations: entry.animations.map((item, i) => described(item, `animations[${i}]`)),
+    layers: entry.layers.map((item, i) => described(item, `layers[${i}]`)),
+    conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
+    related: entry.related.map((item, i) => described(item, `related[${i}]`)),
+  };
+}
+
+/** Projects one entry's prose, references, and members for public serialization. */
+function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions): CssDocEntry {
+  const entry = projectPublicEntry(original);
+  const exampleIndices = selectExampleIndices(original);
+  const keptExamples = new Set(exampleIndices);
+  const proseIndices =
+    original.prose?.flatMap((body, index) =>
+      !body.private && (body.exampleIndex === undefined || keptExamples.has(body.exampleIndex))
+        ? [index]
+        : [],
+    ) ?? [];
+  const project = proseProjector(original, options);
+  const members = memberProjectors(project);
+  return {
+    ...entry,
+    summary: project(entry.summary, "summary"),
+    remarks: project(entry.remarks, "remarks"),
+    usage: project(entry.usage, "usage"),
+    accessibility: project(entry.accessibility, "accessibility"),
+    deprecated: project(entry.deprecated, "deprecated"),
+    structureDescription: project(entry.structureDescription, "structureDescription"),
+    ...projectPublicMembers(entry, members),
+    ...projectPublicReferences(entry),
+    ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),
+  };
+}
+
 /**
  * Project private content and private-target links without modifying the input model.
  *
@@ -203,65 +271,5 @@ export function projectPublicModel(
 ): CssDocEntry[] {
   return entries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .map((original) => {
-      const entry = projectPublicEntry(original);
-      const exampleIndices = selectExampleIndices(original);
-      const keptExamples = new Set(exampleIndices);
-      const proseIndices =
-        original.prose?.flatMap((body, index) =>
-          !body.private && (body.exampleIndex === undefined || keptExamples.has(body.exampleIndex))
-            ? [index]
-            : [],
-        ) ?? [];
-      const project = proseProjector(original, options);
-      const members = memberProjectors(project);
-      const { described, modifier, part } = members;
-      const privateAnnotationIds = new Set(
-        entry.annotations
-          .filter((annotation) => annotation.private)
-          .map((annotation) => String(annotation.ref)),
-      );
-      const annotations = entry.annotations.filter((annotation) => !annotation.private);
-      const refs = entry.refs.filter((ref) => {
-        if (typeof ref === "object") {
-          if (ref.private) return false;
-          if (privateAnnotationIds.has(String(ref.ref))) return false;
-        } else if (privateAnnotationIds.has(String(ref))) return false;
-        return true;
-      });
-      return {
-        ...entry,
-        summary: project(entry.summary, "summary"),
-        remarks: project(entry.remarks, "remarks"),
-        usage: project(entry.usage, "usage"),
-        accessibility: project(entry.accessibility, "accessibility"),
-        deprecated: project(entry.deprecated, "deprecated"),
-        structureDescription: project(entry.structureDescription, "structureDescription"),
-        modifiers: entry.modifiers.map((item, i) => modifier(item, `modifiers[${i}]`)),
-        parts: entry.parts.map((item, i) => part(item, `parts[${i}]`)),
-        shadowParts: entry.shadowParts.map((item, i) => part(item, `shadowParts[${i}]`)),
-        pseudoElements: entry.pseudoElements.map((item, i) =>
-          described(item, `pseudoElements[${i}]`),
-        ),
-        states: entry.states.map((item, i) => described(item, `states[${i}]`)),
-        slots: entry.slots.map((item, i) => described(item, `slots[${i}]`)),
-        cssPropertiesConsumed: entry.cssPropertiesConsumed.map((item, i) =>
-          described(item, `cssPropertiesConsumed[${i}]`),
-        ),
-        cssPropertiesDeclared: entry.cssPropertiesDeclared.map((item, i) =>
-          described(item, `cssPropertiesDeclared[${i}]`),
-        ),
-        functions: entry.functions.map((item, i) => described(item, `functions[${i}]`)),
-        animations: entry.animations.map((item, i) => described(item, `animations[${i}]`)),
-        layers: entry.layers.map((item, i) => described(item, `layers[${i}]`)),
-        conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
-        related: entry.related.map((item, i) => described(item, `related[${i}]`)),
-        annotations: annotations.map((item, i) => ({
-          ...item,
-          text: project(item.text, `annotations[${i}].text`)!,
-        })),
-        refs,
-        ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),
-      };
-    });
+    .map((original) => projectPublicRecord(original, options));
 }

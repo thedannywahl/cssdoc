@@ -687,6 +687,26 @@ export const baseConfig: UserConfig = defineConfig({
         files: ["**/*.d.ts"],
         rules: { "import/unambiguous": "off" },
       },
+      {
+        // Stage 7 complexity budgets apply to authored production sources, not fixtures or generated code.
+        files: ["**/src/**/*.{ts,tsx}", "docs/.vitepress/**/*.ts"],
+        excludeFiles: [
+          "**/*.test.{ts,tsx,mts,cts}",
+          "**/*.spec.{ts,tsx,mts,cts}",
+          "**/tests/**",
+          "**/generated/**",
+          "**/fixtures/**",
+          "**/*.d.ts",
+        ],
+        rules: {
+          "eslint/complexity": ["error", { max: 12, variant: "modified" }],
+          "eslint/max-depth": ["error", { max: 3 }],
+          "eslint/max-lines-per-function": [
+            "error",
+            { max: 60, skipBlankLines: true, skipComments: true },
+          ],
+        },
+      },
     ],
   },
   fmt: {

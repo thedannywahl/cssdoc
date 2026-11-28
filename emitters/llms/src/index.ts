@@ -103,34 +103,46 @@ export function renderLlms(
 
 /** Appends one record's non-empty facets to the digest. */
 function renderDigestEntry(e: CssDocEntry, lines: string[]): void {
-  const annotations = e.annotations ?? [];
-  const refs = e.refs ?? [];
   const kind = e.kind === "component" ? "" : ` (${e.kind})`;
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
   if (e.summary) lines.push(clean(e.summary));
   if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
+  appendDigestFacets(e, lines);
+}
 
-  const facet = (label: string, items: string[]): void => {
-    if (items.length > 0) lines.push(`- ${label}: ${items.join(", ")}`);
-  };
-  facet("Modifiers", e.modifiers.map(modifier));
-  facet(
+/** Appends all populated facets for one record. */
+function appendDigestFacets(e: CssDocEntry, lines: string[]): void {
+  appendDigestCommonFacets(e, lines);
+  appendDigestCssFacets(e, lines);
+  lines.push("");
+}
+
+/** Appends modifier, annotation, reference, and component-member facets. */
+function appendDigestCommonFacets(e: CssDocEntry, lines: string[]): void {
+  const annotations = e.annotations ?? [];
+  const refs = e.refs ?? [];
+  appendDigestFacet(lines, "Modifiers", e.modifiers.map(modifier));
+  appendDigestFacet(
+    lines,
     "Annotations",
     annotations.map((a) => `\`${a.ref}\`${clean(a.text) ? ` (${clean(a.text)})` : ""}`),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Refs",
     refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Parts",
     e.parts.map((p) =>
       clean(p.description) ? `\`.${p.name}\` (${clean(p.description)})` : `\`.${p.name}\``,
     ),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Shadow parts",
     e.shadowParts.map((p) =>
       clean(p.description)
@@ -138,37 +150,51 @@ function renderDigestEntry(e: CssDocEntry, lines: string[]): void {
         : `\`::part(${p.name})\``,
     ),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Pseudo-elements",
     e.pseudoElements.map((p) =>
       clean(p.description) ? `\`::${p.name}\` (${clean(p.description)})` : `\`::${p.name}\``,
     ),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "States",
     e.states.map(
       (s) =>
         `\`${s.kind === "custom" ? `:state(${s.name})` : s.kind === "pseudo-class" ? `:${s.name}` : `.${s.name}`}\``,
     ),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Slots",
     e.slots.map((s) => `\`${s.name || "(default)"}\``),
   );
-  facet(
+}
+
+/** Appends custom-property, function, layer, and accessibility facets. */
+function appendDigestCssFacets(e: CssDocEntry, lines: string[]): void {
+  appendDigestFacet(
+    lines,
     "Custom properties",
     e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${p.syntax}` : ""}`),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Functions",
     e.functions.map((f) => `\`${f.name}(${f.parameters.join(", ")})\``),
   );
-  facet(
+  appendDigestFacet(
+    lines,
     "Layers",
     e.layers.map((l) => `\`${l.name}\``),
   );
   if (e.accessibility) lines.push(`- Accessibility: ${clean(e.accessibility)}`);
-  lines.push("");
+}
+
+/** Appends one non-empty labeled facet to the digest. */
+function appendDigestFacet(lines: string[], label: string, items: string[]): void {
+  if (items.length > 0) lines.push(`- ${label}: ${items.join(", ")}`);
 }
 
 /** Options for {@link writeLlms}. */

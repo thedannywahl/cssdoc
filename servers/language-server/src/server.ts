@@ -20,6 +20,7 @@ import {
   CompletionItemTag,
   DiagnosticSeverity,
   DidChangeWatchedFilesNotification,
+  type InitializeResult,
   type InlayHintParams,
   ProposedFeatures,
   TextDocumentSyncKind,
@@ -378,75 +379,100 @@ class LanguageServer {
   private registerInitialize(): void {
     this.connection.onInitialize((params) => {
       const options = parseInitializationOptions(params.initializationOptions);
-      const folders =
-        params.workspaceFolders?.map((folder) => folder.uri) ??
-        (params.rootUri ? [params.rootUri] : []);
-      this.workspaceRoots = folders.flatMap((uri) => {
-        const path = fsPathOf(uri);
-        if (!path) this.connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
-        return path ? [path] : [];
-      });
+      this.initializeWorkspaceRoots(params.workspaceFolders, params.rootUri);
       this.initialOptions = options;
-      this.hoverFormat =
-        params.capabilities.textDocument?.hover?.contentFormat?.find(
-          (format) => format === "markdown" || format === "plaintext",
-        ) ?? "plaintext";
-      this.service.setHoverPresentation(
-        this.hoverFormat === "markdown" ? (options.hoverPresentation ?? "markdown") : "markdown",
+      this.configureHover(
+        params.capabilities.textDocument?.hover?.contentFormat,
+        options.hoverPresentation,
       );
-      this.watchFiles =
-        params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
-      this.watchWorkspaceFolders = params.capabilities.workspace?.workspaceFolders === true;
-      this.supportsConfiguration = params.capabilities.workspace?.configuration === true;
+      this.configureWorkspaceCapabilities(
+        params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration,
+        params.capabilities.workspace?.workspaceFolders,
+        params.capabilities.workspace?.configuration,
+      );
       this.discover();
-      if (options?.hoverDetail) {
-        this.service.setHoverDetail(
-          options.hoverDetail,
-          options.hoverSections ?? {},
-          options.hoverSectionOrder,
-        );
-      }
+      this.configureHoverDetail(options);
       this.rebuild();
       return {
-        capabilities: {
-          textDocumentSync: {
-            openClose: true,
-            change: TextDocumentSyncKind.Incremental,
-            save: { includeText: false },
-          },
-          completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
-          hoverProvider: true,
-          definitionProvider: true,
-          codeActionProvider: true,
-          semanticTokensProvider: {
-            legend: {
-              tokenTypes: ["keyword", "variable", "type", "comment", "decorator"],
-              tokenModifiers: ["deprecated", "modification", "optional"],
-            },
-            full: true,
-          },
-          inlayHintProvider: true,
-          workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
-        },
+        capabilities: this.serverCapabilities(),
       };
     });
+  }
+
+  private initializeWorkspaceRoots(
+    workspaceFolders: ReadonlyArray<{ uri: string }> | null | undefined,
+    rootUri: string | null | undefined,
+  ): void {
+    const folders = workspaceFolders?.map((folder) => folder.uri) ?? (rootUri ? [rootUri] : []);
+    this.workspaceRoots = folders.flatMap((uri) => {
+      const path = fsPathOf(uri);
+      if (!path) this.connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
+      return path ? [path] : [];
+    });
+  }
+
+  private configureHover(
+    formats: readonly string[] | null | undefined,
+    hoverPresentation: ClientSettings["hoverPresentation"],
+  ): void {
+    this.hoverFormat =
+      formats?.find(
+        (format): format is "markdown" | "plaintext" =>
+          format === "markdown" || format === "plaintext",
+      ) ?? "plaintext";
+    this.service.setHoverPresentation(
+      this.hoverFormat === "markdown" ? (hoverPresentation ?? "markdown") : "markdown",
+    );
+  }
+
+  private configureWorkspaceCapabilities(
+    dynamicFileWatch: boolean | undefined,
+    workspaceFolders: boolean | undefined,
+    configuration: boolean | undefined,
+  ): void {
+    this.watchFiles = dynamicFileWatch === true;
+    this.watchWorkspaceFolders = workspaceFolders === true;
+    this.supportsConfiguration = configuration === true;
+  }
+
+  private configureHoverDetail(options: ClientSettings): void {
+    if (!options.hoverDetail) return;
+    this.service.setHoverDetail(
+      options.hoverDetail,
+      options.hoverSections ?? {},
+      options.hoverSectionOrder,
+    );
+  }
+
+  private serverCapabilities(): InitializeResult["capabilities"] {
+    return {
+      textDocumentSync: {
+        openClose: true,
+        change: TextDocumentSyncKind.Incremental,
+        save: { includeText: false },
+      },
+      completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
+      hoverProvider: true,
+      definitionProvider: true,
+      codeActionProvider: true,
+      semanticTokensProvider: {
+        legend: {
+          tokenTypes: ["keyword", "variable", "type", "comment", "decorator"],
+          tokenModifiers: ["deprecated", "modification", "optional"],
+        },
+        full: true,
+      },
+      inlayHintProvider: true,
+      workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
+    };
   }
 
   private registerInitialized(): void {
     this.connection.onInitialized(() => {
       if (this.watchWorkspaceFolders) {
         this.connection.workspace.onDidChangeWorkspaceFolders((event) => {
-          const removed = new Set(event.removed.map((folder) => fsPathOf(folder.uri)));
-          this.workspaceRoots = this.workspaceRoots.filter((root) => !removed.has(root));
-          for (const folder of event.added) {
-            const path = fsPathOf(folder.uri);
-            if (path && !this.workspaceRoots.includes(path)) this.workspaceRoots.push(path);
-            else if (!path) {
-              this.connection.console.warn(
-                `Cannot discover CSS in non-file workspace ${folder.uri}`,
-              );
-            }
-          }
+          this.removeWorkspaceFolders(event.removed);
+          for (const folder of event.added) this.addWorkspaceFolder(folder.uri);
           void this.requestConfiguration();
           void this.registerWatchers();
           this.scheduleRefresh();
@@ -455,6 +481,20 @@ class LanguageServer {
       void this.registerWatchers();
       void this.requestConfiguration();
     });
+  }
+
+  private removeWorkspaceFolders(folders: ReadonlyArray<{ uri: string }>): void {
+    const removed = new Set(folders.map((folder) => fsPathOf(folder.uri)));
+    this.workspaceRoots = this.workspaceRoots.filter((root) => !removed.has(root));
+  }
+
+  private addWorkspaceFolder(uri: string): void {
+    const path = fsPathOf(uri);
+    if (!path) {
+      this.connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
+      return;
+    }
+    if (!this.workspaceRoots.includes(path)) this.workspaceRoots.push(path);
   }
 
   private registerDidChangeConfiguration(): void {

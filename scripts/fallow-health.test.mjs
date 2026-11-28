@@ -10,7 +10,7 @@ const guard = resolve("scripts/check-fallow-health-inputs.mjs");
 const binary = resolve("node_modules/.bin/fallow");
 const config = {
   entry: ["index.ts"],
-  health: { maxCyclomatic: 20, maxCognitive: 15 },
+  health: { maxCyclomatic: 15, maxCognitive: 10, cyclomaticPolicy: "literal-membership" },
   rules: {
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
@@ -103,7 +103,7 @@ test.each([
   (kind, cyclomaticExceeded, cognitiveExceeded) => {
     const dir = fixture();
     const flat = Array.from(
-      { length: 13 },
+      { length: 8 },
       (_, index) => `if (value === ${index}) return ${index};`,
     );
     writeFileSync(
@@ -123,10 +123,10 @@ test.each([
       unsafe =
         "if(value>0){if(value>1){if(value>2){if(value>3){if(value>4){if(value>5){return 1;}}}}}}";
     } else if (kind === "cyclomatic") {
-      unsafe = `return ${Array.from({ length: 21 }, (_, index) => `value === ${index}`).join(" && ")};`;
+      unsafe = `return ${Array.from({ length: 16 }, (_, index) => `value === ${index}`).join(" && ")};`;
     } else {
       unsafe = Array.from(
-        { length: 21 },
+        { length: 16 },
         (_, index) => `if(value === ${index}) return ${index};`,
       ).join("\n");
     }
@@ -138,8 +138,8 @@ test.each([
     expect(report.health_score.grade).toBe("A");
     const finding = report.findings.find((candidate) => candidate.name === "unsafe");
     expect(finding).toMatchObject({ effective_severity: "error" });
-    expect(finding.cyclomatic > 20).toBe(cyclomaticExceeded);
-    expect(finding.cognitive > 15).toBe(cognitiveExceeded);
+    expect(finding.cyclomatic > 15).toBe(cyclomaticExceeded);
+    expect(finding.cognitive > 10).toBe(cognitiveExceeded);
     expect(health(dir, true).status).toBe(1);
   },
 );
@@ -170,23 +170,33 @@ test("the native score gate independently rejects a project below 85", () => {
 });
 
 test.each([
-  ["complexity", 19, 21],
-  ["max-depth", 4, 5],
+  ["complexity", 10, 12],
+  ["max-depth", 3, 4],
+  ["max-lines-per-function", 55, 60],
 ])(
-  "the actual workspace Oxlint configuration enforces %s at its boundary",
+  "the production-source Oxlint configuration enforces %s at its boundary",
   (rule, safeSize, unsafeSize) => {
-    const dir = mkdtempSync(join(resolve("scripts"), ".fallow-lint-fixture-"));
+    const dir = mkdtempSync(join(resolve("packages/core/src"), "fallow-lint-fixture-"));
     temporary.push(dir);
     const file = join(dir, "probe.ts");
     const source = (size) => {
-      const body =
-        rule === "complexity"
-          ? Array.from(
-              { length: size },
-              (_, index) => `if (value === ${index}) return ${index};`,
-            ).join("\n")
-          : `${"if (value > 0) {".repeat(size)}return value;${"}".repeat(size)}`;
-      return `/** Lint policy probe. */\nexport function probe(value: number): number {\n${body}\nreturn -1;\n}\n`;
+      let body;
+      if (rule === "complexity") {
+        body = Array.from(
+          { length: size },
+          (_, index) => `if (value === ${index}) return ${index};`,
+        ).join("\n");
+      } else if (rule === "max-depth") {
+        body = `${"if (value > 0) {".repeat(size)}return value;${"}".repeat(size)}`;
+      } else {
+        body = [
+          "let total = value;",
+          ...Array.from({ length: size }, () => "total += value;"),
+          "return total;",
+        ].join("\n");
+      }
+      const fallback = rule === "max-lines-per-function" ? "" : "\nreturn -1;";
+      return `/** Lint policy probe. */\nexport function probe(value: number): number {\n${body}${fallback}\n}\n`;
     };
     const lint = () =>
       spawnSync("vp", ["check", "--no-fmt", file], {

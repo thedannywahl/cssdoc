@@ -102,26 +102,14 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
 
 /** Resolves TypeDoc options and config-file defaults into Markdown builder options. */
 function cssBuildOptions(options: EmitCssApiOptions) {
-  // Render defaults come from the `cssdoc.json` `render` block when a `configFile` is supplied; any
-  // explicit option passed here wins over it. The parse `configuration` likewise falls back to the file.
-  const render = options.configFile?.render;
   const outSubdir = options.outSubdir ?? "css";
   const label = options.label ?? "CSS";
-  const baseHref = options.baseHref ?? render?.baseHref ?? `${outSubdir}/`;
-  const configuration = options.configuration ?? options.configFile?.toConfiguration();
-  const sectionOrder =
-    options.sectionOrder ??
-    render?.sectionOrder?.map((name) => {
-      const key = DEFAULT_SECTION_ORDER.find((section) => section === name);
-      if (key === undefined) throw new TypeError(`Unknown Markdown section: ${name}`);
-      return key;
-    });
-  const headingPrefix = options.headingPrefix ?? render?.headingPrefix;
-  const includeInternal =
-    "includeInternal" in options ? options.includeInternal : render?.includeInternal;
+  const { baseHref, configuration, sectionOrder, headingPrefix, includeInternal } = pageOptions(
+    options,
+    outSubdir,
+  );
   const { structureView, structureVariantView, groups, exampleFilter } = renderDefaults(options);
   const cwd = options.cwd ?? process.cwd();
-
   const css = options.css.map((file) => readFileSync(resolve(cwd, file), "utf8"));
   const buildOptions = {
     css,
@@ -142,6 +130,32 @@ function cssBuildOptions(options: EmitCssApiOptions) {
     groups,
   };
   return { buildOptions, groups, baseHref, label };
+}
+
+/** Resolves page-level options with explicit values taking precedence over config defaults. */
+function pageOptions(options: EmitCssApiOptions, outSubdir: string) {
+  // Explicit options override the config file, which supplies the shared render defaults.
+  const render = options.configFile?.render;
+  const baseHref = options.baseHref ?? render?.baseHref ?? `${outSubdir}/`;
+  const configuration = options.configuration ?? options.configFile?.toConfiguration();
+  const sectionOrder = resolveSectionOrder(options, render?.sectionOrder);
+  const headingPrefix = options.headingPrefix ?? render?.headingPrefix;
+  const includeInternal =
+    "includeInternal" in options ? options.includeInternal : render?.includeInternal;
+  return { baseHref, configuration, sectionOrder, headingPrefix, includeInternal };
+}
+
+/** Resolves the requested section order and rejects unknown configured section names. */
+function resolveSectionOrder(
+  options: EmitCssApiOptions,
+  configuredOrder: readonly string[] | undefined,
+) {
+  if (options.sectionOrder) return options.sectionOrder;
+  return configuredOrder?.map((name) => {
+    const key = DEFAULT_SECTION_ORDER.find((section) => section === name);
+    if (key === undefined) throw new TypeError(`Unknown Markdown section: ${name}`);
+    return key;
+  });
 }
 
 /** Resolves structure and grouping defaults from explicit options and config. */

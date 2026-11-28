@@ -59,27 +59,8 @@ export function selectExampleIndices(
 export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
   if (!entry.privateExamples?.length && !entry.prose?.some((body) => body.private)) return entry;
   const excluded = new Set(entry.privateExamples);
-  const examples: string[] = [];
-  const labels: Record<number, readonly string[]> = {};
-  const indices = new Map<number, number>();
-  for (const [index, example] of entry.examples.entries()) {
-    if (excluded.has(index)) continue;
-    indices.set(index, examples.length);
-    const exampleLabels = entry.exampleLabels?.[index];
-    if (exampleLabels) labels[examples.length] = exampleLabels;
-    examples.push(example);
-  }
-
-  const prose = entry.prose
-    ?.filter(
-      (body) =>
-        !body.private && (body.exampleIndex === undefined || indices.has(body.exampleIndex)),
-    )
-    .map((body) =>
-      body.exampleIndex === undefined
-        ? body
-        : { ...body, exampleIndex: indices.get(body.exampleIndex)! },
-    );
+  const { examples, labels, indices } = publicExampleData(entry, excluded);
+  const prose = publicExampleProse(entry, indices);
   const {
     privateExamples: _privateExamples,
     exampleLabels: _exampleLabels,
@@ -92,6 +73,46 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
     ...(Object.keys(labels).length > 0 ? { exampleLabels: labels } : {}),
     ...(prose?.length ? { prose } : {}),
   };
+}
+
+/** Reindexes public examples and their labels without changing source order. */
+function publicExampleData(
+  entry: CssDocEntry,
+  excluded: ReadonlySet<number>,
+): {
+  examples: string[];
+  labels: Record<number, readonly string[]>;
+  indices: Map<number, number>;
+} {
+  const examples: string[] = [];
+  const labels: Record<number, readonly string[]> = {};
+  const indices = new Map<number, number>();
+  for (const [index, example] of entry.examples.entries()) {
+    if (excluded.has(index)) continue;
+    indices.set(index, examples.length);
+    const exampleLabels = entry.exampleLabels?.[index];
+    if (exampleLabels) labels[examples.length] = exampleLabels;
+    examples.push(example);
+  }
+  return { examples, labels, indices };
+}
+
+/** Drops private example prose and remaps surviving example indexes. */
+function publicExampleProse(
+  entry: CssDocEntry,
+  indices: ReadonlyMap<number, number>,
+): CssDocEntry["prose"] {
+  const prose = entry.prose
+    ?.filter(
+      (body) =>
+        !body.private && (body.exampleIndex === undefined || indices.has(body.exampleIndex)),
+    )
+    .map((body) =>
+      body.exampleIndex === undefined
+        ? body
+        : { ...body, exampleIndex: indices.get(body.exampleIndex)! },
+    );
+  return prose;
 }
 
 /**

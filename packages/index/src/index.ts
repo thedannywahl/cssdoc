@@ -905,23 +905,39 @@ function recordFromBuild(
   build: Build | undefined,
   customParser: boolean,
 ): RecordInfo {
-  const occurrences =
-    build && !customParser
-      ? {
-          scopeOccurrences: build.scopeOccurrences,
-          mediaOccurrences: build.mediaOccurrences,
-          containerOccurrences: build.containerOccurrences,
-          supportsOccurrences: build.supportsOccurrences,
-        }
-      : {};
   return {
     entry,
+    ...sourceSpansFromBuild(build),
+    ...occurrencesFromBuild(build, customParser),
+    ...authoredFromBuild(build),
+    ...recordDataFromBuild(build),
+  };
+}
+
+/** Returns source spans collected for a CSS record build. */
+function sourceSpansFromBuild(build: Build | undefined) {
+  return {
     span: build?.span,
     docCommentSpan: build?.docCommentSpan,
     ruleSpan: build?.ruleSpan,
     memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
-    ...occurrences,
-    ...authoredFromBuild(build),
+  };
+}
+
+/** Returns condition occurrences only when the native parser collected them. */
+function occurrencesFromBuild(build: Build | undefined, customParser: boolean) {
+  if (!build || customParser) return {};
+  return {
+    scopeOccurrences: build.scopeOccurrences,
+    mediaOccurrences: build.mediaOccurrences,
+    containerOccurrences: build.containerOccurrences,
+    supportsOccurrences: build.supportsOccurrences,
+  };
+}
+
+/** Returns selector and declaration data collected for a CSS record build. */
+function recordDataFromBuild(build: Build | undefined) {
+  return {
     selectorText: build?.selectorText ?? "",
     propertyValues: build?.propertyValues ?? new Map<string, Set<string>>(),
     resetValueUsages: build?.resetValueUsages ?? [],
@@ -941,13 +957,7 @@ function authoredFromBuild(build: Build | undefined) {
 
 /** Groups parsed entries by name while preserving duplicate record order. */
 function entryQueues(entries: CssDocEntry[]): Map<string, CssDocEntry[]> {
-  const queues = new Map<string, CssDocEntry[]>();
-  for (const entry of entries) {
-    const queue = queues.get(entry.name) ?? [];
-    queue.push(entry);
-    queues.set(entry.name, queue);
-  }
-  return queues;
+  return Map.groupBy(entries, (entry) => entry.name);
 }
 
 /** Starts a record build when a comment matches the next parsed record. */

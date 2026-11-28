@@ -136,13 +136,21 @@ export function buildCustomMediaDeclarations(
 ): string {
   const refs = structureCustomMediaRefs(entries);
   if (refs.length === 0) return "";
-  const byProfile = new Map<string, StructureCustomMediaRef[]>();
-  for (const ref of refs) {
-    const list = byProfile.get(ref.profile) ?? [];
-    list.push(ref);
-    byProfile.set(ref.profile, list);
-  }
+  return renderCustomMediaDeclarations(groupCustomMediaRefs(refs), options);
+}
 
+/** Groups structure references by custom-media profile while retaining their order. */
+function groupCustomMediaRefs(
+  refs: readonly StructureCustomMediaRef[],
+): Map<string, StructureCustomMediaRef[]> {
+  return Map.groupBy(refs, (ref) => ref.profile);
+}
+
+/** Formats resolved profile declarations in the requested order. */
+function renderCustomMediaDeclarations(
+  byProfile: Map<string, StructureCustomMediaRef[]>,
+  options: BuildCustomMediaOptions,
+): string {
   const names =
     (options.sort ?? true)
       ? [...byProfile.keys()].toSorted((a, b) => a.localeCompare(b))

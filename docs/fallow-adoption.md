@@ -47,10 +47,9 @@ production scan. Reports are uploaded even when advisory findings produce a nonz
 Existing build, check, test, and publish checks remain required.
 
 Full and production dead-code/dependency gates and the architecture gate now run through
-`vp run check:fallow` as part of the existing check and readiness paths.
-The duplication gate is also required. The health gate isn't required yet.
-The remaining rollout stages must resolve findings and demonstrate regression failures before
-the corresponding gate joins release readiness.
+`vp run check:fallow` as part of the existing check and readiness paths. The duplication and
+strict health gates are required there too. Stage 7's health and production-source Oxlint budgets
+are active; CRAP findings remain advisory and don't block the structural health gate.
 
 ## Dependency cleanup
 
@@ -167,10 +166,11 @@ incomplete model-only lookup policy.
 ### Reviewed clone exceptions
 
 Each key includes its exact occurrence count. These are local similarities, not package-wide
-exclusions. Re-review them when the fingerprint or count changes. The pre-exception JSON report
-retains all 15 Stage 3 groups and their source fragments. Stage 4 retires the canonical-note
-parser, obsolete editor legend fallback, and repeated playground state/slot fragments.
-The current pre-exception report contains exactly the 12 groups in this table.
+exclusions. Re-review them when the fingerprint or count changes. The Stage 3 pre-exception JSON
+report retained all 15 groups and their source fragments. Stage 4 retired the canonical-note
+parser, obsolete editor legend fallback, and repeated playground state/slot fragments. At that
+checkpoint, the pre-exception report contained exactly the 12 groups in this table; later
+fingerprint changes are recorded in the Stage 7 final verification below.
 
 A restored scratch copy of the typed pseudo-name scanner produced two unreviewed groups and
 native exit 1 while remaining below the 1% cap. This verifies the group gate independently of
@@ -633,9 +633,9 @@ have no findings under either policy.
 | @cssdoc/stylelint-plugin        |             1 |              1 |       0 |        1 |
 | **Total**                       |       **118** |        **172** | **112** |   **60** |
 
-### Stage 7 refactoring progress (ongoing)
+### Stage 7 refactoring progress (intermediate checkpoint)
 
-Using the same temporary 15/10 candidate config, the latest report has 73 findings: zero
+Using the same temporary 15/10 candidate config, an intermediate report had 73 findings: zero
 error-level complexity blockers and 73 advisory findings, all estimated-coverage CRAP findings.
 That retires all 112 blockers from the starting candidate. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
@@ -652,8 +652,8 @@ part-description merges, and record segmentation; and language-server sibling re
 hover composition, attribute usage collection, and semantic-token generation; and regex dimension
 fragment validation; JSON parsing and schema validation for configuration files; and private-link
 visibility projection; Markdown prose code escaping; and provider inline-tag highlighting. The
-current 20/15 health gate remains unchanged and passes at 96 (A); stricter budgets remain
-unpromoted pending the remaining refactors and pass/fail fixtures. Language-server workspace
+At this checkpoint, the 20/15 health gate remained active and passed at 96 (A); the stricter
+budgets had not yet been promoted. Language-server workspace
 settings and configuration/style-sheet discovery are also split into validation and traversal
 helpers; LLM modifier metadata uses focused formatting helpers; CLI pretty output separates
 per-file rendering and severity counts, and interactive CLI presentation separates files from
@@ -672,35 +672,52 @@ delegates initialization and diagnostics message handling. Playground member row
 Documentation type-checking and the direct VitePress build pass; the combined docs task remains
 blocked by the unrelated TypeDoc warning in the concurrent provider change.
 
-Core, index, Markdown, and the language server account for most candidate errors. Keep the
-stricter health limits advisory until those findings are refactored and the planned pass/fail
-fixtures prove the gate. The Oxlint production targets (complexity 12/modified, depth 3, and
-function length 60) have not yet been enabled or measured.
+At this checkpoint, core, index, Markdown, and the language server accounted for most candidate
+errors. The stricter health limits remained advisory pending refactoring and pass/fail fixtures;
+the production Oxlint targets (complexity 12/modified, depth 3, and function length 60) had not
+yet been enabled. Stage 7's final verification below records the completed promotion.
 
-All 12 configured `ignoredClones` fingerprints still exist in the no-exceptions report, and
-each configured occurrence count matches. No exception is stale. At the current 50-token /
-5-line floor, those reviewed exceptions leave 0% adjusted duplication (the first-green raw
-rate was 0.76%). A sensitivity run at 40 tokens / 4 lines finds 26 groups and 69 instances:
-2.109% raw duplication. Applying the same 12 exact exceptions leaves 14 groups, 43 instances,
-and 1.390% adjusted duplication, above the 1% cap. Do not promote that lower floor until the
-newly exposed groups have been reviewed or consolidated.
+At this intermediate checkpoint, all 12 configured `ignoredClones` fingerprints matched.
+The final verified exception set and sensitivity results are recorded below.
 
 The health and duplication reports took 2-4 ms and 71-87 ms respectively in Fallow's native
 timers; these exclude task-runner startup. Cold/warm end-to-end CI timing remains to be recorded.
-No health, duplication, or Oxlint budget has been tightened in this baseline increment.
+At this point in the rollout, no health, duplication, or Oxlint budget had yet been tightened.
 
-### Final verification and deferred work
+### Stage 7 final verification and deferred work
 
-`vp run ready` passes all 156 tasks after the pilot integration, including full and production
-gates, generated contracts, lint/types, all package tests, packed full/lite checks, publication
-checks, bundled-server tests, and the built docs. `vp check --deny-warnings` reports zero warnings
-or errors. The Stage 6 graph-only health result was A 95.2, with 3,847 functions, zero
-structural violations, and 118 advisory estimated-CRAP findings. Stage 7 has started with the
-fresh 3,848-function baseline above; its stricter budgets remain unpromoted pending refactoring
-and intentional-failure fixtures.
+Stage 7 is complete. The 15/10 health thresholds with `cyclomaticPolicy: "literal-membership"`
+and production-source Oxlint limits (complexity 12/modified, depth 3, and function length 60)
+are active. Their intentional pass/fail fixtures pass, and the required health gate has no
+structural violations.
+
+`vp run ready` passes all 156 tasks, including full and production dead-code, architecture,
+duplication, strict health, generated contracts, lint/types, package tests, packed full/lite
+checks, publication checks, bundled-server tests, and the built docs. `vp check --deny-warnings`
+reports zero warnings or errors across 260 files. Fallow health scores **97/A** across 4,229
+functions; its graph-only CRAP findings are advisories, not structural blockers.
+
+The measured-coverage run passes 51 test files and 2,910 tests. Overall coverage is 83.01% for
+lines and 71.85% for branches, and every configured package floor passes. The measured Fallow
+report scores **97.1/A** across 4,241 analyzed functions and retains 57 CRAP advisories
+(5 critical, 18 high, 34 moderate). Coverage matches all 103 files but only 1,827 of 4,229
+health functions, so the CRAP results are mixed rather than fully measured; they remain
+advisory. The coverage workload is not evidence that every function ran.
+
+The final `ignoredClones` configuration contains nine active fingerprints. A no-exceptions
+report confirms all nine fingerprints and occurrence counts match; three fingerprints from
+the earlier 12-entry set are stale and have been removed. At the frozen 50-token / 5-line
+floor, the raw report has nine groups and 20 instances (0.583%); the reviewed exceptions leave
+0% adjusted duplication, and the required duplication gate passes.
+
+A sensitivity run at 40 tokens / 4 lines finds 27 groups and 71 instances (1.952% raw).
+The same nine exact exceptions leave 18 groups and 51 instances (1.399% adjusted), above the
+1% cap. The lower floor remains unpromoted pending review or consolidation of the newly exposed
+groups. The production dead-code scan also reports Fallow's known `*.config.*` limitation:
+it excludes imported `eslint.config.mjs` and `vite.config.base.ts` from production analysis.
 
 The temporary mutation checkout was removed after preserving its reports locally. The PR audit
 and opt-in staged hook are implemented; all seven additional analyses have evidence and a scoped
 decision. Semantic completeness, regex mutation execution, and licensed runtime classification
-remain explicit limitations, not clean results. Hosted CI and Snyk weren't run from this session.
-Pushing, releasing, and paid/cloud monitoring remain outside this work.
+remain explicit limitations, not clean results. Hosted Linux CI and a Snyk scan weren't run
+from this session. Pushing, releasing, and paid/cloud monitoring remain outside this work.

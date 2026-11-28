@@ -12,6 +12,14 @@
       "exports": ["default"],
     },
     {
+      "file": "vite.bench.config.ts",
+      "exports": ["default"],
+    },
+    {
+      "file": "scripts/oxlint-tsdoc-internal.mjs",
+      "exports": ["default"],
+    },
+    {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
       "exports": ["cssdoc"],
     },
@@ -59,13 +67,19 @@
     "scripts/fallow-runtime.mjs",
     "scripts/fallow-audit.mjs",
     "scripts/check-fallow-health-inputs.mjs",
+    "scripts/check-coverage-ratchet.mjs",
+    "scripts/summarize-coverage.mjs",
+    "scripts/benchmark-metadata.mjs",
+    "scripts/prepare-benchmark-results.mjs",
     "scripts/sync-model-schema.ts",
     "scripts/sync-regex.ts",
     "scripts/sync-schema.ts",
+    "scripts/oxlint-tsdoc-internal.mjs",
     "scripts/sync-zed-version.mjs",
     "scripts/release-changelog.mjs",
     "scripts/update-zed-registry.mjs",
     "scripts/check-package-types.mjs",
+    "vite.bench.config.ts",
     "docs/scripts/copy-schema.mjs",
     "docs/scripts/gen-og.mjs",
     "servers/vscode/scripts/build.mjs",
@@ -94,11 +108,8 @@
       "dup:97972171:3",
       "dup:814da8ae:2",
       "dup:871d6c16:3",
-      "dup:8a19d451:2",
       "dup:a6e47571:2",
-      "dup:0688d6f5:2",
       "dup:470d0f55:2",
-      "dup:a26e6385:2",
       "dup:1d2cb5b7:2",
       "dup:dcf53727:2",
       "dup:cc7741d4:2",
@@ -111,8 +122,9 @@
     "complexity-crap": "warn",
   },
   "health": {
-    "maxCyclomatic": 20,
-    "maxCognitive": 15,
+    "maxCyclomatic": 15,
+    "maxCognitive": 10,
+    "cyclomaticPolicy": "literal-membership",
   },
   "boundaries": {
     "zones": [
@@ -323,6 +335,7 @@
         "name": "tools",
         "patterns": [
           "scripts/**",
+          "benchmarks/**",
           "docs/scripts/**",
           "**/scripts/**",
           "**/*.config.{ts,mjs}",
@@ -556,6 +569,7 @@
   "production": {
     "ignore": [
       "scripts/**",
+      "benchmarks/**",
       "docs/.vitepress/plugins/bundle-budget.ts",
       "docs/.vitepress/plugins/pantoken-theme.ts",
     ],

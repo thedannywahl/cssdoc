@@ -89,6 +89,14 @@ export function buildGrammar(): GrammarkdownGrammar {
 /** Builds the named TextMate rules used by the top-level grammar patterns. */
 function grammarRules(): GrammarkdownGrammar["repository"] {
   return {
+    ...grammarDefinitionRules(),
+    ...grammarLexicalRules(),
+  };
+}
+
+/** Returns the comment, prose, directive, and production patterns. */
+function grammarDefinitionRules(): Record<string, TmRule> {
+  return {
     comment: {
       match: `${FORWARD_SLASH.source}${FORWARD_SLASH.source}.*$`,
       name: "comment.line.double-slash.grammarkdown",
@@ -112,6 +120,12 @@ function grammarRules(): GrammarkdownGrammar["repository"] {
         "3": { name: "keyword.operator.definition.grammarkdown" },
       },
     },
+  };
+}
+
+/** Returns the token and constraint patterns referenced by the grammar. */
+function grammarLexicalRules(): Record<string, TmRule> {
+  return {
     constraint: {
       begin: BRACKET_OPEN.source,
       end: BRACKET_CLOSE.source,

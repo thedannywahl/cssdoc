@@ -127,7 +127,7 @@ const metadata = {
   architecture: arch(),
   vitePlus: vitePlus.version,
   vitest: vitest.version,
-  testInventory: "Three root script suites plus all workspace tests under tests/.",
+  testInventory: "Six root script suites plus all workspace tests under tests/.",
   sourceScope: [
     "packages/*/src/**/*.ts",
     "emitters/*/src/**/*.ts",

@@ -63,9 +63,20 @@ interface SecondaryOptions {
   structureIgnore?: string[];
 }
 
-/** Runs the shared cssdoc lint rules and reports violations through Stylelint. */
-const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (root, result) => {
-  const valid = utils.validateOptions(
+/** The callback returned by Stylelint's rule factory. */
+type RuleVisitor = ReturnType<Rule<boolean, SecondaryOptions>>;
+/** The PostCSS root passed to a Stylelint rule callback. */
+type RuleRoot = Parameters<RuleVisitor>[0];
+/** The Stylelint result passed to a rule callback. */
+type RuleResult = Parameters<RuleVisitor>[1];
+
+/** Validates primary and secondary rule options through Stylelint's API. */
+function validateRuleOptions(
+  primary: boolean,
+  secondaryOptions: SecondaryOptions | undefined,
+  result: RuleResult,
+): boolean {
+  return utils.validateOptions(
     result,
     ruleName,
     { actual: primary, possible: [true, false] },
@@ -81,19 +92,15 @@ const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (ro
       optional: true,
     },
   );
-  if (!valid || !primary) return;
+}
 
-  // Load the nearest `cssdoc.json` (from the linted file's folder) as the config base; inline secondary
-  // options override it. `toConfiguration()` carries custom tags to the parser too.
+/** Runs the shared cssdoc diagnostics for the stylesheet root. */
+function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
-
-  // A custom syntax (postcss-html, postcss-styled-syntax, postcss-lit) hands the rule one clean-CSS
-  // Root per embedded block, so `root.toString()` is the extracted stylesheet — doc comments inside a
-  // `<style>` block or a template are preserved and linted. (A comment authored *above* a
-  // `const X = styled…` lives in code the custom syntax discards; use @cssdoc/embedded for that.)
-  const css = root.toString();
-  const violations = lintCssDocs(css, {
+  // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
+  // available to the shared parser.
+  return lintCssDocs(root.toString(), {
     configuration: configFile.toConfiguration(),
     rules: {
       ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
@@ -105,6 +112,14 @@ const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (ro
     structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
     providerEntries: resolveProviders(configFile).entries,
   });
+}
+
+/** Reports shared cssdoc diagnostics with their source spans. */
+function reportViolations(
+  root: RuleRoot,
+  result: RuleResult,
+  violations: ReturnType<typeof lintCssDocs>,
+): void {
   for (const violation of violations) {
     // A full span narrows the reported range to the offending rule/tag; without one, stylelint falls
     // back to the whole `root` node's range (the entire file).
@@ -122,6 +137,12 @@ const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (ro
       ...range,
     });
   }
+}
+
+/** Runs the shared cssdoc lint rules and reports violations through Stylelint. */
+const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (root, result) => {
+  if (!validateRuleOptions(primary, secondaryOptions, result) || !primary) return;
+  reportViolations(root, result, violationsFor(root, secondaryOptions));
 };
 
 rule.ruleName = ruleName;

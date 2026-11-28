@@ -111,35 +111,49 @@ export function sanitizeMarkdownLinks(text: string): string {
   return sanitizeLinks(text);
 }
 
-/** Protects code containing Vue interpolation and escapes prose outside code regions. */
-function escapeMarkdown(text: string): string {
-  const tree: Node = fromMarkdown(text);
-  const edits: Edit[] = [];
-  const markdownCodeEdit = (node: Node): Edit | undefined => {
-    const start = node.position?.start.offset;
-    const end = node.position?.end.offset;
-    if (
-      start === undefined ||
-      end === undefined ||
-      (node.type !== "code" && node.type !== "inlineCode")
-    ) {
-      return undefined;
-    }
-    const source = text.slice(start, end);
-    const fenced = source.startsWith(BACKTICK_CHAR) || source.startsWith(TILDE_CHAR);
-    const protect =
-      (node.type === "inlineCode" || !fenced) && node.value?.includes(BRACE_OPEN_CHAR.repeat(2));
-    return {
-      start,
-      end,
-      text:
-        protect && node.value !== undefined
-          ? vueSafeCode(node.value, node.type === "inlineCode")
-          : source,
-    };
+/** Reads a Markdown node's source offsets when both are available. */
+function markdownRange(node: Node): { start: number; end: number } | undefined {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  return start === undefined || end === undefined ? undefined : { start, end };
+}
+
+/** Identifies inline and fenced code nodes. */
+function isMarkdownCode(node: Node): boolean {
+  return node.type === "code" || node.type === "inlineCode";
+}
+
+/** Builds an edit that renders Vue-sensitive Markdown code as protected HTML. */
+function markdownCodeEdit(text: string, node: Node): Edit | undefined {
+  const range = markdownRange(node);
+  if (!range || !isMarkdownCode(node)) return undefined;
+  const { start, end } = range;
+  const source = text.slice(start, end);
+  const fenced = source.startsWith(BACKTICK_CHAR) || source.startsWith(TILDE_CHAR);
+  const protect = markdownCodeNeedsProtection(node, fenced);
+  return {
+    start,
+    end,
+    text:
+      protect && node.value !== undefined
+        ? vueSafeCode(node.value, node.type === "inlineCode")
+        : source,
   };
+}
+
+/** Determines whether code needs Vue protection based on its content and fence type. */
+function markdownCodeNeedsProtection(node: Node, fenced: boolean): boolean {
+  return (
+    (node.type === "inlineCode" || !fenced) &&
+    node.value?.includes(BRACE_OPEN_CHAR.repeat(2)) === true
+  );
+}
+
+/** Collects source edits for code nodes in a parsed Markdown tree. */
+function collectMarkdownCodeEdits(text: string, tree: Node): Edit[] {
+  const edits: Edit[] = [];
   const visit = (node: Node): void => {
-    const edit = markdownCodeEdit(node);
+    const edit = markdownCodeEdit(text, node);
     if (edit) {
       edits.push(edit);
       return;
@@ -147,6 +161,11 @@ function escapeMarkdown(text: string): string {
     for (const child of node.children ?? []) visit(child);
   };
   visit(tree);
+  return edits;
+}
+
+/** Applies sorted source edits and escapes the remaining prose. */
+function applyMarkdownEdits(text: string, edits: Edit[]): string {
   let result = "";
   let cursor = 0;
   for (const edit of edits.toSorted((a, b) => a.start - b.start)) {
@@ -156,4 +175,10 @@ function escapeMarkdown(text: string): string {
   }
   const after = text.slice(cursor);
   return result + escapeFree(after);
+}
+
+/** Protects code containing Vue interpolation and escapes prose outside code regions. */
+function escapeMarkdown(text: string): string {
+  const tree: Node = fromMarkdown(text);
+  return applyMarkdownEdits(text, collectMarkdownCodeEdits(text, tree));
 }
