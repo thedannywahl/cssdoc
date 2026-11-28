@@ -331,14 +331,7 @@ export class ModifierMatcher {
     }
 
     if (this.convention.structure === "attribute") {
-      // `.base[<attr>]…` / `:scope[<attr>]…` / `&[<attr>]…` — attribute selectors chained onto the base.
-      const CHAIN = attributeChain(baseEsc);
-      for (const m of selector.matchAll(CHAIN)) {
-        for (const a of m[1].matchAll(ATTRIBUTE)) {
-          const name = this.normalizeAttribute(a[0].slice(1, -1));
-          if (name && this.attributeMatches(name)) push(name);
-        }
-      }
+      this.attributeModifiers(selector, baseEsc, push);
       return hits;
     }
 
@@ -356,6 +349,20 @@ export class ModifierMatcher {
     }
     for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
     return hits;
+  }
+
+  private attributeModifiers(
+    selector: string,
+    baseEsc: string,
+    push: (name: string) => void,
+  ): void {
+    const CHAIN = attributeChain(baseEsc);
+    for (const m of selector.matchAll(CHAIN)) {
+      for (const a of m[1].matchAll(ATTRIBUTE)) {
+        const name = this.normalizeAttribute(a[0].slice(1, -1));
+        if (name && this.attributeMatches(name)) push(name);
+      }
+    }
   }
 
   /**

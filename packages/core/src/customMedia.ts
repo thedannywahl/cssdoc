@@ -145,13 +145,13 @@ export function buildCustomMediaDeclarations(
   const lines: string[] = [];
   for (const profile of names) {
     const value = options.resolveValue?.(profile, byProfile.get(profile) ?? []) ?? true;
-    if (typeof value === "string") {
-      const query = value.trim();
-      if (!query) continue;
-      lines.push(`@custom-media ${profile} ${query};`);
-    } else {
-      lines.push(`@custom-media ${profile} ${value ? "true" : "false"};`);
-    }
+    const declaration = customMediaDeclaration(profile, value);
+    if (declaration) lines.push(declaration);
   }
   return lines.length > 0 ? `${lines.join("\n")}\n` : "";
+}
+
+function customMediaDeclaration(profile: string, value: string | boolean): string | undefined {
+  const query = typeof value === "string" ? value.trim() : value ? "true" : "false";
+  return query ? `@custom-media ${profile} ${query};` : undefined;
 }

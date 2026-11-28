@@ -118,6 +118,28 @@ export interface ProseSettings {
   remarkKinds?: Readonly<Record<string, ProseMode | null>> | null;
 }
 
+function validProseMode(mode: ProseMode | null | undefined): void {
+  if (
+    mode !== null &&
+    mode !== undefined &&
+    mode !== "plain" &&
+    mode !== "markdown" &&
+    mode !== "auto"
+  ) {
+    throw new Error(`Invalid prose mode: ${JSON.stringify(mode)}`);
+  }
+}
+
+function applyProseModes(
+  target: Map<string, ProseMode>,
+  entries: Iterable<[string, ProseMode | null]>,
+): void {
+  for (const [key, mode] of entries) {
+    if (mode === null) target.delete(key);
+    else target.set(key, mode);
+  }
+}
+
 /**
  * A parse configuration: the set of tag definitions plus which are supported. Construct one to get the
  * full standard vocabulary, then add custom tags or disable standard ones.
@@ -186,21 +208,10 @@ export class CssDocConfiguration {
    * @throws If a mode, tag, or remark kind is invalid.
    */
   setProseSettings(settings: ProseSettings): void {
-    const validMode = (mode: ProseMode | null | undefined): void => {
-      if (
-        mode !== null &&
-        mode !== undefined &&
-        mode !== "plain" &&
-        mode !== "markdown" &&
-        mode !== "auto"
-      ) {
-        throw new Error(`Invalid prose mode: ${JSON.stringify(mode)}`);
-      }
-    };
-    validMode(settings.mode);
+    validProseMode(settings.mode);
     const tags: Array<[string, ProseMode | null]> = [];
     for (const [name, mode] of Object.entries(settings.tags ?? {})) {
-      validMode(mode);
+      validProseMode(mode);
       const definition = this.tryGetTagDefinition(name);
       if (!definition || definition.syntaxKind === "inline") {
         throw new Error(`Unknown prose block tag: ${JSON.stringify(name)}`);
@@ -209,20 +220,14 @@ export class CssDocConfiguration {
     }
 
     for (const [kind, mode] of Object.entries(settings.remarkKinds ?? {})) {
-      validMode(mode);
+      validProseMode(mode);
       if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);
     }
     if (settings.mode !== undefined) this.configuredProseMode = settings.mode ?? undefined;
     if (settings.tags === null) this.proseTagModes.clear();
-    for (const [tag, mode] of tags) {
-      if (mode === null) this.proseTagModes.delete(tag);
-      else this.proseTagModes.set(tag, mode);
-    }
+    applyProseModes(this.proseTagModes, tags);
     if (settings.remarkKinds === null) this.proseRemarkModes.clear();
-    for (const [kind, mode] of Object.entries(settings.remarkKinds ?? {})) {
-      if (mode === null) this.proseRemarkModes.delete(kind);
-      else this.proseRemarkModes.set(kind, mode);
-    }
+    applyProseModes(this.proseRemarkModes, Object.entries(settings.remarkKinds ?? {}));
   }
 
   /**

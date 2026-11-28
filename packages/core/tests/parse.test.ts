@@ -209,6 +209,27 @@ test("inline target comments can't terminate nested reference syntax", () => {
   });
 });
 
+test("inline and member scanners retain CSS escapes and literal label punctuation", () => {
+  const target = String.raw`component:card#part(:is([data-x=")"], .x\) /* } ) */))`;
+  const text = String.raw`😀 {@link ${target} | a /* " \} tail} {@link next}`;
+  const [first, second] = scanInlineTags(text);
+  expect(text.slice(first.start, first.end)).toBe(String.raw`{@link ${target} | a /* " \} tail}`);
+  expect(text.slice(second.start, second.end)).toBe("{@link next}");
+  expect(parseInlineLink(text, first)).toEqual({
+    ok: true,
+    target: { kind: "reference", value: target },
+    label: 'a /* " } tail',
+  });
+  expect(parseReference(target)).toMatchObject({
+    ok: true,
+    reference: { member: { kind: "part", subject: String.raw`:is([data-x=")"], .x\) /* } ) */)` } },
+  });
+  expect(parseReference("card#part(.x /* unterminated )")).toEqual({
+    ok: false,
+    error: "invalid-reference",
+  });
+});
+
 test("reference grammar retains scoped identities and nested member subjects", () => {
   expect(parseReference("button")).toEqual({
     ok: true,
@@ -660,6 +681,17 @@ test("structure lexical state ignores braces in selectors, strings, escapes, and
   expect(state.stack).toEqual(["{", "{"]);
   scanStructureLine("  }", state);
   scanStructureLine("}", state);
+  expect(state.stack).toEqual([]);
+});
+
+test("structure comments retain state across lines and recover after their closer", () => {
+  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+  expect(scanStructureLine(".card { /* }", state)).toBe(true);
+  expect(state.comment).toBe(true);
+  expect(scanStructureLine(String.raw` \ } */ .child {`, state)).toBe(false);
+  expect(state.comment).toBe(false);
+  expect(state.stack).toEqual(["{", "{"]);
+  scanStructureLine("} }", state);
   expect(state.stack).toEqual([]);
 });
 

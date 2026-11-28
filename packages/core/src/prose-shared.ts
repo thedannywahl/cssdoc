@@ -47,6 +47,57 @@ export interface DocCommentProse {
   };
 }
 
+function proseRange(
+  raw: string,
+  block: DocCommentBlock,
+  tag: string,
+  firstLine: string,
+  lineEnd: number,
+  proseStart: number,
+): { start: number; end: number } {
+  let end = tag === "structure" ? firstLine.length : block.text.length;
+  if (block.text[end - 1] === CARRIAGE_RETURN_CHAR) {
+    const last = blockSourceRange(block, end - 1, end);
+    if (raw[last.end] === LINE_FEED_CHAR) end--;
+  }
+  let start = proseStart;
+  if (start === firstLine.length && lineEnd >= 0 && start < end) {
+    const ending = ENDING.exec(block.text.slice(start));
+    if (ending?.index === 0) start += Math.min(ending[0].length, end - start);
+  }
+  return { start, end };
+}
+
+function proseBody(
+  raw: string,
+  block: DocCommentBlock,
+  tag: string,
+  tagLength: number,
+  exampleIndex: number | undefined,
+): DocCommentProse | undefined {
+  const lineEnd = block.text.search(ENDING);
+  let firstLine = block.text.slice(0, lineEnd < 0 ? undefined : lineEnd);
+  if (lineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) firstLine = firstLine.slice(0, -1);
+  const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
+  if (proseStart === undefined) return undefined;
+  const dividerEnd = proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
+  const header = firstLine.slice(0, dividerEnd - 1);
+  const remarkKind = tag === "remarks" ? FIRST_WORD.exec(header.slice(tagLength))?.[1] : undefined;
+  const { start, end } = proseRange(raw, block, tag, firstLine, lineEnd, proseStart);
+  return {
+    tag,
+    header,
+    text: block.text.slice(start, end),
+    mode: "plain",
+    ...(remarkKind ? { remarkKind } : {}),
+    ...(PRIVATE.test(header) || tag === "privateRemarks" || tag === "todo" || remarkKind === "todo"
+      ? { private: true }
+      : {}),
+    ...(exampleIndex === undefined ? {} : { exampleIndex }),
+    span: blockSourceRange(block, start, end),
+  };
+}
+
 /**
  * Collect prose after explicit dividers without changing block ownership.
  *
@@ -74,44 +125,8 @@ export function collectProse(
       continue;
     }
     const exampleIndex = definition.canonicalName === "example" ? examples++ : undefined;
-    const lineEnd = block.text.search(ENDING);
-    let firstLine = block.text.slice(0, lineEnd < 0 ? undefined : lineEnd);
-    if (lineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
-      firstLine = firstLine.slice(0, -1);
-    }
-    const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
-    if (proseStart === undefined) continue;
-    const dividerEnd = proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
-    const header = firstLine.slice(0, dividerEnd - 1);
-    const remarkKind =
-      definition.canonicalName === "remarks"
-        ? FIRST_WORD.exec(header.slice(tagMatch[0].length))?.[1]
-        : undefined;
-    let end = definition.canonicalName === "structure" ? firstLine.length : block.text.length;
-    if (block.text[end - 1] === CARRIAGE_RETURN_CHAR) {
-      const last = blockSourceRange(block, end - 1, end);
-      if (raw[last.end] === LINE_FEED_CHAR) end--;
-    }
-    let start = proseStart;
-    if (start === firstLine.length && lineEnd >= 0 && start < end) {
-      const ending = ENDING.exec(block.text.slice(start));
-      if (ending?.index === 0) start += Math.min(ending[0].length, end - start);
-    }
-    result.push({
-      tag: definition.canonicalName,
-      header,
-      text: block.text.slice(start, end),
-      mode: "plain",
-      ...(remarkKind ? { remarkKind } : {}),
-      ...(PRIVATE.test(header) ||
-      definition.canonicalName === "privateRemarks" ||
-      definition.canonicalName === "todo" ||
-      remarkKind === "todo"
-        ? { private: true }
-        : {}),
-      ...(exampleIndex === undefined ? {} : { exampleIndex }),
-      span: blockSourceRange(block, start, end),
-    });
+    const prose = proseBody(raw, block, definition.canonicalName, tagMatch[0].length, exampleIndex);
+    if (prose) result.push(prose);
   }
   return result;
 }

@@ -16,6 +16,25 @@ export interface FramedCommentLine {
   ending: typeof LINE_FEED_CHAR | typeof CARRIAGE_RETURN_CHAR | "";
 }
 
+function framedLineEnd(raw: string, cursor: number, end: number): number {
+  let lineEnd = cursor;
+  while (
+    lineEnd < end &&
+    raw[lineEnd] !== CARRIAGE_RETURN_CHAR &&
+    raw[lineEnd] !== LINE_FEED_CHAR
+  ) {
+    lineEnd++;
+  }
+  if (
+    lineEnd < end &&
+    raw[lineEnd] === CARRIAGE_RETURN_CHAR &&
+    raw[lineEnd + 1] === LINE_FEED_CHAR
+  ) {
+    lineEnd++;
+  }
+  return lineEnd;
+}
+
 /**
  * Remove comment delimiters and optionally remove leading comment markers without losing offsets.
  *
@@ -31,21 +50,7 @@ export function frameCommentLines(raw: string, prefixes: "framed" | "none"): Fra
   const lines: FramedCommentLine[] = [];
 
   for (let cursor = start; cursor <= end;) {
-    let lineEnd = cursor;
-    while (
-      lineEnd < end &&
-      raw[lineEnd] !== CARRIAGE_RETURN_CHAR &&
-      raw[lineEnd] !== LINE_FEED_CHAR
-    ) {
-      lineEnd++;
-    }
-    if (
-      lineEnd < end &&
-      raw[lineEnd] === CARRIAGE_RETURN_CHAR &&
-      raw[lineEnd + 1] === LINE_FEED_CHAR
-    ) {
-      lineEnd++;
-    }
+    const lineEnd = framedLineEnd(raw, cursor, end);
     const ending =
       lineEnd < end
         ? raw[lineEnd] === LINE_FEED_CHAR

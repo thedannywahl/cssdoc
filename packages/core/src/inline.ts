@@ -2,24 +2,25 @@ import {
   type NamedRegExp,
   LINE_ENDING,
   AT_CHAR,
-  ASTERISK_CHAR,
   BACKSLASH_CHAR,
   BRACE_CLOSE_CHAR,
   BRACE_OPEN_CHAR,
   BRACKET_CLOSE_CHAR,
   BRACKET_OPEN_CHAR,
-  FORWARD_SLASH_CHAR,
   PAREN_CLOSE_CHAR,
   PAREN_OPEN_CHAR,
   PIPE_CHAR,
-  QUOTE_DOUBLE_CHAR,
-  QUOTE_SINGLE_CHAR,
 } from "@cssdoc/regex";
 
 import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { safeProseUrl } from "./prose-url.ts";
+import {
+  consumeCssLexical,
+  startCssQuoteOrComment,
+  type CssLexicalState,
+} from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 const NAME = /^(?<name>[A-Za-z][\w-]*)(?=\s|\}|$)/u as NamedRegExp<
   LocalCaptureNames["inline.NAME"]
@@ -89,6 +90,52 @@ export function fencedProseRanges(text: string): Array<{
   return ranges;
 }
 
+function inlineDelimiter(char: string, stack: string[]): boolean {
+  if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR) stack.push(char);
+  else if (char === PAREN_CLOSE_CHAR && stack.at(-1) === PAREN_OPEN_CHAR) stack.pop();
+  else if (char === BRACKET_CLOSE_CHAR && stack.at(-1) === BRACKET_OPEN_CHAR) stack.pop();
+  else if (char === BRACE_CLOSE_CHAR && stack.length === 0) return true;
+  return false;
+}
+
+function inlineTagEnd(
+  text: string,
+  nameEnd: number,
+  isLink: boolean,
+): {
+  end: number;
+  separator?: number;
+} {
+  const stack: string[] = [];
+  const state: CssLexicalState = { comment: false, escaped: false };
+  let label = false;
+  let separator: number | undefined;
+  let end = nameEnd;
+  for (; end < text.length; end++) {
+    const char = text[end];
+    const consumed = consumeCssLexical(text, end, state, !label);
+    if (consumed) {
+      end += consumed - 1;
+    } else if (label) {
+      if (char === BRACE_CLOSE_CHAR) break;
+    } else {
+      const started = startCssQuoteOrComment(text, end, state);
+      if (started) end += started - 1;
+      else if (isLink && char === PIPE_CHAR && stack.length === 0) {
+        label = true;
+        separator = end;
+      } else if (inlineDelimiter(char, stack)) break;
+    }
+  }
+  return { end, separator };
+}
+
+function isEscapedOpener(text: string, start: number): boolean {
+  let slashes = 0;
+  for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
+  return slashes % 2 !== 0;
+}
+
 /**
  * Scan recognized inline tags without interpreting their arguments.
  *
@@ -103,9 +150,7 @@ export function scanInlineTags(
   const result: InlineTag[] = [];
   for (let start = 0; start + 1 < text.length; start++) {
     if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) continue;
-    let slashes = 0;
-    for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
-    if (slashes % 2 !== 0) continue;
+    if (isEscapedOpener(text, start)) continue;
     const name = NAME.exec(text.slice(start + 2))?.[1];
     if (!name) continue;
     const definition = configuration.tryGetTagDefinition(name);
@@ -118,41 +163,7 @@ export function scanInlineTags(
     }
 
     const nameEnd = start + 2 + name.length;
-    const stack: string[] = [];
-    let quote: string | undefined;
-    let comment = false;
-    let escaped = false;
-    let label = false;
-    let separator: number | undefined;
-    let end = nameEnd;
-    for (; end < text.length; end++) {
-      const char = text[end];
-      if (comment) {
-        if (char === ASTERISK_CHAR && text[end + 1] === FORWARD_SLASH_CHAR) {
-          comment = false;
-          end++;
-        }
-      } else if (escaped) {
-        escaped = false;
-      } else if (char === BACKSLASH_CHAR) {
-        escaped = true;
-      } else if (label) {
-        if (char === BRACE_CLOSE_CHAR) break;
-      } else if (quote) {
-        if (char === quote) quote = undefined;
-      } else if (char === QUOTE_DOUBLE_CHAR || char === QUOTE_SINGLE_CHAR) {
-        quote = char;
-      } else if (char === FORWARD_SLASH_CHAR && text[end + 1] === ASTERISK_CHAR) {
-        comment = true;
-        end++;
-      } else if (definition.canonicalName === "link" && char === PIPE_CHAR && stack.length === 0) {
-        label = true;
-        separator = end;
-      } else if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR) stack.push(char);
-      else if (char === PAREN_CLOSE_CHAR && stack.at(-1) === PAREN_OPEN_CHAR) stack.pop();
-      else if (char === BRACKET_CLOSE_CHAR && stack.at(-1) === BRACKET_OPEN_CHAR) stack.pop();
-      else if (char === BRACE_CLOSE_CHAR && stack.length === 0) break;
-    }
+    const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
     const closed = end < text.length;
     result.push({
       start,
@@ -234,53 +245,56 @@ export function parseInlineLink(text: string, tag: InlineTag): InlineLinkResult 
   const end = tag.end - 1;
   const rawTarget = text.slice(tag.nameEnd, tag.separator ?? end).trim();
   if (!rawTarget) return { ok: false, error: "missing-target" };
-  let label: string | undefined;
-  if (tag.separator !== undefined) {
-    const raw = text.slice(tag.separator + 1, end).trim();
-    label = "";
-    for (let i = 0; i < raw.length; i++) {
-      if (raw[i] !== BACKSLASH_CHAR) {
-        label += raw[i];
-        continue;
-      }
-      const next = raw[++i];
-      if (next !== BACKSLASH_CHAR && next !== PIPE_CHAR && next !== BRACE_CLOSE_CHAR) {
-        return { ok: false, error: "invalid-label" };
-      }
-      label += next;
-    }
-    if (!label.trim()) return { ok: false, error: "invalid-label" };
-  }
-  let target: { kind: "reference" | "url"; value: string } = {
-    kind: "reference",
-    value: rawTarget,
-  };
-  if (rawTarget.startsWith(`url${PAREN_OPEN_CHAR}`)) {
-    if (!rawTarget.endsWith(PAREN_CLOSE_CHAR)) return { ok: false, error: "invalid-url" };
-    const argument = rawTarget.slice(4, -1).trim();
-    let decoded: unknown;
-    try {
-      decoded = JSON.parse(argument);
-    } catch (error) {
-      if (error instanceof SyntaxError) return { ok: false, error: "invalid-url" };
-      throw error;
-    }
-    if (typeof decoded !== "string" || !safeProseUrl(decoded)) {
-      return { ok: false, error: "invalid-url" };
-    }
-    try {
-      const url = new URL(decoded);
-      if (
-        (url.protocol !== "http:" && url.protocol !== "https:" && url.protocol !== "mailto:") ||
-        (url.protocol === "mailto:" && !url.pathname)
-      ) {
-        return { ok: false, error: "invalid-url" };
-      }
-    } catch (error) {
-      if (error instanceof TypeError) return { ok: false, error: "invalid-url" };
-      throw error;
-    }
-    target = { kind: "url", value: decoded };
-  }
+  const label =
+    tag.separator === undefined
+      ? undefined
+      : parseLinkLabel(text.slice(tag.separator + 1, end).trim());
+  if (label === null) return { ok: false, error: "invalid-label" };
+  const target = parseLinkTarget(rawTarget);
+  if (!target) return { ok: false, error: "invalid-url" };
   return { ok: true, target, ...(label === undefined ? {} : { label }) };
+}
+
+function parseLinkLabel(raw: string): string | null {
+  let label = "";
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] !== BACKSLASH_CHAR) {
+      label += raw[i];
+      continue;
+    }
+    const next = raw[++i];
+    if (next !== BACKSLASH_CHAR && next !== PIPE_CHAR && next !== BRACE_CLOSE_CHAR) return null;
+    label += next;
+  }
+  return label.trim() ? label : null;
+}
+
+function parseLinkTarget(
+  rawTarget: string,
+): { kind: "reference" | "url"; value: string } | undefined {
+  if (!rawTarget.startsWith(`url${PAREN_OPEN_CHAR}`)) {
+    return { kind: "reference", value: rawTarget };
+  }
+  if (!rawTarget.endsWith(PAREN_CLOSE_CHAR)) return undefined;
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(rawTarget.slice(4, -1).trim());
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+  if (typeof decoded !== "string" || !safeProseUrl(decoded)) return undefined;
+  try {
+    const url = new URL(decoded);
+    if (
+      (url.protocol !== "http:" && url.protocol !== "https:" && url.protocol !== "mailto:") ||
+      (url.protocol === "mailto:" && !url.pathname)
+    ) {
+      return undefined;
+    }
+  } catch (error) {
+    if (error instanceof TypeError) return undefined;
+    throw error;
+  }
+  return { kind: "url", value: decoded };
 }

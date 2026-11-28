@@ -13,7 +13,7 @@ import {
   type CodeBoundaryState,
 } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
-import { frameCommentLines } from "./framing.ts";
+import { frameCommentLines, type FramedCommentLine } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   analyzeDocCommentHeader,
@@ -74,25 +74,33 @@ export function docCommentFenceRanges(blocks: readonly DocCommentBlock[]): Array
   const ranges: Array<{ start: number; end: number }> = [];
   for (const block of blocks) {
     if (STRUCTURE.exec(block.text) !== null) continue;
-    const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
-    let start = 0;
-    let first = true;
-    for (const ending of [...block.text.matchAll(ENDING), undefined]) {
-      const end = ending?.index ?? block.text.length;
-      const line = block.text.slice(start, end);
-      const proseStart = first ? docProseStart(line) : 0;
-      const before = Boolean(state.fence);
-      if (proseStart !== undefined) {
-        scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state);
-      }
-      if ((before || state.fence) && end > start) {
-        ranges.push(blockSourceRange(block, start + (first ? (proseStart ?? 0) : 0), end));
-      }
-      first = false;
-      start = end + (ending?.[0].length ?? 0);
-    }
+    appendBlockFenceRanges(block, ENDING, ranges);
   }
   return ranges;
+}
+
+function appendBlockFenceRanges(
+  block: DocCommentBlock,
+  endingPattern: RegExp,
+  ranges: Array<{ start: number; end: number }>,
+): void {
+  const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
+  let start = 0;
+  let first = true;
+  for (const ending of [...block.text.matchAll(endingPattern), undefined]) {
+    const end = ending?.index ?? block.text.length;
+    const line = block.text.slice(start, end);
+    const proseStart = first ? docProseStart(line) : 0;
+    const before = Boolean(state.fence);
+    if (proseStart !== undefined) {
+      scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state);
+    }
+    if ((before || state.fence) && end > start) {
+      ranges.push(blockSourceRange(block, start + (first ? (proseStart ?? 0) : 0), end));
+    }
+    first = false;
+    start = end + (ending?.[0].length ?? 0);
+  }
 }
 
 /**
@@ -140,6 +148,114 @@ export function blockSourceRange(
   return { start: sourceStart, end: start === end ? sourceStart : point(end, true) };
 }
 
+interface BlockScanState {
+  blocks: DocCommentBlock[];
+  inStructure: boolean;
+  structureHasBody: boolean;
+  structure: StructureBoundaryState;
+  code: CodeBoundaryState;
+}
+
+function isBlockStart(
+  line: string,
+  lines: readonly FramedCommentLine[],
+  lineIndex: number,
+  tagName: string,
+  inCode: boolean,
+  state: BlockScanState,
+  known: boolean,
+): boolean {
+  if (inCode) return false;
+  const nested =
+    state.inStructure &&
+    state.structure.stack.length > 0 &&
+    (state.structureHasBody || state.structure.stack.includes(BRACE_OPEN_CHAR));
+  const divider = state.inStructure && !nested && hasStructureDocDivider(line);
+  if (state.inStructure && !nested && !divider && opensStructureAtRule(line, lines, lineIndex)) {
+    return false;
+  }
+  if (divider) return true;
+  if (!known) return !state.inStructure;
+  return !(nested || (state.inStructure && tagName !== "structure" && INDENTED_AT_RULE.test(line)));
+}
+
+function startBlock(
+  line: string,
+  sourceStart: number,
+  tagName: string,
+  tagLength: number,
+  state: BlockScanState,
+): void {
+  const tagStart = line.indexOf(AT_CHAR);
+  const blockText = line.slice(tagStart);
+  state.blocks.push({
+    text: blockText,
+    start: sourceStart + tagStart,
+    end: sourceStart + line.trimEnd().length,
+    segments: [{ textStart: 0, sourceStart: sourceStart + tagStart, length: blockText.length }],
+    header: analyzeDocCommentHeader(blockText, tagName.length + 1),
+  });
+  state.inStructure = tagName === "structure";
+  state.structureHasBody = false;
+  state.code = { containers: [], indented: false, paragraph: false };
+  if (state.inStructure) {
+    state.structure = { stack: [], comment: false, escaped: false };
+    scanStructureLine(line.slice(tagLength), state.structure);
+    return;
+  }
+  const proseStart = docProseStart(line);
+  if (proseStart !== undefined) {
+    scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state.code);
+  }
+}
+
+function appendBlockLine(
+  line: string,
+  sourceStart: number,
+  previous: FramedCommentLine,
+  state: BlockScanState,
+): void {
+  const block = state.blocks.at(-1)!;
+  const { ending } = previous;
+  block.segments.push({
+    textStart: block.text.length,
+    sourceStart: previous.end,
+    length: ending.length,
+  });
+  if (line.length > 0) {
+    block.segments.push({
+      textStart: block.text.length + ending.length,
+      sourceStart,
+      length: line.length,
+    });
+  }
+  block.text += ending + line;
+  const lastNonWhitespace = line.trimEnd().length;
+  if (lastNonWhitespace > 0) block.end = sourceStart + lastNonWhitespace;
+  if (!state.inStructure) return;
+  if (!state.structureHasBody && !state.structure.stack.includes(BRACE_OPEN_CHAR)) {
+    state.structure = { stack: [], comment: false, escaped: false };
+  }
+  state.structureHasBody = true;
+  scanStructureLine(line, state.structure);
+}
+
+function blockTextEnd(
+  raw: string,
+  framed: boolean,
+  text: string,
+  lines: readonly FramedCommentLine[],
+): number {
+  let end = text.length;
+  const last = lines.at(-1)!;
+  if (framed && raw.endsWith("*/") && lines.length > 1 && last.text.trim() === "") {
+    const previous = lines.at(-2)!;
+    end -= last.text.length + previous.ending.length;
+    if (previous.ending === LINE_FEED_CHAR && previous.text.endsWith(CARRIAGE_RETURN_CHAR)) end--;
+  }
+  return end;
+}
+
 /**
  * Collect tag blocks while retaining their offsets in the comment input.
  *
@@ -155,13 +271,7 @@ export function collectDocCommentBlocks(
   const lines = frameCommentLines(raw, framed ? "framed" : "none");
   const text = lines.map((line) => line.text + line.ending).join("");
   const start = text.length - text.trimStart().length;
-  let end = text.length;
-  const last = lines.at(-1)!;
-  if (framed && raw.endsWith("*/") && lines.length > 1 && last.text.trim() === "") {
-    const previous = lines.at(-2)!;
-    end -= last.text.length + previous.ending.length;
-    if (previous.ending === LINE_FEED_CHAR && previous.text.endsWith(CARRIAGE_RETURN_CHAR)) end--;
-  }
+  const end = blockTextEnd(raw, framed, text, lines);
   let lineIndex = 0;
   let lineStart = 0;
   while (lineIndex < lines.length - 1 && lineStart + lines[lineIndex].text.length < start) {
@@ -169,11 +279,13 @@ export function collectDocCommentBlocks(
     lineIndex++;
   }
 
-  const blocks: DocCommentBlock[] = [];
-  let inStructureBlock = false;
-  let structureHasBody = false;
-  let structureState: StructureBoundaryState = { stack: [], comment: false, escaped: false };
-  let codeState: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
+  const state: BlockScanState = {
+    blocks: [],
+    inStructure: false,
+    structureHasBody: false,
+    structure: { stack: [], comment: false, escaped: false },
+    code: { containers: [], indented: false, paragraph: false },
+  };
   let leadingTrim = start - lineStart;
   for (; lineIndex < lines.length && lineStart < end; lineIndex++) {
     const framedLine = lines[lineIndex];
@@ -183,90 +295,23 @@ export function collectDocCommentBlocks(
     );
     const sourceStart = lines[lineIndex].start + leadingTrim;
     const inCode =
-      blocks.length > 0 &&
-      !inStructureBlock &&
-      scanCodeBoundaryLine(normalizedCodeBoundaryText(line), codeState);
+      state.blocks.length > 0 &&
+      !state.inStructure &&
+      scanCodeBoundaryLine(normalizedCodeBoundaryText(line), state.code);
     const tagMatch = TAG_LINE.exec(line);
-    const isKnownTag =
-      tagMatch !== null && configuration.tryGetTagDefinition(tagMatch[1]) !== undefined;
-    const inNestedStructure =
-      inStructureBlock &&
-      structureState.stack.length > 0 &&
-      (structureHasBody || structureState.stack.includes(BRACE_OPEN_CHAR));
-    const hasDocDivider =
-      tagMatch !== null && inStructureBlock && !inNestedStructure && hasStructureDocDivider(line);
-    const opensCssBlock =
-      tagMatch !== null &&
-      inStructureBlock &&
-      !inNestedStructure &&
-      !hasDocDivider &&
-      opensStructureAtRule(line, lines, lineIndex);
-    const startsBlock =
-      tagMatch !== null &&
-      !inCode &&
-      !opensCssBlock &&
-      (hasDocDivider ||
-        (isKnownTag
-          ? !(
-              inNestedStructure ||
-              (inStructureBlock && tagMatch[1] !== "structure" && INDENTED_AT_RULE.test(line))
-            )
-          : !inStructureBlock));
-    const lastNonWhitespace = line.trimEnd().length;
-    if (startsBlock) {
-      const tagStart = line.indexOf(AT_CHAR);
-      const blockText = line.slice(tagStart);
-      blocks.push({
-        text: blockText,
-        start: sourceStart + tagStart,
-        end: sourceStart + lastNonWhitespace,
-        segments: [{ textStart: 0, sourceStart: sourceStart + tagStart, length: blockText.length }],
-        header: analyzeDocCommentHeader(blockText, tagMatch[1].length + 1),
-      });
-      inStructureBlock = tagMatch[1] === "structure";
-      structureHasBody = false;
-      codeState = { containers: [], indented: false, paragraph: false };
-      if (inStructureBlock) {
-        structureState = { stack: [], comment: false, escaped: false };
-        scanStructureLine(line.slice(tagMatch[0].length), structureState);
-      } else {
-        const proseStart = docProseStart(line);
-        if (proseStart !== undefined) {
-          scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), codeState);
-        }
-      }
-    } else if (blocks.length > 0) {
-      const block = blocks.at(-1)!;
-      const { ending } = lines[lineIndex - 1];
-      block.segments.push({
-        textStart: block.text.length,
-        sourceStart: lines[lineIndex - 1].end,
-        length: ending.length,
-      });
-      if (line.length > 0) {
-        block.segments.push({
-          textStart: block.text.length + ending.length,
-          sourceStart,
-          length: line.length,
-        });
-      }
-      block.text += ending + line;
-      if (lastNonWhitespace > 0) block.end = sourceStart + lastNonWhitespace;
-      if (inStructureBlock) {
-        if (!structureHasBody && !structureState.stack.includes(BRACE_OPEN_CHAR)) {
-          structureState = { stack: [], comment: false, escaped: false };
-        }
-        structureHasBody = true;
-        scanStructureLine(line, structureState);
-      }
+    const known = tagMatch !== null && configuration.tryGetTagDefinition(tagMatch[1]) !== undefined;
+    if (tagMatch && isBlockStart(line, lines, lineIndex, tagMatch[1], inCode, state, known)) {
+      startBlock(line, sourceStart, tagMatch[1], tagMatch[0].length, state);
+    } else if (state.blocks.length > 0) {
+      appendBlockLine(line, sourceStart, lines[lineIndex - 1], state);
     }
     lineStart += framedLine.text.length + framedLine.ending.length;
     leadingTrim = 0;
   }
-  if (blocks.length > 0 && lineStart === end && lineIndex > 0) {
+  if (state.blocks.length > 0 && lineStart === end && lineIndex > 0) {
     const previous = lines[lineIndex - 1];
     if (previous.ending) {
-      const block = blocks.at(-1)!;
+      const block = state.blocks.at(-1)!;
       block.segments.push({
         textStart: block.text.length,
         sourceStart: previous.end,
@@ -275,5 +320,5 @@ export function collectDocCommentBlocks(
       block.text += previous.ending;
     }
   }
-  return blocks;
+  return state.blocks;
 }

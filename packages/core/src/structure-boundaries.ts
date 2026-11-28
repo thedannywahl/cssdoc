@@ -18,16 +18,20 @@ import type { FramedCommentLine } from "./framing.ts";
 const INLINE_TAG: RegExp = /^\{@\w+\b[^}]*\}?/u;
 const DESCRIPTION_SEPARATOR: RegExp = /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u;
 
-/** CSS lexical state carried between lines of a structure block. */
-export interface StructureBoundaryState {
-  /** Open CSS blocks, brackets, and functions, in nesting order. */
-  stack: string[];
+/** CSS string, comment, and escape state for source scanners. */
+export interface CssLexicalState {
   /** Open CSS string delimiter, if any. */
   quote?: string;
   /** Whether a CSS comment is open. */
   comment: boolean;
   /** Whether the previous character escaped the next character. */
   escaped: boolean;
+}
+
+/** CSS lexical state carried between lines of a structure block. */
+export interface StructureBoundaryState extends CssLexicalState {
+  /** Open CSS blocks, brackets, and functions, in nesting order. */
+  stack: string[];
 }
 
 /** One tag-line header analysis, shared by block collection and prose/example parsing. */
@@ -133,6 +137,79 @@ export function opensStructureAtRule(
   return false;
 }
 
+/** Consume an escape, comment body, or existing string; return the number of source characters. */
+export function consumeCssLexical(
+  line: string,
+  index: number,
+  state: CssLexicalState,
+  inQuote = true,
+): number {
+  const char = line[index];
+  if (state.comment) {
+    if (char === ASTERISK_CHAR && line[index + 1] === FORWARD_SLASH_CHAR) {
+      state.comment = false;
+      return 2;
+    }
+    return 1;
+  }
+  if (state.escaped) {
+    state.escaped = false;
+    return 1;
+  }
+  if (char === BACKSLASH_CHAR) {
+    state.escaped = true;
+    return 1;
+  }
+  if (inQuote && state.quote) {
+    if (char === state.quote) state.quote = undefined;
+    return 1;
+  }
+  return 0;
+}
+
+/** Start a CSS string or comment when the caller's grammar permits one. */
+export function startCssQuoteOrComment(
+  line: string,
+  index: number,
+  state: CssLexicalState,
+): number {
+  const char = line[index];
+  if (char === QUOTE_SINGLE_CHAR || char === QUOTE_DOUBLE_CHAR) {
+    state.quote = char;
+    return 1;
+  }
+  if (char === FORWARD_SLASH_CHAR && line[index + 1] === ASTERISK_CHAR) {
+    state.comment = true;
+    return 2;
+  }
+  return 0;
+}
+
+function updateStructureNesting(char: string, state: StructureBoundaryState): boolean {
+  if (char === BRACE_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) {
+    const opened = char === BRACE_OPEN_CHAR && state.stack.length === 0;
+    state.stack.push(char);
+    return opened;
+  } else if (
+    (char === BRACE_CLOSE_CHAR && state.stack.at(-1) === BRACE_OPEN_CHAR) ||
+    (char === BRACKET_CLOSE_CHAR && state.stack.at(-1) === BRACKET_OPEN_CHAR) ||
+    (char === PAREN_CLOSE_CHAR && state.stack.at(-1) === PAREN_OPEN_CHAR)
+  ) {
+    state.stack.pop();
+  }
+  return false;
+}
+
+function structureDivider(
+  line: string,
+  index: number,
+  state: StructureBoundaryState,
+): string | undefined {
+  if (state.stack.length > 0 || index === 0) return undefined;
+  if (line[index - 1] !== " " && line[index - 1] !== "\t") return undefined;
+  return DESCRIPTION_SEPARATOR.exec(line.slice(index))?.[0];
+}
+
 function scanStructure(
   input: string,
   state: StructureBoundaryState,
@@ -144,7 +221,6 @@ function scanStructure(
   dividerAt?: number;
   dividerLength?: number;
 } {
-  const SEPARATOR: RegExp | undefined = findDivider ? DESCRIPTION_SEPARATOR : undefined;
   const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
   let opened = false;
   let openAt: number | undefined;
@@ -153,57 +229,24 @@ function scanStructure(
   let dividerLength: number | undefined;
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
-    const next = line[i + 1];
-    if (state.comment) {
-      if (char === ASTERISK_CHAR && next === FORWARD_SLASH_CHAR) {
-        state.comment = false;
-        i++;
-      }
+    const consumed = consumeCssLexical(line, i, state);
+    if (consumed) {
+      i += consumed - 1;
       continue;
     }
-    if (state.escaped) {
-      state.escaped = false;
-      continue;
+    const match = findDivider ? structureDivider(line, i, state) : undefined;
+    if (match) {
+      divider = true;
+      dividerAt = i;
+      dividerLength = match.length;
+      break;
     }
-    if (char === BACKSLASH_CHAR) {
-      state.escaped = true;
-      continue;
-    }
-    if (state.quote) {
-      if (char === state.quote) state.quote = undefined;
-      continue;
-    }
-    if (
-      SEPARATOR &&
-      state.stack.length === 0 &&
-      i > 0 &&
-      (line[i - 1] === " " || line[i - 1] === "\t")
-    ) {
-      const match = line.slice(i).match(SEPARATOR);
-      if (match) {
-        divider = true;
-        dividerAt = i;
-        dividerLength = match[0].length;
-        break;
-      }
-    }
-    if (char === FORWARD_SLASH_CHAR && next === ASTERISK_CHAR) {
-      state.comment = true;
-      i++;
-    } else if (char === QUOTE_SINGLE_CHAR || char === QUOTE_DOUBLE_CHAR) {
-      state.quote = char;
-    } else if (char === BRACE_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) {
-      if (char === BRACE_OPEN_CHAR && state.stack.length === 0) {
-        opened = true;
-        openAt ??= i;
-      }
-      state.stack.push(char);
-    } else if (
-      (char === BRACE_CLOSE_CHAR && state.stack.at(-1) === BRACE_OPEN_CHAR) ||
-      (char === BRACKET_CLOSE_CHAR && state.stack.at(-1) === BRACKET_OPEN_CHAR) ||
-      (char === PAREN_CLOSE_CHAR && state.stack.at(-1) === PAREN_OPEN_CHAR)
-    ) {
-      state.stack.pop();
+    const started = startCssQuoteOrComment(line, i, state);
+    if (started) {
+      i += started - 1;
+    } else if (updateStructureNesting(char, state)) {
+      opened = true;
+      openAt ??= i;
     }
   }
   if (state.escaped) state.escaped = false;

@@ -159,6 +159,27 @@ interface Classified {
   href?: string;
 }
 
+function resolvedClasses(node: StructureNode, options: MermaidOptions): Classified | undefined {
+  const primary = allClasses(node.selector).filter((c) => c !== options.self);
+  const resolved = primary
+    .map((c) => options.resolveComponent?.(c))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  if (resolved.length === 0) return undefined;
+  return {
+    klass: "cssdoc-component",
+    label: resolved.map((c) => c.name).join(" | "),
+    href: resolved.length === 1 ? resolved[0].href : undefined,
+  };
+}
+
+function classifyRoot(node: StructureNode, options: MermaidOptions): Classified {
+  const card = node.cardinality ? ` (${cardinalityToken(node.cardinality)})` : "";
+  const colocSuffix = node.colocated
+    ? ` + ${options.resolveComponent?.(colocNormalize(node.colocated))?.name ?? node.colocated}`
+    : "";
+  return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
+}
+
 /** Classify one node: slot → root → sibling component → plain part. */
 function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
   const slot = SLOT_NODE.exec(node.selector);
@@ -166,11 +187,7 @@ function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions)
   if (isRoot) {
     // A root has no incoming edge to carry its cardinality (an optional-ancestor wrapper), so it rides
     // the label instead — matching the text tree.
-    const card = node.cardinality ? ` (${cardinalityToken(node.cardinality)})` : "";
-    const colocSuffix = node.colocated
-      ? ` + ${options.resolveComponent?.(colocNormalize(node.colocated))?.name ?? node.colocated}`
-      : "";
-    return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
+    return classifyRoot(node, options);
   }
   const ref = parseStructureRecordRef(node.selector);
   if (ref && (!ref.kind || ref.kind === "component")) {
@@ -184,22 +201,7 @@ function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions)
     const label = `${node.selector} + ${component?.name ?? node.colocated}`;
     return { klass: "cssdoc-component", label, href: component?.href };
   }
-  const primary = allClasses(node.selector).filter((c) => c !== options.self);
-  if (primary.length > 0) {
-    const resolved = primary
-      .map((c) => options.resolveComponent?.(c))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    // A comma-separated alternation list (`.a, .b`) joins every resolved sibling with ` | `; the click
-    // link only makes sense when exactly one component resolved (an ambiguous target links to none).
-    if (resolved.length > 0) {
-      return {
-        klass: "cssdoc-component",
-        label: resolved.map((c) => c.name).join(" | "),
-        href: resolved.length === 1 ? resolved[0].href : undefined,
-      };
-    }
-  }
-  return { klass: "cssdoc-part", label: node.selector };
+  return resolvedClasses(node, options) ?? { klass: "cssdoc-part", label: node.selector };
 }
 
 /**

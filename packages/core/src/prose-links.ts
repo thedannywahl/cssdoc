@@ -1,6 +1,11 @@
 import { CssDocConfiguration } from "./configuration.ts";
 import { markdownCodeRanges } from "./full-grammar.ts";
-import { fencedProseRanges, parseInlineLink, scanInlineTagsOutsideCode } from "./inline.ts";
+import {
+  fencedProseRanges,
+  parseInlineLink,
+  scanInlineTagsOutsideCode,
+  type InlineTag,
+} from "./inline.ts";
 import { parseReference, type CssDocReference } from "./reference.ts";
 
 /** One public prose fragment, with private-link labels distinguished from authored prose. */
@@ -14,6 +19,18 @@ export interface PublicProseProjection {
   fragments: PublicProseFragment[];
   /** Whether a reference's visibility couldn't be established. */
   unavailable: boolean;
+}
+
+function referencedLink(
+  text: string,
+  tag: InlineTag,
+): { reference: CssDocReference; label?: string } | undefined {
+  if (tag.tag !== "link") return undefined;
+  const link = parseInlineLink(text, tag);
+  if (!link.ok || link.target.kind !== "reference") return undefined;
+  const parsed = parseReference(link.target.value);
+  if (!parsed.ok) return undefined;
+  return { reference: parsed.reference, label: link.label };
 }
 
 /**
@@ -41,12 +58,9 @@ export function projectPrivateLinks(
   let unavailable = false;
   let cursor = 0;
   for (const tag of scanInlineTagsOutsideCode(text, protectedRanges, configuration)) {
-    if (tag.tag !== "link") continue;
-    const link = parseInlineLink(text, tag);
-    if (!link.ok || link.target.kind !== "reference") continue;
-    const parsed = parseReference(link.target.value);
-    if (!parsed.ok) continue;
-    const visibility = resolveVisibility(parsed.reference);
+    const link = referencedLink(text, tag);
+    if (!link) continue;
+    const visibility = resolveVisibility(link.reference);
     if (visibility === "unavailable") {
       unavailable = true;
       continue;
