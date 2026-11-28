@@ -528,29 +528,62 @@ function renderTree(
 }
 
 /** The sibling components referenced anywhere across one or more structure trees, resolved + de-duped by name. */
+type ResolvedSubcomponent = { name: string; href: string };
+
+function addSubcomponent(
+  name: string,
+  resolve: (className: string) => ResolvedSubcomponent | undefined,
+  byName: Map<string, ResolvedSubcomponent>,
+): void {
+  const component = resolve(name);
+  if (component) byName.set(component.name, component);
+}
+
+function collectDirectSubcomponents(
+  node: StructureNode,
+  self: string,
+  resolve: (className: string) => ResolvedSubcomponent | undefined,
+  byName: Map<string, ResolvedSubcomponent>,
+): void {
+  const ref = parseStructureRecordRef(node.selector);
+  if (ref && (!ref.kind || ref.kind === "component")) addSubcomponent(ref.name, resolve, byName);
+  for (const match of node.selector.matchAll(CLASS_REFERENCE)) {
+    if (match[1] !== self) addSubcomponent(match[1], resolve, byName);
+  }
+  if (node.colocated) addSubcomponent(colocNormalize(node.colocated), resolve, byName);
+}
+
+function collectVariantSubcomponents(
+  variants: StructureNode["variants"],
+  self: string,
+  resolve: (className: string) => ResolvedSubcomponent | undefined,
+  byName: Map<string, ResolvedSubcomponent>,
+): void {
+  for (const variant of variants ?? []) {
+    collectStructureSubcomponents(variant.nodes, self, resolve, byName);
+  }
+}
+
+function collectStructureSubcomponents(
+  nodes: StructureNode[],
+  self: string,
+  resolve: (className: string) => ResolvedSubcomponent | undefined,
+  byName: Map<string, ResolvedSubcomponent>,
+): void {
+  for (const node of nodes) {
+    collectDirectSubcomponents(node, self, resolve, byName);
+    collectStructureSubcomponents(node.children, self, resolve, byName);
+    collectVariantSubcomponents(node.variants, self, resolve, byName);
+  }
+}
+
 function subcomponentsOf(
   groups: readonly StructureNode[][],
   self: string,
-  resolve: (className: string) => { name: string; href: string } | undefined,
-): Array<{ name: string; href: string }> {
-  const byName = new Map<string, { name: string; href: string }>();
-  const add = (name: string): void => {
-    const component = resolve(name);
-    if (component) byName.set(component.name, component);
-  };
-  const walk = (ns: StructureNode[]): void => {
-    for (const node of ns) {
-      const ref = parseStructureRecordRef(node.selector);
-      if (ref && (!ref.kind || ref.kind === "component")) add(ref.name);
-      for (const m of node.selector.matchAll(CLASS_REFERENCE)) {
-        if (m[1] !== self) add(m[1]);
-      }
-      if (node.colocated) add(colocNormalize(node.colocated));
-      walk(node.children);
-      for (const variant of node.variants ?? []) walk(variant.nodes);
-    }
-  };
-  for (const nodes of groups) walk(nodes);
+  resolve: (className: string) => ResolvedSubcomponent | undefined,
+): ResolvedSubcomponent[] {
+  const byName = new Map<string, ResolvedSubcomponent>();
+  for (const nodes of groups) collectStructureSubcomponents(nodes, self, resolve, byName);
   return [...byName.values()];
 }
 
