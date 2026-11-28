@@ -33,6 +33,41 @@ function referencedLink(
   return { reference: parsed.reference, label: link.label };
 }
 
+type PrivateLinkProjection =
+  | { kind: "private"; start: number; end: number; label: string }
+  | { kind: "unavailable" };
+
+function projectLink(
+  text: string,
+  tag: InlineTag,
+  resolveVisibility: (reference: CssDocReference) => "private" | "public" | "unavailable",
+): PrivateLinkProjection | undefined {
+  const link = referencedLink(text, tag);
+  if (!link) return undefined;
+  const visibility = resolveVisibility(link.reference);
+  if (visibility === "unavailable") return { kind: "unavailable" };
+  if (visibility !== "private") return undefined;
+  return {
+    kind: "private",
+    start: tag.start,
+    end: tag.end,
+    label: link.label ?? "reference",
+  };
+}
+
+function appendPrivateLink(
+  text: string,
+  link: Extract<PrivateLinkProjection, { kind: "private" }>,
+  cursor: number,
+  fragments: PublicProseFragment[],
+): number {
+  if (cursor < link.start) {
+    fragments.push({ kind: "prose", text: text.slice(cursor, link.start) });
+  }
+  fragments.push({ kind: "literal", text: link.label });
+  return link.end;
+}
+
 /**
  * Replace confirmed private-target links with literal labels without mutating authored prose.
  *
@@ -58,17 +93,13 @@ export function projectPrivateLinks(
   let unavailable = false;
   let cursor = 0;
   for (const tag of scanInlineTagsOutsideCode(text, protectedRanges, configuration)) {
-    const link = referencedLink(text, tag);
-    if (!link) continue;
-    const visibility = resolveVisibility(link.reference);
-    if (visibility === "unavailable") {
+    const projection = projectLink(text, tag, resolveVisibility);
+    if (!projection) continue;
+    if (projection.kind === "unavailable") {
       unavailable = true;
       continue;
     }
-    if (visibility !== "private") continue;
-    if (cursor < tag.start) fragments.push({ kind: "prose", text: text.slice(cursor, tag.start) });
-    fragments.push({ kind: "literal", text: link.label ?? "reference" });
-    cursor = tag.end;
+    cursor = appendPrivateLink(text, projection, cursor, fragments);
   }
   if (cursor < text.length) fragments.push({ kind: "prose", text: text.slice(cursor) });
   return { fragments, unavailable };
