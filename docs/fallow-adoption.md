@@ -48,7 +48,7 @@ Existing build, check, test, and publish checks remain required.
 
 Full and production dead-code/dependency gates and the architecture gate now run through
 `vp run check:fallow` as part of the existing check and readiness paths.
-Duplication and health gates aren't required yet.
+The duplication gate is also required. The health gate isn't required yet.
 The remaining rollout stages must resolve findings and demonstrate regression failures before
 the corresponding gate joins release readiness.
 
@@ -145,3 +145,51 @@ remain responsible for transitive external-package leakage that Fallow's workspa
 A restored scratch probe demonstrated all four required failures: an invalid reverse edge,
 a real module cycle, a private deep import, and an unzoned production source file.
 The native architecture command returned exit 1 and reported each category.
+
+## Stage 3: duplication and capture consistency
+
+The frozen scan uses mild normalization, 50 tokens, five lines, two occurrences, local clones,
+and near-miss detection. Its positive adjusted percentage cap is 1%. The native `--fail-on-issues`
+gate separately rejects every unreviewed group, including a changed exception fingerprint or count.
+
+The original exact report contained 34 groups at 8.40685%. Enabling near-miss detection added nine
+groups and raised that baseline to 8.79317%. After refactoring, the pre-exception report contains
+15 groups at **0.97%**, below the cap even before the reviewed exceptions.
+
+Changes share the generated entry/model schema definitions, config rule schemas, source-to-model
+input resolution, snapshot privacy projection, typed structure references, member lookup machinery,
+regex AST capture collection, pseudo-name scanning, inline-tag masking, structure node construction,
+ESLint source callbacks, and the docs background styling. Generated schemas remain in the graph.
+Private targets remain available to source lookups, incomplete lookups still fail, regex literals
+remain lint-visible, and pseudo scanners retain fresh global cursors. JSON output keeps its separate,
+incomplete model-only lookup policy.
+
+### Reviewed clone exceptions
+
+Each key includes its exact occurrence count. These are local similarities, not package-wide
+exclusions. Re-review them when the fingerprint or count changes. The pre-exception JSON report
+retains all 15 groups and their source fragments.
+
+A restored scratch copy of the typed pseudo-name scanner produced two unreviewed groups and
+native exit 1 while remaining below the 1% cap. This verifies the group gate independently of
+the percentage budget. Focused tests cover source joining and entry precedence, embedded dialects,
+private-target snapshot projection, and incomplete-lookup rejection.
+All 28 builds, 43 checks, 27 test tasks, 52 publication checks, and the docs build passed.
+
+| Key              | Paths                                                                   | Owner           | Reason                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dup:97972171:3` | `docs/examples/tabs{,.bare,.rscss}.css`                                 | Docs            | Complete standalone examples demonstrate three selector conventions with the same CSS behavior.                                                                                  |
+| `dup:871d6c16:3` | Same three tab examples                                                 | Docs            | Each example must independently declare its properties and base rule.                                                                                                            |
+| `dup:cc7741d4:2` | `docs/examples/tabs.bare.css`, `tabs.rscss.css`                         | Docs            | Overlapping subset of the same standalone fixture family.                                                                                                                        |
+| `dup:814da8ae:2` | `packages/index/src/reference.ts`                                       | Index           | Thin media/container dispatch wrappers select different key parsers and conservative uncertainty policies. The shared lookup implementation is extracted.                        |
+| `dup:0688d6f5:2` | `packages/index/src/reference.ts`                                       | Index           | Prelude and selector lookups share short status guards but require different occurrence-completeness evidence.                                                                   |
+| `dup:1d2cb5b7:2` | `packages/index/src/index.ts`                                           | Index           | Separate typed property/function getters retain distinct public result shapes.                                                                                                   |
+| `dup:d26861bf:2` | `packages/core/src/parse.ts`, `servers/language-server/src/service.ts`  | Core / editor   | Model legend parsing and editor fallback hover retain different comment framing and tag-boundary handling.                                                                       |
+| `dup:8da40c98:2` | `packages/core/src/grammar.ts`, `parse.ts`                              | Core            | Authored grammar and AST compilation normalize canonical selectors in their own contexts. Their small shared-shaped note guards don't justify a configurable parser abstraction. |
+| `dup:8a19d451:2` | `emitters/markdown/src/prose.ts`, `packages/core/src/markdown-links.ts` | Emitters / core | Similar AST edit application serves different policies: Vue-safe prose escaping versus unsafe URL removal.                                                                       |
+| `dup:814be31c:2` | Same two prose files                                                    | Emitters / core | The matching visitor setup belongs to those separate transformations, not a shared sanitizer policy.                                                                             |
+| `dup:a6e47571:2` | `emitters/html/src/index.ts`, `emitters/markdown/src/build.ts`          | Emitters        | Short filtering/sorting assembly remains format-owned; parsing and projection are shared.                                                                                        |
+| `dup:470d0f55:2` | `packages/embedded/src/index.ts`                                        | Embedded        | Parsing and linting are thin adapters over the same projection, with different results and options.                                                                              |
+| `dup:dcf53727:2` | `plugins/eslint/src/index.ts`, `plugins/stylelint/src/index.ts`         | Lint adapters   | Each adapter owns an independent config-cache lifetime. An eight-line loader doesn't justify a new public cache abstraction.                                                     |
+| `dup:11b9ca2f:2` | `docs/.vitepress/theme/CssdocPlayground.vue`                            | Docs            | Small state/slot display fragments stay explicit in the component template.                                                                                                      |
+| `dup:cbf306bc:2` | `packages/providers/src/aspects.ts`                                     | Providers       | Separate diagnostic aspects share five lookup guards but apply different rules.                                                                                                  |
