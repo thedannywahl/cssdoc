@@ -20,6 +20,7 @@
   "main": "./dist/extension.cjs",
   "dependencies": {
     "@cssdoc/language-server": "workspace:*",
+    "css-tree": "catalog:",
     "vscode-languageclient": "catalog:"
   },
   "devDependencies": {
@@ -28,6 +29,7 @@
     "@types/node": "catalog:",
     "@types/vscode": "1.125.0",
     "@vscode/vsce": "catalog:",
+    "clsx": "catalog:",
     "esbuild": "catalog:",
     "lit": "^3.3.3",
     "ovsx": "catalog:",

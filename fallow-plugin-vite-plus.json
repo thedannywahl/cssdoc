@@ -1,0 +1,58 @@
+{
+  "name": "cssdoc-vite-plus",
+  "enablers": ["vite-plus"],
+  "toolingDependencies": [
+    "@arethetypeswrong/cli",
+    "@vscode/vsce",
+    "bumpp",
+    "changelogen",
+    "eslint-plugin-regexp",
+    "eslint-plugin-tsdoc-require-2",
+    "ovsx"
+  ],
+  "entryPoints": [
+    "servers/vscode/examples/*.{ts,jsx,css}",
+    "packages/cli/tests/fixtures/clean/a.css",
+    "packages/cli/tests/fixtures/dirty/a.css",
+    "plugins/eslint/tests/fixtures/oxlint/components.css",
+    "plugins/eslint/tests/fixtures/scoped/_records.css"
+  ],
+  "usedExports": [
+    {
+      "pattern": "docs/.vitepress/*.data.ts",
+      "exports": ["data", "default"]
+    },
+    {
+      "pattern": "servers/vscode/src/index.ts",
+      "exports": ["activate", "deactivate"]
+    },
+    {
+      "pattern": "servers/vscode/src/shims/css-tree.ts",
+      "exports": ["ident", "generate", "parse", "tokenTypes", "tokenize", "walk", "fork"]
+    },
+    {
+      "pattern": "servers/vscode/examples/App.jsx",
+      "exports": ["App"]
+    },
+    {
+      "pattern": "servers/vscode/examples/multi-example.ts",
+      "exports": ["alertComponent", "badgeComponent", "buttonComponent"]
+    },
+    {
+      "pattern": "servers/vscode/examples/rscss-convention.ts",
+      "exports": ["formField", "selectControl", "textareaControl"]
+    },
+    {
+      "pattern": "servers/vscode/examples/styles.ts",
+      "exports": ["badge", "chipStyles"]
+    },
+    {
+      "pattern": "servers/vscode/examples/switch.ts",
+      "exports": ["Switch"]
+    },
+    {
+      "pattern": "plugins/eslint/tests/fixtures/oxlint/consumer.jsx",
+      "exports": ["Button"]
+    }
+  ]
+}

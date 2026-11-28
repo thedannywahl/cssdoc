@@ -67,3 +67,26 @@ source registry used by generators retain their existing paths.
 This batch removes nine redundant dependency declarations and 63 installed packages.
 All 28 build tasks, 39 check tasks, 27 test tasks, 52 packed-publication checks, and the docs build
 pass after installation. No unused catalog entries remain.
+
+The extension owns its direct css-tree import and its JSX example's clsx import.
+The bundler routes css-tree imports through the existing checked CommonJS shim, then resolves
+the shim's import to the real dependency. The invented `css-tree-bundle` module name is removed.
+
+A declarative Fallow plugin models Vite+ task binaries and string-configured Oxlint plugins,
+VS Code activation and bundler exports, VitePress data-loader exports, maintained editor examples,
+and filesystem-read test fixtures. Each exported fixture contract lists its actual names.
+Example and fixture entry points use the default support role, so they don't make runtime code
+live in the separate production scan.
+
+Two exact workspace exceptions retain dependencies Fallow 3.50.0 doesn't credit:
+the two plugins named in `docs/typedoc.json`, and the two custom syntaxes passed by name in
+`plugins/stylelint/tests/stylelint.test.ts`. Activating declarative tooling plugins didn't
+remove these four findings. The TypeDoc build and Stylelint integration tests verify the
+consumers; no other workspace or dependency inherits their exceptions.
+
+The root CodeMirror language dependency is development-only; its remaining consumers are tests.
+
+The full scan now has zero unused runtime or development dependencies, undeclared imports,
+or test-only runtime dependencies. Private-export cleanup is still in progress.
+All 21 editor tests pass with the new resolver, including actual bundled-server startup,
+diagnostics, workspace discovery, and configuration reloads. Workspace checks are warning-free.

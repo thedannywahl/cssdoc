@@ -25,7 +25,7 @@ function isBundledCssTree(value: unknown): value is BundledCssTree {
   );
 }
 
-const loadedCssTree: unknown = require("css-tree-bundle");
+const loadedCssTree: unknown = require("css-tree");
 
 if (!isBundledCssTree(loadedCssTree)) {
   throw new Error("css-tree parser exports are unavailable in the bundled build");

@@ -14,11 +14,11 @@
     "prepare": "vp run setup"
   },
   "dependencies": {
-    "@codemirror/language": "catalog:",
     "@types/node": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@codemirror/language": "catalog:",
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
     "@e18e/eslint-plugin": "catalog:",

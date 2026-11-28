@@ -32,6 +32,7 @@
   ],
   "entry": [
     "servers/vscode/src/server-main.ts",
+    "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/*.data.ts",
     "docs/examples/x-banner.css"
   ],
@@ -67,5 +68,15 @@
   "health": {
     "maxCyclomatic": 20,
     "maxCognitive": 15
+  },
+  "workspaces": {
+    "settings": {
+      "docs": {
+        "ignoreDependencies": ["typedoc-plugin-markdown", "typedoc-vitepress-theme"]
+      },
+      "plugins/stylelint": {
+        "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"]
+      }
+    }
   }
 }

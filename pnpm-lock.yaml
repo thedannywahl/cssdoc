@@ -307,6 +307,9 @@ catalogs:
     changelogen:
       specifier: ^0.6.2
       version: 0.6.2
+    clsx:
+      specifier: ^2.1.1
+      version: 2.1.1
     codemirror:
       specifier: ^6.0.2
       version: 6.0.2
@@ -446,9 +449,6 @@ importers:
 
   .:
     dependencies:
-      '@codemirror/language':
-        specifier: 'catalog:'
-        version: 6.13.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -456,6 +456,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.5
+      '@codemirror/language':
+        specifier: 'catalog:'
+        version: 6.13.1
       '@commitlint/cli':
         specifier: 'catalog:'
         version: 21.2.4(conventional-commits-parser@7.1.4)(typescript@7.1.0-beta)
@@ -1371,6 +1374,9 @@ importers:
       '@cssdoc/language-server':
         specifier: workspace:*
         version: link:../language-server
+      css-tree:
+        specifier: 'catalog:'
+        version: 3.2.1
       vscode-languageclient:
         specifier: 'catalog:'
         version: 11.0.1
@@ -1390,6 +1396,9 @@ importers:
       '@vscode/vsce':
         specifier: 'catalog:'
         version: 4.1.1(supports-color@10.2.2)
+      clsx:
+        specifier: 'catalog:'
+        version: 2.1.1
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
@@ -4307,6 +4316,10 @@ packages:
   cliui@9.0.1:
     resolution: {integrity: sha512-k7ndgKhwoQveBL+/1tqGJYNz097I7WOvwbmmU2AR5+magtbjPWQTS1C5vzGkBC8Ym8UWRzfKUzUUqFLypY4Q+w==}
     engines: {node: '>=20'}
+
+  clsx@2.1.1:
+    resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
+    engines: {node: '>=6'}
 
   cockatiel@3.2.1:
     resolution: {integrity: sha512-gfrHV6ZPkquExvMh9IOkKsBzNDk6sDuZ6DdBGUBkvFnTCqCxzpuq48RySgP0AnaqQkw2zynOFj9yly6T1Q2G5Q==}
@@ -9286,6 +9299,8 @@ snapshots:
       string-width: 7.2.0
       strip-ansi: 7.2.0
       wrap-ansi: 9.0.2
+
+  clsx@2.1.1: {}
 
   cockatiel@3.2.1: {}
 

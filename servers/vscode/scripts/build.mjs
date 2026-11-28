@@ -14,17 +14,12 @@ const require = createRequire(import.meta.url);
 // CJS bundle — so the naive bundle throws at load and the language server never starts. Point esbuild at
 // css-tree's CJS build instead: it uses plain `require` (no `import.meta.url`) and, unlike the standalone
 // `dist/csstree` browser bundle, exposes `fork()` + `lexer` — which the `@property` value checks need to
-// validate a value against its syntax. It's a transitive dep, so resolve it through the dependency chain.
+// validate a value against its syntax. Resolve the extension's declared dependency with the require condition.
 const languageServer = require.resolve("@cssdoc/language-server");
-const cssTreeBundle = (() => {
-  const providers = createRequire(languageServer).resolve("@cssdoc/providers");
-  return createRequire(providers).resolve("css-tree"); // → css-tree/cjs/index.cjs (require condition)
-})();
+const cssTreeBundle = require.resolve("css-tree");
 const cssTreeForkShim = fileURLToPath(new URL("../src/shims/css-tree.ts", import.meta.url));
-const cssTreeTokenizer = (() => {
-  const providers = createRequire(languageServer).resolve("@cssdoc/providers");
-  return createRequire(providers).resolve("css-tree/tokenizer");
-})();
+const cssTreeTokenizer = require.resolve("css-tree/tokenizer");
+const CSS_TREE_IMPORT = /^css-tree$/;
 
 // jsonc-parser (via @cssdoc/config) resolves to its UMD build by default, whose factory does a runtime
 // `require("./impl/format")` esbuild can't follow. Point at its ESM build, which uses static imports.
@@ -78,9 +73,17 @@ await build({
   entryPoints: ["src/server-main.ts"],
   alias: {
     "css-tree/tokenizer": cssTreeTokenizer,
-    "css-tree": cssTreeForkShim,
-    "css-tree-bundle": cssTreeBundle,
     "jsonc-parser": jsoncParserEsm,
   },
+  plugins: [
+    {
+      name: "css-tree-commonjs",
+      setup(pluginBuild) {
+        pluginBuild.onResolve({ filter: CSS_TREE_IMPORT }, ({ importer }) => ({
+          path: importer === cssTreeForkShim ? cssTreeBundle : cssTreeForkShim,
+        }));
+      },
+    },
+  ],
   outfile: "dist/server.cjs",
 });
