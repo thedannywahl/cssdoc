@@ -102,6 +102,56 @@ function structureList(nodes: StructureNode[]): string {
   return `<ul>${items}</ul>`;
 }
 
+function pageIndexLink(indexHref: string | undefined): string[] {
+  if (!indexHref) return [];
+  const link = safeProseUrl(indexHref) ? `<a href="${esc(indexHref)}">← Index</a>` : "← Index";
+  return [`<p>${link}</p>`];
+}
+
+function pageHeading(entry: CssDocEntry): string {
+  const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
+  const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
+  return [
+    `<h1>${esc(entry.name)}${stage}${visibility}</h1>`,
+    `<div>${code(entry.className)}${entry.summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
+  ].join("\n");
+}
+
+function deprecatedSection(entry: CssDocEntry): string[] {
+  if (!entry.deprecated) return [];
+  return [`<div class="warn"><strong>Deprecated</strong> — ${prose(entry.deprecated)}</div>`];
+}
+
+function remarksSection(entry: CssDocEntry): string[] {
+  if (!entry.remarks) return [];
+  const mode = entry.prose?.find((body) => body.field === "remarks")?.mode;
+  return [renderProse(entry.remarks, false, mode)];
+}
+
+function pageMeta(entry: CssDocEntry): string[] {
+  const meta = [
+    entry.since && `<strong>Since:</strong> ${esc(entry.since)}`,
+    entry.group && `<strong>Group:</strong> ${esc(entry.group)}`,
+  ].filter(Boolean);
+  return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
+}
+
+function pageIntro(entry: CssDocEntry, indexHref: string | undefined): string[] {
+  return [
+    ...pageIndexLink(indexHref),
+    pageHeading(entry),
+    ...deprecatedSection(entry),
+    ...remarksSection(entry),
+    ...pageMeta(entry),
+  ];
+}
+
+function pageSection(parts: string[]): HtmlSection {
+  return (title, html) => {
+    if (html) parts.push(`<h2>${title}</h2>`, html);
+  };
+}
+
 /**
  * Render one record to a standalone HTML page with inline styles.
  *
@@ -125,36 +175,8 @@ export function renderPage(
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
   });
-  const parts: string[] = [];
-  if (options.indexHref) {
-    const link = safeProseUrl(options.indexHref)
-      ? `<a href="${esc(options.indexHref)}">← Index</a>`
-      : "← Index";
-    parts.push(`<p>${link}</p>`);
-  }
-  const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
-  const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
-  parts.push(
-    `<h1>${esc(entry.name)}${stage}${visibility}</h1>`,
-    `<div>${code(entry.className)}${entry.summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
-  );
-  if (entry.deprecated) {
-    parts.push(`<div class="warn"><strong>Deprecated</strong> — ${prose(entry.deprecated)}</div>`);
-  }
-  if (entry.remarks) {
-    const mode = entry.prose?.find((body) => body.field === "remarks")?.mode;
-    parts.push(renderProse(entry.remarks, false, mode));
-  }
-
-  const meta = [
-    entry.since && `<strong>Since:</strong> ${esc(entry.since)}`,
-    entry.group && `<strong>Group:</strong> ${esc(entry.group)}`,
-  ].filter(Boolean);
-  if (meta.length > 0) parts.push(`<p>${meta.join(" · ")}</p>`);
-
-  const section = (title: string, html: string): void => {
-    if (html) parts.push(`<h2>${title}</h2>`, html);
-  };
+  const parts = pageIntro(entry, options.indexHref);
+  const section = pageSection(parts);
   htmlMemberSections(entry, section);
   htmlStateSections(entry, section);
   htmlDeclarationSections(entry, section);
@@ -163,6 +185,29 @@ export function renderPage(
 }
 
 type HtmlSection = (title: string, html: string) => void;
+
+function modifierStatusDetails(modifier: CssDocEntry["modifiers"][number]): string[] {
+  const details: string[] = [];
+  if (modifier.deprecated) {
+    const via = modifier.deprecated.canonical
+      ? `use ${code(`.${modifier.deprecated.canonical}`)}`
+      : prose(modifier.deprecated.note);
+    details.push(`<em>Deprecated</em> — ${via}`);
+  }
+  if (modifier.alias) {
+    const via = modifier.alias.canonical
+      ? `maps to ${code(`.${modifier.alias.canonical}`)}`
+      : prose(modifier.alias.note);
+    details.push(`<em>Alias</em> — ${via}`);
+  }
+  return details;
+}
+
+function modifierRow(modifier: CssDocEntry["modifiers"][number]): string[] {
+  const details = modifierStatusDetails(modifier);
+  const description = details.length > 0 ? details.join(" ") : prose(modifier.description) || "—";
+  return [code(`.${modifier.name}`), description];
+}
 
 function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
   const annotations = entry.annotations ?? [];
@@ -186,25 +231,7 @@ function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
     "Modifiers",
     table(
       ["Modifier", "Description"],
-      entry.modifiers.map((m) => {
-        if (m.deprecated || m.alias) {
-          const details: string[] = [];
-          if (m.deprecated) {
-            const via = m.deprecated.canonical
-              ? `use ${code(`.${m.deprecated.canonical}`)}`
-              : prose(m.deprecated.note);
-            details.push(`<em>Deprecated</em> — ${via}`);
-          }
-          if (m.alias) {
-            const via = m.alias.canonical
-              ? `maps to ${code(`.${m.alias.canonical}`)}`
-              : prose(m.alias.note);
-            details.push(`<em>Alias</em> — ${via}`);
-          }
-          return [code(`.${m.name}`), details.join(" ")];
-        }
-        return [code(`.${m.name}`), prose(m.description) || "—"];
-      }),
+      entry.modifiers.map((modifier) => modifierRow(modifier)),
     ),
   );
   section(

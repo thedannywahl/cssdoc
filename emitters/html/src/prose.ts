@@ -17,16 +17,17 @@ function escapeRawHtml(node: MarkdownNode): void {
 
 type HtmlNode = ReturnType<typeof toHast>;
 
-function sanitizeHtml(node: HtmlNode): void {
-  if (node.type === "element") {
-    const property = node.tagName === "a" ? "href" : node.tagName === "img" ? "src" : undefined;
-    if (property) {
-      const value = node.properties[property];
-      if (typeof value !== "string" || !safeProseUrl(value, property === "src")) {
-        delete node.properties[property];
-      }
-    }
+function sanitizeElementDestination(node: Extract<HtmlNode, { type: "element" }>): void {
+  const property = node.tagName === "a" ? "href" : node.tagName === "img" ? "src" : undefined;
+  if (!property) return;
+  const value = node.properties[property];
+  if (typeof value !== "string" || !safeProseUrl(value, property === "src")) {
+    delete node.properties[property];
   }
+}
+
+function sanitizeHtml(node: HtmlNode): void {
+  if (node.type === "element") sanitizeElementDestination(node);
   if ("children" in node) {
     for (const child of node.children) sanitizeHtml(child);
   }
