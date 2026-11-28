@@ -40,6 +40,25 @@ export interface DtcgToken {
 /** A DTCG token document: a group per record, each holding its custom-property tokens. */
 export type DtcgDocument = Record<string, Record<string, DtcgToken>>;
 
+type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][number];
+
+function dtcgToken(property: DeclaredProperty): DtcgToken {
+  const token: DtcgToken = { $value: property.defaultValue ?? "" };
+  const type = dtcgType(property.syntax);
+  if (type) token.$type = type;
+  if (property.description) token.$description = property.description;
+  return token;
+}
+
+function recordTokens(properties: readonly DeclaredProperty[]): Record<string, DtcgToken> {
+  const group: Record<string, DtcgToken> = {};
+  for (const property of properties) {
+    const name = property.name.startsWith("--") ? property.name.slice(2) : property.name;
+    group[name] = dtcgToken(property);
+  }
+  return group;
+}
+
 /**
  * Build a DTCG token document from declared custom properties, grouped by record name. Leading `--`
  * is removed from token names. Missing defaults become empty strings; recognized syntax descriptors
@@ -52,16 +71,7 @@ export function toDtcg(index: CssDocIndex): DtcgDocument {
   const root: DtcgDocument = {};
   for (const entry of index.entries) {
     if (entry.cssPropertiesDeclared.length === 0) continue;
-    const group: Record<string, DtcgToken> = {};
-    for (const property of entry.cssPropertiesDeclared) {
-      const type = dtcgType(property.syntax);
-      group[property.name.startsWith("--") ? property.name.slice(2) : property.name] = {
-        $value: property.defaultValue ?? "",
-        ...(type ? { $type: type } : {}),
-        ...(property.description ? { $description: property.description } : {}),
-      };
-    }
-    root[entry.name] = group;
+    root[entry.name] = recordTokens(entry.cssPropertiesDeclared);
   }
   return root;
 }

@@ -635,8 +635,8 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 82 findings: 9
-error-level complexity findings and 73 advisory findings. That is 103 fewer blockers than the
+Using the same temporary 15/10 candidate config, the latest report has 81 findings: 8
+error-level complexity findings and 73 advisory findings. That is 104 fewer blockers than the
 112-error starting candidate; the advisory count is tracked separately because it includes
 estimated-CRAP findings and can move as helpers are measured. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
@@ -662,7 +662,8 @@ Markdown, and inline roles through focused helpers. The Grammarkdown CodeMirror 
 delegates constraint delimiter transitions, and the CommonMark boundary fixture walks all node
 children uniformly. The grammar-spec pattern-association test delegates per-pattern validation;
 both TextMate grammar tests now use iterative include-graph traversal. The VitePress pattern
-reference splits code-group rendering, group selection, and row construction.
+reference splits code-group rendering, group selection, and row construction. DTCG mapping now
+separates record grouping from individual token construction.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail
