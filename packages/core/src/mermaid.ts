@@ -46,9 +46,7 @@ const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
 
 /** Resolve a bare class name (no leading dot) to the sibling component it is the base class of. */
-export type ResolveStructureComponent = (
-  className: string,
-) => { name: string; href?: string } | undefined;
+type ResolveStructureComponent = (className: string) => { name: string; href?: string } | undefined;
 
 /** Options for {@link toMermaid}. */
 export interface MermaidOptions {

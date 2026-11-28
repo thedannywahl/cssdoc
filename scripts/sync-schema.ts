@@ -32,14 +32,14 @@ import { fileURLToPath } from "node:url";
 import { cssDocSchema } from "../packages/config/src/schema.ts";
 
 /** Committed, repo-root-relative paths that must mirror {@link cssDocSchema}, byte-for-byte. */
-export const SCHEMA_TARGETS = [
+const SCHEMA_TARGETS = [
   "packages/config/cssdoc.schema.json",
   "servers/vscode/schemas/cssdoc.schema.json",
   "schemas/cssdoc.schema.json",
 ] as const;
 
 /** The canonical bytes every target must contain (2-space JSON + trailing newline). */
-export const SCHEMA_JSON: string = `${JSON.stringify(cssDocSchema, null, 2)}\n`;
+const SCHEMA_JSON: string = `${JSON.stringify(cssDocSchema, null, 2)}\n`;
 
 const resolve = (rel: string): string => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 

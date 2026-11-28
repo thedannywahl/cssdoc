@@ -7,7 +7,7 @@ import { expect, test } from "vite-plus/test";
 import { blockSourceRange, collectDocCommentBlocks } from "../../core/src/blocks.ts";
 import { CssDocConfiguration, CssDocTagDefinition } from "../../core/src/configuration.ts";
 import { parseDocComment as parseFullDocComment } from "../../core/src/full-grammar.ts";
-import { parseDocComment as parseLiteDocComment } from "../../core/src/grammar.ts";
+import { parsePlainDocComment as parseLiteDocComment } from "../../core/src/grammar.ts";
 import { highlightDocComment } from "../../providers/src/highlighting.ts";
 import {
   detectEmbeddedHost,

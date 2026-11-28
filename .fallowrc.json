@@ -1,7 +1,18 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "3.50.0",
+  "failOnParseError": true,
   "includeEntryExports": true,
+  "ignoreExports": [
+    {
+      "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
+      "exports": ["cssdoc"]
+    },
+    {
+      "file": "syntaxes/grammarkdown/tmlanguage/src/index.ts",
+      "exports": ["grammarkdown"]
+    }
+  ],
   "publicPackages": [
     "@cssdoc/cem",
     "@cssdoc/cli",
@@ -68,6 +79,13 @@
   "health": {
     "maxCyclomatic": 20,
     "maxCognitive": 15
+  },
+  "production": {
+    "ignore": [
+      "scripts/**",
+      "docs/.vitepress/plugins/bundle-budget.ts",
+      "docs/.vitepress/plugins/pantoken-theme.ts"
+    ]
   },
   "workspaces": {
     "settings": {

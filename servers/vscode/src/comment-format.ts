@@ -1,7 +1,7 @@
 import { COMMENT_END_TEXT } from "@cssdoc/regex";
 
 /** An edit expressed as offsets in the current document text. */
-export interface CssDocEdit {
+interface CssDocEdit {
   start: number;
   end: number;
   newText: string;

@@ -211,13 +211,13 @@ const NAMED_REF_PREFIX: RegExp = /^[\s\-—]+/u;
 const NUMERIC_REF_ID: RegExp = /^\d+$/u;
 
 /** One parsed annotation legend row from an `@annotations` block. */
-export interface DocAnnotation {
+interface DocAnnotation {
   ref: number;
   text: string;
 }
 
 /** Record-level object-model decorators authored on the record doc comment. */
-export interface DocDecorators {
+interface DocDecorators {
   preventExtensions: boolean;
   sealed: boolean;
   frozen: boolean;
@@ -638,7 +638,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
  * @param parse - An optional CSS parser used to build structure trees.
  * @returns The structured tags.
  */
-export function parseDocComment(
+export function parsePlainDocComment(
   raw: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
   parse?: CssParse,

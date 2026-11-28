@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 
-import { cssDocEdits, type CssDocEdit } from "../src/comment-format.ts";
+import { cssDocEdits } from "../src/comment-format.ts";
 
-const apply = (text: string, edits: CssDocEdit[]): string =>
+const apply = (text: string, edits: ReturnType<typeof cssDocEdits>): string =>
   [...edits]
     .sort((a, b) => b.start - a.start)
     .reduce(

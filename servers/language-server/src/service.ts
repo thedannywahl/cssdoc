@@ -194,7 +194,7 @@ export interface LspCodeAction {
   };
 }
 /** A semantic token: position, length, token type, and modifiers. */
-export interface LspSemanticToken {
+interface LspSemanticToken {
   /** Zero-based line number. */
   line: number;
   /** Zero-based UTF-16 code-unit offset within the line. */
@@ -207,7 +207,7 @@ export interface LspSemanticToken {
   tokenModifiers: number;
 }
 /** An inlay hint: label and position in the document. */
-export interface LspInlayHint {
+interface LspInlayHint {
   /** Position where the hint appears. */
   position: LspPosition;
   /** Label displayed for the hint. */

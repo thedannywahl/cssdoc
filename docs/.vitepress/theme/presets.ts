@@ -10,7 +10,7 @@ import bemCss from "../../examples/tabs.css?raw";
 import rscssCss from "../../examples/tabs.rscss.css?raw";
 
 /** Playground inputs for one CSS naming convention. */
-export interface Preset {
+interface Preset {
   label: string;
   css: string;
   config: string;

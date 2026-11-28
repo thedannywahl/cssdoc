@@ -13,7 +13,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Options for discovering documented stylesheets. */
-export interface WorkspaceDiscoveryOptions {
+interface WorkspaceDiscoveryOptions {
   /** Explicit paths override discovery, including when the list is empty. */
   css?: readonly string[];
   /** Workspace-relative glob patterns to include. */

@@ -159,14 +159,14 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
 };
 
 /** A diagnostic and its default severity, listed on the lint reference page. */
-export interface LintRuleReferenceRow {
+interface LintRuleReferenceRow {
   name: RuleId;
   severity: RuleSeverities[RuleId];
   descriptionHtml: string;
 }
 
 /** Rules that check the same part of a stylesheet or its usage. */
-export interface LintRuleReferenceGroup {
+interface LintRuleReferenceGroup {
   id: LintRuleGroupId;
   title: string;
   description: string;

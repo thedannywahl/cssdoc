@@ -12,5 +12,5 @@
  * @module
  */
 
-export { type PatternDefinition, type UnifiedPatternDef } from "./types.ts";
+export { type UnifiedPatternDef } from "./types.ts";
 export { PATTERN_DEFINITIONS } from "./definitions/patterns.ts";

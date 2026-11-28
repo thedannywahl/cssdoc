@@ -3,8 +3,9 @@ import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
 
 import packageMetadata from "../package.json" with { type: "json" };
-import { createCssDocProgram, runCli, type CliRuntime } from "../src/cli.ts";
+import { runCli } from "../src/cli.ts";
 import { runLint, type LintCliOptions, type LintCliResult } from "../src/index.ts";
+import { createCssDocProgram, type CliRuntime } from "../src/program.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "fixtures");
 const { version: packageVersion } = packageMetadata;

@@ -8,7 +8,7 @@ import {
 import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { CssDocConfiguration, type ProseMode } from "./configuration.ts";
-import { parseDocComment as parsePlainDocComment, type ParsedDoc } from "./grammar.ts";
+import { parsePlainDocComment, type ParsedDoc } from "./grammar.ts";
 import { fencedProseRanges, scanInlineTags, scanInlineTagsOutsideCode } from "./inline.ts";
 import type { CssParse } from "./model.ts";
 

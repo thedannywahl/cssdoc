@@ -5,7 +5,7 @@ import { blockSourceRange, collectDocCommentBlocks } from "../src/blocks.ts";
 import { cardinalityFromMatch } from "../src/cardinality.ts";
 import { frameCommentLines } from "../src/framing.ts";
 import {
-  parseDocComment,
+  parsePlainDocComment as parseDocComment,
   parseStructure,
   recordNameOf,
   splitPartArg,

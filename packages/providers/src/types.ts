@@ -6,8 +6,6 @@
  */
 import type { SourceSpan } from "@cssdoc/index";
 
-export type { Location, SourceSpan } from "@cssdoc/index";
-
 /** Diagnostic severity. */
 export type Severity = "error" | "warning";
 

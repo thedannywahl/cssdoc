@@ -26,7 +26,7 @@ import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc
 import { cssDocSchema } from "./schema.ts";
 
 /** A per-rule severity override, as spelled in `cssdoc.json`. */
-export type RuleSeverityOverride = "off" | "warn" | "error";
+type RuleSeverityOverride = "off" | "warn" | "error";
 
 /** A per-glob rule override block, as spelled in `cssdoc.json`. */
 export interface RuleOverrideBlock {
@@ -47,7 +47,7 @@ export interface ResolvedRuleOverrideBlock {
 }
 
 /** The `naming` block: a name case (preset or custom regex) per class kind, as spelled in `cssdoc.json`. */
-export interface NamingOverride {
+interface NamingOverride {
   component?: string;
   part?: string;
 }
@@ -57,7 +57,7 @@ export interface NamingOverride {
  * `sectionOrder` items are the emitter's section keys (typed loosely here to keep `@cssdoc/config`
  * independent of `@cssdoc/markdown`; the emitter validates/uses them).
  */
-export interface RenderConfig {
+interface RenderConfig {
   exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | null>>;
   /** Include records marked `@visibility internal` in public-facing Markdown output. */
   includeInternal?: boolean;

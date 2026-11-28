@@ -1,0 +1,208 @@
+import process from "node:process";
+
+import tab from "@bomb.sh/tab/commander";
+import * as clack from "@clack/prompts";
+import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
+import { Command as CommanderCommand } from "commander";
+
+import packageMetadata from "../package.json" with { type: "json" };
+import { runLint, type LintCliOptions, type LintCliResult } from "./index.ts";
+
+const { version } = packageMetadata;
+const INTEGER = /^-?\d+$/u;
+
+interface PromptAdapter {
+  intro: (message: string) => void;
+  outro: (message: string) => void;
+  cancel: (message: string) => void;
+  text: (options: clack.TextOptions) => Promise<string | symbol>;
+  confirm: (options: clack.ConfirmOptions) => Promise<boolean | symbol>;
+  isCancel: (value: unknown) => value is symbol;
+  log: Pick<typeof clack.log, "error" | "info" | "message" | "success" | "warn">;
+}
+
+/** Host I/O, prompts, and lint implementation used by the command-line interface. */
+export interface CliRuntime {
+  stdinIsTTY: boolean;
+  stdoutIsTTY: boolean;
+  writeOut: (message: string) => void;
+  writeErr: (message: string) => void;
+  setExitCode: (exitCode: number) => void;
+  prompts: PromptAdapter;
+  lint: (options: LintCliOptions) => LintCliResult;
+}
+
+function isTerminal(stream: { readonly isTTY?: boolean }): boolean {
+  return stream.isTTY === true;
+}
+
+/** Default Node host for the command-line program. */
+export const defaultRuntime: CliRuntime = {
+  stdinIsTTY: isTerminal(process.stdin),
+  stdoutIsTTY: isTerminal(process.stdout),
+  writeOut: (message) => process.stdout.write(message),
+  writeErr: (message) => process.stderr.write(message),
+  setExitCode: (exitCode) => {
+    process.exitCode = exitCode;
+  },
+  prompts: {
+    intro: (message) => clack.intro(message),
+    outro: (message) => clack.outro(message),
+    cancel: (message) => clack.cancel(message),
+    text: (options) => clack.text(options),
+    confirm: (options) => clack.confirm(options),
+    isCancel: clack.isCancel,
+    log: clack.log,
+  },
+  lint: runLint,
+};
+
+function parseMaxWarnings(value: string): number {
+  if (INTEGER.exec(value) === null) {
+    throw new InvalidArgumentError("must be an integer greater than or equal to -1");
+  }
+  const parsed = Number(value);
+  if (parsed < -1) {
+    throw new InvalidArgumentError("must be an integer greater than or equal to -1");
+  }
+  return parsed;
+}
+
+function writeLine(write: (message: string) => void, message: string): void {
+  if (message) write(`${message}\n`);
+}
+
+function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void {
+  if (result.errorCount === 0 && result.warningCount === 0) {
+    prompts.log.success("No problems found.");
+    return;
+  }
+
+  for (const { file, violations } of result.results) {
+    if (violations.length === 0) continue;
+    prompts.log.message(file);
+    for (const violation of violations) {
+      const message = `${violation.line}:0  [${violation.rule}] ${violation.message}`;
+      if (violation.severity === "error") prompts.log.error(message);
+      else prompts.log.warn(message);
+    }
+  }
+
+  const total = result.errorCount + result.warningCount;
+  prompts.log.info(
+    `${total} problems (${result.errorCount} errors, ${result.warningCount} warnings)`,
+  );
+}
+
+function runLintAction(
+  runtime: CliRuntime,
+  globs: string[],
+  options: Omit<LintCliOptions, "globs">,
+): void {
+  const result = runtime.lint({ globs, ...options });
+  if (options.format === "pretty" && runtime.stdoutIsTTY) {
+    presentInteractive(result, runtime.prompts);
+  } else {
+    writeLine((message) => runtime.writeOut(message), result.output);
+  }
+  runtime.setExitCode(result.exitCode);
+}
+
+async function runGuidedLint(runtime: CliRuntime): Promise<void> {
+  if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) return;
+
+  runtime.prompts.intro("cssdoc lint");
+  const target = await runtime.prompts.text({
+    message: "Which CSS path or glob should be linted?",
+    placeholder: "**/*.css",
+    defaultValue: "**/*.css",
+    validate: (value) => (value?.trim() ? undefined : "Enter a CSS path or glob."),
+  });
+  if (runtime.prompts.isCancel(target)) {
+    runtime.prompts.cancel("Lint cancelled.");
+    runtime.setExitCode(130);
+    return;
+  }
+
+  const fix = await runtime.prompts.confirm({
+    message: "Apply safe fixes?",
+    initialValue: false,
+  });
+  if (runtime.prompts.isCancel(fix)) {
+    runtime.prompts.cancel("Lint cancelled.");
+    runtime.setExitCode(130);
+    return;
+  }
+
+  const strict = await runtime.prompts.confirm({
+    message: "Fail when warnings are reported?",
+    initialValue: false,
+  });
+  if (runtime.prompts.isCancel(strict)) {
+    runtime.prompts.cancel("Lint cancelled.");
+    runtime.setExitCode(130);
+    return;
+  }
+
+  runLintAction(runtime, [target.trim()], {
+    format: "pretty",
+    fix,
+    maxWarnings: strict ? 0 : -1,
+  });
+  runtime.prompts.outro("Lint complete.");
+}
+
+/** Create the command-line program with an optional host runtime. */
+export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
+  const program = new Command("cssdoc")
+    .description("Lint CSS documentation without a host linter.")
+    .version(version)
+    .showHelpAfterError()
+    .showSuggestionAfterError()
+    .exitOverride()
+    .configureOutput({
+      writeOut: (message) => runtime.writeOut(message),
+      writeErr: (message) => runtime.writeErr(message),
+    });
+
+  program.action(async () => {
+    if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) {
+      program.outputHelp();
+      runtime.setExitCode(1);
+      return;
+    }
+    await runGuidedLint(runtime);
+  });
+
+  program
+    .command("lint")
+    .description("Lint CSS documentation comments.")
+    .argument("<globs...>", "CSS files or glob patterns")
+    .addOption(
+      new Option("--format <format>", "output format")
+        .choices(["pretty", "json", "github"] as const)
+        .default("pretty"),
+    )
+    .option("--quiet", "suppress warning-severity violations", false)
+    .option(
+      "--max-warnings <count>",
+      "fail when more than this many warnings are reported",
+      parseMaxWarnings,
+      -1,
+    )
+    .option("--fix", "apply safe deterministic fixes", false)
+    .action((globs, options) => {
+      runLintAction(runtime, globs, {
+        format: options.format,
+        quiet: options.quiet,
+        maxWarnings: options.maxWarnings,
+        fix: options.fix,
+      });
+    });
+
+  if (!(program instanceof CommanderCommand)) {
+    throw new TypeError("Shell completion requires a Commander command");
+  }
+  tab(program, { completionCommandName: "complete" });
+  return program;
+}

@@ -119,7 +119,7 @@ export interface CssPart {
  * attribute-reflected state (`[aria-sort="ascending"]`). Only `custom` maps to a Custom Elements
  * Manifest `cssStates` entry.
  */
-export type CssStateKind = "custom" | "pseudo-class" | "class" | "attribute";
+type CssStateKind = "custom" | "pseudo-class" | "class" | "attribute";
 
 /** A component state — from `:state()`, a native pseudo-class, a state class, or an attribute (`@cssstate`). */
 export interface CssState {
@@ -333,7 +333,7 @@ export interface CssRelated {
  * inside one parent's tree) and from `@related` (a loose, undirected "see also"). Feeds the parent's
  * Subcomponents section even when this record isn't nested in the parent's own `@structure`.
  */
-export interface CssMemberOf {
+interface CssMemberOf {
   /** The parent record's name, e.g. `table`. */
   component: string;
   /**
@@ -346,7 +346,7 @@ export interface CssMemberOf {
 }
 
 /** One parent-side member declaration (`@member <name> [private]`). */
-export interface CssMemberDeclaration {
+interface CssMemberDeclaration {
   /** The member record's name, e.g. `table-cell`. */
   name: string;
   /** Whether this declaration marks the member private to the parent. */
@@ -354,7 +354,7 @@ export interface CssMemberDeclaration {
 }
 
 /** One annotation legend row from `@annotations`. */
-export interface CssAnnotation {
+interface CssAnnotation {
   /** Reference ID, numeric or named, consumed by `@ref`. */
   ref: number | string;
   /** Free-form legend text for that index. */
@@ -364,7 +364,7 @@ export interface CssAnnotation {
 }
 
 /** One citation of an annotation, including optional attachment metadata. */
-export interface CssAnnotationReference {
+interface CssAnnotationReference {
   /** Authored reference ID. */
   ref: number | string;
   /** Optional prose from a prose-bearing `@ref`. */
@@ -376,7 +376,7 @@ export interface CssAnnotationReference {
 }
 
 /** Record-level object-model decorators. */
-export type CssDecorator = "readonly" | "preventExtensions" | "sealed" | "frozen";
+type CssDecorator = "readonly" | "preventExtensions" | "sealed" | "frozen";
 
 /** Where a record was authored, for source links. Positions are 1-based, matching PostCSS. */
 export interface CssSource {

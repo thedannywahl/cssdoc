@@ -11,7 +11,7 @@ import {
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /** One serializable pattern for the grammar reference. */
-export interface PatternReferenceRow {
+interface PatternReferenceRow {
   name: string;
   description: string;
   source: string;
@@ -23,7 +23,7 @@ export interface PatternReferenceRow {
 }
 
 /** Patterns grouped by grammar association or registry tier. */
-export interface PatternReferenceGroup {
+interface PatternReferenceGroup {
   id: string;
   name: string;
   description: string;

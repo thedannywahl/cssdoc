@@ -15,7 +15,7 @@ import { projectPublicEntry } from "./examples.ts";
 import type { CssDocEntry } from "./model.ts";
 
 export {
-  parseDocComment,
+  parsePlainDocComment as parseDocComment,
   parseStructure,
   parseStructureVariants,
   recordNameOf,
