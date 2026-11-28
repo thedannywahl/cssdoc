@@ -45,7 +45,7 @@ test.each([
     }
     if ("children" in node) {
       for (const child of node.children) {
-        if ("children" in child || child.type === "code") visit(child);
+        visit(child);
       }
     }
   };
