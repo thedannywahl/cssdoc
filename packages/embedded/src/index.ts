@@ -226,6 +226,34 @@ function skipLineComment(src: string, start: number): number {
   return end;
 }
 
+function skipJsLexeme(src: string, index: number, comments: Mask[]): number | undefined {
+  const character = src[index];
+  if (character === FORWARD_SLASH_CHAR && src[index + 1] === FORWARD_SLASH_CHAR) {
+    return skipLineComment(src, index);
+  }
+  if (character === FORWARD_SLASH_CHAR && src[index + 1] === ASTERISK_CHAR) {
+    return scanBlockComment(src, index, comments);
+  }
+  if (character === QUOTE_SINGLE_CHAR || character === QUOTE_DOUBLE_CHAR) {
+    return skipString(src, index, character);
+  }
+  return undefined;
+}
+
+function scanTaggedTemplate(
+  src: string,
+  index: number,
+  tagRe: RegExp,
+  regions: Region[],
+  masks: Mask[],
+): number {
+  const isCss = tagRe.test(src.slice(Math.max(0, index - 256), index));
+  if (!isCss) return skipTemplate(src, index);
+  const region = scanCssTemplate(src, index + 1, masks);
+  regions.push(region);
+  return region.end;
+}
+
 /** Find embedded CSS regions in JS/TS: tagged-template literals whose tag is in {@link EmbeddedOptions.tags}. */
 function scanJs(
   src: string,
@@ -241,23 +269,12 @@ function scanJs(
     "u",
   );
   for (let i = 0; i < src.length; i++) {
-    const c = src[i];
-    if (c === FORWARD_SLASH_CHAR && src[i + 1] === FORWARD_SLASH_CHAR) {
-      i = skipLineComment(src, i);
-    } else if (c === FORWARD_SLASH_CHAR && src[i + 1] === ASTERISK_CHAR) {
-      i = scanBlockComment(src, i, comments);
-    } else if (c === QUOTE_SINGLE_CHAR || c === QUOTE_DOUBLE_CHAR) {
-      i = skipString(src, i, c);
-    } else if (c === BACKTICK_CHAR) {
-      const isCss = tagRe.test(src.slice(Math.max(0, i - 256), i));
-      if (!isCss) {
-        i = skipTemplate(src, i);
-        continue;
-      }
-      const region = scanCssTemplate(src, i + 1, masks);
-      regions.push(region);
-      i = region.end;
+    const skipped = skipJsLexeme(src, i, comments);
+    if (skipped !== undefined) {
+      i = skipped;
+      continue;
     }
+    if (src[i] === BACKTICK_CHAR) i = scanTaggedTemplate(src, i, tagRe, regions, masks);
   }
   return { regions, masks, comments };
 }
@@ -550,17 +567,29 @@ function maskTemplateInterpolations(body: string): string {
   return out;
 }
 
-/** Blank every comment's characters to spaces (newlines kept), preserving length and offsets. */
-function maskComments(source: string): string {
+function commentRanges(source: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
   for (const re of COMMENT_RES) {
-    for (const m of source.matchAll(re)) ranges.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+    for (const match of source.matchAll(re)) {
+      const start = match.index ?? 0;
+      ranges.push([start, start + match[0].length]);
+    }
   }
+  return ranges;
+}
+
+function maskCommentRange(out: string[], source: string, start: number, end: number): void {
+  for (let index = start; index < end && index < source.length; index++) {
+    if (out[index] !== LINE_FEED_CHAR) out[index] = " ";
+  }
+}
+
+/** Blank every comment's characters to spaces (newlines kept), preserving length and offsets. */
+function maskComments(source: string): string {
+  const ranges = commentRanges(source);
   if (ranges.length === 0) return source;
   const out = Array.from({ length: source.length }, (_, i) => source[i]);
-  for (const [s, e] of ranges) {
-    for (let i = s; i < e && i < source.length; i++) if (out[i] !== LINE_FEED_CHAR) out[i] = " ";
-  }
+  for (const [start, end] of ranges) maskCommentRange(out, source, start, end);
   return out.join("");
 }
 
