@@ -6,6 +6,39 @@ import atRuleGrammar from "../cssdoc.atrules.injection.tmLanguage.json" with { t
 import grammar from "../cssdoc.injection.tmLanguage.json" with { type: "json" };
 import cssdocGrammar, { buildAtRuleInjectionGrammar, buildInjectionGrammar } from "../src/index.ts";
 
+function addIncludeValue(
+  key: string,
+  value: unknown,
+  references: Set<string>,
+  pending: unknown[],
+): void {
+  if (key === "include" && typeof value === "string" && value.startsWith("#")) {
+    references.add(value.slice(1));
+  } else {
+    pending.push(value);
+  }
+}
+
+function visitIncludeNode(node: unknown, references: Set<string>, pending: unknown[]): void {
+  if (Array.isArray(node)) {
+    pending.push(...node);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  for (const [key, value] of Object.entries(node)) {
+    addIncludeValue(key, value, references, pending);
+  }
+}
+
+function includeReferences(...roots: unknown[]): Set<string> {
+  const references = new Set<string>();
+  const pending = [...roots];
+  while (pending.length > 0) {
+    visitIncludeNode(pending.pop(), references, pending);
+  }
+  return references;
+}
+
 test.each([
   ["```", "````"],
   ["~~~~", "~~~~~"],
@@ -108,25 +141,7 @@ test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
 
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
-  const refs = new Set<string>();
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const child of node) walk(child);
-      return;
-    }
-    if (typeof node === "object" && node !== null) {
-      for (const [key, value] of Object.entries(node)) {
-        if (key === "include" && typeof value === "string" && value.startsWith("#")) {
-          refs.add(value.slice(1));
-        } else {
-          walk(value);
-        }
-      }
-    }
-  };
-  walk(grammar.patterns);
-  walk(repo);
-
+  const refs = includeReferences(grammar.patterns, repo);
   const missing = [...refs].filter((ref) => !(ref in repo));
   expect(missing).toEqual([]);
 });
