@@ -4,6 +4,7 @@ import {
   fencedProseRanges,
   scanInlineTagsOutsideCode,
   type DocCommentBlock,
+  type InlineTag,
 } from "@cssdoc/core/lite";
 import {
   markdownCodeRanges,
@@ -202,6 +203,43 @@ function mappedRanges(
   });
 }
 
+function appendMappedHighlight(
+  result: DocHighlight[],
+  map: (start: number, end: number) => Array<{ start: number; end: number }>,
+  start: number,
+  end: number,
+  role: DocHighlight["role"],
+  tag: string,
+): void {
+  for (const source of map(start, end)) result.push({ ...source, role, tag });
+}
+
+function addInlineTagHighlights(
+  result: DocHighlight[],
+  text: string,
+  map: (start: number, end: number) => Array<{ start: number; end: number }>,
+  inline: InlineTag,
+): void {
+  appendMappedHighlight(
+    result,
+    map,
+    inline.start,
+    inline.start + 1,
+    "inlinePunctuation",
+    inline.tag,
+  );
+  appendMappedHighlight(result, map, inline.start + 1, inline.nameEnd, "inlineTag", inline.tag);
+  let contentStart = inline.nameEnd;
+  const contentEnd = inline.closed ? inline.end - 1 : inline.end;
+  while (contentStart < contentEnd && text[contentStart].trim() === "") contentStart++;
+  if (contentStart < contentEnd) {
+    appendMappedHighlight(result, map, contentStart, contentEnd, "inlineContent", inline.tag);
+  }
+  if (inline.closed) {
+    appendMappedHighlight(result, map, inline.end - 1, inline.end, "inlinePunctuation", inline.tag);
+  }
+}
+
 function addInlineHighlights(
   result: DocHighlight[],
   text: string,
@@ -211,19 +249,10 @@ function addInlineHighlights(
   tag: string,
 ): void {
   for (const range of code) {
-    for (const source of map(range.start, range.end)) result.push({ ...source, role: "code", tag });
+    appendMappedHighlight(result, map, range.start, range.end, "code", tag);
   }
   for (const inline of scanInlineTagsOutsideCode(text, code, configuration)) {
-    const append = (start: number, end: number, role: DocHighlight["role"]): void => {
-      for (const source of map(start, end)) result.push({ ...source, role, tag: inline.tag });
-    };
-    append(inline.start, inline.start + 1, "inlinePunctuation");
-    append(inline.start + 1, inline.nameEnd, "inlineTag");
-    let contentStart = inline.nameEnd;
-    const contentEnd = inline.closed ? inline.end - 1 : inline.end;
-    while (contentStart < contentEnd && text[contentStart].trim() === "") contentStart++;
-    if (contentStart < contentEnd) append(contentStart, contentEnd, "inlineContent");
-    if (inline.closed) append(inline.end - 1, inline.end, "inlinePunctuation");
+    addInlineTagHighlights(result, text, map, inline);
   }
 }
 
