@@ -110,36 +110,49 @@ function quotePrefix(line: string, cursor: Cursor): boolean {
 function listPrefix(line: string, cursor: Cursor, allowEmpty: boolean): number | undefined {
   const saved = { ...cursor };
   whitespace(line, cursor, 3);
-  if (cursor.virtual > 0) {
+  if (cursor.virtual > 0 || !listMarker(line, cursor)) {
     Object.assign(cursor, saved);
     return undefined;
   }
-  if (!listMarker(line, cursor)) {
-    Object.assign(cursor, saved);
-    return undefined;
-  }
+  return finishListPrefix(line, cursor, saved, allowEmpty);
+}
+
+function finishListPrefix(
+  line: string,
+  cursor: Cursor,
+  saved: Cursor,
+  allowEmpty: boolean,
+): number | undefined {
   if (line[cursor.index] !== " " && line[cursor.index] !== "\t") {
-    if (allowEmpty && isBlank(line.slice(cursor.index))) {
-      return cursor.column - saved.column + 1;
-    }
+    if (allowEmpty && isBlank(line.slice(cursor.index))) return cursor.column - saved.column + 1;
     Object.assign(cursor, saved);
     return undefined;
   }
   const paddingStart = { ...cursor };
   whitespace(line, cursor, 4);
   if (isBlank(line.slice(cursor.index))) {
-    if (allowEmpty) {
-      Object.assign(cursor, paddingStart);
-      whitespace(line, cursor, 1);
-      return cursor.column - saved.column;
-    }
-    Object.assign(cursor, saved);
-    return undefined;
+    return finishBlankListPrefix(line, cursor, saved, paddingStart, allowEmpty);
   }
   if (cursor.virtual > 0 || line[cursor.index] === " " || line[cursor.index] === "\t") {
     Object.assign(cursor, paddingStart);
     whitespace(line, cursor, 1);
   }
+  return cursor.column - saved.column;
+}
+
+function finishBlankListPrefix(
+  line: string,
+  cursor: Cursor,
+  saved: Cursor,
+  paddingStart: Cursor,
+  allowEmpty: boolean,
+): number | undefined {
+  if (!allowEmpty) {
+    Object.assign(cursor, saved);
+    return undefined;
+  }
+  Object.assign(cursor, paddingStart);
+  whitespace(line, cursor, 1);
   return cursor.column - saved.column;
 }
 
@@ -199,23 +212,22 @@ function containerPrefix(
   const cursor: Cursor = { index: 0, column: 0, virtual: 0 };
   const containers: Container[] = [];
   for (const container of previous) {
-    if (container.kind === "quote") {
-      if (!quotePrefix(line, cursor)) return { cursor, containers, matched: false };
-    } else {
-      const saved = { ...cursor };
-      if (whitespace(line, cursor, container.indent) < container.indent) {
-        if (isBlank(line.slice(cursor.index))) {
-          containers.push(container);
-          continue;
-        }
-        Object.assign(cursor, saved);
-        return { cursor, containers, matched: false };
-      }
+    if (!matchContainerPrefix(line, cursor, container)) {
+      return { cursor, containers, matched: false };
     }
     containers.push(container);
   }
   if (addContainers) appendContainers(line, cursor, containers, allowEmpty);
   return { cursor, containers, matched: true };
+}
+
+function matchContainerPrefix(line: string, cursor: Cursor, container: Container): boolean {
+  if (container.kind === "quote") return quotePrefix(line, cursor);
+  const saved = { ...cursor };
+  if (whitespace(line, cursor, container.indent) >= container.indent) return true;
+  if (isBlank(line.slice(cursor.index))) return true;
+  Object.assign(cursor, saved);
+  return false;
 }
 
 function fenceAt(
@@ -266,15 +278,18 @@ function endsParagraph(line: string): boolean {
 function isSetextUnderline(line: string): boolean {
   const marker = line[0];
   if (marker !== "=" && marker !== "-") return false;
+  return validSetextUnderline(line, marker);
+}
+
+function validSetextUnderline(line: string, marker: string): boolean {
   let seenSpace = false;
   for (const char of line) {
-    if (char === marker) {
-      if (seenSpace) return false;
-    } else if (char === " " || char === "\t" || char === CARRIAGE_RETURN_CHAR) {
+    if (char === marker && !seenSpace) continue;
+    if (char === " " || char === "\t" || char === CARRIAGE_RETURN_CHAR) {
       seenSpace = true;
-    } else {
-      return false;
+      continue;
     }
+    return false;
   }
   return true;
 }
@@ -293,31 +308,31 @@ function scanFencedLine(
   return true;
 }
 
-/**
- * Advance Markdown code-block state for one framing-free line.
- *
- * @param line - The line, without its line feed.
- * @param state - Mutable state for the current documentation block.
- * @returns Whether this line belongs to a fenced or indented code block.
- */
-export function scanCodeBoundaryLine(line: string, state: CodeBoundaryState): boolean {
-  if (state.fence) return scanFencedLine(line, state, state.fence);
-
+function resolveContainerPrefix(
+  line: string,
+  state: CodeBoundaryState,
+): ReturnType<typeof containerPrefix> | undefined {
   let prefix = containerPrefix(line, state.containers, true, !state.paragraph);
-  if (!prefix.matched) {
-    const continuation = { ...prefix.cursor };
-    if (
-      state.paragraph &&
-      whitespace(line, continuation, 4) === 4 &&
-      !isBlank(line.slice(continuation.index))
-    ) {
-      return false;
-    }
-
-    prefix = containerPrefix(line, prefix.containers, true, true);
-    state.paragraph = false;
-    state.indented = false;
+  if (prefix.matched) return prefix;
+  const continuation = { ...prefix.cursor };
+  if (
+    state.paragraph &&
+    whitespace(line, continuation, 4) === 4 &&
+    !isBlank(line.slice(continuation.index))
+  ) {
+    return undefined;
   }
+  prefix = containerPrefix(line, prefix.containers, true, true);
+  state.paragraph = false;
+  state.indented = false;
+  return prefix;
+}
+
+function scanContentLine(
+  line: string,
+  prefix: ReturnType<typeof containerPrefix>,
+  state: CodeBoundaryState,
+): boolean {
   if (prefix.containers.length !== state.containers.length) state.paragraph = false;
   state.containers = prefix.containers;
   const content = line.slice(prefix.cursor.index);
@@ -333,12 +348,35 @@ export function scanCodeBoundaryLine(line: string, state: CodeBoundaryState): bo
     state.indented = true;
     return true;
   }
+  return scanParagraphLine(line, indentation.index, indent, prefix, state);
+}
+
+function scanParagraphLine(
+  line: string,
+  contentStart: number,
+  indent: number,
+  prefix: ReturnType<typeof containerPrefix>,
+  state: CodeBoundaryState,
+): boolean {
   const fence = fenceAt(line, prefix.cursor);
   if (fence && (fence.marker !== BACKTICK_CHAR || !fence.rest.includes(BACKTICK_CHAR))) {
     state.fence = { marker: fence.marker, length: fence.length, containers: [...state.containers] };
     state.paragraph = false;
     return true;
   }
-  state.paragraph = indent > 3 || !endsParagraph(line.slice(indentation.index));
+  state.paragraph = indent > 3 || !endsParagraph(line.slice(contentStart));
   return false;
+}
+
+/**
+ * Advance Markdown code-block state for one framing-free line.
+ *
+ * @param line - The line, without its line feed.
+ * @param state - Mutable state for the current documentation block.
+ * @returns Whether this line belongs to a fenced or indented code block.
+ */
+export function scanCodeBoundaryLine(line: string, state: CodeBoundaryState): boolean {
+  if (state.fence) return scanFencedLine(line, state, state.fence);
+  const prefix = resolveContainerPrefix(line, state);
+  return prefix === undefined ? false : scanContentLine(line, prefix, state);
 }
