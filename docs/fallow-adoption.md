@@ -635,8 +635,8 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 120 findings: 48
-error-level complexity findings and 72 advisory findings. That is 64 fewer blockers than the
+Using the same temporary 15/10 candidate config, the latest report has 117 findings: 45
+error-level complexity findings and 72 advisory findings. That is 67 fewer blockers than the
 112-error starting candidate; the warning count is tracked separately because it includes
 estimated-CRAP findings. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
@@ -644,10 +644,10 @@ and core reference, inline-tag, prose configuration, Markdown-mode, doc-comment 
 assembly, structure at-rule detection/scanning, comment framing, modifier analysis/dispatch,
 Markdown grouping, structure composition and subcomponent traversal, modifier-status rendering,
 Mermaid classification/rendering; Markdown structure-view, usage, and token-section rendering;
-ESLint adapter context validation, class-usage diagnostics, and rule visitors; and provider
-selector matching, private-member diagnostics, hover composition, and part diagnostics. The current
-20/15 health gate remains unchanged and passes at 96 (A); stricter budgets remain unpromoted pending
-the remaining refactors and pass/fail fixtures.
+ESLint adapter context validation, class-usage diagnostics, and rule visitors; provider selector
+matching, private-member diagnostics, hover composition, and part diagnostics; and local regex
+capture assertion discovery. The current 20/15 health gate remains unchanged and passes at 96 (A);
+stricter budgets remain unpromoted pending the remaining refactors and pass/fail fixtures.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail

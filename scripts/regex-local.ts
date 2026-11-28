@@ -14,6 +14,11 @@ const FILE_EXTENSION = /\.[^.]+$/u;
 
 type CaptureType = TSAsExpression["typeAnnotation"];
 type Registry = Readonly<Record<string, { regex?: RegExp }>>;
+type TypeImport = { name: string; source: string };
+type ParsedImportDeclaration = Extract<
+  ReturnType<typeof parseSync>["program"]["body"][number],
+  { type: "ImportDeclaration" }
+>;
 
 /** Collect deterministic capture names from an already parsed native pattern. */
 export function namedCaptureNames(ast: AST.RegExpLiteral): string[] {
@@ -43,9 +48,37 @@ function unwrapAssertions(initializer: VariableDeclarator["init"]) {
 }
 
 type CaptureOptions = { module?: string; shared?: boolean; registry?: Registry; target?: string };
+
+function collectTypeImports(
+  parsed: ReturnType<typeof parseSync>,
+  imports: Map<string, TypeImport>,
+): void {
+  for (const statement of parsed.program.body) {
+    if (statement.type !== "ImportDeclaration") continue;
+    for (const specifier of statement.specifiers) {
+      collectTypeImportSpecifier(specifier, statement.source.value, imports);
+    }
+  }
+}
+
+function collectTypeImportSpecifier(
+  specifier: ParsedImportDeclaration["specifiers"][number],
+  source: string,
+  imports: Map<string, TypeImport>,
+): void {
+  if (specifier.type === "ImportNamespaceSpecifier") {
+    imports.set(specifier.local.name, { name: "*", source });
+    return;
+  }
+  if (specifier.type !== "ImportSpecifier") return;
+  const name =
+    specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value;
+  imports.set(specifier.local.name, { name, source });
+}
+
 class CaptureSource {
   private readonly result: Record<string, string[]> = {};
-  private readonly imports = new Map<string, { name: string; source: string }>();
+  private readonly imports = new Map<string, TypeImport>();
   private readonly parsed: ReturnType<typeof parseSync>;
   private readonly filename: string;
   private readonly options: CaptureOptions;
@@ -59,23 +92,9 @@ class CaptureSource {
         `${this.filename}: ${this.parsed.errors.map((error) => error.message).join("; ")}`,
       );
     }
-    for (const statement of this.parsed.program.body) {
-      if (statement.type !== "ImportDeclaration") continue;
-      for (const specifier of statement.specifiers) {
-        if (specifier.type === "ImportNamespaceSpecifier") {
-          this.imports.set(specifier.local.name, { name: "*", source: statement.source.value });
-          continue;
-        }
-        if (specifier.type !== "ImportSpecifier") continue;
-        const name =
-          specifier.imported.type === "Identifier"
-            ? specifier.imported.name
-            : specifier.imported.value;
-        this.imports.set(specifier.local.name, { name, source: statement.source.value });
-      }
-    }
+    collectTypeImports(this.parsed, this.imports);
   }
-  private reference(type: CaptureType): { name: string; source: string } | undefined {
+  private reference(type: CaptureType): TypeImport | undefined {
     if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
       return this.imports.get(type.typeName.name);
     }
@@ -103,30 +122,43 @@ class CaptureSource {
     return this.reference(type)?.name === "NamedRegExp" ? [type] : [];
   }
 
-  private validateAssertion(type: CaptureType, expected: string): void {
-    if (this.reference(type)?.name !== "NamedRegExp") return;
-    const argument =
-      type.type === "TSTypeReference" || type.type === "TSImportType"
-        ? type.typeArguments?.params[0]
-        : undefined;
-    const map =
-      argument?.type === "TSIndexedAccessType" ? this.reference(argument.objectType) : undefined;
+  private typeArgument(type: CaptureType): CaptureType | undefined {
+    if (type.type !== "TSTypeReference" && type.type !== "TSImportType") return undefined;
+    return type.typeArguments?.params[0];
+  }
+
+  private captureMapAndKey(type: CaptureType): { map?: TypeImport; key?: unknown } {
+    if (type.type !== "TSIndexedAccessType") return {};
+    const indexType = type.indexType;
     const key =
-      argument?.type === "TSIndexedAccessType" &&
-      argument.indexType.type === "TSLiteralType" &&
-      argument.indexType.literal.type === "Literal"
-        ? argument.indexType.literal.value
+      indexType.type === "TSLiteralType" && indexType.literal.type === "Literal"
+        ? indexType.literal.value
         : undefined;
+    return { map: this.reference(type.objectType), key };
+  }
+
+  private assertionUsesExpectedKey(type: CaptureType, expected: string): boolean {
+    const argument = this.typeArgument(type);
+    const { map, key } = argument ? this.captureMapAndKey(argument) : {};
     const generated = this.options.shared
       ? "generated/capture-names.ts"
       : "generated/regex-capture-names.ts";
-    if (
-      map?.name !== "CaptureNames" ||
-      !map.source.endsWith(generated) ||
-      key !== expected ||
-      (this.options.target !== undefined &&
-        resolve(dirname(this.filename), map.source) !== resolve(this.options.target))
-    ) {
+    const targetMatches =
+      this.options.target === undefined ||
+      (map !== undefined &&
+        resolve(dirname(this.filename), map.source) === resolve(this.options.target));
+    return (
+      map?.name === "CaptureNames" &&
+      map.source.endsWith(generated) &&
+      key === expected &&
+      targetMatches
+    );
+  }
+
+  private validateAssertion(type: CaptureType, expected: string): void {
+    if (this.reference(type)?.name !== "NamedRegExp") return;
+    if (!this.assertionUsesExpectedKey(type, expected)) {
+      const { map, key } = this.captureMapAndKey(this.typeArgument(type) ?? type);
       throw new Error(
         `${this.filename}: capture assertion must use its own generated key ${JSON.stringify(expected)}; actual key ${JSON.stringify(key)}; map ${JSON.stringify(map?.source)}`,
       );
@@ -210,10 +242,8 @@ export function localCaptureNames(
   return new CaptureSource(source, filename, options).collect();
 }
 
-/** Discover per-owner local capture maps, including untracked source files. */
-export function localCaptureMaps(root: string): Map<string, Record<string, string[]>> {
-  const maps = new Map<string, Record<string, string[]>>();
-  const paths = globSync(
+function localSourcePaths(root: string): string[] {
+  return globSync(
     [
       "{packages,emitters,generators,plugins,servers,syntaxes}/**/src/**/*.{ts,tsx,mts,cts}",
       "docs/.vitepress/**/*.{ts,tsx}",
@@ -233,27 +263,48 @@ export function localCaptureMaps(root: string): Map<string, Record<string, strin
   )
     .map((path) => path.split(sep).join("/"))
     .toSorted();
-  for (const path of paths) {
-    const sourceRoot = path.includes("/src/")
-      ? path.slice(0, path.indexOf("/src/") + 4)
-      : path.startsWith("docs/")
-        ? "docs/.vitepress"
-        : "scripts";
-    const module = relative(sourceRoot, path).split(sep).join("/").replace(FILE_EXTENSION, "");
-    const target = join(root, sourceRoot, "generated/regex-capture-names.ts");
+}
+
+function localSourceRoot(path: string): string {
+  const sourceIndex = path.indexOf("/src/");
+  if (sourceIndex !== -1) return path.slice(0, sourceIndex + 4);
+  return path.startsWith("docs/") ? "docs/.vitepress" : "scripts";
+}
+
+function localCaptureOwner(root: string, path: string): { module: string; target: string } {
+  const sourceRoot = localSourceRoot(path);
+  const module = relative(sourceRoot, path).split(sep).join("/").replace(FILE_EXTENSION, "");
+  const target = join(root, sourceRoot, "generated/regex-capture-names.ts");
+  return { module, target };
+}
+
+function mergeLocalCaptures(
+  map: Record<string, string[]>,
+  path: string,
+  module: string,
+  names: Record<string, string[]>,
+): void {
+  for (const [name, captures] of Object.entries(names)) {
+    const key = `${module}.${name}`;
+    if (Object.hasOwn(map, key)) {
+      throw new Error(`${path}: duplicate local regex key ${key}; use distinct module names`);
+    }
+    map[key] = captures;
+  }
+}
+
+/** Discover per-owner local capture maps, including untracked source files. */
+export function localCaptureMaps(root: string): Map<string, Record<string, string[]>> {
+  const maps = new Map<string, Record<string, string[]>>();
+  for (const path of localSourcePaths(root)) {
+    const { module, target } = localCaptureOwner(root, path);
     const names = localCaptureNames(readFileSync(join(root, path), "utf8"), join(root, path), {
       module,
       target,
     });
     if (Object.keys(names).length === 0) continue;
     const map = maps.get(target) ?? {};
-    for (const [name, captures] of Object.entries(names)) {
-      const key = `${module}.${name}`;
-      if (Object.hasOwn(map, key)) {
-        throw new Error(`${path}: duplicate local regex key ${key}; use distinct module names`);
-      }
-      map[key] = captures;
-    }
+    mergeLocalCaptures(map, path, module, names);
     maps.set(target, map);
   }
 
