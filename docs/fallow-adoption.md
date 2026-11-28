@@ -46,8 +46,9 @@ CI records native verification, workspace and entry inventories, full analysis, 
 production scan. Reports are uploaded even when advisory findings produce a nonzero exit.
 Existing build, check, test, and publish checks remain required.
 
-Full and production dead-code/dependency gates now run through `vp run check:fallow` as part of
-the existing check and readiness paths. Architecture, duplication, and health gates aren't required yet.
+Full and production dead-code/dependency gates and the architecture gate now run through
+`vp run check:fallow` as part of the existing check and readiness paths.
+Duplication and health gates aren't required yet.
 The remaining rollout stages must resolve findings and demonstrate regression failures before
 the corresponding gate joins release readiness.
 
@@ -109,3 +110,38 @@ Both strict dead-code reports now have **zero findings**. A reachable scratch mo
 that an unused private export, unused development dependency, and undeclared import all produce
 their expected findings and exit 1. A separate unused runtime dependency made the production
 gate exit 1. The probes are restored, and both clean scans pass again.
+
+## Architecture
+
+The first-match zone matrix separates `/lite`, full-only core, public shared core modules,
+private shared core modules, and the VS Code client/server bundles before broader package zones.
+Every production source file has an owner. Tests and executable bridges are explicitly outside
+the production ownership requirement.
+
+| Layer                               | Allowed direction                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| Regex and spec                      | No workspace dependencies                                                 |
+| Shared and internal core            | Each other, regex, and spec; never full-only core                         |
+| Full core                           | Plain core plus Markdown/parsing/schema implementations                   |
+| Index and providers                 | Model and lower-level providers, not host integrations                    |
+| Config                              | Core plus its Node configuration loader                                   |
+| Emitters and generators             | Model/index; emitter build paths may use dialects and embedded extraction |
+| Linter adapters and language server | Shared providers plus their required config and host services             |
+| CodeMirror and TextMate             | Browser services and vocabulary, never Node host integrations             |
+| VS Code client/server               | Regex formatting helpers / language-server entry, respectively            |
+| Docs and tooling                    | Public source entry points and explicitly modeled generation outputs      |
+
+Public-file checks cover package entries and published subpaths, including provider highlighting.
+The source generator now loads regex's public source entry, so it still works before a package
+build. Docs data loaders also retain live source metadata through public source entries.
+The capture map, config schema source, and bundled css-tree shim are intentional authoring/build
+surfaces; the rest of their private package files remain protected.
+
+The initial matrix found 36 invalid or unmodeled edges and one uncovered declaration.
+After correcting ownership, existing dependency directions, and private imports, the architecture
+report has zero cycles, boundary violations, or coverage findings. Existing browser bundle tests
+remain responsible for transitive external-package leakage that Fallow's workspace zones don't see.
+
+A restored scratch probe demonstrated all four required failures: an invalid reverse edge,
+a real module cycle, a private deep import, and an unzoned production source file.
+The native architecture command returned exit 1 and reported each category.
