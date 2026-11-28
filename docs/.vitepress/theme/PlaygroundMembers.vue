@@ -2,16 +2,19 @@
 import type { CssDocEntry, CssModifier } from "@cssdoc/core";
 import { computed } from "vue";
 
-import { inline } from "./playground-prose.ts";
+import PlaygroundMemberRows from "./PlaygroundMemberRows.vue";
 
 const props = defineProps<{ entry: CssDocEntry }>();
-const facets = computed(() =>
-  [
-    { label: "Parts", items: props.entry.parts },
-    { label: "States", items: props.entry.states },
-    { label: "Slots", items: props.entry.slots },
-  ].filter((facet) => facet.items.length > 0),
-);
+interface MemberRow {
+  name: string;
+  description: string | undefined;
+  value: string | undefined;
+  deprecated: string | undefined;
+}
+interface MemberFacet {
+  label: string;
+  items: MemberRow[];
+}
 
 const modifierValue = (modifier: CssModifier): string =>
   `${modifier.prop ?? ""}${modifier.value ? `=${modifier.value}` : ""}`;
@@ -19,28 +22,53 @@ const deprecatedLabel = (modifier: CssModifier): string =>
   modifier.deprecated?.canonical
     ? `deprecated \u2192 ${modifier.deprecated.canonical}`
     : "deprecated";
+
+const facets = computed<MemberFacet[]>(() =>
+  [
+    {
+      label: "Modifiers",
+      items: props.entry.modifiers.map((modifier) => ({
+        name: modifier.name,
+        description: modifier.description,
+        value: modifierValue(modifier),
+        deprecated: modifier.deprecated ? deprecatedLabel(modifier) : undefined,
+      })),
+    },
+    {
+      label: "Parts",
+      items: props.entry.parts.map((part) => ({
+        name: part.name,
+        description: part.description,
+        value: undefined,
+        deprecated: undefined,
+      })),
+    },
+    {
+      label: "States",
+      items: props.entry.states.map((state) => ({
+        name: state.name,
+        description: state.description,
+        value: undefined,
+        deprecated: undefined,
+      })),
+    },
+    {
+      label: "Slots",
+      items: props.entry.slots.map((slot) => ({
+        name: slot.name,
+        description: slot.description,
+        value: undefined,
+        deprecated: undefined,
+      })),
+    },
+  ].filter((facet) => facet.items.length > 0),
+);
 </script>
 
 <template>
-  <section v-if="entry.modifiers.length" class="pg__facet">
-    <h5 class="pg__facet-label">Modifiers</h5>
-    <div v-for="modifier in entry.modifiers" :key="modifier.name" class="pg__member">
-      <code>{{ modifier.name }}</code>
-      <span class="pg__pill">{{ modifierValue(modifier) }}</span>
-      <span v-if="modifier.deprecated" class="pg__badge">{{ deprecatedLabel(modifier) }}</span>
-      <span
-        v-if="modifier.description"
-        class="pg__desc"
-        v-html="inline(modifier.description)"
-      ></span>
-    </div>
-  </section>
   <section v-for="facet in facets" :key="facet.label" class="pg__facet">
     <h5 class="pg__facet-label">{{ facet.label }}</h5>
-    <div v-for="member in facet.items" :key="member.name" class="pg__member">
-      <code>{{ member.name }}</code>
-      <span v-if="member.description" class="pg__desc" v-html="inline(member.description)"></span>
-    </div>
+    <PlaygroundMemberRows :items="facet.items" />
   </section>
 </template>
 
