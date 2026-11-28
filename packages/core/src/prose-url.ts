@@ -1,5 +1,26 @@
 import { BACKSLASH_CHAR, FORWARD_SLASH_CHAR } from "@cssdoc/regex";
 
+function hasUnsafeUrlShape(value: string): boolean {
+  return (
+    !value ||
+    value !== value.trim() ||
+    value.startsWith(FORWARD_SLASH_CHAR.repeat(2)) ||
+    value.includes(BACKSLASH_CHAR)
+  );
+}
+
+function hasControlCharacters(value: string): boolean {
+  for (const char of value) {
+    const codePoint = char.codePointAt(0)!;
+    if (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) return true;
+  }
+  return false;
+}
+
+function isAllowedProtocol(protocol: string, image: boolean): boolean {
+  return protocol === "https:" || protocol === "http:" || (!image && protocol === "mailto:");
+}
+
 /**
  * Check whether a decoded Markdown destination is safe for public output.
  *
@@ -8,25 +29,9 @@ import { BACKSLASH_CHAR, FORWARD_SLASH_CHAR } from "@cssdoc/regex";
  * @returns Whether the destination is allowed.
  */
 export function safeProseUrl(value: string, image = false): boolean {
-  if (
-    !value ||
-    value !== value.trim() ||
-    value.startsWith(FORWARD_SLASH_CHAR.repeat(2)) ||
-    value.includes(BACKSLASH_CHAR)
-  ) {
-    return false;
-  }
-  for (const char of value) {
-    const codePoint = char.codePointAt(0)!;
-    if (codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) return false;
-  }
+  if (hasUnsafeUrlShape(value) || hasControlCharacters(value)) return false;
   try {
-    const url = new URL(value, "https://cssdoc.invalid/");
-    return (
-      url.protocol === "https:" ||
-      url.protocol === "http:" ||
-      (!image && url.protocol === "mailto:")
-    );
+    return isAllowedProtocol(new URL(value, "https://cssdoc.invalid/").protocol, image);
   } catch (error) {
     if (error instanceof TypeError) return false;
     throw error;

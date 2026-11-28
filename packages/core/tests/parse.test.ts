@@ -40,6 +40,14 @@ test("URL safety handles supplementary characters and rejects control characters
   expect(safeProseUrl("https://example.com/😀\u009F")).toBe(false);
 });
 
+test("URL safety allows safe relative destinations and restricts images to HTTP(S)", () => {
+  expect(safeProseUrl("./image.png", true)).toBe(true);
+  expect(safeProseUrl("mailto:author@example.com")).toBe(true);
+  expect(safeProseUrl("mailto:author@example.com", true)).toBe(false);
+  expect(safeProseUrl("//example.com/image.png", true)).toBe(false);
+  expect(safeProseUrl(String.raw`\\example.com/image.png`, true)).toBe(false);
+});
+
 test("private-link projection preserves literal labels and protected code", () => {
   const text = [
     String.raw`😀 {@link private-record | *Label*\|safe\}} and {@link private-record}`,
