@@ -1,7 +1,10 @@
 import { MarkdownExit } from "markdown-exit";
 
-import { DEFAULT_RULE_SEVERITIES } from "../../packages/providers/src/types.ts";
-import type { RuleId, RuleSeverities } from "../../packages/providers/src/types.ts";
+import {
+  DEFAULT_RULE_SEVERITIES,
+  type RuleId,
+  type RuleSeverities,
+} from "../../packages/providers/src/index.ts";
 
 const sections = {
   "doc-comments": {

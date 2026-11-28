@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { RELEASE_VERSION as REGEX_RELEASE_VERSION } from "../packages/regex/src/definitions/tier-1-common.ts";
+import { RELEASE_VERSION as REGEX_RELEASE_VERSION } from "../packages/regex/src/index.ts";
 
 const RELEASE_VERSION = REGEX_RELEASE_VERSION;
 const REGISTRY_SECTION = /^\[cssdoc-language-server\]\s*$/gmu;

@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 
-import type { NamedRegExp } from "@cssdoc/regex";
 import ts from "typescript";
 import { createMarkdownRenderer } from "vitepress";
 
 import {
   PATTERN_DEFINITIONS,
+  type NamedRegExp,
   type UnifiedPatternDef,
-} from "../../packages/regex/src/definitions.ts";
+} from "../../packages/regex/src/index.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /** One serializable pattern for the grammar reference. */

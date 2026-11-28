@@ -80,6 +80,415 @@
     "maxCyclomatic": 20,
     "maxCognitive": 15
   },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "core-lite",
+        "patterns": ["packages/core/src/lite.ts"]
+      },
+      {
+        "name": "core-full",
+        "patterns": [
+          "packages/core/src/index.ts",
+          "packages/core/src/parse.ts",
+          "packages/core/src/compile.ts",
+          "packages/core/src/full-grammar.ts",
+          "packages/core/src/prose.ts",
+          "packages/core/src/prose-links.ts",
+          "packages/core/src/schema.ts"
+        ],
+        "publicFiles": [
+          "packages/core/src/index.ts",
+          "packages/core/src/prose.ts",
+          "packages/core/src/schema.ts"
+        ]
+      },
+      {
+        "name": "core-shared",
+        "patterns": [
+          "packages/core/src/grammar.ts",
+          "packages/core/src/blocks.ts",
+          "packages/core/src/structure-boundaries.ts",
+          "packages/core/src/prose-shared.ts",
+          "packages/core/src/generated/model-schema.ts",
+          "packages/core/src/inline.ts",
+          "packages/core/src/reference.ts",
+          "packages/core/src/prose-text.ts",
+          "packages/core/src/code-boundaries.ts",
+          "packages/core/src/prose-url.ts",
+          "packages/core/src/configuration.ts",
+          "packages/core/src/modifier.ts",
+          "packages/core/src/mermaid.ts",
+          "packages/core/src/cardinality.ts",
+          "packages/core/src/customMedia.ts",
+          "packages/core/src/examples.ts",
+          "packages/core/src/model.ts"
+        ]
+      },
+      {
+        "name": "core-internal",
+        "patterns": ["packages/core/src/**"]
+      },
+      {
+        "name": "vscode-client",
+        "patterns": [
+          "servers/vscode/src/index.ts",
+          "servers/vscode/src/config.ts",
+          "servers/vscode/src/comment-format.ts"
+        ],
+        "publicFiles": ["servers/vscode/src/index.ts"]
+      },
+      {
+        "name": "vscode-server",
+        "patterns": ["servers/vscode/src/**"],
+        "publicFiles": ["servers/vscode/src/server-main.ts", "servers/vscode/src/shims/css-tree.ts"]
+      },
+      {
+        "name": "regex",
+        "patterns": ["packages/regex/src/**"],
+        "publicFiles": [
+          "packages/regex/src/index.ts",
+          "packages/regex/src/generated/capture-names.ts"
+        ]
+      },
+      {
+        "name": "spec",
+        "patterns": ["packages/spec/src/**"],
+        "publicFiles": ["packages/spec/src/index.ts"]
+      },
+      {
+        "name": "config",
+        "patterns": ["packages/config/src/**"],
+        "publicFiles": ["packages/config/src/index.ts", "packages/config/src/schema.ts"]
+      },
+      {
+        "name": "index",
+        "patterns": ["packages/index/src/**"],
+        "publicFiles": ["packages/index/src/index.ts"]
+      },
+      {
+        "name": "providers",
+        "patterns": ["packages/providers/src/**"],
+        "publicFiles": ["packages/providers/src/index.ts", "packages/providers/src/highlighting.ts"]
+      },
+      {
+        "name": "dialects",
+        "patterns": ["packages/dialects/src/**"],
+        "publicFiles": ["packages/dialects/src/index.ts"]
+      },
+      {
+        "name": "embedded",
+        "patterns": ["packages/embedded/src/**"],
+        "publicFiles": ["packages/embedded/src/index.ts"]
+      },
+      {
+        "name": "lint-core",
+        "patterns": ["packages/lint-core/src/**"],
+        "publicFiles": ["packages/lint-core/src/index.ts"]
+      },
+      {
+        "name": "facade",
+        "patterns": ["packages/cssdoc/src/**"],
+        "publicFiles": ["packages/cssdoc/src/index.ts"]
+      },
+      {
+        "name": "cli",
+        "patterns": ["packages/cli/src/**"],
+        "publicFiles": ["packages/cli/src/index.ts", "packages/cli/src/cli.ts"]
+      },
+      {
+        "name": "markdown",
+        "patterns": ["emitters/markdown/src/**"],
+        "publicFiles": ["emitters/markdown/src/index.ts"]
+      },
+      {
+        "name": "html",
+        "patterns": ["emitters/html/src/**"],
+        "publicFiles": ["emitters/html/src/index.ts"]
+      },
+      {
+        "name": "json",
+        "patterns": ["emitters/json/src/**"],
+        "publicFiles": ["emitters/json/src/index.ts"]
+      },
+      {
+        "name": "llms",
+        "patterns": ["emitters/llms/src/**"],
+        "publicFiles": ["emitters/llms/src/index.ts"]
+      },
+      {
+        "name": "cem",
+        "patterns": ["generators/cem/src/**"],
+        "publicFiles": ["generators/cem/src/index.ts"]
+      },
+      {
+        "name": "dtcg",
+        "patterns": ["generators/dtcg/src/**"],
+        "publicFiles": ["generators/dtcg/src/index.ts"]
+      },
+      {
+        "name": "vscode-data",
+        "patterns": ["generators/vscode-custom-data/src/**"],
+        "publicFiles": ["generators/vscode-custom-data/src/index.ts"]
+      },
+      {
+        "name": "typedoc",
+        "patterns": ["plugins/typedoc/src/**"],
+        "publicFiles": ["plugins/typedoc/src/index.ts"]
+      },
+      {
+        "name": "stylelint",
+        "patterns": ["plugins/stylelint/src/**"],
+        "publicFiles": ["plugins/stylelint/src/index.ts"]
+      },
+      {
+        "name": "eslint",
+        "patterns": ["plugins/eslint/src/**"],
+        "publicFiles": ["plugins/eslint/src/index.ts"]
+      },
+      {
+        "name": "language-server",
+        "patterns": ["servers/language-server/src/**"],
+        "publicFiles": ["servers/language-server/src/index.ts"]
+      },
+      {
+        "name": "cssdoc-codemirror",
+        "patterns": ["syntaxes/cssdoc/codemirror/src/**"],
+        "publicFiles": ["syntaxes/cssdoc/codemirror/src/index.ts"]
+      },
+      {
+        "name": "cssdoc-tmlanguage",
+        "patterns": ["syntaxes/cssdoc/tmlanguage/src/**"],
+        "publicFiles": ["syntaxes/cssdoc/tmlanguage/src/index.ts"]
+      },
+      {
+        "name": "grammarkdown-codemirror",
+        "patterns": ["syntaxes/grammarkdown/codemirror/src/**"],
+        "publicFiles": ["syntaxes/grammarkdown/codemirror/src/index.ts"]
+      },
+      {
+        "name": "grammarkdown-tmlanguage",
+        "patterns": ["syntaxes/grammarkdown/tmlanguage/src/**"],
+        "publicFiles": ["syntaxes/grammarkdown/tmlanguage/src/index.ts"]
+      },
+      {
+        "name": "docs",
+        "patterns": ["docs/.vitepress/**", "docs/examples/**", "docs/env.d.ts"]
+      },
+      {
+        "name": "editor-examples",
+        "patterns": ["servers/vscode/examples/**"]
+      },
+      {
+        "name": "tools",
+        "patterns": [
+          "scripts/**",
+          "docs/scripts/**",
+          "**/scripts/**",
+          "**/*.config.{ts,mjs}",
+          "vite.config.base.ts"
+        ]
+      }
+    ],
+    "rules": [
+      { "from": "regex", "allow": [] },
+      { "from": "spec", "allow": [] },
+      { "from": "core-shared", "allow": ["core-internal", "regex", "spec"] },
+      { "from": "core-internal", "allow": ["core-shared", "regex", "spec"] },
+      { "from": "core-lite", "allow": ["core-shared", "core-internal", "regex", "spec"] },
+      {
+        "from": "core-full",
+        "allow": ["core-lite", "core-shared", "core-internal", "regex", "spec"]
+      },
+      { "from": "config", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
+      { "from": "index", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
+      {
+        "from": "providers",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "regex", "spec"]
+      },
+      { "from": "dialects", "allow": ["core-lite", "core-shared", "core-full", "regex"] },
+      {
+        "from": "embedded",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "providers",
+          "dialects",
+          "lint-core",
+          "regex"
+        ]
+      },
+      {
+        "from": "lint-core",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "providers"]
+      },
+      {
+        "from": "facade",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "providers",
+          "dialects",
+          "embedded",
+          "lint-core",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "regex",
+          "spec"
+        ]
+      },
+      { "from": "cli", "allow": ["config", "index", "lint-core"] },
+      {
+        "from": "markdown",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "dialects", "embedded", "regex"]
+      },
+      {
+        "from": "html",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "dialects", "embedded", "regex"]
+      },
+      {
+        "from": "json",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "dialects", "embedded"]
+      },
+      {
+        "from": "llms",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "dialects", "embedded", "regex"]
+      },
+      { "from": "cem", "allow": ["index"] },
+      { "from": "dtcg", "allow": ["index"] },
+      { "from": "vscode-data", "allow": ["index"] },
+      {
+        "from": "typedoc",
+        "allow": ["core-lite", "core-shared", "core-full", "config", "index", "markdown"]
+      },
+      {
+        "from": "stylelint",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "lint-core",
+          "providers"
+        ]
+      },
+      {
+        "from": "eslint",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "embedded",
+          "lint-core",
+          "providers",
+          "regex"
+        ]
+      },
+      {
+        "from": "language-server",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "providers",
+          "dialects",
+          "embedded",
+          "regex"
+        ]
+      },
+      { "from": "vscode-client", "allow": ["regex"] },
+      { "from": "vscode-server", "allow": ["language-server"] },
+      {
+        "from": "cssdoc-codemirror",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "providers", "regex", "spec"]
+      },
+      { "from": "cssdoc-tmlanguage", "allow": ["regex", "spec"] },
+      { "from": "grammarkdown-codemirror", "allow": ["regex", "grammarkdown-tmlanguage"] },
+      { "from": "grammarkdown-tmlanguage", "allow": ["regex"] },
+      {
+        "from": "docs",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "providers",
+          "embedded",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "regex",
+          "spec",
+          "typedoc",
+          "cssdoc-codemirror",
+          "cssdoc-tmlanguage",
+          "grammarkdown-codemirror",
+          "grammarkdown-tmlanguage"
+        ]
+      },
+      { "from": "editor-examples", "allow": [] },
+      {
+        "from": "tools",
+        "allow": [
+          "core-lite",
+          "core-full",
+          "core-shared",
+          "core-internal",
+          "config",
+          "index",
+          "providers",
+          "dialects",
+          "embedded",
+          "lint-core",
+          "facade",
+          "cli",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "typedoc",
+          "stylelint",
+          "eslint",
+          "language-server",
+          "vscode-client",
+          "vscode-server",
+          "cssdoc-codemirror",
+          "cssdoc-tmlanguage",
+          "grammarkdown-codemirror",
+          "grammarkdown-tmlanguage",
+          "regex",
+          "spec",
+          "docs"
+        ]
+      }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": ["**/tests/**", "**/*.test.{ts,mjs}", "**/bin/*.mjs"]
+    }
+  },
   "production": {
     "ignore": [
       "scripts/**",

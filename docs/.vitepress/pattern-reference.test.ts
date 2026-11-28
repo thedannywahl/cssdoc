@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { PATTERN_DEFINITIONS } from "../../packages/regex/src/definitions.ts";
+import { PATTERN_DEFINITIONS } from "../../packages/regex/src/index.ts";
 import loader from "./pattern-reference.data.ts";
 
 const CODE_CONTENT = /<code>(?<content>[\s\S]*?)<\/code>/u;

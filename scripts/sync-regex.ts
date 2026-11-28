@@ -11,8 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { parseRegExpLiteral, visitRegExpAST, type AST } from "@eslint-community/regexpp";
 
-import { PATTERN_DEFINITIONS } from "../packages/regex/src/definitions/patterns.ts";
-import type { UnifiedPatternDef } from "../packages/regex/src/types.ts";
+import { PATTERN_DEFINITIONS, type UnifiedPatternDef } from "../packages/regex/src/index.ts";
 import {
   localCaptureMaps,
   localCaptureTargets,
