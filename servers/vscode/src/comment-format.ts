@@ -7,7 +7,7 @@ export interface CssDocEdit {
   newText: string;
 }
 
-const RECORD_TAG = /^\s*(?:\*\s*)?@(component|name|utility|declaration)\s+\S+/u;
+const RECORD_TAG = /^\s*(?:\*\s*)?@(?:component|name|utility|declaration)\s+\S+/u;
 
 const lineStart = (text: string, offset: number): number => {
   const newline = text.lastIndexOf("\n", offset - 1);

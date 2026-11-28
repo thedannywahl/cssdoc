@@ -15,7 +15,7 @@ import {
 
 import type { FramedCommentLine } from "./framing.ts";
 
-const INLINE_TAG: RegExp = /^(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/u;
+const INLINE_TAG: RegExp = /^\{@\w+\b[^}]*\}?/u;
 const DESCRIPTION_SEPARATOR: RegExp = /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u;
 
 /** CSS lexical state carried between lines of a structure block. */

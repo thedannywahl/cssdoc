@@ -27,6 +27,12 @@ Hoist stateless regex literals out of repeated parser and provider calls, and re
 declarations within a module. Keep global and sticky matchers scoped to their owners: their
 `lastIndex` is mutable, so sharing them needs a separate state-lifetime review.
 
+Put longer overlapping alternatives before their prefixes (`jsx` before `js`, and `revert-layer`
+before `revert`) so direct matches capture the complete token. Keep Unicode identifier characters
+and ASCII separator whitespace in disjoint selector branches. Remove captures only after checking
+their consumers, including named-group objects passed to helpers; update positional consumers when
+removing an earlier group.
+
 When a whitespace prefix overlaps a prose capture, capture the separator once and trim at the
 consumer. For free-form description separators, don't retry a whitespace run at every character.
 Keep greedy identifier boundaries explicit when the following capture accepts the same characters.

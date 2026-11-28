@@ -22,7 +22,7 @@ export const CSS_HASH_COLOR: RegExp = /#(?<color>[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}
 /** CSS function call */
 export const CSS_FUNCTION: RegExp = /(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/;
 /** CSS reserved keyword */
-export const CSS_KEYWORD: RegExp = /(?<keyword>auto|inherit|initial|revert|revert-layer|unset)/;
+export const CSS_KEYWORD: RegExp = /(?<keyword>auto|inherit|initial|revert-layer|revert|unset)/;
 /** CSS Unicode range */
 export const CSS_UNICODE_RANGE: RegExp =
   /u\+(?<start>[0-9a-fA-F?]{1,6})(?:-(?<range>[0-9a-fA-F]{1,6}))?/;
@@ -30,7 +30,7 @@ export const CSS_UNICODE_RANGE: RegExp =
 export const CSS_PROPERTY_NAME: RegExp =
   /(?<name>(?<custom>--)?[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
 /** Pseudo-selector with arguments like :is(), :has(), :not() */
-export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][A-Za-z0-9\-_]*\([^)]*\)/;
+export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][\w\-]*\([^)]*\)/;
 
 /** CSS pattern definitions. */
 export const TIER_1_CSS_PATTERNS: Record<string, PatternDefinition> = {

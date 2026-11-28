@@ -34,9 +34,9 @@ export const CSSDOC_TYPED_STRUCTURE_REFERENCE: RegExp =
 export const CSSDOC_SHORTHAND_STRUCTURE_REFERENCE: RegExp =
   /([\w\-]+(?:\.[\w\-]+)*)(?::([\w\-]+))?(?:\s+(private))?/u;
 /** Class name accepted for base-class and scoped-part inference */
-export const CSSDOC_BASE_CLASS_NAME: RegExp = /(?:[A-Za-z_])[\w\-]*/;
+export const CSSDOC_BASE_CLASS_NAME: RegExp = /[A-Za-z_][\w\-]*/;
 /** Class reference for base and scoped-part inference, capturing the name */
-export const CSSDOC_BASE_CLASS_REFERENCE: RegExp = /\.((?:[A-Za-z_])[\w\-]*)/u;
+export const CSSDOC_BASE_CLASS_REFERENCE: RegExp = /\.([A-Za-z_][\w\-]*)/u;
 /** Element name in an element tag, with independently optional angle brackets */
 export const CSSDOC_ELEMENT_TAG: RegExp = /<?\s*([a-z][a-z0-9-]*)\s*>?/u;
 /** Class attribute selector with operator and quoted or unquoted value captures */
@@ -63,12 +63,12 @@ export const CSSDOC_MODIFIER_ANNOTATION_PREFIX: RegExp = /(?:[-—]\s*)?/;
 /** A bare, class, or bracketed canonical modifier reference */
 export const CSSDOC_MODIFIER_REFERENCE: RegExp = /(?:\.?[\w-]+|\[[^\]]*\])/;
 /** Record reference name (starts with letter, then alphanumeric with hyphens) */
-export const RECORD_REFERENCE_NAME: RegExp = /[A-Za-z][A-Za-z0-9\-_]*/;
+export const RECORD_REFERENCE_NAME: RegExp = /[A-Za-z][\w\-]*/;
 /** CssDoc tag name */
 export const CSSDOC_TAG_NAME: RegExp = /@(?<tag>[A-Za-z]+(?:-[A-Za-z]+)*)/;
 /** CSS selector */
 export const CSSDOC_SELECTOR: RegExp =
-  /(?<selector>(?:[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*|[.#[\]:~+>\s])+)/;
+  /(?<selector>(?:[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*|[.#[\]:~+> \t\n\r\f\v])+)/;
 /** Modifier name */
 export const CSSDOC_MODIFIER_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
 /** Modifier with attribute selector */
@@ -79,7 +79,7 @@ export const CSSDOC_PSEUDO_SELECTOR: RegExp =
   /(?<pseudo>::?(?:before|after|first-letter|first-line|placeholder|selection|backdrop))/;
 /** Cardinality suffix in structure, without the leading colon */
 export const CSSDOC_CARDINALITY: RegExp =
-  /(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>[0-9]+)|max-(?<max>[0-9]+)|(?<kw>optional|opt|many|one-or-more|more))/;
+  /(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))/;
 /** The \@structure tag keyword */
 export const CSSDOC_STRUCTURE_TAG_KEYWORD: RegExp = /@structure\b/;
 /** Any \@-prefixed tag keyword */

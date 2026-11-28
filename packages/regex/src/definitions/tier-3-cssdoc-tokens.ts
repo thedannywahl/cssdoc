@@ -8,7 +8,7 @@ import type { PatternDefinition } from "../types.ts";
 
 /** Component reference with optional cardinality */
 export const CSSDOC_COMPONENT_REF: RegExp =
-  /(?<ref>(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>[0-9]+)|max-(?<max>[0-9]+)|(?<kw>optional|opt|many|one-or-more|more)))?)/;
+  /(?<ref>(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more)))?)/;
 /** Part name */
 export const CSSDOC_PART_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
 /** Property or custom property name */
@@ -22,40 +22,38 @@ export const CSSDOC_VARIANT_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\
 export const CSSDOC_SLOT_NAME: RegExp = /(?<name>[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)/;
 /** \@example language identifier */
 export const CSSDOC_EXAMPLE_LANG: RegExp =
-  /(?<lang>css|html|javascript|js|typescript|ts|jsx|tsx|json|markdown|md|text|plain)/;
+  /(?<lang>css|html|javascript|typescript|jsx|tsx|json|js|ts|markdown|md|text|plain)/;
 /** Horizontal whitespace (space or tab) */
 export const TOKEN_WHITESPACE: RegExp = /[ \t]*/;
 /** Base identifier (letter, then alphanumeric with dash/underscore) */
-export const TOKEN_IDENTIFIER: RegExp = /[A-Za-z][A-Za-z0-9\-_]*/;
+export const TOKEN_IDENTIFIER: RegExp = /[A-Za-z][\w\-]*/;
 /** Qualified identifier (dot-separated) */
-export const TOKEN_QUALIFIED_IDENTIFIER: RegExp =
-  /[A-Za-z][A-Za-z0-9\-_]*(?:\.[A-Za-z][A-Za-z0-9\-_]*)*/;
+export const TOKEN_QUALIFIED_IDENTIFIER: RegExp = /[A-Za-z][\w\-]*(?:\.[A-Za-z][\w\-]*)*/;
 /** Optional qualified identifier */
 export const TOKEN_QUALIFIED_IDENTIFIER_OPTIONAL: RegExp =
   /(?:[A-Za-z][\w\-]*(?:\.[A-Za-z][\w\-]*)*)?/;
 /** Modifier name (optional leading dash) */
-export const TOKEN_MODIFIER_NAME: RegExp = /-?[A-Za-z][A-Za-z0-9\-_]*/;
+export const TOKEN_MODIFIER_NAME: RegExp = /-?[A-Za-z][\w\-]*/;
 /** Optional modifier name */
-export const TOKEN_MODIFIER_NAME_OPTIONAL: RegExp = /(?:-?[A-Za-z][A-Za-z0-9\-_]*)?/;
+export const TOKEN_MODIFIER_NAME_OPTIONAL: RegExp = /(?:-?[A-Za-z][\w\-]*)?/;
 /** Class selector (optional leading dot) */
-export const TOKEN_CLASS_SELECTOR: RegExp = /\.?[A-Za-z][A-Za-z0-9\-_]*/;
+export const TOKEN_CLASS_SELECTOR: RegExp = /\.?[A-Za-z][\w\-]*/;
 /** Class selector with required leading dot */
-export const TOKEN_CLASS_SELECTOR_REQUIRED_DOT: RegExp = /\.[A-Za-z][A-Za-z0-9\-_]*/;
+export const TOKEN_CLASS_SELECTOR_REQUIRED_DOT: RegExp = /\.[A-Za-z][\w\-]*/;
 /** Optional class selector */
-export const TOKEN_CLASS_SELECTOR_OPTIONAL: RegExp = /(?:\.?[A-Za-z][A-Za-z0-9\-_]*)?/;
+export const TOKEN_CLASS_SELECTOR_OPTIONAL: RegExp = /(?:\.?[A-Za-z][\w\-]*)?/;
 /** Custom CSS property (--name) */
-export const TOKEN_CUSTOM_PROPERTY: RegExp = /--[A-Za-z][A-Za-z0-9\-_]*/;
+export const TOKEN_CUSTOM_PROPERTY: RegExp = /--[A-Za-z][\w\-]*/;
 /** Optional custom CSS property */
-export const TOKEN_CUSTOM_PROPERTY_OPTIONAL: RegExp = /(?:--[A-Za-z][A-Za-z0-9\-_]*)?/;
+export const TOKEN_CUSTOM_PROPERTY_OPTIONAL: RegExp = /(?:--[A-Za-z][\w\-]*)?/;
 /** Numeric reference (digits with optional dot and more digits) */
-export const TOKEN_REF_NUMBER: RegExp = /[0-9]+(?:\.[0-9]*)?/;
+export const TOKEN_REF_NUMBER: RegExp = /\d+(?:\.\d*)?/;
 /** Optional numeric reference */
-export const TOKEN_REF_NUMBER_OPTIONAL: RegExp = /(?:[0-9]+\.?)?/;
+export const TOKEN_REF_NUMBER_OPTIONAL: RegExp = /(?:\d+\.?)?/;
 /** Pseudo-class or state (optional colon, optional parens) */
-export const TOKEN_PSEUDO_CLASS: RegExp = /:?[A-Za-z][A-Za-z0-9\-_]*(?:\([A-Za-z0-9\-_]*\))?/;
+export const TOKEN_PSEUDO_CLASS: RegExp = /:?[A-Za-z][\w\-]*(?:\([\w\-]*\))?/;
 /** Optional pseudo-class or state */
-export const TOKEN_PSEUDO_CLASS_OPTIONAL: RegExp =
-  /(?::?[A-Za-z][A-Za-z0-9\-_]*(?:\([A-Za-z0-9\-_]*\))?)?/;
+export const TOKEN_PSEUDO_CLASS_OPTIONAL: RegExp = /(?::?[A-Za-z][\w\-]*(?:\([\w\-]*\))?)?/;
 /** Inline content (anything except closing brace) */
 export const TOKEN_INLINE_CONTENT: RegExp = /[^}]*/;
 /** Structure tag keyword (\@component, \@variant, etc.) */
@@ -66,25 +64,24 @@ export const CSSDOC_DEMO_URL: RegExp = /(?<url>https?:\/\/\S+)/;
 export const TOKENIZER_INLINE_TAG: RegExp = /(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/;
 /** Record tag tokenizer: \@tag name or \@tag name.name */
 export const TOKENIZER_RECORD_TAG: RegExp =
-  /(?<record>(?<rtag>@\w+)\b[ \t]*(?<rname>[A-Za-z][A-Za-z0-9\-_]*(?:\.[A-Za-z][A-Za-z0-9\-_]*)*)?)/;
+  /(?<record>(?<rtag>@\w+)\b[ \t]*(?<rname>[A-Za-z][\w\-]*(?:\.[A-Za-z][\w\-]*)*)?)/;
 /** Modifier tag tokenizer: \@tag -name */
 export const TOKENIZER_MODIFIER_TAG: RegExp =
-  /(?<modifier>(?<mtag>@\w+)\b[ \t]*(?<mname>-?[A-Za-z][A-Za-z0-9\-_]*)?)/;
+  /(?<modifier>(?<mtag>@\w+)\b[ \t]*(?<mname>-?[A-Za-z][\w\-]*)?)/;
 /** Part tag tokenizer: \@tag .name or \@tag .name[attr] */
 export const TOKENIZER_PART_TAG: RegExp =
-  /(?<part>(?<ptag>@\w+)\b[ \t]*(?<pname>\.?[A-Za-z][A-Za-z0-9\-_]*)?)/;
+  /(?<part>(?<ptag>@\w+)\b[ \t]*(?<pname>\.?[A-Za-z][\w\-]*)?)/;
 /** Custom property tag tokenizer: \@tag --name */
 export const TOKENIZER_PROPERTY_TAG: RegExp =
-  /(?<property>(?<proptag>@\w+)\b[ \t]*(?<propname>--[A-Za-z][A-Za-z0-9\-_]*)?)/;
+  /(?<property>(?<proptag>@\w+)\b[ \t]*(?<propname>--[A-Za-z][\w\-]*)?)/;
 /** Ref tag tokenizer: \@ref 1 or \@ref 1.2 */
-export const TOKENIZER_REF_TAG: RegExp =
-  /(?<ref>(?<reftag>@ref)\b[ \t]*(?<refnum>[0-9]+(?:\.[0-9]*)?)?)/;
+export const TOKENIZER_REF_TAG: RegExp = /(?<ref>(?<reftag>@ref)\b[ \t]*(?<refnum>\d+(?:\.\d*)?)?)/;
 /** Typed structure custom-media reference (\@kind name (--profile)) */
 export const TYPED_STRUCTURE_MEDIA: RegExp =
-  /@(component|name|utility|declaration)[ \t]+([A-Za-z][A-Za-z0-9\-_]*)[ \t]*\([ \t]*(--[A-Za-z][A-Za-z0-9\-_]*)[ \t]*\)/;
+  /@(component|name|utility|declaration)[ \t]+([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)/;
 /** Untyped structure custom-media reference (\@name (--profile)) */
 export const UNTYPED_STRUCTURE_MEDIA: RegExp =
-  /@([A-Za-z][A-Za-z0-9\-_]*)[ \t]*\([ \t]*(--[A-Za-z][A-Za-z0-9\-_]*)[ \t]*\)/;
+  /@([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)/;
 
 /** CssDoc token and tag tokenizer pattern definitions. */
 export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = {

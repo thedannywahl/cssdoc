@@ -15,7 +15,7 @@ type Cardinality = NonNullable<StructureNode["cardinality"]>;
 export const STRUCTURE_CARDINALITY: RegExp =
   /:(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))\s*$/u;
 const TRAILING_CARDINALITY: RegExp =
-  /^(?<base>[\s\S]*?):(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<private>private))?\s*$/u;
+  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<private>private))?\s*$/u;
 const BOUNDED_MAX: RegExp = /^max-(\d+)$/u;
 const BOUNDED_ONE_OR_MORE_MAX: RegExp = /^one-or-more-max-(\d+)$/u;
 

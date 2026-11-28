@@ -128,8 +128,31 @@ test("keeps the literal fence distinct from its regex source and detects indente
   expect(MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec("text ```css")).toBeNull();
 });
 
+test.each(["jsx", "tsx", "json", "javascript", "typescript"])(
+  "captures the complete language %s rather than a shorter alternative",
+  (language) => {
+    expect(
+      requiredRegex(PATTERN_DEFINITIONS.CSSDOC_EXAMPLE_LANG).exec(language)?.groups?.lang,
+    ).toBe(language);
+  },
+);
+
+test("captures revert-layer as a complete CSS keyword", () => {
+  expect(requiredRegex(PATTERN_DEFINITIONS.CSS_KEYWORD).exec("revert-layer")?.groups?.keyword).toBe(
+    "revert-layer",
+  );
+});
+
+test.each(["\u00A0button", "\u2028button", " \tbutton"])(
+  "retains Unicode identifier and ASCII whitespace selector branches in %j",
+  (selector) => {
+    const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_SELECTOR);
+    expect(new RegExp(`^(?:${pattern.source})$`, pattern.flags).test(selector)).toBe(true);
+  },
+);
+
 test("captures simple code spans when splitting Markdown prose", () => {
-  const pattern = /(`[^`]*`)/gu;
+  const pattern = /(`[^`]*`)/u;
   expect("a `x` b `` c `y\nz`".split(pattern)).toEqual([
     "a ",
     "`x`",
@@ -204,7 +227,7 @@ test("captures permissive class references, including modifiers and digit prefix
 test("preserves selector scanning captures and strips functional pseudo selectors", () => {
   const state = /:state\(\s*([\w-]+)\s*\)/gu;
   const part = /::part\(\s*([\w-]+)\s*\)/gu;
-  const pseudo = /::?[\w-]+(\([^)]*\))?/gu;
+  const pseudo = /::?[\w-]+(?:\([^)]*\))?/gu;
   const selector = ".card:state( -open )::part(label):not(.hidden):hover";
   expect([...selector.matchAll(state)].map((match) => match[1])).toEqual(["-open"]);
   expect([...selector.matchAll(part)].map((match) => match[1])).toEqual(["label"]);

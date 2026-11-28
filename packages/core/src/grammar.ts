@@ -123,7 +123,7 @@ const STRUCTURE_REF_CUSTOM_MEDIA: RegExp = /^\(\s*(--[\w-]+)\s*\)$/u;
 const STRUCTURE_REF_TYPED_CUSTOM_MEDIA: RegExp = /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)$/u;
 const STRUCTURE_MEMBER: RegExp = /^([\w-]+)(?::([\w-]+))?(?:\s+(private))?$/u;
 const TYPED: RegExp =
-  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
+  /^(?:component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
 const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
 const COLOC: RegExp = /:is\(([^,)]+)\)/u;
 
@@ -1317,7 +1317,7 @@ function structureReferenceComponentName(selector: string): string | undefined {
 
   const raw = selector.slice(1).trim();
   const typed = TYPED.exec(raw);
-  if (typed) return typed[2];
+  if (typed) return typed[1];
   const shorthand = SHORTHAND.exec(raw);
   if (!shorthand || STRUCTURE_REF_KINDS.has(shorthand[1])) return undefined;
   return shorthand[1];
