@@ -209,9 +209,18 @@ from `Object.prototype`. No tag vocabulary, source-span, or public-entry-point c
 
 The core package passes 296 tests, including packed full/lite dependency and bundle checks.
 Generated capture checks and the full dead-code, production dead-code, architecture, and
-zero-unreviewed-clone gates pass. No new clone exception is needed. The main grammar parser
-and the other structural hotspots still need review before health or these lint rules can
-become blocking.
+zero-unreviewed-clone gates pass. No new clone exception is needed.
+
+The next refactor separates block validation, record privacy, example spans, prose-field
+ownership, and implicit membership. The main grammar parser moves from 58/109 cyclomatic/cognitive
+complexity to 12/13. Structure traversal now owns an explicit exclusive cursor for adjacent
+variants and separates at-rule and selector construction. Existing tests retain CRLF and
+UTF-16 spans, malformed-header privacy, inline and empty examples, and full/lite agreement.
+The grammar's total cognitive complexity falls from 408 to 275, while its maintainability
+index stays at 84.1. Its remaining four findings are estimated-coverage CRAP findings,
+not structural threshold violations. The warning pilot now reports 120 workspace warnings.
+Other structural hotspots and coverage policy still need review before health or these
+lint rules can become blocking.
 
 Coverage provenance needs an explicit policy before enabling health enforcement. The pinned
 CLI layers explicit coverage, environment variables, and config, then auto-detects local

@@ -65,7 +65,7 @@ import {
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
 } from "@cssdoc/regex";
-import type { ChildNode } from "postcss";
+import type { AtRule, ChildNode, Rule } from "postcss";
 
 import { blockSourceRange, collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import {
@@ -73,7 +73,7 @@ import {
   splitTrailingCardinality,
   STRUCTURE_CARDINALITY,
 } from "./cardinality.ts";
-import { CssDocConfiguration } from "./configuration.ts";
+import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { scanInlineTags } from "./inline.ts";
@@ -568,10 +568,11 @@ function parseCanonicalAndNote(
 
 /** Parse the inner body of a `@modifier` line's argument into a {@link DocModifier}. */
 function parseModifierBody(description: string | undefined): DocModifier {
+  if (description === undefined) return { description: "" };
   // A description beginning `@deprecated …` marks the modifier deprecated. A `{@link -canonical}` in the
   // remainder names the modifier to use instead; any other text is the free-text note.
 
-  const dep = description === undefined ? undefined : DEPRECATED.exec(description);
+  const dep = DEPRECATED.exec(description);
   if (dep) {
     const parsed = parseCanonicalAndNote(requiredCapture(dep.groups.note), false);
     if (!parsed.note && !parsed.canonical) return { deprecatedFlag: true };
@@ -580,7 +581,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
   // A description beginning `@alias …` maps this modifier to a canonical one while keeping both names
   // valid. The canonical may be authored as `{@link -canonical}` or `-canonical` directly.
 
-  const alias = description === undefined ? undefined : ALIAS.exec(description);
+  const alias = ALIAS.exec(description);
   if (alias) {
     const parsed = parseCanonicalAndNote(requiredCapture(alias.groups.note), true);
     return { alias: parsed.note, aliasCanonical: parsed.canonical };
@@ -589,7 +590,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
   // own (e.g. `@modifier -should-animate — @interaction Toggled while the ring grows.`); it's exempt
   // from the "documented modifier isn't defined by any selector" check.
 
-  const inter = description === undefined ? undefined : INTERACTION.exec(description);
+  const inter = INTERACTION.exec(description);
   if (inter) {
     return {
       description: requiredCapture(inter.groups.note).trim() || undefined,
@@ -598,7 +599,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
   }
   // A description beginning `@global …` marks this modifier as applying to any record.
 
-  const glob = description === undefined ? undefined : GLOBAL.exec(description);
+  const glob = GLOBAL.exec(description);
   if (glob) {
     return { description: requiredCapture(glob.groups.note).trim() || undefined, global: true };
   }
@@ -607,7 +608,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
   // that changes how `table-cell` renders, via `.table.-layout-stacked .table-cell::before {…}` in
   // table-cell's own stylesheet, which otherwise has nothing on `table`'s side pointing a reader there.
 
-  const aff = description === undefined ? undefined : AFFECTS_TAG.exec(description);
+  const aff = AFFECTS_TAG.exec(description);
   if (aff) {
     const rest = requiredCapture(aff.groups.note).trim();
 
@@ -625,7 +626,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
     }
     return { description: rest || undefined };
   }
-  return { description: description ?? "" };
+  return { description };
 }
 
 /**
@@ -644,7 +645,67 @@ export function parsePlainDocComment(
   parse?: CssParse,
 ): ParsedDoc {
   const blocks = collectDocCommentBlocks(raw, configuration);
-  const doc: ParsedDoc = {
+  const doc = createParsedDoc(raw, blocks, configuration);
+  const ownership: ProseOwnership = {};
+  let privateRecord = false;
+  for (const [blockIndex, block] of blocks.entries()) {
+    const tag = supportedBlockTag(block, configuration);
+    if (!tag) continue;
+    const { definition, rest } = tag;
+
+    if (definition.syntaxKind === "record") {
+      doc.component = rest.split(WHITESPACE)[0];
+      doc.kind = definition.recordKind;
+      privateRecord ||= isPrivateRecordBlock(block);
+      continue;
+    }
+    if (definition.syntaxKind === "inline") continue; // inline tags live inside descriptions
+
+    if (definition.canonicalName === "example") {
+      applyExampleBlock(doc, block, tag, raw);
+      continue;
+    }
+
+    const next = blocks[blockIndex + 1]?.start ?? raw.length;
+    const body = doc.prose.find(
+      (prose) => prose.span.start >= block.start && prose.span.start < next,
+    );
+    applyProseBlock(doc, block, tag, body, ownership, parse);
+  }
+  if (ownership.remarks) ownership.remarks.field = "remarks";
+  if (ownership.usage) ownership.usage.field = "usage";
+  if (privateRecord) doc.visibility = "internal";
+  inferParentMembership(doc);
+  return doc;
+}
+
+function inferParentMembership(doc: ParsedDoc): void {
+  // A dotted component name (`menu.item`) implies membership in its immediate parent (`menu`), unless
+  // an explicit @memberOf already said otherwise.
+  if (!doc.memberOf && doc.component?.includes(".")) {
+    const dot = doc.component.lastIndexOf(".");
+    doc.memberOf = { component: doc.component.slice(0, dot), private: false };
+  }
+}
+
+interface SupportedBlockTag {
+  tagName: string;
+  text: string;
+  rest: string;
+  definition: CssDocTagDefinition;
+}
+
+interface ProseOwnership {
+  remarks?: DocCommentProse | undefined;
+  usage?: DocCommentProse | undefined;
+}
+
+function createParsedDoc(
+  raw: string,
+  blocks: DocCommentBlock[],
+  configuration: CssDocConfiguration,
+): ParsedDoc {
+  return {
     blocks,
     prose: collectProse(raw, blocks, configuration),
     modifiers: new Map(),
@@ -683,141 +744,153 @@ export function parsePlainDocComment(
     memberEntries: [],
     customBlocks: new Map(),
   };
+}
 
-  let remarksBody: DocCommentProse | undefined;
-  let usageBody: DocCommentProse | undefined;
-  let privateRecord = false;
-  for (const [blockIndex, block] of blocks.entries()) {
-    const m = BLOCK_HEADER.exec(block.text);
-    if (!m) continue;
-    const { tag: tagName, text } = m.groups;
-    if (tagName === undefined || text === undefined) {
-      throw new Error("Doc block header is missing its tag or text capture");
-    }
-    const rest = text.trim();
-    const definition = configuration.tryGetTagDefinition(tagName);
-    if (!definition || !configuration.isTagSupported(definition)) continue;
-
-    if (definition.syntaxKind === "record") {
-      doc.component = rest.split(WHITESPACE)[0];
-      doc.kind = definition.recordKind;
-
-      const firstLineEnd = block.text.search(FIRST_LINE_END);
-      const firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-      const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
-      const header = firstLine.slice(0, proseStart);
-      privateRecord ||= scanInlineTags(header).some(
-        (tag) =>
-          tag.tag === "private" &&
-          tag.closed &&
-          tag.nameEnd === tag.end - 1 &&
-          (header[tag.start - 1] === " " || header[tag.start - 1] === "\t") &&
-          (tag.end === header.length || header[tag.end] === " " || header[tag.end] === "\t"),
-      );
-      continue;
-    }
-    if (definition.syntaxKind === "inline") continue; // inline tags live inside descriptions
-
-    if (definition.canonicalName === "example") {
-      const firstLineEnd = block.text.search(FIRST_LINE_END);
-      let firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-      if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
-        firstLine = firstLine.slice(0, -1);
-      }
-      const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
-      const dividerEnd =
-        proseStart === undefined
-          ? undefined
-          : proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
-      const header = firstLine.slice(
-        tagName.length + 1,
-        dividerEnd === undefined ? undefined : dividerEnd - 1,
-      );
-
-      const parsedHeader = HEADER.exec(header);
-      if (PRIVATE.test(header)) (doc.privateExamples ??= []).push(doc.examples.length);
-      if (proseStart !== undefined && parsedHeader) {
-        if (parsedHeader.groups.labels) {
-          (doc.exampleLabels ??= {})[doc.examples.length] = [
-            ...new Set(parsedHeader.groups.labels.split(",").map((label) => label.trim())),
-          ];
-        }
-        let bodyEnd = block.text.length;
-        if (block.text.endsWith(CARRIAGE_RETURN_CHAR)) {
-          const last = blockSourceRange(block, bodyEnd - 1, bodyEnd);
-          if (raw[last.end] === LINE_FEED_CHAR) bodyEnd--;
-        }
-        let bodyStart = proseStart;
-        if (bodyStart === firstLine.length && firstLineEnd >= 0 && bodyStart < bodyEnd) {
-          const ending = FIRST_LINE_END.exec(block.text.slice(bodyStart));
-          if (ending?.index === 0) bodyStart += Math.min(ending[0].length, bodyEnd - bodyStart);
-        }
-        (doc.exampleSpans ??= {})[doc.examples.length] = blockSourceRange(
-          block,
-          bodyStart,
-          bodyEnd,
-        );
-        doc.examples.push(block.text.slice(bodyStart, bodyEnd));
-        continue;
-      }
-
-      const legacyBody = text.replace(HEADER_WHITESPACE, "");
-      const legacyHeader = LABELS_HEADER.exec(legacyBody);
-      if (legacyHeader?.groups.labels !== undefined) {
-        (doc.exampleLabels ??= {})[doc.examples.length] = [
-          ...new Set(legacyHeader.groups.labels.split(",").map((label) => label.trim())),
-        ];
-      }
-      // Unescape Markdown fences authored inside a JS `css` template.
-      const ESCAPED_BACKTICK: RegExp = /\\`/gu;
-      doc.examples.push(
-        (legacyHeader ? legacyBody.slice(legacyHeader[0].length).trim() : rest).replaceAll(
-          ESCAPED_BACKTICK,
-          BACKTICK_CHAR,
-        ),
-      );
-      continue;
-    }
-
-    const next = blocks[blockIndex + 1]?.start ?? raw.length;
-    const body = doc.prose.find(
-      (prose) => prose.span.start >= block.start && prose.span.start < next,
-    );
-    if (body?.private && definition.canonicalName !== "todo") {
-      if (definition.canonicalName !== "remarks" && definition.canonicalName !== "privateRemarks") {
-        if (definition.canonicalName === "usage") usageBody = undefined;
-        let safeRest = body.header
-          .slice(tagName.length + 1)
-          .replace(PRIVATE, "")
-          .trim();
-        if (definition.canonicalName === "structure") {
-          const lineEnd = block.text.search(FIRST_LINE_END);
-          if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
-        }
-        applyBlockTag(doc, definition.canonicalName, definition.tagNameWithoutAt, safeRest, parse);
-      }
-      continue;
-    }
-    if (definition.canonicalName === "remarks" || definition.canonicalName === "usage") {
-      if (definition.canonicalName === "remarks") remarksBody = body;
-      else usageBody = body;
-      if (body) {
-        doc[definition.canonicalName] = body.text;
-        continue;
-      }
-    }
-    applyBlockTag(doc, definition.canonicalName, definition.tagNameWithoutAt, rest, parse);
+function supportedBlockTag(
+  block: DocCommentBlock,
+  configuration: CssDocConfiguration,
+): SupportedBlockTag | undefined {
+  const match = BLOCK_HEADER.exec(block.text);
+  if (!match) return;
+  const { tag: tagName, text } = match.groups;
+  if (tagName === undefined || text === undefined) {
+    throw new Error("Doc block header is missing its tag or text capture");
   }
-  if (remarksBody) remarksBody.field = "remarks";
-  if (usageBody) usageBody.field = "usage";
-  if (privateRecord) doc.visibility = "internal";
-  // A dotted component name (`menu.item`) implies membership in its immediate parent (`menu`), unless
-  // an explicit @memberOf already said otherwise.
-  if (!doc.memberOf && doc.component?.includes(".")) {
-    const dot = doc.component.lastIndexOf(".");
-    doc.memberOf = { component: doc.component.slice(0, dot), private: false };
+  const definition = configuration.tryGetTagDefinition(tagName);
+  if (!definition || !configuration.isTagSupported(definition)) return;
+  return { tagName, text, rest: text.trim(), definition };
+}
+
+function isPrivateRecordBlock(block: DocCommentBlock): boolean {
+  const firstLineEnd = block.text.search(FIRST_LINE_END);
+  const firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
+  const header = firstLine.slice(0, proseStart);
+  return scanInlineTags(header).some(
+    (tag) =>
+      tag.tag === "private" &&
+      tag.closed &&
+      tag.nameEnd === tag.end - 1 &&
+      (header[tag.start - 1] === " " || header[tag.start - 1] === "\t") &&
+      (tag.end === header.length || header[tag.end] === " " || header[tag.end] === "\t"),
+  );
+}
+
+function storeExampleLabels(doc: ParsedDoc, labels: string): void {
+  (doc.exampleLabels ??= {})[doc.examples.length] = [
+    ...new Set(labels.split(",").map((label) => label.trim())),
+  ];
+}
+
+function appendStructuredExample(
+  doc: ParsedDoc,
+  block: DocCommentBlock,
+  raw: string,
+  proseStart: number,
+  firstLineLength: number,
+  firstLineEnd: number,
+): void {
+  let bodyEnd = block.text.length;
+  if (block.text.endsWith(CARRIAGE_RETURN_CHAR)) {
+    const last = blockSourceRange(block, bodyEnd - 1, bodyEnd);
+    if (raw[last.end] === LINE_FEED_CHAR) bodyEnd--;
   }
-  return doc;
+  let bodyStart = proseStart;
+  if (bodyStart === firstLineLength && firstLineEnd >= 0 && bodyStart < bodyEnd) {
+    const ending = FIRST_LINE_END.exec(block.text.slice(bodyStart));
+    if (ending?.index === 0) bodyStart += Math.min(ending[0].length, bodyEnd - bodyStart);
+  }
+  (doc.exampleSpans ??= {})[doc.examples.length] = blockSourceRange(block, bodyStart, bodyEnd);
+  doc.examples.push(block.text.slice(bodyStart, bodyEnd));
+}
+
+function applyExampleBlock(
+  doc: ParsedDoc,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  raw: string,
+): void {
+  const firstLineEnd = block.text.search(FIRST_LINE_END);
+  let firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
+    firstLine = firstLine.slice(0, -1);
+  }
+  const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
+  const dividerEnd =
+    proseStart === undefined ? undefined : proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
+  const header = firstLine.slice(
+    tag.tagName.length + 1,
+    dividerEnd === undefined ? undefined : dividerEnd - 1,
+  );
+  const parsedHeader = HEADER.exec(header);
+  if (PRIVATE.test(header)) (doc.privateExamples ??= []).push(doc.examples.length);
+  if (proseStart !== undefined && parsedHeader) {
+    if (parsedHeader.groups.labels) storeExampleLabels(doc, parsedHeader.groups.labels);
+    appendStructuredExample(doc, block, raw, proseStart, firstLine.length, firstLineEnd);
+    return;
+  }
+  appendLegacyExample(doc, tag);
+}
+
+function appendLegacyExample(doc: ParsedDoc, tag: SupportedBlockTag): void {
+  const legacyBody = tag.text.replace(HEADER_WHITESPACE, "");
+  const legacyHeader = LABELS_HEADER.exec(legacyBody);
+  if (legacyHeader?.groups.labels !== undefined) {
+    storeExampleLabels(doc, legacyHeader.groups.labels);
+  }
+  // Unescape Markdown fences authored inside a JS `css` template.
+  const ESCAPED_BACKTICK: RegExp = /\\`/gu;
+  doc.examples.push(
+    (legacyHeader ? legacyBody.slice(legacyHeader[0].length).trim() : tag.rest).replaceAll(
+      ESCAPED_BACKTICK,
+      BACKTICK_CHAR,
+    ),
+  );
+}
+
+function applyPrivateProseBlock(
+  doc: ParsedDoc,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  body: DocCommentProse,
+  ownership: ProseOwnership,
+  parse?: CssParse,
+): void {
+  const { canonicalName, tagNameWithoutAt } = tag.definition;
+  if (canonicalName === "remarks" || canonicalName === "privateRemarks") return;
+  if (canonicalName === "usage") ownership.usage = undefined;
+  let safeRest = body.header
+    .slice(tag.tagName.length + 1)
+    .replace(PRIVATE, "")
+    .trim();
+  if (canonicalName === "structure") {
+    const lineEnd = block.text.search(FIRST_LINE_END);
+    if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
+  }
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse);
+}
+
+function applyProseBlock(
+  doc: ParsedDoc,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  body: DocCommentProse | undefined,
+  ownership: ProseOwnership,
+  parse?: CssParse,
+): void {
+  const { canonicalName, tagNameWithoutAt } = tag.definition;
+  if (body?.private && canonicalName !== "todo") {
+    applyPrivateProseBlock(doc, block, tag, body, ownership, parse);
+    return;
+  }
+  if (canonicalName === "remarks" || canonicalName === "usage") {
+    ownership[canonicalName] = body;
+    if (body) {
+      doc[canonicalName] = body.text;
+      return;
+    }
+  }
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse);
 }
 
 type BlockTagHandler = (
@@ -1204,7 +1277,7 @@ function normalizeMultilineDescription(text: string): string {
   const lines = splitCommentLines(text).map((l) => l.trim());
 
   // Look ahead: does this description contain Markdown structure?
-  const hasMarkdownStructure = lines.some((line) => MARKDOWN_STRUCTURE.exec(line) !== null);
+  const hasMarkdownStructure = lines.some((line) => MARKDOWN_STRUCTURE.test(line));
 
   if (!hasMarkdownStructure) {
     // No Markdown structure — just join all lines with spaces, skipping blank lines.
@@ -1216,25 +1289,14 @@ function normalizeMultilineDescription(text: string): string {
   let currentParagraph = "";
 
   for (const line of lines) {
-    if (line === "") {
-      // Blank line marks a potential paragraph break.
-      if (currentParagraph) {
-        result.push(currentParagraph);
-        currentParagraph = "";
-      }
-      result.push(""); // Preserve blank line for Markdown structure.
-    } else if (MARKDOWN_STRUCTURE.exec(line) === null) {
+    if (line !== "" && !MARKDOWN_STRUCTURE.test(line)) {
       // Regular text — accumulate in the current paragraph.
       currentParagraph = currentParagraph ? `${currentParagraph} ${line}` : line;
-    } else {
-      // This line starts a Markdown list item, header, blockquote, code block, etc.
-      // Flush the current paragraph and start a new one for the list item.
-      if (currentParagraph) {
-        result.push(currentParagraph);
-      }
-      currentParagraph = "";
-      result.push(line); // Each list item gets its own line.
+      continue;
     }
+    if (currentParagraph) result.push(currentParagraph);
+    currentParagraph = "";
+    result.push(line);
   }
 
   // Flush any remaining paragraph.
@@ -1389,6 +1451,16 @@ function parseAnnotationsBody(raw: string): DocAnnotation[] {
 // valid selector syntax, and it's stripped from the stored selector here.
 const STRUCTURE_REF_KINDS = new Set(["component", "name", "utility", "rule", "declaration"]);
 
+function typedStructureReferenceSelector(name: string, params: string): string | undefined {
+  const typedMedia = STRUCTURE_REF_TYPED_CUSTOM_MEDIA.exec(params);
+  if (typedMedia) {
+    return `@${name} ${requiredCapture(typedMedia.groups.identifier)} (${requiredCapture(typedMedia.groups.profile)})`;
+  }
+  const typed = STRUCTURE_REF_TYPED.exec(params);
+  if (!typed) return undefined;
+  return `@${name} ${requiredCapture(typed.groups.identifier)}${typed.groups.profile ? `:${typed.groups.profile}` : ""}`;
+}
+
 function normalizeStructureAtRuleRef(
   name: string,
   params: string,
@@ -1408,19 +1480,8 @@ function normalizeStructureAtRuleRef(
   if (!STRUCTURE_REF.test(name)) return undefined;
   const trimmed = cardSplit.params;
   if (STRUCTURE_REF_KINDS.has(name)) {
-    const typedMedia = STRUCTURE_REF_TYPED_CUSTOM_MEDIA.exec(trimmed);
-    if (typedMedia) {
-      return {
-        selector: `@${name} ${requiredCapture(typedMedia.groups.identifier)} (${requiredCapture(typedMedia.groups.profile)})`,
-        cardinality: cardSplit.cardinality,
-      };
-    }
-    const typed = STRUCTURE_REF_TYPED.exec(trimmed);
-    if (!typed) return undefined;
-    return {
-      selector: `@${name} ${requiredCapture(typed.groups.identifier)}${typed.groups.profile ? `:${typed.groups.profile}` : ""}`,
-      cardinality: cardSplit.cardinality,
-    };
+    const selector = typedStructureReferenceSelector(name, trimmed);
+    return selector === undefined ? undefined : { selector, cardinality: cardSplit.cardinality };
   }
   if (!trimmed) return { selector: `@${name}`, cardinality: cardSplit.cardinality };
   const customMedia = STRUCTURE_REF_CUSTOM_MEDIA.exec(trimmed);
@@ -1471,67 +1532,81 @@ function structureReferenceComponentName(selector: string): string | undefined {
 
 /** Build a {@link StructureNode} tree from one already-parsed level of a `@structure` body. */
 function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string): StructureNode[] {
-  // A single-class `:is(.<class>)` signals the element itself carries that class (co-location).
-
   const out: StructureNode[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const rule = nodes[i];
     if (rule.type === "atrule" && rule.name === "variant") {
-      // A nested `@variant` group: this child position is filled by exactly one of these alternative
-      // subtrees. Collect this rule and any immediately-following `@variant` siblings into one
-      // synthetic boundary node (mirrors how `@scope` gets a synthetic wrapper node above).
-      const variants: StructureVariant[] = [];
-      let next: ChildNode = rule;
-      while (next.type === "atrule" && next.name === "variant") {
-        variants.push({
-          name: next.params.trim() || undefined,
-          nodes: buildStructureNodes(next.nodes ?? [], currentParent),
-        });
-        i++;
-        if (i >= nodes.length) break;
-        next = nodes[i];
-      }
-      i--;
-      out.push({ selector: "", variants, children: [] });
-      continue;
-    }
-    if (rule.type === "atrule" && rule.name === "scope") {
-      // @scope boundary: emit a wrapper node whose children are the scoped rules.
-      out.push({
-        selector: "",
-        scope: rule.params.trim(),
-        children: buildStructureNodes(rule.nodes ?? [], currentParent),
-      });
+      const run = collectStructureVariantRun(nodes, i, currentParent);
+      i = run.nextIndex - 1;
+      out.push(run.node);
       continue;
     }
     if (rule.type === "atrule") {
-      const resolved =
-        rule.name === "member"
-          ? resolveStructureMemberRef(rule.params, currentParent)
-          : normalizeStructureAtRuleRef(rule.name, rule.params);
-      if (!resolved) continue;
-      const nextParent = structureReferenceComponentName(resolved.selector) ?? currentParent;
-      out.push({
-        selector: resolved.selector,
-        cardinality: resolved.cardinality,
-        children: buildStructureNodes(rule.nodes ?? [], nextParent),
-      });
+      const node = buildStructureAtRuleNode(rule, currentParent);
+      if (node) out.push(node);
       continue;
     }
-    if (rule.type !== "rule") continue;
-    const rawSel = rule.selector.trim();
-    const coloc = COLOC.exec(rawSel);
-    const withoutColoc = coloc ? rawSel.replace(COLOC, "").trim() : rawSel;
-    const card = STRUCTURE_CARDINALITY.exec(withoutColoc);
-    const node: StructureNode = {
-      selector: card ? withoutColoc.slice(0, card.index).trim() : withoutColoc,
-      children: buildStructureNodes(rule.nodes ?? [], currentParent),
-    };
-    if (card?.groups) node.cardinality = cardinalityFromMatch(card.groups);
-    if (coloc) node.colocated = requiredCapture(coloc.groups.selector).trim();
-    out.push(node);
+    if (rule.type === "rule") out.push(buildStructureRuleNode(rule, currentParent));
   }
   return out;
+}
+
+function collectStructureVariantRun(
+  nodes: readonly ChildNode[],
+  start: number,
+  currentParent: string | undefined,
+): { node: StructureNode; nextIndex: number } {
+  // Adjacent variants fill one child position; the first nonvariant remains unconsumed.
+  const variants: StructureVariant[] = [];
+  let nextIndex = start;
+  for (; nextIndex < nodes.length; nextIndex++) {
+    const next = nodes[nextIndex];
+    if (next.type !== "atrule" || next.name !== "variant") break;
+    variants.push({
+      name: next.params.trim() || undefined,
+      nodes: buildStructureNodes(next.nodes ?? [], currentParent),
+    });
+  }
+  return { node: { selector: "", variants, children: [] }, nextIndex };
+}
+
+function buildStructureAtRuleNode(
+  rule: AtRule,
+  currentParent: string | undefined,
+): StructureNode | undefined {
+  if (rule.name === "scope") {
+    return {
+      selector: "",
+      scope: rule.params.trim(),
+      children: buildStructureNodes(rule.nodes ?? [], currentParent),
+    };
+  }
+  const resolved =
+    rule.name === "member"
+      ? resolveStructureMemberRef(rule.params, currentParent)
+      : normalizeStructureAtRuleRef(rule.name, rule.params);
+  if (!resolved) return undefined;
+  const nextParent = structureReferenceComponentName(resolved.selector) ?? currentParent;
+  return {
+    selector: resolved.selector,
+    cardinality: resolved.cardinality,
+    children: buildStructureNodes(rule.nodes ?? [], nextParent),
+  };
+}
+
+function buildStructureRuleNode(rule: Rule, currentParent: string | undefined): StructureNode {
+  // A single-class :is() marks co-location rather than another structural child.
+  const rawSel = rule.selector.trim();
+  const coloc = COLOC.exec(rawSel);
+  const withoutColoc = coloc ? rawSel.replace(COLOC, "").trim() : rawSel;
+  const card = STRUCTURE_CARDINALITY.exec(withoutColoc);
+  const node: StructureNode = {
+    selector: card ? withoutColoc.slice(0, card.index).trim() : withoutColoc,
+    children: buildStructureNodes(rule.nodes ?? [], currentParent),
+  };
+  if (card?.groups) node.cardinality = cardinalityFromMatch(card.groups);
+  if (coloc) node.colocated = requiredCapture(coloc.groups.selector).trim();
+  return node;
 }
 
 /** Parse a structure body into nodes; return an empty array without a parser or for malformed input. */
