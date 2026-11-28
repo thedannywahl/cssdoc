@@ -72,21 +72,32 @@ function writeLine(write: (message: string) => void, message: string): void {
   if (message) write(`${message}\n`);
 }
 
+function presentViolation(
+  violation: LintCliResult["results"][number]["violations"][number],
+  prompts: PromptAdapter,
+): void {
+  const message = `${violation.line}:0  [${violation.rule}] ${violation.message}`;
+  if (violation.severity === "error") prompts.log.error(message);
+  else prompts.log.warn(message);
+}
+
+function presentFile(
+  file: string,
+  violations: LintCliResult["results"][number]["violations"],
+  prompts: PromptAdapter,
+): void {
+  if (violations.length === 0) return;
+  prompts.log.message(file);
+  for (const violation of violations) presentViolation(violation, prompts);
+}
+
 function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void {
   if (result.errorCount === 0 && result.warningCount === 0) {
     prompts.log.success("No problems found.");
     return;
   }
 
-  for (const { file, violations } of result.results) {
-    if (violations.length === 0) continue;
-    prompts.log.message(file);
-    for (const violation of violations) {
-      const message = `${violation.line}:0  [${violation.rule}] ${violation.message}`;
-      if (violation.severity === "error") prompts.log.error(message);
-      else prompts.log.warn(message);
-    }
-  }
+  for (const { file, violations } of result.results) presentFile(file, violations, prompts);
 
   const total = result.errorCount + result.warningCount;
   prompts.log.info(
