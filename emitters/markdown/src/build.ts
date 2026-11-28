@@ -178,6 +178,36 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
 
   mkdirSync(options.outDir, { recursive: true });
 
+  const componentByClass = componentLookup(entries, options, baseHref);
+  const resolveComponent =
+    options.resolveComponent ?? ((className: string) => componentByClass.get(className));
+  const membersByParent = memberLookup(entries, baseHref);
+  const renderOptions = { ...options, resolveComponent, includePrivate: true };
+
+  const pages: string[] = [];
+  for (const entry of entries) {
+    const pagePath = join(options.outDir, `${entry.name}.md`);
+    writeFileSync(
+      pagePath,
+      renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),
+    );
+    pages.push(pagePath);
+  }
+  removeStalePages(entries, options.outDir);
+
+  const indexPath = join(options.outDir, "index.md");
+  writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }));
+
+  const sidebarPath = join(options.outDir, options.sidebarFileName ?? "css-sidebar.json");
+  writeFileSync(
+    sidebarPath,
+    `${JSON.stringify(buildSidebar(entries, baseHref, options.groups), null, 2)}\n`,
+  );
+
+  return { entries, pages, indexPath, sidebarPath };
+}
+
+function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, baseHref: string) {
   // Resolve an `@structure` sibling-component class to its page (for cross-links + the Subcomponents
   // section), unless the caller supplied its own resolver.
   const componentByClass = new Map<string, { name: string; href: string }>();
@@ -195,8 +225,10 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     if (href && !componentByClass.has(cls)) componentByClass.set(cls, { name: e.name, href });
     if (href && !componentByClass.has(e.name)) componentByClass.set(e.name, { name: e.name, href });
   }
-  const resolveComponent =
-    options.resolveComponent ?? ((className: string) => componentByClass.get(className));
+  return componentByClass;
+}
+
+function memberLookup(entries: CssDocEntry[], baseHref: string) {
   // `@memberOf` feeds the parent's Subcomponents section from the inverse direction — a member doesn't
   // need to be nested in the parent's own `@structure` tree.
   const membersByParent = new Map<string, Array<{ name: string; href: string }>>();
@@ -215,39 +247,20 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
       membersByParent.set(e.name, list);
     }
   }
-  const renderOptions = { ...options, resolveComponent, includePrivate: true };
+  return membersByParent;
+}
 
-  const pages: string[] = [];
-  for (const entry of entries) {
-    const pagePath = join(options.outDir, `${entry.name}.md`);
-    writeFileSync(
-      pagePath,
-      renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),
-    );
-    pages.push(pagePath);
-  }
-
+function removeStalePages(entries: CssDocEntry[], outDir: string): void {
   // Clean up stale entry files from previous runs that are no longer being generated
   // (e.g., internal entries filtered by includeInternal option).
   try {
     const currentNames = new Set(entries.map((e) => `${e.name}.md`));
-    for (const file of readdirSync(options.outDir)) {
+    for (const file of readdirSync(outDir)) {
       if (file.endsWith(".md") && !currentNames.has(file) && file !== "index.md") {
-        rmSync(join(options.outDir, file));
+        rmSync(join(outDir, file));
       }
     }
   } catch {
     // If outDir doesn't exist or readdirSync fails, ignore
   }
-
-  const indexPath = join(options.outDir, "index.md");
-  writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }));
-
-  const sidebarPath = join(options.outDir, options.sidebarFileName ?? "css-sidebar.json");
-  writeFileSync(
-    sidebarPath,
-    `${JSON.stringify(buildSidebar(entries, baseHref, options.groups), null, 2)}\n`,
-  );
-
-  return { entries, pages, indexPath, sidebarPath };
 }

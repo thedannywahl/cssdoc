@@ -125,8 +125,6 @@ export function renderPage(
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
   });
-  const annotations = entry.annotations ?? [];
-  const refs = entry.refs ?? [];
   const parts: string[] = [];
   if (options.indexHref) {
     const link = safeProseUrl(options.indexHref)
@@ -157,7 +155,18 @@ export function renderPage(
   const section = (title: string, html: string): void => {
     if (html) parts.push(`<h2>${title}</h2>`, html);
   };
+  htmlMemberSections(entry, section);
+  htmlStateSections(entry, section);
+  htmlDeclarationSections(entry, section);
+  htmlClosingSections(entry, options.exampleFilter, section);
+  return doc(entry.name, parts.join("\n"));
+}
 
+type HtmlSection = (title: string, html: string) => void;
+
+function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
+  const annotations = entry.annotations ?? [];
+  const refs = entry.refs ?? [];
   section(
     "Annotations",
     (annotations.length > 0
@@ -219,6 +228,9 @@ export function renderPage(
       entry.pseudoElements.map((p) => [code(`::${p.name}`), prose(p.description) || "—"]),
     ),
   );
+}
+
+function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
   section(
     "States",
     table(
@@ -245,6 +257,9 @@ export function renderPage(
       ]),
     ),
   );
+}
+
+function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void {
   section(
     "Custom properties",
     table(
@@ -294,6 +309,13 @@ export function renderPage(
       ]),
     ),
   );
+}
+
+function htmlClosingSections(
+  entry: CssDocEntry,
+  exampleFilter: ExampleFilter | null | undefined,
+  section: HtmlSection,
+): void {
   if (entry.structureVariants?.length) {
     section(
       "Structure",
@@ -312,7 +334,7 @@ export function renderPage(
         structureList(entry.structure),
     );
   }
-  const examples = selectExampleIndices(entry, options.exampleFilter);
+  const examples = selectExampleIndices(entry, exampleFilter);
   if (examples.length > 0) {
     section(
       "Examples",
@@ -328,8 +350,6 @@ export function renderPage(
   if (entry.see.length > 0) {
     section("See also", `<ul>${entry.see.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>`);
   }
-
-  return doc(entry.name, parts.join("\n"));
 }
 
 /**

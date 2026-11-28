@@ -87,6 +87,20 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
   /** Whether an existing TypeDoc sidebar was updated. */
   sidebarMerged: boolean;
 } {
+  const { buildOptions, groups, baseHref, label } = cssBuildOptions(options);
+  const result = buildCssApi(buildOptions);
+  const sidebarPath = join(options.outputDirectory, TYPEDOC_SIDEBAR_FILE);
+  let sidebarMerged = false;
+  if (existsSync(sidebarPath)) {
+    const existing = parseSidebar(JSON.parse(readFileSync(sidebarPath, "utf8")));
+    const merged = mergeCssSidebar(existing, label, buildSidebar(result.entries, baseHref, groups));
+    writeFileSync(sidebarPath, `${JSON.stringify(merged, null, 2)}\n`);
+    sidebarMerged = true;
+  }
+  return { ...result, sidebarMerged };
+}
+
+function cssBuildOptions(options: EmitCssApiOptions) {
   // Render defaults come from the `cssdoc.json` `render` block when a `configFile` is supplied; any
   // explicit option passed here wins over it. The parse `configuration` likewise falls back to the file.
   const render = options.configFile?.render;
@@ -104,13 +118,11 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
   const headingPrefix = options.headingPrefix ?? render?.headingPrefix;
   const includeInternal =
     "includeInternal" in options ? options.includeInternal : render?.includeInternal;
-  const structureView = options.structureView ?? render?.structureView;
-  const structureVariantView = options.structureVariantView ?? render?.structureVariantView;
-  const groups = options.groups ?? render?.groups;
+  const { structureView, structureVariantView, groups, exampleFilter } = renderDefaults(options);
   const cwd = options.cwd ?? process.cwd();
 
   const css = options.css.map((file) => readFileSync(resolve(cwd, file), "utf8"));
-  const result = buildCssApi({
+  const buildOptions = {
     css,
     outDir: join(options.outputDirectory, outSubdir),
     baseHref,
@@ -120,26 +132,26 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
     resolveSource: options.resolveSource,
     importSnippet: options.importSnippet,
     classNames: options.classNames,
-    exampleFilter:
-      options.exampleFilter === undefined
-        ? render?.exampleFilters?.markdown
-        : options.exampleFilter,
+    exampleFilter,
     sectionOrder,
     headingPrefix,
     includeInternal,
     structureView,
     structureVariantView,
     groups,
-  });
+  };
+  return { buildOptions, groups, baseHref, label };
+}
 
-  const sidebarPath = join(options.outputDirectory, TYPEDOC_SIDEBAR_FILE);
-  let sidebarMerged = false;
-  if (existsSync(sidebarPath)) {
-    const existing = parseSidebar(JSON.parse(readFileSync(sidebarPath, "utf8")));
-    const merged = mergeCssSidebar(existing, label, buildSidebar(result.entries, baseHref, groups));
-    writeFileSync(sidebarPath, `${JSON.stringify(merged, null, 2)}\n`);
-    sidebarMerged = true;
-  }
-
-  return { ...result, sidebarMerged };
+function renderDefaults(options: EmitCssApiOptions) {
+  const render = options.configFile?.render;
+  return {
+    structureView: options.structureView ?? render?.structureView,
+    structureVariantView: options.structureVariantView ?? render?.structureVariantView,
+    groups: options.groups ?? render?.groups,
+    exampleFilter:
+      options.exampleFilter === undefined
+        ? render?.exampleFilters?.markdown
+        : options.exampleFilter,
+  };
 }

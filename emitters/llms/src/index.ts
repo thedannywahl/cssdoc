@@ -83,75 +83,77 @@ export function renderLlms(
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  for (const e of sorted) {
-    const annotations = e.annotations ?? [];
-    const refs = e.refs ?? [];
-    const kind = e.kind === "component" ? "" : ` (${e.kind})`;
-    const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
-    const visibility = e.visibility === "internal" ? " [internal]" : "";
-    lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
-    if (e.summary) lines.push(clean(e.summary));
-    if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
-
-    const facet = (label: string, items: string[]): void => {
-      if (items.length > 0) lines.push(`- ${label}: ${items.join(", ")}`);
-    };
-    facet("Modifiers", e.modifiers.map(modifier));
-    facet(
-      "Annotations",
-      annotations.map((a) => `\`${a.ref}\`${clean(a.text) ? ` (${clean(a.text)})` : ""}`),
-    );
-    facet(
-      "Refs",
-      refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``),
-    );
-    facet(
-      "Parts",
-      e.parts.map((p) =>
-        clean(p.description) ? `\`.${p.name}\` (${clean(p.description)})` : `\`.${p.name}\``,
-      ),
-    );
-    facet(
-      "Shadow parts",
-      e.shadowParts.map((p) =>
-        clean(p.description)
-          ? `\`::part(${p.name})\` (${clean(p.description)})`
-          : `\`::part(${p.name})\``,
-      ),
-    );
-    facet(
-      "Pseudo-elements",
-      e.pseudoElements.map((p) =>
-        clean(p.description) ? `\`::${p.name}\` (${clean(p.description)})` : `\`::${p.name}\``,
-      ),
-    );
-    facet(
-      "States",
-      e.states.map(
-        (s) =>
-          `\`${s.kind === "custom" ? `:state(${s.name})` : s.kind === "pseudo-class" ? `:${s.name}` : `.${s.name}`}\``,
-      ),
-    );
-    facet(
-      "Slots",
-      e.slots.map((s) => `\`${s.name || "(default)"}\``),
-    );
-    facet(
-      "Custom properties",
-      e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${p.syntax}` : ""}`),
-    );
-    facet(
-      "Functions",
-      e.functions.map((f) => `\`${f.name}(${f.parameters.join(", ")})\``),
-    );
-    facet(
-      "Layers",
-      e.layers.map((l) => `\`${l.name}\``),
-    );
-    if (e.accessibility) lines.push(`- Accessibility: ${clean(e.accessibility)}`);
-    lines.push("");
-  }
+  for (const entry of sorted) renderDigestEntry(entry, lines);
   return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function renderDigestEntry(e: CssDocEntry, lines: string[]): void {
+  const annotations = e.annotations ?? [];
+  const refs = e.refs ?? [];
+  const kind = e.kind === "component" ? "" : ` (${e.kind})`;
+  const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
+  const visibility = e.visibility === "internal" ? " [internal]" : "";
+  lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
+  if (e.summary) lines.push(clean(e.summary));
+  if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
+
+  const facet = (label: string, items: string[]): void => {
+    if (items.length > 0) lines.push(`- ${label}: ${items.join(", ")}`);
+  };
+  facet("Modifiers", e.modifiers.map(modifier));
+  facet(
+    "Annotations",
+    annotations.map((a) => `\`${a.ref}\`${clean(a.text) ? ` (${clean(a.text)})` : ""}`),
+  );
+  facet(
+    "Refs",
+    refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``),
+  );
+  facet(
+    "Parts",
+    e.parts.map((p) =>
+      clean(p.description) ? `\`.${p.name}\` (${clean(p.description)})` : `\`.${p.name}\``,
+    ),
+  );
+  facet(
+    "Shadow parts",
+    e.shadowParts.map((p) =>
+      clean(p.description)
+        ? `\`::part(${p.name})\` (${clean(p.description)})`
+        : `\`::part(${p.name})\``,
+    ),
+  );
+  facet(
+    "Pseudo-elements",
+    e.pseudoElements.map((p) =>
+      clean(p.description) ? `\`::${p.name}\` (${clean(p.description)})` : `\`::${p.name}\``,
+    ),
+  );
+  facet(
+    "States",
+    e.states.map(
+      (s) =>
+        `\`${s.kind === "custom" ? `:state(${s.name})` : s.kind === "pseudo-class" ? `:${s.name}` : `.${s.name}`}\``,
+    ),
+  );
+  facet(
+    "Slots",
+    e.slots.map((s) => `\`${s.name || "(default)"}\``),
+  );
+  facet(
+    "Custom properties",
+    e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${p.syntax}` : ""}`),
+  );
+  facet(
+    "Functions",
+    e.functions.map((f) => `\`${f.name}(${f.parameters.join(", ")})\``),
+  );
+  facet(
+    "Layers",
+    e.layers.map((l) => `\`${l.name}\``),
+  );
+  if (e.accessibility) lines.push(`- Accessibility: ${clean(e.accessibility)}`);
+  lines.push("");
 }
 
 /** Options for {@link writeLlms}. */

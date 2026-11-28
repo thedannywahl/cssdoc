@@ -441,29 +441,7 @@ function structureLabel(
   self?: string,
   resolveComponent?: RenderEntryOptions["resolveComponent"],
 ): string {
-  const slot = SLOT_NODE.exec(node.selector);
-  let base = node.selector;
-  let kind: string | undefined;
-  if (slot) {
-    base = slot[1] ? `‹content: ${slot[1]}›` : "‹content›";
-  } else {
-    const ref = parseStructureRecordRef(node.selector);
-    if (ref && (!ref.kind || ref.kind === "component")) {
-      const resolvedRef = resolveComponent?.(ref.name);
-      const target = resolvedRef?.name ?? ref.name;
-      base = ref.profile ? `${target}:${ref.profile}` : target;
-      kind = "component";
-    } else {
-      const resolved = allClasses(node.selector)
-        .filter((c) => c !== self)
-        .map((c) => resolveComponent?.(c))
-        .filter((c): c is NonNullable<typeof c> => Boolean(c));
-      if (resolved.length > 0) {
-        base = resolved.map((c) => c.name).join(" | ");
-        kind = "component";
-      }
-    }
-  }
+  let { base, kind } = structureBase(node, self, resolveComponent);
   if (node.colocated) {
     const colocComponent = resolveComponent?.(colocNormalize(node.colocated));
     const colocName = colocComponent?.name ?? node.colocated;
@@ -475,6 +453,27 @@ function structureLabel(
   );
   const label = tags.length > 0 ? `${base} (${tags.join(", ")})` : base;
   return node.description ? `${label} — ${node.description}` : label;
+}
+
+function structureBase(
+  node: StructureNode,
+  self?: string,
+  resolveComponent?: RenderEntryOptions["resolveComponent"],
+): { base: string; kind?: string } {
+  const slot = SLOT_NODE.exec(node.selector);
+  if (slot) return { base: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
+  const ref = parseStructureRecordRef(node.selector);
+  if (ref && (!ref.kind || ref.kind === "component")) {
+    const target = resolveComponent?.(ref.name)?.name ?? ref.name;
+    return { base: ref.profile ? `${target}:${ref.profile}` : target, kind: "component" };
+  }
+  const resolved = allClasses(node.selector)
+    .filter((c) => c !== self)
+    .map((c) => resolveComponent?.(c))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  return resolved.length > 0
+    ? { base: resolved.map((c) => c.name).join(" | "), kind: "component" }
+    : { base: node.selector };
 }
 
 /** Flatten a `@structure` tree into indented text lines (two spaces per depth level). */
@@ -520,22 +519,18 @@ function subcomponentsOf(
   resolve: (className: string) => { name: string; href: string } | undefined,
 ): Array<{ name: string; href: string }> {
   const byName = new Map<string, { name: string; href: string }>();
+  const add = (name: string): void => {
+    const component = resolve(name);
+    if (component) byName.set(component.name, component);
+  };
   const walk = (ns: StructureNode[]): void => {
     for (const node of ns) {
       const ref = parseStructureRecordRef(node.selector);
-      if (ref && (!ref.kind || ref.kind === "component")) {
-        const c = resolve(ref.name);
-        if (c) byName.set(c.name, c);
-      }
+      if (ref && (!ref.kind || ref.kind === "component")) add(ref.name);
       for (const m of node.selector.matchAll(CLASS_REFERENCE)) {
-        if (m[1] === self) continue;
-        const c = resolve(m[1]);
-        if (c) byName.set(c.name, c);
+        if (m[1] !== self) add(m[1]);
       }
-      if (node.colocated) {
-        const c = resolve(colocNormalize(node.colocated));
-        if (c) byName.set(c.name, c);
-      }
+      if (node.colocated) add(colocNormalize(node.colocated));
       walk(node.children);
       for (const variant of node.variants ?? []) walk(variant.nodes);
     }
@@ -544,16 +539,9 @@ function subcomponentsOf(
   return [...byName.values()];
 }
 
-/** Render one record to a markdown page. */
-export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOptions = {}): string {
-  const [entry] = projectPublicSnapshot([sourceEntry], {
-    includePrivate: options.includePrivate,
-    lookupFor: options.lookupFor,
-    includeInternal: sourceEntry.visibility === "internal",
-    literalText: (text) => literalMarkdownText(text),
-  });
-  const annotations = entry.annotations ?? [];
-  const refs = entry.refs ?? [];
+type Fragments = Record<SectionKey, string[]>;
+
+function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] {
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
@@ -565,7 +553,12 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     `\`${entry.className}\`${stage}${visibility}${entry.summary ? ` — ${escProse(entry.summary)}` : ""}`,
     "",
   );
+  entryNotices(entry, options, lines);
+  entryMetadata(entry, options, lines);
+  return lines;
+}
 
+function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
   if (entry.deprecated) {
     lines.push(
       "> [!WARNING]",
@@ -589,7 +582,9 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
       "",
     );
   }
+}
 
+function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
   const meta: string[] = [];
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
   if (entry.group) meta.push(`**Group:** ${escProse(entry.group)}`);
@@ -599,63 +594,52 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
   const src = options.resolveSource?.(entry);
   if (src) meta.push(`**Source:** [${escProse(src.label ?? "source")}](${src.href})`);
   if (meta.length > 0) lines.push(meta.join(" · "), "");
+}
 
-  // Each reorderable section builds its own fragment; they're emitted in `sectionOrder` below.
-  const fragments: Record<SectionKey, string[]> = {
-    demo: [],
-    examples: [],
-    usage: [],
-    annotations: [],
-    modifiers: [],
-    parts: [],
-    shadowParts: [],
-    pseudoElements: [],
-    states: [],
-    slots: [],
-    structure: [],
-    subcomponents: [],
-    cssProperties: [],
-    functions: [],
-    animations: [],
-    layers: [],
-    conditions: [],
-    tokensConsumed: [],
-    compat: [],
-    accessibility: [],
-    related: [],
-    see: [],
-  };
-
+function introductorySections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   const spec = options.resolveDemo ? options.resolveDemo(entry) : entry.demo;
   if (spec) fragments.demo.push("## Demo", "", ...fencedBlock("demo", spec), "");
+  exampleSection(entry, options, fragments);
+  usageAndAnnotations(entry, options, fragments);
+}
 
+function exampleSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   const examples = selectExampleIndices(entry, options.exampleFilter);
   if (examples.length > 0) {
     fragments.examples.push("## Examples", "");
-    for (const index of examples) {
-      const raw = entry.examples[index];
-      const prose = entry.prose?.find((body) => body.exampleIndex === index);
-      if (prose) {
-        fragments.examples.push(
-          prose.mode === "plain" ? plainProse(raw) : safeMarkdownBlock(raw),
-          "",
-        );
-        continue;
-      }
-      const ex = raw.trim();
-      // An example that already carries a fenced block is Markdown (prose + code) — emit it verbatim.
-      // Only bare, fence-less code gets auto-fenced (sniffing markup vs CSS).
-      if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(ex) === null) {
-        fragments.examples.push(
-          ...fencedBlock(ex.includes(LESS_THAN_CHAR) ? "html" : "css", ex),
-          "",
-        );
-      } else {
-        fragments.examples.push(safeMarkdownBlock(ex), "");
-      }
-    }
+    for (const index of examples) renderExample(entry, index, fragments.examples);
   }
+}
 
+function renderExample(entry: CssDocEntry, index: number, lines: string[]): void {
+  const raw = entry.examples[index];
+  const prose = entry.prose?.find((body) => body.exampleIndex === index);
+  if (prose) {
+    lines.push(prose.mode === "plain" ? plainProse(raw) : safeMarkdownBlock(raw), "");
+    return;
+  }
+  const ex = raw.trim();
+  // Fenced examples are Markdown; only bare code gets an inferred language fence.
+  if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(ex) === null) {
+    lines.push(...fencedBlock(ex.includes(LESS_THAN_CHAR) ? "html" : "css", ex), "");
+  } else {
+    lines.push(safeMarkdownBlock(ex), "");
+  }
+}
+
+function usageAndAnnotations(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   const importSnippet = options.importSnippet?.(entry);
   if (entry.usage || importSnippet) {
     fragments.usage.push("## Usage", "");
@@ -671,6 +655,16 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     if (importSnippet) fragments.usage.push(...fencedBlock("css", importSnippet), "");
   }
 
+  annotationSection(entry, options, fragments);
+}
+
+function annotationSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
+  const annotations = entry.annotations ?? [];
+  const refs = entry.refs ?? [];
   if ((annotations.length > 0 || refs.length > 0) && options.includeAnnotations) {
     fragments.annotations.push("## Annotations", "");
     if (annotations.length > 0) {
@@ -688,58 +682,76 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
       );
     }
   }
+}
 
+function modifierSections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   if (entry.modifiers.length > 0) {
-    const rows = entry.modifiers.map((m) => {
-      const aliasFromDescription: { canonical?: string; note?: string } | undefined =
-        !m.alias && m.description?.match(ALIAS_PREFIX)
-          ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
-          : undefined;
-      const alias = m.alias ?? aliasFromDescription;
-      if (m.deprecated || alias) {
-        const notes: string[] = [];
-        if (m.deprecated) {
-          const via = m.deprecated.canonical
-            ? `use \`.${m.deprecated.canonical}\`.`
-            : (m.deprecated.note ?? "");
-          const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-          notes.push(`${marker} — ${escProse(via)}`);
-        }
-        if (alias) {
-          const link = alias.note?.match(INLINE_LINK)?.[1];
-          const canonicalLink =
-            alias.canonical || (link?.startsWith(DOT_CHAR) ? link.slice(1) : link);
-          const via = canonicalLink
-            ? `maps to \`.${canonicalLink}\`.`
-            : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
-          const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-          notes.push(`${marker} — ${escProse(via)}`);
-        }
-        if (m.description && !aliasFromDescription) notes.push(escProse(m.description));
-        return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
-      }
-      if (m.interaction) {
-        const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
-        const cellText = m.description ? `${marker} — ${escProse(m.description)}` : marker;
-        return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
-      }
-      if (m.affects?.length) {
-        const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
-        const notes = m.affects.map((a) => {
-          const resolved = options.resolveComponent?.(a.component);
-          const target = resolved
-            ? `[${escProse(resolved.name)}](${resolved.href}).${a.target}`
-            : `\`${a.component}.${a.target}\``;
-          return a.description ? `${target} — ${escProse(a.description)}` : target;
-        });
-        const cellText = `${marker}: ${notes.join("; ")}`;
-        return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
-      }
-      return [`\`.${m.name}\``, cell(m.description)];
-    });
+    const rows = entry.modifiers.map((m) => modifierRow(m, options));
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }
+}
 
+function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOptions): string[] {
+  const aliasFromDescription: { canonical?: string; note?: string } | undefined =
+    !m.alias && m.description?.match(ALIAS_PREFIX)
+      ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
+      : undefined;
+  const alias = m.alias ?? aliasFromDescription;
+  if (m.deprecated || alias) {
+    return modifierStatusRow(m, options, alias, Boolean(aliasFromDescription));
+  }
+  if (m.interaction) {
+    const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
+    const cellText = m.description ? `${marker} — ${escProse(m.description)}` : marker;
+    return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  }
+  if (m.affects?.length) {
+    const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
+    const notes = m.affects.map((a) => {
+      const resolved = options.resolveComponent?.(a.component);
+      const target = resolved
+        ? `[${escProse(resolved.name)}](${resolved.href}).${a.target}`
+        : `\`${a.component}.${a.target}\``;
+      return a.description ? `${target} — ${escProse(a.description)}` : target;
+    });
+    const cellText = `${marker}: ${notes.join("; ")}`;
+    return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  }
+  return [`\`.${m.name}\``, cell(m.description)];
+}
+
+function modifierStatusRow(
+  m: CssDocEntry["modifiers"][number],
+  options: RenderEntryOptions,
+  alias: { canonical?: string; note?: string } | undefined,
+  aliasFromDescription: boolean,
+): string[] {
+  const notes: string[] = [];
+  if (m.deprecated) {
+    const via = m.deprecated.canonical
+      ? `use \`.${m.deprecated.canonical}\`.`
+      : (m.deprecated.note ?? "");
+    const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
+    notes.push(`${marker} — ${escProse(via)}`);
+  }
+  if (alias) {
+    const link = alias.note?.match(INLINE_LINK)?.[1];
+    const canonicalLink = alias.canonical || (link?.startsWith(DOT_CHAR) ? link.slice(1) : link);
+    const via = canonicalLink
+      ? `maps to \`.${canonicalLink}\`.`
+      : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
+    const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
+    notes.push(`${marker} — ${escProse(via)}`);
+  }
+  if (m.description && !aliasFromDescription) notes.push(escProse(m.description));
+  return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
+}
+
+function memberSections(entry: CssDocEntry, fragments: Fragments): void {
   if (entry.parts.length > 0) {
     fragments.parts.push(
       "## Parts",
@@ -805,7 +817,13 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
       ),
     );
   }
+}
 
+function structureSections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   const structuralSubs: Array<{ name: string; href: string }> = [];
   if (entry.structure?.length || entry.structureVariants?.length) {
     fragments.structure.push("## Structure", "");
@@ -822,68 +840,7 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     }));
     const normalizedStructure = normalizeStructureRefCardinality(entry.structure ?? []);
 
-    if (variants?.length && (options.structureVariantView ?? "diagram") === "sections") {
-      // One `### Variant: <name>` subsection per variant, each rendered like a standalone structure.
-      variants.forEach((variant, i) => {
-        fragments.structure.push(`### Variant: ${variant.name ?? `Variant ${i + 1}`}`, "");
-        if (view !== "diagram") {
-          fragments.structure.push(
-            ...fencedBlock(
-              "text",
-              renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
-            ),
-            "",
-          );
-        }
-        if (view !== "text") {
-          const mermaid = toMermaid(variant.nodes, {
-            self,
-            resolveComponent: options.resolveComponent,
-          });
-          if (mermaid) fragments.structure.push(...fencedBlock("mermaid", mermaid), "");
-        }
-      });
-    } else if (variants?.length) {
-      // Default: one combined diagram, a labelled subgraph per variant ("pick one of these").
-      if (view !== "diagram") {
-        variants.forEach((variant, i) => {
-          fragments.structure.push(
-            `\`// Variant: ${variant.name ?? `Variant ${i + 1}`}\``,
-            "",
-            ...fencedBlock(
-              "text",
-              renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
-            ),
-            "",
-          );
-        });
-      }
-      if (view !== "text") {
-        const mermaid = toMermaidVariants(variants, {
-          self,
-          resolveComponent: options.resolveComponent,
-        });
-        if (mermaid) fragments.structure.push(...fencedBlock("mermaid", mermaid), "");
-      }
-    } else {
-      if (view !== "diagram") {
-        fragments.structure.push(
-          ...fencedBlock(
-            "text",
-            renderTree(normalizedStructure, self, options.resolveComponent).join("\n"),
-          ),
-          "",
-        );
-      }
-      if (view !== "text") {
-        const mermaid = toMermaid(normalizedStructure, {
-          self,
-          resolveComponent: options.resolveComponent,
-        });
-        if (mermaid) fragments.structure.push(...fencedBlock("mermaid", mermaid), "");
-      }
-    }
-
+    renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
     // Composition is derived from the structure tree(s): sibling components referenced as children.
     if (options.resolveComponent) {
       const groups = variants?.length ? variants.map((v) => v.nodes) : [normalizedStructure];
@@ -894,6 +851,14 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
   // Subcomponents come from two directions: structurally nested/co-located children (above, when this
   // record has a `@structure`), and sibling records that declared `@memberOf` naming this one as their
   // parent (below) — a member doesn't need to be nested in this record's own `@structure` tree.
+  subcomponentSection(structuralSubs, options, fragments);
+}
+
+function subcomponentSection(
+  structuralSubs: Array<{ name: string; href: string }>,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   const membersByName = new Map(structuralSubs.map((s) => [s.name, s]));
   for (const m of options.members ?? []) membersByName.set(m.name, m);
   if (membersByName.size > 0) {
@@ -903,7 +868,98 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     }
     fragments.subcomponents.push("");
   }
+}
 
+function renderStructureViews(
+  variants: CssDocEntry["structureVariants"],
+  normalizedStructure: StructureNode[],
+  self: string,
+  view: NonNullable<RenderEntryOptions["structureView"]>,
+  options: RenderEntryOptions,
+  lines: string[],
+): void {
+  if (variants?.length && (options.structureVariantView ?? "diagram") === "sections") {
+    renderVariantSections(variants, self, view, options, lines);
+  } else if (variants?.length) {
+    renderCombinedVariants(variants, self, view, options, lines);
+  } else {
+    if (view !== "diagram") {
+      lines.push(
+        ...fencedBlock(
+          "text",
+          renderTree(normalizedStructure, self, options.resolveComponent).join("\n"),
+        ),
+        "",
+      );
+    }
+    if (view !== "text") {
+      const mermaid = toMermaid(normalizedStructure, {
+        self,
+        resolveComponent: options.resolveComponent,
+      });
+      if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+    }
+  }
+}
+
+function renderCombinedVariants(
+  variants: NonNullable<CssDocEntry["structureVariants"]>,
+  self: string,
+  view: NonNullable<RenderEntryOptions["structureView"]>,
+  options: RenderEntryOptions,
+  lines: string[],
+): void {
+  if (view !== "diagram") {
+    variants.forEach((variant, i) => {
+      lines.push(
+        `\`// Variant: ${variant.name ?? `Variant ${i + 1}`}\``,
+        "",
+        ...fencedBlock(
+          "text",
+          renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
+        ),
+        "",
+      );
+    });
+  }
+  if (view !== "text") {
+    const mermaid = toMermaidVariants(variants, {
+      self,
+      resolveComponent: options.resolveComponent,
+    });
+    if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+  }
+}
+
+function renderVariantSections(
+  variants: NonNullable<CssDocEntry["structureVariants"]>,
+  self: string,
+  view: NonNullable<RenderEntryOptions["structureView"]>,
+  options: RenderEntryOptions,
+  lines: string[],
+): void {
+  variants.forEach((variant, i) => {
+    lines.push(`### Variant: ${variant.name ?? `Variant ${i + 1}`}`, "");
+    if (view !== "diagram") {
+      lines.push(
+        ...fencedBlock(
+          "text",
+          renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
+        ),
+        "",
+      );
+    }
+    if (view !== "text") {
+      const mermaid = toMermaid(variant.nodes, {
+        self,
+        resolveComponent: options.resolveComponent,
+      });
+      if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+    }
+  });
+}
+
+function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
   if (entry.cssPropertiesDeclared.length > 0) {
     fragments.cssProperties.push(
       "## Custom properties",
@@ -972,7 +1028,18 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
       ),
     );
   }
+}
 
+function trailingSections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
+  tokenSection(entry, options, fragments);
+  trailingProseSections(entry, options, fragments);
+}
+
+function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
   // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
   const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
   const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
@@ -1004,7 +1071,13 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
       fragments.tokensConsumed.push("");
     }
   }
+}
 
+function trailingProseSections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   if (entry.compat.length > 0) {
     fragments.compat.push("## Browser support", "");
     for (const note of entry.compat) fragments.compat.push(`- ${escProse(note)}`);
@@ -1020,6 +1093,19 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     );
   }
 
+  relatedSection(entry, options, fragments);
+  if (entry.see.length > 0) {
+    fragments.see.push("## See also", "");
+    for (const ref of entry.see) fragments.see.push(`- ${escProse(ref)}`);
+    fragments.see.push("");
+  }
+}
+
+function relatedSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
   if (entry.related.length > 0) {
     const baseHref = options.baseHref ?? "./";
     fragments.related.push("## Related", "");
@@ -1033,13 +1119,47 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     }
     fragments.related.push("");
   }
+}
 
-  if (entry.see.length > 0) {
-    fragments.see.push("## See also", "");
-    for (const ref of entry.see) fragments.see.push(`- ${escProse(ref)}`);
-    fragments.see.push("");
-  }
-
+/** Render one record to a markdown page. */
+export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOptions = {}): string {
+  const [entry] = projectPublicSnapshot([sourceEntry], {
+    includePrivate: options.includePrivate,
+    lookupFor: options.lookupFor,
+    includeInternal: sourceEntry.visibility === "internal",
+    literalText: (text) => literalMarkdownText(text),
+  });
+  const lines = entryHeader(entry, options);
+  const fragments: Fragments = {
+    demo: [],
+    examples: [],
+    usage: [],
+    annotations: [],
+    modifiers: [],
+    parts: [],
+    shadowParts: [],
+    pseudoElements: [],
+    states: [],
+    slots: [],
+    structure: [],
+    subcomponents: [],
+    cssProperties: [],
+    functions: [],
+    animations: [],
+    layers: [],
+    conditions: [],
+    tokensConsumed: [],
+    compat: [],
+    accessibility: [],
+    related: [],
+    see: [],
+  };
+  introductorySections(entry, options, fragments);
+  modifierSections(entry, options, fragments);
+  memberSections(entry, fragments);
+  structureSections(entry, options, fragments);
+  declarationSections(entry, fragments);
+  trailingSections(entry, options, fragments);
   const order = options.sectionOrder ?? DEFAULT_SECTION_ORDER;
   for (const key of order) lines.push(...(fragments[key] ?? []));
 
