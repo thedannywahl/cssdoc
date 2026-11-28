@@ -62,7 +62,7 @@ export interface RenderLlmsOptions {
 }
 
 const WHITESPACE = /\s+/gu;
-const SPACE_BEFORE_CLOSE = /\s+\)/u;
+const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
 const clean = (text: string | undefined): string => (text ?? "").replaceAll(WHITESPACE, " ").trim();
 const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);
 

@@ -205,9 +205,83 @@ test("attribute patterns reject long unterminated whitespace without backtrackin
   expect(performance.now() - start).toBeLessThan(1000);
 });
 
-test.each(["div", "<div>", "< div", "div >"])("captures the element name from %s", (token) => {
-  const pattern = /^<?\s*([a-z][a-z0-9-]*)\s*>?$/u;
-  expect(pattern.exec(token)?.[1]).toBe("div");
+test.each([
+  ["CSS_PERCENTAGE", "9"],
+  ["CSS_DIMENSION", "9"],
+  ["CSS_FUNCTION", "a"],
+  ["HTML_CUSTOM_ELEMENT_LIKE_NAME", "a0_"],
+  ["HTML_CUSTOM_ELEMENT_NAME", "a0_"],
+  ["HTML_QUOTED_ATTRIBUTE", "a:"],
+  ["MARKDOWN_BACKTICK_FENCE_LINE_PREFIX", "\n"],
+  ["MARKDOWN_ORDERED_LIST_MARKER", "9"],
+  ["CSSDOC_ELEMENT_TAG", " "],
+  ["CSSDOC_ATTRIBUTE_SELECTOR", "[a"],
+  ["CSSDOC_SELECTOR_TOKEN", "["],
+  ["CSSDOC_MODIFIER_REFERENCE", "["],
+])("%s rejects a long incomplete token without quadratic rescanning", (name, fragment) => {
+  const pattern = requiredRegex(PATTERN_DEFINITIONS[name]);
+  const input = fragment.repeat(100_000);
+  const start = performance.now();
+  expect(pattern.exec(input)).toBeNull();
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
+test.each([
+  '[data-value="[open]"]',
+  "[data-value='[open]']",
+  String.raw`[data-value="escaped\"[open]"]`,
+  String.raw`[data-value=\[]`,
+])("preserves quoted and escaped brackets in %s", (selector) => {
+  for (const name of [
+    "CSSDOC_ATTRIBUTE_SELECTOR",
+    "CSSDOC_SELECTOR_TOKEN",
+    "CSSDOC_MODIFIER_REFERENCE",
+  ]) {
+    expect(requiredRegex(PATTERN_DEFINITIONS[name]).exec(selector)?.[0]).toBe(selector);
+  }
+});
+
+test("keeps numeric captures and complete Unicode function names at token boundaries", () => {
+  expect(
+    requiredRegex(PATTERN_DEFINITIONS.CSS_PERCENTAGE).exec("width: 12.5%")?.groups?.value,
+  ).toBe("12.5");
+  const dimension = requiredRegex(PATTERN_DEFINITIONS.CSS_DIMENSION).exec("width: 12.5px");
+  expect(dimension?.groups).toMatchObject({ value: "12.5", unit: "px" });
+  const fn = requiredRegex(PATTERN_DEFINITIONS.CSS_FUNCTION);
+  expect(fn.exec("\u00E9var (")?.groups?.name).toBe("\u00E9var");
+  expect(fn.exec("1var(")).toBeNull();
+});
+
+test("custom-element scanners do not extract a name suffix from an invalid token", () => {
+  for (const name of [
+    "HTML_CUSTOM_ELEMENT_LIKE_NAME",
+    "HTML_CUSTOM_ELEMENT_NAME",
+    "HTML_ELEMENT_NAME",
+  ]) {
+    const pattern = requiredRegex(PATTERN_DEFINITIONS[name]);
+    expect(pattern.exec("1my-element")).toBeNull();
+    expect(pattern.exec(" my-element ")?.[0]).toBe("my-element");
+  }
+});
+
+test("fence detection skips blank lines while retaining carriage-return whitespace", () => {
+  expect(MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(" \n\r\n \t```css")?.[0]).toBe("\n \t```");
+  expect(MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.test("\r```css")).toBe(true);
+});
+
+test.each(["div", "<div>", "< div", "div >", "  <div>", " \tdiv"])(
+  "captures the element name from %s",
+  (token) => {
+    const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_ELEMENT_TAG);
+    expect(pattern.exec(token)?.[1]).toBe("div");
+  },
+);
+
+test("element-tag sources can follow a consumed whitespace separator", () => {
+  const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_ELEMENT_TAG);
+  expect(new RegExp(`@element\\s+${pattern.source}`, pattern.flags).exec("@element div")?.[1]).toBe(
+    "div",
+  );
 });
 
 test("captures base-class references without admitting modifier or digit prefixes", () => {

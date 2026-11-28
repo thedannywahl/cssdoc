@@ -28,6 +28,10 @@ with `RegExp.escape` support.
 
 Keep explicit case branches in shared source fragments: `.source` consumers don't inherit `i`.
 Modifier attributes require a non-whitespace value; empty unquoted class values remain supported.
+Function and custom-element scanners start at token boundaries rather than extracting suffixes from
+invalid names. Bracketed selector scanners reject unquoted nested openers while retaining quoted
+and escaped brackets. Fence detection starts on the fence's own line instead of consuming preceding
+blank lines; it still accepts carriage-return whitespace.
 
 All patterns are exported from `definitions.ts` as a single `PATTERN_DEFINITIONS` object:
 

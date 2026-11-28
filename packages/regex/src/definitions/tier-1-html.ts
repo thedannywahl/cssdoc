@@ -11,19 +11,20 @@ export const HTML_STANDARD_ELEMENT_NAME: RegExp = /[a-z][a-z0-9]*/;
 /** Lowercase ASCII tag-name heuristic with digits and hyphens, not a validator */
 export const HTML_LOWERCASE_TAG_NAME_LIKE: RegExp = /[a-z][a-z0-9-]*/u;
 /** ASCII custom-element-shaped name heuristic, not the complete HTML name grammar */
-export const HTML_CUSTOM_ELEMENT_LIKE_NAME: RegExp = /[a-z][a-z0-9._-]*-[a-z0-9._-]+/u;
+export const HTML_CUSTOM_ELEMENT_LIKE_NAME: RegExp =
+  /(?<![a-z0-9._-])[a-z][a-z0-9._-]*-[a-z0-9._-]+/u;
 /** Valid custom element name under the HTML and DOM standards */
 export const HTML_CUSTOM_ELEMENT_NAME: RegExp =
-  /(?!(?:annotation-xml|color-profile|font-face|font-face-src|font-face-uri|font-face-format|font-face-name|missing-glyph)(?![^A-Z\0\t\n\f\r />]))[a-z][^A-Z\0\t\n\f\r />-]*-[^A-Z\0\t\n\f\r />]*/u;
+  /(?<![^A-Z\0\t\n\f\r />])(?!(?:annotation-xml|color-profile|font-face|font-face-src|font-face-uri|font-face-format|font-face-name|missing-glyph)(?![^A-Z\0\t\n\f\r />]))[a-z][^A-Z\0\t\n\f\r />-]*-[^A-Z\0\t\n\f\r />]*/u;
 /** Built-in-style or custom-element-shaped name, without validating membership */
 export const HTML_ELEMENT_NAME: RegExp =
-  /(?:(?!(?:annotation-xml|color-profile|font-face|font-face-src|font-face-uri|font-face-format|font-face-name|missing-glyph)(?![^A-Z\0\t\n\f\r />]))[a-z][^A-Z\0\t\n\f\r />-]*-[^A-Z\0\t\n\f\r />]*|[a-z][a-z0-9]*)/u;
+  /(?<![^A-Z\0\t\n\f\r />])(?:(?!(?:annotation-xml|color-profile|font-face|font-face-src|font-face-uri|font-face-format|font-face-name|missing-glyph)(?![^A-Z\0\t\n\f\r />]))[a-z][^A-Z\0\t\n\f\r />-]*-[^A-Z\0\t\n\f\r />]*|[a-z][a-z0-9]*)/u;
 /** ASCII host-tag name heuristic with word characters and hyphens */
 export const HTML_LIKE_TAG_NAME: RegExp = /[A-Za-z][\w-]*/u;
 /** Double- or single-quoted attribute value, capturing the unquoted content */
 export const HTML_QUOTED_ATTRIBUTE_VALUE: RegExp = /(?:"([^"]*)"|'([^']*)')/u;
 /** ASCII-like attribute name and quoted value, capturing the name and either value */
-export const HTML_QUOTED_ATTRIBUTE: RegExp = /([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/u;
+export const HTML_QUOTED_ATTRIBUTE: RegExp = /(?<![:\w-])([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/u;
 /** Non-greedy HTML comment delimiter heuristic, not a complete HTML comment parser */
 export const HTML_COMMENT: RegExp = /<!--[\s\S]*?-->/u;
 /** Style opener prefix heuristic capturing text up to the first greater-than sign */

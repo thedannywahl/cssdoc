@@ -14,13 +14,13 @@ export const MARKDOWN_ATX_HEADING_PREFIX: RegExp = /#{1,6}\s/;
 /** Three backticks used as a Markdown fence marker, without line or block rules */
 export const MARKDOWN_BACKTICK_FENCE: RegExp = /`{3}/u;
 /** Three backticks after the start of a line and optional whitespace */
-export const MARKDOWN_BACKTICK_FENCE_LINE_PREFIX: RegExp = /(?:^|\n)\s*`{3}/u;
+export const MARKDOWN_BACKTICK_FENCE_LINE_PREFIX: RegExp = /(?:^|\n)[^\S\n]*`{3}/u;
 /** Captured single-backtick-delimited span, including empty and multiline spans */
 export const MARKDOWN_SINGLE_BACKTICK_CODE_SPAN: RegExp = /(`[^`]*`)/u;
 /** Unordered list marker character, without surrounding whitespace */
 export const MARKDOWN_UNORDERED_LIST_MARKER: RegExp = /[-*+]/u;
 /** One or more ASCII digits followed by a period, without surrounding whitespace */
-export const MARKDOWN_ORDERED_LIST_MARKER: RegExp = /\d+\./u;
+export const MARKDOWN_ORDERED_LIST_MARKER: RegExp = /(?<!\d)\d+\./u;
 
 /** Markdown heading, fence, code span, and list marker pattern definitions. */
 export const TIER_1_MARKDOWN_PATTERNS: Record<string, PatternDefinition> = {

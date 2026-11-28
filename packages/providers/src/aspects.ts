@@ -188,7 +188,7 @@ const TYPED_CUSTOM_MEDIA: RegExp =
   /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)(?:\s+(private))?$/u;
 const SHORTHAND_CUSTOM_MEDIA: RegExp =
   /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)(?:\s+(private))?$/u;
-const TERMINAL_COMPOUND: RegExp = /([^\s>~+]+)\s*$/u;
+const TERMINAL_COMPOUND: RegExp = /(?<![^\s>~+])([^\s>~+]+)\s*$/u;
 
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 

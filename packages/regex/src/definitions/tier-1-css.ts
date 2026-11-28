@@ -13,14 +13,15 @@ export const CSS_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\u0080-\uFFFF]
 /** CSS number */
 export const CSS_NUMBER: RegExp = /(?<number>(?<integer>\d+)(?:\.(?<decimal>\d+))?)/;
 /** CSS percentage */
-export const CSS_PERCENTAGE: RegExp = /(?<value>\d+(?:\.\d+)?)%/;
+export const CSS_PERCENTAGE: RegExp = /(?<!\d)(?<value>\d+(?:\.\d+)?)%/;
 /** CSS dimension */
 export const CSS_DIMENSION: RegExp =
-  /(?<value>\d+(?:\.\d+)?)(?<unit>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
+  /(?<!\d)(?<value>\d+(?:\.\d+)?)(?<unit>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
 /** CSS hex color */
 export const CSS_HASH_COLOR: RegExp = /#(?<color>[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)/;
 /** CSS function call */
-export const CSS_FUNCTION: RegExp = /(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/;
+export const CSS_FUNCTION: RegExp =
+  /(?<![\w\-\u0080-\uFFFF])(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/;
 /** CSS reserved keyword */
 export const CSS_KEYWORD: RegExp = /(?<keyword>auto|inherit|initial|revert-layer|revert|unset)/;
 /** CSS Unicode range */

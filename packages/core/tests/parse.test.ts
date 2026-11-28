@@ -1102,6 +1102,13 @@ test("part parsing handles a long whitespace run without a description separator
   expect(performance.now() - start).toBeLessThan(1000);
 });
 
+test("part parsing handles a long compound ending in a combinator without rescanning", () => {
+  const selector = `.part${"a".repeat(100_000)}>`;
+  const start = performance.now();
+  expect(splitPartArg(selector).selector).toBe(selector);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
 test("parses canonical modifier references and annotation punctuation", () => {
   const doc = parseDocComment(`/**
  * @modifier -old — @deprecated {@link .replacement} Use instead.
@@ -2019,6 +2026,15 @@ test.each([".card", ":scope", "&"])(
     expect(hits.map((hit) => hit.name)).toEqual(['data-variant="ghost"', "data-loading"]);
   },
 );
+
+test("attribute modifiers retain brackets inside quoted values", () => {
+  const matcher = new ModifierMatcher({ structure: "attribute", separator: "data-" });
+  expect(
+    matcher
+      .modifiersIn('.card[data-variant="[ghost]"][data-loading]', "card")
+      .map((hit) => hit.name),
+  ).toEqual(['data-variant="[ghost]"', "data-loading"]);
+});
 
 test("a separator array matches several chained prefixes (is-/has-)", () => {
   const css =

@@ -38,14 +38,16 @@ export const CSSDOC_BASE_CLASS_NAME: RegExp = /[A-Za-z_][\w\-]*/;
 /** Class reference for base and scoped-part inference, capturing the name */
 export const CSSDOC_BASE_CLASS_REFERENCE: RegExp = /\.([A-Za-z_][\w\-]*)/u;
 /** Element name in an element tag, with independently optional angle brackets */
-export const CSSDOC_ELEMENT_TAG: RegExp = /<?\s*([a-z][a-z0-9-]*)\s*>?/u;
+export const CSSDOC_ELEMENT_TAG: RegExp = /(?:<\s*|(?<!\s)\s+)?([a-z][a-z0-9-]*)\s*>?/u;
 /** Class attribute selector with operator and quoted or unquoted value captures */
 export const CSS_CLASS_ATTRIBUTE_SELECTOR: RegExp =
   /\[\s*class\s*([~^$*|]?)=\s*(?!\s)(?:"([^"]*)"|'([^']*)'|([^\]\s]*))\s*\]/u;
 /** Bracketed CSS selector with quoted attribute values */
-export const CSSDOC_ATTRIBUTE_SELECTOR: RegExp = /\[(?:[^\]"']|"[^"]*"|'[^']*')*\]/;
+export const CSSDOC_ATTRIBUTE_SELECTOR: RegExp =
+  /\[(?:[^[\]"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')*\]/;
 /** Selector token with bracketed attributes that can contain whitespace */
-export const CSSDOC_SELECTOR_TOKEN: RegExp = /(?:\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[^\s[])+/;
+export const CSSDOC_SELECTOR_TOKEN: RegExp =
+  /(?:\[(?:[^[\]"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')*\]|[^\s[])+/;
 /** Dot-separated reference segments accepted in structure tags */
 export const CSSDOC_QUALIFIED_REFERENCE: RegExp = /[\w\-]+(?:\.[\w\-]+)*/;
 /** Default or named slot selector in a structure node */
@@ -61,7 +63,8 @@ export const CSSDOC_DESCRIPTION_SEPARATOR: RegExp = /(?:—|-{1,2})/;
 /** Optional punctuation before a modifier annotation */
 export const CSSDOC_MODIFIER_ANNOTATION_PREFIX: RegExp = /(?:[-—]\s*)?/;
 /** A bare, class, or bracketed canonical modifier reference */
-export const CSSDOC_MODIFIER_REFERENCE: RegExp = /(?:\.?[\w-]+|\[[^\]]*\])/;
+export const CSSDOC_MODIFIER_REFERENCE: RegExp =
+  /(?:\.?[\w-]+|\[(?:[^[\]"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')*\])/;
 /** Record reference name (starts with letter, then alphanumeric with hyphens) */
 export const RECORD_REFERENCE_NAME: RegExp = /[A-Za-z][\w\-]*/;
 /** CssDoc tag name */

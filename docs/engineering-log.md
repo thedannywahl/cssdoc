@@ -33,6 +33,15 @@ and ASCII separator whitespace in disjoint selector branches. Remove captures on
 their consumers, including named-group objects passed to helpers; update positional consumers when
 removing an earlier group.
 
+Unanchored scans can retry an otherwise linear matcher at every character. Guard numeric,
+identifier, and terminal-compound starts with their continuation boundaries; don't split a token
+and retry its suffix. Anchor the private function-parameter scan, whose caller only consumes the
+captured body. Bracket scans must exclude unquoted, unescaped nested openers, not just consecutive
+`[[` runs. Reuse the canonical attribute matcher in modifier extraction and preserve quoted and
+escaped brackets. Fence indentation excludes its newline delimiter so blank lines can't be
+rescanned. Regression tests use 100,000 repetitions with a one-second budget and check captures and
+editor diagnostic offsets.
+
 When a whitespace prefix overlaps a prose capture, capture the separator once and trim at the
 consumer. For free-form description separators, don't retry a whitespace run at every character.
 Keep greedy identifier boundaries explicit when the following capture accepts the same characters.

@@ -348,6 +348,12 @@ test("attribute (CUBE): a data-attribute modifier on the base element is checked
   expect(singleQuoted?.message).toContain(`[data-variant="bogus"]`);
   expect(singleQuoted?.range.start.character).toBe(jsx.indexOf("data-variant"));
   expect(singleQuoted?.range.end.character).toBe(jsx.indexOf(" />"));
+  const longAttribute = `<div class="card" ${"a".repeat(100_000)} data-variant = 'bogus' />`;
+  const start = performance.now();
+  const longUsage = svc.diagnostics(longAttribute).find((d) => d.code === "unknown-modifier");
+  expect(longUsage?.range.start.character).toBe(longAttribute.indexOf("data-variant"));
+  expect(longUsage?.range.end.character).toBe(longAttribute.indexOf(" />"));
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test("multi-config: each scope checks consumer usage against its own convention", () => {

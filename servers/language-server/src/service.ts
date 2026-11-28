@@ -363,7 +363,7 @@ interface ClassAttr {
 
 const CLASS_ATTR = /\b(?:className|class)\s*=\s*(?:\{\s*)?(["'])((?:(?!\1)[\s\S])*)\1/gu;
 const ATTRIBUTE_USAGE_TAG = /<([A-Za-z][\w-]*)(?![\w-])([^<>]*?)\/?>/gu;
-const QUOTED_ATTRIBUTE = /([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu;
+const QUOTED_ATTRIBUTE = /(?<![:\w-])([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu;
 
 /** Every `class`/`className` attribute value in the text, with per-token offsets. */
 function classAttributes(text: string): ClassAttr[] {

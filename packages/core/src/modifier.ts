@@ -19,6 +19,7 @@ import {
   BRACKET_OPEN_CHAR,
   CARET_CHAR,
   COLON,
+  CSSDOC_ATTRIBUTE_SELECTOR,
   DASH,
   DOUBLE_DASH,
   DOLLAR_CHAR,
@@ -31,7 +32,7 @@ import {
 } from "@cssdoc/regex";
 
 const QUOTED: RegExp = /^(["'])([\s\S]*)\1$/u;
-const TRAILING_DASHES: RegExp = /-+$/u;
+const TRAILING_DASHES: RegExp = /(?<!-)-+$/u;
 const OPEN_BRACKET: RegExp = /^\[/u;
 const CLOSE_BRACKET: RegExp = /\]$/u;
 const LEADING_DOT: RegExp = /^\./u;
@@ -202,7 +203,7 @@ export interface ModifierHit {
 /** Strip one layer of matching quotes from an attribute value. */
 const unquote = (v: string): string => v.trim().replace(QUOTED, "$2");
 
-const ATTRIBUTE: RegExp = /\[([^\]]*)\]/gu;
+const ATTRIBUTE: RegExp = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 
 function attributeChain(baseEsc: string): RegExp {
   return new RegExp(
@@ -307,7 +308,7 @@ export class ModifierMatcher {
       const CHAIN = attributeChain(baseEsc);
       for (const m of selector.matchAll(CHAIN)) {
         for (const a of m[1].matchAll(ATTRIBUTE)) {
-          const name = this.normalizeAttribute(a[1]);
+          const name = this.normalizeAttribute(a[0].slice(1, -1));
           if (name && this.attributeMatches(name)) push(name);
         }
       }
