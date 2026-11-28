@@ -188,7 +188,7 @@ interface ConfigFileInit {
   render: RenderConfig;
 }
 
-function readConfig(filePath: string, messages: string[]): RawConfig | undefined {
+function parseConfig(filePath: string, messages: string[]): unknown {
   const parseErrors: ParseError[] = [];
   const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
     allowTrailingComma: true,
@@ -200,6 +200,10 @@ function readConfig(filePath: string, messages: string[]): RawConfig | undefined
     if (parseErrors.length === 0) messages.push("Invalid JSON: empty or unparseable config.");
     return undefined;
   }
+  return raw;
+}
+
+function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
   if (!validateSchema(raw)) {
     for (const err of validateSchema.errors ?? []) {
       messages.push(`Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}`);
@@ -207,6 +211,11 @@ function readConfig(filePath: string, messages: string[]): RawConfig | undefined
     return undefined;
   }
   return raw;
+}
+
+function readConfig(filePath: string, messages: string[]): RawConfig | undefined {
+  const raw = parseConfig(filePath, messages);
+  return raw === undefined ? undefined : validateConfig(raw, messages);
 }
 
 function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefinition[] {
