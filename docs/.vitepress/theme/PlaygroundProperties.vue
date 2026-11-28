@@ -1,42 +1,20 @@
 <script setup lang="ts">
 import type { CssDocEntry } from "@cssdoc/core";
-import { computed } from "vue";
 
-import { inline, syntaxHtml } from "./playground-prose.ts";
+import PlaygroundDeclaredProperty from "./PlaygroundDeclaredProperty.vue";
 
-const props = defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
-const properties = computed(() =>
-  props.entry.cssPropertiesDeclared.map((property) => {
-    const assigned = props.assignedValues[property.name];
-    const resolved = assigned && assigned !== property.defaultValue?.trim() ? assigned : undefined;
-    const metadata = [
-      {
-        value: property.defaultValue,
-        className: "pg__meta",
-        text: `default ${property.defaultValue}`,
-      },
-      { value: resolved, className: "pg__pill pg__pill--resolved", text: `resolved: ${resolved}` },
-    ].filter((item) => item.value);
-    return { ...property, metadata };
-  }),
-);
+defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
 </script>
 
 <template>
-  <section v-if="properties.length" class="pg__facet">
+  <section v-if="entry.cssPropertiesDeclared.length" class="pg__facet">
     <h5 class="pg__facet-label">Custom properties</h5>
-    <div v-for="property in properties" :key="property.name" class="pg__member">
-      <code>{{ property.name }}</code>
-      <span v-if="property.syntax" class="pg__pill" v-html="syntaxHtml(property.syntax)"></span>
-      <span v-for="item in property.metadata" :key="item.className" :class="item.className">{{
-        item.text
-      }}</span>
-      <span
-        v-if="property.description"
-        class="pg__desc"
-        v-html="inline(property.description)"
-      ></span>
-    </div>
+    <PlaygroundDeclaredProperty
+      v-for="property in entry.cssPropertiesDeclared"
+      :key="property.name"
+      :property="property"
+      :assigned-value="assignedValues[property.name]"
+    />
   </section>
   <section v-if="entry.cssPropertiesConsumed.length" class="pg__facet">
     <h5 class="pg__facet-label">Consumes</h5>

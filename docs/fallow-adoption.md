@@ -635,8 +635,8 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 76 findings: 3
-error-level complexity findings and 73 advisory findings. That is 109 fewer blockers than the
+Using the same temporary 15/10 candidate config, the latest report has 75 findings: 2
+error-level complexity findings and 73 advisory findings. That is 110 fewer blockers than the
 112-error starting candidate; the advisory count is tracked separately because it includes
 estimated-CRAP findings and can move as helpers are measured. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
@@ -668,7 +668,7 @@ separates record grouping from individual token construction. The packed-lite au
 packing, source-map traversal, and external-import checks. Language-server rebuild now separates
 workspace, discovered-config, and stylesheet scope registration. The VS Code server smoke test
 delegates initialization and diagnostics message handling. Playground member rows now render in
-a focused child component.
+a focused child component, and declared properties render in their own row component.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail

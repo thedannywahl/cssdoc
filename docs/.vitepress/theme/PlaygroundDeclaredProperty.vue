@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import type { CssDocEntry } from "@cssdoc/core";
+import { computed } from "vue";
+
+import { inline, syntaxHtml } from "./playground-prose.ts";
+
+type DeclaredProperty = CssDocEntry["cssPropertiesDeclared"][number];
+const props = defineProps<{ property: DeclaredProperty; assignedValue: string | undefined }>();
+const resolvedValue = computed(() => {
+  const { assignedValue, property } = props;
+  return assignedValue && assignedValue !== property.defaultValue?.trim()
+    ? assignedValue
+    : undefined;
+});
+const metadata = computed(() =>
+  [
+    {
+      value: props.property.defaultValue,
+      className: "pg__meta",
+      text: `default ${props.property.defaultValue}`,
+    },
+    {
+      value: resolvedValue.value,
+      className: "pg__pill pg__pill--resolved",
+      text: `resolved: ${resolvedValue.value}`,
+    },
+  ].filter((item) => item.value),
+);
+</script>
+
+<template>
+  <div class="pg__member">
+    <code>{{ property.name }}</code>
+    <span v-if="property.syntax" class="pg__pill" v-html="syntaxHtml(property.syntax)"></span>
+    <span v-for="item in metadata" :key="item.className" :class="item.className">{{
+      item.text
+    }}</span>
+    <span v-if="property.description" class="pg__desc" v-html="inline(property.description)"></span>
+  </div>
+</template>
+
+<style scoped src="./playground.css"></style>
