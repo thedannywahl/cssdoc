@@ -38,25 +38,32 @@ const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
 const clean = (text: string | undefined): string => (text ?? "").replaceAll(WHITESPACE, " ").trim();
 const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);
 
+function modifierTag(
+  label: string,
+  canonical: string | undefined,
+  note: string | undefined,
+): string {
+  const via = canonical ? `→ \`-${stripDash(canonical)}\`` : clean(note);
+  return `${label} ${via}`.trim();
+}
+
+function modifierTags(m: CssModifier): string[] {
+  const tags: string[] = [];
+  if (m.deprecated) {
+    tags.push(modifierTag("deprecated", m.deprecated.canonical, m.deprecated.note));
+  }
+  if (m.alias) tags.push(modifierTag("alias", m.alias.canonical, m.alias.note));
+  return tags;
+}
+
 function modifier(m: CssModifier): string {
-  if (m.deprecated || m.alias) {
-    const tags: string[] = [];
-    if (m.deprecated) {
-      const via = m.deprecated.canonical
-        ? `→ \`-${stripDash(m.deprecated.canonical)}\``
-        : clean(m.deprecated.note);
-      tags.push(`deprecated ${via}`.trim());
-    }
-    if (m.alias) {
-      const via = m.alias.canonical
-        ? `→ \`-${stripDash(m.alias.canonical)}\``
-        : clean(m.alias.note);
-      tags.push(`alias ${via}`.trim());
-    }
-    return `\`-${stripDash(m.name)}\` (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
+  const selector = `-${stripDash(m.name)}`;
+  const tags = modifierTags(m);
+  if (tags.length > 0) {
+    return `\`${selector}\` (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
   const desc = clean(m.description);
-  return desc ? `\`-${stripDash(m.name)}\` (${desc})` : `\`-${stripDash(m.name)}\``;
+  return desc ? `\`${selector}\` (${desc})` : `\`${selector}\``;
 }
 
 /**
