@@ -635,10 +635,9 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 75 findings: 2
-error-level complexity findings and 73 advisory findings. That is 110 fewer blockers than the
-112-error starting candidate; the advisory count is tracked separately because it includes
-estimated-CRAP findings and can move as helpers are measured. Refactoring has covered the core block and Markdown boundary scanners,
+Using the same temporary 15/10 candidate config, the latest report has 73 findings: zero
+error-level complexity blockers and 73 advisory findings, all estimated-coverage CRAP findings.
+That retires all 112 blockers from the starting candidate. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
 and core reference, inline-tag, prose configuration, Markdown-mode, doc-comment grammar, entry
 assembly, structure at-rule detection/scanning, comment framing, modifier analysis/dispatch,
@@ -663,12 +662,15 @@ Markdown, and inline roles through focused helpers. The Grammarkdown CodeMirror 
 delegates constraint delimiter transitions, and the CommonMark boundary fixture walks all node
 children uniformly. The grammar-spec pattern-association test delegates per-pattern validation;
 both TextMate grammar tests now use iterative include-graph traversal. The VitePress pattern
-reference splits code-group rendering, group selection, and row construction. DTCG mapping now
+reference splits code-group rendering, group selection, and row construction. Playground entry
+facets, preset selection, editor configuration, and CSS/HTML results now render through focused
+components. DTCG mapping now
 separates record grouping from individual token construction. The packed-lite audit separates
 packing, source-map traversal, and external-import checks. Language-server rebuild now separates
 workspace, discovered-config, and stylesheet scope registration. The VS Code server smoke test
-delegates initialization and diagnostics message handling. Playground member rows now render in
-a focused child component, and declared properties render in their own row component.
+delegates initialization and diagnostics message handling. Playground member rows and declared properties also render through focused child components.
+Documentation type-checking and the direct VitePress build pass; the combined docs task remains
+blocked by the unrelated TypeDoc warning in the concurrent provider change.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail

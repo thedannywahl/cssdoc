@@ -15,7 +15,10 @@ import { computed, ref } from "vue";
 // The JSON schema that powers cssdoc.json completion/validation — shown read-only beside the config.
 import schemaJson from "../../../packages/config/cssdoc.schema.json?raw";
 import CodeEditor from "./CodeEditor.vue";
-import PlaygroundEntry from "./PlaygroundEntry.vue";
+import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
+import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
+import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
+import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
 import { presets } from "./presets.ts";
 
 const active = ref("bem");
@@ -129,83 +132,30 @@ const usage = computed(() => {
 
 <template>
   <div class="pg">
-    <!-- 1 — preset switcher -->
-    <div class="pg__presets" role="group" aria-label="Convention preset">
-      <button
-        v-for="(p, key) in presets"
-        :key="key"
-        type="button"
-        class="pg__preset"
-        :class="{ 'is-active': active === key }"
-        @click="loadPreset(key)"
-      >
-        {{ p.label }}
-      </button>
-    </div>
+    <PlaygroundPresetBar :active="active" :presets="presets" @select="loadPreset" />
 
-    <!-- 2 — cssdoc.jsonc (editable) | cssdoc.schema.json (read-only) -->
     <h2 class="pg__label">cssdoc.jsonc</h2>
-    <div class="pg__row pg__row--config">
-      <div class="pg__cell">
-        <CodeEditor v-model="config" lang="json" />
-        <p v-if="cfg.error" class="pg__error">⚠ Invalid JSON — {{ cfg.error }}</p>
-      </div>
-      <div class="pg__cell">
-        <CodeEditor :model-value="schemaJson" lang="json" readonly />
-      </div>
-    </div>
+    <PlaygroundConfigEditor v-model="config" :schema="schemaJson" :error="cfg.error" />
 
-    <!-- 3 — component CSS | resolved + lint -->
     <h2 class="pg__label">tabs.css</h2>
     <div class="pg__row">
       <div class="pg__cell">
         <CodeEditor v-model="css" lang="css" />
       </div>
-      <div class="pg__cell pg__resolved">
-        <p v-if="model.error" class="pg__error">⚠ {{ model.error }}</p>
-        <PlaygroundEntry
-          v-for="entry in model.entries"
-          :key="entry.name"
-          :entry="entry"
-          :assigned-values="assignedValues"
-        />
-        <div class="pg__findings">
-          <p v-if="!model.diagnostics.length && !model.error" class="pg__ok">✓ No lint issues</p>
-          <p
-            v-for="(d, i) in model.diagnostics"
-            :key="i"
-            class="pg__diag"
-            :class="`pg__diag--${d.severity}`"
-          >
-            <code>{{ d.rule }}</code> {{ d.message }}
-          </p>
-        </div>
-      </div>
+      <PlaygroundCssOutput
+        :entries="model.entries"
+        :assigned-values="assignedValues"
+        :diagnostics="model.diagnostics"
+        :error="model.error"
+      />
     </div>
-
-    <!-- 4 — component HTML | resolved + lint -->
 
     <h2 class="pg__label">tabs.html</h2>
     <div class="pg__row">
       <div class="pg__cell">
         <CodeEditor v-model="html" lang="html" />
       </div>
-      <div class="pg__cell pg__resolved">
-        <p class="pg__meta" v-if="usage.bases.length">
-          References <code v-for="b in usage.bases" :key="b">.{{ b }}</code>
-        </p>
-        <div class="pg__findings">
-          <p v-if="!usage.diagnostics.length" class="pg__ok">✓ No usage findings</p>
-          <p
-            v-for="(d, i) in usage.diagnostics"
-            :key="i"
-            class="pg__diag"
-            :class="`pg__diag--${d.severity}`"
-          >
-            <code>{{ d.rule }}</code><br />{{ d.message }}
-          </p>
-        </div>
-      </div>
+      <PlaygroundHtmlOutput :bases="usage.bases" :diagnostics="usage.diagnostics" />
     </div>
   </div>
 </template>
