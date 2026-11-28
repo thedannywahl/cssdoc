@@ -724,30 +724,43 @@ function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOp
   return [`\`.${m.name}\``, cell(m.description)];
 }
 
+function deprecatedModifierNote(
+  modifier: CssDocEntry["modifiers"][number],
+  options: RenderEntryOptions,
+): string | undefined {
+  if (!modifier.deprecated) return undefined;
+  const via = modifier.deprecated.canonical
+    ? `use \`.${modifier.deprecated.canonical}\`.`
+    : (modifier.deprecated.note ?? "");
+  const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
+  return `${marker} — ${escProse(via)}`;
+}
+
+function aliasModifierNote(
+  alias: { canonical?: string; note?: string } | undefined,
+  options: RenderEntryOptions,
+): string | undefined {
+  if (!alias) return undefined;
+  const link = alias.note?.match(INLINE_LINK)?.[1];
+  const canonicalLink = alias.canonical || (link?.startsWith(DOT_CHAR) ? link.slice(1) : link);
+  const via = canonicalLink
+    ? `maps to \`.${canonicalLink}\`.`
+    : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
+  const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
+  return `${marker} — ${escProse(via)}`;
+}
+
 function modifierStatusRow(
   m: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
   alias: { canonical?: string; note?: string } | undefined,
   aliasFromDescription: boolean,
 ): string[] {
-  const notes: string[] = [];
-  if (m.deprecated) {
-    const via = m.deprecated.canonical
-      ? `use \`.${m.deprecated.canonical}\`.`
-      : (m.deprecated.note ?? "");
-    const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-    notes.push(`${marker} — ${escProse(via)}`);
-  }
-  if (alias) {
-    const link = alias.note?.match(INLINE_LINK)?.[1];
-    const canonicalLink = alias.canonical || (link?.startsWith(DOT_CHAR) ? link.slice(1) : link);
-    const via = canonicalLink
-      ? `maps to \`.${canonicalLink}\`.`
-      : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
-    const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-    notes.push(`${marker} — ${escProse(via)}`);
-  }
-  if (m.description && !aliasFromDescription) notes.push(escProse(m.description));
+  const notes = [
+    deprecatedModifierNote(m, options),
+    aliasModifierNote(alias, options),
+    ...(m.description && !aliasFromDescription ? [escProse(m.description)] : []),
+  ].filter((note): note is string => note !== undefined);
   return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
