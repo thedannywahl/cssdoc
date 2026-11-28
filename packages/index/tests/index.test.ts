@@ -251,6 +251,56 @@ test("source-qualified resolution accounts for matching unkeyed inputs", () => {
   ).toMatchObject({ status: "unavailable", candidates: [{ providerId: "ui" }] });
 });
 
+test("reference candidates retain occurrence availability and source order", () => {
+  const index = createIndex(`/** @component button */ .button {}
+/** @component button */ .button {}`);
+  const [first, second] = index.records;
+  const named: NamedMemberOccurrence[] = [{ kind: "slot", member: { name: "label" } }];
+  const selectors: SelectorMemberOccurrence[] = [{ kind: "part", selector: ".icon" }];
+  const result = resolveRecordReference(
+    { scope: { kind: "workspace" }, name: "button" },
+    {
+      workspace: {
+        complete: true,
+        sources: [
+          {
+            index,
+            sourceKey: "buttons.css",
+            membersComplete: true,
+            namedMemberOccurrences: new Map([[first, named]]),
+            selectorMembersComplete: false,
+            selectorMemberOccurrences: new Map([[second, selectors]]),
+          },
+        ],
+      },
+    },
+  );
+  expect(result).toMatchObject({
+    status: "ambiguous",
+    candidates: [
+      {
+        record: first,
+        sourceKey: "buttons.css",
+        membersComplete: true,
+        namedMembersAvailable: true,
+        namedMemberOccurrences: named,
+        selectorMembersComplete: false,
+      },
+      {
+        record: second,
+        sourceKey: "buttons.css",
+        membersComplete: true,
+        namedMembersAvailable: false,
+        selectorMemberOccurrences: selectors,
+        selectorMembersComplete: false,
+      },
+    ],
+  });
+  if (result.status !== "ambiguous") throw new Error("Expected ambiguous records");
+  expect(result.candidates[0]).not.toHaveProperty("selectorMemberOccurrences");
+  expect(result.candidates[1]).not.toHaveProperty("namedMemberOccurrences");
+});
+
 test("private-link projection resolves visibility in the original lookup context", () => {
   const privateIndex = createIndex(`/** @component secret {@private} */ .secret {}`);
   const publicIndex = createIndex(`/** @component secret */ .secret {}`);
@@ -927,6 +977,24 @@ test("supports members preserve occurrences without guessing value case sensitiv
       workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
     }),
   ).toBe("private");
+});
+
+test("supports and media retain distinct dimension-unit uncertainty", () => {
+  const index = createIndex(`/** @component card */
+@supports (width: 1--Unit) { .card {} }
+@media (width: 1--Unit) { .card {} }`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const reference = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.reference;
+  };
+  expect(
+    resolveSupportsMemberReference(reference("card#supports((width:1--unit))"), lookup),
+  ).toMatchObject({ status: "resolved" });
+  expect(
+    resolveMediaMemberReference(reference("card#media((width:1--unit))"), lookup),
+  ).toMatchObject({ status: "unavailable" });
 });
 
 test("supports selector functions use selector identity and preserve duplicates", () => {

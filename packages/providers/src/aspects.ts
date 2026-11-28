@@ -147,32 +147,45 @@ const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLAS
 export const selectorDefines = (selectorText: string, selector: string): boolean => {
   if (!selector.startsWith(DOT_CHAR)) return selectorText.includes(selector); // attribute-convention modifier
   const name = stripDot(selector); // e.g. `-icon-*` or `-foo`
-  const wild = name.includes(ASTERISK_CHAR);
-  const prefix = name.split(ASTERISK_CHAR)[0]; // literal part before the first `*`
+  return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
+};
 
-  // 1. A literal class token matching the (glob) name — e.g. `.-icon-foo` for `-icon-*`, `.-foo` for `-foo`.
+function classSelectorDefines(selectorText: string, name: string): boolean {
   const CLASS: RegExp = new RegExp(
     `${DOT.source}${globSource(name)}(?!${ALPHANUMERIC_EXTENDED.source})`,
     "u",
   );
-  if (CLASS.exec(selectorText) !== null) return true;
+  return CLASS.exec(selectorText) !== null;
+}
 
-  // 2. `class` attribute selectors, evaluated per operator against the modifier as a class token.
+function classAttributeDefines(selectorText: string, name: string): boolean {
+  const wild = name.includes(ASTERISK_CHAR);
+  const prefix = name.split(ASTERISK_CHAR)[0];
   const glob: RegExp = new RegExp(`^${globSource(name)}$`, "u");
-  for (const m of selectorText.matchAll(CLASS_ATTR)) {
-    const op = m[1];
-    const v = m[2] ?? m[3] ?? m[4] ?? "";
-    if (!v || op === CARET_CHAR) continue; // ^= targets the attribute start (base class), not a chained modifier
-    if (op === ASTERISK_CHAR) {
-      if (wild ? prefix.includes(v) || v.includes(prefix) : name.includes(v)) return true;
-    } else if (op === DOLLAR_CHAR) {
-      if (wild ? v.endsWith(prefix) || prefix.endsWith(v) : name.endsWith(v)) return true;
-    } else if (glob.test(v)) {
-      return true; // `~=` / `=` (and `|=` bare value): an exact class in the family
-    }
+  for (const match of selectorText.matchAll(CLASS_ATTR)) {
+    if (classAttributeMatches(match, name, prefix, wild, glob)) return true;
   }
   return false;
-};
+}
+
+function classAttributeMatches(
+  match: RegExpMatchArray,
+  name: string,
+  prefix: string,
+  wild: boolean,
+  glob: RegExp,
+): boolean {
+  const operator = match[1];
+  const value = match[2] ?? match[3] ?? match[4] ?? "";
+  if (!value || operator === CARET_CHAR) return false;
+  if (operator === ASTERISK_CHAR) {
+    return wild ? prefix.includes(value) || value.includes(prefix) : name.includes(value);
+  }
+  if (operator === DOLLAR_CHAR) {
+    return wild ? value.endsWith(prefix) || prefix.endsWith(value) : name.endsWith(value);
+  }
+  return glob.test(value);
+}
 
 /**
  * Match a class name against a `structureIgnore` pattern — a literal name or a simple glob where `*`
@@ -204,7 +217,555 @@ const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 
-const parseStructureRecordRef = (selector: string): StructureRecordRef | undefined => {
+interface RecordModelContext {
+  siblingIndex: CssDocIndex;
+  naming?: ResolvedNaming;
+  structureIgnore: readonly string[];
+  sameKindCounts: Map<string, number>;
+  nameKinds: Map<string, Set<string>>;
+  siblingNameKinds: Map<string, Set<string>>;
+  siblingByClassName: Map<string, Set<string>>;
+  siblingClasses: Set<string>;
+  siblingNames: Set<string>;
+  disallowedKeyword: (value: string) => string | undefined;
+}
+
+interface StructureValidationContext {
+  info: RecordInfo;
+  siblingNameKinds: Map<string, Set<string>>;
+  siblingByClassName: Map<string, Set<string>>;
+  siblingNames: Set<string>;
+  structureIgnore: readonly string[];
+  known: Set<string>;
+  prefix: string;
+  seen: Set<string>;
+  seenRefs: Set<string>;
+  out: Diagnostic[];
+}
+
+function addKind(map: Map<string, Set<string>>, name: string, kind: string): void {
+  const kinds = map.get(name) ?? new Set<string>();
+  kinds.add(kind);
+  map.set(name, kinds);
+}
+
+function recordModelContext(
+  index: CssDocIndex,
+  naming: ResolvedNaming | undefined,
+  structureIgnore: readonly string[],
+  siblingIndex: CssDocIndex,
+  options: RuleOptions | undefined,
+): RecordModelContext {
+  const sameKindCounts = new Map<string, number>();
+  const nameKinds = new Map<string, Set<string>>();
+  for (const info of index.records) {
+    const key = `${info.entry.kind}:${info.entry.name}`;
+    sameKindCounts.set(key, (sameKindCounts.get(key) ?? 0) + 1);
+    addKind(nameKinds, info.entry.name, info.entry.kind);
+  }
+  const siblingNameKinds = new Map<string, Set<string>>();
+  const siblingByClassName = new Map<string, Set<string>>();
+  for (const info of siblingIndex.records) {
+    addKind(siblingNameKinds, info.entry.name, info.entry.kind);
+    addKind(siblingByClassName, info.entry.className, info.entry.kind);
+  }
+  const ruleOptions = resolveRuleOptions(options);
+  return {
+    siblingIndex,
+    naming,
+    structureIgnore,
+    sameKindCounts,
+    nameKinds,
+    siblingNameKinds,
+    siblingByClassName,
+    siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
+    siblingNames: new Set(
+      siblingIndex.records.flatMap((r) => (r.entry.kind === "component" ? [r.entry.name] : [])),
+    ),
+    disallowedKeyword: (value) => disallowedRecordKeyword(value, ruleOptions),
+  };
+}
+
+function disallowedRecordKeyword(
+  value: string,
+  options: ReturnType<typeof resolveRuleOptions>,
+): string | undefined {
+  const keywords =
+    options.sealed.mode === "compat"
+      ? ["unset", "initial"]
+      : [
+          "unset",
+          "initial",
+          "revert",
+          "revert-layer",
+          ...(options.values.allowInherit ? [] : ["inherit"]),
+        ];
+  return keywords.find((keyword) =>
+    new RegExp(`${WORD_BOUNDARY.source}${keyword}${WORD_BOUNDARY.source}`, "u").test(value),
+  );
+}
+
+function duplicateRecordDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  const { entry } = info;
+  if ((context.sameKindCounts.get(`${entry.kind}:${entry.name}`) ?? 0) > 1) {
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "duplicate-record-id",
+        message: `Record id "${entry.name}" is duplicated for kind "${entry.kind}" in this scope.`,
+        record: entry.name,
+        span: info.span,
+      }),
+    );
+  }
+  const kinds = context.nameKinds.get(entry.name);
+  if ((kinds?.size ?? 0) > 1) {
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "duplicate-record-id-cross-kind",
+        message: `Record id "${entry.name}" is shared across kinds (${[...(kinds ?? [])].toSorted().join(", ")}); use typed structure refs like ${AT_CHAR}component ${entry.name}.`,
+        record: entry.name,
+        span: info.span,
+      }),
+    );
+  }
+  return result;
+}
+
+function annotationRefDiagnostics(info: RecordInfo): Diagnostic[] {
+  const refs = info.entry.refs ?? [];
+  if (refs.length === 0) return [];
+  const annotations = new Set((info.entry.annotations ?? []).map((annotation) => annotation.ref));
+  const result: Diagnostic[] = [];
+  for (const ref of refs) {
+    const refId = typeof ref === "object" ? ref.ref : ref;
+    if (annotations.has(refId)) continue;
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "unknown-annotation-ref",
+        message: `${AT_CHAR}ref ${refId} has no matching annotation legend entry in "${info.entry.name}".`,
+        record: info.entry.name,
+        span: info.span,
+      }),
+    );
+  }
+  return result;
+}
+
+function propertyValueDiagnostics(info: RecordInfo): Diagnostic[] {
+  const decorators = new Set(info.entry.decorators);
+  const result: Diagnostic[] = [];
+  if (decorators.has("readonly") || decorators.has("frozen")) {
+    const label = decorators.has("frozen") ? "frozen" : "readonly";
+    for (const [property, values] of info.propertyValues ?? []) {
+      if (values.size <= 1) continue;
+      result.push(
+        warn({
+          aspect: "record",
+          rule: "readonly-redefinition",
+          message: `${AT_CHAR}${label} record "${info.entry.name}" redefines "${property}" with multiple values (${[...values].map((value) => codeSpan(value)).join(", ")}).`,
+          record: info.entry.name,
+          span: info.span,
+        }),
+      );
+    }
+  }
+  return result;
+}
+
+function sealedValueDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const decorators = new Set(info.entry.decorators);
+  if (!decorators.has("sealed") && !decorators.has("frozen")) return [];
+  const label = decorators.has("frozen") ? "frozen" : "sealed";
+  const result: Diagnostic[] = [];
+  for (const usage of info.resetValueUsages ?? []) {
+    const keyword = context.disallowedKeyword(usage.value);
+    if (!keyword) continue;
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "sealed-reset-value",
+        message: `${AT_CHAR}${label} record "${info.entry.name}" uses disallowed reset-like value keyword "${keyword}" on "${usage.property}".`,
+        record: info.entry.name,
+        span: usage.span ?? info.span,
+      }),
+    );
+  }
+  return result;
+}
+
+function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  if (!info.entry.summary?.trim()) {
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "missing-summary",
+        message: `Record "${info.entry.name}" has no ${AT_CHAR}summary.`,
+        record: info.entry.name,
+        span: info.span,
+        fix: scaffoldDocLine(info.span, `${AT_CHAR}summary TODO.`),
+      }),
+    );
+  }
+  const { naming } = context;
+  if (
+    naming?.component &&
+    info.entry.kind === "component" &&
+    info.entry.className &&
+    !naming.component.test(stripDot(info.entry.className))
+  ) {
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "component-name-case",
+        message: `Component class "${info.entry.className}" doesn't match the configured name case.`,
+        record: info.entry.name,
+        span: info.span,
+      }),
+    );
+  }
+  return result;
+}
+
+function structureGroups(info: RecordInfo): StructureNode[][] {
+  return info.entry.structureVariants?.length
+    ? info.entry.structureVariants.map((variant) => variant.nodes)
+    : [info.entry.structure ?? []];
+}
+
+function structureClasses(selector: string): string[] {
+  return [...selector.matchAll(CLASS_REFERENCE)].map((match) => match[1]);
+}
+
+function structureHasClass(nodes: StructureNode[], className: string): boolean {
+  return nodes.some(
+    (node) =>
+      structureClasses(node.selector).includes(className) ||
+      structureHasClass(node.children, className) ||
+      (node.variants ?? []).some((variant) => structureHasClass(variant.nodes, className)),
+  );
+}
+
+function structureKnownClasses(info: RecordInfo, context: RecordModelContext): Set<string> {
+  const { entry } = info;
+  const known = new Set<string>([
+    stripDot(entry.className),
+    ...context.siblingClasses,
+    ...entry.parts.flatMap((part) => [
+      stripDot(part.name),
+      ...(part.modifiers ?? []).map((modifier) => modifier.name),
+    ]),
+    ...entry.shadowParts.map((part) => stripDot(part.name)),
+    ...entry.states.map((state) => state.name),
+    ...entry.modifiers.map((modifier) => modifier.name),
+    ...entry.slots.map((slot) => slot.name),
+  ]);
+  const selfClass = stripDot(entry.className);
+  for (const roots of structureGroups(info)) {
+    for (const root of roots) {
+      if (!structureHasClass(root.children, selfClass)) continue;
+      for (const className of structureClasses(root.selector)) known.add(className);
+    }
+  }
+  return known;
+}
+
+function structureValidationContext(
+  info: RecordInfo,
+  context: RecordModelContext,
+  out: Diagnostic[],
+): StructureValidationContext {
+  const own = stripDot(info.entry.className);
+  const prefix =
+    info.entry.name && own.endsWith(info.entry.name)
+      ? own.slice(0, own.length - info.entry.name.length)
+      : "";
+  return {
+    info,
+    siblingNameKinds: context.siblingNameKinds,
+    siblingByClassName: context.siblingByClassName,
+    siblingNames: context.siblingNames,
+    structureIgnore: context.structureIgnore,
+    known: structureKnownClasses(info, context),
+    prefix,
+    seen: new Set<string>(),
+    seenRefs: new Set<string>(),
+    out,
+  };
+}
+
+function structureWarning(
+  info: RecordInfo,
+  rule: string,
+  message: string,
+  data?: Diagnostic["data"],
+): Diagnostic {
+  return warn({
+    aspect: "record",
+    rule,
+    message,
+    record: info.entry.name,
+    span: info.span,
+    ...(data ? { data } : {}),
+  });
+}
+
+function coLocatedDiagnostics(node: StructureNode, context: StructureValidationContext): void {
+  if (!node.colocated) return;
+  const key = `colocated:${node.colocated}`;
+  if (context.seenRefs.has(key)) return;
+  context.seenRefs.add(key);
+  const kinds =
+    context.siblingByClassName.get(node.colocated) ?? context.siblingNameKinds.get(node.colocated);
+  const name = node.colocated.replace(SELECTOR_PREFIX, "");
+  if (!kinds?.size) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-unknown-record",
+        `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but no documented record with selector "${node.colocated}" was found.`,
+      ),
+    );
+    return;
+  }
+  if (!kinds.has("component")) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-unknown-record",
+        `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but "${node.colocated}" isn't documented as a component.`,
+      ),
+    );
+    return;
+  }
+  if (kinds.size > 1) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-ambiguous-record",
+        `${AT_CHAR}structure :is() co-location "${node.colocated}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${name}.`,
+      ),
+    );
+  }
+}
+
+function recordReferenceDiagnostics(
+  node: StructureNode,
+  ref: StructureRecordRef,
+  context: StructureValidationContext,
+): void {
+  const key = `${ref.kind ?? ASTERISK_CHAR}${COLON_CHAR}${ref.name}${COLON_CHAR}${ref.profile ?? ""}`;
+  if (context.seenRefs.has(key)) return;
+  context.seenRefs.add(key);
+  const kinds = context.siblingNameKinds.get(ref.name);
+  if (!kinds?.size) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-unknown-record",
+        `${AT_CHAR}structure references "${node.selector}", but no documented record named "${ref.name}" was found.`,
+      ),
+    );
+    return;
+  }
+  if (ref.kind && !kinds.has(ref.kind)) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-unknown-record",
+        `${AT_CHAR}structure references "${node.selector}", but "${ref.name}" isn't documented as kind "${ref.kind}".`,
+      ),
+    );
+    return;
+  }
+  if (!ref.kind && kinds.size > 1) {
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-ambiguous-record",
+        `${AT_CHAR}structure reference "${node.selector}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${ref.name}.`,
+      ),
+    );
+  }
+}
+
+function structureClassIsKnown(className: string, context: StructureValidationContext): boolean {
+  const isSibling =
+    context.prefix !== "" &&
+    className.startsWith(context.prefix) &&
+    context.siblingNames.has(className.slice(context.prefix.length));
+  return (
+    context.seen.has(className) ||
+    context.known.has(className) ||
+    isSibling ||
+    context.structureIgnore.some((pattern) => globMatch(pattern, className))
+  );
+}
+
+function structureClassDiagnostics(node: StructureNode, context: StructureValidationContext): void {
+  for (const match of node.selector.matchAll(CLASS_REFERENCE)) {
+    const className = match[1];
+    if (structureClassIsKnown(className, context)) continue;
+    context.seen.add(className);
+    context.out.push(
+      structureWarning(
+        context.info,
+        "structure-unknown-selector",
+        `${AT_CHAR}structure references "${DOT_CHAR}${className}", which isn't the component class or a documented member (add it, or list it under structureIgnore).`,
+        { maskedName: className },
+      ),
+    );
+  }
+}
+
+function walkStructure(nodes: StructureNode[], context: StructureValidationContext): void {
+  for (const node of nodes) {
+    coLocatedDiagnostics(node, context);
+    const ref = parseStructureRecordRef(node.selector);
+    if (ref) {
+      recordReferenceDiagnostics(node, ref, context);
+      walkStructure(node.children, context);
+      continue;
+    }
+    structureClassDiagnostics(node, context);
+    walkStructure(node.children, context);
+    for (const variant of node.variants ?? []) walkStructure(variant.nodes, context);
+  }
+}
+
+function structureDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+  out: Diagnostic[],
+): void {
+  if (!info.entry.structure?.length && !info.entry.structureVariants?.length) return;
+  const validation = structureValidationContext(info, context, out);
+  for (const roots of structureGroups(info)) walkStructure(roots, validation);
+}
+
+function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const relation = info.entry.memberOf;
+  if (!relation) return [];
+  const parentKinds = context.siblingNameKinds.get(relation.component);
+  if (!parentKinds?.size) {
+    return [
+      structureWarning(
+        info,
+        "member-of-unknown-component",
+        `${AT_CHAR}memberOf references "${relation.component}", but no documented record with that name was found.`,
+      ),
+    ];
+  }
+  if (!relation.private) return [];
+  const parent = context.siblingIndex.records.find(
+    (record) => record.entry.name === relation.component,
+  );
+  if (!parent) return [];
+  const roots = parent.entry.structureVariants?.length
+    ? parent.entry.structureVariants.flatMap((variant) => variant.nodes)
+    : (parent.entry.structure ?? []);
+  if (structureReferences(roots, stripDot(info.entry.className), info.entry.name)) {
+    return [];
+  }
+  return [
+    structureWarning(
+      info,
+      "private-member-orphaned",
+      `"${info.entry.name}" declares ${AT_CHAR}memberOf "${relation.component}" private, but "${relation.component}"'s own ${AT_CHAR}structure never references it back.`,
+    ),
+  ];
+}
+
+function unknownMembersDiagnostics(
+  info: RecordInfo,
+  siblingNameKinds: Map<string, Set<string>>,
+): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const memberName of info.entry.members ?? []) {
+    if (siblingNameKinds.get(memberName)?.size) continue;
+    result.push(
+      structureWarning(
+        info,
+        "members-unknown-component",
+        `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
+      ),
+    );
+  }
+  return result;
+}
+
+function findMemberRecord(
+  info: RecordInfo,
+  name: string,
+  index: CssDocIndex,
+): RecordInfo | undefined {
+  return (
+    index.records.find(
+      (record) => record.entry.name === name && record.entry.kind === "component",
+    ) ?? index.records.find((record) => record.entry.name === name)
+  );
+}
+
+function privateMemberDeclarationDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const declaration of info.entry.memberDeclarations ?? []) {
+    if (!declaration.private) continue;
+    const member = findMemberRecord(info, declaration.name, context.siblingIndex);
+    if (!member) continue;
+    const privateBack =
+      member.entry.memberOf?.component === info.entry.name && member.entry.memberOf.private;
+    if (!privateBack) {
+      result.push(
+        structureWarning(
+          info,
+          "private-member-orphaned",
+          `"${info.entry.name}" declares ${AT_CHAR}member "${declaration.name}" private, but "${declaration.name}" doesn't declare a matching ${AT_CHAR}memberOf "${info.entry.name}" private.`,
+        ),
+      );
+      continue;
+    }
+    const roots = info.entry.structureVariants?.length
+      ? info.entry.structureVariants.flatMap((variant) => variant.nodes)
+      : (info.entry.structure ?? []);
+    if (structureReferences(roots, stripDot(member.entry.className), member.entry.name)) {
+      continue;
+    }
+    result.push(
+      structureWarning(
+        info,
+        "private-member-orphaned",
+        `"${info.entry.name}" declares ${AT_CHAR}member "${declaration.name}" private, but "${info.entry.name}"'s own ${AT_CHAR}structure never references it back.`,
+      ),
+    );
+  }
+  return result;
+}
+
+function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const modifier of info.entry.modifiers) {
+    for (const affect of modifier.affects ?? []) {
+      if (context.siblingNameKinds.get(affect.component)?.size) continue;
+      result.push(
+        structureWarning(
+          info,
+          "affects-unknown-component",
+          `Modifier "${modifier.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${affect.component}", but no documented record with that name was found.`,
+        ),
+      );
+    }
+  }
+  return result;
+}
+
+function parseStructureRecordRef(selector: string): StructureRecordRef | undefined {
   const base = parseBaseStructureRecordRef(selector);
   if (base) return base;
   if (!selector.startsWith(AT_CHAR)) return undefined;
@@ -232,7 +793,7 @@ const parseStructureRecordRef = (selector: string): StructureRecordRef | undefin
   }
 
   return undefined;
-};
+}
 
 /**
  * Whether a `@structure` tree references a class (a plain `.class` selector, a comma-list alternative,
@@ -240,12 +801,12 @@ const parseStructureRecordRef = (selector: string): StructureRecordRef | undefin
  * Used to check that a `private` `@memberOf` member is actually contained in its declared parent's own
  * structure — the two facts should agree.
  */
-const structureReferences = (
+function structureReferences(
   nodes: readonly StructureNode[],
   className: string,
   recordName: string,
-): boolean =>
-  nodes.some((node) => {
+): boolean {
+  return nodes.some((node) => {
     if ([...node.selector.matchAll(CLASS_REFERENCE)].some((m) => m[1] === className)) return true;
     if (node.colocated && node.colocated.replace(SELECTOR_PREFIX, "") === className) return true;
     const ref = parseStructureRecordRef(node.selector);
@@ -255,6 +816,7 @@ const structureReferences = (
     }
     return structureReferences(node.children, className, recordName);
   });
+}
 
 /**
  * Serialize an authored `@structure` tree back to nested CSS for a syntax-highlighted hover block. Leaf
@@ -289,6 +851,396 @@ const renderStructureTree = (nodes: StructureNode[], depth = 0): string[] =>
       : [`${pad}${label}${note}`];
   });
 
+type RecordHoverEntry = RecordInfo["entry"];
+type HoverSectionMode = "content" | "empty" | "skip";
+
+interface RecordHoverContext {
+  presentation: HoverPresentation;
+  detail: HoverDetail;
+  sections?: HoverSections;
+  fragments: Partial<Record<HoverSectionKey, string[]>>;
+  icon: (name: string) => string;
+  warnHtml: (label: string) => string;
+  styled: (text: string, kind: "class" | "field" | "variable" | "method") => string;
+  selectorFor: (name: string) => string;
+}
+
+function recordHoverContext(
+  index: CssDocIndex,
+  detail: HoverDetail,
+  sections: HoverSections | undefined,
+  presentation: HoverPresentation,
+): RecordHoverContext {
+  return {
+    presentation,
+    detail,
+    sections,
+    fragments: {},
+    icon: (name) => (presentation === "vscode" ? `${codicon(name)} ` : ""),
+    warnHtml: (label) =>
+      presentation === "vscode"
+        ? `${LESS_THAN_CHAR}span style="color:var(--vscode-editorWarning-foreground);"${GREATER_THAN_CHAR}${label}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}span${GREATER_THAN_CHAR}`
+        : bold(label),
+    styled: (text, kind) =>
+      presentation === "vscode"
+        ? `${LESS_THAN_CHAR}code style="color:var(--vscode-symbolIcon-${kind}Foreground);"${GREATER_THAN_CHAR}${text}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}code${GREATER_THAN_CHAR}`
+        : codeSpan(text),
+    selectorFor: (name) => index.matcher.selectorFor(name),
+  };
+}
+
+function hoverSectionMode(
+  context: RecordHoverContext,
+  key: HoverSectionKey,
+  has: boolean,
+): HoverSectionMode {
+  const mode = context.detail === "custom" ? (context.sections?.[key] ?? "auto") : "auto";
+  if (mode === "off") return "skip";
+  if (has) return "content";
+  return mode === "on" ? "empty" : "skip";
+}
+
+function setHoverProse(
+  context: RecordHoverContext,
+  key: HoverSectionKey,
+  prefix: string,
+  text?: string,
+): void {
+  const mode = hoverSectionMode(context, key, Boolean(text?.trim()));
+  if (mode === "skip") return;
+  context.fragments[key] = [
+    "",
+    `${prefix}${mode === "content" && text !== undefined ? text : emptySection}`,
+  ];
+}
+
+function setHoverList(
+  context: RecordHoverContext,
+  key: HoverSectionKey,
+  iconName: string,
+  label: string,
+  rows: string[],
+): void {
+  const mode = hoverSectionMode(context, key, rows.length > 0);
+  if (mode === "skip") return;
+  const icon = context.presentation === "vscode" ? `${codicon(iconName)} ` : "";
+  context.fragments[key] = [
+    "",
+    bold(`${icon}${label}`),
+    ...(mode === "content" ? rows : [emptySection]),
+  ];
+}
+
+function recordHoverDeprecated(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+): string | undefined {
+  if (!entry.deprecated) return undefined;
+  return `${context.icon("warning")}${context.warnHtml("Deprecated")} — ${entry.deprecated}`;
+}
+
+function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+  const head = [
+    `${context.icon("symbol-class")}${context.styled(entry.className, "class")}`,
+    entry.kind,
+  ];
+  if (entry.releaseStage) head.push(entry.releaseStage);
+  if (entry.since) head.push(`since ${entry.since}`);
+  return [head.join(" · ")];
+}
+
+function compactRecordHover(
+  entry: RecordHoverEntry,
+  lines: string[],
+  deprecatedLine: string | undefined,
+): Hover {
+  if (entry.summary) lines.push("", entry.summary);
+  if (deprecatedLine) lines.push("", deprecatedLine);
+  const facets = [
+    entry.modifiers.length > 0 && `${entry.modifiers.length} modifiers`,
+    entry.parts.length > 0 && `${entry.parts.length} parts`,
+    entry.shadowParts.length > 0 && `${entry.shadowParts.length} shadow parts`,
+    entry.pseudoElements.length > 0 && `${entry.pseudoElements.length} pseudo-elements`,
+    entry.states.length > 0 && `${entry.states.length} states`,
+    entry.cssPropertiesDeclared.length > 0 &&
+      `${entry.cssPropertiesDeclared.length} custom properties`,
+    entry.functions.length > 0 && `${entry.functions.length} functions`,
+    entry.conditions.length > 0 && `${entry.conditions.length} conditions`,
+  ].filter(Boolean);
+  if (facets.length > 0) lines.push("", facets.join(" · "));
+  return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
+}
+
+function addRecordHoverProse(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  deprecatedLine: string | undefined,
+): void {
+  setHoverProse(context, "summary", "", entry.summary);
+  const deprecatedMode = hoverSectionMode(context, "deprecated", Boolean(entry.deprecated));
+  if (deprecatedMode !== "skip") {
+    context.fragments.deprecated = [
+      "",
+      deprecatedMode === "content"
+        ? deprecatedLine!
+        : `${context.icon("warning")}${context.warnHtml("Deprecated")}`,
+    ];
+  }
+  const remarksMode = entry.prose?.find((body) => body.field === "remarks")?.mode;
+  const remarks =
+    entry.remarks && remarksMode === "plain"
+      ? plainHoverProse(entry.remarks)
+      : entry.remarks && remarksMode === "markdown"
+        ? unescapeInlineOpeners(entry.remarks, "markdown")
+        : entry.remarks;
+  setHoverProse(context, "remarks", "", remarks);
+  setHoverProse(context, "accessibility", context.icon("accessibility"), entry.accessibility);
+}
+
+function modifierHoverRow(
+  modifier: RecordHoverEntry["modifiers"][number],
+  context: RecordHoverContext,
+): string {
+  const selector = context.styled(context.selectorFor(modifier.name), "field");
+  if (!modifier.deprecated) return `- ${selector}${dash(modifier.description)}`;
+  const replacement = modifier.deprecated.canonical
+    ? ` → ${context.styled(context.selectorFor(modifier.deprecated.canonical), "field")}`
+    : dash(modifier.deprecated.note);
+  return `- ${selector} — ${context.warnHtml("deprecated")}${replacement}`;
+}
+
+function stateHoverRow(
+  state: RecordHoverEntry["states"][number],
+  context: RecordHoverContext,
+): string {
+  const name =
+    state.kind === "custom"
+      ? `${COLON_CHAR}state${PAREN_OPEN_CHAR}${state.name}${PAREN_CLOSE_CHAR}`
+      : `${COLON_CHAR}${state.name}`;
+  return `- ${context.styled(name, "variable")}${dash(state.description)}`;
+}
+
+function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverContext): void {
+  setHoverList(
+    context,
+    "modifiers",
+    "symbol-property",
+    "Modifiers",
+    entry.modifiers.map((item) => modifierHoverRow(item, context)),
+  );
+  setHoverList(
+    context,
+    "parts",
+    "symbol-field",
+    "Parts",
+    entry.parts.map(
+      (item) => `- ${context.styled(`${DOT_CHAR}${item.name}`, "field")}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "shadowParts",
+    "symbol-namespace",
+    "Shadow parts",
+    entry.shadowParts.map(
+      (item) =>
+        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${item.name}${PAREN_CLOSE_CHAR}`, "field")}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "pseudoElements",
+    "symbol-misc",
+    "Pseudo-elements",
+    entry.pseudoElements.map(
+      (item) =>
+        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "states",
+    "symbol-event",
+    "States",
+    entry.states.map((item) => stateHoverRow(item, context)),
+  );
+  setHoverList(
+    context,
+    "customProperties",
+    "symbol-variable",
+    "Custom properties",
+    entry.cssPropertiesDeclared.map((property) => {
+      const syntax = property.syntax ? `: ${linkedSyntax(property.syntax)}` : "";
+      const defaultValue = property.defaultValue
+        ? ` (default ${codeSpan(property.defaultValue)})`
+        : "";
+      return `- ${context.styled(property.name, "variable")}${syntax}${defaultValue}${dash(property.description)}`;
+    }),
+  );
+}
+
+function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHoverContext): void {
+  setHoverList(
+    context,
+    "functions",
+    "symbol-method",
+    "Functions",
+    entry.functions.map(
+      (item) =>
+        `- ${context.styled(`${item.name}${PAREN_OPEN_CHAR}${PAREN_CLOSE_CHAR}`, "method")}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "slots",
+    "symbol-parameter",
+    "Slots",
+    entry.slots.map((item) => `- ${context.styled(item.name, "field")}${dash(item.description)}`),
+  );
+  setHoverList(
+    context,
+    "animations",
+    "play",
+    "Animations",
+    entry.animations.map(
+      (item) => `- ${context.styled(item.name, "method")}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "layers",
+    "layers",
+    "Layers",
+    entry.layers.map((item) => `- ${context.styled(item.name, "class")}${dash(item.description)}`),
+  );
+  setHoverList(
+    context,
+    "conditions",
+    "filter",
+    "Conditions",
+    entry.conditions.map(
+      (item) => `- ${codeSpan(`${AT_CHAR}${item.type} ${item.query}`)}${dash(item.description)}`,
+    ),
+  );
+  setHoverList(
+    context,
+    "see",
+    "references",
+    "See also",
+    entry.see.map((item) => `- ${item}`),
+  );
+  setHoverList(
+    context,
+    "todos",
+    "checklist",
+    "To do",
+    entry.todos.map((item) => `- ${item}`),
+  );
+}
+
+function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+  const mode = hoverSectionMode(
+    context,
+    "structure",
+    Boolean(entry.structure?.length || entry.structureVariants?.length),
+  );
+  if (mode === "skip") return [];
+  const fragment = ["", bold(`${context.icon("list-tree")}Structure`)];
+  if (mode === "empty") {
+    fragment.push("", emptySection);
+    return fragment;
+  }
+  if (entry.structureDescription) fragment.push("", entry.structureDescription);
+  if (entry.structureVariants?.length) {
+    fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
+    entry.structureVariants.forEach((variant, index) => {
+      if (index > 0) fragment.push("");
+      fragment.push(
+        `${FORWARD_SLASH_CHAR}${ASTERISK_CHAR} Variant: ${variant.name ?? `Variant ${index + 1}`} ${COMMENT_END_TEXT}`,
+        ...renderStructureTree(variant.nodes),
+      );
+    });
+    fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
+    return fragment;
+  }
+  fragment.push(
+    "",
+    `${MARKDOWN_BACKTICK_FENCE_TEXT}css`,
+    ...renderStructureTree(entry.structure ?? []),
+    MARKDOWN_BACKTICK_FENCE_TEXT,
+  );
+  return fragment;
+}
+
+function formatRecordExample(text: string, mode: string | undefined): string {
+  if (mode === "plain") return plainHoverProse(text);
+  if (mode === "markdown") return unescapeInlineOpeners(text, "markdown");
+  const example = text.trim();
+  if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(example) !== null) return example;
+  const language = example.includes(LESS_THAN_CHAR) ? "html" : "css";
+  return `${MARKDOWN_BACKTICK_FENCE_TEXT}${language}\n${example}\n${MARKDOWN_BACKTICK_FENCE_TEXT}`;
+}
+
+function recordExamplesFragment(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  filter: ExampleFilter | null | undefined,
+): string[] {
+  const examples = selectExampleIndices(entry, filter);
+  const mode = hoverSectionMode(context, "examples", examples.length > 0);
+  if (mode === "skip") return [];
+  const fragment = ["", bold(`${context.icon("book")}Example${examples.length > 1 ? "s" : ""}`)];
+  if (mode === "empty") {
+    fragment.push("", emptySection);
+    return fragment;
+  }
+  for (const exampleIndex of examples) {
+    const text = entry.examples[exampleIndex];
+    const prose = entry.prose?.find((body) => body.exampleIndex === exampleIndex);
+    fragment.push("", formatRecordExample(text, prose?.mode));
+  }
+  return fragment;
+}
+
+function renderRecordHover(
+  base: string,
+  index: CssDocIndex,
+  detail: HoverDetail,
+  sections: HoverSections | undefined,
+  sectionOrder: HoverSectionOrder | undefined,
+  exampleFilter: ExampleFilter | null | undefined,
+  presentation: HoverPresentation,
+): Hover | undefined {
+  const original = index.componentForClass(base);
+  if (!original) return undefined;
+  const [projected] =
+    original.visibility === "internal"
+      ? [original]
+      : projectPublicModel([original], {
+          lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+          literalText: (text) => literalMarkdownText(text),
+        });
+  const entry = projected === original ? projected : { ...projected, todos: original.todos };
+  const context = recordHoverContext(index, detail, sections, presentation);
+  const lines = recordHoverHeading(entry, context);
+  const deprecatedLine = recordHoverDeprecated(entry, context);
+  if (detail === "compact") return compactRecordHover(entry, lines, deprecatedLine);
+
+  addRecordHoverProse(entry, context, deprecatedLine);
+  addRecordHoverListsFirst(entry, context);
+  addRecordHoverListsSecond(entry, context);
+  const structure = recordStructureFragment(entry, context);
+  if (structure.length > 0) context.fragments.structure = structure;
+  const examples = recordExamplesFragment(entry, context, exampleFilter);
+  if (examples.length > 0) context.fragments.examples = examples;
+  const order = sectionOrder?.length ? sectionOrder : HOVER_SECTION_KEYS;
+  for (const key of order) {
+    const fragment = context.fragments[key];
+    if (fragment) lines.push(...fragment);
+  }
+  return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
+}
+
 // ── record ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Providers for documented records and their usage. */
@@ -304,456 +1256,24 @@ export const record = {
     siblingIndex: CssDocIndex = index,
     ruleOptions?: RuleOptions,
   ): Diagnostic[] {
-    const options = resolveRuleOptions(ruleOptions);
-    const disallowedKeyword = (value: string): string | undefined => {
-      const { mode } = options.sealed;
-      const keywords =
-        mode === "compat"
-          ? ["unset", "initial"]
-          : [
-              "unset",
-              "initial",
-              "revert",
-              "revert-layer",
-              ...(options.values.allowInherit ? [] : ["inherit"]),
-            ];
-      return keywords.find((k) => {
-        const KEYWORD: RegExp = new RegExp(
-          `${WORD_BOUNDARY.source}${k}${WORD_BOUNDARY.source}`,
-          "u",
-        );
-        return KEYWORD.test(value);
-      });
-    };
+    const context = recordModelContext(index, naming, structureIgnore, siblingIndex, ruleOptions);
     const out: Diagnostic[] = [];
-    const sameKindCounts = new Map<string, number>();
-    const nameKinds = new Map<string, Set<string>>();
-    for (const r of index.records) {
-      const key = `${r.entry.kind}:${r.entry.name}`;
-      sameKindCounts.set(key, (sameKindCounts.get(key) ?? 0) + 1);
-      const kinds = nameKinds.get(r.entry.name) ?? new Set<string>();
-      kinds.add(r.entry.kind);
-      nameKinds.set(r.entry.name, kinds);
-    }
-
-    const siblingNameKinds = new Map<string, Set<string>>();
-    for (const r of siblingIndex.records) {
-      const kinds = siblingNameKinds.get(r.entry.name) ?? new Set<string>();
-      kinds.add(r.entry.kind);
-      siblingNameKinds.set(r.entry.name, kinds);
-    }
-    // Also index by full className so :is(.pfx-card), :is(button), :is(#id), :is([attr]) all resolve.
-    const siblingByClassName = new Map<string, Set<string>>();
-    for (const r of siblingIndex.records) {
-      const kinds = siblingByClassName.get(r.entry.className) ?? new Set<string>();
-      kinds.add(r.entry.kind);
-      siblingByClassName.set(r.entry.className, kinds);
-    }
-
-    const siblingClasses = new Set(siblingIndex.records.map((r) => stripDot(r.entry.className)));
-    const siblingNames = new Set(
-      siblingIndex.records.flatMap((r) => (r.entry.kind === "component" ? [r.entry.name] : [])),
-    );
     for (const info of index.records) {
-      const kindKey = `${info.entry.kind}:${info.entry.name}`;
-      if ((sameKindCounts.get(kindKey) ?? 0) > 1) {
-        out.push(
-          warn({
-            aspect: "record",
-            rule: "duplicate-record-id",
-            message: `Record id "${info.entry.name}" is duplicated for kind "${info.entry.kind}" in this scope.`,
-            record: info.entry.name,
-            span: info.span,
-          }),
-        );
-      }
-      if ((nameKinds.get(info.entry.name)?.size ?? 0) > 1) {
-        const kinds = [...(nameKinds.get(info.entry.name) ?? new Set<string>())]
-          .toSorted()
-          .join(", ");
-        out.push(
-          warn({
-            aspect: "record",
-            rule: "duplicate-record-id-cross-kind",
-            message: `Record id "${info.entry.name}" is shared across kinds (${kinds}); use typed structure refs like ${AT_CHAR}component ${info.entry.name}.`,
-            record: info.entry.name,
-            span: info.span,
-          }),
-        );
-      }
-
-      const decoratorSet = new Set(info.entry.decorators);
-      const readonlyLike = decoratorSet.has("readonly") || decoratorSet.has("frozen");
-      const sealedLike = decoratorSet.has("sealed") || decoratorSet.has("frozen");
-
-      const refs = info.entry.refs ?? [];
-      const annotationRows = info.entry.annotations ?? [];
-      if (refs.length > 0) {
-        const annotations = new Set(annotationRows.map((a) => a.ref));
-        for (const ref of refs) {
-          const refId = typeof ref === "object" ? ref.ref : ref;
-          if (annotations.has(refId)) continue;
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "unknown-annotation-ref",
-              message: `${AT_CHAR}ref ${refId} has no matching annotation legend entry in "${info.entry.name}".`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-        }
-      }
-
-      if (readonlyLike) {
-        for (const [property, values] of info.propertyValues ?? new Map<string, Set<string>>()) {
-          if (values.size <= 1) continue;
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "readonly-redefinition",
-              message: `${AT_CHAR}${decoratorSet.has("frozen") ? "frozen" : "readonly"} record "${info.entry.name}" redefines "${property}" with multiple values (${[...values].map((value) => codeSpan(value)).join(", ")}).`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-        }
-      }
-
-      if (sealedLike) {
-        for (const usage of info.resetValueUsages ?? []) {
-          const keyword = disallowedKeyword(usage.value);
-          if (!keyword) continue;
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "sealed-reset-value",
-              message: `${AT_CHAR}${decoratorSet.has("frozen") ? "frozen" : "sealed"} record "${info.entry.name}" uses disallowed reset-like value keyword "${keyword}" on "${usage.property}".`,
-              record: info.entry.name,
-              span: usage.span ?? info.span,
-            }),
-          );
-        }
-      }
-
-      if (!info.entry.summary?.trim()) {
-        out.push(
-          warn({
-            aspect: "record",
-            rule: "missing-summary",
-            message: `Record "${info.entry.name}" has no ${AT_CHAR}summary.`,
-            record: info.entry.name,
-            span: info.span,
-            fix: scaffoldDocLine(info.span, `${AT_CHAR}summary TODO.`),
-          }),
-        );
-      }
-      // Component base-class name case (e.g. SUIT PascalCase). Only components carry this convention.
-      if (
-        naming?.component &&
-        info.entry.kind === "component" &&
-        info.entry.className &&
-        !naming.component.test(stripDot(info.entry.className))
-      ) {
-        out.push(
-          warn({
-            aspect: "record",
-            rule: "component-name-case",
-            message: `Component class "${info.entry.className}" doesn't match the configured name case.`,
-            record: info.entry.name,
-            span: info.span,
-          }),
-        );
-      }
-      // Every class named anywhere in an @structure selector should resolve to the component class, a
-      // documented member, or another documented component (a composed subcomponent) — catches drift when
-      // a selector is renamed but the doc comment isn't. We validate *every* class token (the node's own
-      // compound classes and any inside `:has()`/`:is()`/`:not()`), so class order never matters and inner
-      // targets are covered too. A sibling component's own members (e.g. its modifiers) belong to that
-      // component's docs, so reference it bare (`.close-button`); list other externals under structureIgnore.
-      if (info.entry.structure?.length || info.entry.structureVariants?.length) {
-        const known = new Set<string>([
-          stripDot(info.entry.className),
-          // Sibling components are valid children — a component tree composes other components.
-          ...siblingClasses,
-          ...info.entry.parts.flatMap((p) => [
-            stripDot(p.name),
-            ...(p.modifiers ?? []).map((m) => m.name),
-          ]),
-          ...info.entry.shadowParts.map((p) => stripDot(p.name)),
-          ...info.entry.states.map((s) => s.name),
-          ...info.entry.modifiers.map((m) => m.name),
-          ...info.entry.slots.map((s) => s.name),
-        ]);
-        // An optional-ancestor wrapper: the tree roots at a class other than this component's own, with
-        // the component itself appearing below it (`.wrapper { … .self … }`). Such ancestor roots are
-        // valid — they're documented by the structure's shape (and optionally annotated with `@wrapper`)
-        // — so a top-level root's classes are known when the component's own class is one of its
-        // descendants. A normal structure (rooted at the component) is unaffected.
-        const selfClass = stripDot(info.entry.className);
-        const classesOf = (sel: string): string[] =>
-          [...sel.matchAll(CLASS_REFERENCE)].map((m) => m[1]);
-        const hasSelfBelow = (nodes: StructureNode[]): boolean =>
-          nodes.some(
-            (n) =>
-              classesOf(n.selector).includes(selfClass) ||
-              hasSelfBelow(n.children) ||
-              (n.variants ?? []).some((v) => hasSelfBelow(v.nodes)),
-          );
-        // Alternative DOM shapes (`@variant` blocks) are validated independently, each against the
-        // component's own known classes plus its own ancestor-wrapper roots — falls back to the single
-        // `structure` tree when no `@variant` was authored.
-        const groups = info.entry.structureVariants?.length
-          ? info.entry.structureVariants.map((v) => v.nodes)
-          : [info.entry.structure ?? []];
-        for (const roots of groups) {
-          for (const root of roots) {
-            if (hasSelfBelow(root.children)) for (const c of classesOf(root.selector)) known.add(c);
-          }
-        }
-        // The prefix this record's own class carries in front of its name (e.g. `vendor-` in
-        // `.vendor-alert`, or the masked `aaaa` when an embedded `${p}` is projected). A sibling
-        // reference wears the same prefix, so stripping it should leave a known component name — this is
-        // how `.aaaaclose-button` resolves to the `close-button` component regardless of the mask.
-        const own = stripDot(info.entry.className);
-        const prefix =
-          info.entry.name && own.endsWith(info.entry.name)
-            ? own.slice(0, own.length - info.entry.name.length)
-            : "";
-        const isSibling = (cls: string): boolean =>
-          prefix !== "" && cls.startsWith(prefix) && siblingNames.has(cls.slice(prefix.length));
-        const seen = new Set<string>();
-        const seenRefs = new Set<string>();
-        const walk = (nodes: StructureNode[]): void => {
-          for (const node of nodes) {
-            if (node.colocated) {
-              const colocKey = `colocated:${node.colocated}`;
-              if (!seenRefs.has(colocKey)) {
-                seenRefs.add(colocKey);
-                const kinds =
-                  siblingByClassName.get(node.colocated) ?? siblingNameKinds.get(node.colocated);
-                const colocName = node.colocated.replace(SELECTOR_PREFIX, "");
-                if (!kinds || kinds.size === 0) {
-                  out.push(
-                    warn({
-                      aspect: "record",
-                      rule: "structure-unknown-record",
-                      message: `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but no documented record with selector "${node.colocated}" was found.`,
-                      record: info.entry.name,
-                      span: info.span,
-                    }),
-                  );
-                } else if (!kinds.has("component")) {
-                  out.push(
-                    warn({
-                      aspect: "record",
-                      rule: "structure-unknown-record",
-                      message: `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but "${node.colocated}" isn't documented as a component.`,
-                      record: info.entry.name,
-                      span: info.span,
-                    }),
-                  );
-                } else if (kinds.size > 1) {
-                  out.push(
-                    warn({
-                      aspect: "record",
-                      rule: "structure-ambiguous-record",
-                      message: `${AT_CHAR}structure :is() co-location "${node.colocated}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${colocName}.`,
-                      record: info.entry.name,
-                      span: info.span,
-                    }),
-                  );
-                }
-              }
-            }
-            const ref = parseStructureRecordRef(node.selector);
-            if (ref) {
-              const key = `${ref.kind ?? ASTERISK_CHAR}${COLON_CHAR}${ref.name}${COLON_CHAR}${ref.profile ?? ""}`;
-              if (!seenRefs.has(key)) {
-                seenRefs.add(key);
-                const kinds = siblingNameKinds.get(ref.name);
-                if (!kinds || kinds.size === 0) {
-                  out.push(
-                    warn({
-                      aspect: "record",
-                      rule: "structure-unknown-record",
-                      message: `${AT_CHAR}structure references "${node.selector}", but no documented record named "${ref.name}" was found.`,
-                      record: info.entry.name,
-                      span: info.span,
-                    }),
-                  );
-                } else if (ref.kind) {
-                  if (!kinds.has(ref.kind)) {
-                    out.push(
-                      warn({
-                        aspect: "record",
-                        rule: "structure-unknown-record",
-                        message: `${AT_CHAR}structure references "${node.selector}", but "${ref.name}" isn't documented as kind "${ref.kind}".`,
-                        record: info.entry.name,
-                        span: info.span,
-                      }),
-                    );
-                  }
-                } else if (kinds.size > 1) {
-                  out.push(
-                    warn({
-                      aspect: "record",
-                      rule: "structure-ambiguous-record",
-                      message: `${AT_CHAR}structure reference "${node.selector}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${ref.name}.`,
-                      record: info.entry.name,
-                      span: info.span,
-                    }),
-                  );
-                }
-              }
-              walk(node.children);
-              continue;
-            }
-
-            for (const m of node.selector.matchAll(CLASS_REFERENCE)) {
-              const cls = m[1];
-              if (
-                seen.has(cls) ||
-                known.has(cls) ||
-                isSibling(cls) ||
-                structureIgnore.some((g) => globMatch(g, cls))
-              ) {
-                continue;
-              }
-              seen.add(cls);
-              out.push(
-                warn({
-                  aspect: "record",
-                  rule: "structure-unknown-selector",
-                  message: `${AT_CHAR}structure references "${DOT_CHAR}${cls}", which isn't the component class or a documented member (add it, or list it under structureIgnore).`,
-                  record: info.entry.name,
-                  span: info.span,
-                  // The class as it appears in the (possibly projected) source. The language server uses
-                  // it to restore an embedded interpolation for display — e.g. `.${p}foo`, not `.aaaafoo`.
-                  data: { maskedName: cls },
-                }),
-              );
-            }
-            walk(node.children);
-            // A nested `@variant` group's alternatives live in `variants`, not `children`.
-            for (const variant of node.variants ?? []) walk(variant.nodes);
-          }
-        };
-        for (const roots of groups) walk(roots);
-      }
-
-      if (info.entry.memberOf) {
-        const parentName = info.entry.memberOf.component;
-        const parentKinds = siblingNameKinds.get(parentName);
-        if (!parentKinds || parentKinds.size === 0) {
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "member-of-unknown-component",
-              message: `${AT_CHAR}memberOf references "${parentName}", but no documented record with that name was found.`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-        } else if (info.entry.memberOf.private) {
-          const parent = siblingIndex.records.find((r) => r.entry.name === parentName);
-          const memberOfBack = parent
-            ? structureReferences(
-                parent.entry.structureVariants?.length
-                  ? parent.entry.structureVariants.flatMap((v) => v.nodes)
-                  : (parent.entry.structure ?? []),
-                stripDot(info.entry.className),
-                info.entry.name,
-              )
-            : false;
-          if (parent && !memberOfBack) {
-            out.push(
-              warn({
-                aspect: "record",
-                rule: "private-member-orphaned",
-                message: `"${info.entry.name}" declares ${AT_CHAR}memberOf "${parentName}" private, but "${parentName}"'s own ${AT_CHAR}structure never references it back.`,
-                record: info.entry.name,
-                span: info.span,
-              }),
-            );
-          }
-        }
-      }
-
-      for (const memberName of info.entry.members ?? []) {
-        const memberKinds = siblingNameKinds.get(memberName);
-        if (!memberKinds || memberKinds.size === 0) {
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "members-unknown-component",
-              message: `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-        }
-      }
-
-      for (const memberDecl of info.entry.memberDeclarations ?? []) {
-        if (!memberDecl.private) continue;
-        const member =
-          siblingIndex.records.find(
-            (r) => r.entry.name === memberDecl.name && r.entry.kind === "component",
-          ) ?? siblingIndex.records.find((r) => r.entry.name === memberDecl.name);
-        if (!member) continue; // unknown names are covered by members-unknown-component
-
-        const declaresPrivateBack =
-          member.entry.memberOf?.component === info.entry.name && member.entry.memberOf.private;
-        if (!declaresPrivateBack) {
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "private-member-orphaned",
-              message: `"${info.entry.name}" declares ${AT_CHAR}member "${memberDecl.name}" private, but "${memberDecl.name}" doesn't declare a matching ${AT_CHAR}memberOf "${info.entry.name}" private.`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-          continue;
-        }
-
-        const parentReferencesMember = structureReferences(
-          info.entry.structureVariants?.length
-            ? info.entry.structureVariants.flatMap((v) => v.nodes)
-            : (info.entry.structure ?? []),
-          stripDot(member.entry.className),
-          member.entry.name,
-        );
-        if (!parentReferencesMember) {
-          out.push(
-            warn({
-              aspect: "record",
-              rule: "private-member-orphaned",
-              message: `"${info.entry.name}" declares ${AT_CHAR}member "${memberDecl.name}" private, but "${info.entry.name}"'s own ${AT_CHAR}structure never references it back.`,
-              record: info.entry.name,
-              span: info.span,
-            }),
-          );
-        }
-      }
-
-      for (const m of info.entry.modifiers) {
-        for (const a of m.affects ?? []) {
-          const kinds = siblingNameKinds.get(a.component);
-          if (!kinds || kinds.size === 0) {
-            out.push(
-              warn({
-                aspect: "record",
-                rule: "affects-unknown-component",
-                message: `Modifier "${m.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${a.component}", but no documented record with that name was found.`,
-                record: info.entry.name,
-                span: info.span,
-              }),
-            );
-          }
-        }
-      }
+      const recordDiagnostics = [
+        ...duplicateRecordDiagnostics(info, context),
+        ...annotationRefDiagnostics(info),
+        ...propertyValueDiagnostics(info),
+        ...sealedValueDiagnostics(info, context),
+        ...recordMetadataDiagnostics(info, context),
+      ];
+      structureDiagnostics(info, context, recordDiagnostics);
+      recordDiagnostics.push(
+        ...privateMemberOfDiagnostics(info, context),
+        ...unknownMembersDiagnostics(info, context.siblingNameKinds),
+        ...privateMemberDeclarationDiagnostics(info, context),
+        ...affectsDiagnostics(info, context),
+      );
+      out.push(...recordDiagnostics);
     }
     return out;
   },
@@ -779,286 +1299,15 @@ export const record = {
     exampleFilter?: ExampleFilter | null,
     presentation: HoverPresentation = "vscode",
   ): Hover | undefined {
-    const originalEntry = index.componentForClass(base);
-    if (!originalEntry) return undefined;
-    const [projectedEntry] =
-      originalEntry.visibility === "internal"
-        ? [originalEntry]
-        : projectPublicModel([originalEntry], {
-            lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
-            literalText: (text) => literalMarkdownText(text),
-          });
-    const entry =
-      projectedEntry === originalEntry
-        ? projectedEntry
-        : { ...projectedEntry, todos: originalEntry.todos };
-    const selectorFor = (name: string): string => index.matcher.selectorFor(name);
-    // Inline HTML accents (the client enables `supportHtml`): a warning colour for deprecation, and
-    // symbol-category colours so a selector/property/name pops over its prose description — mirroring
-    // the palette the injection grammar uses (component → class, modifier/part → field, state/property
-    // → variable, function → method).
-    const icon = (name: string): string => (presentation === "vscode" ? `${codicon(name)} ` : "");
-    const warnHtml = (label: string): string =>
-      presentation === "vscode"
-        ? `${LESS_THAN_CHAR}span style="color:var(--vscode-editorWarning-foreground);"${GREATER_THAN_CHAR}${label}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}span${GREATER_THAN_CHAR}`
-        : bold(label);
-    const styled = (text: string, kind: "class" | "field" | "variable" | "method"): string =>
-      presentation === "vscode"
-        ? `${LESS_THAN_CHAR}code style="color:var(--vscode-symbolIcon-${kind}Foreground);"${GREATER_THAN_CHAR}${text}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}code${GREATER_THAN_CHAR}`
-        : codeSpan(text);
-
-    const head = [`${icon("symbol-class")}${styled(entry.className, "class")}`, entry.kind];
-    if (entry.releaseStage) head.push(entry.releaseStage);
-    if (entry.since) head.push(`since ${entry.since}`);
-    const lines = [head.join(" · ")];
-    const deprecatedLine = entry.deprecated
-      ? `${icon("warning")}${warnHtml("Deprecated")} — ${entry.deprecated}`
-      : undefined;
-
-    if (detail === "compact") {
-      if (entry.summary) lines.push("", entry.summary);
-      if (deprecatedLine) lines.push("", deprecatedLine);
-      const facets = [
-        entry.modifiers.length > 0 && `${entry.modifiers.length} modifiers`,
-        entry.parts.length > 0 && `${entry.parts.length} parts`,
-        entry.shadowParts.length > 0 && `${entry.shadowParts.length} shadow parts`,
-        entry.pseudoElements.length > 0 && `${entry.pseudoElements.length} pseudo-elements`,
-        entry.states.length > 0 && `${entry.states.length} states`,
-        entry.cssPropertiesDeclared.length > 0 &&
-          `${entry.cssPropertiesDeclared.length} custom properties`,
-        entry.functions.length > 0 && `${entry.functions.length} functions`,
-        entry.conditions.length > 0 && `${entry.conditions.length} conditions`,
-      ].filter(Boolean);
-      if (facets.length > 0) lines.push("", facets.join(" · "));
-      return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
-    }
-
-    // full / custom: a section-driven Markdown card. Structure and prose stay Markdown (bold headers
-    // with codicons, plain-text descriptions); only genuine CSS — the @structure tree and @example
-    // blocks — is fenced so VS Code syntax-highlights it. `full` shows every section that has content;
-    // `custom` consults `sections` per key: `auto` (show if content), `on` (always), `off` (hide).
-    const want = (key: string, has: boolean): "content" | "empty" | "skip" => {
-      const mode = detail === "custom" ? (sections?.[key] ?? "auto") : "auto";
-      if (mode === "off") return "skip";
-      return has ? "content" : mode === "on" ? "empty" : "skip";
-    };
-    // Each section builds into its own fragment, keyed by section name; the emit loop at the end appends
-    // them in `sectionOrder` (default {@link HOVER_SECTION_KEYS}), so users can reorder or drop sections.
-    const fragments: Partial<Record<HoverSectionKey, string[]>> = {};
-    const prose = (key: HoverSectionKey, prefix: string, text?: string): void => {
-      const w = want(key, Boolean(text?.trim()));
-      if (w !== "skip") {
-        fragments[key] = [
-          "",
-          `${prefix}${w === "content" && text !== undefined ? text : emptySection}`,
-        ];
-      }
-    };
-    const list = (key: HoverSectionKey, iconName: string, label: string, rows: string[]): void => {
-      const w = want(key, rows.length > 0);
-      if (w !== "skip") {
-        fragments[key] = [
-          "",
-          bold(`${presentation === "vscode" ? `${codicon(iconName)} ` : ""}${label}`),
-          ...(w === "content" ? rows : [emptySection]),
-        ];
-      }
-    };
-
-    prose("summary", "", entry.summary);
-    {
-      const w = want("deprecated", Boolean(entry.deprecated));
-      if (w !== "skip") {
-        fragments.deprecated = [
-          "",
-          w === "content" ? deprecatedLine! : `${icon("warning")}${warnHtml("Deprecated")}`,
-        ];
-      }
-    }
-    const remarksMode = entry.prose?.find((body) => body.field === "remarks")?.mode;
-    prose(
-      "remarks",
-      "",
-      entry.remarks && remarksMode
-        ? remarksMode === "plain"
-          ? plainHoverProse(entry.remarks)
-          : unescapeInlineOpeners(entry.remarks, "markdown")
-        : entry.remarks,
+    return renderRecordHover(
+      base,
+      index,
+      detail,
+      sections,
+      sectionOrder,
+      exampleFilter,
+      presentation,
     );
-    prose("accessibility", icon("accessibility"), entry.accessibility);
-
-    list(
-      "modifiers",
-      "symbol-property",
-      "Modifiers",
-      entry.modifiers.map((m) => {
-        const sel = styled(selectorFor(m.name), "field");
-        if (m.deprecated) {
-          const to = m.deprecated.canonical
-            ? ` → ${styled(selectorFor(m.deprecated.canonical), "field")}`
-            : dash(m.deprecated.note);
-          return `- ${sel} — ${warnHtml("deprecated")}${to}`;
-        }
-        return `- ${sel}${dash(m.description)}`;
-      }),
-    );
-    list(
-      "parts",
-      "symbol-field",
-      "Parts",
-      entry.parts.map((p) => `- ${styled(`${DOT_CHAR}${p.name}`, "field")}${dash(p.description)}`),
-    );
-    list(
-      "shadowParts",
-      "symbol-namespace",
-      "Shadow parts",
-      entry.shadowParts.map(
-        (p) =>
-          `- ${styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${p.name}${PAREN_CLOSE_CHAR}`, "field")}${dash(p.description)}`,
-      ),
-    );
-    list(
-      "pseudoElements",
-      "symbol-misc",
-      "Pseudo-elements",
-      entry.pseudoElements.map(
-        (p) => `- ${styled(`${COLON_CHAR}${COLON_CHAR}${p.name}`, "field")}${dash(p.description)}`,
-      ),
-    );
-    list(
-      "states",
-      "symbol-event",
-      "States",
-      entry.states.map(
-        (s) =>
-          `- ${styled(s.kind === "custom" ? `${COLON_CHAR}state${PAREN_OPEN_CHAR}${s.name}${PAREN_CLOSE_CHAR}` : `${COLON_CHAR}${s.name}`, "variable")}${dash(s.description)}`,
-      ),
-    );
-    list(
-      "customProperties",
-      "symbol-variable",
-      "Custom properties",
-      entry.cssPropertiesDeclared.map((p) => {
-        const syntax = p.syntax ? `: ${linkedSyntax(p.syntax)}` : "";
-        const def = p.defaultValue ? ` (default ${codeSpan(p.defaultValue)})` : "";
-        return `- ${styled(p.name, "variable")}${syntax}${def}${dash(p.description)}`;
-      }),
-    );
-    list(
-      "functions",
-      "symbol-method",
-      "Functions",
-      entry.functions.map(
-        (f) =>
-          `- ${styled(`${f.name}${PAREN_OPEN_CHAR}${PAREN_CLOSE_CHAR}`, "method")}${dash(f.description)}`,
-      ),
-    );
-    list(
-      "slots",
-      "symbol-parameter",
-      "Slots",
-      entry.slots.map((s) => `- ${styled(s.name, "field")}${dash(s.description)}`),
-    );
-    list(
-      "animations",
-      "play",
-      "Animations",
-      entry.animations.map((a) => `- ${styled(a.name, "method")}${dash(a.description)}`),
-    );
-    list(
-      "layers",
-      "layers",
-      "Layers",
-      entry.layers.map((l) => `- ${styled(l.name, "class")}${dash(l.description)}`),
-    );
-    list(
-      "conditions",
-      "filter",
-      "Conditions",
-      entry.conditions.map(
-        (c) => `- ${codeSpan(`${AT_CHAR}${c.type} ${c.query}`)}${dash(c.description)}`,
-      ),
-    );
-    list(
-      "see",
-      "references",
-      "See also",
-      entry.see.map((s) => `- ${s}`),
-    );
-    list(
-      "todos",
-      "checklist",
-      "To do",
-      entry.todos.map((t) => `- ${t}`),
-    );
-
-    {
-      const w = want(
-        "structure",
-        Boolean(entry.structure?.length || entry.structureVariants?.length),
-      );
-      if (w !== "skip") {
-        const frag = ["", bold(`${icon("list-tree")}Structure`)];
-        if (w === "content") {
-          if (entry.structureDescription) frag.push("", entry.structureDescription);
-          if (entry.structureVariants?.length) {
-            frag.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
-            entry.structureVariants.forEach((variant, i) => {
-              if (i > 0) frag.push("");
-              frag.push(
-                `${FORWARD_SLASH_CHAR}${ASTERISK_CHAR} Variant: ${variant.name ?? `Variant ${i + 1}`} ${COMMENT_END_TEXT}`,
-                ...renderStructureTree(variant.nodes),
-              );
-            });
-            frag.push(MARKDOWN_BACKTICK_FENCE_TEXT);
-          } else {
-            frag.push(
-              "",
-              `${MARKDOWN_BACKTICK_FENCE_TEXT}css`,
-              ...renderStructureTree(entry.structure ?? []),
-              MARKDOWN_BACKTICK_FENCE_TEXT,
-            );
-          }
-        } else frag.push("", emptySection);
-        fragments.structure = frag;
-      }
-    }
-    {
-      const examples = selectExampleIndices(entry, exampleFilter);
-      const w = want("examples", examples.length > 0);
-      if (w !== "skip") {
-        const frag = ["", bold(`${icon("book")}Example${examples.length > 1 ? "s" : ""}`)];
-        if (w === "content") {
-          for (const exampleIndex of examples) {
-            const text = entry.examples[exampleIndex];
-            const exampleProse = entry.prose?.find((body) => body.exampleIndex === exampleIndex);
-            const ex = text.trim();
-            // An example that already carries a fenced block is Markdown (prose + code) — emit it
-            // verbatim. Only bare, fence-less code gets auto-fenced (sniffing markup vs CSS).
-            frag.push(
-              "",
-              exampleProse?.mode === "plain"
-                ? plainHoverProse(text)
-                : exampleProse?.mode === "markdown"
-                  ? unescapeInlineOpeners(text, "markdown")
-                  : MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(ex) === null
-                    ? `${MARKDOWN_BACKTICK_FENCE_TEXT}${ex.includes(LESS_THAN_CHAR) ? "html" : "css"}\n${ex}\n${MARKDOWN_BACKTICK_FENCE_TEXT}`
-                    : ex,
-            );
-          }
-        } else frag.push("", emptySection);
-        fragments.examples = frag;
-      }
-    }
-
-    // Emit sections in the requested order (default the canonical order); unlisted keys are dropped. An
-    // empty order means "not configured" → use the default (matching the `cssdoc.hover.sectionOrder`
-    // setting, whose empty default must not blank the whole card).
-    for (const key of sectionOrder?.length ? sectionOrder : HOVER_SECTION_KEYS) {
-      const frag = fragments[key];
-      if (frag) lines.push(...frag);
-    }
-    return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },
 
   /** Find the base record's source location, when indexed. */
@@ -1068,6 +1317,164 @@ export const record = {
   },
 };
 
+function undocumentedModifierDiagnostic(
+  info: RecordInfo,
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  selector: string,
+  index: CssDocIndex,
+): Diagnostic[] {
+  if (modifier.description?.trim() || modifier.deprecated || modifier.alias) return [];
+  const coveredByFamily =
+    !modifier.pattern &&
+    info.entry.modifiers.some(
+      (family) =>
+        family.pattern &&
+        family.name !== modifier.name &&
+        (family.description?.trim().length ?? 0) > 0 &&
+        index.matcher.matchesModifier(family.name, modifier.name),
+    );
+  if (coveredByFamily) return [];
+  return [
+    warn({
+      aspect: "modifier",
+      rule: "undocumented-modifier",
+      message: `Modifier "${selector}" of "${info.entry.name}" has no ${AT_CHAR}modifier description.`,
+      record: info.entry.name,
+      span:
+        info.memberSpans.get(memberKey("modifier", modifier.name)) ??
+        info.authoredModifierLines.get(modifier.name) ??
+        info.span,
+      fix: scaffoldDocLine(info.span, `${AT_CHAR}modifier ${modifier.name} — TODO.`),
+    }),
+  ];
+}
+
+function modifierAliasDiagnostics(
+  info: RecordInfo,
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  selector: string,
+): Diagnostic[] {
+  if (!modifier.alias || modifier.alias.canonical) return [];
+  return [
+    warn({
+      aspect: "modifier",
+      rule: "alias-requires-canonical",
+      message: `Aliased modifier "${selector}" of "${info.entry.name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or an alias target.`,
+      record: info.entry.name,
+      span: modifierSpan(info, modifier.name),
+    }),
+  ];
+}
+
+function modifierDeprecationDiagnostics(
+  info: RecordInfo,
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  selector: string,
+): Diagnostic[] {
+  if (!modifier.deprecated || modifier.deprecated.canonical || modifier.deprecated.note?.trim()) {
+    return [];
+  }
+  return [
+    warn({
+      aspect: "modifier",
+      rule: "deprecated-requires-canonical",
+      message: `Deprecated modifier "${selector}" of "${info.entry.name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or a note.`,
+      record: info.entry.name,
+      span: modifierSpan(info, modifier.name),
+    }),
+  ];
+}
+
+function modifierSpan(info: RecordInfo, name: string): SourceSpan | undefined {
+  return (
+    info.memberSpans.get(memberKey("modifier", name)) ??
+    info.authoredModifierLines.get(name) ??
+    info.span
+  );
+}
+
+function globalModifierConflicts(
+  info: RecordInfo,
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  selector: string,
+  index: CssDocIndex,
+): Diagnostic[] {
+  if (info.entry.global) return [];
+  const conflicts = index.records.filter(
+    (candidate) =>
+      candidate.entry.global &&
+      candidate.entry.modifiers.some((global) =>
+        index.matcher.matchesModifier(global.name, modifier.name),
+      ),
+  );
+  if (conflicts.length === 0) return [];
+  const records = conflicts.map((candidate) => `"${candidate.entry.name}"`).join(", ");
+  return [
+    {
+      aspect: "modifier",
+      rule: "conflicting-global-modifier",
+      severity: "warning",
+      message: `Modifier "${selector}" of "${info.entry.name}" conflicts with the same modifier in global record(s): ${records}.`,
+      record: info.entry.name,
+      span: modifierSpan(info, modifier.name),
+    },
+  ];
+}
+
+function modifierMemberDiagnostics(
+  info: RecordInfo,
+  modifier: RecordInfo["entry"]["modifiers"][number],
+  index: CssDocIndex,
+): Diagnostic[] {
+  const selector = index.matcher.selectorFor(modifier.name);
+  return [
+    ...undocumentedModifierDiagnostic(info, modifier, selector, index),
+    ...modifierAliasDiagnostics(info, modifier, selector),
+    ...modifierDeprecationDiagnostics(info, modifier, selector),
+    ...globalModifierConflicts(info, modifier, selector, index),
+  ];
+}
+
+function modifierAffectsDefine(
+  info: RecordInfo,
+  name: string,
+  selector: string,
+  index: CssDocIndex,
+): boolean {
+  const foundModifier = info.entry.modifiers.find((item) => item.name === name);
+  return Boolean(
+    foundModifier?.affects?.some((affect) => {
+      const target = index.records.find((candidate) => candidate.entry.name === affect.component);
+      return target && selectorDefines(target.selectorText, selector);
+    }),
+  );
+}
+
+function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  const cssExempt = new Set(
+    info.entry.modifiers
+      .filter((modifier) => Boolean(modifier.deprecated ?? modifier.alias ?? modifier.interaction))
+      .map((modifier) => modifier.name),
+  );
+  const result: Diagnostic[] = [];
+  for (const authored of info.authoredModifiers) {
+    if (cssExempt.has(authored)) continue;
+    const selector = index.matcher.selectorFor(authored);
+    if (selectorDefines(info.selectorText, selector)) continue;
+    if (modifierAffectsDefine(info, authored, selector, index)) continue;
+    result.push(
+      warn({
+        aspect: "modifier",
+        rule: "name-not-in-css",
+        message: `Documented modifier "${selector}" of "${info.entry.name}" is not defined by any selector.`,
+        record: info.entry.name,
+        span: info.authoredModifierLines.get(authored) ?? info.span,
+      }),
+    );
+  }
+  return result;
+}
+
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
 
 /** Providers for modifier documentation and usage. */
@@ -1076,116 +1483,10 @@ export const modifier = {
   model(index: CssDocIndex): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const info of index.records) {
-      const { name } = info.entry;
-      for (const m of info.entry.modifiers) {
-        const sel = index.matcher.selectorFor(m.name);
-        const span =
-          info.memberSpans.get(memberKey("modifier", m.name)) ??
-          info.authoredModifierLines.get(m.name) ??
-          info.span;
-        if (!m.description?.trim() && !m.deprecated && !m.alias) {
-          // A concrete AST-extracted instance of an already-documented `*` family (e.g. `-transition-
-          // fade-exiting` under an authored `-transition-*`) doesn't need its own description — the
-          // family's covers it. Only flag it if no such covering family exists.
-          const coveredByFamily =
-            !m.pattern &&
-            info.entry.modifiers.some(
-              (fam) =>
-                fam.pattern &&
-                fam.name !== m.name &&
-                (fam.description?.trim().length ?? 0) > 0 &&
-                index.matcher.matchesModifier(fam.name, m.name),
-            );
-          if (!coveredByFamily) {
-            out.push(
-              warn({
-                aspect: "modifier",
-                rule: "undocumented-modifier",
-                message: `Modifier "${sel}" of "${name}" has no ${AT_CHAR}modifier description.`,
-                record: name,
-                span,
-                fix: scaffoldDocLine(info.span, `${AT_CHAR}modifier ${m.name} — TODO.`),
-              }),
-            );
-          }
-        }
-        if (m.alias && !m.alias.canonical) {
-          out.push(
-            warn({
-              aspect: "modifier",
-              rule: "alias-requires-canonical",
-              message: `Aliased modifier "${sel}" of "${name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or an alias target.`,
-              record: name,
-              span,
-            }),
-          );
-        }
-        if (m.deprecated && !m.deprecated.canonical && !m.deprecated.note?.trim()) {
-          out.push(
-            warn({
-              aspect: "modifier",
-              rule: "deprecated-requires-canonical",
-              message: `Deprecated modifier "${sel}" of "${name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or a note.`,
-              record: name,
-              span,
-            }),
-          );
-        }
-        // Check for conflicting global modifiers: if this record is not global and has a modifier
-        // that also exists in a global record, issue a diagnostic.
-        if (!info.entry.global) {
-          const globalRecordsWithModifier = index.records.filter(
-            (r) =>
-              r.entry.global &&
-              r.entry.modifiers.some((gm) => index.matcher.matchesModifier(gm.name, m.name)),
-          );
-          if (globalRecordsWithModifier.length > 0) {
-            const conflictingGlobals = globalRecordsWithModifier
-              .map((r) => `"${r.entry.name}"`)
-              .join(", ");
-            out.push({
-              aspect: "modifier",
-              rule: "conflicting-global-modifier",
-              severity: "warning",
-              message: `Modifier "${sel}" of "${name}" conflicts with the same modifier in global record(s): ${conflictingGlobals}.`,
-              record: name,
-              span,
-            });
-          }
-        }
+      for (const item of info.entry.modifiers) {
+        out.push(...modifierMemberDiagnostics(info, item, index));
       }
-      // Deprecated aliases (`@modifier -x — @deprecated {@link -y}`) are legacy names intentionally not
-      // in the CSS, and `@interaction`-flagged modifiers (JS-toggled hooks with no styling) never are —
-      // both are exempt from the "defined by a selector" check.
-      const cssExempt = new Set(
-        info.entry.modifiers
-          .filter((m) => Boolean(m.deprecated ?? m.alias ?? m.interaction))
-          .map((m) => m.name),
-      );
-      for (const authored of info.authoredModifiers) {
-        if (cssExempt.has(authored)) continue;
-        const sel = index.matcher.selectorFor(authored);
-        if (selectorDefines(info.selectorText, sel)) continue;
-        // An `@affects <component>.<target>` modifier can have its only defining rule in that other,
-        // already-documented record's own stylesheet (not combined into this record's own selectors) —
-        // check there too before flagging drift.
-        const affects = info.entry.modifiers.find((mm) => mm.name === authored)?.affects;
-        const affectsDefines = affects?.some((a) => {
-          const target = index.records.find((r) => r.entry.name === a.component);
-          return target && selectorDefines(target.selectorText, sel);
-        });
-        if (!affectsDefines) {
-          out.push(
-            warn({
-              aspect: "modifier",
-              rule: "name-not-in-css",
-              message: `Documented modifier "${sel}" of "${name}" is not defined by any selector.`,
-              record: name,
-              span: info.authoredModifierLines.get(authored) ?? info.span,
-            }),
-          );
-        }
-      }
+      out.push(...authoredModifierDiagnostics(info, index));
     }
     return out;
   },
@@ -1313,60 +1614,72 @@ export const modifier = {
 
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
+function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
+  const selector = `${DOT_CHAR}${name}`;
+  const covered = [...info.authoredParts.values()].some(
+    (authored) => (TERMINAL_COMPOUND.exec(authored)?.[1] ?? authored) === selector,
+  );
+  if (covered) return undefined;
+  return warn({
+    aspect: "part",
+    rule: "undocumented-part",
+    message: `Part "${selector}" of "${info.entry.name}" has no ${AT_CHAR}part description.`,
+    record: info.entry.name,
+    span:
+      info.memberSpans.get(memberKey("part", name)) ??
+      info.authoredPartLines.get(name) ??
+      info.span,
+    fix: scaffoldDocLine(info.span, `${AT_CHAR}part ${selector} — TODO.`),
+  });
+}
+
+function partNameDiagnostic(
+  info: RecordInfo,
+  name: string,
+  naming: ResolvedNaming | undefined,
+): Diagnostic | undefined {
+  if (!naming?.part || naming.part.test(name)) return undefined;
+  return warn({
+    aspect: "part",
+    rule: "part-name-case",
+    message: `Part "${DOT_CHAR}${name}" of "${info.entry.name}" doesn't match the configured name case.`,
+    record: info.entry.name,
+    span: info.memberSpans.get(memberKey("part", name)) ?? info.span,
+  });
+}
+
+function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const [name, selector] of info.authoredParts) {
+    if (selectorDefines(info.selectorText, selector)) continue;
+    result.push(
+      warn({
+        aspect: "part",
+        rule: "name-not-in-css",
+        message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
+        record: info.entry.name,
+        span: info.authoredPartLines.get(name) ?? info.span,
+      }),
+    );
+  }
+  return result;
+}
+
 /** Providers for documented class-based parts. */
 export const part = {
   /** Check class-based part documentation and optional naming conventions. */
   model(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const info of index.records) {
-      const { name } = info.entry;
-      for (const p of info.entry.parts) {
-        if (!p.description?.trim()) {
-          // A CSS-derived part is covered when an authored chain @part has it as its terminal compound.
-          const cls = `${DOT_CHAR}${p.name}`;
-          const coveredByChain = [...info.authoredParts.values()].some(
-            (sel) => (TERMINAL_COMPOUND.exec(sel)?.[1] ?? sel) === cls,
-          );
-          if (coveredByChain) continue;
-          out.push(
-            warn({
-              aspect: "part",
-              rule: "undocumented-part",
-              message: `Part "${DOT_CHAR}${p.name}" of "${name}" has no ${AT_CHAR}part description.`,
-              record: name,
-              span:
-                info.memberSpans.get(memberKey("part", p.name)) ??
-                info.authoredPartLines.get(p.name) ??
-                info.span,
-              fix: scaffoldDocLine(info.span, `${AT_CHAR}part ${DOT_CHAR}${p.name} — TODO.`),
-            }),
-          );
+      for (const documentedPart of info.entry.parts) {
+        if (!documentedPart.description?.trim()) {
+          const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
+          if (diagnostic) out.push(diagnostic);
         }
-        if (naming?.part && !naming.part.test(p.name)) {
-          out.push(
-            warn({
-              aspect: "part",
-              rule: "part-name-case",
-              message: `Part "${DOT_CHAR}${p.name}" of "${name}" doesn't match the configured name case.`,
-              record: name,
-              span: info.memberSpans.get(memberKey("part", p.name)) ?? info.span,
-            }),
-          );
-        }
+        const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
+        if (diagnostic) out.push(diagnostic);
       }
-      for (const [partName, partSel] of info.authoredParts) {
-        if (!selectorDefines(info.selectorText, partSel)) {
-          out.push(
-            warn({
-              aspect: "part",
-              rule: "name-not-in-css",
-              message: `Documented part "${partSel}" of "${name}" is not defined by any selector.`,
-              record: name,
-              span: info.authoredPartLines.get(partName) ?? info.span,
-            }),
-          );
-        }
-      }
+      out.push(...authoredPartDiagnostics(info));
     }
     return out;
   },

@@ -12,6 +12,41 @@ import {
   type ReferenceLookup,
 } from "./reference.ts";
 
+function selectorMember(kind: NonNullable<CssDocReference["member"]>["kind"]): boolean {
+  return ["modifier", "part", "wrapper", "state", "pseudo-element"].includes(kind);
+}
+
+function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLookup) {
+  switch (reference.member?.kind) {
+    case "scope":
+      return resolveScopeMemberReference(reference, lookup);
+    case "media":
+      return resolveMediaMemberReference(reference, lookup);
+    case "container":
+      return resolveContainerMemberReference(reference, lookup);
+    case "supports":
+      return resolveSupportsMemberReference(reference, lookup);
+    case "modifier":
+    case "part":
+    case "wrapper":
+    case "state":
+    case "pseudo-element":
+      return resolveSelectorMemberReference(reference, lookup);
+    default:
+      return resolveNamedMemberReference(reference, lookup);
+  }
+}
+
+function recordVisibility(
+  reference: CssDocReference,
+  lookup: ReferenceLookup,
+): "public" | "private" | "unavailable" {
+  if (reference.name.startsWith("-") || reference.name.includes("--")) return "public";
+  const result = resolveRecordReference(reference, lookup);
+  if (result.status !== "resolved") return "unavailable";
+  return result.candidate.record.entry.visibility === "internal" ? "private" : "public";
+}
+
 /**
  * Determine a reference's visibility using its complete source and provider lookup context.
  *
@@ -26,40 +61,14 @@ export function referenceVisibility(
   lookup: ReferenceLookup,
 ): "public" | "private" | "unavailable" {
   const { member } = reference;
-  if (!member) {
-    if (reference.name.startsWith("-")) return "public";
-    if (reference.name.includes("--")) return "public";
-    const result = resolveRecordReference(reference, lookup);
-    if (result.status !== "resolved") return "unavailable";
-    return result.candidate.record.entry.visibility === "internal" ? "private" : "public";
-  }
+  if (!member) return recordVisibility(reference, lookup);
   const record = resolveRecordReference(reference, lookup);
   if (record.status !== "resolved") return "unavailable";
-  const result =
-    member.kind === "scope"
-      ? resolveScopeMemberReference(reference, lookup)
-      : member.kind === "media"
-        ? resolveMediaMemberReference(reference, lookup)
-        : member.kind === "container"
-          ? resolveContainerMemberReference(reference, lookup)
-          : member.kind === "supports"
-            ? resolveSupportsMemberReference(reference, lookup)
-            : member.kind === "modifier" ||
-                member.kind === "part" ||
-                member.kind === "wrapper" ||
-                member.kind === "state" ||
-                member.kind === "pseudo-element"
-              ? resolveSelectorMemberReference(reference, lookup)
-              : resolveNamedMemberReference(reference, lookup);
+  const result = resolveVisibilityMember(reference, lookup);
   if (result.status !== "resolved") {
-    const memberComplete =
-      member.kind === "modifier" ||
-      member.kind === "part" ||
-      member.kind === "wrapper" ||
-      member.kind === "state" ||
-      member.kind === "pseudo-element"
-        ? record.candidate.selectorMembersComplete
-        : record.candidate.membersComplete;
+    const memberComplete = selectorMember(member.kind)
+      ? record.candidate.selectorMembersComplete
+      : record.candidate.membersComplete;
     if (memberComplete !== undefined) return "unavailable";
     return record.candidate.record.entry.visibility === "internal" ? "unavailable" : "public";
   }

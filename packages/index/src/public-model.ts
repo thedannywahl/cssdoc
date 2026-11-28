@@ -35,6 +35,152 @@ export interface PublicModelOptions {
   literalText?: (text: string, mode: "plain" | "markdown", path: string) => string;
 }
 
+function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
+  return (
+    text: string | undefined,
+    path: string,
+    explicitMode?: "plain" | "markdown",
+    sourcePath = path,
+  ): string | undefined => {
+    if (text === undefined) return undefined;
+    const bodies = original.prose?.filter((body) => body.text === text) ?? [];
+    const modes = explicitMode ? [explicitMode] : [...new Set(bodies.map((body) => body.mode))];
+    if (modes.length === 0) modes.push("markdown");
+    const results = modes.map((mode) =>
+      projectPrivateLinks(
+        text,
+        mode,
+        (reference) =>
+          referenceVisibility(reference, options.lookupFor({ entry: original, path: sourcePath })),
+        options.configuration,
+      ),
+    );
+    if (results.some((result) => result.unavailable)) {
+      throw new Error(`Cannot establish reference visibility in ${original.name} at ${path}`);
+    }
+    const first = results[0];
+    if (
+      results.some((result) => JSON.stringify(result.fragments) !== JSON.stringify(first.fragments))
+    ) {
+      throw new Error(`Cannot establish prose mode in ${original.name} at ${path}`);
+    }
+    return first.fragments
+      .map((fragment) =>
+        fragment.kind === "literal"
+          ? (options.literalText?.(fragment.text, modes[0], path) ?? fragment.text)
+          : fragment.text,
+      )
+      .join("");
+  };
+}
+
+function memberProjectors(project: ReturnType<typeof proseProjector>) {
+  const described = <T extends { description?: string }>(item: T, path: string): T => ({
+    ...item,
+    description: project(item.description, `${path}.description`),
+  });
+  const modifier = (item: CssModifier, path: string): CssModifier => ({
+    ...described(item, path),
+    ...(item.deprecated
+      ? {
+          deprecated: {
+            ...item.deprecated,
+            note: project(item.deprecated.note, `${path}.deprecated.note`),
+          },
+        }
+      : {}),
+    ...(item.alias
+      ? { alias: { ...item.alias, note: project(item.alias.note, `${path}.alias.note`) } }
+      : {}),
+    ...(item.affects
+      ? { affects: item.affects.map((affect, i) => described(affect, `${path}.affects[${i}]`)) }
+      : {}),
+  });
+  const part = (item: CssPart, path: string): CssPart => ({
+    ...described(item, path),
+    ...(item.modifiers
+      ? {
+          modifiers: item.modifiers.map((child, i) => modifier(child, `${path}.modifiers[${i}]`)),
+        }
+      : {}),
+  });
+  function variant(item: StructureVariant, path: string): StructureVariant {
+    return { ...item, nodes: item.nodes.map((node, i) => structure(node, `${path}.nodes[${i}]`)) };
+  }
+  function structure(item: StructureNode, path: string): StructureNode {
+    return {
+      ...described(item, path),
+      children: item.children.map((child, i) => structure(child, `${path}.children[${i}]`)),
+      ...(item.variants
+        ? {
+            variants: item.variants.map((child, i) => variant(child, `${path}.variants[${i}]`)),
+          }
+        : {}),
+    };
+  }
+  return { described, modifier, part, structure, variant };
+}
+
+function projectEntryProse(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  exampleIndices: number[],
+  proseIndices: number[],
+  project: ReturnType<typeof proseProjector>,
+  { structure, variant }: ReturnType<typeof memberProjectors>,
+) {
+  return {
+    see: entry.see.map((text, i) => project(text, `see[${i}]`)!),
+    compat: entry.compat.map((text, i) => project(text, `compat[${i}]`)!),
+    examples: entry.examples.map((text, i) => {
+      const originalIndex = exampleIndices[i];
+      const body = original.prose?.find((candidate) => candidate.exampleIndex === originalIndex);
+      return body
+        ? project(text, `examples[${i}]`, body.mode, `examples[${originalIndex}]`)!
+        : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
+    }),
+    ...(entry.prose
+      ? {
+          prose: entry.prose.map((body, i) => ({
+            ...body,
+            header: project(
+              body.header,
+              `prose[${i}].header`,
+              "plain",
+              `prose[${proseIndices[i]}].header`,
+            )!,
+            text: project(
+              body.text,
+              `prose[${i}].text`,
+              body.mode,
+              `prose[${proseIndices[i]}].text`,
+            )!,
+          })),
+        }
+      : {}),
+    ...(entry.structure
+      ? { structure: entry.structure.map((item, i) => structure(item, `structure[${i}]`)) }
+      : {}),
+    ...(entry.structureVariants
+      ? {
+          structureVariants: entry.structureVariants.map((item, i) =>
+            variant(item, `structureVariants[${i}]`),
+          ),
+        }
+      : {}),
+    ...(entry.customBlocks
+      ? {
+          customBlocks: Object.fromEntries(
+            Object.entries(entry.customBlocks).map(([tag, blocks]) => [
+              tag,
+              blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
+            ]),
+          ),
+        }
+      : {}),
+  };
+}
+
 /**
  * Project private content and private-target links without modifying the input model.
  *
@@ -64,97 +210,9 @@ export function projectPublicModel(
             ? [index]
             : [],
         ) ?? [];
-      const project = (
-        text: string | undefined,
-        path: string,
-        explicitMode?: "plain" | "markdown",
-        sourcePath = path,
-      ): string | undefined => {
-        if (text === undefined) return undefined;
-        const bodies = original.prose?.filter((body) => body.text === text) ?? [];
-        const modes = explicitMode ? [explicitMode] : [...new Set(bodies.map((body) => body.mode))];
-        if (modes.length === 0) modes.push("markdown");
-        const results = modes.map((mode) =>
-          projectPrivateLinks(
-            text,
-            mode,
-            (reference) =>
-              referenceVisibility(
-                reference,
-                options.lookupFor({ entry: original, path: sourcePath }),
-              ),
-            options.configuration,
-          ),
-        );
-        if (results.some((result) => result.unavailable)) {
-          throw new Error(`Cannot establish reference visibility in ${original.name} at ${path}`);
-        }
-        const first = results[0];
-        if (
-          results.some(
-            (result) => JSON.stringify(result.fragments) !== JSON.stringify(first.fragments),
-          )
-        ) {
-          throw new Error(`Cannot establish prose mode in ${original.name} at ${path}`);
-        }
-        return first.fragments
-          .map((fragment) =>
-            fragment.kind === "literal"
-              ? (options.literalText?.(fragment.text, modes[0], path) ?? fragment.text)
-              : fragment.text,
-          )
-          .join("");
-      };
-      const described = <T extends { description?: string }>(item: T, path: string): T => ({
-        ...item,
-        description: project(item.description, `${path}.description`),
-      });
-      const modifier = (item: CssModifier, path: string): CssModifier => ({
-        ...described(item, path),
-        ...(item.deprecated
-          ? {
-              deprecated: {
-                ...item.deprecated,
-                note: project(item.deprecated.note, `${path}.deprecated.note`),
-              },
-            }
-          : {}),
-        ...(item.alias
-          ? { alias: { ...item.alias, note: project(item.alias.note, `${path}.alias.note`) } }
-          : {}),
-        ...(item.affects
-          ? { affects: item.affects.map((affect, i) => described(affect, `${path}.affects[${i}]`)) }
-          : {}),
-      });
-      const part = (item: CssPart, path: string): CssPart => ({
-        ...described(item, path),
-        ...(item.modifiers
-          ? {
-              modifiers: item.modifiers.map((childModifier, i) =>
-                modifier(childModifier, `${path}.modifiers[${i}]`),
-              ),
-            }
-          : {}),
-      });
-      function variant(item: StructureVariant, path: string): StructureVariant {
-        return {
-          ...item,
-          nodes: item.nodes.map((node, i) => structure(node, `${path}.nodes[${i}]`)),
-        };
-      }
-      function structure(item: StructureNode, path: string): StructureNode {
-        return {
-          ...described(item, path),
-          children: item.children.map((child, i) => structure(child, `${path}.children[${i}]`)),
-          ...(item.variants
-            ? {
-                variants: item.variants.map((childVariant, i) =>
-                  variant(childVariant, `${path}.variants[${i}]`),
-                ),
-              }
-            : {}),
-        };
-      }
+      const project = proseProjector(original, options);
+      const members = memberProjectors(project);
+      const { described, modifier, part } = members;
       const privateAnnotationIds = new Set(
         entry.annotations
           .filter((annotation) => annotation.private)
@@ -200,56 +258,7 @@ export function projectPublicModel(
           text: project(item.text, `annotations[${i}].text`)!,
         })),
         refs,
-        see: entry.see.map((text, i) => project(text, `see[${i}]`)!),
-        compat: entry.compat.map((text, i) => project(text, `compat[${i}]`)!),
-        examples: entry.examples.map((text, i) => {
-          const originalIndex = exampleIndices[i];
-          const body = original.prose?.find(
-            (candidate) => candidate.exampleIndex === originalIndex,
-          );
-          return body
-            ? project(text, `examples[${i}]`, body.mode, `examples[${originalIndex}]`)!
-            : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
-        }),
-        ...(entry.prose
-          ? {
-              prose: entry.prose.map((body, i) => ({
-                ...body,
-                header: project(
-                  body.header,
-                  `prose[${i}].header`,
-                  "plain",
-                  `prose[${proseIndices[i]}].header`,
-                )!,
-                text: project(
-                  body.text,
-                  `prose[${i}].text`,
-                  body.mode,
-                  `prose[${proseIndices[i]}].text`,
-                )!,
-              })),
-            }
-          : {}),
-        ...(entry.structure
-          ? { structure: entry.structure.map((item, i) => structure(item, `structure[${i}]`)) }
-          : {}),
-        ...(entry.structureVariants
-          ? {
-              structureVariants: entry.structureVariants.map((item, i) =>
-                variant(item, `structureVariants[${i}]`),
-              ),
-            }
-          : {}),
-        ...(entry.customBlocks
-          ? {
-              customBlocks: Object.fromEntries(
-                Object.entries(entry.customBlocks).map(([tag, blocks]) => [
-                  tag,
-                  blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
-                ]),
-              ),
-            }
-          : {}),
+        ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),
       };
     });
 }

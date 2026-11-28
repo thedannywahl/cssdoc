@@ -43,7 +43,13 @@ import {
   COMMENT_LINE_PREFIX,
   DOT_CHAR,
 } from "@cssdoc/regex";
-import { parse as parsePostcss, type ChildNode } from "postcss";
+import {
+  parse as parsePostcss,
+  type AtRule,
+  type ChildNode,
+  type Comment,
+  type Rule,
+} from "postcss";
 import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -695,14 +701,7 @@ function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): b
   });
 }
 
-/** Scan a record's nodes for member spans, recording each member's first occurrence. */
-function scanNodes(
-  nodes: ChildNode[],
-  build: Build,
-  base: string,
-  matcher: ModifierMatcher,
-  inStyleRule = false,
-): void {
+function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierMatcher): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const customState = new RegExp(
     CSSDOC_CUSTOM_STATE_SELECTOR,
@@ -717,92 +716,212 @@ function scanNodes(
     "gu",
   ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
+  const set = (key: string): void => setMemberSpan(build, key, node);
   const baseNoDot = stripDot(base);
-  const set = (key: string, node: ChildNode): void => {
-    const span = spanOf(node);
-    if (span && !build.memberSpans.has(key)) build.memberSpans.set(key, span);
-  };
+  build.selectorText += ` ${node.selector}`;
+  if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
+  for (const selector of node.selector.split(",")) {
+    for (const s of selector.matchAll(customState)) set(memberKey("state", s[1]));
+    for (const ps of matcher.pseudoStatesIn(selector)) set(memberKey("state", ps.name));
+    for (const sp of selector.matchAll(shadowPart)) set(memberKey("shadow-part", sp[1]));
+    for (const pe of matcher.pseudoElementsIn(selector)) set(memberKey("pseudo-element", pe.name));
+    scanBareSelector(selector.replaceAll(pseudo, ""), baseNoDot, matcher, set);
+  }
+}
 
+function scanBareSelector(
+  bare: string,
+  base: string,
+  matcher: ModifierMatcher,
+  set: (key: string) => void,
+): void {
+  const modNames = new Set<string>();
+  for (const mod of matcher.modifiersIn(bare, base)) {
+    modNames.add(mod.name);
+    set(memberKey("modifier", mod.name));
+  }
+  for (const el of matcher.elementsIn(bare, base)) {
+    set(memberKey("part", el.name));
+    for (const m of el.modifiers) set(memberKey("modifier", m.name));
+  }
+  for (const st of matcher.statesIn(bare, base)) set(memberKey("state", st.name));
+  for (const p of bare.matchAll(CLASS_REF)) {
+    if (!modNames.has(p[1])) set(memberKey("part", p[1]));
+  }
+}
+
+function setMemberSpan(build: Build, key: string, node: ChildNode): void {
+  const span = spanOf(node);
+  if (span && !build.memberSpans.has(key)) build.memberSpans.set(key, span);
+}
+
+function scanDeclarations(node: Rule, build: Build): void {
+  for (const child of node.nodes ?? []) {
+    if (child.type !== "decl") continue;
+    const property = child.prop.trim();
+    const value = child.value.trim();
+    const values = build.propertyValues.get(property) ?? new Set<string>();
+    values.add(value);
+    build.propertyValues.set(property, values);
+    if (RESET_VALUE.test(value)) {
+      build.resetValueUsages.push({ property, value, span: spanOf(child) });
+    }
+  }
+}
+
+function scanAtRule(node: AtRule, build: Build, inStyleRule: boolean): void {
+  const name = node.name.toLowerCase();
+  if (
+    ["scope", "media", "container", "supports"].includes(name) &&
+    node.nodes &&
+    containsStyleRule(node.nodes, inStyleRule)
+  ) {
+    const span = spanOf(node);
+    const occurrence = { prelude: node.params, ...(span ? { span } : {}) };
+    if (name === "scope") build.scopeOccurrences.push(occurrence);
+    else if (name === "media") build.mediaOccurrences.push(occurrence);
+    else if (name === "container") build.containerOccurrences.push(occurrence);
+    else if (name === "supports") build.supportsOccurrences.push(occurrence);
+  }
+  scanAtRuleMember(node, build);
+}
+
+function scanAtRuleMember(node: AtRule, build: Build): void {
+  const set = (key: string): void => setMemberSpan(build, key, node);
+  if (node.name === "property") set(memberKey("property", node.params.trim()));
+  else if (node.name === "function") {
+    const fn = CUSTOM_FUNCTION.exec(node.params.trim());
+    if (fn) set(memberKey("function", fn[1]));
+  } else if (node.name === "keyframes") set(memberKey("animation", node.params.trim()));
+  else if (node.name === "layer") {
+    for (const raw of node.params.split(",")) {
+      const layer = raw.trim();
+      if (layer) set(memberKey("layer", layer));
+    }
+  } else if (node.name === "container" || node.name === "supports" || node.name === "media") {
+    set(memberKey("condition", `${node.name}:${node.params.trim()}`));
+  }
+}
+
+/** Scan a record's nodes for member spans, recording each member's first occurrence. */
+function scanNodes(
+  nodes: ChildNode[],
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  inStyleRule = false,
+): void {
   for (const node of nodes) {
     if (node.type === "rule") {
-      build.selectorText += ` ${node.selector}`;
-      if (`.${stripDot(node.selector.trim())}` === base) {
-        // Store the rule span separately for definitions; don't overwrite span which holds docCommentSpan
-        build.ruleSpan ??= spanOf(node);
-      }
-      for (const selector of node.selector.split(",")) {
-        for (const s of selector.matchAll(customState)) {
-          set(memberKey("state", s[1]), node);
-        }
-        for (const ps of matcher.pseudoStatesIn(selector)) {
-          set(memberKey("state", ps.name), node);
-        }
-        for (const sp of selector.matchAll(shadowPart)) {
-          set(memberKey("shadow-part", sp[1]), node);
-        }
-        for (const pe of matcher.pseudoElementsIn(selector)) {
-          set(memberKey("pseudo-element", pe.name), node);
-        }
-        const bare = selector.replaceAll(pseudo, "");
-        const modNames = new Set<string>();
-        for (const mod of matcher.modifiersIn(bare, baseNoDot)) {
-          modNames.add(mod.name);
-          set(memberKey("modifier", mod.name), node);
-        }
-        for (const el of matcher.elementsIn(bare, baseNoDot)) {
-          set(memberKey("part", el.name), node);
-          for (const m of el.modifiers) set(memberKey("modifier", m.name), node);
-        }
-        for (const st of matcher.statesIn(bare, baseNoDot)) {
-          set(memberKey("state", st.name), node);
-        }
-        for (const p of bare.matchAll(CLASS_REF)) {
-          if (modNames.has(p[1])) continue; // a modifier, not a part
-          set(memberKey("part", p[1]), node);
-        }
-      }
-      for (const child of node.nodes ?? []) {
-        if (child.type !== "decl") continue;
-        const property = child.prop.trim();
-        const value = child.value.trim();
-        const values = build.propertyValues.get(property) ?? new Set<string>();
-        values.add(value);
-        build.propertyValues.set(property, values);
-        if (RESET_VALUE.test(value)) {
-          build.resetValueUsages.push({ property, value, span: spanOf(child) });
-        }
-      }
+      scanSelector(node, build, base, matcher);
+      scanDeclarations(node, build);
       if (node.nodes !== undefined) scanNodes(node.nodes, build, base, matcher, true);
     } else if (node.type === "atrule") {
-      const name = node.name.toLowerCase();
-      if (
-        (name === "scope" || name === "media" || name === "container" || name === "supports") &&
-        node.nodes &&
-        containsStyleRule(node.nodes, inStyleRule)
-      ) {
-        const span = spanOf(node);
-        const occurrence = { prelude: node.params, ...(span ? { span } : {}) };
-        if (name === "scope") build.scopeOccurrences.push(occurrence);
-        else if (name === "media") build.mediaOccurrences.push(occurrence);
-        else if (name === "container") build.containerOccurrences.push(occurrence);
-        else build.supportsOccurrences.push(occurrence);
-      }
-      if (node.name === "property") set(memberKey("property", node.params.trim()), node);
-      else if (node.name === "function") {
-        const fn = CUSTOM_FUNCTION.exec(node.params.trim());
-        if (fn) set(memberKey("function", fn[1]), node);
-      } else if (node.name === "keyframes") set(memberKey("animation", node.params.trim()), node);
-      else if (node.name === "layer") {
-        for (const raw of node.params.split(",")) {
-          const layer = raw.trim();
-          if (layer) set(memberKey("layer", layer), node);
-        }
-      } else if (node.name === "container" || node.name === "supports" || node.name === "media") {
-        set(memberKey("condition", `${node.name}:${node.params.trim()}`), node);
-      }
+      scanAtRule(node, build, inStyleRule);
       if (node.nodes) scanNodes(node.nodes, build, base, matcher, inStyleRule);
     }
   }
+}
+
+function createBuild(
+  entry: CssDocEntry,
+  node: Comment,
+  configuration?: CssDocConfiguration,
+): Build {
+  const doc = parseDocComment(node.toString(), configuration);
+  const { modifierLines, partLines } = scanAuthoredTagLines(
+    node.text,
+    spanOf(node)?.start.line ?? 1,
+  );
+  const docSpan = spanOf(node);
+  return {
+    entry,
+    span: docSpan,
+    docCommentSpan: docSpan,
+    memberSpans: new Map(),
+    scopeOccurrences: [],
+    mediaOccurrences: [],
+    containerOccurrences: [],
+    supportsOccurrences: [],
+    authoredModifiers: new Set(doc.modifiers.keys()),
+    authoredParts: new Map(
+      [...doc.parts.keys()].map((n) => [n, doc.partSelectors.get(n) ?? `.${n}`]),
+    ),
+    authoredShadowParts: new Set(doc.cssParts.keys()),
+    authoredModifierLines: modifierLines,
+    authoredPartLines: partLines,
+    selectorText: "",
+    propertyValues: new Map(),
+    resetValueUsages: [],
+  };
+}
+
+function recordFromBuild(
+  entry: CssDocEntry,
+  build: Build | undefined,
+  customParser: boolean,
+): RecordInfo {
+  const occurrences =
+    build && !customParser
+      ? {
+          scopeOccurrences: build.scopeOccurrences,
+          mediaOccurrences: build.mediaOccurrences,
+          containerOccurrences: build.containerOccurrences,
+          supportsOccurrences: build.supportsOccurrences,
+        }
+      : {};
+  return {
+    entry,
+    span: build?.span,
+    docCommentSpan: build?.docCommentSpan,
+    ruleSpan: build?.ruleSpan,
+    memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
+    ...occurrences,
+    ...authoredFromBuild(build),
+    selectorText: build?.selectorText ?? "",
+    propertyValues: build?.propertyValues ?? new Map<string, Set<string>>(),
+    resetValueUsages: build?.resetValueUsages ?? [],
+  };
+}
+
+function authoredFromBuild(build: Build | undefined) {
+  return {
+    authoredModifiers: build?.authoredModifiers ?? new Set<string>(),
+    authoredParts: build?.authoredParts ?? new Map<string, string>(),
+    authoredShadowParts: build?.authoredShadowParts ?? new Set<string>(),
+    authoredModifierLines: build?.authoredModifierLines ?? new Map<string, SourceSpan>(),
+    authoredPartLines: build?.authoredPartLines ?? new Map<string, SourceSpan>(),
+  };
+}
+
+function collectBuilds(
+  root: ReturnType<typeof parsePostcss>,
+  css: string,
+  entries: CssDocEntry[],
+  matcher: ModifierMatcher,
+  configuration?: CssDocConfiguration,
+): Map<CssDocEntry, Build> {
+  const entryQueues = new Map<string, CssDocEntry[]>();
+  for (const entry of entries) {
+    const queue = entryQueues.get(entry.name) ?? [];
+    queue.push(entry);
+    entryQueues.set(entry.name, queue);
+  }
+  const builds = new Map<CssDocEntry, Build>();
+  let current: Build | undefined;
+  for (const node of root.nodes) {
+    if (node.type === "comment" && isCssDocComment(node, css)) {
+      const name = recordNameOf(node.toString(), configuration);
+      const entry = name ? entryQueues.get(name)?.shift() : undefined;
+      if (name && entry) {
+        current = createBuild(entry, node, configuration);
+        builds.set(entry, current);
+        continue;
+      }
+    }
+    if (current) scanNodes([node], current, current.entry.className, matcher);
+  }
+  return builds;
 }
 
 /**
@@ -834,75 +953,12 @@ export function createIndex(
     parse: options.parse,
     fileName: options.file,
   });
-  const entryQueues = new Map<string, CssDocEntry[]>();
-  for (const entry of entries) {
-    const queue = entryQueues.get(entry.name) ?? [];
-    queue.push(entry);
-    entryQueues.set(entry.name, queue);
-  }
-  const builds = new Map<CssDocEntry, Build>();
-
   const root = (options.parse ?? parsePostcss)(css);
-  let current: Build | undefined;
-  for (const node of root.nodes) {
-    if (node.type === "comment" && isCssDocComment(node, css)) {
-      const name = recordNameOf(node.toString(), options.configuration);
-      const entry = name ? entryQueues.get(name)?.shift() : undefined;
-      if (name && entry) {
-        const doc = parseDocComment(node.toString(), options.configuration);
-        const startLine = spanOf(node)?.start.line ?? 1;
-        const { modifierLines, partLines } = scanAuthoredTagLines(node.text, startLine);
-        const docSpan = spanOf(node);
-        current = {
-          entry,
-          span: docSpan,
-          docCommentSpan: docSpan,
-          memberSpans: new Map(),
-          scopeOccurrences: [],
-          mediaOccurrences: [],
-          containerOccurrences: [],
-          supportsOccurrences: [],
-          authoredModifiers: new Set(doc.modifiers.keys()),
-          // name → selector: non-class parts use their explicit selector; class parts use ".${name}".
-          authoredParts: new Map(
-            [...doc.parts.keys()].map((n) => [n, doc.partSelectors.get(n) ?? `.${n}`]),
-          ),
-          authoredShadowParts: new Set(doc.cssParts.keys()),
-          authoredModifierLines: modifierLines,
-          authoredPartLines: partLines,
-          selectorText: "",
-          propertyValues: new Map(),
-          resetValueUsages: [],
-        };
-        builds.set(entry, current);
-        continue;
-      }
-    }
-    if (current) scanNodes([node], current, current.entry.className, matcher);
-  }
+  const builds = collectBuilds(root, css, entries, matcher, options.configuration);
 
-  const records: RecordInfo[] = entries.map((entry) => {
-    const build = builds.get(entry);
-    return {
-      entry,
-      span: build?.span,
-      docCommentSpan: build?.docCommentSpan,
-      ruleSpan: build?.ruleSpan,
-      memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
-      ...(build && !options.parse ? { scopeOccurrences: build.scopeOccurrences } : {}),
-      ...(build && !options.parse ? { mediaOccurrences: build.mediaOccurrences } : {}),
-      ...(build && !options.parse ? { containerOccurrences: build.containerOccurrences } : {}),
-      ...(build && !options.parse ? { supportsOccurrences: build.supportsOccurrences } : {}),
-      authoredModifiers: build?.authoredModifiers ?? new Set(),
-      authoredParts: build?.authoredParts ?? new Map<string, string>(),
-      authoredShadowParts: build?.authoredShadowParts ?? new Set(),
-      authoredModifierLines: build?.authoredModifierLines ?? new Map<string, SourceSpan>(),
-      authoredPartLines: build?.authoredPartLines ?? new Map<string, SourceSpan>(),
-      selectorText: build?.selectorText ?? "",
-      propertyValues: build?.propertyValues ?? new Map<string, Set<string>>(),
-      resetValueUsages: build?.resetValueUsages ?? [],
-    };
-  });
+  const records = entries.map((entry) =>
+    recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
+  );
 
   // The custom-property value graph, for dev-tools-style `var()` resolution: seed each `@property`'s
   // `initial-value`, then let plain `--x: value` declarations (the actual assignments) win.

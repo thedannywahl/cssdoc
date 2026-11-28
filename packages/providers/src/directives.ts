@@ -133,6 +133,63 @@ export function parseDirectives(source: string): Directive[] {
 const scopesRule = (d: Directive, rule: string): boolean =>
   d.rules === null || d.rules.includes(rule);
 
+interface BlockDirectiveState {
+  all: boolean;
+  disabled: Set<string>;
+  exceptions: Set<string>;
+}
+
+function applyBlockDirective(state: BlockDirectiveState, directive: Directive): void {
+  if (directive.kind === "disable" && directive.rules === null) {
+    state.all = true;
+    state.exceptions.clear();
+    return;
+  }
+  if (directive.kind === "enable" && directive.rules === null) {
+    state.all = false;
+    state.disabled.clear();
+    state.exceptions.clear();
+    return;
+  }
+  updateBlockRules(state, directive);
+}
+
+function updateBlockRules(state: BlockDirectiveState, directive: Directive): void {
+  for (const rule of directive.rules ?? []) {
+    if (directive.kind === "disable") {
+      if (state.all) state.exceptions.delete(rule);
+      else state.disabled.add(rule);
+    } else if (state.all) {
+      state.exceptions.add(rule);
+    } else {
+      state.disabled.delete(rule);
+    }
+  }
+}
+
+function blockDisabled(block: Directive[], line: number, rule: string): boolean {
+  const state: BlockDirectiveState = {
+    all: false,
+    disabled: new Set<string>(),
+    exceptions: new Set<string>(),
+  };
+  for (const directive of block) {
+    if (directive.startLine > line) break;
+    applyBlockDirective(state, directive);
+  }
+  return state.all ? !state.exceptions.has(rule) : state.disabled.has(rule);
+}
+
+function lineDirectiveFor(perLine: Directive[], line: number, rule: string): Directive | undefined {
+  return perLine.find((directive) => {
+    if (!scopesRule(directive, rule)) return false;
+    if (directive.kind === "disable-line") {
+      return line >= directive.startLine && line <= directive.endLine;
+    }
+    return line === directive.endLine + 1;
+  });
+}
+
 /**
  * Drop diagnostics suppressed by directive comments in `source`, and add a `cssdoc-directive`
  * diagnostic for any `cssdoc-expect-error` that matched nothing.
@@ -154,83 +211,80 @@ export function applyDirectives(
     .filter((d) => d.kind === "disable" || d.kind === "enable")
     .toSorted((a, b) => a.startLine - b.startLine);
   const perLine = directives.filter((d) => d.kind !== "disable" && d.kind !== "enable");
-
-  // Fold block disable/enable up to `line`, tracking a disabled set plus an "all except …" mode.
-  const blockDisabled = (line: number, rule: string): boolean => {
-    let all = false;
-    const disabled = new Set<string>();
-    const exceptions = new Set<string>();
-    for (const d of block) {
-      if (d.startLine > line) break;
-      if (d.kind === "disable" && d.rules === null) {
-        all = true;
-        exceptions.clear();
-      } else if (d.kind === "disable") {
-        for (const r of d.rules ?? []) {
-          if (all) exceptions.delete(r);
-          else disabled.add(r);
-        }
-      } else if (d.rules === null) {
-        all = false;
-        disabled.clear();
-        exceptions.clear();
-      } else {
-        for (const r of d.rules) {
-          if (all) exceptions.add(r);
-          else disabled.delete(r);
-        }
-      }
-    }
-    return all ? !exceptions.has(rule) : disabled.has(rule);
-  };
-
-  const lineDirectiveFor = (line: number, rule: string): Directive | undefined =>
-    perLine.find(
-      (d) =>
-        scopesRule(d, rule) &&
-        (d.kind === "disable-line"
-          ? line >= d.startLine && line <= d.endLine
-          : line === d.endLine + 1),
-    );
-
   const satisfied = new Set<Directive>();
-  const kept: Diagnostic[] = [];
-  for (const diag of diagnostics) {
-    const line = diag.span?.start.line;
-    if (line === undefined) {
-      kept.push(diag); // no span → nothing to anchor a directive to
-      continue;
-    }
-    const hit = lineDirectiveFor(line, diag.rule);
-    if (hit) {
-      satisfied.add(hit);
-      continue;
-    }
-    if (!blockDisabled(line, diag.rule)) kept.push(diag);
-  }
-
-  const directiveDiagnostics: Diagnostic[] = [];
-  for (const d of perLine.toReversed()) {
-    if (d.kind === "expect-error" && !satisfied.has(d) && directiveSeverity !== "off") {
-      const hit = lineDirectiveFor(d.startLine, "cssdoc-directive");
-      if (hit) {
-        satisfied.add(hit);
-        continue;
-      }
-      if (blockDisabled(d.startLine, "cssdoc-directive")) continue;
-      directiveDiagnostics.push({
-        aspect: "directive",
-        rule: "cssdoc-directive",
-        message:
-          "Unused cssdoc-expect-error: no cssdoc problem was reported on the following line.",
-        span: {
-          start: { line: d.startLine, column: 1 },
-          end: { line: d.endLine, column: 2 },
-        },
-        severity: directiveSeverity === "error" ? "error" : "warning",
-      });
-    }
-  }
+  const kept = survivingDiagnostics(diagnostics, block, perLine, satisfied);
+  const directiveDiagnostics = unusedExpectationDiagnostics(
+    perLine,
+    block,
+    satisfied,
+    directiveSeverity,
+  );
   kept.push(...directiveDiagnostics.reverse());
   return kept;
+}
+
+function survivingDiagnostics(
+  diagnostics: Diagnostic[],
+  block: Directive[],
+  perLine: Directive[],
+  satisfied: Set<Directive>,
+): Diagnostic[] {
+  const kept: Diagnostic[] = [];
+  for (const diagnostic of diagnostics) {
+    const line = diagnostic.span?.start.line;
+    if (line === undefined) {
+      kept.push(diagnostic);
+      continue;
+    }
+    const lineHit = lineDirectiveFor(perLine, line, diagnostic.rule);
+    if (lineHit) {
+      satisfied.add(lineHit);
+      continue;
+    }
+    if (!blockDisabled(block, line, diagnostic.rule)) kept.push(diagnostic);
+  }
+  return kept;
+}
+
+function unusedExpectationDiagnostics(
+  perLine: Directive[],
+  block: Directive[],
+  satisfied: Set<Directive>,
+  severity: RuleSeverity,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  if (severity === "off") return diagnostics;
+  for (const directive of perLine.toReversed()) {
+    if (directive.kind !== "expect-error" || satisfied.has(directive)) continue;
+    if (suppressUnusedExpectation(directive, perLine, block, satisfied)) continue;
+    diagnostics.push(unusedExpectationDiagnostic(directive, severity));
+  }
+  return diagnostics;
+}
+
+function suppressUnusedExpectation(
+  directive: Directive,
+  perLine: Directive[],
+  block: Directive[],
+  satisfied: Set<Directive>,
+): boolean {
+  const lineHit = lineDirectiveFor(perLine, directive.startLine, "cssdoc-directive");
+  if (lineHit) {
+    satisfied.add(lineHit);
+    return true;
+  }
+  return blockDisabled(block, directive.startLine, "cssdoc-directive");
+}
+
+function unusedExpectationDiagnostic(directive: Directive, severity: RuleSeverity): Diagnostic {
+  return {
+    aspect: "directive",
+    rule: "cssdoc-directive",
+    message: "Unused cssdoc-expect-error: no cssdoc problem was reported on the following line.",
+    span: {
+      start: { line: directive.startLine, column: 1 },
+      end: { line: directive.endLine, column: 2 },
+    },
+    severity: severity === "error" ? "error" : "warning",
+  };
 }

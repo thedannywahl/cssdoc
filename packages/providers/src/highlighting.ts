@@ -57,45 +57,77 @@ function addStructureHighlights(
   start: number,
 ): void {
   const text = block.text.slice(start);
-  let dot: number | undefined;
-  let bracketStart: number | undefined;
-  let brackets = 0;
-  const append = (from: number, to: number, role: DocHighlight["role"]): void => {
-    for (const range of mappedRanges(block, start + from, start + to)) {
-      result.push({ ...range, role, tag: "structure" });
-    }
+  const state: StructureHighlightState = {
+    text,
+    dot: undefined,
+    bracketStart: undefined,
+    brackets: 0,
+    consume: (from, to, role) => {
+      for (const range of mappedRanges(block, start + from, start + to)) {
+        result.push({ ...range, role, tag: "structure" });
+      }
+    },
   };
-  tokenize(text, (type, from, to) => {
-    if (brackets) {
-      if (type === tokenTypes.LeftSquareBracket) brackets++;
-      else if (type === tokenTypes.RightSquareBracket) {
-        brackets--;
-        if (brackets === 0 && bracketStart !== undefined) {
-          append(bracketStart, to, "structureSelector");
-          bracketStart = undefined;
-        }
-      }
-      return;
-    }
-    if (dot !== undefined) {
-      if (type === tokenTypes.Ident && from === dot + 1) {
-        append(dot, to, "structureSelector");
-        dot = undefined;
-        return;
-      }
-      dot = undefined;
-    }
-    if (type === tokenTypes.Delim && text[from] === ".") dot = from;
-    else if (type === tokenTypes.LeftSquareBracket) {
-      bracketStart = from;
-      brackets = 1;
-    } else if (type === tokenTypes.Hash) append(from, to, "structureSelector");
-    else if (type === tokenTypes.AtKeyword) append(from, to, "structureAtRule");
-    else if (type === tokenTypes.LeftCurlyBracket || type === tokenTypes.RightCurlyBracket) {
-      append(from, to, "structurePunctuation");
-    }
-  });
-  if (bracketStart !== undefined) append(bracketStart, text.length, "structureSelector");
+  tokenize(text, (type, from, to) => consumeStructureToken(state, type, from, to));
+  if (state.bracketStart !== undefined) {
+    state.consume(state.bracketStart, text.length, "structureSelector");
+  }
+}
+
+interface StructureHighlightState {
+  text: string;
+  dot: number | undefined;
+  bracketStart: number | undefined;
+  brackets: number;
+  consume: (from: number, to: number, role: DocHighlight["role"]) => void;
+}
+
+function consumeStructureToken(
+  state: StructureHighlightState,
+  type: number,
+  from: number,
+  to: number,
+): void {
+  const { text } = state;
+  if (state.brackets > 0) {
+    consumeBracketToken(state, type, to);
+    return;
+  }
+  if (consumeClassToken(state, type, from, to)) return;
+  if (type === tokenTypes.Delim && text[from] === ".") state.dot = from;
+  else if (type === tokenTypes.LeftSquareBracket) {
+    state.bracketStart = from;
+    state.brackets = 1;
+  } else if (type === tokenTypes.Hash) state.consume(from, to, "structureSelector");
+  else if (type === tokenTypes.AtKeyword) state.consume(from, to, "structureAtRule");
+  else if (isStructureBrace(type)) state.consume(from, to, "structurePunctuation");
+}
+
+function consumeBracketToken(state: StructureHighlightState, type: number, to: number): void {
+  if (type === tokenTypes.LeftSquareBracket) state.brackets++;
+  if (type !== tokenTypes.RightSquareBracket) return;
+  state.brackets--;
+  if (state.brackets !== 0 || state.bracketStart === undefined) return;
+  state.consume(state.bracketStart, to, "structureSelector");
+  state.bracketStart = undefined;
+}
+
+function consumeClassToken(
+  state: StructureHighlightState,
+  type: number,
+  from: number,
+  to: number,
+): boolean {
+  const { dot } = state;
+  if (dot === undefined) return false;
+  state.dot = undefined;
+  if (type !== tokenTypes.Ident || from !== dot + 1) return false;
+  state.consume(dot, to, "structureSelector");
+  return true;
+}
+
+function isStructureBrace(type: number): boolean {
+  return type === tokenTypes.LeftCurlyBracket || type === tokenTypes.RightCurlyBracket;
 }
 
 function addMarkdownHighlights(
@@ -117,15 +149,31 @@ function addMarkdownHighlights(
   for (let i = 0; i + 1 < boundaries.length; i++) {
     const start = boundaries[i];
     const end = boundaries[i + 1];
-    if (blocked.some((range) => start < range.end && end > range.start)) continue;
-    const scope = markdown
-      .filter((range) => start >= range.start && end <= range.end)
-      .toSorted((a, b) => b.depth - a.depth)[0];
+    if (isBlockedRange(blocked, start, end)) continue;
+    const scope = markdownScopeAt(markdown, start, end);
     if (scope === undefined) continue;
     for (const source of map(start, end)) {
       result.push({ ...source, role: "markdown", tag, markdownKind: scope.kind });
     }
   }
+}
+
+function isBlockedRange(
+  ranges: ReadonlyArray<{ start: number; end: number }>,
+  from: number,
+  to: number,
+): boolean {
+  return ranges.some((range) => from < range.end && to > range.start);
+}
+
+function markdownScopeAt(
+  ranges: readonly MarkdownSyntaxRange[],
+  from: number,
+  to: number,
+): MarkdownSyntaxRange | undefined {
+  return ranges
+    .filter((range) => from >= range.start && to <= range.end)
+    .toSorted((a, b) => b.depth - a.depth)[0];
 }
 
 function textOffset(block: DocCommentBlock, sourceOffset: number): number {
@@ -190,107 +238,182 @@ export function highlightDocComment(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): DocHighlight[] {
-  const result: DocHighlight[] = [];
   const doc = parseDocComment(text, configuration);
-  if (doc.blocks.length === 0) {
-    const mode = configuration.proseModeFor("remarks");
-    addInlineHighlights(
-      result,
-      text,
-      mode === "plain" ? fencedProseRanges(text) : markdownCodeRanges(text, configuration),
-      (start, end) => {
-        const ranges: Array<{ start: number; end: number }> = [];
-        let lineStart = start;
-        for (let i = start; i < end; i++) {
-          if (text[i] !== CARRIAGE_RETURN_CHAR && text[i] !== LINE_FEED_CHAR) continue;
-          if (lineStart < i) ranges.push({ start: lineStart, end: i });
-          lineStart = i + 1;
-        }
-        if (lineStart < end) ranges.push({ start: lineStart, end });
-        return ranges;
-      },
-      configuration,
-      "",
-    );
-  }
+  const result = doc.blocks.length === 0 ? highlightUnscopedProse(text, configuration) : [];
   for (const [index, block] of doc.blocks.entries()) {
-    const match = TAG.exec(block.text);
-    if (!match) continue;
-    const definition = configuration.tryGetTagDefinition(match[1]);
-    if (
-      !definition ||
-      !configuration.isTagSupported(definition) ||
-      definition.syntaxKind === "inline"
-    ) {
-      continue;
-    }
-    result.push({
-      start: block.start,
-      end: block.start + match[0].length,
-      role: "blockTag",
-      tag: definition.canonicalName,
-    });
-    const next = doc.blocks[index + 1]?.start ?? text.length;
-    const body = doc.prose.find((item) => item.span.start >= block.start && item.span.start < next);
-    const proseStart = body && body.text ? textOffset(block, body.span.start) : block.text.length;
-
-    const firstLineEnding = LINE_ENDING.exec(block.text);
-    const structureStart =
-      definition.canonicalName === "structure" && firstLineEnding
-        ? firstLineEnding.index + firstLineEnding[0].length
-        : block.text.length;
-    if (body) {
-      const headerEnd = body.header.length;
-      const header = block.text.slice(match[0].length, headerEnd);
-      const inline = scanInlineTagsOutsideCode(header, [], configuration);
-      let cursor = 0;
-      for (const boundary of [...inline, { start: header.length, end: header.length }]) {
-        let start = cursor;
-        let end = boundary.start;
-        while (start < end && header[start].trim() === "") start++;
-        while (end > start && header[end - 1].trim() === "") end--;
-        for (const source of mappedRanges(block, match[0].length + start, match[0].length + end)) {
-          result.push({ ...source, role: "argument", tag: definition.canonicalName });
-        }
-        cursor = boundary.end;
-      }
-      for (const source of mappedRanges(block, headerEnd, headerEnd + 1)) {
-        result.push({ ...source, role: "divider", tag: definition.canonicalName });
-      }
-    }
-    const parts = body
-      ? [
-          { text: block.text.slice(match[0].length, proseStart), offset: match[0].length },
-          { text: body.text, offset: proseStart, mode: body.mode },
-        ]
-      : [{ text: block.text.slice(match[0].length, structureStart), offset: match[0].length }];
-    for (const part of parts) {
-      const code =
-        part.mode === "markdown"
-          ? markdownCodeRanges(part.text, configuration)
-          : fencedProseRanges(part.text);
-      addInlineHighlights(
-        result,
-        part.text,
-        code,
-        (start, end) => mappedRanges(block, part.offset + start, part.offset + end),
-        configuration,
-        definition.canonicalName,
-      );
-      if (part.mode === "markdown") {
-        addMarkdownHighlights(
-          result,
-          part.text,
-          code,
-          (start, end) => mappedRanges(block, part.offset + start, part.offset + end),
-          configuration,
-          definition.canonicalName,
-        );
-      }
-    }
-    if (definition.canonicalName === "structure") {
-      addStructureHighlights(result, block, structureStart);
-    }
+    highlightBlock(result, text, doc, index, block, configuration);
   }
   return result.toSorted((a, b) => a.start - b.start);
+}
+
+function highlightUnscopedProse(text: string, configuration: CssDocConfiguration): DocHighlight[] {
+  const result: DocHighlight[] = [];
+  const mode = configuration.proseModeFor("remarks");
+  const code = mode === "plain" ? fencedProseRanges(text) : markdownCodeRanges(text, configuration);
+  addInlineHighlights(
+    result,
+    text,
+    code,
+    (start, end) => sourceLineRanges(text, start, end),
+    configuration,
+    "",
+  );
+  return result;
+}
+
+function sourceLineRanges(
+  text: string,
+  start: number,
+  end: number,
+): Array<{ start: number; end: number }> {
+  const ranges: Array<{ start: number; end: number }> = [];
+  let lineStart = start;
+  for (let index = start; index < end; index++) {
+    if (text[index] !== CARRIAGE_RETURN_CHAR && text[index] !== LINE_FEED_CHAR) continue;
+    if (lineStart < index) ranges.push({ start: lineStart, end: index });
+    lineStart = index + 1;
+  }
+  if (lineStart < end) ranges.push({ start: lineStart, end });
+  return ranges;
+}
+
+function highlightBlock(
+  result: DocHighlight[],
+  text: string,
+  doc: ReturnType<typeof parseDocComment>,
+  index: number,
+  block: DocCommentBlock,
+  configuration: CssDocConfiguration,
+): void {
+  const match = TAG.exec(block.text);
+  if (!match) return;
+  const definition = configuration.tryGetTagDefinition(match[1]);
+  if (
+    !definition ||
+    !configuration.isTagSupported(definition) ||
+    definition.syntaxKind === "inline"
+  ) {
+    return;
+  }
+  result.push({
+    start: block.start,
+    end: block.start + match[0].length,
+    role: "blockTag",
+    tag: definition.canonicalName,
+  });
+  const next = doc.blocks[index + 1]?.start ?? text.length;
+  const body = doc.prose.find((item) => item.span.start >= block.start && item.span.start < next);
+  const proseStart = body && body.text ? textOffset(block, body.span.start) : block.text.length;
+  const structureStart = structureOffset(block, definition.canonicalName);
+  if (body) {
+    addHeaderHighlights(
+      result,
+      block,
+      match[0].length,
+      body,
+      configuration,
+      definition.canonicalName,
+    );
+  }
+  addBlockProse(
+    result,
+    block,
+    match[0].length,
+    proseStart,
+    structureStart,
+    body,
+    configuration,
+    definition.canonicalName,
+  );
+  if (definition.canonicalName === "structure") {
+    addStructureHighlights(result, block, structureStart);
+  }
+}
+
+function structureOffset(block: DocCommentBlock, tag: string): number {
+  if (tag !== "structure") return block.text.length;
+  const ending = LINE_ENDING.exec(block.text);
+  return ending ? ending.index + ending[0].length : block.text.length;
+}
+
+function addHeaderHighlights(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  tagEnd: number,
+  body: ReturnType<typeof parseDocComment>["prose"][number],
+  configuration: CssDocConfiguration,
+  tag: string,
+): void {
+  const headerEnd = body.header.length;
+  const header = block.text.slice(tagEnd, headerEnd);
+  const inline = scanInlineTagsOutsideCode(header, [], configuration);
+  let cursor = 0;
+  for (const boundary of [...inline, { start: header.length, end: header.length }]) {
+    const start = trimHeaderStart(header, cursor, boundary.start);
+    const end = trimHeaderEnd(header, start, boundary.start);
+    appendMapped(result, block, tagEnd + start, tagEnd + end, "argument", tag);
+    cursor = boundary.end;
+  }
+  appendMapped(result, block, headerEnd, headerEnd + 1, "divider", tag);
+}
+
+function trimHeaderStart(header: string, start: number, end: number): number {
+  let offset = start;
+  while (offset < end && header[offset].trim() === "") offset++;
+  return offset;
+}
+
+function trimHeaderEnd(header: string, start: number, end: number): number {
+  let offset = end;
+  while (offset > start && header[offset - 1].trim() === "") offset--;
+  return offset;
+}
+
+function appendMapped(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  start: number,
+  end: number,
+  role: DocHighlight["role"],
+  tag: string,
+): void {
+  for (const source of mappedRanges(block, start, end)) result.push({ ...source, role, tag });
+}
+
+function addBlockProse(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  tagEnd: number,
+  proseStart: number,
+  structureStart: number,
+  body: ReturnType<typeof parseDocComment>["prose"][number] | undefined,
+  configuration: CssDocConfiguration,
+  tag: string,
+): void {
+  const parts = body
+    ? [
+        { text: block.text.slice(tagEnd, proseStart), offset: tagEnd },
+        { text: body.text, offset: proseStart, mode: body.mode },
+      ]
+    : [{ text: block.text.slice(tagEnd, structureStart), offset: tagEnd }];
+  for (const part of parts) addProsePart(result, block, part, configuration, tag);
+}
+
+function addProsePart(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  part: { text: string; offset: number; mode?: string },
+  configuration: CssDocConfiguration,
+  tag: string,
+): void {
+  const code =
+    part.mode === "markdown"
+      ? markdownCodeRanges(part.text, configuration)
+      : fencedProseRanges(part.text);
+  const map = (start: number, end: number) =>
+    mappedRanges(block, part.offset + start, part.offset + end);
+  addInlineHighlights(result, part.text, code, map, configuration, tag);
+  if (part.mode === "markdown") {
+    addMarkdownHighlights(result, part.text, code, map, configuration, tag);
+  }
 }
