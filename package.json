@@ -34,6 +34,7 @@
     "fallow": "catalog:",
     "fallow-similar-code": "catalog:",
     "fallow-type-aware": "catalog:",
+    "jsonc-parser": "catalog:",
     "oxc-parser": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",

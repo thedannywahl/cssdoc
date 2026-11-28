@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { parse, printParseErrorCode } from "jsonc-parser";
+
 /* oxlint-disable node/no-process-env -- Reject ambient coverage overrides before invoking the native CLI. */
 const environment = process.env;
 /* oxlint-enable node/no-process-env */
@@ -10,7 +12,15 @@ for (const name of ["FALLOW_COVERAGE", "FALLOW_COVERAGE_ROOT"]) {
   }
 }
 
-const config = JSON.parse(readFileSync(resolve(".fallowrc.json"), "utf8"));
+const configText = readFileSync(resolve(".fallowrc.jsonc"), "utf8");
+const parseErrors = [];
+const config = parse(configText, parseErrors, { allowTrailingComma: true });
+if (parseErrors.length > 0) {
+  const details = parseErrors
+    .map(({ error, offset }) => `${printParseErrorCode(error)} at offset ${offset}`)
+    .join(", ");
+  throw new Error(`Invalid .fallowrc.jsonc: ${details}`);
+}
 for (const name of ["coverage", "coverageRoot"]) {
   const value = config.health?.[name];
   if (value !== undefined && value !== null) {

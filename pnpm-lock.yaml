@@ -513,6 +513,9 @@ importers:
       fallow-type-aware:
         specifier: 'catalog:'
         version: 3.50.0
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0

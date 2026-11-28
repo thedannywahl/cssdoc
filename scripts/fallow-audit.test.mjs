@@ -40,7 +40,7 @@ function git(dir, ...args) {
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-fallow-audit-"));
   temporary.push(dir);
-  writeFileSync(join(dir, ".fallowrc.json"), JSON.stringify(config));
+  writeFileSync(join(dir, ".fallowrc.jsonc"), JSON.stringify(config));
   writeFileSync(join(dir, ".gitignore"), "node_modules/\nreport.json\n");
   writeFileSync(join(dir, "package.json"), '{"name":"audit-fixture","private":true}');
   writeFileSync(join(dir, "main.ts"), 'import { value } from "./library.ts"; console.log(value);');
