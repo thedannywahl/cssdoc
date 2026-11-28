@@ -579,31 +579,45 @@ function normalizeSelectorNode(node: CssNode, state: SelectorNormalization): voi
     case "ClassSelector":
     case "IdSelector":
     case "PseudoClassSelector":
-    case "PseudoElementSelector": {
-      const name = ident.decode(node.name);
-      node.name = ident.encode(
-        node.type === "PseudoClassSelector" || node.type === "PseudoElementSelector"
-          ? asciiLower(name)
-          : name,
-      );
-      break;
-    }
+    case "PseudoElementSelector":
+      normalizeSelectorName(node);
+      return;
     case "Identifier":
-      if (node.name.includes("|")) state.unsupported = true;
-      else node.name = ident.encode(ident.decode(node.name));
-      break;
+      normalizeSelectorIdentifier(node, state);
+      return;
     case "TypeSelector":
       if (node.name.includes("\\") || node.name.includes("|")) state.unsupported = true;
-      break;
+      return;
     case "AttributeSelector":
       normalizeSelectorAttribute(node);
-      break;
+      return;
     case "Raw":
       if (!state.normalizedRaw.has(node)) state.unsupported = true;
       break;
     default:
       break;
   }
+}
+
+function normalizeSelectorName(
+  node: Extract<
+    CssNode,
+    {
+      type: "ClassSelector" | "IdSelector" | "PseudoClassSelector" | "PseudoElementSelector";
+    }
+  >,
+): void {
+  const name = ident.decode(node.name);
+  node.name = ident.encode(
+    node.type === "PseudoClassSelector" || node.type === "PseudoElementSelector"
+      ? asciiLower(name)
+      : name,
+  );
+}
+
+function normalizeSelectorIdentifier(node: Identifier, state: SelectorNormalization): void {
+  if (node.name.includes("|")) state.unsupported = true;
+  else node.name = ident.encode(ident.decode(node.name));
 }
 
 function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSelector" }>): void {
@@ -616,6 +630,35 @@ function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSel
   }
 }
 
+function validSelectorShape(
+  ast: Extract<CssNode, { type: "Selector" }>,
+  kind: SelectorMemberOccurrence["kind"],
+): boolean {
+  const { first } = ast.children;
+  if (kind === "pseudo-element") {
+    return ast.children.size === 1 && first?.type === "PseudoElementSelector" && !first.children;
+  }
+  if (kind !== "state") return true;
+  return (
+    ast.children.size === 1 &&
+    (first?.type === "ClassSelector" ||
+      first?.type === "AttributeSelector" ||
+      first?.type === "PseudoClassSelector")
+  );
+}
+
+function normalizedSelectorKey(ast: Extract<CssNode, { type: "Selector" }>): SelectorKey {
+  const state: SelectorNormalization = {
+    invalid: false,
+    unsupported: false,
+    normalizedRaw: new Set(),
+  };
+  walk(ast, (node) => normalizeSelectorNode(node, state));
+  if (state.invalid) return { status: "invalid" };
+  if (state.unsupported) return { status: "unsupported" };
+  return { status: "valid", key: generate(ast) };
+}
+
 function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): SelectorKey {
   try {
     const ast = parse(input, {
@@ -624,37 +667,42 @@ function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): Sel
         throw error;
       },
     });
-    if (ast.type !== "Selector" || ast.children.size === 0) return { status: "invalid" };
-    const { first } = ast.children;
-    if (
-      kind === "pseudo-element" &&
-      (ast.children.size !== 1 || first?.type !== "PseudoElementSelector" || first.children)
-    ) {
+    if (ast.type !== "Selector" || ast.children.size === 0 || !validSelectorShape(ast, kind)) {
       return { status: "invalid" };
     }
-    if (
-      kind === "state" &&
-      (ast.children.size !== 1 ||
-        (first?.type !== "ClassSelector" &&
-          first?.type !== "AttributeSelector" &&
-          first?.type !== "PseudoClassSelector"))
-    ) {
-      return { status: "invalid" };
-    }
-
-    const state: SelectorNormalization = {
-      invalid: false,
-      unsupported: false,
-      normalizedRaw: new Set(),
-    };
-    walk(ast, (node) => normalizeSelectorNode(node, state));
-    if (state.invalid) return { status: "invalid" };
-    if (state.unsupported) return { status: "unsupported" };
-    return { status: "valid", key: generate(ast) };
+    return normalizedSelectorKey(ast);
   } catch (error) {
     if (error instanceof SyntaxError) return { status: "invalid" };
     throw error;
   }
+}
+
+function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMemberOccurrence["kind"] {
+  return (
+    kind === "modifier" ||
+    kind === "part" ||
+    kind === "wrapper" ||
+    kind === "state" ||
+    kind === "pseudo-element"
+  );
+}
+
+function resolveSelectorOccurrences(
+  record: ReferenceCandidate,
+  memberKind: SelectorMemberOccurrence["kind"],
+  key: string,
+): SelectorMemberResolution {
+  if (!record.selectorMembersComplete || !record.selectorMemberOccurrences) {
+    return { status: "unavailable", candidates: [record] };
+  }
+  const candidates: SelectorMemberCandidate[] = [];
+  for (const occurrence of record.selectorMemberOccurrences) {
+    if (occurrence.kind !== memberKind) continue;
+    const candidateKey = selectorKey(occurrence.selector, occurrence.kind);
+    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
+    if (candidateKey.key === key) candidates.push({ record, occurrence });
+  }
+  return resolveMemberCandidates(candidates);
 }
 
 /**
@@ -672,14 +720,7 @@ export function resolveSelectorMemberReference(
   lookup: ReferenceLookup,
 ): SelectorMemberResolution {
   const { member } = reference;
-  if (
-    !member ||
-    (member.kind !== "modifier" &&
-      member.kind !== "part" &&
-      member.kind !== "wrapper" &&
-      member.kind !== "state" &&
-      member.kind !== "pseudo-element")
-  ) {
+  if (!member || !isSelectorMemberKind(member.kind)) {
     return { status: "unavailable", candidates: [] };
   }
   const key = selectorKey(member.subject, member.kind);
@@ -687,18 +728,7 @@ export function resolveSelectorMemberReference(
   if (key.status === "unsupported") return { status: "unavailable", candidates: [] };
   const resolution = resolveMemberRecord(reference, lookup);
   if (resolution.status !== "resolved") return resolution;
-  const record = resolution.candidate;
-  if (!record.selectorMembersComplete || !record.selectorMemberOccurrences) {
-    return { status: "unavailable", candidates: [record] };
-  }
-  const candidates: SelectorMemberCandidate[] = [];
-  for (const occurrence of record.selectorMemberOccurrences) {
-    if (occurrence.kind !== member.kind) continue;
-    const candidateKey = selectorKey(occurrence.selector, occurrence.kind);
-    if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
-    if (candidateKey.key === key.key) candidates.push({ record, occurrence });
-  }
-  return resolveMemberCandidates(candidates);
+  return resolveSelectorOccurrences(resolution.candidate, member.kind, key.key);
 }
 
 /** One CSS `@scope` occurrence and its owning record. */
