@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
 import { expect, test } from "vite-plus/test";
 
 import grammar from "../grammarkdown.tmLanguage.json" with { type: "json" };
@@ -16,6 +15,8 @@ test("is a well-formed TextMate grammar", () => {
   expect(Array.isArray(grammar.patterns)).toBe(true);
   expect(grammar.patterns.length).toBeGreaterThan(0);
 });
+
+/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
 
 test("composed rules retain grammarkdown token and capture behavior", () => {
   const { production, parameters, nonterminal, codepoint, directive } = buildGrammar().repository;
@@ -36,6 +37,8 @@ test("composed rules retain grammarkdown token and capture behavior", () => {
   expect(new RegExp(`^${directive.match!}$`).test("@define")).toBe(true);
   expect(new RegExp(`^${directive.match!}$`).test("@defineMore")).toBe(false);
 });
+
+/* oxlint-enable eslint/require-unicode-regexp */
 
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};

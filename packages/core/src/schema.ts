@@ -228,10 +228,10 @@ type Mutable<T> =
       ? { -readonly [Key in keyof T as Key extends number ? string : Key]: Mutable<T[Key]> }
       : T;
 type RuntimeEntry = typeof model.CssDocEntry.infer;
+/* oxlint-disable typescript/no-unnecessary-type-parameters -- Fresh generic signatures distinguish exact types, including optional-field drift. */
 type Equal<Left, Right> =
-  // Fresh generic signatures distinguish exact types, including optional-field drift.
-  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
   (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
+/* oxlint-enable typescript/no-unnecessary-type-parameters */
 type CheckedRuntimeEntry =
   Equal<Mutable<CssDocEntry>, RuntimeEntry> extends true ? RuntimeEntry : never;
 const validateModel = model.CssDocModel;

@@ -12,12 +12,15 @@ type NamedRegExpExecArray<Names extends string> = Omit<RegExpExecArray, "groups"
   groups: Record<Names, string | undefined>;
 };
 
+/* oxlint-disable typescript/method-signature-style -- Preserve the narrowed exec overload before RegExp. */
+
 /** A native regex whose exec method exposes a known set of named captures. */
 export type NamedRegExp<Names extends string> = {
   /** Execute the native regex, returning typed captures or null when it doesn't match. */
-  // oxlint-disable-next-line typescript/method-signature-style -- Preserve the narrowed exec overload before RegExp.
   exec(input: string): NamedRegExpExecArray<Names> | null;
 } & RegExp;
+
+/* oxlint-enable typescript/method-signature-style */
 
 /** Pattern metadata derived from a native regex or literal syntax primitive. */
 export interface UnifiedPatternDef {

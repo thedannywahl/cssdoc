@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
 import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
 import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
@@ -148,6 +147,8 @@ test("member names get semantic scopes: record name, modifier like part, cssstat
   expect(g.repository["block-tag"]?.match).not.toContain("cssstate");
 });
 
+/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
+
 test("@selector and @pseudo have value highlighting, but @class is not a tag", () => {
   const g = buildInjectionGrammar();
   const partTagMatch = g.repository["part-tag"]?.match ?? "";
@@ -159,6 +160,8 @@ test("@selector and @pseudo have value highlighting, but @class is not a tag", (
   expect(g.repository["block-tag"]?.match).not.toContain("pseudo");
   expect(new RegExp(g.repository["block-tag"]?.match ?? "").test("@class")).toBe(false);
 });
+
+/* oxlint-enable eslint/require-unicode-regexp */
 
 test("@structure region highlights nested @scope and @variant with names", () => {
   const g = buildInjectionGrammar();
@@ -252,6 +255,8 @@ test("@structure region highlights cardinality modifiers", () => {
   expect(cardinalityPattern).toBeDefined();
 });
 
+/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
+
 test("record-tag highlights a dotted qualified name in full, not just the segment before the dot", () => {
   const g = buildInjectionGrammar();
   const re = new RegExp(g.repository["record-tag"]?.match ?? "");
@@ -279,10 +284,14 @@ test.each(["memberOf", "member"])("@%s highlights its name and private keyword",
   expect(rule?.captures?.["3"]?.name).toBe("storage.modifier.cssdoc");
 });
 
+/* oxlint-enable eslint/require-unicode-regexp */
+
 test("@annotations is highlighted as a block tag", () => {
   const g = buildInjectionGrammar();
   expect(g.repository["block-tag"]?.match).toContain("annotations");
 });
+
+/* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
 
 test("at-rule grammar highlights typed record refs and profile suffixes", () => {
   const g = buildAtRuleInjectionGrammar();
@@ -315,3 +324,5 @@ test("the removed record tag is not highlighted in doc comments", () => {
     expect(new RegExp(g.repository[name]?.match ?? "").test("@layout shell")).toBe(false);
   }
 });
+
+/* oxlint-enable eslint/require-unicode-regexp */

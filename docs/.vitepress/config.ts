@@ -69,8 +69,9 @@ const config: UserConfig = defineConfig({
     codeTransformers: [
       {
         preprocess(code, options) {
-          // oxlint-disable-next-line eslint/no-underscore-dangle -- Shiki exposes this metadata key.
+          /* oxlint-disable eslint/no-underscore-dangle -- Shiki exposes this metadata key. */
           const diagnostic = EXAMPLE_DIAGNOSTIC.exec(options.meta?.__raw ?? "");
+          /* oxlint-enable eslint/no-underscore-dangle */
           if (!diagnostic) return;
           const [, level, target] = diagnostic;
           const start = code.indexOf(target);
