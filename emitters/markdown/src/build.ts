@@ -207,46 +207,95 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   return { entries, pages, indexPath, sidebarPath };
 }
 
-function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, baseHref: string) {
-  // Resolve an `@structure` sibling-component class to its page (for cross-links + the Subcomponents
-  // section), unless the caller supplied its own resolver.
-  const componentByClass = new Map<string, { name: string; href: string }>();
+type ComponentLink = { name: string; href: string };
+type MemberLink = { name: string; href: string };
+
+function addLocalComponents(
+  componentByClass: Map<string, ComponentLink>,
+  entries: CssDocEntry[],
+  baseHref: string,
+): void {
   for (const e of entries) {
     const info = { name: e.name, href: `${baseHref}${e.name}.md` };
     componentByClass.set(stripDot(e.className), info);
     componentByClass.set(e.name, info);
   }
-  // A referenced upstream provider component links to its own page (via the provider's `href`); local
-  // components win a name clash. Providers without a resolvable href aren't cross-linked.
-  for (const e of options.providers?.entries ?? []) {
-    if (!options.includeInternal && e.visibility === "internal") continue;
-    const cls = stripDot(e.className);
-    const href = options.providers?.href(cls);
-    if (href && !componentByClass.has(cls)) componentByClass.set(cls, { name: e.name, href });
-    if (href && !componentByClass.has(e.name)) componentByClass.set(e.name, { name: e.name, href });
+}
+
+function addProviderComponents(
+  componentByClass: Map<string, ComponentLink>,
+  options: BuildCssApiOptions,
+): void {
+  const providers = options.providers;
+  if (!providers) return;
+  for (const entry of providers.entries) {
+    addProviderComponent(componentByClass, entry, providers, options.includeInternal ?? false);
   }
+}
+
+function addProviderComponent(
+  componentByClass: Map<string, ComponentLink>,
+  entry: NonNullable<BuildCssApiOptions["providers"]>["entries"][number],
+  providers: NonNullable<BuildCssApiOptions["providers"]>,
+  includeInternal: boolean,
+): void {
+  if (!includeInternal && entry.visibility === "internal") return;
+  const className = stripDot(entry.className);
+  const href = providers.href(className);
+  if (!href) return;
+  if (!componentByClass.has(className)) {
+    componentByClass.set(className, { name: entry.name, href });
+  }
+  if (!componentByClass.has(entry.name)) {
+    componentByClass.set(entry.name, { name: entry.name, href });
+  }
+}
+
+function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, baseHref: string) {
+  // Resolve sibling components from local entries first, then visible upstream providers.
+  const componentByClass = new Map<string, ComponentLink>();
+  addLocalComponents(componentByClass, entries, baseHref);
+  addProviderComponents(componentByClass, options);
   return componentByClass;
+}
+
+function addMemberOfLinks(
+  membersByParent: Map<string, MemberLink[]>,
+  entries: CssDocEntry[],
+  baseHref: string,
+): void {
+  for (const entry of entries) {
+    if (!entry.memberOf) continue;
+    const list = membersByParent.get(entry.memberOf.component) ?? [];
+    list.push({ name: entry.name, href: `${baseHref}${entry.name}.md` });
+    membersByParent.set(entry.memberOf.component, list);
+  }
+}
+
+function addDeclaredMemberLinks(
+  membersByParent: Map<string, MemberLink[]>,
+  entries: CssDocEntry[],
+  baseHref: string,
+): void {
+  for (const entry of entries) {
+    for (const name of entry.members ?? []) {
+      const list = membersByParent.get(entry.name) ?? [];
+      if (!list.some((member) => member.name === name)) {
+        list.push({ name, href: `${baseHref}${name}.md` });
+      }
+      membersByParent.set(entry.name, list);
+    }
+  }
 }
 
 function memberLookup(entries: CssDocEntry[], baseHref: string) {
   // `@memberOf` feeds the parent's Subcomponents section from the inverse direction — a member doesn't
   // need to be nested in the parent's own `@structure` tree.
-  const membersByParent = new Map<string, Array<{ name: string; href: string }>>();
-  for (const e of entries) {
-    if (!e.memberOf) continue;
-    const list = membersByParent.get(e.memberOf.component) ?? [];
-    list.push({ name: e.name, href: `${baseHref}${e.name}.md` });
-    membersByParent.set(e.memberOf.component, list);
-  }
+  const membersByParent = new Map<string, MemberLink[]>();
+  addMemberOfLinks(membersByParent, entries, baseHref);
   // `@members` declares the same relationship from the parent's side, for members whose name doesn't
   // dot off this record — merged in, de-duped by name.
-  for (const e of entries) {
-    for (const name of e.members ?? []) {
-      const list = membersByParent.get(e.name) ?? [];
-      if (!list.some((m) => m.name === name)) list.push({ name, href: `${baseHref}${name}.md` });
-      membersByParent.set(e.name, list);
-    }
-  }
+  addDeclaredMemberLinks(membersByParent, entries, baseHref);
   return membersByParent;
 }
 
