@@ -35,6 +35,16 @@ function framedLineEnd(raw: string, cursor: number, end: number): number {
   return lineEnd;
 }
 
+function commentLineEnding(raw: string, lineEnd: number, end: number): FramedCommentLine["ending"] {
+  if (lineEnd >= end) return "";
+  return raw[lineEnd] === LINE_FEED_CHAR ? LINE_FEED_CHAR : CARRIAGE_RETURN_CHAR;
+}
+
+function commentPrefixLength(rawLine: string, prefixes: "framed" | "none"): number {
+  if (prefixes === "none") return 0;
+  return FRAMED_COMMENT_LINE_PREFIX.exec(rawLine)?.[0].length ?? 0;
+}
+
 /**
  * Remove comment delimiters and optionally remove leading comment markers without losing offsets.
  *
@@ -51,16 +61,9 @@ export function frameCommentLines(raw: string, prefixes: "framed" | "none"): Fra
 
   for (let cursor = start; cursor <= end;) {
     const lineEnd = framedLineEnd(raw, cursor, end);
-    const ending =
-      lineEnd < end
-        ? raw[lineEnd] === LINE_FEED_CHAR
-          ? LINE_FEED_CHAR
-          : CARRIAGE_RETURN_CHAR
-        : "";
+    const ending = commentLineEnding(raw, lineEnd, end);
     const rawLine = raw.slice(cursor, lineEnd);
-    const prefix =
-      prefixes === "framed" ? FRAMED_COMMENT_LINE_PREFIX.exec(rawLine)?.[0] : undefined;
-    const prefixLength = prefix?.length ?? 0;
+    const prefixLength = commentPrefixLength(rawLine, prefixes);
     const lineStart = cursor + prefixLength;
     lines.push({ text: raw.slice(lineStart, lineEnd), start: lineStart, end: lineEnd, ending });
     if (lineEnd === end) break;
