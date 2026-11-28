@@ -2334,11 +2334,13 @@ test("parseCssDocs surfaces annotations, refs, and decorators on entries", () =>
  * @ref 1
  * @readonly
  * @noextend
+ * @sealed
+ * @frozen
  */
 .card {}`);
   expect(entry.annotations).toEqual([{ ref: 1, text: "Prevent shrinking" }]);
   expect(entry.refs).toEqual([1]);
-  expect(entry.decorators).toEqual(["readonly", "preventExtensions"]);
+  expect(entry.decorators).toEqual(["readonly", "preventExtensions", "sealed", "frozen"]);
 });
 
 test("@ref with inline prose stores the annotation without @annotations block", () => {

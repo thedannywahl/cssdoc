@@ -779,6 +779,15 @@ function entryAnnotations(doc: ParsedDoc, acc: Collected): CssDocEntry["annotati
   ];
 }
 
+function entryDecorators(doc: ParsedDoc): CssDocEntry["decorators"] {
+  return [
+    ...(doc.decorators.isReadonly ? (["readonly"] as const) : []),
+    ...(doc.decorators.preventExtensions ? (["preventExtensions"] as const) : []),
+    ...(doc.decorators.sealed ? (["sealed"] as const) : []),
+    ...(doc.decorators.frozen ? (["frozen"] as const) : []),
+  ];
+}
+
 function assembleEntry(
   name: string,
   doc: ParsedDoc,
@@ -791,12 +800,6 @@ function assembleEntry(
   );
   const consumedTokens = entryConsumedTokens(doc, acc);
   applyWrapperDescriptions(doc);
-  const decorators = [
-    ...(doc.decorators.isReadonly ? (["readonly"] as const) : []),
-    ...(doc.decorators.preventExtensions ? (["preventExtensions"] as const) : []),
-    ...(doc.decorators.sealed ? (["sealed"] as const) : []),
-    ...(doc.decorators.frozen ? (["frozen"] as const) : []),
-  ];
   const elements = resolveElementConstraints(doc.elements);
   const memberDeclarations = entryMemberDeclarations(doc);
   const members = memberDeclarations.map((m) => m.name);
@@ -828,7 +831,7 @@ function assembleEntry(
     ...entryDocumentationFields(doc),
     annotations: entryAnnotations(doc, acc),
     refs: [...doc.refs, ...acc.refs, ...(doc.namedRefs ?? [])],
-    decorators,
+    decorators: entryDecorators(doc),
     compat: doc.compat,
     related: doc.related,
     ...(doc.memberOf ? { memberOf: doc.memberOf } : {}),
