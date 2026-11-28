@@ -46,7 +46,8 @@ CI records native verification, workspace and entry inventories, full analysis, 
 production scan. Reports are uploaded even when advisory findings produce a nonzero exit.
 Existing build, check, test, and publish checks remain required.
 
-Dead-code, architecture, duplication, and health gates aren't required yet.
+Full and production dead-code/dependency gates now run through `vp run check:fallow` as part of
+the existing check and readiness paths. Architecture, duplication, and health gates aren't required yet.
 The remaining rollout stages must resolve findings and demonstrate regression failures before
 the corresponding gate joins release readiness.
 
@@ -90,3 +91,21 @@ The full scan now has zero unused runtime or development dependencies, undeclare
 or test-only runtime dependencies. Private-export cleanup is still in progress.
 All 21 editor tests pass with the new resolver, including actual bundled-server startup,
 diagnostics, workspace discovery, and configuration reloads. Workspace checks are warning-free.
+
+Private helper types and schema constants no longer advertise unused source-only exports.
+Their structural public types remain available through the same package entry points.
+The plain grammar implementation is named `parsePlainDocComment`; `/lite` still exports it
+as `parseDocComment`, while the main entry retains its Markdown-aware implementation.
+The two TextMate grammars intentionally keep named and default Shiki registrations, with
+one precise duplicate-alias exception per binding in the root configuration.
+
+The CLI's program factory and host runtime live in a production module imported by its thin
+argument runner. Tests use that same module rather than keeping test-only exports on the
+executable entry. The editor's edit test derives its input type from the production formatter.
+Root scripts and the two docs build-only plugins stay in the full graph but are excluded from
+production discovery; they don't ship as runtime modules.
+
+Both strict dead-code reports now have **zero findings**. A reachable scratch module demonstrated
+that an unused private export, unused development dependency, and undeclared import all produce
+their expected findings and exit 1. A separate unused runtime dependency made the production
+gate exit 1. The probes are restored, and both clean scans pass again.

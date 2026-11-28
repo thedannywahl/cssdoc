@@ -120,7 +120,7 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "vp run sync:regex:check && vp check && vp run lint:json && vp run docs:lint && vpx scripts/sync-model-schema.ts --check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
+            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && vpx scripts/sync-model-schema.ts --check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.ts" },
@@ -130,6 +130,11 @@ const config: UserConfig = mergeConfig(
           cache: false,
           command:
             "mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+        },
+        "check:fallow": {
+          cache: false,
+          command:
+            "vp exec fallow dead-code --fail-on-issues --no-cache && vp exec fallow dead-code --production --fail-on-issues --no-cache",
         },
         test: { cache: false, command: "vp run -r test" },
         "check:publish": {
