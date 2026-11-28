@@ -42,6 +42,52 @@ function diagnosticCodes(params: unknown): string[] | undefined {
   return params.diagnostics.map((diagnostic) => diagnostic.code);
 }
 
+function initializeSmokeDocument(send: (message: unknown) => void): void {
+  send({ jsonrpc: "2.0", method: "initialized", params: {} });
+  send({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: {
+      textDocument: {
+        uri: "file:///smoke.css",
+        languageId: "css",
+        version: 1,
+        text: "/**\n * @component smoke\n */\n.smoke { color: red; }", // intentionally lacks @summary
+      },
+    },
+  });
+}
+
+function resolveSmokeDiagnostics(
+  params: unknown,
+  resolve: (codes: string[]) => void,
+  reject: (error: Error) => void,
+): void {
+  const codes = diagnosticCodes(params);
+  if (codes === undefined) {
+    reject(new Error("Expected LSP diagnostics with string codes"));
+    return;
+  }
+  resolve(codes);
+}
+
+function processSmokeMessage(
+  message: unknown,
+  send: (message: unknown) => void,
+  resolve: (codes: string[]) => void,
+  reject: (error: Error) => void,
+): void {
+  if (!isRecord(message)) {
+    reject(new Error("Expected an LSP message object"));
+    return;
+  }
+  if (message.id === 1) initializeSmokeDocument(send);
+  if (message.id === 2) send({ jsonrpc: "2.0", method: "exit" });
+  if (message.method === "textDocument/publishDiagnostics") {
+    resolveSmokeDiagnostics(message.params, resolve, reject);
+  }
+}
+
 function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buffer {
   let remaining = buffer;
   for (;;) {
@@ -83,36 +129,7 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   let buf: Buffer = Buffer.alloc(0);
   server.stdout.on("data", (chunk: Buffer) => {
     buf = Buffer.concat([buf, chunk]);
-    buf = consumeFrames(buf, (msg) => {
-      if (typeof msg !== "object" || msg === null) {
-        reject(new Error("Expected an LSP message object"));
-        return;
-      }
-      if ("id" in msg && msg.id === 1) {
-        send({ jsonrpc: "2.0", method: "initialized", params: {} });
-        send({
-          jsonrpc: "2.0",
-          method: "textDocument/didOpen",
-          params: {
-            textDocument: {
-              uri: "file:///smoke.css",
-              languageId: "css",
-              version: 1,
-              text: "/**\n * @component smoke\n */\n.smoke { color: red; }", // no @summary
-            },
-          },
-        });
-      }
-      if ("id" in msg && msg.id === 2) send({ jsonrpc: "2.0", method: "exit" });
-      if ("method" in msg && msg.method === "textDocument/publishDiagnostics") {
-        const codes = "params" in msg ? diagnosticCodes(msg.params) : undefined;
-        if (codes === undefined) {
-          reject(new Error("Expected LSP diagnostics with string codes"));
-          return;
-        }
-        resolve(codes);
-      }
-    });
+    buf = consumeFrames(buf, (message) => processSmokeMessage(message, send, resolve, reject));
   });
 
   send({
