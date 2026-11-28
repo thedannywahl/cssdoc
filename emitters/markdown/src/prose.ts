@@ -110,26 +110,33 @@ export function sanitizeMarkdownLinks(text: string): string {
 function escapeMarkdown(text: string): string {
   const tree: Node = fromMarkdown(text);
   const edits: Edit[] = [];
-  const visit = (node: Node): void => {
+  const markdownCodeEdit = (node: Node): Edit | undefined => {
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
     if (
-      start !== undefined &&
-      end !== undefined &&
-      (node.type === "code" || node.type === "inlineCode")
+      start === undefined ||
+      end === undefined ||
+      (node.type !== "code" && node.type !== "inlineCode")
     ) {
-      const source = text.slice(start, end);
-      const fenced = source.startsWith(BACKTICK_CHAR) || source.startsWith(TILDE_CHAR);
-      const protect =
-        (node.type === "inlineCode" || !fenced) && node.value?.includes(BRACE_OPEN_CHAR.repeat(2));
-      edits.push({
-        start,
-        end,
-        text:
-          protect && node.value !== undefined
-            ? vueSafeCode(node.value, node.type === "inlineCode")
-            : source,
-      });
+      return undefined;
+    }
+    const source = text.slice(start, end);
+    const fenced = source.startsWith(BACKTICK_CHAR) || source.startsWith(TILDE_CHAR);
+    const protect =
+      (node.type === "inlineCode" || !fenced) && node.value?.includes(BRACE_OPEN_CHAR.repeat(2));
+    return {
+      start,
+      end,
+      text:
+        protect && node.value !== undefined
+          ? vueSafeCode(node.value, node.type === "inlineCode")
+          : source,
+    };
+  };
+  const visit = (node: Node): void => {
+    const edit = markdownCodeEdit(node);
+    if (edit) {
+      edits.push(edit);
       return;
     }
     for (const child of node.children ?? []) visit(child);

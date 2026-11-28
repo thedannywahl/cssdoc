@@ -635,10 +635,10 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 95 findings: 23
-error-level complexity findings and 72 advisory findings. That is 89 fewer blockers than the
-112-error starting candidate; the warning count is tracked separately because it includes
-estimated-CRAP findings. Refactoring has covered the core block and Markdown boundary scanners,
+Using the same temporary 15/10 candidate config, the latest report has 95 findings: 22
+error-level complexity findings and 73 advisory findings. That is 90 fewer blockers than the
+112-error starting candidate; the advisory count is tracked separately because it includes
+estimated-CRAP findings and can move as helpers are measured. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
 and core reference, inline-tag, prose configuration, Markdown-mode, doc-comment grammar, entry
 assembly, structure at-rule detection/scanning, comment framing, modifier analysis/dispatch,
@@ -652,8 +652,9 @@ tags, at-rules, and record builds; and core element profiles, selector states, s
 part-description merges, and record segmentation; and language-server sibling resolution, usage
 hover composition, attribute usage collection, and semantic-token generation; and regex dimension
 fragment validation; JSON parsing and schema validation for configuration files; and private-link
-visibility projection. The current 20/15 health gate remains unchanged and passes at 96 (A);
-stricter budgets remain unpromoted pending the remaining refactors and pass/fail fixtures.
+visibility projection; and Markdown prose code escaping. The current 20/15 health gate remains
+unchanged and passes at 96 (A); stricter budgets remain unpromoted pending the remaining refactors
+and pass/fail fixtures.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail
