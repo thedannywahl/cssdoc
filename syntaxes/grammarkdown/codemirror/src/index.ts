@@ -120,6 +120,19 @@ function ruleAt(
   return undefined;
 }
 
+function consumeConstraintDelimiter(
+  line: string,
+  pos: number,
+  constraint: boolean,
+  add: AddToken,
+): boolean | undefined {
+  const opens = !constraint && line[pos] === BRACKET_OPEN_CHAR;
+  const closes = constraint && line[pos] === BRACKET_CLOSE_CHAR;
+  if (!opens && !closes) return undefined;
+  add(pos, pos + 1, "punct");
+  return !constraint;
+}
+
 function tokenizeLine(
   line: string,
   lineOffset: number,
@@ -137,12 +150,9 @@ function tokenizeLine(
       continue;
     }
 
-    if (
-      (!constraint && line[pos] === BRACKET_OPEN_CHAR) ||
-      (constraint && line[pos] === BRACKET_CLOSE_CHAR)
-    ) {
-      add(pos, pos + 1, "punct");
-      constraint = !constraint;
+    const nextConstraint = consumeConstraintDelimiter(line, pos, constraint, add);
+    if (nextConstraint !== undefined) {
+      constraint = nextConstraint;
       pos++;
       continue;
     }

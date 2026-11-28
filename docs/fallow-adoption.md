@@ -635,8 +635,8 @@ have no findings under either policy.
 
 ### Stage 7 refactoring progress (ongoing)
 
-Using the same temporary 15/10 candidate config, the latest report has 88 findings: 15
-error-level complexity findings and 73 advisory findings. That is 97 fewer blockers than the
+Using the same temporary 15/10 candidate config, the latest report has 87 findings: 14
+error-level complexity findings and 73 advisory findings. That is 98 fewer blockers than the
 112-error starting candidate; the advisory count is tracked separately because it includes
 estimated-CRAP findings and can move as helpers are measured. Refactoring has covered the core block and Markdown boundary scanners,
 Markdown-link sanitization and prose URL validation, index selector and prelude normalization,
@@ -658,7 +658,8 @@ unpromoted pending the remaining refactors and pass/fail fixtures. Language-serv
 settings and configuration/style-sheet discovery are also split into validation and traversal
 helpers; LLM modifier metadata uses focused formatting helpers; CLI pretty output separates
 per-file rendering and severity counts; and CSSDoc CodeMirror highlighting maps structure,
-Markdown, and inline roles through focused helpers.
+Markdown, and inline roles through focused helpers. The Grammarkdown CodeMirror tokenizer
+delegates constraint delimiter transitions.
 
 Core, index, Markdown, and the language server account for most candidate errors. Keep the
 stricter health limits advisory until those findings are refactored and the planned pass/fail
