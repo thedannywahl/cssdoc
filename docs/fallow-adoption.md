@@ -590,16 +590,78 @@ native stdout redirection when saving its JSON, since the pin rejects `--output-
 No bindings, flag gate, paid monitoring, automatic similarity refactor, or Stage 7 tightening
 has been enabled.
 
+### Stage 7 starting baseline
+
+Stage 7 started from clean commit `3c7e11bd` with the pinned Fallow 3.50.0. The root
+configuration is now `.fallowrc.jsonc`; Fallow auto-discovers it, and the graph-only health
+guard parses it as JSONC. The migration passed `vp run check` (45/45 tasks).
+
+The current 20/15 health limits analyze 3,848 functions across 252 files. The project remains
+A (95 rounded by the CLI; the previous first-green report was 95.2), with unit size (-4.1) and
+coupling (-0.7) as the score deductions. The current policy has 118 warning-only findings and
+zero blocking health findings.
+
+The proposed 15/10 health thresholds with `cyclomaticPolicy: "literal-membership"` were
+measured in a temporary config, not enabled. They produce 172 findings: 112 error-level
+complexity findings and 60 warning-only estimated-CRAP findings. The package counts below show
+the current-policy findings and the proposed-policy error/warning split; packages not listed
+have no findings under either policy.
+
+| Workspace package               | Current 20/15 | Proposed total |  Errors | Warnings |
+| ------------------------------- | ------------: | -------------: | ------: | -------: |
+| @cssdoc/docs                    |             7 |             12 |       5 |        7 |
+| @cssdoc/core                    |            29 |             52 |      44 |        8 |
+| (root)                          |             5 |              7 |       4 |        3 |
+| cssdoc-vscode                   |             5 |              5 |       1 |        4 |
+| @cssdoc/providers               |            10 |             12 |       6 |        6 |
+| @cssdoc/eslint-plugin           |             5 |              6 |       5 |        1 |
+| @cssdoc/language-server         |            21 |             24 |       8 |       16 |
+| @cssdoc/cli                     |             0 |              2 |       2 |        0 |
+| @cssdoc/config                  |             1 |              1 |       1 |        0 |
+| @cssdoc/index                   |            14 |             17 |      13 |        4 |
+| @cssdoc/markdown                |            11 |             16 |      11 |        5 |
+| @cssdoc/embedded                |             2 |              2 |       2 |        0 |
+| @cssdoc/grammarkdown-tmlanguage |             0 |              1 |       1 |        0 |
+| @cssdoc/html                    |             1 |              4 |       3 |        1 |
+| @cssdoc/spec                    |             0 |              1 |       1 |        0 |
+| @cssdoc/tmlanguage              |             2 |              3 |       1 |        2 |
+| @cssdoc/typedoc                 |             2 |              2 |       0 |        2 |
+| @cssdoc/codemirror              |             1 |              1 |       1 |        0 |
+| @cssdoc/dtcg                    |             0 |              1 |       1 |        0 |
+| @cssdoc/grammarkdown-codemirror |             1 |              1 |       1 |        0 |
+| @cssdoc/llms                    |             0 |              1 |       1 |        0 |
+| @cssdoc/stylelint-plugin        |             1 |              1 |       0 |        1 |
+| **Total**                       |       **118** |        **172** | **112** |   **60** |
+
+Core, index, Markdown, and the language server account for most candidate errors. Keep the
+stricter health limits advisory until those findings are refactored and the planned pass/fail
+fixtures prove the gate. The Oxlint production targets (complexity 12/modified, depth 3, and
+function length 60) have not yet been enabled or measured.
+
+All 12 configured `ignoredClones` fingerprints still exist in the no-exceptions report, and
+each configured occurrence count matches. No exception is stale. At the current 50-token /
+5-line floor, those reviewed exceptions leave 0% adjusted duplication (the first-green raw
+rate was 0.76%). A sensitivity run at 40 tokens / 4 lines finds 26 groups and 69 instances:
+2.109% raw duplication. Applying the same 12 exact exceptions leaves 14 groups, 43 instances,
+and 1.390% adjusted duplication, above the 1% cap. Do not promote that lower floor until the
+newly exposed groups have been reviewed or consolidated.
+
+The health and duplication reports took 2-4 ms and 71-87 ms respectively in Fallow's native
+timers; these exclude task-runner startup. Cold/warm end-to-end CI timing remains to be recorded.
+No health, duplication, or Oxlint budget has been tightened in this baseline increment.
+
 ### Final verification and deferred work
 
 `vp run ready` passes all 156 tasks after the pilot integration, including full and production
 gates, generated contracts, lint/types, all package tests, packed full/lite checks, publication
 checks, bundled-server tests, and the built docs. `vp check --deny-warnings` reports zero warnings
-or errors. Graph-only health remains A 95.2, with 3,847 functions, zero structural violations,
-and 118 advisory estimated-CRAP findings.
+or errors. The Stage 6 graph-only health result was A 95.2, with 3,847 functions, zero
+structural violations, and 118 advisory estimated-CRAP findings. Stage 7 has started with the
+fresh 3,848-function baseline above; its stricter budgets remain unpromoted pending refactoring
+and intentional-failure fixtures.
 
 The temporary mutation checkout was removed after preserving its reports locally. The PR audit
 and opt-in staged hook are implemented; all seven additional analyses have evidence and a scoped
 decision. Semantic completeness, regex mutation execution, and licensed runtime classification
 remain explicit limitations, not clean results. Hosted CI and Snyk weren't run from this session.
-Stage 7, pushing, releasing, and paid/cloud monitoring remain outside this work.
+Pushing, releasing, and paid/cloud monitoring remain outside this work.
