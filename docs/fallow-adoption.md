@@ -1,0 +1,51 @@
+# Fallow adoption
+
+Fallow complements the existing lint, generated-file, type, test, and packed-package checks.
+It doesn't replace them. The rollout introduces each required analysis only after discovery,
+cleanup, and intentional-failure probes pass.
+
+## Tool and discovery baseline
+
+- Source snapshot: `eb546e1a`, with a clean worktree before installation.
+- Exact CLI and bundled configuration schema: Fallow **3.50.0**.
+- The official launcher verifies the signed native packages on macOS arm64 and Linux arm64.
+  The local Linux probe runs in a read-only, network-disabled container.
+- The corrected inventories contain the same **173 entry points** on both platforms.
+- Discovery finds **28 workspaces**, including **26 externally consumed packages**.
+  The root package is additional tooling, not a workspace member.
+- The Rust-only Zed extension isn't a Node workspace. Its exact directory is excluded from
+  Node workspace discovery; this isn't evidence of Rust analysis coverage.
+- Public package exports, including core's main, `/lite`, `/prose`, and `/schema` entries,
+  remain graph roots. Internal entry exports remain eligible for unused-export analysis.
+- The extension's spawned server and VitePress data loaders are explicit runtime roots.
+  Schema, regex, release, syntax, asset, and packaging scripts are support roots.
+- Generated capture maps and runtime model schemas remain in the graph.
+  Only the two incidental declaration-emission outputs and nested worktrees are excluded.
+
+### Unfiltered default reports
+
+These reports precede discovery corrections and aren't actionable budgets.
+Raw JSON is retained with the rollout's session artifacts.
+
+| Analysis             | Default result                               | Report schema | Analysis time |
+| -------------------- | -------------------------------------------- | ------------- | ------------- |
+| Full dead code       | 75 findings                                  | 11            | 224 ms        |
+| Production dead code | 64 findings                                  | 11            | 340 ms        |
+| Duplication          | 34 groups, 8.4105%                           | 10            | 43 ms         |
+| Health               | C, 58.1; 154 functions above thresholds      | 13            | 19 ms         |
+| Architecture         | 0 measured cycles; boundaries not configured | 2             | 269 ms        |
+
+The native-reported analysis times exclude launcher and task startup. Boundary and policy counts
+aren't coverage evidence when those detectors aren't configured.
+
+## Current operating mode
+
+`vp run fallow:report` writes an uncached, advisory full-workspace JSON report to
+`.fallow-reports/full.json`. Task-runner logs stay outside the JSON file.
+CI records native verification, workspace and entry inventories, full analysis, and the separate
+production scan. Reports are uploaded even when advisory findings produce a nonzero exit.
+Existing build, check, test, and publish checks remain required.
+
+Dead-code, architecture, duplication, and health gates aren't required yet.
+The remaining rollout stages must resolve findings and demonstrate regression failures before
+the corresponding gate joins release readiness.

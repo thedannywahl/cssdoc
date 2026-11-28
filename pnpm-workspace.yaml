@@ -64,6 +64,7 @@ catalog:
   simple-icons: ^16.38.0
   vitepress: 2.0.0-alpha.21
   # Quality gates
+  fallow: 3.50.0
   "@e18e/eslint-plugin": ^0.8.1
   "@eslint/json": ^2.1.1
   "@eslint/markdown": ^9.0.0
@@ -125,6 +126,15 @@ minimumReleaseAgeExclude:
   - "@html-eslint/template-syntax-parser@0.69.0"
   - "@html-eslint/types@0.69.0"
   - "@eslint-community/regexpp@4.12.4"
+  - "@fallow-cli/darwin-arm64@3.50.0"
+  - "@fallow-cli/darwin-x64@3.50.0"
+  - "@fallow-cli/linux-arm64-gnu@3.50.0"
+  - "@fallow-cli/linux-arm64-musl@3.50.0"
+  - "@fallow-cli/linux-x64-gnu@3.50.0"
+  - "@fallow-cli/linux-x64-musl@3.50.0"
+  - "@fallow-cli/win32-arm64-msvc@3.50.0"
+  - "@fallow-cli/win32-x64-msvc@3.50.0"
+  - fallow@3.50.0
 peerDependencyRules:
   allowAny:
     - vitest

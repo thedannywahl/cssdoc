@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.50.0",
+  "includeEntryExports": true,
+  "publicPackages": [
+    "@cssdoc/cem",
+    "@cssdoc/cli",
+    "@cssdoc/codemirror",
+    "@cssdoc/config",
+    "@cssdoc/core",
+    "@cssdoc/cssdoc",
+    "@cssdoc/dialects",
+    "@cssdoc/dtcg",
+    "@cssdoc/embedded",
+    "@cssdoc/eslint-plugin",
+    "@cssdoc/grammarkdown-codemirror",
+    "@cssdoc/grammarkdown-tmlanguage",
+    "@cssdoc/html",
+    "@cssdoc/index",
+    "@cssdoc/json",
+    "@cssdoc/language-server",
+    "@cssdoc/lint-core",
+    "@cssdoc/llms",
+    "@cssdoc/markdown",
+    "@cssdoc/providers",
+    "@cssdoc/regex",
+    "@cssdoc/spec",
+    "@cssdoc/stylelint-plugin",
+    "@cssdoc/tmlanguage",
+    "@cssdoc/typedoc",
+    "@cssdoc/vscode-custom-data"
+  ],
+  "entry": [
+    "servers/vscode/src/server-main.ts",
+    "docs/.vitepress/*.data.ts",
+    "docs/examples/x-banner.css"
+  ],
+  "supportEntry": [
+    "scripts/sync-model-schema.ts",
+    "scripts/sync-regex.ts",
+    "scripts/sync-schema.ts",
+    "scripts/sync-zed-version.mjs",
+    "scripts/release-changelog.mjs",
+    "scripts/update-zed-registry.mjs",
+    "scripts/check-package-types.mjs",
+    "docs/scripts/copy-schema.mjs",
+    "docs/scripts/gen-og.mjs",
+    "servers/vscode/scripts/build.mjs",
+    "servers/vscode/scripts/gen-icon.mjs",
+    "syntaxes/cssdoc/tmlanguage/scripts/generate.mjs",
+    "syntaxes/grammarkdown/tmlanguage/scripts/generate.mjs"
+  ],
+  "ignorePatterns": [
+    "servers/zed",
+    "**/.worktrees/**",
+    "**/.claude/worktrees/**",
+    "scripts/sync-schema.d.ts",
+    "plugins/stylelint/src/index.d.ts"
+  ],
+  "duplicates": {
+    "mode": "mild",
+    "minTokens": 50,
+    "minLines": 5,
+    "minOccurrences": 2,
+    "skipLocal": false
+  },
+  "health": {
+    "maxCyclomatic": 20,
+    "maxCognitive": 15
+  }
+}

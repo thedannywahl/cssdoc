@@ -126,6 +126,11 @@ const config: UserConfig = mergeConfig(
         "sync:schema": { cache: false, command: "node scripts/sync-schema.ts" },
         "sync:regex": { cache: false, command: "vpx scripts/sync-regex.ts" },
         "sync:regex:check": { cache: false, command: "vpx scripts/sync-regex.ts --check" },
+        "fallow:report": {
+          cache: false,
+          command:
+            "mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+        },
         test: { cache: false, command: "vp run -r test" },
         "check:publish": {
           cache: false,

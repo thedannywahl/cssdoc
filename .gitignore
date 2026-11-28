@@ -15,4 +15,5 @@ servers/vscode/syntaxes
 docs/internal/
 coverage/
 .vitest/
+.fallow-reports/
 .claude/plans/
