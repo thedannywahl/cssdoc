@@ -532,6 +532,9 @@ The native root-level control run nevertheless fails with exit 2 (`bad-request`:
 The tasks dispatch to package-local runners and dedicated public-entry mutation configs;
 they don't inherit root-relative architecture/workspace settings from the wrong cwd.
 The required full-workspace configuration and gates remain unchanged.
+The regex runner selects the 1,792 literal fixtures, not generator/CLI subprocess tests.
+Its dynamically loaded config is a support entry with only its default export exempted;
+normal regex testing still includes the generator, capture-type, and Oxlint integration suites.
 
 `vp run fallow:mutation:plan` runs no code; `vp run fallow:mutation` limits execution to five
 covered mutants, one runner, and 90 seconds. Both select the core package config explicitly.

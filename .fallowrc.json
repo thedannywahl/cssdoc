@@ -6,6 +6,10 @@
   "ignoreDependencies": ["fallow-similar-code", "@fallow-cli/fallow-cov"],
   "ignoreExports": [
     {
+      "file": "packages/regex/vite.mutation.config.ts",
+      "exports": ["default"]
+    },
+    {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
       "exports": ["cssdoc"]
     },
@@ -49,6 +53,7 @@
     "docs/examples/x-banner.css"
   ],
   "supportEntry": [
+    "packages/regex/vite.mutation.config.ts",
     "scripts/fallow-runtime.mjs",
     "scripts/fallow-audit.mjs",
     "scripts/check-fallow-health-inputs.mjs",
