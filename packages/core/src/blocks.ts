@@ -17,6 +17,10 @@ import {
   type StructureBoundaryState,
 } from "./structure-boundaries.ts";
 
+const STRUCTURE: RegExp = /^@structure(?:\s|$)/u;
+const TAG_LINE: RegExp = /^\s*@([A-Za-z][\w-]*)/u;
+const INDENTED_AT_RULE: RegExp = /^\s+@/u;
+
 /** A tag block and its source range within a doc-comment input. */
 export interface DocCommentBlock {
   /** Framing-free block text. */
@@ -54,7 +58,7 @@ export function docCommentFenceRanges(blocks: readonly DocCommentBlock[]): Array
   end: number;
 }> {
   const ENDING: RegExp = /\r\n|\r|\n/gu;
-  const STRUCTURE: RegExp = /^@structure(?:\s|$)/u;
+
   const ranges: Array<{ start: number; end: number }> = [];
   for (const block of blocks) {
     if (STRUCTURE.exec(block.text) !== null) continue;
@@ -135,8 +139,6 @@ export function collectDocCommentBlocks(
   raw: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): DocCommentBlock[] {
-  const TAG_LINE: RegExp = /^\s*@([A-Za-z][\w-]*)/u;
-  const INDENTED_AT_RULE: RegExp = /^\s+@/u;
   const framed = raw.startsWith("/*");
   const lines = frameCommentLines(raw, framed ? "framed" : "none");
   const text = lines.map((line) => line.text + line.ending).join("");

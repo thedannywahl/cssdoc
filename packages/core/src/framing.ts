@@ -1,5 +1,9 @@
 import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
 
+const FRAMED_COMMENT_LINE_PREFIX: RegExp = /^[ \t]*\* ?/u;
+const COMMENT_OPENING: RegExp = /^\/\*\*?/u;
+const COMMENT_CLOSING: RegExp = /\*\/$/u;
+
 /** One comment line after optional framing removal, with offsets into the original input. */
 export interface FramedCommentLine {
   /** Line text, excluding the line break but retaining a carriage return preceding a line feed. */
@@ -20,10 +24,8 @@ export interface FramedCommentLine {
  * @returns The untrimmed lines and their ranges relative to `raw`.
  */
 export function frameCommentLines(raw: string, prefixes: "framed" | "none"): FramedCommentLine[] {
-  const FRAMED_COMMENT_LINE_PREFIX: RegExp = /^[ \t]*\* ?/u;
-  const COMMENT_OPENING: RegExp = /^\/\*\*?/u;
   // `$` also matches before a final newline; only strip a terminator at the actual end.
-  const COMMENT_CLOSING: RegExp = /\*\/$/u;
+
   const start = COMMENT_OPENING.exec(raw)?.[0].length ?? 0;
   const end = raw.length - (COMMENT_CLOSING.exec(raw.slice(start))?.[0].length ?? 0);
   const lines: FramedCommentLine[] = [];

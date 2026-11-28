@@ -73,6 +73,60 @@ import type {
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 
+const SELECTOR_ATTR_KEY: RegExp = /^\[([^=\s~^$*|[\]]+)/u;
+const LEADING_NON_WORD: RegExp = /^\W+/u;
+const DESCRIPTION: RegExp = /^(\S+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
+const QUERY: RegExp = /^([\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
+const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
+const LEADING_DOT: RegExp = /^\./u;
+const LEADING_BRACKET: RegExp = /^\[/u;
+const TRAILING_BRACKET: RegExp = /\]$/u;
+const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
+const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
+const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
+const DEPRECATED: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
+const ALIAS: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
+const INTERACTION: RegExp = /^@interaction\b([\s\S]*)$/u;
+const GLOBAL: RegExp = /^@global\b([\s\S]*)$/u;
+const AFFECTS_TAG: RegExp = /^@affects\b([\s\S]*)$/u;
+const AFFECTS: RegExp = /^([\w-]+)\.([\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})([\s\S]*))?$/u;
+const BLOCK_HEADER: RegExp = /^@([A-Za-z][\w-]*)(?![\w-])([\s\S]*)$/u;
+const PRIVATE: RegExp = /\{@private\}/u;
+const WHITESPACE: RegExp = /\s/u;
+const FIRST_LINE_END: RegExp = /\r\n|\r|\n/u;
+const HEADER: RegExp =
+  /^[ \t]*(?:(?:([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(\{@private\}))?|(\{@private\}))[ \t]*)?$/u;
+const LABELS_HEADER: RegExp =
+  /^labels=\[([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u;
+const HEADER_WHITESPACE: RegExp = /^[ \t]+/u;
+const SELECTOR: RegExp = /^((?:\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[^\s[])+)/u;
+const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
+const LEADING_PSEUDO: RegExp = /^:{2}/u;
+const PROPERTY: RegExp = /^(--[\w-]+)(?![\w-])(?:\s*(<[^>]+>))?([\s\S]*)$/u;
+const DESCRIPTION_MARKER: RegExp = /^(?:—|-{1,2})\s*/u;
+const ATTRIBUTE: RegExp = /^(\[(?:[^\]"']|"[^"]*"|'[^']*')*\])/u;
+const APPLY_BLOCK_TAG_DESCRIPTION: RegExp = /^(?:—|-{1,2})\s([\s\S]*)$/u;
+const ELEMENT: RegExp = /^([\w-]+)\s*:([\s\S]+)$/u;
+const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
+const MEMBER: RegExp = /^([\w-]+)(?:\s+(private))?\s*$/u;
+const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|\d+\.\s|^#{1,6}\s/;
+const SPLIT_PART_ARG_ALIAS: RegExp = /^([\s\S]*\S)\s+([\w-]+)$/u;
+const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
+const FINAL_SEGMENT: RegExp = /([^\s>~+]+)\s*$/u;
+const SPLIT_MODIFIER_ARG_ALIAS: RegExp = /^([\w-]+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
+const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
+const MARKER: RegExp = /^(\d+)\.([\s\S]*)$/u;
+const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
+const STRUCTURE_REF_PROFILE: RegExp = /^:\s*([\w-]+)$/u;
+const STRUCTURE_REF_TYPED: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?$/u;
+const STRUCTURE_REF_CUSTOM_MEDIA: RegExp = /^\(\s*(--[\w-]+)\s*\)$/u;
+const STRUCTURE_REF_TYPED_CUSTOM_MEDIA: RegExp = /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)$/u;
+const STRUCTURE_MEMBER: RegExp = /^([\w-]+)(?::([\w-]+))?(?:\s+(private))?$/u;
+const TYPED: RegExp =
+  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
+const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
+const COLOC: RegExp = /:is\(([^,)]+)\)/u;
+
 const ANNOTATION_ROW: RegExp = /^([\w.-]+)(?![\w.-])(?:\s*[-—])?([\s\S]*)$/u;
 const NUMERIC_REF_ROW: RegExp = /^(\d+)(?:\.|\s|$)([\s\S]*)$/u;
 const NAMED_REF_ROW: RegExp = /^([A-Za-z][\w.-]*)(?![\w.-])(?:\s*[-—])?([\s\S]*)$/u;
@@ -345,10 +399,10 @@ export function deriveSelectorName(sel: string): string {
   if (sel.startsWith(DOT_CHAR)) return sel.slice(1);
   if (sel.startsWith(POUND_CHAR)) return sel.slice(1);
   if (sel.startsWith(":host")) return "host";
-  const SELECTOR_ATTR_KEY: RegExp = /^\[([^=\s~^$*|[\]]+)/u;
+
   const attrKey = SELECTOR_ATTR_KEY.exec(sel)?.[1];
   if (attrKey) return attrKey;
-  const LEADING_NON_WORD: RegExp = /^\W+/u;
+
   return sel.replace(LEADING_NON_WORD, "") || sel;
 }
 
@@ -369,7 +423,6 @@ function deriveModifierKey(sel: string): string {
 
 /** Split a tag's argument into `head` (a selector/name/token) and `description` on ` — ` or ` - `. */
 function splitDesc(rest: string): { head: string; description?: string } {
-  const DESCRIPTION: RegExp = /^(\S+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
   const m = DESCRIPTION.exec(rest);
   if (m) return { head: m[1], description: normalizeMultilineDescription(m[2]) };
   return { head: rest.trim() || rest };
@@ -377,7 +430,6 @@ function splitDesc(rest: string): { head: string; description?: string } {
 
 /** Split any argument into `query` (everything before the first ` — `/` - `) and `description`. */
 function splitQuery(rest: string): { query: string; description?: string } {
-  const QUERY: RegExp = /^([\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
   const m = QUERY.exec(rest);
   if (m) return { query: m[1].trim(), description: normalizeMultilineDescription(m[2]) };
   return { query: rest.trim() };
@@ -392,14 +444,10 @@ export function stripCommentFraming(raw: string): string {
 }
 
 function splitCommentLines(raw: string): string[] {
-  const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
   return raw.split(LINE_ENDING);
 }
 
 function normalizeCanonical(value: string | undefined): string | undefined {
-  const LEADING_DOT: RegExp = /^\./u;
-  const LEADING_BRACKET: RegExp = /^\[/u;
-  const TRAILING_BRACKET: RegExp = /\]$/u;
   return value?.replace(LEADING_DOT, "").replace(LEADING_BRACKET, "").replace(TRAILING_BRACKET, "");
 }
 
@@ -408,16 +456,15 @@ function parseCanonicalAndNote(
   allowBareCanonical: boolean,
 ): { canonical?: string; note?: string } {
   const trimmed = raw.trim();
-  const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
+
   const link = LINK.exec(trimmed);
   if (link) {
     const canonical = normalizeCanonical(link[1]);
-    const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
+
     const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
     return { canonical, note };
   }
   if (allowBareCanonical) {
-    const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
     const bare = BARE.exec(trimmed);
     if (bare) {
       const canonical = normalizeCanonical(bare[1]);
@@ -432,7 +479,7 @@ function parseCanonicalAndNote(
 function parseModifierBody(description: string | undefined): DocModifier {
   // A description beginning `@deprecated …` marks the modifier deprecated. A `{@link -canonical}` in the
   // remainder names the modifier to use instead; any other text is the free-text note.
-  const DEPRECATED: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
+
   const dep = description?.match(DEPRECATED);
   if (dep) {
     const parsed = parseCanonicalAndNote(dep[1], false);
@@ -441,7 +488,7 @@ function parseModifierBody(description: string | undefined): DocModifier {
   }
   // A description beginning `@alias …` maps this modifier to a canonical one while keeping both names
   // valid. The canonical may be authored as `{@link -canonical}` or `-canonical` directly.
-  const ALIAS: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
+
   const alias = description?.match(ALIAS);
   if (alias) {
     const parsed = parseCanonicalAndNote(alias[1], true);
@@ -450,22 +497,22 @@ function parseModifierBody(description: string | undefined): DocModifier {
   // A description beginning `@interaction …` marks a JS-toggled class with no CSS declarations of its
   // own (e.g. `@modifier -should-animate — @interaction Toggled while the ring grows.`); it's exempt
   // from the "documented modifier isn't defined by any selector" check.
-  const INTERACTION: RegExp = /^@interaction\b([\s\S]*)$/u;
+
   const inter = description?.match(INTERACTION);
   if (inter) return { description: inter[1].trim() || undefined, interaction: true };
   // A description beginning `@global …` marks this modifier as applying to any record.
-  const GLOBAL: RegExp = /^@global\b([\s\S]*)$/u;
+
   const glob = description?.match(GLOBAL);
   if (glob) return { description: glob[1].trim() || undefined, global: true };
   // A description beginning `@affects <component>.<target> …` names a descendant record (a part, pseudo,
   // or state on it) whose rendering this modifier changes — e.g. a `-layout-stacked` modifier on `table`
   // that changes how `table-cell` renders, via `.table.-layout-stacked .table-cell::before {…}` in
   // table-cell's own stylesheet, which otherwise has nothing on `table`'s side pointing a reader there.
-  const AFFECTS_TAG: RegExp = /^@affects\b([\s\S]*)$/u;
+
   const aff = description?.match(AFFECTS_TAG);
   if (aff) {
     const rest = aff[1].trim();
-    const AFFECTS: RegExp = /^([\w-]+)\.([\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})([\s\S]*))?$/u;
+
     const m = AFFECTS.exec(rest);
     if (m) {
       return {
@@ -533,8 +580,6 @@ export function parseDocComment(
     customBlocks: new Map(),
   };
 
-  const BLOCK_HEADER: RegExp = /^@([A-Za-z][\w-]*)(?![\w-])([\s\S]*)$/u;
-  const PRIVATE: RegExp = /\{@private\}/u;
   let remarksBody: DocCommentProse | undefined;
   let usageBody: DocCommentProse | undefined;
   let privateRecord = false;
@@ -547,10 +592,9 @@ export function parseDocComment(
     if (!definition || !configuration.isTagSupported(definition)) continue;
 
     if (definition.syntaxKind === "record") {
-      const WHITESPACE: RegExp = /\s/u;
       doc.component = rest.split(WHITESPACE)[0];
       doc.kind = definition.recordKind;
-      const FIRST_LINE_END: RegExp = /\r\n|\r|\n/u;
+
       const firstLineEnd = block.text.search(FIRST_LINE_END);
       const firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
       const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
@@ -568,7 +612,6 @@ export function parseDocComment(
     if (definition.syntaxKind === "inline") continue; // inline tags live inside descriptions
 
     if (definition.canonicalName === "example") {
-      const FIRST_LINE_END: RegExp = /\r\n|\r|\n/u;
       const firstLineEnd = block.text.search(FIRST_LINE_END);
       let firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
       if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
@@ -583,8 +626,7 @@ export function parseDocComment(
         tagName.length + 1,
         dividerEnd === undefined ? undefined : dividerEnd - 1,
       );
-      const HEADER: RegExp =
-        /^[ \t]*(?:(?:([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(\{@private\}))?|(\{@private\}))[ \t]*)?$/u;
+
       const parsedHeader = HEADER.exec(header);
       if (PRIVATE.test(header)) (doc.privateExamples ??= []).push(doc.examples.length);
       if (proseStart !== undefined && parsedHeader) {
@@ -611,9 +653,7 @@ export function parseDocComment(
         doc.examples.push(block.text.slice(bodyStart, bodyEnd));
         continue;
       }
-      const LABELS_HEADER: RegExp =
-        /^labels=\[([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u;
-      const HEADER_WHITESPACE: RegExp = /^[ \t]+/u;
+
       const legacyBody = m[2].replace(HEADER_WHITESPACE, "");
       const legacyHeader = LABELS_HEADER.exec(legacyBody);
       if (legacyHeader) {
@@ -644,7 +684,6 @@ export function parseDocComment(
           .replace(PRIVATE, "")
           .trim();
         if (definition.canonicalName === "structure") {
-          const FIRST_LINE_END: RegExp = /\r\n|\r|\n/u;
           const lineEnd = block.text.search(FIRST_LINE_END);
           if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
         }
@@ -683,13 +722,12 @@ function applyBlockTag(
   parse?: CssParse,
 ): void {
   switch (canonical) {
-    case "selector": {
+    case "selector":
       // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
-      const SELECTOR: RegExp = /^((?:\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[^\s[])+)/u;
+
       doc.className = SELECTOR.exec(rest)?.[1] ?? "";
       doc.fullSelector = rest.trim();
       break;
-    }
     case "summary":
       doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
       break;
@@ -733,7 +771,7 @@ function applyBlockTag(
       const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(rest);
       doc.modifiers.set(mName, parseModifierBody(mDesc));
       // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
-      const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
+
       if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
         doc.modifierSelectors.set(mName, mSel);
       }
@@ -754,14 +792,14 @@ function applyBlockTag(
     case "csspart": {
       // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
       const { head, description } = splitDesc(rest);
-      const LEADING_DOT: RegExp = /^\./u;
+
       doc.cssParts.set(head.replace(LEADING_DOT, ""), description ?? "");
       break;
     }
     case "pseudo": {
       // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
       const { head, description } = splitDesc(rest);
-      const LEADING_PSEUDO: RegExp = /^:{2}/u;
+
       doc.pseudoElements.set(head.replace(LEADING_PSEUDO, ""), description ?? "");
       break;
     }
@@ -773,10 +811,9 @@ function applyBlockTag(
     }
     case "cssproperty": {
       // `--name [<syntax>] [—] description`
-      const PROPERTY: RegExp = /^(--[\w-]+)(?![\w-])(?:\s*(<[^>]+>))?([\s\S]*)$/u;
+
       const propMatch = PROPERTY.exec(rest);
       if (propMatch) {
-        const DESCRIPTION_MARKER: RegExp = /^(?:—|-{1,2})\s*/u;
         const description = propMatch[3].trim().replace(DESCRIPTION_MARKER, "");
         doc.cssProperties.push({
           name: propMatch[1],
@@ -796,11 +833,10 @@ function applyBlockTag(
       // A bracketed attribute expression (`[aria-sort="ascending"]`) needs bracket-aware splitting,
       // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.
       if (rest.startsWith(BRACKET_OPEN_CHAR)) {
-        const ATTRIBUTE: RegExp = /^(\[(?:[^\]"']|"[^"]*"|'[^']*')*\])/u;
         const selMatch = ATTRIBUTE.exec(rest);
         const head = selMatch?.[1] ?? rest;
-        const DESCRIPTION: RegExp = /^(?:—|-{1,2})\s([\s\S]*)$/u;
-        const descMatch = DESCRIPTION.exec(rest.slice(head.length).trim());
+
+        const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
         doc.cssStates.set(head, descMatch ? normalizeMultilineDescription(descMatch[1]) : "");
         break;
       }
@@ -810,12 +846,11 @@ function applyBlockTag(
     }
     case "slot": {
       const { head, description } = splitDesc(rest);
-      const LEADING_DOT: RegExp = /^\./u;
+
       doc.slots.set(head.replace(LEADING_DOT, ""), description ?? "");
       break;
     }
     case "element": {
-      const ELEMENT: RegExp = /^([\w-]+)\s*:([\s\S]+)$/u;
       const m = ELEMENT.exec(rest);
       const profile = m ? m[1] : "";
       const body = (m ? m[2] : rest).trim();
@@ -826,7 +861,6 @@ function applyBlockTag(
       break;
     }
     case "function": {
-      const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
       const nameMatch = FUNCTION_NAME.exec(rest);
       const { description } = splitDesc(rest);
       if (nameMatch) doc.functions.set(nameMatch[1], description ?? "");
@@ -852,11 +886,9 @@ function applyBlockTag(
     case "deprecated":
       doc.deprecated = rest;
       break;
-    case "demo": {
-      const WHITESPACE: RegExp = /\s/u;
+    case "demo":
       doc.demo = rest.split(WHITESPACE)[0];
       break;
-    }
     case "see":
       doc.see.push(rest);
       break;
@@ -942,7 +974,7 @@ function applyBlockTag(
       break;
     case "related": {
       const { head, description } = splitDesc(rest);
-      const LEADING_DOT: RegExp = /^\./u;
+
       doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
       break;
     }
@@ -954,7 +986,6 @@ function applyBlockTag(
       break;
     case "memberOf":
     case "member": {
-      const MEMBER: RegExp = /^([\w-]+)(?:\s+(private))?\s*$/u;
       const m = MEMBER.exec(rest);
       if (m) {
         if (canonical === "memberOf") doc.memberOf = { component: m[1], private: Boolean(m[2]) };
@@ -1042,7 +1073,6 @@ export function recordNameOf(
  */
 function normalizeMultilineDescription(text: string): string {
   const lines = splitCommentLines(text).map((l) => l.trim());
-  const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|\d+\.\s|^#{1,6}\s/;
 
   // Look ahead: does this description contain Markdown structure?
   const hasMarkdownStructure = lines.some((line) => MARKDOWN_STRUCTURE.exec(line) !== null);
@@ -1107,8 +1137,8 @@ export function splitPartArg(rest: string): {
   description?: string;
 } {
   // Split on the description separator to isolate selector+alias from description.
-  const DESCRIPTION: RegExp = /^([\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
-  const descM = DESCRIPTION.exec(rest);
+
+  const descM = QUERY.exec(rest);
   const selectorPlusAlias = (descM ? descM[1] : rest).trim();
   const rawDescription = descM?.[2];
   const description = rawDescription ? normalizeMultilineDescription(rawDescription) : undefined;
@@ -1116,15 +1146,14 @@ export function splitPartArg(rest: string): {
   // Greedy-match the last bare [\w-]+ token as a potential alias. A CSS selector segment always
   // starts with . # [ : — if the candidate selector ends with a combinator (>, ~, +) the last
   // token is the next selector segment, not an alias.
-  const ALIAS: RegExp = /^([\s\S]*\S)\s+([\w-]+)$/u;
-  const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
-  const aliasM = ALIAS.exec(selectorPlusAlias);
+
+  const aliasM = SPLIT_PART_ARG_ALIAS.exec(selectorPlusAlias);
   if (aliasM && TRAILING_COMBINATOR.exec(aliasM[1]) === null) {
     return { selector: aliasM[1].trim(), name: aliasM[2], description };
   }
 
   // No alias — derive the name from the final compound of the (possibly chained) selector.
-  const FINAL_SEGMENT: RegExp = /([^\s>~+]+)\s*$/u;
+
   const finalSeg = FINAL_SEGMENT.exec(selectorPlusAlias)?.[1] ?? selectorPlusAlias;
   return { selector: selectorPlusAlias, name: deriveSelectorName(finalSeg), description };
 }
@@ -1139,14 +1168,14 @@ export function splitModifierArg(rest: string): {
   description?: string;
 } {
   // Grab the selector with the same bracket-aware regex as splitPartArg.
-  const SELECTOR: RegExp = /^((?:\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[^\s[])+)/u;
+
   const selMatch = SELECTOR.exec(rest);
   const selector = selMatch?.[1] ?? "";
   const after = rest.slice(selector.length).trim();
 
   // If `after` starts with a word (the alias) before the `—` separator, use it as the name.
-  const ALIAS: RegExp = /^([\w-]+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
-  const aliasMatch = ALIAS.exec(after);
+
+  const aliasMatch = SPLIT_MODIFIER_ARG_ALIAS.exec(after);
   if (aliasMatch) {
     return {
       selector,
@@ -1155,8 +1184,7 @@ export function splitModifierArg(rest: string): {
     };
   }
 
-  const DESCRIPTION: RegExp = /^(?:—|-{1,2})\s([\s\S]*)$/u;
-  const descMatch = DESCRIPTION.exec(after);
+  const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(after);
   return {
     selector,
     name: deriveModifierKey(selector),
@@ -1170,7 +1198,7 @@ function splitStructureBody(raw: string): { description?: string; css: string } 
   if (braceLine <= 0) return { css: raw }; // no rule, or the first line already opens one
   const lead = lines.slice(0, braceLine);
   // A lead that itself begins a selector is part of a multi-line selector, not a description.
-  const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
+
   if (SELECTOR_START.test(lead[0])) return { css: raw };
   const description = lead.join("\n").trim();
   return description ? { description, css: lines.slice(braceLine).join("\n") } : { css: raw };
@@ -1179,7 +1207,7 @@ function splitStructureBody(raw: string): { description?: string; css: string } 
 /** Parse an `@annotations` body into numbered legend rows. */
 function parseAnnotationsBody(raw: string): DocAnnotation[] {
   const rows: DocAnnotation[] = [];
-  const MARKER: RegExp = /^(\d+)\.([\s\S]*)$/u;
+
   let current: DocAnnotation | undefined;
   for (const line of splitCommentLines(raw)) {
     const trimmed = line.trim();
@@ -1227,12 +1255,6 @@ function normalizeStructureAtRuleRef(
   name: string,
   params: string,
 ): { selector: string; cardinality?: NonNullable<StructureNode["cardinality"]> } | undefined {
-  const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
-  const STRUCTURE_REF_PROFILE: RegExp = /^:\s*([\w-]+)$/u;
-  const STRUCTURE_REF_TYPED: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?$/u;
-  const STRUCTURE_REF_CUSTOM_MEDIA: RegExp = /^\(\s*(--[\w-]+)\s*\)$/u;
-  const STRUCTURE_REF_TYPED_CUSTOM_MEDIA: RegExp =
-    /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)$/u;
   if (name === "member") {
     return undefined;
   }
@@ -1277,7 +1299,7 @@ function resolveStructureMemberRef(
   currentParent: string | undefined,
 ): { selector: string; cardinality?: NonNullable<StructureNode["cardinality"]> } | undefined {
   if (!currentParent) return undefined;
-  const STRUCTURE_MEMBER: RegExp = /^([\w-]+)(?::([\w-]+))?(?:\s+(private))?$/u;
+
   const cardSplit = splitTrailingCardinality(params);
   const m = STRUCTURE_MEMBER.exec(cardSplit.params.trim());
   if (!m) return undefined;
@@ -1292,9 +1314,7 @@ function resolveStructureMemberRef(
 
 function structureReferenceComponentName(selector: string): string | undefined {
   if (!selector.startsWith(AT_CHAR)) return undefined;
-  const TYPED: RegExp =
-    /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
-  const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
+
   const raw = selector.slice(1).trim();
   const typed = TYPED.exec(raw);
   if (typed) return typed[2];
@@ -1306,7 +1326,7 @@ function structureReferenceComponentName(selector: string): string | undefined {
 /** Build a {@link StructureNode} tree from one already-parsed level of a `@structure` body. */
 function buildStructureNodes(nodes: readonly ChildNode[], currentParent?: string): StructureNode[] {
   // A single-class `:is(.<class>)` signals the element itself carries that class (co-location).
-  const COLOC: RegExp = /:is\(([^,)]+)\)/u;
+
   const out: StructureNode[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const rule = nodes[i];

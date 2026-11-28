@@ -18,6 +18,8 @@ import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.
 import { CssDocConfiguration } from "./configuration.ts";
 import { safeProseUrl } from "./prose-url.ts";
 
+const NAME: RegExp = /^([A-Za-z][\w-]*)(?=\s|\}|$)/u;
+
 /** A recognized inline tag, with UTF-16 offsets relative to the scanned text. */
 export interface InlineTag {
   /** Inclusive offset of the opening brace. */
@@ -93,7 +95,6 @@ export function scanInlineTags(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): InlineTag[] {
-  const NAME = /^([A-Za-z][\w-]*)(?=\s|\}|$)/u;
   const result: InlineTag[] = [];
   for (let start = 0; start + 1 < text.length; start++) {
     if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) continue;

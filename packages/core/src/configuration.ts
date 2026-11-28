@@ -24,6 +24,8 @@ import {
   type ModifierConventionInput,
 } from "./modifier.ts";
 
+const KIND: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+
 /**
  * The syntactic kind of a tag, mirroring TSDoc's Block/Modifier/Inline split, plus cssdoc's own
  * `record` kind for the tags that open a documentation record (`@component`, `@utility`, …).
@@ -206,7 +208,7 @@ export class CssDocConfiguration {
       }
       tags.push([definition.canonicalName, mode]);
     }
-    const KIND: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+
     for (const [kind, mode] of Object.entries(settings.remarkKinds ?? {})) {
       validMode(mode);
       if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);

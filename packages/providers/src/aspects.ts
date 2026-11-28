@@ -68,6 +68,10 @@ import type {
   UsageOptions,
 } from "./types.ts";
 
+const TYPED: RegExp =
+  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+
 /** Render a `@property` syntax descriptor with each `<type>` linked to its MDN reference page. */
 const linkedSyntax = (syntax: string): string => {
   const linked = linkSyntax(
@@ -193,8 +197,6 @@ const parseStructureRecordRef = (selector: string): StructureRecordRef | undefin
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
-  const TYPED: RegExp =
-    /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
   const typed = TYPED.exec(raw);
   if (typed) {
     return {
@@ -225,7 +227,6 @@ const parseStructureRecordRef = (selector: string): StructureRecordRef | undefin
     };
   }
 
-  const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
   const shorthand = SHORTHAND.exec(raw);
   if (!shorthand) return undefined;
   // Guard against malformed `@kind` without a name being interpreted as shorthand.

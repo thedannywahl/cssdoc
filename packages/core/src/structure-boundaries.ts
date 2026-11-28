@@ -15,6 +15,9 @@ import {
 
 import type { FramedCommentLine } from "./framing.ts";
 
+const INLINE_TAG: RegExp = /^(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/u;
+const DESCRIPTION_SEPARATOR: RegExp = /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u;
+
 /** CSS lexical state carried between lines of a structure block. */
 export interface StructureBoundaryState {
   /** Open CSS blocks, brackets, and functions, in nesting order. */
@@ -113,7 +116,6 @@ export function opensStructureAtRule(
   lines: readonly FramedCommentLine[],
   lineIndex: number,
 ): boolean {
-  const INLINE_TAG: RegExp = /^(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/u;
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
   for (let index = lineIndex; index < lines.length; index++) {
     const text = index === lineIndex ? line : lines[index].text;
@@ -142,7 +144,7 @@ function scanStructure(
   dividerAt?: number;
   dividerLength?: number;
 } {
-  const SEPARATOR: RegExp | undefined = findDivider ? /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u : undefined;
+  const SEPARATOR: RegExp | undefined = findDivider ? DESCRIPTION_SEPARATOR : undefined;
   const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
   let opened = false;
   let openAt: number | undefined;

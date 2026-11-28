@@ -23,6 +23,10 @@ Allow explicit hyphen escapes in the native `no-useless-escape` rule. They preve
 and avoid conflicting with regex-plugin fixes that serialize character classes with `\-`.
 Generator-owned model declarations must stay outside lint autofixes as well as formatting.
 
+Hoist stateless regex literals out of repeated parser and provider calls, and reuse identical
+declarations within a module. Keep global and sticky matchers scoped to their owners: their
+`lastIndex` is mutable, so sharing them needs a separate state-lifetime review.
+
 When a whitespace prefix overlaps a prose capture, capture the separator once and trim at the
 consumer. For free-form description separators, don't retry a whitespace run at every character.
 Keep greedy identifier boundaries explicit when the following capture accepts the same characters.

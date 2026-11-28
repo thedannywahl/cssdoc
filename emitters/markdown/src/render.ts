@@ -42,6 +42,10 @@ import {
   sanitizeMarkdownLinks,
 } from "./prose.ts";
 
+const TYPED: RegExp =
+  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+
 const WHITESPACE = /\s+/gu;
 
 function fencedBlock(language: string, text: string): string[] {
@@ -391,8 +395,6 @@ const parseStructureRecordRef = (
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
-  const TYPED: RegExp =
-    /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
   const typed = TYPED.exec(raw);
   if (typed) {
     return {
@@ -403,7 +405,6 @@ const parseStructureRecordRef = (
     };
   }
 
-  const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
   const shorthand = SHORTHAND.exec(raw);
   if (!shorthand) return undefined;
   if (STRUCTURE_REF_KIND.test(shorthand[1])) return undefined;

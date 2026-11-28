@@ -4,6 +4,11 @@ import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
 import type { CssDocConfiguration } from "./configuration.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 
+const TAG: RegExp = /^@([A-Za-z][\w-]*)/u;
+const ENDING: RegExp = /\r\n|\r|\n/u;
+const PRIVATE: RegExp = /\{@private\}/u;
+const FIRST_WORD: RegExp = /^[ \t]*([^\s{]+)/u;
+
 /** Source-preserving prose extracted from a doc-comment block. */
 export interface DocCommentProse {
   /** Canonical block-tag name without `@`. */
@@ -44,10 +49,6 @@ export function collectProse(
   blocks: readonly DocCommentBlock[],
   configuration: CssDocConfiguration,
 ): DocCommentProse[] {
-  const TAG = /^@([A-Za-z][\w-]*)/u;
-  const ENDING = /\r\n|\r|\n/u;
-  const PRIVATE = /\{@private\}/u;
-  const FIRST_WORD = /^[ \t]*([^\s{]+)/u;
   const result: DocCommentProse[] = [];
   let examples = 0;
   for (const block of blocks) {

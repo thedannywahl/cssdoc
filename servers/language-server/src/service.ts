@@ -58,6 +58,8 @@ import {
   DOT_CHAR,
 } from "@cssdoc/regex";
 
+const SEMANTIC_TOKENS_LINE_ENDING: RegExp = /\r\n|\r|\n/u;
+
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
 const containsPath = (root: string, path: string): boolean => {
@@ -1348,8 +1350,8 @@ export class CssDocLanguageService {
           });
           continue;
         }
-        const LINE_ENDING: RegExp = /\r\n|\r|\n/u;
-        const line = blockText.slice(highlight.start).split(LINE_ENDING, 1)[0];
+
+        const line = blockText.slice(highlight.start).split(SEMANTIC_TOKENS_LINE_ENDING, 1)[0];
         const tagMatches = line.matchAll(SEMANTIC_TAG);
         for (const match of tagMatches) {
           if (match.index !== 0) continue;

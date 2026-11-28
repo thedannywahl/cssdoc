@@ -30,6 +30,13 @@ import {
   UNDERSCORE_CHAR,
 } from "@cssdoc/regex";
 
+const QUOTED: RegExp = /^(["'])([\s\S]*)\1$/u;
+const TRAILING_DASHES: RegExp = /-+$/u;
+const OPEN_BRACKET: RegExp = /^\[/u;
+const CLOSE_BRACKET: RegExp = /\]$/u;
+const LEADING_DOT: RegExp = /^\./u;
+const ATTRIBUTE_OPERATOR: RegExp = /[~|^$*]$/u;
+
 /**
  * How a modifier attaches to a component's base class.
  *
@@ -193,10 +200,7 @@ export interface ModifierHit {
 }
 
 /** Strip one layer of matching quotes from an attribute value. */
-const unquote = (v: string): string => {
-  const QUOTED: RegExp = /^(["'])([\s\S]*)\1$/u;
-  return v.trim().replace(QUOTED, "$2");
-};
+const unquote = (v: string): string => v.trim().replace(QUOTED, "$2");
 
 const ATTRIBUTE: RegExp = /\[([^\]]*)\]/gu;
 
@@ -502,7 +506,7 @@ export class ModifierMatcher {
   } {
     if (name.includes(ASTERISK_CHAR)) {
       const WILDCARD: RegExp = /\*/gu;
-      const TRAILING_DASHES: RegExp = /-+$/u;
+
       // A `*` family has no clean value; group by its literal core (the body minus wildcard and seps).
       const body =
         this.convention.structure === "suffix" ? this.stripToBody(name) : this.stripPrefix(name);
@@ -557,12 +561,10 @@ export class ModifierMatcher {
   /** Normalize a member token/expression to its canonical `name` key (the inverse of authoring noise). */
   normalizeMember(token: string): string {
     if (this.convention.structure === "attribute") {
-      const OPEN_BRACKET: RegExp = /^\[/u;
-      const CLOSE_BRACKET: RegExp = /\]$/u;
       const inner = token.replace(OPEN_BRACKET, "").replace(CLOSE_BRACKET, "");
       return this.normalizeAttribute(inner);
     }
-    const LEADING_DOT: RegExp = /^\./u;
+
     return token.replace(LEADING_DOT, "");
   }
 
@@ -620,7 +622,6 @@ export class ModifierMatcher {
 
   /** Does an attribute-expression's name carry one of the convention's required prefixes? */
   private attributeMatches(name: string): boolean {
-    const ATTRIBUTE_OPERATOR: RegExp = /[~|^$*]$/u;
     const eq = name.indexOf(EQUALS_CHAR);
     const attr = (eq === -1 ? name : name.slice(0, eq)).replace(ATTRIBUTE_OPERATOR, "");
     return attr.length > 0 && this.separators.some((s) => attr.startsWith(s));

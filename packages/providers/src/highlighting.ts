@@ -15,6 +15,9 @@ import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
 
+const TAG: RegExp = /^@([A-Za-z][\w-]*)/u;
+const LINE_ENDING: RegExp = /\r\n|\r|\n/u;
+
 export { highlightDirectives } from "./directives.ts";
 export type { DirectiveHighlight } from "./directives.ts";
 
@@ -182,7 +185,6 @@ export function highlightDocComment(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): DocHighlight[] {
-  const TAG = /^@([A-Za-z][\w-]*)/u;
   const result: DocHighlight[] = [];
   const doc = parseDocComment(text, configuration);
   if (doc.blocks.length === 0) {
@@ -226,7 +228,7 @@ export function highlightDocComment(
     const next = doc.blocks[index + 1]?.start ?? text.length;
     const body = doc.prose.find((item) => item.span.start >= block.start && item.span.start < next);
     const proseStart = body && body.text ? textOffset(block, body.span.start) : block.text.length;
-    const LINE_ENDING = /\r\n|\r|\n/u;
+
     const firstLineEnding = LINE_ENDING.exec(block.text);
     const structureStart =
       definition.canonicalName === "structure" && firstLineEnding

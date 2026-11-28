@@ -32,6 +32,12 @@ import { AT_CHAR, DOT_CHAR, POUND_CHAR } from "@cssdoc/regex";
 import { cardinalityIsDashed, cardinalityToken } from "./cardinality.ts";
 import type { StructureNode } from "./model.ts";
 
+const TYPED: RegExp =
+  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const STRUCTURE_REF_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
+const SLOT_NODE: RegExp = /^slot(?:\[\s*name\s*=\s*["']?([\w-]+)["']?\s*\])?$/u;
+
 /** Resolve a bare class name (no leading dot) to the sibling component it is the base class of. */
 export type ResolveStructureComponent = (
   className: string,
@@ -92,8 +98,6 @@ const parseStructureRecordRef = (
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
-  const TYPED: RegExp =
-    /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
   const typed = TYPED.exec(raw);
   if (typed) {
     return {
@@ -104,8 +108,6 @@ const parseStructureRecordRef = (
     };
   }
 
-  const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-  const STRUCTURE_REF_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
   const shorthand = SHORTHAND.exec(raw);
   if (!shorthand) return undefined;
   if (STRUCTURE_REF_KIND.exec(shorthand[1]) !== null) return undefined;
@@ -131,7 +133,6 @@ interface Classified {
 
 /** Classify one node: slot → root → sibling component → plain part. */
 function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
-  const SLOT_NODE: RegExp = /^slot(?:\[\s*name\s*=\s*["']?([\w-]+)["']?\s*\])?$/u;
   const slot = SLOT_NODE.exec(node.selector);
   if (slot) return { klass: "cssdoc-slot", label: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
   if (isRoot) {

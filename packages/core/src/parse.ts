@@ -52,8 +52,61 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 
+const OPEN_PAREN: RegExp = /^\(/u;
+const CLOSE_PAREN: RegExp = /\)$/u;
+const SCOPE_CLASS: RegExp = /^\.([\w-]+)$/u;
+const SCOPE_ROOT: RegExp = /^(?:&|:scope)/u;
+const ELEMENT_TAG: RegExp = /^<?\s*([a-z][a-z0-9-]*)\s*>?$/u;
+const TAG_START: RegExp = /^@[A-Za-z]/u;
+const LEGEND_ROW: RegExp = /^(\d+)\.([\s\S]*)$/u;
+const LEGEND_TAG: RegExp = /^@annotations\b/u;
+const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
+const PARAMETERS: RegExp = /\(([^)]*)\)/u;
+const RETURNS: RegExp = /\breturns\b\s(.+)$/iu;
+const DEPRECATED: RegExp = /@deprecated.*?use\s+(\.[\w-]+|\[[^\]]*\])/u;
+const TODO: RegExp = /(^|\s)@todo\b/u;
+const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
+const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
+const TRUE: RegExp = /^true$/iu;
+const FINAL_COMPOUND: RegExp = /([^\s>~+]+)\s*$/u;
+const ATTRIBUTE_STATE_TAG: RegExp =
+  /^\[\s*(aria-[\w-]+|data-state)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u;
+const LEADING_DOT: RegExp = /^\./u;
+const OPEN_BRACKET: RegExp = /^\[/u;
+const CLOSE_BRACKET: RegExp = /\]$/u;
+const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
+const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
+const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
+const DEPRECATED_INLINE: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
+const ALIAS_INLINE: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
+
 const WHITESPACE = /\s+/gu;
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
+
+const normalizeCanonical = (value: string): string =>
+  value.replace(LEADING_DOT, "").replace(OPEN_BRACKET, "").replace(CLOSE_BRACKET, "");
+
+const parseCanonicalAndNote = (
+  raw: string,
+  allowBareCanonical: boolean,
+): { canonical?: string; note?: string } => {
+  const trimmed = raw.trim();
+  const link = LINK.exec(trimmed);
+  if (link) {
+    const canonical = normalizeCanonical(link[1]);
+    const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
+    return { canonical, note };
+  }
+  if (allowBareCanonical) {
+    const bare = BARE.exec(trimmed);
+    if (bare) {
+      const canonical = normalizeCanonical(bare[1]);
+      const note = bare[2].trim() || undefined;
+      return { canonical, note };
+    }
+  }
+  return { note: trimmed || undefined };
+};
 
 /**
  * Reduce an `@scope` at-rule's `params` (e.g. `(.pfx-alert)`) to a bare class name, or `undefined` for
@@ -61,9 +114,6 @@ const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
  * resolved to "this is the record's own base" safely, so `&`/`:scope` inside it are left unmatched).
  */
 export function scopePreludeBase(params: string): string | undefined {
-  const OPEN_PAREN: RegExp = /^\(/u;
-  const CLOSE_PAREN: RegExp = /\)$/u;
-  const SCOPE_CLASS: RegExp = /^\.([\w-]+)$/u;
   const inner = params.trim().replace(OPEN_PAREN, "").replace(CLOSE_PAREN, "").trim();
   return SCOPE_CLASS.exec(inner)?.[1];
 }
@@ -90,10 +140,9 @@ export function scopeMatchesBase(preludeBase: string | undefined, baseNoDot: str
  * a rule nested inside THAT one would have `&` refer to the new compound, not the original scope root.
  */
 export function ampStaysAtScope(branch: string): boolean {
-  const SCOPE_ROOT: RegExp = /^(?:&|:scope)/u;
   // Ignore combinators inside a pseudo-class argument (e.g. `:not(a > b)`) — they don't touch this
   // selector's own structure. Uses PSEUDO_SELECTOR_FUNCTIONAL pattern to match :pseudo(...).
-  const stripped = branch.replaceAll(/:[A-Z][A-Z0-9\-_]*\([^)]*\)/gi, "");
+  const stripped = branch.replaceAll(/:[A-Z][\w\-]*\([^)]*\)/gi, "");
   const trimmed = stripped.trim();
   if (!SCOPE_ROOT.test(trimmed)) return false;
   const rest = trimmed.replace(SCOPE_ROOT, "");
@@ -141,7 +190,7 @@ function parseElementToken(
   if (trimmed === ASTERISK_CHAR || trimmed === "any") return { kind: "any" };
   const group = HTML_ELEMENT_GROUPS[trimmed];
   if (group !== undefined) return { kind: "group", alias: trimmed, members: group };
-  const ELEMENT_TAG: RegExp = /^<?\s*([a-z][a-z0-9-]*)\s*>?$/u;
+
   const m = ELEMENT_TAG.exec(trimmed);
   if (m) return { kind: "tag", name: m[1] };
   return undefined;
@@ -232,8 +281,6 @@ interface Collected {
 
 /** Parse numbered legend rows (`1. ...`) from plain text. */
 function parseLegendRows(text: string): Map<number, string> {
-  const TAG_START: RegExp = /^@[A-Za-z]/u;
-  const LEGEND_ROW: RegExp = /^(\d+)\.([\s\S]*)$/u;
   const out = new Map<number, string>();
   let current: number | undefined;
   for (const line of text.split("\n")) {
@@ -273,7 +320,6 @@ function parseLegendFromInlineComment(text: string): {
   annotations: Map<number, string>;
   refs: number[];
 } {
-  const LEGEND_TAG: RegExp = /^@annotations\b/u;
   const stripped = stripCommentFraming(text);
   const lines = stripped.split("\n");
   const first = lines.find((line) => line.trim().length > 0)?.trim() ?? "";
@@ -298,10 +344,8 @@ function addCondition(acc: Collected, condition: CssCondition): void {
 
 /** Derive a CSS custom function from an `@function` at-rule. */
 function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
-  const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
-  const PARAMETERS: RegExp = /\(([^)]*)\)/u;
   const PARAMETER: RegExp = /(--[\w-]+)/gu;
-  const RETURNS: RegExp = /\breturns\b\s(.+)$/iu;
+
   const params = node.params.trim();
   const nameMatch = FUNCTION_NAME.exec(params);
   if (!nameMatch) return;
@@ -337,17 +381,13 @@ function collect(
   ownScopeEligible = true,
 ): void {
   const VAR: RegExp = /var\(\s*(--[A-Za-z][\w\-]*)/gu;
-  const DEPRECATED: RegExp = /@deprecated.*?use\s+(\.[\w-]+|\[[^\]]*\])/u;
-  const TODO: RegExp = /(^|\s)@todo\b/u;
-  const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
-  const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
-  const TRUE: RegExp = /^true$/iu;
+
   const CUSTOM_STATE = /:state\(\s*([\w-]+)\s*\)/gu;
   const ATTRIBUTE_STATE: RegExp =
     /\[\s*(aria-[\w-]+|data-state)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]/gu;
   const SHADOW_PART = /::part\(\s*([\w-]+)\s*\)/gu;
   const PSEUDO = /::?[\w-]+(\([^)]*\))?/gu;
-  const FINAL_COMPOUND: RegExp = /([^\s>~+]+)\s*$/u;
+
   const CLASS_REF = /\.([A-Za-z_][\w-]*)/gu;
   let pendingCanonical: string | undefined;
   let pendingDescription: string | undefined;
@@ -573,9 +613,6 @@ function buildEntry(
   inlineMode: InlineCommentMode,
   source?: CssSource,
 ): CssDocEntry {
-  const ATTRIBUTE_STATE_TAG: RegExp =
-    /^\[\s*(aria-[\w-]+|data-state)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u;
-  const LEADING_DOT: RegExp = /^\./u;
   // Base selector: an explicit @selector wins immediately when set.
   // Otherwise infer from bare single-class rules — preferring the one ending with the record name.
   let className = doc.className ?? "";
@@ -642,36 +679,7 @@ function buildEntry(
   // Merge in authored prose; authored @modifier/@part entries also appear even if extraction missed.
   for (const [modName, mdoc] of doc.modifiers) {
     const existing = acc.modifiers.get(modName);
-    const parseCanonicalAndNote = (
-      raw: string,
-      allowBareCanonical: boolean,
-    ): { canonical?: string; note?: string } => {
-      const OPEN_BRACKET: RegExp = /^\[/u;
-      const CLOSE_BRACKET: RegExp = /\]$/u;
-      const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
-      const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
-      const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
-      const trimmed = raw.trim();
-      const normalizeCanonical = (value: string): string =>
-        value.replace(LEADING_DOT, "").replace(OPEN_BRACKET, "").replace(CLOSE_BRACKET, "");
-      const link = LINK.exec(trimmed);
-      if (link) {
-        const canonical = normalizeCanonical(link[1]);
-        const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
-        return { canonical, note };
-      }
-      if (allowBareCanonical) {
-        const bare = BARE.exec(trimmed);
-        if (bare) {
-          const canonical = normalizeCanonical(bare[1]);
-          const note = bare[2].trim() || undefined;
-          return { canonical, note };
-        }
-      }
-      return { note: trimmed || undefined };
-    };
-    const DEPRECATED_INLINE: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
-    const ALIAS_INLINE: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
+
     const depInline = mdoc.description?.match(DEPRECATED_INLINE);
     const aliasInline = mdoc.description?.match(ALIAS_INLINE);
     const depInlineParsed = depInline ? parseCanonicalAndNote(depInline[1], false) : undefined;
