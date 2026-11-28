@@ -203,11 +203,14 @@ interface ElementSelection {
   excludedGroups: Set<string>;
 }
 
-function applyElementTerm(item: string, selection: ElementSelection): void {
-  const term = item.trim();
-  const negated = term.startsWith("!");
-  const parsed = parseElementToken(negated ? term.slice(1) : term);
-  if (!parsed) return;
+type ParsedElementToken = NonNullable<ReturnType<typeof parseElementToken>>;
+
+/** Apply one parsed include, exclude, group, or wildcard term to the profile selection. */
+function applyParsedElementToken(
+  parsed: ParsedElementToken,
+  negated: boolean,
+  selection: ElementSelection,
+): void {
   if (parsed.kind === "any") {
     if (!negated) selection.any = true;
     return;
@@ -220,6 +223,15 @@ function applyElementTerm(item: string, selection: ElementSelection): void {
     return;
   }
   members.add(parsed.name);
+}
+
+/** Parse and apply a single element-profile term, preserving whether it was negated. */
+function applyElementTerm(item: string, selection: ElementSelection): void {
+  const term = item.trim();
+  const negated = term.startsWith("!");
+  const parsed = parseElementToken(negated ? term.slice(1) : term);
+  if (!parsed) return;
+  applyParsedElementToken(parsed, negated, selection);
 }
 
 function resolveElementProfile(chunks: string[] = []): CssElementProfile {
@@ -490,6 +502,61 @@ function atRuleContext(
   return { ...context, inScope: true, ampBase };
 }
 
+/** Collect custom-state names matched by the shared CSS selector pattern. */
+function collectCustomStateSelectors(
+  selector: string,
+  acc: Collected,
+  pattern: typeof CSSDOC_CUSTOM_STATE_SELECTOR,
+): void {
+  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
+    const name = requiredCapture(match.groups.name);
+    if (!acc.states.has(name)) acc.states.set(name, { name, kind: "custom" });
+  }
+}
+
+/** Collect pseudo-class states exposed by the modifier convention. */
+function collectPseudoClassStates(
+  selector: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  for (const state of matcher.pseudoStatesIn(selector)) {
+    if (!acc.states.has(state.name)) {
+      acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
+    }
+  }
+}
+
+/** Collect aria/data-state selectors with their source selector spelling. */
+function collectAttributeStates(
+  selector: string,
+  acc: Collected,
+  pattern: NamedRegExp<LocalCaptureNames["parse.ATTRIBUTE_STATE"]>,
+): void {
+  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
+    const attribute = requiredCapture(match.groups.name);
+    const value = requiredCapture(match.groups.value);
+    const attrSelector = `${BRACKET_OPEN_CHAR}${attribute}${EQUALS_CHAR}${value}${BRACKET_CLOSE_CHAR}`;
+    const name = `${attribute}${EQUALS_CHAR}${unquote(value)}`;
+    if (!acc.states.has(name)) {
+      acc.states.set(name, { name, kind: "attribute", selector: attrSelector });
+    }
+  }
+}
+
+/** Collect shadow-part names matched by the shared CSS selector pattern. */
+function collectShadowPartSelectors(
+  selector: string,
+  acc: Collected,
+  pattern: typeof CSSDOC_SHADOW_PART_SELECTOR,
+): void {
+  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
+    const name = requiredCapture(match.groups.name);
+    if (!acc.shadowParts.has(name)) acc.shadowParts.set(name, { name });
+  }
+}
+
+/** Discover custom, pseudo-class, attribute, and shadow-part states in one authored selector. */
 function collectSelectorStates(selector: string, acc: Collected, matcher: ModifierMatcher): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const CUSTOM_STATE = new RegExp(
@@ -505,28 +572,10 @@ function collectSelectorStates(selector: string, acc: Collected, matcher: Modifi
     "gu",
   ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
-  for (let match = CUSTOM_STATE.exec(selector); match; match = CUSTOM_STATE.exec(selector)) {
-    const name = requiredCapture(match.groups.name);
-    if (!acc.states.has(name)) acc.states.set(name, { name, kind: "custom" });
-  }
-  for (const state of matcher.pseudoStatesIn(selector)) {
-    if (!acc.states.has(state.name)) {
-      acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
-    }
-  }
-  for (let match = ATTRIBUTE_STATE.exec(selector); match; match = ATTRIBUTE_STATE.exec(selector)) {
-    const attribute = requiredCapture(match.groups.name);
-    const value = requiredCapture(match.groups.value);
-    const attrSelector = `${BRACKET_OPEN_CHAR}${attribute}${EQUALS_CHAR}${value}${BRACKET_CLOSE_CHAR}`;
-    const name = `${attribute}${EQUALS_CHAR}${unquote(value)}`;
-    if (!acc.states.has(name)) {
-      acc.states.set(name, { name, kind: "attribute", selector: attrSelector });
-    }
-  }
-  for (let match = SHADOW_PART.exec(selector); match; match = SHADOW_PART.exec(selector)) {
-    const name = requiredCapture(match.groups.name);
-    if (!acc.shadowParts.has(name)) acc.shadowParts.set(name, { name });
-  }
+  collectCustomStateSelectors(selector, acc, CUSTOM_STATE);
+  collectPseudoClassStates(selector, acc, matcher);
+  collectAttributeStates(selector, acc, ATTRIBUTE_STATE);
+  collectShadowPartSelectors(selector, acc, SHADOW_PART);
 }
 
 function collectSelectorPseudos(
@@ -584,6 +633,26 @@ function collectSelectorElements(
   }
 }
 
+/** Return the final compound selector, leaving ancestor compounds as scope only. */
+function finalCompoundSelector(selector: string): string {
+  const match = FINAL_COMPOUND.exec(selector);
+  return match ? requiredCapture(match.groups.selector) : selector;
+}
+
+/** Add a scoped class as a part only when it isn't a modifier, base, or configured prefix. */
+function recordScopedPart(
+  name: string,
+  modNames: Set<string>,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  if (modNames.has(name) || name === context.baseNoDot) return;
+  if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
+  if (!acc.parts.has(name)) acc.parts.set(name, { name, description });
+}
+
+/** Collect class parts from only the final compound of a scoped selector. */
 function collectScopedParts(
   selector: string,
   modNames: Set<string>,
@@ -592,8 +661,7 @@ function collectScopedParts(
   description?: string,
 ): void {
   // Ancestor compounds provide scope, not parts.
-  const finalMatch = FINAL_COMPOUND.exec(selector);
-  const finalBare = finalMatch ? requiredCapture(finalMatch.groups.selector) : selector;
+  const finalBare = finalCompoundSelector(selector);
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const CLASS_REF = new RegExp(
     CSSDOC_BASE_CLASS_REFERENCE,
@@ -601,11 +669,7 @@ function collectScopedParts(
   ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   for (let match = CLASS_REF.exec(finalBare); match; match = CLASS_REF.exec(finalBare)) {
-    const part = requiredCapture(match.groups.name);
-    if (modNames.has(part)) continue;
-    if (part === context.baseNoDot) continue;
-    if (context.prefixNoDot && part.startsWith(context.prefixNoDot)) continue;
-    if (!acc.parts.has(part)) acc.parts.set(part, { name: part, description });
+    recordScopedPart(requiredCapture(match.groups.name), modNames, acc, context, description);
   }
 }
 
@@ -996,24 +1060,35 @@ function mergeAuthoredModifiers(
   }
 }
 
+/** Merge one authored part's prose and selector with any AST-derived part record. */
+function mergePartDescription(
+  part: string,
+  description: string,
+  selector: string | undefined,
+  acc: Collected,
+  inlineMode: InlineCommentMode,
+): void {
+  const existing = acc.parts.get(part);
+  if (!existing) {
+    acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
+    return;
+  }
+  existing.description = combineDescription(
+    inlineMode,
+    description || undefined,
+    existing.description,
+  );
+  if (selector && !existing.selector) existing.selector = selector;
+}
+
+/** Merge authored part descriptions with AST-derived part records. */
 function mergePartDescriptions(
   doc: ParsedDoc,
   acc: Collected,
   inlineMode: InlineCommentMode,
 ): void {
   for (const [part, description] of doc.parts) {
-    const existing = acc.parts.get(part);
-    const selector = doc.partSelectors.get(part);
-    if (existing) {
-      existing.description = combineDescription(
-        inlineMode,
-        description || undefined,
-        existing.description,
-      );
-      if (selector && !existing.selector) existing.selector = selector;
-    } else {
-      acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
-    }
+    mergePartDescription(part, description, doc.partSelectors.get(part), acc, inlineMode);
   }
 }
 
@@ -1213,6 +1288,30 @@ function recordFromComment(
   };
 }
 
+/** Split a stylesheet into record segments using its configured documentation boundaries. */
+function collectDocRecords(
+  css: string,
+  configuration: CssDocConfiguration,
+  options: ParseOptions,
+): CssDocRecord[] {
+  const parse = options.parse ?? parsePostcss;
+  const root = parse(css);
+  const records: CssDocRecord[] = [];
+  let current: CssDocRecord | null = null;
+  for (const node of root.nodes) {
+    if (node.type === "comment") {
+      const record = recordFromComment(node, css, configuration, parse, options);
+      if (record) {
+        current = record;
+        records.push(current);
+        continue;
+      }
+    }
+    if (current) current.nodes.push(node);
+  }
+  return records;
+}
+
 /**
  * Parse a CSS string into a documentation model. Records are delimited by `/**` doc comments carrying a
  * record tag (`@component`/`@name` by default; override via {@link ParseOptions.isRecordBoundary});
@@ -1235,24 +1334,14 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );
-  const parse = options.parse ?? parsePostcss;
-  const root = parse(css);
-  const records: CssDocRecord[] = [];
-  let current: CssDocRecord | null = null;
-
-  for (const node of root.nodes) {
-    if (node.type === "comment") {
-      const record = recordFromComment(node, css, configuration, parse, options);
-      if (record) {
-        current = record;
-        records.push(current);
-        continue;
-      }
-    }
-    if (current) current.nodes.push(node);
-  }
-
-  return records.map((r) =>
-    buildEntry(r.name, r.doc, r.nodes, matcher, configuration.inlineComments, r.source),
+  return collectDocRecords(css, configuration, options).map((record) =>
+    buildEntry(
+      record.name,
+      record.doc,
+      record.nodes,
+      matcher,
+      configuration.inlineComments,
+      record.source,
+    ),
   );
 }
