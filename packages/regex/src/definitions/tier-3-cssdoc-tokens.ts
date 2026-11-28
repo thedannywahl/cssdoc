@@ -6,8 +6,7 @@
 
 import type { CaptureNames } from "../generated/capture-names.ts";
 import type { NamedRegExp, PatternDefinition } from "../types.ts";
-
-/* oxlint-disable typescript/no-unsafe-type-assertion -- CaptureNames is generated from these native literals. */
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
 
 /** Component reference with optional cardinality */
 export const CSSDOC_COMPONENT_REF =
@@ -43,8 +42,6 @@ export const CSSDOC_EXAMPLE_LANG =
   /(?<lang>css|html|javascript|typescript|jsx|tsx|json|js|ts|markdown|md|text|plain)/ as NamedRegExp<
     CaptureNames["CSSDOC_EXAMPLE_LANG"]
   >;
-
-/* oxlint-enable typescript/no-unsafe-type-assertion */
 
 /** Horizontal whitespace (space or tab) */
 export const TOKEN_WHITESPACE: RegExp = /[ \t]*/;
@@ -82,29 +79,50 @@ export const TOKEN_INLINE_CONTENT: RegExp = /[^}]*/;
 /** Structure tag keyword (\@component, \@variant, etc.) */
 export const CSSDOC_STRUCTURE_TAG: RegExp = /(?:@component|@variant|@modifier|@state|@part)/;
 /** \@demo URL */
-export const CSSDOC_DEMO_URL: RegExp = /(?<url>https?:\/\/\S+)/;
+export const CSSDOC_DEMO_URL = /(?<url>https?:\/\/\S+)/ as NamedRegExp<
+  CaptureNames["CSSDOC_DEMO_URL"]
+>;
 /** Inline tag tokenizer: \{\@tag content\}. Used for capturing inline doc-comment tags. */
-export const TOKENIZER_INLINE_TAG: RegExp = /(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/;
+export const TOKENIZER_INLINE_TAG =
+  /(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_INLINE_TAG"]
+  >;
 /** Record tag tokenizer: \@tag name or \@tag name.name */
-export const TOKENIZER_RECORD_TAG: RegExp =
-  /(?<record>(?<rtag>@\w+)\b[ \t]*(?<rname>[A-Za-z][\w\-]*(?:\.[A-Za-z][\w\-]*)*)?)/;
+export const TOKENIZER_RECORD_TAG =
+  /(?<record>(?<rtag>@\w+)\b[ \t]*(?<rname>[A-Za-z][\w\-]*(?:\.[A-Za-z][\w\-]*)*)?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_RECORD_TAG"]
+  >;
 /** Modifier tag tokenizer: \@tag -name */
-export const TOKENIZER_MODIFIER_TAG: RegExp =
-  /(?<modifier>(?<mtag>@\w+)\b[ \t]*(?<mname>-?[A-Za-z][\w\-]*)?)/;
+export const TOKENIZER_MODIFIER_TAG =
+  /(?<modifier>(?<mtag>@\w+)\b[ \t]*(?<mname>-?[A-Za-z][\w\-]*)?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_MODIFIER_TAG"]
+  >;
 /** Part tag tokenizer: \@tag .name or \@tag .name[attr] */
-export const TOKENIZER_PART_TAG: RegExp =
-  /(?<part>(?<ptag>@\w+)\b[ \t]*(?<pname>\.?[A-Za-z][\w\-]*)?)/;
+export const TOKENIZER_PART_TAG =
+  /(?<part>(?<ptag>@\w+)\b[ \t]*(?<pname>\.?[A-Za-z][\w\-]*)?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_PART_TAG"]
+  >;
 /** Custom property tag tokenizer: \@tag --name */
-export const TOKENIZER_PROPERTY_TAG: RegExp =
-  /(?<property>(?<proptag>@\w+)\b[ \t]*(?<propname>--[A-Za-z][\w\-]*)?)/;
+export const TOKENIZER_PROPERTY_TAG =
+  /(?<property>(?<proptag>@\w+)\b[ \t]*(?<propname>--[A-Za-z][\w\-]*)?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_PROPERTY_TAG"]
+  >;
 /** Ref tag tokenizer: \@ref 1 or \@ref 1.2 */
-export const TOKENIZER_REF_TAG: RegExp = /(?<ref>(?<reftag>@ref)\b[ \t]*(?<refnum>\d+(?:\.\d*)?)?)/;
+export const TOKENIZER_REF_TAG =
+  /(?<ref>(?<reftag>@ref)\b[ \t]*(?<refnum>\d+(?:\.\d*)?)?)/ as NamedRegExp<
+    CaptureNames["TOKENIZER_REF_TAG"]
+  >;
 /** Typed structure custom-media reference (\@kind name (--profile)) */
-export const TYPED_STRUCTURE_MEDIA: RegExp =
-  /@(component|name|utility|declaration)[ \t]+([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)/;
+export const TYPED_STRUCTURE_MEDIA =
+  /@(?<kind>component|name|utility|declaration)[ \t]+(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)/ as NamedRegExp<
+    CaptureNames["TYPED_STRUCTURE_MEDIA"]
+  >;
 /** Untyped structure custom-media reference (\@name (--profile)) */
-export const UNTYPED_STRUCTURE_MEDIA: RegExp =
-  /@([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)/;
+export const UNTYPED_STRUCTURE_MEDIA =
+  /@(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)/ as NamedRegExp<
+    CaptureNames["UNTYPED_STRUCTURE_MEDIA"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 
 /** CssDoc token and tag tokenizer pattern definitions. */
 export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = {

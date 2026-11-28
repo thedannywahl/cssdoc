@@ -26,17 +26,24 @@
  *
  * @module
  */
-
-import { AT_CHAR, DOT_CHAR, POUND_CHAR } from "@cssdoc/regex";
+import {
+  CSS_CLASS_REFERENCE,
+  CSSDOC_SHORTHAND_REFERENCE,
+  CSSDOC_STRUCTURE_RECORD_KIND,
+  CSSDOC_STRUCTURE_SLOT_FULL,
+  CSSDOC_TYPED_REFERENCE,
+  AT_CHAR,
+  DOT_CHAR,
+  POUND_CHAR,
+} from "@cssdoc/regex";
 
 import { cardinalityIsDashed, cardinalityToken } from "./cardinality.ts";
 import type { StructureNode } from "./model.ts";
 
-const TYPED: RegExp =
-  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-const STRUCTURE_REF_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
-const SLOT_NODE: RegExp = /^slot(?:\[\s*name\s*=\s*["']?([\w-]+)["']?\s*\])?$/u;
+const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
+const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
+const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
+const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
 
 /** Resolve a bare class name (no leading dot) to the sibling component it is the base class of. */
 export type ResolveStructureComponent = (
@@ -87,7 +94,9 @@ const CLASS_DEFS = [
 
 /** Every bare class in a selector, e.g. a comma-separated alternation list `.a, .b` → `["a", "b"]`. */
 const allClasses = (selector: string): string[] => {
-  const CLASS: RegExp = /\.([\w-]+)/gu;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const CLASS = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   return [...selector.matchAll(CLASS)].map((m) => m[1]);
 };
 

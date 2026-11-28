@@ -1,15 +1,21 @@
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 /**
  * Tier 1 common composed patterns.
  *
  * @module
  */
 
-import type { PatternDefinition } from "../types.ts";
-
 /** A CRLF, CR, or LF line ending */
 export const LINE_ENDING: RegExp = /(?:\r\n|\r|\n)/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
+
 /** Lowercase ASCII filename extension, capturing the extension without the dot */
-export const FILE_EXTENSION: RegExp = /\.([a-z]+)$/u;
+export const FILE_EXTENSION = /\.(?<extension>[a-z]+)$/u as NamedRegExp<
+  CaptureNames["FILE_EXTENSION"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
 /** Less-than character (regex pattern) */
 export const LESS_THAN: RegExp = /</;
 /** Greater-than character (regex pattern) */
@@ -26,6 +32,18 @@ export const COMMENT_LINE_MARKER: RegExp = /\*/;
 export const COMMENT_LINE_PREFIX: RegExp = /^\s*\*\s?/;
 /** One or more JavaScript whitespace characters */
 export const WHITESPACE_RUN: RegExp = /\s+/u;
+/** One or more non-whitespace characters. */
+export const NON_WHITESPACE_RUN: RegExp = /\S+/u;
+/** Leading class-reference dot. */
+export const LEADING_DOT: RegExp = /^\./u;
+/** Leading attribute-selector opener. */
+export const LEADING_BRACKET: RegExp = /^\[/u;
+/** Trailing attribute-selector closer. */
+export const TRAILING_BRACKET: RegExp = /\]$/u;
+/** Complete lowercase hyphenated identifier. */
+export const LOWERCASE_HYPHENATED_NAME: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+/** Complete release version, optionally with a prerelease suffix. */
+export const RELEASE_VERSION: RegExp = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 /** At sign (regex pattern) */
 export const AT: RegExp = /@/;
 /** Pipe (regex pattern) */
@@ -55,6 +73,84 @@ export const BRACE_CLOSE: RegExp = /\}/;
 
 /** Common punctuation and text pattern definitions. */
 export const TIER_1_COMMON_PATTERNS: Record<string, PatternDefinition> = {
+  NON_WHITESPACE_RUN: {
+    name: "NON_WHITESPACE_RUN",
+    tier: 1,
+    regex: NON_WHITESPACE_RUN,
+    description: "Non-whitespace run",
+    fixtures: {
+      passes: [{ input: "token" }, { input: "123" }, { input: ".class" }],
+      fails: [
+        { input: " ", reason: "whitespace" },
+        { input: "\n", reason: "newline" },
+      ],
+    },
+  },
+  LEADING_DOT: {
+    name: "LEADING_DOT",
+    tier: 1,
+    regex: LEADING_DOT,
+    description: "Leading class dot",
+    fixtures: {
+      passes: [{ input: "." }],
+      fails: [
+        { input: "class", reason: "no dot" },
+        { input: ":", reason: "different prefix" },
+      ],
+    },
+  },
+  LEADING_BRACKET: {
+    name: "LEADING_BRACKET",
+    tier: 1,
+    regex: LEADING_BRACKET,
+    description: "Leading bracket",
+    fixtures: {
+      passes: [{ input: "[" }],
+      fails: [
+        { input: "name", reason: "no bracket" },
+        { input: "]", reason: "closing bracket" },
+      ],
+    },
+  },
+  TRAILING_BRACKET: {
+    name: "TRAILING_BRACKET",
+    tier: 1,
+    regex: TRAILING_BRACKET,
+    description: "Trailing bracket",
+    fixtures: {
+      passes: [{ input: "]" }],
+      fails: [
+        { input: "name", reason: "no bracket" },
+        { input: "[", reason: "opening bracket" },
+      ],
+    },
+  },
+  LOWERCASE_HYPHENATED_NAME: {
+    name: "LOWERCASE_HYPHENATED_NAME",
+    tier: 1,
+    regex: LOWERCASE_HYPHENATED_NAME,
+    description: "Lowercase hyphenated identifier",
+    fixtures: {
+      passes: [{ input: "custom-kind" }, { input: "css3" }, { input: "a" }],
+      fails: [
+        { input: "Custom", reason: "uppercase" },
+        { input: "1kind", reason: "numeric prefix" },
+      ],
+    },
+  },
+  RELEASE_VERSION: {
+    name: "RELEASE_VERSION",
+    tier: 1,
+    regex: RELEASE_VERSION,
+    description: "Release version",
+    fixtures: {
+      passes: [{ input: "1.2.3-beta.1" }, { input: "1.0.0" }, { input: "0.20.1" }],
+      fails: [
+        { input: "1.2", reason: "missing patch" },
+        { input: "v1.2.3", reason: "version prefix" },
+      ],
+    },
+  },
   LINE_ENDING: {
     name: "LINE_ENDING",
     tier: 1,

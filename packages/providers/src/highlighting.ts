@@ -11,12 +11,17 @@ import {
   parseDocComment,
   type MarkdownSyntaxRange,
 } from "@cssdoc/core/prose";
-import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
+import {
+  CSSDOC_LEADING_TAG,
+  LINE_ENDING as REGEX_LINE_ENDING,
+  CARRIAGE_RETURN_CHAR,
+  LINE_FEED_CHAR,
+} from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
 
-const TAG: RegExp = /^@([A-Za-z][\w-]*)/u;
-const LINE_ENDING: RegExp = /\r\n|\r|\n/u;
+const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
+const LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 export { highlightDirectives } from "./directives.ts";
 export type { DirectiveHighlight } from "./directives.ts";

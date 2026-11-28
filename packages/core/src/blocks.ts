@@ -1,4 +1,11 @@
-import { AT_CHAR, BRACE_OPEN_CHAR, CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
+import {
+  type NamedRegExp,
+  LINE_ENDING,
+  AT_CHAR,
+  BRACE_OPEN_CHAR,
+  CARRIAGE_RETURN_CHAR,
+  LINE_FEED_CHAR,
+} from "@cssdoc/regex";
 
 import {
   normalizedCodeBoundaryText,
@@ -7,6 +14,7 @@ import {
 } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   analyzeDocCommentHeader,
   docProseStart,
@@ -18,7 +26,11 @@ import {
 } from "./structure-boundaries.ts";
 
 const STRUCTURE: RegExp = /^@structure(?:\s|$)/u;
-const TAG_LINE: RegExp = /^\s*@([A-Za-z][\w-]*)/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const TAG_LINE = /^\s*@(?<name>[A-Za-z][\w-]*)/u as NamedRegExp<
+  LocalCaptureNames["blocks.TAG_LINE"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const INDENTED_AT_RULE: RegExp = /^\s+@/u;
 
 /** A tag block and its source range within a doc-comment input. */
@@ -57,7 +69,7 @@ export function docCommentFenceRanges(blocks: readonly DocCommentBlock[]): Array
   /** Exclusive UTF-16 offset of the fenced line in the original comment. */
   end: number;
 }> {
-  const ENDING: RegExp = /\r\n|\r|\n/gu;
+  const ENDING: RegExp = new RegExp(LINE_ENDING, "gu");
 
   const ranges: Array<{ start: number; end: number }> = [];
   for (const block of blocks) {

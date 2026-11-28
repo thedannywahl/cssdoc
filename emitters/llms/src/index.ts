@@ -23,6 +23,7 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
+import { WHITESPACE_RUN } from "@cssdoc/regex";
 
 /** Either a CSS source or an already-parsed model. */
 export interface ModelInput {
@@ -61,7 +62,7 @@ export interface RenderLlmsOptions {
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
 }
 
-const WHITESPACE = /\s+/gu;
+const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
 const clean = (text: string | undefined): string => (text ?? "").replaceAll(WHITESPACE, " ").trim();
 const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);

@@ -25,6 +25,14 @@ import {
   projectPublicModel,
 } from "@cssdoc/index";
 import {
+  type NamedRegExp,
+  CSS_CLASS_ATTRIBUTE_SELECTOR,
+  CSS_CLASS_REFERENCE,
+  CSSDOC_FINAL_COMPOUND,
+  CSSDOC_SHORTHAND_REFERENCE,
+  CSSDOC_STRUCTURE_RECORD_KIND,
+  CSSDOC_TYPED_REFERENCE,
+  LINE_ENDING as REGEX_LINE_ENDING,
   ALPHANUMERIC_EXTENDED,
   ASTERISK_CHAR,
   AT_CHAR,
@@ -51,26 +59,27 @@ import {
   WORD_BOUNDARY,
 } from "@cssdoc/regex";
 
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { linkSyntax } from "./mdn.ts";
 import { matchesSyntax } from "./syntax.ts";
-import { HOVER_SECTION_KEYS, resolveRuleOptions } from "./types.ts";
-import type {
-  Completion,
-  Diagnostic,
-  Hover,
-  HoverDetail,
-  HoverPresentation,
-  RuleOptions,
-  HoverSectionKey,
-  HoverSectionOrder,
-  HoverSections,
-  ResolvedNaming,
-  UsageOptions,
+import {
+  HOVER_SECTION_KEYS,
+  resolveRuleOptions,
+  type Completion,
+  type Diagnostic,
+  type Hover,
+  type HoverDetail,
+  type HoverPresentation,
+  type RuleOptions,
+  type HoverSectionKey,
+  type HoverSectionOrder,
+  type HoverSections,
+  type ResolvedNaming,
+  type UsageOptions,
 } from "./types.ts";
 
-const TYPED: RegExp =
-  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
+const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
 
 /** Render a `@property` syntax descriptor with each `<type>` linked to its MDN reference page. */
 const linkedSyntax = (syntax: string): string => {
@@ -83,7 +92,7 @@ const linkedSyntax = (syntax: string): string => {
 };
 
 const codeSpan = (text: string): string => `${BACKTICK_CHAR}${text}${BACKTICK_CHAR}`;
-const LINE_ENDING: RegExp = /\r\n|\r|\n/gu;
+const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
 const plainHoverProse = (text: string): string =>
   literalMarkdownText(unescapeInlineOpeners(text, "plain")).replaceAll(
     LINE_ENDING,
@@ -121,11 +130,13 @@ const globSource = (name: string): string =>
     .split(ASTERISK_CHAR)
     .map((part) => RegExp.escape(part))
     .join(`${ALPHANUMERIC_EXTENDED.source}*`);
-
 /** `class` attribute selectors, capturing the operator (`~`/`^`/`$`/`*`/`|`/none) and the value. */
-const CLASS_ATTR = /\[\s*class\s*([~^$*|]?)=\s*(?!\s)(?:"([^"]*)"|'([^']*)'|([^\]\s]*))\s*\]/gu;
-const CLASS_REFERENCE = /\.([\w-]+)/gu;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CLASS_ATTR = new RegExp(
+  CSS_CLASS_ATTRIBUTE_SELECTOR,
+  "gu",
+) as typeof CSS_CLASS_ATTRIBUTE_SELECTOR;
+const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
 /**
  * Whether `selectorText` (the record's concatenated selectors) defines the modifier/part `selector`.
  *
@@ -183,12 +194,17 @@ const globMatch = (pattern: string, value: string): boolean => {
   return re.test(value);
 };
 
-const STRUCTURE_REF_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
-const TYPED_CUSTOM_MEDIA: RegExp =
-  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)(?:\s+(private))?$/u;
-const SHORTHAND_CUSTOM_MEDIA: RegExp =
-  /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)(?:\s+(private))?$/u;
-const TERMINAL_COMPOUND: RegExp = /(?<![^\s>~+])([^\s>~+]+)\s*$/u;
+const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
+const TYPED_CUSTOM_MEDIA =
+  /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
+    LocalCaptureNames["aspects.TYPED_CUSTOM_MEDIA"]
+  >;
+const SHORTHAND_CUSTOM_MEDIA =
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
+    LocalCaptureNames["aspects.SHORTHAND_CUSTOM_MEDIA"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 

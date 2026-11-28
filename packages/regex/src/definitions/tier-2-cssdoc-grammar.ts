@@ -1,10 +1,10 @@
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 /**
  * \@cssdoc/regex/definitions/tier-2-cssdoc-grammar
  * Tier 2 CssDoc grammar and selector patterns
  * @module
  */
-
-import type { PatternDefinition } from "../types.ts";
 
 /** Map accepted structure cardinality keywords to their canonical values. */
 export const CSSDOC_CARDINALITY_KEYWORDS: Readonly<
@@ -19,29 +19,50 @@ export const CSSDOC_CARDINALITY_KEYWORDS: Readonly<
 /** Kind of an inline cssdoc diagnostic directive */
 export const CSSDOC_DIRECTIVE_KIND: RegExp =
   /(?:disable-next-line|disable-line|disable|enable|expect-error)\b/;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
+
 /** Permissive class reference with its name captured */
-export const CSS_CLASS_REFERENCE: RegExp = /\.([\w\-]+)/u;
+export const CSS_CLASS_REFERENCE = /\.(?<name>[\w\-]+)/u as NamedRegExp<
+  CaptureNames["CSS_CLASS_REFERENCE"]
+>;
 /** Custom state selector with its name captured */
-export const CSSDOC_CUSTOM_STATE_SELECTOR: RegExp = /:state\(\s*([\w\-]+)\s*\)/u;
+export const CSSDOC_CUSTOM_STATE_SELECTOR = /:state\(\s*(?<name>[\w\-]+)\s*\)/u as NamedRegExp<
+  CaptureNames["CSSDOC_CUSTOM_STATE_SELECTOR"]
+>;
 /** Shadow part selector with its name captured */
-export const CSSDOC_SHADOW_PART_SELECTOR: RegExp = /::part\(\s*([\w\-]+)\s*\)/u;
+export const CSSDOC_SHADOW_PART_SELECTOR = /::part\(\s*(?<name>[\w\-]+)\s*\)/u as NamedRegExp<
+  CaptureNames["CSSDOC_SHADOW_PART_SELECTOR"]
+>;
 /** Pseudo selector stripped before scanning classes */
-export const CSSDOC_SCANNED_PSEUDO_SELECTOR: RegExp = /::?[\w\-]+(\([^)]*\))?/u;
+export const CSSDOC_SCANNED_PSEUDO_SELECTOR = /::?[\w\-]+(?<arguments>\([^)]*\))?/u as NamedRegExp<
+  CaptureNames["CSSDOC_SCANNED_PSEUDO_SELECTOR"]
+>;
 /** Typed structure reference body with kind, name, profile, and privacy captures */
-export const CSSDOC_TYPED_STRUCTURE_REFERENCE: RegExp =
-  /(component|name|utility|declaration)\s+([\w\-]+(?:\.[\w\-]+)*)(?::([\w\-]+))?(?:\s+(private))?/u;
+export const CSSDOC_TYPED_STRUCTURE_REFERENCE =
+  /(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<private>private))?/u as NamedRegExp<
+    CaptureNames["CSSDOC_TYPED_STRUCTURE_REFERENCE"]
+  >;
 /** Shorthand structure reference body with name, profile, and privacy captures */
-export const CSSDOC_SHORTHAND_STRUCTURE_REFERENCE: RegExp =
-  /([\w\-]+(?:\.[\w\-]+)*)(?::([\w\-]+))?(?:\s+(private))?/u;
+export const CSSDOC_SHORTHAND_STRUCTURE_REFERENCE =
+  /(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<private>private))?/u as NamedRegExp<
+    CaptureNames["CSSDOC_SHORTHAND_STRUCTURE_REFERENCE"]
+  >;
 /** Class name accepted for base-class and scoped-part inference */
 export const CSSDOC_BASE_CLASS_NAME: RegExp = /[A-Za-z_][\w\-]*/;
 /** Class reference for base and scoped-part inference, capturing the name */
-export const CSSDOC_BASE_CLASS_REFERENCE: RegExp = /\.([A-Za-z_][\w\-]*)/u;
+export const CSSDOC_BASE_CLASS_REFERENCE = /\.(?<name>[A-Za-z_][\w\-]*)/u as NamedRegExp<
+  CaptureNames["CSSDOC_BASE_CLASS_REFERENCE"]
+>;
 /** Element name in an element tag, with independently optional angle brackets */
-export const CSSDOC_ELEMENT_TAG: RegExp = /(?:<\s*|(?<!\s)\s+)?([a-z][a-z0-9-]*)\s*>?/u;
+export const CSSDOC_ELEMENT_TAG =
+  /(?:<\s*|(?<!\s)\s+)?(?<name>[a-z][a-z0-9-]*)\s*>?/u as NamedRegExp<
+    CaptureNames["CSSDOC_ELEMENT_TAG"]
+  >;
 /** Class attribute selector with operator and quoted or unquoted value captures */
-export const CSS_CLASS_ATTRIBUTE_SELECTOR: RegExp =
-  /\[\s*class\s*([~^$*|]?)=\s*(?!\s)(?:"([^"]*)"|'([^']*)'|([^\]\s]*))\s*\]/u;
+export const CSS_CLASS_ATTRIBUTE_SELECTOR =
+  /\[\s*class\s*(?<operator>[~^$*|]?)=\s*(?!\s)(?:"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)'|(?<bareValue>[^\]\s]*))\s*\]/u as NamedRegExp<
+    CaptureNames["CSS_CLASS_ATTRIBUTE_SELECTOR"]
+  >;
 /** Bracketed CSS selector with quoted attribute values */
 export const CSSDOC_ATTRIBUTE_SELECTOR: RegExp =
   /\[(?:[^[\]"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')*\]/;
@@ -51,7 +72,10 @@ export const CSSDOC_SELECTOR_TOKEN: RegExp =
 /** Dot-separated reference segments accepted in structure tags */
 export const CSSDOC_QUALIFIED_REFERENCE: RegExp = /[\w\-]+(?:\.[\w\-]+)*/;
 /** Default or named slot selector in a structure node */
-export const CSSDOC_STRUCTURE_SLOT: RegExp = /slot(?:\[\s*name\s*=\s*["']?([\w\-]+)["']?\s*\])?/;
+export const CSSDOC_STRUCTURE_SLOT =
+  /slot(?:\[\s*name\s*=\s*["']?(?<name>[\w\-]+)["']?\s*\])?/ as NamedRegExp<
+    CaptureNames["CSSDOC_STRUCTURE_SLOT"]
+  >;
 /** Custom property name accepted in a cssdoc tag */
 export const CSSDOC_CUSTOM_PROPERTY_TAG_NAME: RegExp = /--[\w\-]+/;
 /** Block tag name without its at sign */
@@ -68,21 +92,36 @@ export const CSSDOC_MODIFIER_REFERENCE: RegExp =
 /** Record reference name (starts with letter, then alphanumeric with hyphens) */
 export const RECORD_REFERENCE_NAME: RegExp = /[A-Za-z][\w\-]*/;
 /** CssDoc tag name */
-export const CSSDOC_TAG_NAME: RegExp = /@(?<tag>[A-Za-z]+(?:-[A-Za-z]+)*)/;
+export const CSSDOC_TAG_NAME = /@(?<tag>[A-Za-z]+(?:-[A-Za-z]+)*)/ as NamedRegExp<
+  CaptureNames["CSSDOC_TAG_NAME"]
+>;
 /** CSS selector */
-export const CSSDOC_SELECTOR: RegExp =
-  /(?<selector>(?:[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*|[.#[\]:~+> \t\n\r\f\v])+)/;
+export const CSSDOC_SELECTOR =
+  /(?<selector>(?:[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*|[.#[\]:~+> \t\n\r\f\v])+)/ as NamedRegExp<
+    CaptureNames["CSSDOC_SELECTOR"]
+  >;
 /** Modifier name */
-export const CSSDOC_MODIFIER_NAME: RegExp = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/;
+export const CSSDOC_MODIFIER_NAME =
+  /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSSDOC_MODIFIER_NAME"]
+  >;
 /** Modifier with attribute selector */
-export const CSSDOC_MODIFIER_ATTRIBUTE: RegExp =
-  /\[(?<attr>[A-Za-z]+)\s*=\s*(?<value>[^\s\]][^\]]*)\]/;
+export const CSSDOC_MODIFIER_ATTRIBUTE =
+  /\[(?<attr>[A-Za-z]+)\s*=\s*(?<value>[^\s\]][^\]]*)\]/ as NamedRegExp<
+    CaptureNames["CSSDOC_MODIFIER_ATTRIBUTE"]
+  >;
 /** Pseudo selector */
-export const CSSDOC_PSEUDO_SELECTOR: RegExp =
-  /(?<pseudo>::?(?:before|after|first-letter|first-line|placeholder|selection|backdrop))/;
+export const CSSDOC_PSEUDO_SELECTOR =
+  /(?<pseudo>::?(?:before|after|first-letter|first-line|placeholder|selection|backdrop))/ as NamedRegExp<
+    CaptureNames["CSSDOC_PSEUDO_SELECTOR"]
+  >;
 /** Cardinality suffix in structure, without the leading colon */
-export const CSSDOC_CARDINALITY: RegExp =
-  /(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))/;
+export const CSSDOC_CARDINALITY =
+  /(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))/ as NamedRegExp<
+    CaptureNames["CSSDOC_CARDINALITY"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
 /** The \@structure tag keyword */
 export const CSSDOC_STRUCTURE_TAG_KEYWORD: RegExp = /@structure\b/;
 /** Any \@-prefixed tag keyword */

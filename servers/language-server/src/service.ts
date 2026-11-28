@@ -52,13 +52,21 @@ import {
   selectorDefines,
 } from "@cssdoc/providers";
 import {
+  type NamedRegExp,
+  CSS_CLASS_ATTRIBUTE_SELECTOR,
+  CSSDOC_ANNOTATION_MARKER,
+  HTML_QUOTED_ATTRIBUTE,
+  LINE_ENDING as REGEX_LINE_ENDING,
+  NON_WHITESPACE_RUN,
   COMMENT_END_TEXT,
   COMMENT_LINE_PREFIX,
   DOC_COMMENT_START_TEXT,
   DOT_CHAR,
 } from "@cssdoc/regex";
 
-const SEMANTIC_TOKENS_LINE_ENDING: RegExp = /\r\n|\r|\n/u;
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+
+const SEMANTIC_TOKENS_LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
@@ -66,20 +74,28 @@ const containsPath = (root: string, path: string): boolean => {
   const rel = relative(root, path);
   return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 };
-const ANNOTATION_MARKER = /^(\d+)\.([\s\S]*)$/u;
+const ANNOTATION_MARKER: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
 const DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?\*\//gu;
 const SEMANTIC_DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?(?:\*\/|$)/gu;
 const COMMENT_OPENING: RegExp = /^\/\*\*?/;
 const COMMENT_CLOSING: RegExp = /\*\/$/;
 const ANNOTATIONS_TAG = /^\s*@annotations\b/u;
 const COMMENT_TAG = /^\s*@[A-Za-z]/u;
-const ANNOTATION_REF = /@ref\s+(\d+)\.?/gu;
-const NON_WHITESPACE = /\S+/gu;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const ANNOTATION_REF = /@ref\s+(?<number>\d+)\.?/gu as NamedRegExp<
+  LocalCaptureNames["service.ANNOTATION_REF"]
+>;
+const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
-const COMPLETION_VAR = /var\(\s*(--[\w-]*)$/u;
-const SEMANTIC_TAG = /@([\w-]+)(?:\s+(\S(?:[^*]*?[^\s*])?))?(?=\s*(?:\*|$))/gu;
-
+const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
+  LocalCaptureNames["service.COMPLETION_VAR"]
+>;
+const SEMANTIC_TAG =
+  /@(?<name>[\w-]+)(?:\s+(?<text>\S(?:[^*]*?[^\s*])?))?(?=\s*(?:\*|$))/gu as NamedRegExp<
+    LocalCaptureNames["service.SEMANTIC_TAG"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Map an editor `languageId` to an embedded host, for docs whose path extension isn't decisive. */
 const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined => {
   switch (languageId) {
@@ -210,7 +226,7 @@ function offsetAt(text: string, position: LspPosition): number {
 }
 
 function positionAt(text: string, offset: number): LspPosition {
-  const LINE_ENDING: RegExp = /\r\n|\r|\n/gu;
+  const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const upto = text.slice(0, offset).split(LINE_ENDING);
   return { line: upto.length - 1, character: upto.at(-1)!.length };
 }
@@ -360,11 +376,17 @@ interface ClassAttr {
   valueStart: number;
   valueEnd: number;
 }
-
-const CLASS_ATTR = /\b(?:className|class)\s*=\s*(?:\{\s*)?(["'])((?:(?!\1)[\s\S])*)\1/gu;
-const ATTRIBUTE_USAGE_TAG = /<([A-Za-z][\w-]*)(?![\w-])([^<>]*?)\/?>/gu;
-const QUOTED_ATTRIBUTE = /(?<![:\w-])([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CLASS_ATTR =
+  /\b(?:className|class)\s*=\s*(?:\{\s*)?(?<quote>["'])(?<value>(?:(?!\1)[\s\S])*)\1/gu as NamedRegExp<
+    LocalCaptureNames["service.CLASS_ATTR"]
+  >;
+const ATTRIBUTE_USAGE_TAG =
+  /<(?<name>[A-Za-z][\w-]*)(?![\w-])(?<attributes>[^<>]*?)\/?>/gu as NamedRegExp<
+    LocalCaptureNames["service.ATTRIBUTE_USAGE_TAG"]
+  >;
+const QUOTED_ATTRIBUTE = new RegExp(HTML_QUOTED_ATTRIBUTE, "gu") as typeof HTML_QUOTED_ATTRIBUTE;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Every `class`/`className` attribute value in the text, with per-token offsets. */
 function classAttributes(text: string): ClassAttr[] {
   const attrs: ClassAttr[] = [];
@@ -406,9 +428,11 @@ function classAttrAt(text: string, offset: number): ClassAttr | undefined {
 }
 
 const stripLeadingDot = (s: string): string => (s.startsWith(DOT_CHAR) ? s.slice(1) : s);
-
-const CSS_CLASS_TOKEN: RegExp = /(?<!\d)\.([\w\-]+)/gu;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CSS_CLASS_TOKEN = /(?<!\d)\.(?<name>[\w\-]+)/gu as NamedRegExp<
+  LocalCaptureNames["service.CSS_CLASS_TOKEN"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** The CSS class name under `offset` in a stylesheet — a `.name` selector token — else undefined. The
  *  `(?<!\d)` guard keeps decimals like `0.5em` from looking like a `.5em` class. */
 function cssClassTokenAt(text: string, offset: number): string | undefined {
@@ -435,10 +459,12 @@ function resolveCssClass(
     )[0];
   return owner === undefined ? undefined : { base: stripLeadingDot(owner.className), token };
 }
-
-const CLASS_ATTR_SELECTOR =
-  /\[\s*class\s*([~^$*|]?)=\s*(?!\s)(?:"([^"]*)"|'([^']*)'|([^\]\s]*))\s*\]/gu;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CLASS_ATTR_SELECTOR = new RegExp(
+  CSS_CLASS_ATTRIBUTE_SELECTOR,
+  "gu",
+) as typeof CSS_CLASS_ATTRIBUTE_SELECTOR;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** The `[class OP="value"]` attribute selector under `offset` (its operator, value, and start), if any. */
 function cssClassAttrSelectorAt(
   text: string,

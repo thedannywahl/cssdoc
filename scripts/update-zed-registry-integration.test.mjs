@@ -45,6 +45,12 @@ test("opens and updates registry PRs, and rejects an older release", () => {
   ]) {
     copyFileSync(join(scriptRoot, file), join(source, "scripts", file));
   }
+  const definitions = "packages/regex/src/definitions";
+  mkdirSync(join(source, definitions), { recursive: true });
+  copyFileSync(
+    resolve(definitions, "tier-1-common.ts"),
+    join(source, definitions, "tier-1-common.ts"),
+  );
   mkdirSync(join(source, "servers/zed/src"), { recursive: true });
   mkdirSync(join(source, "servers/language-server"), { recursive: true });
   const setVersion = (version) => {

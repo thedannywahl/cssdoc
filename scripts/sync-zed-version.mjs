@@ -2,14 +2,28 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { RELEASE_VERSION } from "../packages/regex/src/definitions/tier-1-common.ts";
+
 const root = fileURLToPath(new URL("..", import.meta.url));
-const LANGUAGE_SERVER_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
-const ZED_EXTENSION_VERSION = /^(?<prefix>version = ")(?<version>[^"]+)(?<suffix>")$/gmu;
+const LANGUAGE_SERVER_VERSION = RELEASE_VERSION;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const ZED_EXTENSION_VERSION =
+  /** @type {import("../packages/regex/src/types.ts").NamedRegExp<import("./generated/regex-capture-names.ts").CaptureNames["sync-zed-version.ZED_EXTENSION_VERSION"]>} */ (
+    /^(?<prefix>version = ")(?<version>[^"]+)(?<suffix>")$/gmu
+  );
 const ZED_CARGO_VERSION =
-  /^(?<prefix>\[package\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu;
+  /** @type {import("../packages/regex/src/types.ts").NamedRegExp<import("./generated/regex-capture-names.ts").CaptureNames["sync-zed-version.ZED_CARGO_VERSION"]>} */ (
+    /^(?<prefix>\[package\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu
+  );
 const ZED_LOCK_VERSION =
-  /^(?<prefix>\[\[package\]\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu;
-const ZED_RUST_VERSION = /^(?<prefix>const VERSION: &str = ")(?<version>[^"]+)(?<suffix>";)$/gmu;
+  /** @type {import("../packages/regex/src/types.ts").NamedRegExp<import("./generated/regex-capture-names.ts").CaptureNames["sync-zed-version.ZED_LOCK_VERSION"]>} */ (
+    /^(?<prefix>\[\[package\]\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu
+  );
+const ZED_RUST_VERSION =
+  /** @type {import("../packages/regex/src/types.ts").NamedRegExp<import("./generated/regex-capture-names.ts").CaptureNames["sync-zed-version.ZED_RUST_VERSION"]>} */ (
+    /^(?<prefix>const VERSION: &str = ")(?<version>[^"]+)(?<suffix>";)$/gmu
+  );
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const fields = [
   ["servers/zed/extension.toml", ZED_EXTENSION_VERSION],
   ["servers/zed/Cargo.toml", ZED_CARGO_VERSION],

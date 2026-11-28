@@ -37,8 +37,23 @@
  *
  * @module
  */
-
 import {
+  CSSDOC_ATTRIBUTE_SELECTOR,
+  CSSDOC_SELECTOR_TOKEN,
+  type NamedRegExp,
+  CSSDOC_ALIAS_ANNOTATION,
+  CSSDOC_ANNOTATION_MARKER,
+  CSSDOC_CANONICAL_AND_NOTE,
+  CSSDOC_CUSTOM_FUNCTION_PREFIX,
+  CSSDOC_DEPRECATED_ANNOTATION,
+  CSSDOC_FINAL_COMPOUND,
+  CSSDOC_INLINE_LINK_CONTENT,
+  CSSDOC_LEGACY_INLINE_LINK,
+  CSSDOC_PRIVATE_INLINE,
+  LEADING_BRACKET as REGEX_LEADING_BRACKET,
+  LEADING_DOT as REGEX_LEADING_DOT,
+  LINE_ENDING as REGEX_LINE_ENDING,
+  TRAILING_BRACKET as REGEX_TRAILING_BRACKET,
   DOT_CHAR,
   POUND_CHAR,
   BRACKET_OPEN_CHAR,
@@ -60,6 +75,7 @@ import {
 } from "./cardinality.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { scanInlineTags } from "./inline.ts";
 import type {
   CssParse,
@@ -72,64 +88,124 @@ import type {
 } from "./model.ts";
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
 import { docProseStart } from "./structure-boundaries.ts";
-
-const SELECTOR_ATTR_KEY: RegExp = /^\[([^=\s~^$*|[\]]+)/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
+  LocalCaptureNames["grammar.SELECTOR_ATTR_KEY"]
+>;
 const LEADING_NON_WORD: RegExp = /^\W+/u;
-const DESCRIPTION: RegExp = /^(\S+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
-const QUERY: RegExp = /^([\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
+const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.DESCRIPTION"]
+>;
+const QUERY =
+  /^(?<selector>[\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.QUERY"]
+  >;
 const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
-const LEADING_DOT: RegExp = /^\./u;
-const LEADING_BRACKET: RegExp = /^\[/u;
-const TRAILING_BRACKET: RegExp = /\]$/u;
-const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
-const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
-const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
-const DEPRECATED: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
-const ALIAS: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
-const INTERACTION: RegExp = /^@interaction\b([\s\S]*)$/u;
-const GLOBAL: RegExp = /^@global\b([\s\S]*)$/u;
-const AFFECTS_TAG: RegExp = /^@affects\b([\s\S]*)$/u;
-const AFFECTS: RegExp = /^([\w-]+)\.([\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})([\s\S]*))?$/u;
-const BLOCK_HEADER: RegExp = /^@([A-Za-z][\w-]*)(?![\w-])([\s\S]*)$/u;
-const PRIVATE: RegExp = /\{@private\}/u;
+const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
+const LEADING_BRACKET: RegExp = REGEX_LEADING_BRACKET;
+const TRAILING_BRACKET: RegExp = REGEX_TRAILING_BRACKET;
+const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
+const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
+const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
+const DEPRECATED: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
+const ALIAS: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
+const INTERACTION = /^@interaction\b(?<note>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.INTERACTION"]
+>;
+const GLOBAL = /^@global\b(?<note>[\s\S]*)$/u as NamedRegExp<LocalCaptureNames["grammar.GLOBAL"]>;
+const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.AFFECTS_TAG"]
+>;
+const AFFECTS =
+  /^(?<component>[\w-]+)\.(?<modifier>[\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})(?<description>[\s\S]*))?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.AFFECTS"]
+  >;
+const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.BLOCK_HEADER"]
+>;
+const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 const WHITESPACE: RegExp = /\s/u;
-const FIRST_LINE_END: RegExp = /\r\n|\r|\n/u;
-const HEADER: RegExp =
-  /^[ \t]*(?:(?:([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(\{@private\}))?|(\{@private\}))[ \t]*)?$/u;
-const LABELS_HEADER: RegExp =
-  /^labels=\[([a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u;
+const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
+const HEADER =
+  /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(?<private>\{@private\}))?|(?<privateOnly>\{@private\}))[ \t]*)?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.HEADER"]
+  >;
+const LABELS_HEADER =
+  /^labels=\[(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u as NamedRegExp<
+    LocalCaptureNames["grammar.LABELS_HEADER"]
+  >;
 const HEADER_WHITESPACE: RegExp = /^[ \t]+/u;
-const SELECTOR: RegExp = /^((?:\[(?:[^\]"']|"[^"]*"|'[^']*')*\]|[^\s[])+)/u;
+const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u");
 const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
 const LEADING_PSEUDO: RegExp = /^:{2}/u;
-const PROPERTY: RegExp = /^(--[\w-]+)(?![\w-])(?:\s*(<[^>]+>))?([\s\S]*)$/u;
+const PROPERTY =
+  /^(?<name>--[\w-]+)(?![\w-])(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.PROPERTY"]
+  >;
 const DESCRIPTION_MARKER: RegExp = /^(?:—|-{1,2})\s*/u;
-const ATTRIBUTE: RegExp = /^(\[(?:[^\]"']|"[^"]*"|'[^']*')*\])/u;
-const APPLY_BLOCK_TAG_DESCRIPTION: RegExp = /^(?:—|-{1,2})\s([\s\S]*)$/u;
-const ELEMENT: RegExp = /^([\w-]+)\s*:([\s\S]+)$/u;
-const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
-const MEMBER: RegExp = /^([\w-]+)(?:\s+(private))?\s*$/u;
+const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`, "u");
+const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.APPLY_BLOCK_TAG_DESCRIPTION"]
+>;
+const ELEMENT = /^(?<name>[\w-]+)\s*:(?<value>[\s\S]+)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.ELEMENT"]
+>;
+const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+const MEMBER = /^(?<name>[\w-]+)(?:\s+(?<private>private))?\s*$/u as NamedRegExp<
+  LocalCaptureNames["grammar.MEMBER"]
+>;
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
-const SPLIT_PART_ARG_ALIAS: RegExp = /^([\s\S]*\S)\s+([\w-]+)$/u;
+const SPLIT_PART_ARG_ALIAS = /^(?<selector>[\s\S]*\S)\s+(?<alias>[\w-]+)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.SPLIT_PART_ARG_ALIAS"]
+>;
 const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
-const FINAL_SEGMENT: RegExp = /(?<![^\s>~+])([^\s>~+]+)\s*$/u;
-const SPLIT_MODIFIER_ARG_ALIAS: RegExp = /^([\w-]+)\s+(?:—|-{1,2})\s([\s\S]*)$/u;
+const FINAL_SEGMENT: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
+const SPLIT_MODIFIER_ARG_ALIAS =
+  /^(?<alias>[\w-]+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.SPLIT_MODIFIER_ARG_ALIAS"]
+  >;
 const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
-const MARKER: RegExp = /^(\d+)\.([\s\S]*)$/u;
+const MARKER: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
 const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
-const STRUCTURE_REF_PROFILE: RegExp = /^:\s*([\w-]+)$/u;
-const STRUCTURE_REF_TYPED: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?$/u;
-const STRUCTURE_REF_CUSTOM_MEDIA: RegExp = /^\(\s*(--[\w-]+)\s*\)$/u;
-const STRUCTURE_REF_TYPED_CUSTOM_MEDIA: RegExp = /^([\w-]+(?:\.[\w-]+)*)\s+\(\s*(--[\w-]+)\s*\)$/u;
-const STRUCTURE_MEMBER: RegExp = /^([\w-]+)(?::([\w-]+))?(?:\s+(private))?$/u;
-const TYPED: RegExp =
-  /^(?:component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
-const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u;
-const COLOC: RegExp = /:is\(([^,)]+)\)/u;
+const STRUCTURE_REF_PROFILE = /^:\s*(?<profile>[\w-]+)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.STRUCTURE_REF_PROFILE"]
+>;
+const STRUCTURE_REF_TYPED =
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.STRUCTURE_REF_TYPED"]
+  >;
+const STRUCTURE_REF_CUSTOM_MEDIA = /^\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.STRUCTURE_REF_CUSTOM_MEDIA"]
+>;
+const STRUCTURE_REF_TYPED_CUSTOM_MEDIA =
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.STRUCTURE_REF_TYPED_CUSTOM_MEDIA"]
+  >;
+const STRUCTURE_MEMBER =
+  /^(?<name>[\w-]+)(?::(?<profile>[\w-]+))?(?:\s+(?<private>private))?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.STRUCTURE_MEMBER"]
+  >;
+const TYPED =
+  /^(?:component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.TYPED"]
+  >;
+const SHORTHAND = /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
+  LocalCaptureNames["grammar.SHORTHAND"]
+>;
+const COLOC = /:is\((?<selector>[^,)]+)\)/u as NamedRegExp<LocalCaptureNames["grammar.COLOC"]>;
 
-const ANNOTATION_ROW: RegExp = /^([\w.-]+)(?![\w.-])(?:\s*[-—])?([\s\S]*)$/u;
-const NUMERIC_REF_ROW: RegExp = /^(\d+)(?:\.|\s|$)([\s\S]*)$/u;
-const NAMED_REF_ROW: RegExp = /^([A-Za-z][\w.-]*)(?![\w.-])(?:\s*[-—])?([\s\S]*)$/u;
+const ANNOTATION_ROW =
+  /^(?<name>[\w.-]+)(?![\w.-])(?:\s*[-—])?(?<description>[\s\S]*)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.ANNOTATION_ROW"]
+  >;
+const NUMERIC_REF_ROW = /^(?<number>\d+)(?:\.|\s|$)(?<description>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.NUMERIC_REF_ROW"]
+>;
+const NAMED_REF_ROW =
+  /^(?<name>[A-Za-z][\w.-]*)(?![\w.-])(?:\s*[-—])?(?<description>[\s\S]*)$/u as NamedRegExp<
+    LocalCaptureNames["grammar.NAMED_REF_ROW"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const NUMERIC_REF_PREFIX: RegExp = /^[.\s\-—]+/u;
 const NAMED_REF_PREFIX: RegExp = /^[\s\-—]+/u;
 const NUMERIC_REF_ID: RegExp = /^\d+$/u;
@@ -725,7 +801,7 @@ function applyBlockTag(
     case "selector":
       // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
 
-      doc.className = SELECTOR.exec(rest)?.[1] ?? "";
+      doc.className = SELECTOR.exec(rest)?.[0] ?? "";
       doc.fullSelector = rest.trim();
       break;
     case "summary":
@@ -834,7 +910,7 @@ function applyBlockTag(
       // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.
       if (rest.startsWith(BRACKET_OPEN_CHAR)) {
         const selMatch = ATTRIBUTE.exec(rest);
-        const head = selMatch?.[1] ?? rest;
+        const head = selMatch?.[0] ?? rest;
 
         const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
         doc.cssStates.set(head, descMatch ? normalizeMultilineDescription(descMatch[1]) : "");
@@ -1170,7 +1246,7 @@ export function splitModifierArg(rest: string): {
   // Grab the selector with the same bracket-aware regex as splitPartArg.
 
   const selMatch = SELECTOR.exec(rest);
-  const selector = selMatch?.[1] ?? "";
+  const selector = selMatch?.[0] ?? "";
   const after = rest.slice(selector.length).trim();
 
   // If `after` starts with a word (the alias) before the `—` separator, use it as the name.

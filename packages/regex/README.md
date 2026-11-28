@@ -62,7 +62,17 @@ type-only `src/generated/capture-names.ts`. Don't maintain capture-name unions b
 literals use `as NamedRegExp<CaptureNames["PATTERN_KEY"]>` with type-only imports. Disable/enable
 comments bound the unsafe-assertion lint exception to each typed-literal section; regex linting still
 sees the literal.
-The parser is a root dev dependency, and neither it nor the type map enters the runtime bundle.
+Repeated patterns belong in `@cssdoc/regex`. Keep genuinely one-off patterns in their owning source
+module, give useful captures semantic names, and assert the literal with `NamedRegExp`. The same
+sync command scans local TypeScript and JavaScript declarations without importing or executing
+consumer modules. It writes each owner's type-only `generated/regex-capture-names.ts`; local keys
+use the module-relative path and binding name, such as `"modifier.QUOTED"`.
+Import local maps with `import type`, and don't maintain capture unions by hand.
+
+Direct aliases retain the shared declaration's type. Clone global/sticky patterns at their original
+scope with `new RegExp(SHARED, flags) as typeof SHARED`, so capture contracts don't erase cursor
+ownership. Runtime-configured regex syntax still uses native `RegExp`.
+Oxc and regexpp are root dev dependencies; neither parser nor generated type map enters a runtime bundle.
 
 Sync also checks the required identifier bodies in `CSS_IDENTIFIER`, `CSSDOC_COMPONENT_REF`,
 `CSSDOC_PART_NAME`, `CSSDOC_CSSSTATE_NAME`, and `CSSDOC_VARIANT_NAME`. It selects capture wrappers by
@@ -71,7 +81,8 @@ AST position, not by capture name. Keep their fragment spelling and matching fla
 the check supports them. Cursor/index flags (`g`, `y`, and `d`) aren't fragment matching flags.
 The slot name has its own grammar, and `composedFrom` stays descriptive.
 
-`vp run sync:regex:check` runs read-only and rejects a missing or stale map or identifier drift.
+`vp run sync:regex:check` runs read-only and rejects a missing, stale, or orphan map or identifier drift.
+Sync removes only recognized generated local maps whose owner no longer has named captures.
 The root check runs it before lint/type-checking. Fragment drift prevents generation from writing,
 so regeneration can't hide an inconsistent literal. Capture-only renames update the map without
 fragment drift, and TypeScript then reports callers that still use the old name.

@@ -43,20 +43,32 @@ import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
 import { type NamingRules, type RuleName, lintCssDocs } from "@cssdoc/lint-core";
 import { type RuleSeverity, checkClassUsage } from "@cssdoc/providers";
-import { CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
+import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
 import css from "@eslint/css";
 import type { JSSyntaxElement, Linter, Rule } from "eslint";
 
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+
 type Position = { line: number; column: number };
 const DOC_COMMENT = /\/\*\*[\s\S]*?\*\//;
-const CLASS_WHITESPACE = /\s+/u;
+const CLASS_WHITESPACE = WHITESPACE_RUN;
 const DEFAULT_COMPONENT_NAME = /^[A-Z]/;
 const COMPONENT_NAME_SEPARATOR = /[-:]|(?=[A-Z])/;
-const PROPERTY_SYNTAX = /^@property\s+--[\w-]+\s*\{[\s\S]*?syntax:\s*"([^"]+)"[\s\S]*?\}/gm;
-const COLOR_VALUE = /(#[0-9a-f]{3,8}|rgb|hsl|var)/i;
-const LENGTH_VALUE = /^\d+(\.\d+)?(px|em|rem|%|vh|vw)$|var\(/;
-const NUMBER_VALUE = /^\d+(\.\d+)?$|var\(/;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const PROPERTY_SYNTAX =
+  /^@property\s+--[\w-]+\s*\{[\s\S]*?syntax:\s*"(?<syntax>[^"]+)"[\s\S]*?\}/gm as NamedRegExp<
+    LocalCaptureNames["index.PROPERTY_SYNTAX"]
+  >;
+const COLOR_VALUE = /(?<value>#[0-9a-f]{3,8}|rgb|hsl|var)/i as NamedRegExp<
+  LocalCaptureNames["index.COLOR_VALUE"]
+>;
+const LENGTH_VALUE = /^\d+(?<decimal>\.\d+)?(?<unit>px|em|rem|%|vh|vw)$|var\(/ as NamedRegExp<
+  LocalCaptureNames["index.LENGTH_VALUE"]
+>;
+const NUMBER_VALUE = /^\d+(?<decimal>\.\d+)?$|var\(/ as NamedRegExp<
+  LocalCaptureNames["index.NUMBER_VALUE"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 type ReportDescriptor = Rule.ReportDescriptor & { message: string };
 
 interface RuleContext {

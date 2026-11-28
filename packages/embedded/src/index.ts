@@ -15,6 +15,9 @@ import { type CssDocEntry, type ParseOptions, parseCssDocs } from "@cssdoc/core"
 import { type CssDialect as ParserDialect, resolveParser } from "@cssdoc/dialects";
 import { type LintOptions, type Violation, lintCssDocs } from "@cssdoc/lint-core";
 import {
+  type NamedRegExp,
+  JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE,
+  NON_WHITESPACE_RUN,
   ASTERISK_CHAR,
   BACKSLASH_CHAR,
   BACKTICK_CHAR,
@@ -31,6 +34,8 @@ import {
   QUOTE_SINGLE_CHAR,
   MARKDOWN_BACKTICK_FENCE_TEXT,
 } from "@cssdoc/regex";
+
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /** A host language cssdoc can pull embedded CSS out of. */
 export type EmbeddedHost = "js" | "html" | "markdown";
@@ -75,9 +80,11 @@ export const DEFAULT_TAGS: readonly string[] = [
   "keyframes",
   "injectGlobal",
 ];
-
-const LANG_ATTRIBUTE = /\blang\s*=\s*["']?([a-z]+)/iu;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const LANG_ATTRIBUTE = /\blang\s*=\s*["']?(?<language>[a-z]+)/iu as NamedRegExp<
+  LocalCaptureNames["index.LANG_ATTRIBUTE"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 interface Region {
   start: number;
   end: number;
@@ -213,9 +220,11 @@ function scanJs(
 function scanHtml(src: string): { regions: Region[] } {
   const regions: Region[] = [];
   const maskedSource = maskComments(src);
-  const open = /<style([^>]*)>/giu;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const open = /<style(?<attributes>[^>]*)>/giu as NamedRegExp<LocalCaptureNames["index.open"]>;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   const closeTag = /<\/style/giu;
-  let m: RegExpExecArray | null = open.exec(maskedSource);
+  let m = open.exec(maskedSource);
   while (m) {
     const contentStart = m.index + m[0].length;
     closeTag.lastIndex = contentStart;
@@ -232,8 +241,12 @@ function scanHtml(src: string): { regions: Region[] } {
 /** Find fenced CSS and SCSS code blocks in Markdown/MDX. */
 function scanMarkdown(src: string): { regions: Region[] } {
   const regions: Region[] = [];
-  const fence = /(^|\n)`{3}([A-Za-z]+)(?![A-Za-z])[^\n]*\n/gu;
-  let m: RegExpExecArray | null = fence.exec(src);
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const fence = /(?<prefix>^|\n)`{3}(?<language>[A-Za-z]+)(?![A-Za-z])[^\n]*\n/gu as NamedRegExp<
+    LocalCaptureNames["index.fence"]
+  >;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  let m = fence.exec(src);
   while (m) {
     const lang = m[2].toLowerCase();
     const contentStart = m.index + m[0].length;
@@ -407,18 +420,34 @@ export interface ClassUsageSite {
   /** Class tokens found on this element. */
   tokens: ClassToken[];
 }
-
-const TAG = /<([A-Za-z][\w.-]*)\b([^>]*)>/gu;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const TAG = /<(?<name>[A-Za-z][\w.-]*)\b(?<attributes>[^>]*)>/gu as NamedRegExp<
+  LocalCaptureNames["index.TAG"]
+>;
 // Static `class="…"` / `className="…"` — not `:class` / `v-bind:class` (excluded by the lookbehind).
-const STATIC_CLASS = /(?<![:\w-])(?:className|class)\s*=\s*("([^"]*)"|'([^']*)')/gu;
+const STATIC_CLASS =
+  /(?<![:\w-])(?:className|class)\s*=\s*(?<quoted>"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/gu as NamedRegExp<
+    LocalCaptureNames["index.STATIC_CLASS"]
+  >;
 // JSX brace value: `className={ … }` / `class={ … }` (string/template literals inside are class names).
-const JSX_CLASS = /(?<![:\w-])(?:className|class)\s*=\s*\{([^{}]*)\}/gu;
+const JSX_CLASS = /(?<![:\w-])(?:className|class)\s*=\s*\{(?<expression>[^{}]*)\}/gu as NamedRegExp<
+  LocalCaptureNames["index.JSX_CLASS"]
+>;
 // Vue bound value: `:class="…"` / `v-bind:class="…"` (string literals inside the expression).
-const VUE_BOUND = /(?::class|v-bind:class)\s*=\s*("([^"]*)"|'([^']*)')/gu;
+const VUE_BOUND =
+  /(?::class|v-bind:class)\s*=\s*(?<quoted>"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/gu as NamedRegExp<
+    LocalCaptureNames["index.VUE_BOUND"]
+  >;
 // Svelte directive: `class:name` toggles the class `name`.
-const SVELTE_CLASS = /\bclass:([\w-]+)/gu;
-const STRING_LITERAL = /(["'`])((?:(?!\1)[\s\S])*)\1/gu;
-const WORD = /\S+/gu;
+const SVELTE_CLASS = /\bclass:(?<name>[\w-]+)/gu as NamedRegExp<
+  LocalCaptureNames["index.SVELTE_CLASS"]
+>;
+const STRING_LITERAL = new RegExp(
+  JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE,
+  "gu",
+) as typeof JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+const WORD = new RegExp(NON_WHITESPACE_RUN, "gu");
 // Comment forms to blank before scanning, so commented-out markup isn't read as a usage. The `//`
 // form guards against `://` (URLs) so a `href="http://…"` isn't mistaken for a line comment.
 const COMMENT_RES = [/<!--[\s\S]*?-->/gu, /\/\*[\s\S]*?\*\//gu, /(?<![:/])\/{2}[^\n]*/gu];

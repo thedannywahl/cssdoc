@@ -1,10 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 
+import type { NamedRegExp } from "@cssdoc/regex";
 import ts from "typescript";
 import { createMarkdownRenderer } from "vitepress";
 
-import { PATTERN_DEFINITIONS } from "../../packages/regex/src/definitions.ts";
-import type { UnifiedPatternDef } from "../../packages/regex/src/definitions.ts";
+import {
+  PATTERN_DEFINITIONS,
+  type UnifiedPatternDef,
+} from "../../packages/regex/src/definitions.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /** One serializable pattern for the grammar reference. */
 export interface PatternReferenceRow {
@@ -32,7 +36,12 @@ export { data };
 
 const definitions = new URL("../../packages/regex/src/definitions/", import.meta.url);
 const CODE_GROUP_TAG = /<(?:input|label) [^>]+>/gu;
-const CODE_GROUP_ATTRIBUTE = /(?<attribute>name|id|for)="(?<identifier>(?:group|tab)-\d+)"/gu;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CODE_GROUP_ATTRIBUTE =
+  /(?<attribute>name|id|for)="(?<identifier>(?:group|tab)-\d+)"/gu as NamedRegExp<
+    LocalCaptureNames["pattern-reference.data.CODE_GROUP_ATTRIBUTE"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const tierSections: Record<
   UnifiedPatternDef["tier"],
   Pick<PatternReferenceGroup, "name" | "description">

@@ -1,17 +1,23 @@
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 /**
  * Tier 1 JavaScript-related host-scanning patterns.
  *
  * @module
  */
 
-import type { PatternDefinition } from "../types.ts";
-
 /** Start of input or a character that can precede a bare template-tag identifier */
 export const JAVASCRIPT_TAGGED_TEMPLATE_BOUNDARY: RegExp = /(?:[^.\w$]|^)/u;
 /** A dotted member or non-nested call suffix in a template-tag expression heuristic */
 export const JAVASCRIPT_TAGGED_TEMPLATE_CHAIN_SEGMENT: RegExp = /(?:\.[\w$]+|\([^()]*\))/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
+
 /** Captured quoted or template literal heuristic without escape handling */
-export const JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE: RegExp = /(["'`])((?:(?!\1)[\s\S])*)\1/u;
+export const JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE =
+  /(?<quote>["'`])(?<value>(?:(?!\1)[\s\S])*)\1/u as NamedRegExp<
+    CaptureNames["JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 
 /** JavaScript template-tag and literal scanning pattern definitions. */
 export const TIER_1_JAVASCRIPT_PATTERNS: Record<string, PatternDefinition> = {

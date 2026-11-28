@@ -1,7 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+import { RELEASE_VERSION as REGEX_RELEASE_VERSION } from "../packages/regex/src/definitions/tier-1-common.ts";
+
+const RELEASE_VERSION = REGEX_RELEASE_VERSION;
 const REGISTRY_SECTION = /^\[cssdoc-language-server\]\s*$/gmu;
 const NEXT_SECTION = /^\[/mu;
 const REGISTRY_SUBMODULE = /^submodule = "extensions\/cssdoc-language-server"$/mu;

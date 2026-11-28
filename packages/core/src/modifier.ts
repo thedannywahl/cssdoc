@@ -11,8 +11,12 @@
  *
  * @module
  */
-
 import {
+  type NamedRegExp,
+  CSS_CLASS_ATTRIBUTE_SELECTOR,
+  LEADING_BRACKET,
+  LEADING_DOT as REGEX_LEADING_DOT,
+  TRAILING_BRACKET,
   ALPHANUMERIC_EXTENDED,
   ASTERISK_CHAR,
   BRACKET_CLOSE_CHAR,
@@ -31,11 +35,16 @@ import {
   UNDERSCORE_CHAR,
 } from "@cssdoc/regex";
 
-const QUOTED: RegExp = /^(["'])([\s\S]*)\1$/u;
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const QUOTED = /^(?<quote>["'])(?<value>[\s\S]*)\1$/u as NamedRegExp<
+  LocalCaptureNames["modifier.QUOTED"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const TRAILING_DASHES: RegExp = /(?<!-)-+$/u;
-const OPEN_BRACKET: RegExp = /^\[/u;
-const CLOSE_BRACKET: RegExp = /\]$/u;
-const LEADING_DOT: RegExp = /^\./u;
+const OPEN_BRACKET: RegExp = LEADING_BRACKET;
+const CLOSE_BRACKET: RegExp = TRAILING_BRACKET;
+const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
 const ATTRIBUTE_OPERATOR: RegExp = /[~|^$*]$/u;
 
 /**
@@ -342,8 +351,12 @@ export class ModifierMatcher {
   private classAttrFamilies(selector: string, baseEsc: string): string[] {
     const out: string[] = [];
     const CHAIN = attributeChain(baseEsc);
-    const CLASS_ATTRIBUTE: RegExp =
-      /\[\s*class\s*([~^$*|]?)=\s*(?!\s)(?:"([^"]*)"|'([^']*)'|([^\]\s]*))\s*\]/gu;
+    /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+    const CLASS_ATTRIBUTE = new RegExp(
+      CSS_CLASS_ATTRIBUTE_SELECTOR,
+      "gu",
+    ) as typeof CSS_CLASS_ATTRIBUTE_SELECTOR;
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     for (const m of selector.matchAll(CHAIN)) {
       for (const a of m[1].matchAll(CLASS_ATTRIBUTE)) {
         const value = (a[2] ?? a[3] ?? a[4] ?? "").trim();
@@ -462,7 +475,11 @@ export class ModifierMatcher {
     name: string;
   }> {
     if (this.statePseudoClasses.size === 0) return [];
-    const PSEUDO_STATE: RegExp = /(?<!:):([\w-]+)/gu;
+    /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+    const PSEUDO_STATE = /(?<!:):(?<name>[\w-]+)/gu as NamedRegExp<
+      LocalCaptureNames["modifier.PSEUDO_STATE"]
+    >;
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     const seen = new Set<string>();
     const out: Array<{ name: string }> = [];
     for (const m of selector.matchAll(PSEUDO_STATE)) {
@@ -485,7 +502,11 @@ export class ModifierMatcher {
     name: string;
   }> {
     if (this.pseudoElements.size === 0) return [];
-    const PSEUDO_ELEMENT: RegExp = /::([\w-]+)/gu;
+    /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+    const PSEUDO_ELEMENT = /::(?<name>[\w-]+)/gu as NamedRegExp<
+      LocalCaptureNames["modifier.PSEUDO_ELEMENT"]
+    >;
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     const seen = new Set<string>();
     const out: Array<{ name: string }> = [];
     for (const m of selector.matchAll(PSEUDO_ELEMENT)) {

@@ -1,4 +1,5 @@
 import {
+  LOWERCASE_HYPHENATED_NAME,
   ASTERISK_CHAR,
   BACKSLASH_CHAR,
   BRACE_CLOSE_CHAR,
@@ -89,7 +90,7 @@ export type ReferenceParseResult =
     };
 
 const RECORD_NAME = /^[\w-]+(?:\.[\w-]+)*$/u;
-const PROVIDER_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+const PROVIDER_ID = LOWERCASE_HYPHENATED_NAME;
 const DRIVE_ROOT: RegExp = /^[A-Za-z]:\//u;
 const MEMBER_KINDS: readonly ReferenceMemberKind[] = [
   "modifier",

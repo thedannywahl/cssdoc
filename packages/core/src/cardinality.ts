@@ -4,21 +4,29 @@
  *
  * @module
  */
+import { type NamedRegExp, CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
 
-import { CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
-
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { StructureNode } from "./model.ts";
 
 type Cardinality = NonNullable<StructureNode["cardinality"]>;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Match a structure cardinality suffix at the end of a string. */
-export const STRUCTURE_CARDINALITY: RegExp =
-  /:(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))\s*$/u;
-const TRAILING_CARDINALITY: RegExp =
-  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<private>private))?\s*$/u;
-const BOUNDED_MAX: RegExp = /^max-(\d+)$/u;
-const BOUNDED_ONE_OR_MORE_MAX: RegExp = /^one-or-more-max-(\d+)$/u;
-
+export const STRUCTURE_CARDINALITY =
+  /:(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))\s*$/u as NamedRegExp<
+    LocalCaptureNames["cardinality.STRUCTURE_CARDINALITY"]
+  >;
+const TRAILING_CARDINALITY =
+  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<private>private))?\s*$/u as NamedRegExp<
+    LocalCaptureNames["cardinality.TRAILING_CARDINALITY"]
+  >;
+const BOUNDED_MAX = /^max-(?<max>\d+)$/u as NamedRegExp<
+  LocalCaptureNames["cardinality.BOUNDED_MAX"]
+>;
+const BOUNDED_ONE_OR_MORE_MAX = /^one-or-more-max-(?<max>\d+)$/u as NamedRegExp<
+  LocalCaptureNames["cardinality.BOUNDED_ONE_OR_MORE_MAX"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 function isBoundedCardinality(value: string): value is Cardinality {
   return BOUNDED_MAX.test(value) || BOUNDED_ONE_OR_MORE_MAX.test(value);
 }

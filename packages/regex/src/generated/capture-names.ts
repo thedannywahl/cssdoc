@@ -2,20 +2,41 @@
 
 /** Named captures derived from native regex literals. */
 export interface CaptureNames {
+  CSSDOC_ALIAS_ANNOTATION: "note";
+  CSSDOC_ANNOTATION_MARKER: "number" | "text";
+  CSSDOC_BASE_CLASS_REFERENCE: "name";
+  CSSDOC_CANONICAL_AND_NOTE: "note" | "reference";
   CSSDOC_CARDINALITY: "card" | "kw" | "max" | "oomKw" | "oomMax";
   CSSDOC_COMPONENT_REF: "card" | "identifier" | "kw" | "max" | "oomKw" | "oomMax" | "ref";
   CSSDOC_CSSPROP_NAME: "custom" | "name";
   CSSDOC_CSSSTATE_NAME: "name";
+  CSSDOC_CUSTOM_FUNCTION_PREFIX: "name";
+  CSSDOC_CUSTOM_STATE_SELECTOR: "name";
   CSSDOC_DEMO_URL: "url";
+  CSSDOC_DEPRECATED_ANNOTATION: "note";
+  CSSDOC_ELEMENT_TAG: "name";
   CSSDOC_EXAMPLE_LANG: "lang";
+  CSSDOC_FINAL_COMPOUND: "selector";
+  CSSDOC_LEADING_TAG: "name";
+  CSSDOC_LEGACY_INLINE_LINK: "reference";
   CSSDOC_MODIFIER_ATTRIBUTE: "attr" | "value";
   CSSDOC_MODIFIER_NAME: "name";
   CSSDOC_PART_NAME: "name";
   CSSDOC_PSEUDO_SELECTOR: "pseudo";
+  CSSDOC_SCANNED_PSEUDO_SELECTOR: "arguments";
   CSSDOC_SELECTOR: "selector";
+  CSSDOC_SHADOW_PART_SELECTOR: "name";
+  CSSDOC_SHORTHAND_REFERENCE: "identifier" | "private" | "profile";
+  CSSDOC_SHORTHAND_STRUCTURE_REFERENCE: "identifier" | "private" | "profile";
   CSSDOC_SLOT_NAME: "name";
+  CSSDOC_STRUCTURE_SLOT: "name";
+  CSSDOC_STRUCTURE_SLOT_FULL: "name";
   CSSDOC_TAG_NAME: "tag";
+  CSSDOC_TYPED_REFERENCE: "identifier" | "kind" | "private" | "profile";
+  CSSDOC_TYPED_STRUCTURE_REFERENCE: "identifier" | "kind" | "private" | "profile";
   CSSDOC_VARIANT_NAME: "name";
+  CSS_CLASS_ATTRIBUTE_SELECTOR: "bareValue" | "doubleValue" | "operator" | "singleValue";
+  CSS_CLASS_REFERENCE: "name";
   CSS_DIMENSION: "unit" | "value";
   CSS_FUNCTION: "name";
   CSS_HASH_COLOR: "color";
@@ -26,10 +47,18 @@ export interface CaptureNames {
   CSS_PERCENTAGE: "value";
   CSS_PROPERTY_NAME: "custom" | "name";
   CSS_UNICODE_RANGE: "range" | "start";
+  FILE_EXTENSION: "extension";
+  HTML_LIKE_STYLE_OPEN_TAG: "attributes";
+  HTML_QUOTED_ATTRIBUTE: "doubleValue" | "name" | "singleValue";
+  HTML_QUOTED_ATTRIBUTE_VALUE: "doubleValue" | "singleValue";
+  JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE: "quote" | "value";
+  MARKDOWN_SINGLE_BACKTICK_CODE_SPAN: "value";
   TOKENIZER_INLINE_TAG: "inline" | "itag" | "itext";
   TOKENIZER_MODIFIER_TAG: "mname" | "modifier" | "mtag";
   TOKENIZER_PART_TAG: "part" | "pname" | "ptag";
   TOKENIZER_PROPERTY_TAG: "property" | "propname" | "proptag";
   TOKENIZER_RECORD_TAG: "record" | "rname" | "rtag";
   TOKENIZER_REF_TAG: "ref" | "refnum" | "reftag";
+  TYPED_STRUCTURE_MEDIA: "identifier" | "kind" | "profile";
+  UNTYPED_STRUCTURE_MEDIA: "identifier" | "profile";
 }

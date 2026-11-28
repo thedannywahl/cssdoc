@@ -32,6 +32,7 @@
     "eslint-plugin-regexp": "catalog:",
     "eslint-plugin-tsdoc": "catalog:",
     "eslint-plugin-tsdoc-require-2": "catalog:",
+    "oxc-parser": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

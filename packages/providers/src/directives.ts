@@ -15,8 +15,10 @@
  *
  * @module
  */
+import type { NamedRegExp } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { DEFAULT_RULE_SEVERITIES, type Diagnostic, type RuleSeverity } from "./types.ts";
 
 type DirectiveKind = "disable" | "enable" | "disable-line" | "disable-next-line" | "expect-error";
@@ -31,9 +33,12 @@ interface Directive {
   startLine: number;
   endLine: number;
 }
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 const DIRECTIVE =
-  /\/\*\s*cssdoc-((?:disable-next-line|disable-line|disable|enable|expect-error)\b)([^*]*)\*\//dgu;
+  /\/\*\s*cssdoc-(?<kind>(?:disable-next-line|disable-line|disable|enable|expect-error)\b)(?<rules>[^*]*)\*\//dgu as NamedRegExp<
+    LocalCaptureNames["directives.DIRECTIVE"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 const REASON_SEPARATOR = /\s-\s/u;
 const RULE_SEPARATOR = /[\s,]+/u;
 const RULE = /[^\s,]+/gu;

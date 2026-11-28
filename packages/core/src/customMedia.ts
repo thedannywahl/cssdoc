@@ -1,10 +1,18 @@
-import type { CssDocEntry, CssRecordKind, StructureNode } from "./model.ts";
+import { type NamedRegExp, CSSDOC_STRUCTURE_RECORD_KIND } from "@cssdoc/regex";
 
-const TYPED_STRUCTURE_MEDIA: RegExp =
-  /^@(component|name|utility|declaration)[ \t]+([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)$/u;
-const UNTYPED_STRUCTURE_MEDIA: RegExp =
-  /^@([A-Za-z][\w\-]*)[ \t]*\([ \t]*(--[A-Za-z][\w\-]*)[ \t]*\)$/u;
-const STRUCTURE_RECORD_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import type { CssDocEntry, CssRecordKind, StructureNode } from "./model.ts";
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const TYPED_STRUCTURE_MEDIA =
+  /^@(?<kind>component|name|utility|declaration)[ \t]+(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
+    LocalCaptureNames["customMedia.TYPED_STRUCTURE_MEDIA"]
+  >;
+const UNTYPED_STRUCTURE_MEDIA =
+  /^@(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
+    LocalCaptureNames["customMedia.UNTYPED_STRUCTURE_MEDIA"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+const STRUCTURE_RECORD_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 
 function canonicalRecordKind(kind: string): CssRecordKind | undefined {
   if (kind === "name") return "component";

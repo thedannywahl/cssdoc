@@ -12,8 +12,7 @@
  *
  * @module
  */
-
-import { AT_CHAR } from "@cssdoc/regex";
+import { LOWERCASE_HYPHENATED_NAME, AT_CHAR } from "@cssdoc/regex";
 import { CSSDOC_TAGS, CSSDOC_TAG_NAMES } from "@cssdoc/spec";
 
 import type { CssRecordKind } from "./model.ts";
@@ -24,7 +23,7 @@ import {
   type ModifierConventionInput,
 } from "./modifier.ts";
 
-const KIND: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
+const KIND: RegExp = LOWERCASE_HYPHENATED_NAME;
 
 /**
  * The syntactic kind of a tag, mirroring TSDoc's Block/Modifier/Inline split, plus cssdoc's own

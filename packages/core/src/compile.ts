@@ -1,12 +1,15 @@
+import type { NamedRegExp } from "@cssdoc/regex";
 import { parse as parsePostcss } from "postcss";
 
-import { buildCustomMediaDeclarations } from "./customMedia.ts";
-import type { BuildCustomMediaOptions } from "./customMedia.ts";
+import { buildCustomMediaDeclarations, type BuildCustomMediaOptions } from "./customMedia.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { ParseOptions } from "./model.ts";
 import { parseCssDocs } from "./parse.ts";
-
-const INLINE_CUSTOM_MEDIA_PARAMS: RegExp = /^(--[A-Za-z][\w-]*)[ \t](.+)$/u;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const INLINE_CUSTOM_MEDIA_PARAMS = /^(?<name>--[A-Za-z][\w-]*)[ \t](?<query>.+)$/u as NamedRegExp<
+  LocalCaptureNames["compile.INLINE_CUSTOM_MEDIA_PARAMS"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 function inlineCustomMediaMap(
   css: string,
   parse?: ParseOptions["parse"],

@@ -1,10 +1,10 @@
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 /**
  * Tier 1 Markdown-related patterns.
  *
  * @module
  */
-
-import type { PatternDefinition } from "../types.ts";
 
 /** Literal three-backtick fence marker. */
 export const MARKDOWN_BACKTICK_FENCE_TEXT: string = "```";
@@ -15,8 +15,14 @@ export const MARKDOWN_ATX_HEADING_PREFIX: RegExp = /#{1,6}\s/;
 export const MARKDOWN_BACKTICK_FENCE: RegExp = /`{3}/u;
 /** Three backticks after the start of a line and optional whitespace */
 export const MARKDOWN_BACKTICK_FENCE_LINE_PREFIX: RegExp = /(?:^|\n)[^\S\n]*`{3}/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
+
 /** Captured single-backtick-delimited span, including empty and multiline spans */
-export const MARKDOWN_SINGLE_BACKTICK_CODE_SPAN: RegExp = /(`[^`]*`)/u;
+export const MARKDOWN_SINGLE_BACKTICK_CODE_SPAN = /(?<value>`[^`]*`)/u as NamedRegExp<
+  CaptureNames["MARKDOWN_SINGLE_BACKTICK_CODE_SPAN"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
 /** Unordered list marker character, without surrounding whitespace */
 export const MARKDOWN_UNORDERED_LIST_MARKER: RegExp = /[-*+]/u;
 /** One or more ASCII digits followed by a period, without surrounding whitespace */

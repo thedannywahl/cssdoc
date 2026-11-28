@@ -3,11 +3,12 @@ import { fileURLToPath } from "node:url";
 
 import grammarkdownGrammar from "@cssdoc/grammarkdown-tmlanguage";
 import { parseSidebar } from "@cssdoc/markdown";
+import type { NamedRegExp } from "@cssdoc/regex";
 import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
-import type { DefaultTheme, UserConfig } from "vitepress";
-import { defineConfig } from "vitepress";
+import { type DefaultTheme, type UserConfig, defineConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
 import { mermaidPlugin } from "./plugins/vitepress-mermaid/index.js";
@@ -21,9 +22,15 @@ const base = process.env.DOCS_BASE ?? "/";
 const hostname = "https://cssdoc.dev";
 const INDEX_MARKDOWN = /index\.md$/;
 const MARKDOWN_EXTENSION = /\.md$/;
-const GRAMMAR_PRODUCTION = /^([A-Z][A-Z0-9]*)\s+:{1,3}(?=\s|$)/i;
-const EXAMPLE_DIAGNOSTIC = /(?:^|\s)diagnostic-(warning|error)="([^"]+)"/;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const GRAMMAR_PRODUCTION = /^(?<name>[A-Z][A-Z0-9]*)\s+:{1,3}(?=\s|$)/i as NamedRegExp<
+  LocalCaptureNames["config.GRAMMAR_PRODUCTION"]
+>;
+const EXAMPLE_DIAGNOSTIC =
+  /(?:^|\s)diagnostic-(?<level>warning|error)="(?<target>[^"]+)"/ as NamedRegExp<
+    LocalCaptureNames["config.EXAMPLE_DIAGNOSTIC"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 // One site-wide description, ~139 chars — a subset of the home hero tagline, long enough for social
 // unfurl previews (which want 120–140). Feeds the meta description, Open Graph, Twitter, and JSON-LD.
 const description =

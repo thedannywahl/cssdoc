@@ -1,6 +1,7 @@
 import { literalMarkdownText } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks as sanitizeLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
 import {
+  LINE_ENDING as REGEX_LINE_ENDING,
   BACKTICK_CHAR,
   AT_CHAR,
   BRACE_OPEN_CHAR,
@@ -22,7 +23,7 @@ type Node = {
 type Edit = { start: number; end: number; text: string };
 
 function vueSafeCode(value: string, inline: boolean): string {
-  const LINE_ENDING: RegExp = /\r\n|\r|\n/gu;
+  const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const code = {
     type: "element" as const,
     tagName: "code",
@@ -44,7 +45,7 @@ function vueSafeCode(value: string, inline: boolean): string {
  * @returns Markdown-safe literal prose.
  */
 export function plainProse(text: string): string {
-  const LINE_ENDING: RegExp = /\r\n|\r|\n/gu;
+  const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   return literalMarkdownText(unescapeInlineOpeners(text, "plain")).replaceAll(
     LINE_ENDING,
     `<br>${LINE_FEED_CHAR}`,

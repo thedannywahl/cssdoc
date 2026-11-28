@@ -1,14 +1,25 @@
-import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
+import {
+  type NamedRegExp,
+  CSSDOC_LEADING_TAG,
+  CSSDOC_PRIVATE_INLINE,
+  LINE_ENDING,
+  CARRIAGE_RETURN_CHAR,
+  LINE_FEED_CHAR,
+} from "@cssdoc/regex";
 
 import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
 import type { CssDocConfiguration } from "./configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 
-const TAG: RegExp = /^@([A-Za-z][\w-]*)/u;
-const ENDING: RegExp = /\r\n|\r|\n/u;
-const PRIVATE: RegExp = /\{@private\}/u;
-const FIRST_WORD: RegExp = /^[ \t]*([^\s{]+)/u;
-
+const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
+const ENDING: RegExp = LINE_ENDING;
+const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const FIRST_WORD = /^[ \t]*(?<word>[^\s{]+)/u as NamedRegExp<
+  LocalCaptureNames["prose-shared.FIRST_WORD"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Source-preserving prose extracted from a doc-comment block. */
 export interface DocCommentProse {
   /** Canonical block-tag name without `@`. */

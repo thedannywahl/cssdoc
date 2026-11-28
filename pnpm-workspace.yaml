@@ -18,6 +18,7 @@ catalog:
   vite-plus: 1.8.0
   # Build-time regex capture and fragment checks
   "@eslint-community/regexpp": ^4.12.4
+  oxc-parser: ^0.160.0
   # Schema validation (ArkType - TypeScript-first schema validation)
   arktype: ^2.2.10
   # Core

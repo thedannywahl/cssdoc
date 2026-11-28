@@ -6,14 +6,12 @@
  *
  * @module
  */
-import type {
-  CssDocEntry,
-  CssReleaseStage,
-  CssRecordKind,
-  ExampleFilter,
-  StructureNode,
-} from "@cssdoc/core";
 import {
+  type CssDocEntry,
+  type CssReleaseStage,
+  type CssRecordKind,
+  type ExampleFilter,
+  type StructureNode,
   cardinalityToken,
   literalMarkdownText,
   selectExampleIndices,
@@ -27,6 +25,13 @@ import {
   type ReferenceLookup,
 } from "@cssdoc/index";
 import {
+  type NamedRegExp,
+  CSS_CLASS_REFERENCE,
+  CSSDOC_SHORTHAND_REFERENCE,
+  CSSDOC_STRUCTURE_RECORD_KIND,
+  CSSDOC_STRUCTURE_SLOT_FULL,
+  CSSDOC_TYPED_REFERENCE,
+  WHITESPACE_RUN,
   BACKTICK_CHAR,
   CSSDOC_CARDINALITY_KEYWORDS,
   DOT_CHAR,
@@ -35,6 +40,7 @@ import {
   PIPE_CHAR,
 } from "@cssdoc/regex";
 
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   plainProse,
   safeMarkdownBlock,
@@ -42,11 +48,10 @@ import {
   sanitizeMarkdownLinks,
 } from "./prose.ts";
 
-const TYPED: RegExp =
-  /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-const SHORTHAND: RegExp = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
+const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
 
-const WHITESPACE = /\s+/gu;
+const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 
 function fencedBlock(language: string, text: string): string[] {
   let longest = 2;
@@ -378,16 +383,19 @@ function table(headers: string[], rows: string[][]): string[] {
 }
 
 /** Match a `slot` / `slot[name="x"]` structure node (a light-DOM content region → the default/named slot). */
-const SLOT_NODE: RegExp = /^slot(?:\[\s*name\s*=\s*["']?([\w-]+)["']?\s*\])?$/u;
-const CLASS_REFERENCE = /\.([\w-]+)/gu;
+const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
 const ALIAS_PREFIX: RegExp = /^@alias\b\s*/u;
-const INLINE_LINK: RegExp = /\{@link\s+(?!\s)([^}]+)\}/u;
-
+const INLINE_LINK = /\{@link\s+(?!\s)(?<reference>[^}]+)\}/u as NamedRegExp<
+  LocalCaptureNames["render.INLINE_LINK"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Every bare class in a selector, e.g. a comma-separated alternation list `.a, .b` → `["a", "b"]`. */
 const allClasses = (selector: string): string[] =>
   [...selector.matchAll(CLASS_REFERENCE)].map((m) => m[1]);
 
-const STRUCTURE_REF_KIND: RegExp = /^(?:component|name|utility|declaration)$/u;
+const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 const parseStructureRecordRef = (
   selector: string,
 ): { kind?: string; name: string; profile?: string; private?: boolean } | undefined => {

@@ -1,4 +1,6 @@
 import {
+  type NamedRegExp,
+  LINE_ENDING,
   AT_CHAR,
   ASTERISK_CHAR,
   BACKSLASH_CHAR,
@@ -16,10 +18,13 @@ import {
 
 import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { safeProseUrl } from "./prose-url.ts";
-
-const NAME: RegExp = /^([A-Za-z][\w-]*)(?=\s|\}|$)/u;
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const NAME = /^(?<name>[A-Za-z][\w-]*)(?=\s|\}|$)/u as NamedRegExp<
+  LocalCaptureNames["inline.NAME"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** A recognized inline tag, with UTF-16 offsets relative to the scanned text. */
 export interface InlineTag {
   /** Inclusive offset of the opening brace. */
@@ -70,7 +75,7 @@ export function fencedProseRanges(text: string): Array<{
   /** Exclusive UTF-16 offset of the fenced line in the supplied prose. */
   end: number;
 }> {
-  const ENDING = /\r\n|\r|\n/gu;
+  const ENDING = new RegExp(LINE_ENDING, "gu");
   const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
   const ranges: Array<{ start: number; end: number }> = [];
   let start = 0;

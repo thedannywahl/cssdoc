@@ -6,9 +6,13 @@
  *
  * @module
  */
+import type { NamedRegExp } from "@cssdoc/regex";
 
-const VALUE_TYPE = /<([a-z][\w-]*)>/gu;
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const VALUE_TYPE = /<(?<name>[a-z][\w-]*)>/gu as NamedRegExp<LocalCaptureNames["mdn.VALUE_TYPE"]>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
 // Most value types live at /Web/CSS/Reference/Values/<type>; a few have their own pages.
 const MDN_URL: Record<string, string> = {
   color: "https://developer.mozilla.org/en-US/docs/Web/CSS/color_value",

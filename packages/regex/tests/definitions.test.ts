@@ -1,3 +1,4 @@
+import { describe, test, expect } from "vite-plus/test";
 /**
  * @cssdoc/regex/tests/definitions.test
  *
@@ -7,10 +8,16 @@
  * @module
  */
 
-import { describe, test, expect } from "vite-plus/test";
-
 import { PATTERN_DEFINITIONS, type UnifiedPatternDef } from "../src/definitions.js";
 import {
+  CSS_CLASS_REFERENCE,
+  CSSDOC_BASE_CLASS_REFERENCE,
+  CSSDOC_CUSTOM_STATE_SELECTOR,
+  CSSDOC_SHADOW_PART_SELECTOR,
+  CSSDOC_SHORTHAND_REFERENCE,
+  CSSDOC_TYPED_REFERENCE,
+  HTML_COMMENT,
+  MARKDOWN_SINGLE_BACKTICK_CODE_SPAN,
   COMMENT_END,
   COMMENT_END_TEXT,
   DOC_COMMENT_START,
@@ -93,6 +100,10 @@ const SINGLE_VALUE_PATTERNS = new Set([
   "HTML_LIKE_STYLE_CLOSE_PREFIX",
   "MARKDOWN_BACKTICK_FENCE",
   "CSSDOC_STRUCTURE_TAG_KEYWORD",
+  "LEADING_DOT",
+  "LEADING_BRACKET",
+  "TRAILING_BRACKET",
+  "CSSDOC_PRIVATE_INLINE",
 ]);
 const TWO_VALUE_PATTERNS = new Set(["SPACE_TAB", "HTML_LIKE_CLASS_ATTRIBUTE_NAME"]);
 
@@ -153,7 +164,7 @@ test.each(["\u00A0button", "\u2028button", " \tbutton"])(
 );
 
 test("captures simple code spans when splitting Markdown prose", () => {
-  const pattern = /(`[^`]*`)/u;
+  const pattern = MARKDOWN_SINGLE_BACKTICK_CODE_SPAN;
   expect("a `x` b `` c `y\nz`".split(pattern)).toEqual([
     "a ",
     "`x`",
@@ -176,7 +187,7 @@ test("preserves HTML attribute value captures for either quote style", () => {
 });
 
 test("matches HTML comments separately, including multiline comments", () => {
-  const comments = /<!--[\s\S]*?-->/gu;
+  const comments = new RegExp(HTML_COMMENT, "gu");
   expect([..."<!-- a\nb --> text <!-- c -->".matchAll(comments)].map((match) => match[0])).toEqual([
     "<!-- a\nb -->",
     "<!-- c -->",
@@ -284,22 +295,22 @@ test("element-tag sources can follow a consumed whitespace separator", () => {
 });
 
 test("captures base-class references without admitting modifier or digit prefixes", () => {
-  const pattern = /\.([A-Za-z_][\w-]*)/gu;
+  const pattern = new RegExp(CSSDOC_BASE_CLASS_REFERENCE, "gu");
   expect(
     [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
   ).toEqual(["Card", "_part-1"]);
 });
 
 test("captures permissive class references, including modifiers and digit prefixes", () => {
-  const pattern = /\.([\w-]+)/gu;
+  const pattern = new RegExp(CSS_CLASS_REFERENCE, "gu");
   expect(
     [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
   ).toEqual(["Card", "_part-1", "-modifier", "1part"]);
 });
 
 test("preserves selector scanning captures and strips functional pseudo selectors", () => {
-  const state = /:state\(\s*([\w-]+)\s*\)/gu;
-  const part = /::part\(\s*([\w-]+)\s*\)/gu;
+  const state = new RegExp(CSSDOC_CUSTOM_STATE_SELECTOR, "gu");
+  const part = new RegExp(CSSDOC_SHADOW_PART_SELECTOR, "gu");
   const pseudo = /::?[\w-]+(?:\([^)]*\))?/gu;
   const selector = ".card:state( -open )::part(label):not(.hidden):hover";
   expect([...selector.matchAll(state)].map((match) => match[1])).toEqual(["-open"]);
@@ -308,9 +319,8 @@ test("preserves selector scanning captures and strips functional pseudo selector
 });
 
 test("preserves typed and shorthand structure reference captures", () => {
-  const typed =
-    /^(component|name|utility|declaration)\s+([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
-  const shorthand = /^([\w-]+(?:\.[\w-]+)*)(?::([\w-]+))?(?:\s+(private))?$/u;
+  const typed = CSSDOC_TYPED_REFERENCE;
+  const shorthand = CSSDOC_SHORTHAND_REFERENCE;
   expect(typed.exec("component menu.item:compact private")?.slice(1)).toEqual([
     "component",
     "menu.item",

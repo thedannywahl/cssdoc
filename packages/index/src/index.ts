@@ -33,9 +33,20 @@ import {
   splitModifierArg,
   splitPartArg,
 } from "@cssdoc/core";
-import { COMMENT_LINE_PREFIX, DOT_CHAR } from "@cssdoc/regex";
+import {
+  type NamedRegExp,
+  CSSDOC_BASE_CLASS_REFERENCE,
+  CSSDOC_CUSTOM_FUNCTION_PREFIX,
+  CSSDOC_CUSTOM_STATE_SELECTOR,
+  CSSDOC_SCANNED_PSEUDO_SELECTOR,
+  CSSDOC_SHADOW_PART_SELECTOR,
+  COMMENT_LINE_PREFIX,
+  DOT_CHAR,
+} from "@cssdoc/regex";
 import { parse as parsePostcss, type ChildNode } from "postcss";
 import valueParser from "postcss-value-parser";
+
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 export {
   resolveContainerMemberReference,
@@ -70,15 +81,21 @@ export type {
   SupportsMemberCandidate,
   SupportsMemberResolution,
 } from "./reference.ts";
-
 /**
  * Every class reference in a selector (name captured, dot dropped). The leading `[A-Za-z_]` accepts any
  * case, so a PascalCase or namespaced/prefixed class (`.Button`, `.PFX-badge`) is picked up as a part —
  * `-`-led modifiers and digit-led idents are excluded. Shares the parser's class-name pattern.
  */
-const CLASS_REF = /\.([A-Za-z_][\w-]*)/gu;
-const AUTHORED_MEMBER = /^@(modifier|part)\s([\s\S]*)$/u;
-const CUSTOM_FUNCTION = /^(--[\w-]+)/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const CLASS_REF = new RegExp(
+  CSSDOC_BASE_CLASS_REFERENCE,
+  "gu",
+) as typeof CSSDOC_BASE_CLASS_REFERENCE;
+const AUTHORED_MEMBER = /^@(?<kind>modifier|part)\s(?<text>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["index.AUTHORED_MEMBER"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+const CUSTOM_FUNCTION: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 const RESET_VALUE = /\b(?:unset|initial|inherit|revert|revert-layer)\b/u;
 
 /** A 1-based line/column position (matching PostCSS). */
@@ -677,9 +694,20 @@ function scanNodes(
   matcher: ModifierMatcher,
   inStyleRule = false,
 ): void {
-  const customState = /:state\(\s*([\w-]+)\s*\)/gu;
-  const shadowPart = /::part\(\s*([\w-]+)\s*\)/gu;
-  const pseudo = /::?[\w-]+(\([^)]*\))?/gu;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const customState = new RegExp(
+    CSSDOC_CUSTOM_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_CUSTOM_STATE_SELECTOR;
+  const shadowPart = new RegExp(
+    CSSDOC_SHADOW_PART_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
+  const pseudo = new RegExp(
+    CSSDOC_SCANNED_PSEUDO_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   const baseNoDot = stripDot(base);
   const set = (key: string, node: ChildNode): void => {
     const span = spanOf(node);

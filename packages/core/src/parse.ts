@@ -9,8 +9,24 @@
  *
  * @module
  */
-
 import {
+  type NamedRegExp,
+  CSSDOC_ALIAS_ANNOTATION,
+  CSSDOC_ANNOTATION_MARKER,
+  CSSDOC_BASE_CLASS_REFERENCE,
+  CSSDOC_CANONICAL_AND_NOTE,
+  CSSDOC_CUSTOM_FUNCTION_PREFIX,
+  CSSDOC_CUSTOM_STATE_SELECTOR,
+  CSSDOC_DEPRECATED_ANNOTATION,
+  CSSDOC_FINAL_COMPOUND,
+  CSSDOC_INLINE_LINK_CONTENT,
+  CSSDOC_LEGACY_INLINE_LINK,
+  CSSDOC_SCANNED_PSEUDO_SELECTOR,
+  CSSDOC_SHADOW_PART_SELECTOR,
+  LEADING_BRACKET,
+  LEADING_DOT as REGEX_LEADING_DOT,
+  TRAILING_BRACKET,
+  WHITESPACE_RUN,
   ASTERISK_CHAR,
   BRACKET_CLOSE_CHAR,
   BRACKET_OPEN_CHAR,
@@ -26,6 +42,7 @@ import { parse as parsePostcss, type ChildNode } from "postcss";
 
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
 import { parseDocComment } from "./full-grammar.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   deriveSelectorName,
   recordNameOf,
@@ -54,33 +71,43 @@ import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 
 const OPEN_PAREN: RegExp = /^\(/u;
 const CLOSE_PAREN: RegExp = /\)$/u;
-const SCOPE_CLASS: RegExp = /^\.([\w-]+)$/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<LocalCaptureNames["parse.SCOPE_CLASS"]>;
 const SCOPE_ROOT: RegExp = /^(?:&|:scope)/u;
-const ELEMENT_TAG: RegExp = /^<?\s*([a-z][a-z0-9-]*)\s*>?$/u;
+const ELEMENT_TAG = /^<?\s*(?<name>[a-z][a-z0-9-]*)\s*>?$/u as NamedRegExp<
+  LocalCaptureNames["parse.ELEMENT_TAG"]
+>;
 const TAG_START: RegExp = /^@[A-Za-z]/u;
-const LEGEND_ROW: RegExp = /^(\d+)\.([\s\S]*)$/u;
+const LEGEND_ROW: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
 const LEGEND_TAG: RegExp = /^@annotations\b/u;
-const FUNCTION_NAME: RegExp = /^(--[\w-]+)/u;
-const PARAMETERS: RegExp = /^[^(]*\(([^)]*)\)/u;
-const RETURNS: RegExp = /\breturns\s(.+)$/iu;
-const DEPRECATED: RegExp = /@deprecated.*?use\s+(\.[\w-]+|\[[^\]]*\])/u;
+const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+const PARAMETERS = /^[^(]*\((?<parameters>[^)]*)\)/u as NamedRegExp<
+  LocalCaptureNames["parse.PARAMETERS"]
+>;
+const RETURNS = /\breturns\s(?<result>.+)$/iu as NamedRegExp<LocalCaptureNames["parse.RETURNS"]>;
+const DEPRECATED = /@deprecated.*?use\s+(?<reference>\.[\w-]+|\[[^\]]*\])/u as NamedRegExp<
+  LocalCaptureNames["parse.DEPRECATED"]
+>;
 const TODO: RegExp = /(?:^|\s)@todo\b/u;
 const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
 const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
 const TRUE: RegExp = /^true$/iu;
-const FINAL_COMPOUND: RegExp = /(?<![^\s>~+])([^\s>~+]+)\s*$/u;
-const ATTRIBUTE_STATE_TAG: RegExp =
-  /^\[\s*(aria-[\w-]+|data-state)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u;
-const LEADING_DOT: RegExp = /^\./u;
-const OPEN_BRACKET: RegExp = /^\[/u;
-const CLOSE_BRACKET: RegExp = /\]$/u;
-const LINK: RegExp = /\{@link\s+(\.?[\w-]+|\[[^\]]*\])\s*\}/u;
-const LINK_TEXT: RegExp = /\{@link\s[^}]*\}/u;
-const BARE: RegExp = /^(\.?[\w-]+(?![\w-])|\[[^\]]*\])(.*)$/u;
-const DEPRECATED_INLINE: RegExp = /^(?:[-—]\s*)?@deprecated\b([\s\S]*)$/u;
-const ALIAS_INLINE: RegExp = /^(?:[-—]\s*)?@alias\b([\s\S]*)$/u;
+const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
+const ATTRIBUTE_STATE_TAG =
+  /^\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u as NamedRegExp<
+    LocalCaptureNames["parse.ATTRIBUTE_STATE_TAG"]
+  >;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
+const OPEN_BRACKET: RegExp = LEADING_BRACKET;
+const CLOSE_BRACKET: RegExp = TRAILING_BRACKET;
+const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
+const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
+const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
+const DEPRECATED_INLINE: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
+const ALIAS_INLINE: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
 
-const WHITESPACE = /\s+/gu;
+const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
 
 const normalizeCanonical = (value: string): string =>
@@ -300,7 +327,11 @@ function parseLegendRows(text: string): Map<number, string> {
 
 /** Parse inline refs from plain text, capturing optional prose (`@ref 1. Prevent…`). */
 function parseInlineRefs(text: string): { refs: number[]; annotations: Map<number, string> } {
-  const INLINE_REF: RegExp = /@ref\s+(\d+)\.?\s*([^\n]*)/gu;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const INLINE_REF = /@ref\s+(?<number>\d+)\.?\s*(?<description>[^\n]*)/gu as NamedRegExp<
+    LocalCaptureNames["parse.INLINE_REF"]
+  >;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   const refs: number[] = [];
   const annotations = new Map<number, string>();
   for (const m of text.matchAll(INLINE_REF)) {
@@ -344,8 +375,9 @@ function addCondition(acc: Collected, condition: CssCondition): void {
 
 /** Derive a CSS custom function from an `@function` at-rule. */
 function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
-  const PARAMETER: RegExp = /(--[\w-]+)/gu;
-
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const PARAMETER = /(?<name>--[\w-]+)/gu as NamedRegExp<LocalCaptureNames["parse.PARAMETER"]>;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   const params = node.params.trim();
   const nameMatch = FUNCTION_NAME.exec(params);
   if (!nameMatch) return;
@@ -380,15 +412,29 @@ function collect(
   // misattribute the parent's modifiers to this member (see `scopeMatchesBase`'s docs).
   ownScopeEligible = true,
 ): void {
-  const VAR: RegExp = /var\(\s*(--[A-Za-z][\w\-]*)/gu;
-
-  const CUSTOM_STATE = /:state\(\s*([\w-]+)\s*\)/gu;
-  const ATTRIBUTE_STATE: RegExp =
-    /\[\s*(aria-[\w-]+|data-state)\s*=\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]/gu;
-  const SHADOW_PART = /::part\(\s*([\w-]+)\s*\)/gu;
-  const PSEUDO = /::?[\w-]+(\([^)]*\))?/gu;
-
-  const CLASS_REF = /\.([A-Za-z_][\w-]*)/gu;
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const VAR = /var\(\s*(?<name>--[A-Za-z][\w\-]*)/gu as NamedRegExp<LocalCaptureNames["parse.VAR"]>;
+  const CUSTOM_STATE = new RegExp(
+    CSSDOC_CUSTOM_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_CUSTOM_STATE_SELECTOR;
+  const ATTRIBUTE_STATE =
+    /\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]/gu as NamedRegExp<
+      LocalCaptureNames["parse.ATTRIBUTE_STATE"]
+    >;
+  const SHADOW_PART = new RegExp(
+    CSSDOC_SHADOW_PART_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
+  const PSEUDO = new RegExp(
+    CSSDOC_SCANNED_PSEUDO_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
+  const CLASS_REF = new RegExp(
+    CSSDOC_BASE_CLASS_REFERENCE,
+    "gu",
+  ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   let pendingCanonical: string | undefined;
   let pendingDescription: string | undefined;
 

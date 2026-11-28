@@ -17,6 +17,7 @@ import { TIER_1_JAVASCRIPT_PATTERNS } from "./tier-1-javascript.ts";
 import { TIER_1_JSX_PATTERNS } from "./tier-1-jsx.ts";
 import { TIER_1_MARKDOWN_PATTERNS } from "./tier-1-markdown.ts";
 import { TIER_2_CSSDOC_GRAMMAR_PATTERNS } from "./tier-2-cssdoc-grammar.ts";
+import { TIER_2_CSSDOC_SHARED_PATTERNS } from "./tier-2-cssdoc-shared.ts";
 import { TIER_3_CSSDOC_TOKENS_PATTERNS } from "./tier-3-cssdoc-tokens.ts";
 
 /**
@@ -36,6 +37,7 @@ export const PATTERN_DEFINITIONS: Record<string, UnifiedPatternDef> = (() => {
     ...TIER_1_JSX_PATTERNS,
     ...TIER_1_MARKDOWN_PATTERNS,
     ...TIER_2_CSSDOC_GRAMMAR_PATTERNS,
+    ...TIER_2_CSSDOC_SHARED_PATTERNS,
     ...TIER_3_CSSDOC_TOKENS_PATTERNS,
   };
 

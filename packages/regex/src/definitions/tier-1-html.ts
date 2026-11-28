@@ -1,10 +1,10 @@
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
 /**
  * Tier 1 HTML-related patterns.
  *
  * @module
  */
-
-import type { PatternDefinition } from "../types.ts";
 
 /** Lowercase ASCII built-in-style element name shape, without validating membership */
 export const HTML_STANDARD_ELEMENT_NAME: RegExp = /[a-z][a-z0-9]*/;
@@ -21,14 +21,26 @@ export const HTML_ELEMENT_NAME: RegExp =
   /(?<![^A-Z\0\t\n\f\r />])(?:(?!(?:annotation-xml|color-profile|font-face|font-face-src|font-face-uri|font-face-format|font-face-name|missing-glyph)(?![^A-Z\0\t\n\f\r />]))[a-z][^A-Z\0\t\n\f\r />-]*-[^A-Z\0\t\n\f\r />]*|[a-z][a-z0-9]*)/u;
 /** ASCII host-tag name heuristic with word characters and hyphens */
 export const HTML_LIKE_TAG_NAME: RegExp = /[A-Za-z][\w-]*/u;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names are generated from these native declarations. */
+
 /** Double- or single-quoted attribute value, capturing the unquoted content */
-export const HTML_QUOTED_ATTRIBUTE_VALUE: RegExp = /(?:"([^"]*)"|'([^']*)')/u;
+export const HTML_QUOTED_ATTRIBUTE_VALUE =
+  /(?:"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/u as NamedRegExp<
+    CaptureNames["HTML_QUOTED_ATTRIBUTE_VALUE"]
+  >;
 /** ASCII-like attribute name and quoted value, capturing the name and either value */
-export const HTML_QUOTED_ATTRIBUTE: RegExp = /(?<![:\w-])([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/u;
+export const HTML_QUOTED_ATTRIBUTE =
+  /(?<![:\w-])(?<name>[:\w-]+)\s*=\s*(?:"(?<doubleValue>[^"]*)"|'(?<singleValue>[^']*)')/u as NamedRegExp<
+    CaptureNames["HTML_QUOTED_ATTRIBUTE"]
+  >;
 /** Non-greedy HTML comment delimiter heuristic, not a complete HTML comment parser */
 export const HTML_COMMENT: RegExp = /<!--[\s\S]*?-->/u;
 /** Style opener prefix heuristic capturing text up to the first greater-than sign */
-export const HTML_LIKE_STYLE_OPEN_TAG: RegExp = /<style([^>]*)>/u;
+export const HTML_LIKE_STYLE_OPEN_TAG = /<style(?<attributes>[^>]*)>/u as NamedRegExp<
+  CaptureNames["HTML_LIKE_STYLE_OPEN_TAG"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
 /** Style closing-tag prefix heuristic, without requiring the closing greater-than sign */
 export const HTML_LIKE_STYLE_CLOSE_PREFIX: RegExp = /<\/style/u;
 
