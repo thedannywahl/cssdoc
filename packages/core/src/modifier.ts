@@ -289,6 +289,32 @@ export class ModifierMatcher {
     return this.statePrefixes.some((p) => name.startsWith(p));
   }
 
+  private suffixModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
+    const MODIFIER: RegExp = new RegExp(
+      `${DOT.source}(${baseEsc}${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
+      "gu",
+    );
+    for (const match of selector.matchAll(MODIFIER)) push(match[1]);
+    for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
+  }
+
+  private chainedModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
+    const CLASS: RegExp = new RegExp(
+      `${DOT.source}(${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
+      "gu",
+    );
+    const CHAIN: RegExp = new RegExp(
+      `(?:${DOT.source}${baseEsc}|${COLON.source}scope|&)((?:${CLASS.source})+)`,
+      "gu",
+    );
+    for (const match of selector.matchAll(CHAIN)) {
+      for (const capture of match[1].matchAll(CLASS)) {
+        if (!this.isStateClass(capture[1])) push(capture[1]);
+      }
+    }
+    for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
+  }
+
   /** Strip a leading chained-class separator from `name` (the longest that matches), else return it. */
   private stripPrefix(name: string): string {
     for (const s of this.separators) if (name.startsWith(s)) return name.slice(s.length);
@@ -320,34 +346,12 @@ export class ModifierMatcher {
     };
 
     if (this.convention.structure === "suffix") {
-      // `.base<sep><body>` — the modifier is conjoined into the base class name.
-      const MODIFIER: RegExp = new RegExp(
-        `${DOT.source}(${baseEsc}${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
-        "gu",
-      );
-      for (const m of selector.matchAll(MODIFIER)) push(m[1]);
-      for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
-      return hits;
-    }
-
-    if (this.convention.structure === "attribute") {
+      this.suffixModifiers(selector, baseEsc, push);
+    } else if (this.convention.structure === "attribute") {
       this.attributeModifiers(selector, baseEsc, push);
-      return hits;
+    } else {
+      this.chainedModifiers(selector, baseEsc, push);
     }
-
-    // chained: one or more classes chained onto the base, each carrying a separator prefix.
-    const CLASS: RegExp = new RegExp(
-      `${DOT.source}(${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
-      "gu",
-    );
-    const CHAIN: RegExp = new RegExp(
-      `(?:${DOT.source}${baseEsc}|${COLON.source}scope|&)((?:${CLASS.source})+)`,
-      "gu",
-    );
-    for (const m of selector.matchAll(CHAIN)) {
-      for (const c of m[1].matchAll(CLASS)) if (!this.isStateClass(c[1])) push(c[1]);
-    }
-    for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
     return hits;
   }
 
@@ -526,6 +530,36 @@ export class ModifierMatcher {
     return selectedPseudoNames(selector, PSEUDO_ELEMENT, this.pseudoElements);
   }
 
+  private modifierBody(name: string): string {
+    return this.convention.structure === "suffix" ? this.stripToBody(name) : this.stripPrefix(name);
+  }
+
+  // Wildcard families group by their literal core; they don't have a clean value.
+  private analyzeWildcard(name: string): { prop: string; value?: string } {
+    const WILDCARD: RegExp = /\*/gu;
+    const body = this.modifierBody(name);
+    const prop = body.replaceAll(WILDCARD, "").replace(TRAILING_DASHES, "");
+    return { prop: prop || body };
+  }
+
+  private analyzeAttribute(name: string): { prop: string; value?: string } {
+    const canonical = this.normalizeAttribute(name);
+    const eq = canonical.indexOf("=");
+    const attr = eq === -1 ? canonical : canonical.slice(0, eq);
+    const prop = this.stripPrefix(attr);
+    const value = eq === -1 ? undefined : unquote(canonical.slice(eq + 1));
+    return { prop, value };
+  }
+
+  private analyzePropValue(name: string): { prop: string; value?: string } {
+    const body = this.modifierBody(name);
+    if (!this.convention.propValue) return { prop: body };
+    const sep = this.convention.propValueSeparator ?? DASH.source;
+    const at = body.indexOf(sep);
+    if (at === -1) return { prop: body };
+    return { prop: body.slice(0, at), value: body.slice(at + sep.length) };
+  }
+
   /** Derive `prop`/`value` for a modifier `name` (as returned by {@link modifiersIn} or authored). */
   analyze(name: string): {
     /** Grouping key derived from the modifier. */
@@ -533,33 +567,9 @@ export class ModifierMatcher {
     /** Value segment, when the convention splits the name into property and value. */
     value?: string;
   } {
-    if (name.includes(ASTERISK_CHAR)) {
-      const WILDCARD: RegExp = /\*/gu;
-
-      // A `*` family has no clean value; group by its literal core (the body minus wildcard and seps).
-      const body =
-        this.convention.structure === "suffix" ? this.stripToBody(name) : this.stripPrefix(name);
-      const prop = body.replaceAll(WILDCARD, "").replace(TRAILING_DASHES, "");
-      return { prop: prop || body };
-    }
-    if (this.convention.structure === "attribute") {
-      const canonical = this.normalizeAttribute(name);
-      const eq = canonical.indexOf("=");
-      const attr = eq === -1 ? canonical : canonical.slice(0, eq);
-      const prop = this.stripPrefix(attr);
-      const value = eq === -1 ? undefined : unquote(canonical.slice(eq + 1));
-      return { prop, value };
-    }
-
-    // Reduce the name to its body (the part after the structural marker).
-    const body =
-      this.convention.structure === "suffix" ? this.stripToBody(name) : this.stripPrefix(name);
-
-    if (!this.convention.propValue) return { prop: body };
-    const sep = this.convention.propValueSeparator ?? DASH.source;
-    const at = body.indexOf(sep);
-    if (at === -1) return { prop: body };
-    return { prop: body.slice(0, at), value: body.slice(at + sep.length) };
+    if (name.includes(ASTERISK_CHAR)) return this.analyzeWildcard(name);
+    if (this.convention.structure === "attribute") return this.analyzeAttribute(name);
+    return this.analyzePropValue(name);
   }
 
   /** Render a modifier `name` as the selector fragment it denotes (`.name` or `[name]`). */
