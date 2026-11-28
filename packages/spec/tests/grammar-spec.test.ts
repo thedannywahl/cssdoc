@@ -12,6 +12,24 @@ import { CSSDOC_TAGS } from "../src/index.ts";
 // grammarkdown with no error-level diagnostics. (grammarkdown message templates aren't substituted in
 // getDiagnosticInfos, so surface the line + raw template on failure — enough to locate the problem.)
 const SPEC = fileURLToPath(new URL("../grammar/CssDoc.grammarkdown", import.meta.url));
+type PatternDefinition = (typeof PATTERN_DEFINITIONS)[keyof typeof PATTERN_DEFINITIONS];
+
+function patternAssociationErrors(
+  name: string,
+  pattern: PatternDefinition,
+  productions: ReadonlySet<string | undefined>,
+): string[] {
+  const errors: string[] = [];
+  if (!pattern.grammarRule) {
+    if (pattern.grammarSource || pattern.grammarRelation) errors.push(`${name}: missing rule`);
+    return errors;
+  }
+  if (!pattern.grammarSource || !pattern.grammarRelation) errors.push(`${name}: incomplete link`);
+  if (pattern.grammarSource === "cssdoc" && !productions.has(pattern.grammarRule)) {
+    errors.push(`${name}: unknown production ${pattern.grammarRule}`);
+  }
+  return errors;
+}
 
 test("CssDoc.grammarkdown is a valid grammarkdown spec", async () => {
   const grammar = new Grammar([SPEC]);
@@ -82,17 +100,9 @@ test("pattern associations identify an existing cssdoc production and their rela
       .filter((element): element is Production => element instanceof Production)
       .map((production) => production.name.text),
   );
-  const errors: string[] = [];
-  for (const [name, pattern] of Object.entries(PATTERN_DEFINITIONS)) {
-    if (!pattern.grammarRule) {
-      if (pattern.grammarSource || pattern.grammarRelation) errors.push(`${name}: missing rule`);
-      continue;
-    }
-    if (!pattern.grammarSource || !pattern.grammarRelation) errors.push(`${name}: incomplete link`);
-    if (pattern.grammarSource === "cssdoc" && !productions.has(pattern.grammarRule)) {
-      errors.push(`${name}: unknown production ${pattern.grammarRule}`);
-    }
-  }
+  const errors = Object.entries(PATTERN_DEFINITIONS).flatMap(([name, pattern]) =>
+    patternAssociationErrors(name, pattern, productions),
+  );
   expect(errors).toEqual([]);
 });
 
