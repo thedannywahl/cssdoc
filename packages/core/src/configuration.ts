@@ -356,11 +356,11 @@ export class CssDocConfiguration {
     for (const definition of definitions) this.setSupportForTag(definition, supported);
   }
 
-  /** Disable support for every standard tag (custom tags added later remain supported). */
-  setNoStandardTags(): void {
+  /** Enable or disable every standard tag (custom tags added later remain supported). */
+  setNoStandardTags(disabled = true): void {
     this.setSupportForTags(
       CssDocConfiguration.standardTagNames.map((n) => this.tagsByName.get(n)!),
-      false,
+      !disabled,
     );
   }
 

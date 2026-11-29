@@ -31,6 +31,31 @@ test("reports malformed JSON, missing extends packages, and circular config chai
   }
 });
 
+test("noStandardTags can be disabled or reset in a child config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-standard-tags-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", { noStandardTags: true });
+    write("enabled.json", { extends: ["./base.json"], noStandardTags: false });
+    write("reset.json", { extends: ["./base.json"], noStandardTags: null });
+    write("inherit.json", { extends: ["./base.json"] });
+
+    for (const name of ["enabled.json", "reset.json"]) {
+      const config = CssDocConfigFile.loadFile(join(dir, name));
+      expect(config.getErrorSummary()).toBe("");
+      const configuration = config.toConfiguration();
+      expect(configuration.isTagSupported(configuration.tryGetTagDefinition("part")!)).toBe(true);
+    }
+
+    const inherited = CssDocConfigFile.loadFile(join(dir, "inherit.json"));
+    const configuration = inherited.toConfiguration();
+    expect(configuration.isTagSupported(configuration.tryGetTagDefinition("part")!)).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cached loading rejects invalid configs without caching the failure", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-loader-"));
   const path = join(dir, "cssdoc.json");

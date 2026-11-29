@@ -254,7 +254,7 @@ interface RawTagDefinition {
 interface RawConfig {
   $schema?: string;
   extends?: string[];
-  noStandardTags?: boolean;
+  noStandardTags?: boolean | null;
   tagDefinitions?: RawTagDefinition[];
   supportForTags?: Record<string, boolean>;
   modifierConvention?: ModifierConventionInput | null;
@@ -292,7 +292,7 @@ interface ConfigFileInit {
   filePath: string;
   fileNotFound: boolean;
   messages: string[];
-  noStandardTags: boolean;
+  noStandardTags?: boolean | null;
   tagDefinitions: CssDocTagDefinition[];
   supportForTags: Map<string, boolean>;
   extendsFiles: CssDocConfigFile[];
@@ -403,7 +403,9 @@ function applyParserLayers(configuration: CssDocConfiguration, layers: CssDocCon
 
 /** Applies one file's parser settings without replaying its ancestors. */
 function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfigFile): void {
-  if (layer.noStandardTags) configuration.setNoStandardTags();
+  if (layer.noStandardTags !== undefined) {
+    configuration.setNoStandardTags(layer.noStandardTags ?? false);
+  }
   configuration.addTagDefinitions(layer.tagDefinitions, true);
   for (const [tagName, supported] of layer.supportForTags) {
     const definition = configuration.tryGetTagDefinition(tagName);
@@ -477,7 +479,7 @@ export class CssDocConfigFile {
   /** Parse/validation/resolution messages collected while loading (this file only). */
   readonly messages: readonly string[];
   /** Whether the file disables the standard tags. */
-  readonly noStandardTags: boolean;
+  readonly noStandardTags?: boolean | null;
   /** The custom tag definitions declared by this file. */
   readonly tagDefinitions: readonly CssDocTagDefinition[];
   /** Per-tag support overrides declared by this file. */
@@ -659,7 +661,6 @@ export class CssDocConfigFile {
       filePath: resolve(folderPath, CSSDOC_CONFIG_FILENAME),
       fileNotFound: true,
       messages: [],
-      noStandardTags: false,
       tagDefinitions: [],
       supportForTags: new Map(),
       extendsFiles: [],
@@ -680,7 +681,6 @@ export class CssDocConfigFile {
         filePath,
         fileNotFound,
         messages,
-        noStandardTags: false,
         tagDefinitions: [],
         supportForTags: new Map(),
         extendsFiles: [],
@@ -716,7 +716,7 @@ export class CssDocConfigFile {
         filePath,
         fileNotFound: false,
         messages,
-        noStandardTags: raw.noStandardTags ?? false,
+        noStandardTags: raw.noStandardTags,
         tagDefinitions,
         supportForTags: new Map(Object.entries(raw.supportForTags ?? {})),
         extendsFiles,

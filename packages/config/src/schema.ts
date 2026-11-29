@@ -50,8 +50,9 @@ export const cssDocSchema: Record<string, unknown> = {
       items: { type: "string" },
     },
     noStandardTags: {
-      description: "Disable every built-in standard tag; only tagDefinitions remain supported.",
-      type: "boolean",
+      description:
+        "Disable every built-in standard tag; only tagDefinitions remain supported. Null resets to the default, with standard tags enabled.",
+      type: ["boolean", "null"],
     },
     tagDefinitions: {
       description: "Custom tags to register.",

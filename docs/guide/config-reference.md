@@ -14,7 +14,7 @@ by the schema.
 | ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
 | [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
-| [`noStandardTags`](#nostandardtags)         | `boolean`                                                | `false`    | Start without the standard tag vocabulary.                                                   |
+| [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
 | [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
 | [`supportForTags`](#supportfortags)         | `object`                                                 | —          | Enable or disable individual tags.                                                           |
 | [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
@@ -249,8 +249,9 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 ### `noStandardTags`
 
 The standard vocabulary is enabled by default. Set `noStandardTags` to `true` to start with
-custom definitions only. Use [`supportForTags`](#supportfortags) to enable individual standard
-tags in that configuration.
+custom definitions only. Use `false` to re-enable standard tags inherited as disabled, or `null` to
+reset to the default. Use [`supportForTags`](#supportfortags) to enable individual standard tags in
+that configuration.
 
 ### `tagDefinitions`
 
