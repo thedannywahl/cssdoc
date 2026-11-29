@@ -67,6 +67,7 @@ import {
   UNDERSCORE_CHAR,
   WORD_BOUNDARY,
 } from "@cssdoc/regex";
+import { generate, parse, walk } from "css-tree";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { linkSyntax } from "./mdn.ts";
@@ -164,15 +165,45 @@ const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLAS
  * attribute selectors evaluated with their CSS operator semantics (`*=` substring, `$=` suffix,
  * `~=`/`=` exact word; `^=` is intentionally excluded as it anchors to the base class).
  *
- * For any other prefix (`[`, `#`, `:`, or a plain type selector) the check is a direct substring
- * search — `selectorText.includes(selector)`. This handles attribute selectors (`[data-layout="x"]`),
- * IDs (`#foo`), and `:host` without modifications.
+ * Simple attribute selectors use CSS-tree identity matching before falling back to an exact substring
+ * check. Other selector forms retain the exact-substring behavior.
  */
 export const selectorDefines = (selectorText: string, selector: string): boolean => {
-  if (!selector.startsWith(DOT_CHAR)) return selectorText.includes(selector); // attribute-convention modifier
-  const name = stripDot(selector); // e.g. `-icon-*` or `-foo`
-  return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
+  if (selector.startsWith(DOT_CHAR)) {
+    const name = stripDot(selector); // e.g. `-icon-*` or `-foo`
+    return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
+  }
+  return attributeSelectorDefines(selectorText, selector) || selectorText.includes(selector);
 };
+
+/** Matches simple attribute selectors by parsed CSS identity, independent of quoting or spacing. */
+function attributeSelectorDefines(selectorText: string, subject: string): boolean {
+  if (!subject.startsWith(BRACKET_OPEN_CHAR) || !subject.endsWith(BRACKET_CLOSE_CHAR)) return false;
+  try {
+    const subjectAst = parse(subject, { context: "selector" });
+    if (
+      subjectAst.type !== "Selector" ||
+      subjectAst.children.size !== 1 ||
+      subjectAst.children.first?.type !== "AttributeSelector"
+    ) {
+      return false;
+    }
+    const subjectKey = normalizeSelectorMemberSubject(subject, "part");
+    if (subjectKey.status !== "valid") return false;
+
+    const selectorAst = parse(selectorText, { context: "selectorList" });
+    let found = false;
+    walk(selectorAst, (node) => {
+      if (node.type !== "AttributeSelector") return;
+      const candidateKey = normalizeSelectorMemberSubject(generate(node), "part");
+      if (candidateKey.status === "valid" && candidateKey.key === subjectKey.key) found = true;
+    });
+    return found;
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
 
 /** Checks whether a selector defines a literal or globbed class token. */
 function classSelectorDefines(selectorText: string, name: string): boolean {

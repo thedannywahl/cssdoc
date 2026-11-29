@@ -2228,6 +2228,17 @@ test("authored @part selectors reject invalid CSS selector subjects", () => {
   expect(diagnostics[0]?.message).toContain("Invalid @part subject");
 });
 
+test("@part attribute selectors match CSS with equivalent spacing and quoting", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part [data-layout="x"] container - The layout container.
+ */
+.card {}
+.card[data-layout = 'x'] {}`);
+  const diagnostics = lintModel(indexed);
+
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
+});
+
 test("invalid @csspart subjects use the shared surface diagnostic", () => {
   const invalid = createIndex(`/** @component switch - A toggle.
  * @csspart thumb icon - The shadow part.
