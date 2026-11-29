@@ -1,7 +1,11 @@
-import { createIndex } from "@cssdoc/index";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { toCem } from "../src/index.ts";
+import { toCem, writeCem } from "../src/index.ts";
 
 const CSS = `
 /**
@@ -35,4 +39,26 @@ test("toCem maps each record to a declaration with cssProperties, cssParts, and 
   expect(decl.cssParts.map((p) => p.name)).toEqual(["label"]);
   // CEM `cssStates` are custom `:state()` only — the `:disabled` pseudo-class is excluded.
   expect(decl.cssStates.map((s) => s.name)).toEqual(["loading"]);
+});
+
+test("uses the source path or fallback, while preserving non-class selectors", () => {
+  const index = createIndex(CSS);
+  expect(toCem(index).modules[0].path).toBe("styles.css");
+  expect(toCem(createIndex(CSS, { file: "source.css" })).modules[0].path).toBe("source.css");
+  const entry = index.entries[0];
+  const attributeIndex = indexFromEntries([{ ...entry, className: "[data-button]" }]);
+  expect(toCem(attributeIndex).modules[0].declarations[0].tagName).toBe("[data-button]");
+});
+
+test("writes a manifest with the requested module path and creates its parent directory", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-"));
+  try {
+    const index = createIndex(CSS);
+    const outFile = join(directory, "nested", "manifest.json");
+    expect(writeCem({ index, outFile, path: "button.css" })).toEqual({ outFile });
+    expect(JSON.parse(readFileSync(outFile, "utf8"))).toEqual(toCem(index, { path: "button.css" }));
+    expect(readFileSync(outFile, "utf8").endsWith("\n")).toBe(true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

@@ -1,7 +1,11 @@
-import { createIndex } from "@cssdoc/index";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { toDtcg } from "../src/index.ts";
+import { toDtcg, writeDtcg } from "../src/index.ts";
 
 const CSS = `
 /**
@@ -25,4 +29,39 @@ test("toDtcg maps custom properties to DTCG tokens grouped by record", () => {
     $value: "0",
     $type: "number",
   });
+});
+
+test("omits empty records and handles missing, unknown, and whitespace-padded syntax", () => {
+  const entry = createIndex(CSS).entries[0];
+  const index = indexFromEntries([
+    {
+      ...entry,
+      cssPropertiesDeclared: [
+        { name: "--missing" },
+        { name: "plain", syntax: "<unknown>", description: "Custom value" },
+        { name: "--color", syntax: " <color> ", defaultValue: "red" },
+      ],
+    },
+    { ...entry, name: "empty", cssPropertiesDeclared: [] },
+  ]);
+  expect(toDtcg(index)).toEqual({
+    button: {
+      missing: { $value: "" },
+      plain: { $value: "", $description: "Custom value" },
+      color: { $value: "red", $type: "color" },
+    },
+  });
+});
+
+test("writes tokens to a nested output path", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-dtcg-"));
+  try {
+    const index = createIndex(CSS);
+    const outFile = join(directory, "nested", "tokens.json");
+    expect(writeDtcg({ index, outFile })).toEqual({ outFile });
+    expect(JSON.parse(readFileSync(outFile, "utf8"))).toEqual(toDtcg(index));
+    expect(readFileSync(outFile, "utf8").endsWith("\n")).toBe(true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
