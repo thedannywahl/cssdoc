@@ -213,7 +213,14 @@ function parseConfig(filePath: string, messages: string[]): unknown {
 function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
   if (!validateSchema(raw)) {
     for (const err of validateSchema.errors ?? []) {
-      messages.push(`Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}`);
+      const property: unknown = err.params.additionalProperty;
+      const detail =
+        err.keyword === "additionalProperties" && typeof property === "string"
+          ? `: ${JSON.stringify(property)}`
+          : "";
+      messages.push(
+        `Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}${detail}`,
+      );
     }
     return undefined;
   }

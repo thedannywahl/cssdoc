@@ -274,7 +274,9 @@ test("inherited rule overrides stay relative to the file that authored them", ()
 test("unknown rule keys are rejected by schema validation", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("invalid-rules.cssdoc.json"));
   expect(configFile.hasErrors).toBe(true);
-  expect(configFile.getErrorSummary()).toContain("Schema error");
+  expect(configFile.getErrorSummary()).toContain(
+    'Schema error at /rules: must NOT have additional properties: "unknown-rule"',
+  );
 });
 
 test("unknown override rule keys are rejected by schema validation", () => {
@@ -285,7 +287,9 @@ test("unknown override rule keys are rejected by schema validation", () => {
   );
   const configFile = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
   expect(configFile.hasErrors).toBe(true);
-  expect(configFile.getErrorSummary()).toContain("Schema error");
+  expect(configFile.getErrorSummary()).toContain(
+    'Schema error at /overrides/0/rules: must NOT have additional properties: "nope"',
+  );
 });
 
 test("an invalid modifierConvention value is a collected schema error", () => {
