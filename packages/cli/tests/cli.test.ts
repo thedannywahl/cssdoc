@@ -225,6 +225,34 @@ test("lintFiles passes configured rule options to authoring checks", () => {
   }
 });
 
+test("lintFiles applies ruleOptions resets from inherited config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-option-reset-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({ ruleOptions: { values: { allowInherit: true } } }),
+    );
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        extends: ["./base.json"],
+        ruleOptions: { values: { allowInherit: null } },
+      }),
+    );
+    writeFileSync(
+      join(dir, "a.css"),
+      "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }",
+    );
+    expect(
+      lintFiles(["*.css"], dir)[0].violations.some(
+        (violation) => violation.rule === "sealed-reset-value",
+      ),
+    ).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("runLint exits 0 on a clean tree", () => {
   const { exitCode } = runLint({ globs: ["clean/*.css"], cwd: FIXTURES });
   expect(exitCode).toBe(0);

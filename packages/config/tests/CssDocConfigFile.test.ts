@@ -246,6 +246,46 @@ test("empty rule option families preserve inherited policy fields", () => {
   }
 });
 
+test("ruleOptions null clears inherited families and fields", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-option-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      ruleOptions: {
+        values: { allowInherit: true },
+        sealed: { mode: "compat" },
+      },
+    });
+    write("field-reset.json", {
+      extends: ["./base.json"],
+      ruleOptions: {
+        values: { allowInherit: null },
+        sealed: { mode: null },
+      },
+    });
+    write("family-reset.json", {
+      extends: ["./base.json"],
+      ruleOptions: { values: null },
+    });
+    write("all-reset.json", {
+      extends: ["./base.json"],
+      ruleOptions: null,
+    });
+    const fieldReset = CssDocConfigFile.loadFile(join(dir, "field-reset.json"));
+    expect(fieldReset.getErrorSummary()).toBe("");
+    expect(fieldReset.ruleOptions).toEqual({});
+    const familyReset = CssDocConfigFile.loadFile(join(dir, "family-reset.json"));
+    expect(familyReset.getErrorSummary()).toBe("");
+    expect(familyReset.ruleOptions).toEqual({ sealed: { mode: "compat" } });
+    const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+    expect(allReset.getErrorSummary()).toBe("");
+    expect(allReset.ruleOptions).toEqual({});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {

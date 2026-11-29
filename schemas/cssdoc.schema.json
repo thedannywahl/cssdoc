@@ -823,34 +823,59 @@
       }
     },
     "ruleOptions": {
-      "description": "Policy options for rule behavior families.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "values": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "allowInherit": {
-              "type": "boolean",
-              "description": "Allow `inherit` in sealed/frozen value checks (default false)."
-            }
-          }
+      "description": "Policy options for rule behavior families; null clears inherited options.",
+      "anyOf": [
+        {
+          "type": "null"
         },
-        "sealed": {
+        {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "mode": {
-              "enum": [
-                "strict",
-                "compat"
-              ],
-              "description": "strict flags full reset-keyword set; compat limits to unset/initial."
+            "values": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "allowInherit": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "Allow `inherit` in sealed/frozen value checks; null resets it."
+                    }
+                  }
+                }
+              ]
+            },
+            "sealed": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "strict",
+                        "compat",
+                        null
+                      ],
+                      "description": "strict flags full reset-keyword set; null resets to strict."
+                    }
+                  }
+                }
+              ]
             }
           }
         }
-      }
+      ]
     },
     "naming": {
       "description": "Enforce a name case on class names: a preset (pascalCase, camelCase, lowercase) or a custom regex.",

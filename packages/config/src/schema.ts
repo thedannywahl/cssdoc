@@ -232,31 +232,46 @@ export const cssDocSchema: Record<string, unknown> = {
       },
     },
     ruleOptions: {
-      description: "Policy options for rule behavior families.",
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        values: {
+      description: "Policy options for rule behavior families; null clears inherited options.",
+      anyOf: [
+        { type: "null" },
+        {
           type: "object",
           additionalProperties: false,
           properties: {
-            allowInherit: {
-              type: "boolean",
-              description: "Allow `inherit` in sealed/frozen value checks (default false).",
+            values: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  properties: {
+                    allowInherit: {
+                      type: ["boolean", "null"],
+                      description: "Allow `inherit` in sealed/frozen value checks; null resets it.",
+                    },
+                  },
+                },
+              ],
+            },
+            sealed: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  properties: {
+                    mode: {
+                      enum: ["strict", "compat", null],
+                      description: "strict flags full reset-keyword set; null resets to strict.",
+                    },
+                  },
+                },
+              ],
             },
           },
         },
-        sealed: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            mode: {
-              enum: ["strict", "compat"],
-              description: "strict flags full reset-keyword set; compat limits to unset/initial.",
-            },
-          },
-        },
-      },
+      ],
     },
     naming: {
       description:

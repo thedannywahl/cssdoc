@@ -23,7 +23,7 @@ by the schema.
 | [`providers`](#providers)                   | `object[]`                                       | —          | Consume records from another stylesheet or published model.                |
 | [`rules`](#rules)                           | `object \| null`                                 | Per rule   | Set lint rule severities.                                                  |
 | [`overrides`](#overrides)                   | `object[] \| null`                               | —          | Set rule severities for matching file globs.                               |
-| [`ruleOptions`](#ruleoptions)               | `object`                                         | Per option | Tune behavior shared by lint rules.                                        |
+| [`ruleOptions`](#ruleoptions)               | `object \| null`                                 | Per option | Tune behavior shared by lint rules.                                        |
 | [`naming`](#naming)                         | `object`                                         | —          | Enforce naming conventions for component and part classes.                 |
 | [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
 | [`render`](#render-options)                 | `object`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
@@ -803,10 +803,13 @@ blocks; an empty array leaves them intact.
 
 The CLI, language server, Stylelint, and ESLint use these options for authoring checks.
 
-| Property              | Type                   | Purpose                                                                                 |
-| --------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| `values.allowInherit` | boolean                | Allow `inherit` in sealed/frozen value checks (default `false`).                        |
-| `sealed.mode`         | `"strict" \| "compat"` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`. |
+| Property              | Type                           | Purpose                                                                                                       |
+| --------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `values.allowInherit` | `boolean \| null`              | Allow `inherit` in sealed/frozen value checks; `null` uses the default (`false`).                             |
+| `sealed.mode`         | `"strict" \| "compat" \| null` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`; `null` uses `strict`. |
+
+Set `ruleOptions` to `null` to clear all inherited options. Set `values` or `sealed` to `null` to
+clear that inherited policy family, or an individual option to `null` to use its default.
 
 <details>
 <summary>Show examples</summary>

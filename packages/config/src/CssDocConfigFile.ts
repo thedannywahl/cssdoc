@@ -97,10 +97,39 @@ export interface RuleOptionsConfig {
   };
 }
 
-/** Merges explicitly authored options within each policy family. */
-function mergeRuleOptions(target: RuleOptionsConfig, next: RuleOptionsConfig): void {
-  if (next.values !== undefined) target.values = { ...target.values, ...next.values };
-  if (next.sealed !== undefined) target.sealed = { ...target.sealed, ...next.sealed };
+/** Authored rule options can clear inherited policies or individual values. */
+interface AuthoredRuleOptionsConfig {
+  values?: { allowInherit?: boolean | null } | null;
+  sealed?: { mode?: "strict" | "compat" | null } | null;
+}
+
+/** Merges a nullable nested options family, dropping it when all of its values are reset. */
+function mergeOptionFamily<T extends object, A extends object>(
+  previous: T | undefined,
+  authored: A | null | undefined,
+  merge: (previous: T | undefined, authored: A) => T,
+): T | undefined {
+  if (authored === undefined) return previous;
+  if (authored === null) return undefined;
+  const result = merge(previous, authored);
+  return Object.keys(result).length === 0 ? undefined : result;
+}
+
+/** Merges explicitly authored options and removes cleared values. */
+function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsConfig | null): void {
+  if (next === null) {
+    delete target.values;
+    delete target.sealed;
+    return;
+  }
+  target.values = mergeOptionFamily(target.values, next.values, (previous, { allowInherit }) =>
+    allowInherit === null
+      ? {}
+      : { ...previous, ...(allowInherit === undefined ? {} : { allowInherit }) },
+  );
+  target.sealed = mergeOptionFamily(target.sealed, next.sealed, (previous, { mode }) =>
+    mode === null ? {} : { ...previous, ...(mode === undefined ? {} : { mode }) },
+  );
 }
 
 /**
@@ -156,7 +185,7 @@ interface RawConfig {
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
   overrides?: RuleOverrideBlock[] | null;
-  ruleOptions?: RuleOptionsConfig;
+  ruleOptions?: AuthoredRuleOptionsConfig | null;
   naming?: NamingOverride;
   structureIgnore?: string[];
   globalPrecedence?: "base" | "global" | null;
@@ -195,7 +224,7 @@ interface ConfigFileInit {
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
   overrides: ResolvedRuleOverrideBlock[] | null;
-  ruleOptions: RuleOptionsConfig;
+  ruleOptions: AuthoredRuleOptionsConfig | null;
   naming: NamingOverride;
   structureIgnore: string[];
   globalPrecedence?: "base" | "global" | null;
@@ -326,7 +355,7 @@ function providerAndRenderSettings(raw: RawConfig, filePath: string) {
             rules: override.rules,
             basePath: dirname(filePath),
           })),
-    ruleOptions: raw.ruleOptions ?? {},
+    ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
     naming: raw.naming ?? {},
     structureIgnore: raw.structureIgnore ?? [],
     globalPrecedence: raw.globalPrecedence,
