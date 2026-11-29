@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { byTheme } from "@pantoken/tokens";
 import { VITEPRESS_TO_INSTUI } from "@pantoken/vitepress";
 import postcss, { parse as parsePostcss } from "postcss";
+import { build, type Plugin } from "vite-plus";
 import { describe, expect, test } from "vite-plus/test";
 
-import { expandTheme, pruneTheme, themeCss } from "./pantoken-theme.js";
+import { expandTheme, pruneTheme, pruneThemeBundle, themeCss } from "./pantoken-theme.js";
 
 const SVG_DATA = /data:image\/svg\+xml,(?<data>[^"]+)/gu;
 const CUSTOM_PROPERTY_REFERENCE = /var\((?<dependency>[^)]+)\)/gu;
@@ -130,7 +131,80 @@ describe("Pantoken theme pruning", () => {
     expect(result).not.toContain("#388080");
     expect(result).not.toContain("#1dc4b6");
   });
+});
 
+describe("Pantoken bundle pruning", () => {
+  test("the build plugin prunes the composed CSS asset", async () => {
+    const fixture: Plugin = {
+      name: "test-css",
+      resolveId: (id) => (id === "virtual:entry" ? "\0virtual:entry" : undefined),
+      load: (id) => (id === "\0virtual:entry" ? "export default 1" : undefined),
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "style.css",
+          source: new TextEncoder().encode(":root { --instui-unused: red; --site-color: blue; }"),
+        });
+      },
+    };
+    const result = await build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [fixture, pruneThemeBundle()],
+      build: { write: false, rolldownOptions: { input: "virtual:entry" } },
+    });
+    if (!Array.isArray(result) && !("output" in result)) {
+      throw new TypeError("Expected build output, not a watcher");
+    }
+    const outputs = Array.isArray(result) ? result.flatMap((item) => item.output) : result.output;
+    const style = outputs.find(
+      (output) => output.type === "asset" && output.fileName === "style.css",
+    );
+    expect(style?.type).toBe("asset");
+    if (style?.type !== "asset") throw new TypeError("Expected CSS asset");
+    expect(style.source).toContain("--site-color: blue");
+    expect(style.source).not.toContain("--instui-unused");
+  });
+
+  test("the build plugin rejects multiple CSS assets", async () => {
+    const fixture: Plugin = {
+      name: "test-css",
+      resolveId: (id) => (id === "virtual:entry" ? "\0virtual:entry" : undefined),
+      load: (id) => (id === "\0virtual:entry" ? "export default 1" : undefined),
+      generateBundle() {
+        for (const fileName of ["one.css", "two.css"]) {
+          this.emitFile({ type: "asset", fileName, source: ":root { color: red }" });
+        }
+      },
+    };
+    await expect(
+      build({
+        configFile: false,
+        logLevel: "silent",
+        plugins: [fixture, pruneThemeBundle()],
+        build: { write: false, rolldownOptions: { input: "virtual:entry" } },
+      }),
+    ).rejects.toThrow("Pantoken pruning requires composed CSS");
+  });
+
+  test("the build plugin accepts bundles without CSS", async () => {
+    const fixture: Plugin = {
+      name: "test-entry",
+      resolveId: (id) => (id === "virtual:entry" ? "\0virtual:entry" : undefined),
+      load: (id) => (id === "\0virtual:entry" ? "export default 1" : undefined),
+    };
+    await expect(
+      build({
+        configFile: false,
+        logLevel: "silent",
+        plugins: [fixture, pruneThemeBundle()],
+        build: { write: false, rolldownOptions: { input: "virtual:entry" } },
+      }),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe("Pantoken theme pruning references", () => {
   test("prunes unused tokens and registrations while preserving runtime and chained references", async () => {
     const css = `
       @property --instui-unused { syntax: "<color>"; inherits: true; initial-value: red; }

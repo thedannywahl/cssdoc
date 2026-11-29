@@ -177,4 +177,9 @@ describe("createSidebars package navigation", () => {
     createSidebars(generated);
     expect(generated).toEqual(before);
   });
+
+  test("ignores empty generated groups without a link or children", () => {
+    const sidebar = createSidebars([{ text: "empty" }])["/api/"];
+    expect(find(sidebar, "empty")).toBeUndefined();
+  });
 });

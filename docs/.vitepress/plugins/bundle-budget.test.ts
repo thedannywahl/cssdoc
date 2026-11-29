@@ -1,8 +1,17 @@
 import { randomBytes } from "node:crypto";
 
+import { build, type Plugin } from "vite-plus";
 import { expect, test } from "vite-plus/test";
 
-import { assertDocsChunkBudget } from "./bundle-budget.js";
+import { assertDocsChunkBudget, docsBundleBudget } from "./bundle-budget.js";
+
+function virtualEntry(code: string): Plugin {
+  return {
+    name: "test-entry",
+    resolveId: (id) => (id === "virtual:entry" ? "\0virtual:entry" : undefined),
+    load: (id) => (id === "\0virtual:entry" ? code : undefined),
+  };
+}
 
 test("enforces the ordinary chunk limit in bytes, including at the exact boundary", () => {
   const chunk = { fileName: "app.js", moduleIds: ["/docs/.vitepress/theme/index.ts"] };
@@ -28,6 +37,18 @@ test("doesn't let ordinary code borrow an indivisible payload's larger budget", 
   expect(() => assertDocsChunkBudget({ ...chunk, moduleIds: [] })).toThrow("ordinary code");
 });
 
+test("applies the exceptions only to their corresponding payloads", () => {
+  for (const moduleIds of [
+    ["/node_modules/@mermaid-js/parser/parser.js"],
+    ["/@localSearchIndex"],
+    ["/guide/patterns.md", "/.vitepress/pattern-reference.data.ts"],
+  ]) {
+    expect(() =>
+      assertDocsChunkBudget({ fileName: "payload.js", code: "x".repeat(600_000), moduleIds }),
+    ).not.toThrow();
+  }
+});
+
 test("enforces raw and transfer limits even for a recognized vendor payload", () => {
   const chunk = {
     fileName: "layout.js",
@@ -39,4 +60,31 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   expect(() =>
     assertDocsChunkBudget({ ...chunk, code: randomBytes(550_000).toString("hex") }),
   ).toThrow("gzip bytes");
+});
+
+test("the client build plugin rejects oversized generated chunks", async () => {
+  await expect(
+    build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [virtualEntry(`console.log("${"x".repeat(500_001)}")`), docsBundleBudget()],
+      build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
+    }),
+  ).rejects.toThrow("ordinary code");
+});
+
+test("the bundle budget leaves server builds untouched", async () => {
+  await expect(
+    build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [virtualEntry(`console.log("${"x".repeat(500_001)}")`), docsBundleBudget()],
+      build: {
+        ssr: true,
+        write: false,
+        minify: false,
+        rolldownOptions: { input: "virtual:entry" },
+      },
+    }),
+  ).resolves.toBeDefined();
 });
