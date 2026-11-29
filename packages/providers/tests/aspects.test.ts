@@ -148,3 +148,44 @@ test("validates property values and resolves custom function documentation", () 
   expect(func.definition("--scale", index)?.file).toBe("card.css");
   expect(func.definition("--missing", index)).toBeUndefined();
 });
+
+test("custom hover sections show requested empty fields and omit disabled content", () => {
+  const index = createIndex(`/** @component card
+ * @summary A card.
+ * @deprecated Use panel.
+ * @example - Example content.
+ */
+.card {}
+`);
+  const hover = hoverForClass(
+    "card",
+    "card",
+    index,
+    "custom",
+    { summary: "off", deprecated: "off", structure: "on", examples: "off", states: "on" },
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+  expect(hover).not.toContain("A card.");
+  expect(hover).not.toContain("Use panel.");
+  expect(hover).not.toContain("Example content.");
+  expect(hover).toContain("**Structure**");
+  expect(hover).toContain("**States**");
+  expect(hover).toContain("_—_");
+
+  const emptyIndex = createIndex("/** @component blank */\n.blank {}");
+  const empty = hoverForClass(
+    "blank",
+    "blank",
+    emptyIndex,
+    "custom",
+    { deprecated: "on", examples: "on", summary: "on" },
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+  expect(empty).toContain("**Deprecated**");
+  expect(empty).toContain("**Example**");
+  expect(empty).toContain("_—_");
+});
