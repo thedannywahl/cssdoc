@@ -31,6 +31,7 @@ import {
   type NamedRegExp,
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   CSS_CLASS_REFERENCE,
+  CSS_IDENTIFIER,
   CSSDOC_FINAL_COMPOUND,
   CSSDOC_STRUCTURE_RECORD_KIND,
   LINE_ENDING as REGEX_LINE_ENDING,
@@ -1587,6 +1588,7 @@ export const record = {
         ...sealedValueDiagnostics(info, context),
         ...recordMetadataDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info),
+        ...undocumentedPseudoElementDiagnostics(info),
       ];
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
@@ -2135,26 +2137,65 @@ function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
   );
 }
 
-/** Reports authored pseudo-element descriptions that have no matching CSS selector. */
+/** Parses the single named pseudo-element subject accepted by `@pseudo`. */
+function pseudoElementSubject(raw: string): { authoredName: string; name: string } | undefined {
+  const authoredName = raw.trim();
+  const name = authoredName.startsWith("::") ? authoredName.slice(2) : authoredName;
+  return CSS_IDENTIFIER.exec(name)?.[0] === name ? { authoredName, name } : undefined;
+}
+
+/** Reports malformed or unmatched pseudo-element descriptions. */
 function authoredPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
   return (info.authoredDocTags ?? []).flatMap((tag) => {
     if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled || !tag.hasDivider) {
       return [];
     }
-    const authoredName = tag.argument.trim();
-    const name = authoredName.startsWith("::") ? authoredName.slice(2) : authoredName;
-    if (!name || info.memberSpans.has(memberKey("pseudo-element", name))) return [];
+    const subject = pseudoElementSubject(tag.argument);
+    if (!subject) {
+      return [
+        warn({
+          aspect: "record",
+          rule: "invalid-surface-subject",
+          tag: "pseudo",
+          message: `Invalid @pseudo subject ${JSON.stringify(tag.argument.trim())}.`,
+          record: info.entry.name,
+          span: tag.span ?? info.docCommentSpan ?? info.span,
+        }),
+      ];
+    }
+    if (info.memberSpans.has(memberKey("pseudo-element", subject.name))) return [];
     return [
       warn({
         aspect: "record",
         rule: "surface-not-found",
         tag: "pseudo",
-        message: `Documented pseudo-element "${authoredName}" of "${info.entry.name}" has no matching CSS selector.`,
+        message: `Documented pseudo-element "${subject.authoredName}" of "${info.entry.name}" has no matching CSS selector.`,
         record: info.entry.name,
         span: tag.span ?? info.docCommentSpan ?? info.span,
       }),
     ];
   });
+}
+
+/** Reports AST-derived pseudo-elements that have no authored description. */
+function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
+  return info.entry.pseudoElements.flatMap((pseudoElement) =>
+    !info.memberSpans.has(memberKey("pseudo-element", pseudoElement.name)) ||
+    pseudoElement.description?.trim()
+      ? []
+      : [
+          warn({
+            aspect: "record",
+            rule: "undocumented-surface",
+            tag: "pseudo",
+            message: `Pseudo-element "${COLON_CHAR}${COLON_CHAR}${pseudoElement.name}" of "${info.entry.name}" has no @pseudo description.`,
+            record: info.entry.name,
+            span:
+              info.memberSpans.get(memberKey("pseudo-element", pseudoElement.name)) ?? info.span,
+            fix: scaffoldDocLine(info.span, `${AT_CHAR}pseudo ::${pseudoElement.name} — TODO.`),
+          }),
+        ],
+  );
 }
 
 /** Providers for documented shadow parts. */

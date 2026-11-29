@@ -2217,6 +2217,45 @@ test("surface-not-found flags documented pseudo-elements absent from CSS", () =>
   ).not.toContain("surface-not-found");
 });
 
+test("pseudo-element subjects are validated and AST-derived pseudo-elements need documentation", () => {
+  const invalid = lintModel(
+    createIndex(`/** @component switch - A toggle.
+ * @pseudo ::before, ::after - Decoration.
+ */
+.switch {}`),
+  ).find(({ rule }) => rule === "invalid-surface-subject");
+  expect(invalid).toMatchObject({ tag: "pseudo" });
+
+  const undocumented = lintModel(
+    createIndex(`/** @component switch - A toggle. */
+.switch::before {}`),
+  ).find(({ rule }) => rule === "undocumented-surface");
+  expect(undocumented).toMatchObject({ tag: "pseudo" });
+  expect(undocumented?.message).toContain('Pseudo-element "::before"');
+
+  expect(
+    lintModel(
+      createIndex(`/** @component switch - A toggle. */
+.switch::before {}`),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { pseudo: { "undocumented-surface": "off" } },
+    ).map(({ rule }) => rule),
+  ).not.toContain("undocumented-surface");
+
+  expect(
+    lintModel(
+      createIndex(`/** @component switch - A toggle.
+ * @pseudo ::before - Decoration.
+ */
+.switch::before {}`),
+    ).map(({ rule }) => rule),
+  ).not.toContain("undocumented-surface");
+});
+
 test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
   const shadowPartIndex = createIndex(`/** @component switch - A toggle.
  * @csspart thumb
