@@ -53,6 +53,18 @@ test("host detection and style language matching retain their case and offset be
   expect(block.start.line).toBe(3);
 });
 
+test("explicit auto host detects the filename or combines scanners without a hint", () => {
+  const source = "<style>.html {}</style>\nconst styles = css`.js {}`;\n```css\n.md {}\n```";
+  expect(
+    extractCssBlocks(source, { host: "auto", filename: "example.html" }).map((block) => block.css),
+  ).toEqual([".html {}"]);
+  expect(extractCssBlocks(source, { host: "auto" }).map((block) => block.css.trim())).toEqual([
+    ".js {}",
+    ".html {}",
+    ".md {}",
+  ]);
+});
+
 test("HTML style blocks close case-insensitively without including following markup", () => {
   const source = "İ<STYLE>.one {}</STYLE><style>.two {}</StYlE><div>outside</div>";
   const blocks = extractCssBlocks(source, { host: "html" });
