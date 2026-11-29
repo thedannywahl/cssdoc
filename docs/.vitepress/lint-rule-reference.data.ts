@@ -200,7 +200,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "property-descriptor-conflict": [
     "properties-and-values",
-    "A custom property has conflicting descriptors in its applicable scope.",
+    "An authored `@cssproperty` descriptor conflicts with its CSS `@property` registration.",
   ],
   "public-ref-to-private-annotation": [
     "doc-comments",

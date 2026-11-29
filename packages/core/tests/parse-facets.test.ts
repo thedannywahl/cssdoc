@@ -152,6 +152,40 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   });
 });
 
+test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
+  const [entry] = parseCssDocs(`/** @component token - Token.
+ * @cssproperty --value <length> - A documented value.
+ * @defaultValue 2px
+ */
+.token {}
+@property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`);
+
+  expect(entry.cssPropertiesDeclared).toContainEqual({
+    name: "--value",
+    syntax: "<number>",
+    inherits: false,
+    defaultValue: "4px",
+    description: "A documented value.",
+  });
+});
+
+test("authored property descriptors don't fill missing CSS registration descriptors", () => {
+  const [entry] = parseCssDocs(`/** @component token - Token.
+ * @cssproperty --value <length> - A documented value.
+ * @defaultValue 2px
+ */
+.token {}
+@property --value {}`);
+
+  expect(entry.cssPropertiesDeclared).toContainEqual({
+    name: "--value",
+    syntax: undefined,
+    inherits: undefined,
+    defaultValue: undefined,
+    description: "A documented value.",
+  });
+});
+
 test.each([
   ["append", "Authored.\n\nInline."],
   ["prepend", "Inline.\n\nAuthored."],

@@ -22,6 +22,7 @@ import type {
   ReferenceLookup,
 } from "@cssdoc/index";
 import {
+  memberKey,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
   resolveSupportsMemberReference,
@@ -71,6 +72,10 @@ const WHITESPACE_SEQUENCE: RegExp = /\s/u;
 const NUMERIC_ANNOTATION_ID: RegExp = /^\d+$/u;
 /** Captures the optional CSS syntax descriptor in a property header. */
 const PROPERTY_SYNTAX: RegExp = /^<[^>]+>\s*/u;
+/** Matches one CSS syntax descriptor wrapped in a string. */
+const PROPERTY_SYNTAX_QUOTES: RegExp = /^(['"]).*\1$/u;
+/** Descriptor fields that authored property metadata can declare. */
+const PROPERTY_DESCRIPTOR_FIELDS: ReadonlySet<string> = new Set(["syntax", "initial", "inherits"]);
 /** Tags whose headers require a structured subject. */
 const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "component",
@@ -976,6 +981,135 @@ function conflictingTokenDescriptionDiagnostics(
   return diagnostics;
 }
 
+/** Authored descriptor fields that can conflict with a CSS registration. */
+type PropertyDescriptorField = "syntax" | "initial" | "inherits";
+
+/** Whether a metadata tag declares a supported property descriptor. */
+function isPropertyDescriptorField(tag: string): tag is PropertyDescriptorField {
+  return PROPERTY_DESCRIPTOR_FIELDS.has(tag);
+}
+
+/** Removes matching quotes around a CSS syntax descriptor. */
+function normalizedPropertyDescriptor(field: PropertyDescriptorField, value: string): string {
+  const trimmed = value.trim();
+  if (field === "syntax" && PROPERTY_SYNTAX_QUOTES.test(trimmed)) return trimmed.slice(1, -1);
+  return field === "inherits" ? trimmed.toLowerCase() : trimmed;
+}
+
+/** Returns the registered descriptor for a documented custom property, when present. */
+function registeredPropertyDescriptor(
+  recordInfo: CssDocIndex["records"][number],
+  name: string,
+  field: PropertyDescriptorField,
+): string | undefined {
+  if (!recordInfo.memberSpans.has(memberKey("property", name))) return undefined;
+  const property = recordInfo.entry.cssPropertiesDeclared.find(
+    (candidate) => candidate.name === name,
+  );
+  if (!property) return undefined;
+  if (field === "syntax") return property.syntax;
+  if (field === "inherits") {
+    return property.inherits === undefined ? undefined : String(property.inherits);
+  }
+  return property.defaultValue;
+}
+
+/** Creates a diagnostic when one authored descriptor disagrees with its CSS registration. */
+function propertyDescriptorConflictDiagnostic(
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+  propertyName: string,
+  field: PropertyDescriptorField,
+  authoredValue: string,
+  span: Diagnostic["span"] = tag.span,
+): Diagnostic | undefined {
+  const registeredValue = registeredPropertyDescriptor(recordInfo, propertyName, field);
+  if (
+    registeredValue === undefined ||
+    normalizedPropertyDescriptor(field, authoredValue) ===
+      normalizedPropertyDescriptor(field, registeredValue)
+  ) {
+    return undefined;
+  }
+  return grammarDiagnostic(
+    "property-descriptor-conflict",
+    `Authored ${field} "${authoredValue.trim()}" for "${propertyName}" conflicts with its @property descriptor "${registeredValue}".`,
+    recordInfo.entry.name,
+    span,
+  );
+}
+
+/** Checks a @cssproperty header's legacy and metadata descriptor values. */
+function cssPropertyTagDescriptorDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+  propertyName: string,
+  authoredName: string,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const legacySyntax = PROPERTY_SYNTAX.exec(tag.argument.slice(authoredName.length))?.[0].trim();
+  const legacyConflict = legacySyntax
+    ? propertyDescriptorConflictDiagnostic(recordInfo, tag, propertyName, "syntax", legacySyntax)
+    : undefined;
+  if (legacyConflict) diagnostics.push(legacyConflict);
+
+  for (const metadata of tag.headerMetadata) {
+    if (!isPropertyDescriptorField(metadata.tag)) continue;
+    const end = metadata.end - (metadata.closed ? 1 : 0);
+    const value = tag.headerText.slice(metadata.nameEnd, end).trim();
+    if (!value) continue;
+    const conflict = propertyDescriptorConflictDiagnostic(
+      recordInfo,
+      tag,
+      propertyName,
+      metadata.tag,
+      value,
+      authoredTagRange(tag, metadata.start, metadata.end),
+    );
+    if (conflict) diagnostics.push(conflict);
+  }
+  return diagnostics;
+}
+
+/** Reports authored custom-property descriptors that disagree with the CSS registration. */
+function propertyDescriptorConflictDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const tags = recordInfo.authoredDocTags ?? [];
+  const diagnostics: Diagnostic[] = [];
+  let latestPropertyName: string | undefined;
+  for (const tag of tags) {
+    if (!tag.known || !tag.enabled) continue;
+    if (tag.canonicalName === "cssproperty") {
+      const property = parseCssDocPropertyName(tag.argument);
+      latestPropertyName = property?.canonicalName;
+      if (property) {
+        diagnostics.push(
+          ...cssPropertyTagDescriptorDiagnostics(
+            recordInfo,
+            tag,
+            property.canonicalName,
+            property.authoredName,
+          ),
+        );
+      }
+      continue;
+    }
+    if (tag.canonicalName !== "defaultValue" || !latestPropertyName) continue;
+    const value = tag.argument.trim();
+    if (!value) continue;
+    const conflict = propertyDescriptorConflictDiagnostic(
+      recordInfo,
+      tag,
+      latestPropertyName,
+      "initial",
+      value,
+    );
+    if (conflict) diagnostics.push(conflict);
+  }
+  return diagnostics;
+}
+
 /** Condition tags that annotate AST-derived CSS at-rules. */
 type ConditionTagName = "container" | "media" | "supports";
 
@@ -1156,6 +1290,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
+    ...index.records.flatMap(propertyDescriptorConflictDiagnostics),
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
     ...index.records.flatMap(conflictingAnnotationDefinitionDiagnostics),
     ...conditionSurfaceDiagnostics(index),

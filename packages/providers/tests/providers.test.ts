@@ -893,6 +893,49 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
   expect(JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed)).toBe(entryBefore);
 });
 
+test("conflicting authored property descriptors are diagnosed without overriding CSS registrations", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @cssproperty --syntax {@syntax "<length>"} - A value with a syntax descriptor.
+ * @cssproperty --initial {@initial 1px} - A value with an initial descriptor.
+ * @cssproperty --inherits {@inherits false} - A value with an inheritance descriptor.
+ * @cssproperty --default - A value with a legacy default descriptor.
+ * @defaultValue 2px
+ */
+.example {}
+@property --syntax { syntax: "<color>"; }
+@property --initial { syntax: "*"; inherits: true; initial-value: 2px; }
+@property --inherits { syntax: "*"; inherits: true; }
+@property --default { syntax: "*"; inherits: true; initial-value: 4px; }`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "property-descriptor-conflict",
+  );
+  expect(diagnostics).toHaveLength(4);
+  expect(diagnostics.every(({ span }) => span !== undefined)).toBe(true);
+  expect(
+    sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(
+      ({ name, syntax, inherits, defaultValue }) => ({ name, syntax, inherits, defaultValue }),
+    ),
+  ).toEqual([
+    { name: "--default", syntax: "*", inherits: true, defaultValue: "4px" },
+    { name: "--inherits", syntax: "*", inherits: true, defaultValue: undefined },
+    { name: "--initial", syntax: "*", inherits: true, defaultValue: "2px" },
+    { name: "--syntax", syntax: "<color>", inherits: undefined, defaultValue: undefined },
+  ]);
+});
+
+test("matching authored property descriptors don't conflict with CSS registrations", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @cssproperty --value {@syntax "<length>"} {@inherits false} - A value.
+ * @defaultValue 4px
+ */
+.example {}
+@property --value { syntax: "<length>"; inherits: false; initial-value: 4px; }`);
+
+  expect(
+    lintModel(sourceIndex).filter(({ rule }) => rule === "property-descriptor-conflict"),
+  ).toEqual([]);
+});
+
 test("condition descriptions distinguish missing and ambiguous AST surfaces", () => {
   const source = `/** @component card - Card.
  * @media (min-width: 40rem) - Wide layout.

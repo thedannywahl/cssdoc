@@ -1239,9 +1239,9 @@ function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
     const existing = acc.declared.get(prop.name);
     acc.declared.set(prop.name, {
       name: prop.name,
-      syntax: prop.syntax ?? existing?.syntax,
+      syntax: existing === undefined ? prop.syntax : existing.syntax,
       inherits: existing?.inherits,
-      defaultValue: prop.defaultValue ?? existing?.defaultValue,
+      defaultValue: existing === undefined ? prop.defaultValue : existing.defaultValue,
       description: prop.description ?? existing?.description,
     });
   }
