@@ -61,7 +61,7 @@
     "undocumented-surface": "warn", // a documented CSS surface has no matching description
     "incomplete-example": "warn", // an @example is missing a description or content
     "deprecated-requires-canonical": "warn", // @deprecated modifier without a {@link} replacement
-    "name-not-in-css": "warn", // a documented name never appears in the stylesheet
+    "surface-not-found": "warn", // a documented name never appears in the stylesheet
     "unknown-modifier": "warn", // a used modifier isn't documented on the component
     "deprecated-modifier": "warn", // a used modifier is marked @deprecated
     "unknown-state": "warn", // a used state pseudo/prefix isn't documented

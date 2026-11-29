@@ -1612,7 +1612,8 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
     result.push(
       warn({
         aspect: "modifier",
-        rule: "name-not-in-css",
+        rule: "surface-not-found",
+        tag: "modifier",
         message: `Documented modifier "${selector}" of "${info.entry.name}" is not defined by any selector.`,
         record: info.entry.name,
         span: info.authoredModifierLines.get(authored) ?? info.span,
@@ -1830,7 +1831,8 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
     result.push(
       warn({
         aspect: "part",
-        rule: "name-not-in-css",
+        rule: "surface-not-found",
+        tag: "part",
         message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
         record: info.entry.name,
         span: info.authoredPartLines.get(name) ?? info.span,

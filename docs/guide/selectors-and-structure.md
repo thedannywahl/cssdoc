@@ -51,13 +51,13 @@ The last form lets you supply an **alias** (a word after the selector, before `�
 derived name. Pseudos that already have dedicated tags (`@pseudo`, `@cssstate`, `@csspart`) are
 excluded; `:host` and `:host-context(…)` are the only pseudo-class forms `@part` accepts.
 
-The `name-not-in-css` lint rule checks the stored selector (not the derived name) against the
+The `surface-not-found` lint rule checks the stored selector (not the derived name) against the
 stylesheet, so `@part [data-slot="action"]` is satisfied when the string
 `[data-slot="action"]` appears anywhere in the record's CSS selectors.
 
 To document a **family** of modifiers, use a `*` wildcard in the name — `@modifier -icon-* — <desc>`
 (`*` matches any run of `[\w-]`). A family is a first-class modifier: it shows in the model and hover, a
-concrete usage (`-icon-arrow`) resolves to it (so it isn't flagged unknown), and `name-not-in-css`
+concrete usage (`-icon-arrow`) resolves to it (so it isn't flagged unknown), and `surface-not-found`
 accepts it. cssdoc also **derives** a family straight from a `class` attribute selector on the base — a
 `.base[class*="-icon-"]` painter yields the `-icon-*` family even before you author it, using the
 operator's real semantics: `[class*="…"]` (contains) and `[class~="…"]`/`[class$="…"]` (exact word /
@@ -150,7 +150,7 @@ record's own members (only that `<component>` itself is a documented record), so
 declared with any tag. Emitters render an "Affects" note on the modifier row, cross-linking to
 `<component>`'s page when resolvable.
 
-`name-not-in-css` also accepts the modifier's selector being defined in `<component>`'s own CSS instead
+`surface-not-found` also accepts the modifier's selector being defined in `<component>`'s own CSS instead
 of this record's — so a modifier that has _no_ rule of its own (its whole effect is a descendant rule
 like `.table-row.-hover:hover {…}` in `table-row`'s stylesheet) isn't flagged as drift.
 

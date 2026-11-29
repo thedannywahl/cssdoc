@@ -180,6 +180,31 @@ test("generic surface severities apply only to their authored tag scope", () => 
   ).toHaveLength(1);
 });
 
+test("surface-not-found severities preserve modifier and part scopes", () => {
+  const index = createIndex(
+    "/** @component card\n * @modifier -missing\n * @part .missing\n */\n.card {}",
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "surface-not-found": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      modifier: { "surface-not-found": "off" },
+      part: { "surface-not-found": "error" },
+    },
+  );
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "part", severity: "error" }),
+  );
+  expect(diagnostics.filter((diagnostic) => diagnostic.rule === "surface-not-found")).toHaveLength(
+    1,
+  );
+});
+
 test("checks element, state, and part usages against a documented component", () => {
   const index = createIndex(`/** @component card
  * @element <button>, !<input>

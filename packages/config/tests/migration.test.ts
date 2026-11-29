@@ -81,6 +81,7 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
   const result = migrateConfigText(
     `{
   "rules": {
+    "name-not-in-css": "warn",
     "undocumented-modifier": "error",
     "member-of-unknown-component": "warn"
   },
@@ -102,7 +103,13 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
     ruleSeveritiesByTag: {
-      modifier: { "undocumented-surface": "error" },
+      modifier: {
+        "surface-not-found": "warn",
+        "undocumented-surface": "error",
+      },
+      part: {
+        "surface-not-found": "warn",
+      },
       memberOf: { "reference-not-found": "warn" },
     },
     overrides: [
@@ -117,7 +124,7 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
     ],
   });
   expect(result.content).not.toMatch(
-    /"(?:undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component)"/u,
+    /"(?:name-not-in-css|undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component)"/u,
   );
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });

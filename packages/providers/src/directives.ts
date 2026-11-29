@@ -50,13 +50,16 @@ const RULE_SEPARATOR = /[\s,]+/u;
 /** Finds individual rule identifiers in directive text. */
 const RULE = /[^\s,]+/gu;
 /** Legacy directive names retain their former precision when they target generic 1.0 rules. */
-const LEGACY_SCOPED_RULE_ALIASES: Readonly<Record<string, { rule: string; tag: string }>> = {
-  "undocumented-modifier": { rule: "undocumented-surface", tag: "modifier" },
-  "undocumented-part": { rule: "undocumented-surface", tag: "part" },
-  "undocumented-css-part": { rule: "undocumented-surface", tag: "csspart" },
-  "member-of-unknown-component": { rule: "reference-not-found", tag: "memberOf" },
-  "members-unknown-component": { rule: "reference-not-found", tag: "members" },
-  "affects-unknown-component": { rule: "reference-not-found", tag: "modifier" },
+const LEGACY_SCOPED_RULE_ALIASES: Readonly<
+  Record<string, { rule: string; tags: readonly string[] }>
+> = {
+  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
+  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
+  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
+  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
+  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["members"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
 };
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
 const AUTHOR_RULES: ReadonlySet<string> = new Set([
@@ -158,7 +161,7 @@ function applicableDirectiveRuleNames(rule: string, tag?: string): string[] {
   const names = [rule];
   if (tag !== undefined) {
     for (const [legacyName, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
-      if (target.rule === rule && target.tag === tag) names.push(legacyName);
+      if (target.rule === rule && target.tags.includes(tag)) names.push(legacyName);
     }
   }
   return names;

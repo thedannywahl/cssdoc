@@ -205,9 +205,10 @@ Its configured severity controls that report, and directives can suppress it by 
 Unknown rule names and rules that don't apply to CSS authoring also produce `cssdoc-directive`
 diagnostics. Valid names in the same directive keep their scope; invalid names never suppress
 unrelated rules.
-Legacy names for undocumented surfaces and unresolved relationships remain accepted in directives
-as scoped aliases: for example, `undocumented-part` suppresses only `undocumented-surface` on a
-`@part`, not every surface diagnostic.
+Legacy names for undocumented surfaces, unresolved relationships, and `name-not-in-css` remain
+accepted in directives as scoped aliases. For example, `undocumented-part` suppresses only
+`undocumented-surface` on a `@part`, while `name-not-in-css` covers `surface-not-found` on
+modifiers and parts.
 
 <style module>
 .rules th,

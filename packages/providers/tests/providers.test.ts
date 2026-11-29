@@ -774,7 +774,7 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
   expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
-test("an @interaction-flagged modifier is exempt from name-not-in-css, even with no CSS rule at all", () => {
+test("an @interaction-flagged modifier is exempt from surface-not-found, even with no CSS rule at all", () => {
   const css = `
 /**
  * @component progress-circle
@@ -785,10 +785,10 @@ test("an @interaction-flagged modifier is exempt from name-not-in-css, even with
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
-  expect(rules).not.toContain("name-not-in-css");
+  expect(rules).not.toContain("surface-not-found");
 });
 
-test("an @alias-flagged modifier is exempt from name-not-in-css", () => {
+test("an @alias-flagged modifier is exempt from surface-not-found", () => {
   const css = `
 /**
  * @component breadcrumb
@@ -800,10 +800,10 @@ test("an @alias-flagged modifier is exempt from name-not-in-css", () => {
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
-  expect(rules).not.toContain("name-not-in-css");
+  expect(rules).not.toContain("surface-not-found");
 });
 
-test("name-not-in-css points at the @modifier tag's own line, not the whole doc-comment block", () => {
+test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", () => {
   const css = `
 /**
  * @component chip
@@ -813,7 +813,8 @@ test("name-not-in-css points at the @modifier tag's own line, not the whole doc-
 .chip { color: green; }
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
-  const diag = lintModel(idx).find((d) => d.rule === "name-not-in-css");
+  const diag = lintModel(idx).find((d) => d.rule === "surface-not-found");
+  expect(diag?.tag).toBe("modifier");
   expect(diag?.span?.start.line).toBe(5); // the `@modifier -color-nope` line
   expect(diag?.span?.end.line).toBe(5);
 });
@@ -1310,7 +1311,7 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
-test("name-not-in-css: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
+test("surface-not-found: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1325,10 +1326,10 @@ test("name-not-in-css: an @affects modifier defined only in the affected record'
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("name-not-in-css");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("surface-not-found");
 });
 
-test("name-not-in-css: an @affects modifier still warns when neither record defines it", () => {
+test("surface-not-found: an @affects modifier still warns when neither record defines it", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1343,7 +1344,9 @@ test("name-not-in-css: an @affects modifier still warns when neither record defi
     ".table-row {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-  expect(diagnostics.map((d) => d.rule)).toContain("name-not-in-css");
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "modifier" }),
+  );
 });
 
 test("duplicate record ids flag same-kind as error and cross-kind as warning", () => {

@@ -12,7 +12,7 @@ one place.
 | `missing-summary`                | A record has no `@summary`.                                                                 |
 | `undocumented-surface`           | An AST-derived modifier, part, or shadow part lacks its matching documentation tag.         |
 | `deprecated-requires-canonical`  | A deprecated modifier has no canonical replacement (`{@link -x}`) or note.                  |
-| `name-not-in-css`                | A documented `@modifier`/`@part` isn't defined by any selector (drift).                     |
+| `surface-not-found`              | A documented `@modifier`/`@part` isn't defined by any selector (drift).                     |
 | `duplicate-record-id`            | A record id appears more than once for the same kind.                                       |
 | `duplicate-record-id-cross-kind` | A record id is shared across multiple kinds.                                                |
 | `structure-unknown-selector`     | `@structure` references an unknown selector/class target.                                   |

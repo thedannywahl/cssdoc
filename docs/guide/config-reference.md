@@ -791,10 +791,11 @@ that diagnostic, and `null` resets an inherited tag-specific setting.
 ```
 
 `undocumented-surface` replaces the former modifier, part, and CSS-part documentation rule IDs.
-`reference-not-found` similarly covers unresolved `@memberOf`, `@members`, and `@affects`
-references; `@affects` is scoped to its containing `@modifier`. The config migrator preserves these
-scopes. Existing source directives using the former rule IDs remain supported as scoped aliases, so
-they don't widen suppression to unrelated surfaces or references.
+`surface-not-found` replaces `name-not-in-css` for documented modifiers and parts.
+`reference-not-found` covers unresolved `@memberOf`, `@members`, and `@affects` references;
+`@affects` is scoped to its containing `@modifier`. The config migrator preserves these scopes.
+Existing source directives using the former rule IDs remain supported as scoped aliases, so they
+don't widen suppression to unrelated surfaces or references.
 
 <details>
 <summary>Show examples</summary>

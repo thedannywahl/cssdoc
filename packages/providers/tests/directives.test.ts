@@ -64,11 +64,11 @@ test("combines global suppression with per-rule enables, disables, and reset", (
   const diagnostics = [
     diagnostic("missing-summary", 2),
     diagnostic("missing-summary", 4),
-    diagnostic("name-not-in-css", 4),
+    diagnostic("surface-not-found", 4, "modifier"),
     diagnostic("missing-summary", 6),
     diagnostic("missing-summary", 8),
-    diagnostic("name-not-in-css", 10),
-    diagnostic("name-not-in-css", 12),
+    diagnostic("surface-not-found", 10, "part"),
+    diagnostic("surface-not-found", 12, "modifier"),
     diagnostic("unknown"),
   ];
   expect(applyDirectives(diagnostics, source)).toEqual([
@@ -94,7 +94,7 @@ test("handles line directives and suppressed or unmatched expectations", () => {
     ".e {} /* cssdoc-disable-line undocumented-modifier */",
   ].join("\n");
   const diagnostics = [
-    diagnostic("name-not-in-css", 8),
+    diagnostic("surface-not-found", 8, "modifier"),
     diagnostic("undocumented-surface", 10, "part"),
     diagnostic("undocumented-surface", 11, "modifier"),
   ];

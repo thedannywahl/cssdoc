@@ -102,7 +102,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "name-not-in-css",
+    name: "surface-not-found",
     css: [
       "/**",
       " * @component chip",
@@ -246,7 +246,7 @@ const FIXTURES: Fixture[] = [
   },
 ];
 
-// A nested `cssdoc.jsonc` scope (`fixtures/scoped/`) turns `name-not-in-css` off, resolves a sibling
+// A nested `cssdoc.jsonc` scope (`fixtures/scoped/`) turns `surface-not-found` off, resolves a sibling
 // `.widget` via `providers`, and suppresses `.legacy-thing` via `structureIgnore` — all three of which
 // would otherwise fire on this CSS. Both adapters must honor the scope identically.
 const SCOPED_FIXTURE: Fixture = {

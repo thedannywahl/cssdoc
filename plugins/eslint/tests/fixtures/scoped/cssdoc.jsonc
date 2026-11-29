@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "rules": { "name-not-in-css": "off" },
+  "rules": { "surface-not-found": "off" },
   "providers": [{ "path": "./_records.css" }],
   "structureIgnore": ["legacy-*"],
 }

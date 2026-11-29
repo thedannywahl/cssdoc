@@ -93,10 +93,6 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "doc-comments",
     "An `@stage` value isn't among the configured release stages.",
   ],
-  "name-not-in-css": [
-    "selectors-and-class-usage",
-    "Documented modifier or part name is not found in any CSS selector.",
-  ],
   "part-name-case": [
     "selectors-and-class-usage",
     "Part name must match the configured naming convention.",

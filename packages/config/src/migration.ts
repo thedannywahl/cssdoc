@@ -612,12 +612,13 @@ function migrateRestrictionRule(
 
 /** Legacy authoring rules that now share a generic rule with an explicit authored-tag scope. */
 const SCOPED_RULE_MIGRATIONS = {
-  "undocumented-modifier": { rule: "undocumented-surface", tag: "modifier" },
-  "undocumented-part": { rule: "undocumented-surface", tag: "part" },
-  "undocumented-css-part": { rule: "undocumented-surface", tag: "csspart" },
-  "member-of-unknown-component": { rule: "reference-not-found", tag: "memberOf" },
-  "members-unknown-component": { rule: "reference-not-found", tag: "members" },
-  "affects-unknown-component": { rule: "reference-not-found", tag: "modifier" },
+  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
+  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
+  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
+  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
+  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["members"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
 } as const;
 
 /** Moves one legacy rule setting into its equivalent generic, tag-scoped setting. */
@@ -633,30 +634,36 @@ function migrateScopedRuleMap(
   let content = source;
   for (const [legacyRule, target] of Object.entries(SCOPED_RULE_MIGRATIONS)) {
     if (!Object.hasOwn(rules, legacyRule)) continue;
-    const tagSettings = isRecord(settings.ruleSeveritiesByTag)
-      ? settings.ruleSeveritiesByTag[target.tag]
-      : undefined;
     const legacySeverity = rules[legacyRule];
-    if (isRecord(tagSettings) && Object.hasOwn(tagSettings, target.rule)) {
-      if (tagSettings[target.rule] !== legacySeverity) {
-        issues.push(
-          migrationIssue(
-            path,
-            "conflicting-declarations",
-            `Both "${legacyRule}" and the scoped "${target.rule}" rule for "${target.tag}" are configured with different severities; resolve the conflict manually.`,
-            sourceRange(content, [...settingsPath, "rules", legacyRule]),
-          ),
-        );
-        continue;
-      }
-      content = removeValue(content, [...settingsPath, "rules", legacyRule]);
+    const tagRules = isRecord(settings.ruleSeveritiesByTag) ? settings.ruleSeveritiesByTag : {};
+    const conflictingTags = target.tags.filter((tag) => {
+      const scopedRules = tagRules[tag];
+      return (
+        isRecord(scopedRules) &&
+        Object.hasOwn(scopedRules, target.rule) &&
+        scopedRules[target.rule] !== legacySeverity
+      );
+    });
+    if (conflictingTags.length > 0) {
+      issues.push(
+        migrationIssue(
+          path,
+          "conflicting-declarations",
+          `Both "${legacyRule}" and the scoped "${target.rule}" rule for ${conflictingTags.map((tag) => `"${tag}"`).join(", ")} are configured with different severities; resolve the conflict manually.`,
+          sourceRange(content, [...settingsPath, "rules", legacyRule]),
+        ),
+      );
       continue;
     }
-    content = setValue(
-      content,
-      [...settingsPath, "ruleSeveritiesByTag", target.tag, target.rule],
-      legacySeverity,
-    );
+    for (const tag of target.tags) {
+      const scopedRules = tagRules[tag];
+      if (isRecord(scopedRules) && Object.hasOwn(scopedRules, target.rule)) continue;
+      content = setValue(
+        content,
+        [...settingsPath, "ruleSeveritiesByTag", tag, target.rule],
+        legacySeverity,
+      );
+    }
     content = removeValue(content, [...settingsPath, "rules", legacyRule]);
   }
   return content;

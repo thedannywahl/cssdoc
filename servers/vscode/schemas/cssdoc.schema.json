@@ -524,14 +524,6 @@
             null
           ]
         },
-        "name-not-in-css": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "duplicate-record-id": {
           "enum": [
             "off",
@@ -1024,14 +1016,6 @@
                 ]
               },
               "alias-requires-canonical": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "name-not-in-css": {
                 "enum": [
                   "off",
                   "warn",
@@ -1561,14 +1545,6 @@
                   null
                 ]
               },
-              "name-not-in-css": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "duplicate-record-id": {
                 "enum": [
                   "off",
@@ -2061,14 +2037,6 @@
                       ]
                     },
                     "alias-requires-canonical": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "name-not-in-css": {
                       "enum": [
                         "off",
                         "warn",

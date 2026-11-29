@@ -75,7 +75,7 @@ Prop ::
 
 // A `*` wildcard marks a modifier/part *family*, standing in for the varying segment — e.g. `-icon-*`.
 // Reached through `Value` (suffix/chained names) and `PartName`; the `class`-attribute operator forms
-// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) denote the same families. `name-not-in-css` treats a
+// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) denote the same families. `surface-not-found` treats a
 // family as satisfied by a literal instance (`.-icon-foo`) or such a `class` selector.
 WildcardSegment ::
     `*`

@@ -5,6 +5,6 @@
   "modifierConvention": "bare",
   "rules": {
     // @selector / @part declare selectors explicitly; CSS-drift detection is off.
-    "name-not-in-css": "off",
+    "surface-not-found": "off",
   },
 }

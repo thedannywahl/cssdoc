@@ -209,7 +209,7 @@ test("flags an undocumented part", () => {
 });
 
 test("fix metadata is omitted for non-scaffold rules", () => {
-  const v = byRule(lintCssDocs(CSS), "name-not-in-css");
+  const v = byRule(lintCssDocs(CSS), "surface-not-found");
   expect(v).toHaveLength(1);
   expect(v[0].fix).toBeUndefined();
 });
@@ -230,14 +230,14 @@ test("undocumented-surface: authored chain @part suppresses the warning for its 
   expect(byRule(lintCssDocs(css), "undocumented-surface")).toHaveLength(0);
 });
 
-test("flags documentation that has drifted from the CSS (name-not-in-css)", () => {
-  const v = byRule(lintCssDocs(CSS), "name-not-in-css");
+test("flags documentation that has drifted from the CSS (surface-not-found)", () => {
+  const v = byRule(lintCssDocs(CSS), "surface-not-found");
   // .ghost is documented via @part but no selector defines it.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".ghost")]);
   expect(v[0].line).toBeGreaterThan(0);
 });
 
-test("name-not-in-css: a deprecated alias with no selector is exempt", () => {
+test("surface-not-found: a deprecated alias with no selector is exempt", () => {
   const css = [
     "/**",
     " * @component alert",
@@ -249,10 +249,10 @@ test("name-not-in-css: a deprecated alias with no selector is exempt", () => {
     ".alert.-without-shadow { box-shadow: none; }",
   ].join("\n");
   // -without-shadow is defined; -has-shadow-false is a deprecated alias intentionally absent → no warning.
-  expect(byRule(lintCssDocs(css), "name-not-in-css")).toHaveLength(0);
+  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
-test("name-not-in-css: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
+test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
   const withFamily = [
     "/**",
     " * @component alert",
@@ -262,7 +262,7 @@ test("name-not-in-css: a `*` wildcard modifier is satisfied by an attribute-fami
     ".alert { color: red; }",
     '.alert[class*="-icon-"] { background: var(--glyph); }',
   ].join("\n");
-  expect(byRule(lintCssDocs(withFamily), "name-not-in-css")).toHaveLength(0);
+  expect(byRule(lintCssDocs(withFamily), "surface-not-found")).toHaveLength(0);
 
   // A literal instance of the family also satisfies the wildcard.
   const withInstance = [
@@ -273,7 +273,7 @@ test("name-not-in-css: a `*` wildcard modifier is satisfied by an attribute-fami
     ".alert { color: red; }",
     ".alert.-icon-arrow { background: var(--glyph); }",
   ].join("\n");
-  expect(byRule(lintCssDocs(withInstance), "name-not-in-css")).toHaveLength(0);
+  expect(byRule(lintCssDocs(withInstance), "surface-not-found")).toHaveLength(0);
 
   // Nothing defines the family → still warns (genuine drift).
   const withoutFamily = [
@@ -283,10 +283,10 @@ test("name-not-in-css: a `*` wildcard modifier is satisfied by an attribute-fami
     " */",
     ".alert { color: red; }",
   ].join("\n");
-  expect(byRule(lintCssDocs(withoutFamily), "name-not-in-css")).toHaveLength(1);
+  expect(byRule(lintCssDocs(withoutFamily), "surface-not-found")).toHaveLength(1);
 });
 
-test("name-not-in-css: class attribute selectors define a modifier per their operator", () => {
+test("surface-not-found: class attribute selectors define a modifier per their operator", () => {
   const doc = (rule: string) =>
     [
       "/**",
@@ -297,16 +297,16 @@ test("name-not-in-css: class attribute selectors define a modifier per their ope
       rule,
     ].join("\n");
   // *= (contains), $= (suffix), ~= (exact word) all define the chained `-foo` modifier.
-  expect(byRule(lintCssDocs(doc('.alert[class*="-foo"] {}')), "name-not-in-css")).toHaveLength(0);
-  expect(byRule(lintCssDocs(doc('.alert[class$="-foo"] {}')), "name-not-in-css")).toHaveLength(0);
-  expect(byRule(lintCssDocs(doc('.alert[class~="-foo"] {}')), "name-not-in-css")).toHaveLength(0);
+  expect(byRule(lintCssDocs(doc('.alert[class*="-foo"] {}')), "surface-not-found")).toHaveLength(0);
+  expect(byRule(lintCssDocs(doc('.alert[class$="-foo"] {}')), "surface-not-found")).toHaveLength(0);
+  expect(byRule(lintCssDocs(doc('.alert[class~="-foo"] {}')), "surface-not-found")).toHaveLength(0);
   // ^= anchors to the start of the class attribute (the base), so it does NOT define `-foo`.
-  expect(byRule(lintCssDocs(doc('.alert[class^="-prop-foo"] {}')), "name-not-in-css")).toHaveLength(
-    1,
-  );
+  expect(
+    byRule(lintCssDocs(doc('.alert[class^="-prop-foo"] {}')), "surface-not-found"),
+  ).toHaveLength(1);
 });
 
-test("name-not-in-css: attribute-selector @part is matched without a spurious dot prefix", () => {
+test("surface-not-found: attribute-selector @part is matched without a spurious dot prefix", () => {
   const css = [
     "/**",
     " * @component pendo-alert",
@@ -315,12 +315,12 @@ test("name-not-in-css: attribute-selector @part is matched without a spurious do
     " */",
     '[data-layout="lightboxBlank"] { color: red; }',
   ].join("\n");
-  expect(byRule(lintCssDocs(css, { modifierConvention: "bare" }), "name-not-in-css")).toHaveLength(
-    0,
-  );
+  expect(
+    byRule(lintCssDocs(css, { modifierConvention: "bare" }), "surface-not-found"),
+  ).toHaveLength(0);
 });
 
-test("name-not-in-css: @part defined only in nested CSS rule is not a false positive", () => {
+test("surface-not-found: @part defined only in nested CSS rule is not a false positive", () => {
   const css = [
     "/**",
     " * @component card",
@@ -330,10 +330,10 @@ test("name-not-in-css: @part defined only in nested CSS rule is not a false posi
     ".card { color: red; }",
     ".card { .item { padding: 1rem; } }",
   ].join("\n");
-  expect(byRule(lintCssDocs(css), "name-not-in-css")).toHaveLength(0);
+  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
-test("name-not-in-css: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
+test("surface-not-found: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
   const css = [
     "/**",
     " * @component table",
@@ -347,12 +347,12 @@ test("name-not-in-css: an @affects modifier defined only in the affected record'
     " */",
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
-  expect(byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "name-not-in-css")).toHaveLength(
-    0,
-  );
+  expect(
+    byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
+  ).toHaveLength(0);
 });
 
-test("name-not-in-css: an @affects modifier still warns when no record defines it", () => {
+test("surface-not-found: an @affects modifier still warns when no record defines it", () => {
   const css = [
     "/**",
     " * @component table",
@@ -366,9 +366,9 @@ test("name-not-in-css: an @affects modifier still warns when no record defines i
     " */",
     ".table-row {}",
   ].join("\n");
-  expect(byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "name-not-in-css")).toHaveLength(
-    1,
-  );
+  expect(
+    byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
+  ).toHaveLength(1);
 });
 
 test("rules can be disabled", () => {

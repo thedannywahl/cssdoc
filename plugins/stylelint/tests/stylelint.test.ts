@@ -197,7 +197,7 @@ test("undocumented-surface points at the offending CSS rule, not the whole file"
   expect(w?.endLine).toBe(7);
 });
 
-test("name-not-in-css points at the @modifier tag's own line, not the whole doc-comment block", async () => {
+test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", async () => {
   const css = `
 /**
  * @component chip
@@ -207,7 +207,7 @@ test("name-not-in-css points at the @modifier tag's own line, not the whole doc-
 .chip { color: green; }
 `;
   const warnings = await lintRanged(css);
-  const w = warnings.find((x) => x.text.includes("name-not-in-css"));
+  const w = warnings.find((x) => x.text.includes("surface-not-found"));
   expect(w?.line).toBe(5); // the `@modifier -color-nope` line
   expect(w?.endLine).toBe(5);
 });

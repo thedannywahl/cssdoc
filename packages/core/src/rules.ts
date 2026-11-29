@@ -9,7 +9,6 @@ export const RULE_CATALOG = {
   "part-name-case": { severity: "warn", applicability: "authoring" },
   "deprecated-requires-canonical": { severity: "warn", applicability: "authoring" },
   "alias-requires-canonical": { severity: "warn", applicability: "authoring" },
-  "name-not-in-css": { severity: "warn", applicability: "authoring" },
   "duplicate-record-id": { severity: "error", applicability: "authoring" },
   "duplicate-record-id-cross-kind": { severity: "warn", applicability: "authoring" },
   "structure-unknown-selector": { severity: "warn", applicability: "authoring" },
