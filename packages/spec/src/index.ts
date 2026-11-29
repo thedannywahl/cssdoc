@@ -51,7 +51,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     name: "component",
     kind: "record",
     recordKind: "component",
-    description: "Opens a component record with an explicit canonical name.",
+    description: "Opens a component record with a canonical name and optional summary.",
   },
   {
     name: "name",
@@ -64,13 +64,14 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     name: "utility",
     kind: "record",
     recordKind: "utility",
-    description: "Opens a utility record — a single-purpose class with no variants.",
+    description: "Opens a utility record with an optional summary.",
   },
   {
     name: "declaration",
     kind: "record",
     recordKind: "declaration",
-    description: "Opens a custom-property or custom-function declaration record.",
+    description:
+      "Opens a custom-property or custom-function declaration record with an optional summary.",
   },
   // Prose (TSDoc-adopted).
   // `@selector` declares the component's base CSS selector when it isn't a plain class:
@@ -91,7 +92,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     description: "Sets output visibility: public or internal.",
   },
-  { name: "remarks", kind: "block", description: "Extended prose beyond the @summary." },
+  { name: "remarks", kind: "block", description: "Extended prose beyond the record summary." },
   {
     name: "privateRemarks",
     kind: "block",

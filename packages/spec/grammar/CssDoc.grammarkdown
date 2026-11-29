@@ -300,6 +300,8 @@ RecordKeyword :
 RecordTag :
     RecordKeyword WhiteSpace RecordName
     RecordKeyword WhiteSpace RecordName WhiteSpace PrivateTag
+    RecordKeyword WhiteSpace RecordName WhiteSpace Separator WhiteSpace Description
+    RecordKeyword WhiteSpace RecordName WhiteSpace PrivateTag WhiteSpace Separator WhiteSpace Description
 
 // `@selector` explicitly declares the component's base CSS selector when it isn't a plain class —
 // accepts any simple selector: class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
