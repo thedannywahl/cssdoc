@@ -91,6 +91,7 @@ const model = scope(
       "containerName?": "string",
       "description?": "string",
     },
+    Scope: { "+": "reject", prelude: "string", "description?": "string" },
     ElementProfile: {
       "+": "reject",
       any: "boolean",
@@ -169,6 +170,7 @@ const model = scope(
       animations: "Named[]",
       layers: "Named[]",
       conditions: "Condition[]",
+      scopes: "Scope[]",
       examples: "string[]",
       see: "string[]",
       annotations: "Annotation[]",

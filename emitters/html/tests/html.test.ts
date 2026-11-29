@@ -243,6 +243,7 @@ test("renders declaration, state, and member facets with missing and supplied de
     { type: "container", containerName: "card", query: "(width > 20px)", description: "Wide" },
     { type: "media", query: "(hover: hover)" },
   );
+  entry.scopes.push({ prelude: "(.card)", description: "Scoped card rules" });
   entry.accessibility = "Provide a label.";
   entry.see.push("Card guide");
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
@@ -262,6 +263,8 @@ test("renders declaration, state, and member facets with missing and supplied de
     "fade",
     "components",
     "card (width &gt; 20px)",
+    "(.card)",
+    "Scoped card rules",
     "Provide a label.",
     "Card guide",
     'href="https://example.com/index"',

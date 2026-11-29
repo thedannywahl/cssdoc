@@ -365,6 +365,10 @@ Using `@scope` inside `@structure`:
 CSS at-rules whose names are not cssdoc tags (`@scope`, `@media`, `@layer`, etc.) are treated as CSS
 content within `@structure` and are never mis-read as new doc-comment tag blocks.
 
+CSS `@scope` blocks enclosing a record's rules are also exposed separately from `@structure` in the
+record's `scopes` model field and rendered under **CSS scopes**. Nested scope occurrences remain
+separate; source spans are available through the semantic index.
+
 ### Alternative structures (`@variant`)
 
 Some elements have more than one valid DOM shape, and only one applies at a time — e.g. a `<progress>`

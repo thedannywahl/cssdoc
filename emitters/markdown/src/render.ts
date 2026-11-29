@@ -107,6 +107,7 @@ export type SectionKey =
   | "animations"
   | "layers"
   | "conditions"
+  | "scopes"
   | "tokensConsumed"
   | "compat"
   | "accessibility"
@@ -132,6 +133,7 @@ export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
   "animations",
   "layers",
   "conditions",
+  "scopes",
   "tokensConsumed",
   "compat",
   "accessibility",
@@ -1153,6 +1155,12 @@ function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
       cell(condition.description),
     ]),
   );
+  appendTableSection(
+    fragments.scopes,
+    "CSS scopes",
+    ["Prelude", "Description"],
+    entry.scopes.map((scope) => [code(scope.prelude || "—"), cell(scope.description)]),
+  );
 }
 
 /** Renders consumed-token and trailing prose sections. */
@@ -1299,6 +1307,7 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     animations: [],
     layers: [],
     conditions: [],
+    scopes: [],
     tokensConsumed: [],
     compat: [],
     accessibility: [],

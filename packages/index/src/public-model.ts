@@ -243,6 +243,7 @@ function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof mem
     animations: entry.animations.map((item, i) => described(item, `animations[${i}]`)),
     layers: entry.layers.map((item, i) => described(item, `layers[${i}]`)),
     conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
+    scopes: entry.scopes.map((item, i) => described(item, `scopes[${i}]`)),
     related: entry.related.map((item, i) => described(item, `related[${i}]`)),
   };
 }

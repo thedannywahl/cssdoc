@@ -30,6 +30,7 @@ test("renders member, declaration, and modifier facets with optional details", (
   entry.animations.push({ name: "fade" });
   entry.layers.push({ name: "components" });
   entry.conditions.push({ type: "container", containerName: "card", query: "(width > 20px)" });
+  entry.scopes.push({ prelude: "(.card)", description: "Card content." });
   entry.compat.push("Modern browsers");
   entry.accessibility = "Add a label.";
   entry.see.push("Card guide");
@@ -57,6 +58,8 @@ test("renders member, declaration, and modifier facets with optional details", (
     "`fade`",
     "`components`",
     "card (width > 20px)",
+    "(.card)",
+    "Card content.",
     "Modern browsers",
     "Add a label.",
     "Card guide",

@@ -3454,6 +3454,17 @@ test("CSSOM at-rule surfaces are AST-derived (function, keyframes, layer, media,
   expect(entry.states.map((s) => s.name)).toContain("paused");
 });
 
+test("CSS scope occurrences are exposed separately from conditions", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card */\n` +
+      `@scope (.card) { .card {} @scope (.inner) { .card {} } }\n` +
+      `@scope { .card {} }\n` +
+      `@scope (.empty) { @keyframes fade { from { opacity: 0; } } }`,
+  );
+  expect(entry.scopes.map(({ prelude }) => prelude)).toEqual(["(.card)", "(.inner)", ""]);
+  expect(entry.conditions).toEqual([]);
+});
+
 test("authored at-rule surface descriptions do not create CSSOM entries", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component spinner\n * @function --missing — Missing function.\n` +

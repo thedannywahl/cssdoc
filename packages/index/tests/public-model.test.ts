@@ -30,6 +30,7 @@ test("projects private links throughout members and structure without mutating t
     animations: [{ name: "fade", description: link }],
     layers: [{ name: "theme", description: link }],
     conditions: [{ type: "media" as const, query: "(width > 1px)", description: link }],
+    scopes: [{ prelude: "(.panel)", description: link }],
     related: [{ name: "other", description: link }],
     structure: [{ selector: ".panel", children: [child], variants: [{ nodes: [child] }] }],
     structureVariants: [{ name: "compact", nodes: [child] }],
@@ -75,6 +76,7 @@ test("projects private links throughout members and structure without mutating t
     "animations[0].description",
     "layers[0].description",
     "conditions[0].description",
+    "scopes[0].description",
     "related[0].description",
   ]) {
     expect(paths).toContain(path);

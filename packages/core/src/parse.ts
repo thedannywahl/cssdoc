@@ -58,6 +58,7 @@ import type {
   CssPart,
   CssPropertyDeclared,
   CssPseudoElement,
+  CssScope,
   CssSource,
   CssState,
   StructureNode,
@@ -317,6 +318,7 @@ interface Collected {
   animations: Map<string, CssAnimation>;
   layers: Map<string, CssLayer>;
   conditions: CssCondition[];
+  scopes: CssScope[];
   todos: string[];
   annotations: Map<number, string>;
   refs: number[];
@@ -421,6 +423,7 @@ interface CollectionContext {
   baseNoDot: string;
   prefixNoDot: string;
   inScope: boolean;
+  inStyleRule: boolean;
   inlineMode: InlineCommentMode;
   // Always the record's own base or undefined, never a different scope's base.
   ampBase?: string;
@@ -501,8 +504,34 @@ function collectContainer(params: string, acc: Collected): void {
   addCondition(acc, { type: "container", query, containerName });
 }
 
+/** Checks whether an at-rule contains a style rule, excluding keyframe steps. */
+function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
+  return nodes.some((node) => {
+    if (node.type === "rule") return true;
+    if (node.type === "decl") return inStyleRule;
+    if (node.type !== "atrule" || !node.nodes) return false;
+    const name = node.name.toLowerCase();
+    return (
+      name !== "keyframes" &&
+      !name.endsWith("-keyframes") &&
+      containsStyleRule(node.nodes, inStyleRule)
+    );
+  });
+}
+
 /** Collects model facts represented by supported CSS at-rules. */
-function collectAtRule(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+function collectAtRule(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  inStyleRule: boolean,
+): void {
+  if (
+    node.name.toLowerCase() === "scope" &&
+    node.nodes &&
+    containsStyleRule(node.nodes, inStyleRule)
+  ) {
+    acc.scopes.push({ prelude: node.params.trim() });
+  }
   switch (node.name) {
     case "property":
       collectProperty(node, acc);
@@ -766,7 +795,7 @@ function collectRule(
       node.selector.split(",").every((branch) => ampStaysAtScope(branch))
         ? context.ampBase
         : undefined;
-    collect(node.nodes, acc, { ...context, ampBase });
+    collect(node.nodes, acc, { ...context, ampBase, inStyleRule: true });
   }
 }
 
@@ -782,7 +811,7 @@ function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext)
         collectConsumedTokens(node.value, acc);
         break;
       case "atrule":
-        collectAtRule(node, acc);
+        collectAtRule(node, acc, context.inStyleRule);
         if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
         break;
       case "rule":
@@ -840,6 +869,7 @@ function buildEntry(
     baseNoDot,
     prefixNoDot,
     inScope: false,
+    inStyleRule: false,
     inlineMode,
     ownScopeEligible,
   });
@@ -955,6 +985,7 @@ function assembleEntry(
     animations: [...acc.animations.values()].toSorted(byName),
     layers: [...acc.layers.values()].toSorted(byName),
     conditions: acc.conditions,
+    scopes: acc.scopes,
     ...entryDocumentationFields(doc),
     annotations: entryAnnotations(doc, acc),
     refs: [...doc.refs, ...acc.refs, ...(doc.namedRefs ?? [])],
@@ -1012,6 +1043,7 @@ function createCollected(className: string): Collected {
     animations: new Map(),
     layers: new Map(),
     conditions: [],
+    scopes: [],
     todos: [],
     annotations: new Map(),
     refs: [],

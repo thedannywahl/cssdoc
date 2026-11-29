@@ -362,6 +362,13 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
       ]),
     ),
   );
+  section(
+    "CSS scopes",
+    table(
+      ["Prelude", "Description"],
+      entry.scopes.map((scope) => [code(scope.prelude || "—"), prose(scope.description) || "—"]),
+    ),
+  );
 }
 
 /** Renders structure, example, accessibility, and reference sections. */

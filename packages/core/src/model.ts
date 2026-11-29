@@ -218,6 +218,14 @@ export interface CssCondition {
   description?: string;
 }
 
+/** A CSS `@scope` occurrence that encloses rules belonging to the component. */
+export interface CssScope {
+  /** The authored root/limit prelude, or an empty string when omitted. */
+  prelude: string;
+  /** Prose from an `@scope` doc tag, when authored. */
+  description?: string;
+}
+
 /**
  * What kind of CSS surface a record documents. `component` is a component or general selector-based
  * surface; `utility` is a single-purpose class family; `declaration`
@@ -464,6 +472,8 @@ export interface CssDocEntry {
   layers: CssLayer[];
   /** Conditional-support blocks (`@container`/`@supports`/`@media`) the rules sit under. */
   conditions: CssCondition[];
+  /** CSS `@scope` occurrences that enclose this record's rules. */
+  scopes: CssScope[];
   /** `@example` blocks, verbatim. */
   examples: string[];
   /** Private `@example` labels, keyed by zero-based index into {@link examples}. */
