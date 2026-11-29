@@ -1,0 +1,93 @@
+import { expect, test } from "vite-plus/test";
+
+import { createIndex } from "../src/index.ts";
+import { projectPublicModel } from "../src/public-model.ts";
+
+test("projects private links throughout members and structure without mutating the model", () => {
+  const index = createIndex(`/** @component panel */ .panel {}
+/** @component secret {@private} */ .secret {}`);
+  const link = "See {@link secret | hidden}.";
+  const modifier = {
+    name: "panel--open",
+    prop: "open",
+    description: link,
+    deprecated: { note: link },
+    alias: { note: link },
+    affects: [{ component: "panel", target: ".title", description: link }],
+  };
+  const child = { selector: ".title", children: [], description: link };
+  const entry = {
+    ...index.entries[0],
+    modifiers: [modifier],
+    parts: [{ name: "title", description: link, modifiers: [modifier] }],
+    shadowParts: [{ name: "heading", description: link }],
+    pseudoElements: [{ name: "before", description: link }],
+    states: [{ name: "open", kind: "class" as const, description: link }],
+    slots: [{ name: "default", description: link }],
+    cssPropertiesConsumed: [{ name: "--color", description: link }],
+    cssPropertiesDeclared: [{ name: "--size", description: link }],
+    functions: [{ name: "--scale", parameters: [], description: link }],
+    animations: [{ name: "fade", description: link }],
+    layers: [{ name: "theme", description: link }],
+    conditions: [{ type: "media" as const, query: "(width > 1px)", description: link }],
+    related: [{ name: "other", description: link }],
+    structure: [{ selector: ".panel", children: [child], variants: [{ nodes: [child] }] }],
+    structureVariants: [{ name: "compact", nodes: [child] }],
+    customBlocks: { custom: [link] },
+    annotations: [
+      { ref: 1, text: "public" },
+      { ref: 2, text: "private", private: true },
+    ],
+    refs: [1, 2, { ref: 1 }, { ref: 2 }, { ref: 3, private: true }],
+  };
+  const original = structuredClone(entry);
+  const paths: string[] = [];
+  const [projected] = projectPublicModel([entry], {
+    lookupFor: ({ path }) => {
+      paths.push(path);
+      return { workspace: { complete: true, sources: [{ index }] } };
+    },
+    literalText: (text) => `[${text}]`,
+  });
+
+  expect(entry).toEqual(original);
+  expect(projected.modifiers[0]).toMatchObject({
+    description: "See [hidden].",
+    deprecated: { note: "See [hidden]." },
+    alias: { note: "See [hidden]." },
+    affects: [{ description: "See [hidden]." }],
+  });
+  expect(projected.parts[0].modifiers?.[0].description).toBe("See [hidden].");
+  expect(projected.structure?.[0].children[0].description).toBe("See [hidden].");
+  expect(projected.structure?.[0].variants?.[0].nodes[0].description).toBe("See [hidden].");
+  expect(projected.structureVariants?.[0].nodes[0].description).toBe("See [hidden].");
+  expect(projected.customBlocks).toEqual({ custom: ["See [hidden]."] });
+  expect(projected.annotations).toEqual([{ ref: 1, text: "public" }]);
+  expect(projected.refs).toEqual([1, { ref: 1 }]);
+  for (const path of [
+    "shadowParts[0].description",
+    "pseudoElements[0].description",
+    "states[0].description",
+    "slots[0].description",
+    "cssPropertiesConsumed[0].description",
+    "cssPropertiesDeclared[0].description",
+    "functions[0].description",
+    "animations[0].description",
+    "layers[0].description",
+    "conditions[0].description",
+    "related[0].description",
+  ]) {
+    expect(paths).toContain(path);
+  }
+});
+
+test("retains internal records only when requested, while still removing private content", () => {
+  const index = createIndex(`/** @component hidden {@private}
+ * @example {@private} - secret
+ */ .hidden {}`);
+  const options = { lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }) };
+  expect(projectPublicModel(index.entries, options)).toEqual([]);
+  expect(
+    projectPublicModel(index.entries, { ...options, includeInternal: true })[0].examples,
+  ).toEqual([]);
+});
