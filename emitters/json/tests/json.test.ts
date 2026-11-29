@@ -99,6 +99,27 @@ test("public JSON projects metadata-free legacy examples", () => {
   expect(JSON.stringify(visible)).not.toContain("component:card");
 });
 
+test("JSON validates and projects record-header summaries", () => {
+  const index = createIndex(`/** @component visible - Read {@link secret | Hidden}.
+ */ .visible {}
+/** @component secret {@private} - Secret summary.
+ */ .secret {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const publicEntries = parseModel(
+    renderJson(index.entries, { includeInternal: true, lookupFor: () => lookup }),
+  );
+  expect(publicEntries.find((entry) => entry.name === "visible")?.summary).toBe("Read Hidden.");
+  expect(publicEntries.find((entry) => entry.name === "secret")?.summary).toBeUndefined();
+  expect(JSON.stringify(publicEntries)).not.toContain("Secret summary");
+  const internalEntries = parseModel(
+    renderJson(index.entries, { includeInternal: true, includePrivate: true }),
+  );
+  expect(internalEntries.find((entry) => entry.name === "secret")?.summary).toBe("Secret summary.");
+  expect(internalEntries.find((entry) => entry.name === "visible")?.summary).toContain(
+    "{@link secret | Hidden}",
+  );
+});
+
 test("renderJson produces valid JSON of the model", () => {
   const entries = parseCssDocs(CSS);
   const parsed = parseModel(renderJson(entries));
