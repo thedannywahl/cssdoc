@@ -251,7 +251,10 @@ test("inherited rule overrides stay relative to the file that authored them", ()
   mkdirSync(join(dir, "app"));
   writeFileSync(
     join(dir, "base", "cssdoc.json"),
-    JSON.stringify({ overrides: [{ files: "legacy/*.css", rules: { "missing-summary": "off" } }] }),
+    JSON.stringify({
+      rules: { "undocumented-part": "warn" },
+      overrides: [{ files: "legacy/*.css", rules: { "undocumented-part": "off" } }],
+    }),
   );
   writeFileSync(
     join(dir, "app", "cssdoc.json"),
@@ -264,8 +267,11 @@ test("inherited rule overrides stay relative to the file that authored them", ()
   const configFile = CssDocConfigFile.loadFile(join(dir, "app", "cssdoc.json"));
   expect(configFile.hasErrors).toBe(false);
   expect(
-    configFile.ruleSeveritiesForFile(join(dir, "base", "legacy", "a.css"))["missing-summary"],
+    configFile.ruleSeveritiesForFile(join(dir, "base", "legacy", "a.css"))["undocumented-part"],
   ).toBe("off");
+  expect(
+    configFile.ruleSeveritiesForFile(join(dir, "app", "legacy", "a.css"))["undocumented-part"],
+  ).toBe("warn");
   expect(
     configFile.ruleSeveritiesForFile(join(dir, "app", "local", "a.css"))["missing-summary"],
   ).toBe("warn");

@@ -463,17 +463,20 @@ export class CssDocConfigFile {
   }
 
   /**
-   * Return this config's rule severities with every matching `overrides` block applied for a file.
-   * Override globs are relative to the config file where the block was authored; later matches win.
+   * Return rule severities for a file, applying each layer's rules and matching overrides in order.
+   * Override globs are relative to the config file where the block was authored; later layers win.
    */
   ruleSeveritiesForFile(filePath: string): Record<string, RuleSeverityOverride> {
-    const severities = { ...this.ruleSeverities };
+    const severities: Record<string, RuleSeverityOverride> = {};
     const absoluteFilePath = resolve(filePath);
-    for (const override of this.ruleOverrides) {
-      const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
-      if (relativeFilePath.startsWith("../") || relativeFilePath === "..") continue;
-      if (override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))) {
-        Object.assign(severities, override.rules);
+    for (const layer of configLayers([this])) {
+      Object.assign(severities, layer.authoredSettings.rules);
+      for (const override of layer.authoredSettings.overrides) {
+        const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
+        if (relativeFilePath.startsWith("../") || relativeFilePath === "..") continue;
+        if (override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))) {
+          Object.assign(severities, override.rules);
+        }
       }
     }
     return severities;

@@ -116,6 +116,8 @@ Extended configs apply first; fields in the current file override them. Rule sev
 patterns are unioned, while rule overrides are appended and evaluated in order. `providers` belong to
 the current config and aren't inherited. A shared ancestor in an inheritance diamond applies once,
 before its descendants. Missing extended files and circular references produce configuration errors.
+For each layer, matching file overrides apply after that layer's general rules; later layers then
+take precedence, even over matching overrides from earlier layers.
 
 ### Basic extends
 

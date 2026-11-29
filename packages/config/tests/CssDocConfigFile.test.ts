@@ -71,6 +71,42 @@ test("diamond inheritance applies shared ancestors once before their descendants
   }
 });
 
+test("later inherited rule layers override earlier file matches", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({
+        rules: { "missing-summary": "warn", "undocumented-part": "warn" },
+        overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
+      }),
+    );
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        extends: ["./base.json"],
+        rules: { "missing-summary": "error" },
+        overrides: [
+          { files: "specific.css", rules: { "missing-summary": "warn" } },
+          { files: "specific.css", rules: { "undocumented-part": "off" } },
+        ],
+      }),
+    );
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
+      "missing-summary": "error",
+      "undocumented-part": "warn",
+    });
+    expect(config.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
+      "missing-summary": "warn",
+      "undocumented-part": "off",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {

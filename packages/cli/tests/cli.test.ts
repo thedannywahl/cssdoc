@@ -77,6 +77,27 @@ test("lintFiles applies per-glob rule overrides from cssdoc.jsonc", () => {
   expect(results.find((r) => r.file === "docs/a.css")?.violations).toEqual([]);
 });
 
+test("lintFiles applies a child rule after a matching inherited override", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-layers-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({ overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }] }),
+    );
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ extends: ["./base.json"], rules: { "missing-summary": "error" } }),
+    );
+    writeFileSync(join(dir, "a.css"), "/**\n * @component button\n */\n.button {}\n");
+    const { violations } = lintFiles(["*.css"], dir)[0];
+    expect(violations.find((violation) => violation.rule === "missing-summary")?.severity).toBe(
+      "error",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("membership and affects rules honor global and file-override severities", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
   const names = [
