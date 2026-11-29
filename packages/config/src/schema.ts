@@ -30,7 +30,7 @@ const exampleFilter: Record<string, unknown> = {
 
 /** JSON Schema fragment enumerating supported lint-rule severity overrides. */
 const ruleSeverities: Record<string, unknown> = Object.fromEntries(
-  Object.keys(RULE_CATALOG).map((name) => [name, { enum: ["off", "warn", "error"] }]),
+  Object.keys(RULE_CATALOG).map((name) => [name, { enum: ["off", "warn", "error", null] }]),
 );
 
 /** The JSON Schema (draft-07) describing a valid `cssdoc.json`. */
@@ -203,8 +203,8 @@ export const cssDocSchema: Record<string, unknown> = {
       ],
     },
     rules: {
-      description: "Per-rule severity overrides (off/warn/error).",
-      type: "object",
+      description: "Per-rule severity overrides (off/warn/error); null clears inherited settings.",
+      type: ["object", "null"],
       additionalProperties: false,
       properties: ruleSeverities,
     },
@@ -222,8 +222,9 @@ export const cssDocSchema: Record<string, unknown> = {
             oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
           },
           rules: {
-            description: "Per-rule severity overrides for matching files (off/warn/error).",
-            type: "object",
+            description:
+              "Per-rule severity overrides for matching files (off/warn/error); null clears earlier settings.",
+            type: ["object", "null"],
             additionalProperties: false,
             properties: ruleSeverities,
           },

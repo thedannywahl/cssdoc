@@ -21,8 +21,8 @@ by the schema.
 | [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore"` | `append`   | Combine a member's CSS comment with its tag prose.                         |
 | [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                     | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
 | [`providers`](#providers)                   | `object[]`                                       | —          | Consume records from another stylesheet or published model.                |
-| [`rules`](#rules)                           | `object`                                         | Per rule   | Set lint rule severities.                                                  |
-| [`overrides`](#overrides)                   | `object[]`                                       | —          | Set rule severities for matching file globs.                               |
+| [`rules`](#rules)                           | `object \| null`                                 | Per rule   | Set lint rule severities.                                                  |
+| [`overrides`](#overrides)                   | `object[] \| null`                               | —          | Set rule severities for matching file globs.                               |
 | [`ruleOptions`](#ruleoptions)               | `object`                                         | Per option | Tune behavior shared by lint rules.                                        |
 | [`naming`](#naming)                         | `object`                                         | —          | Enforce naming conventions for component and part classes.                 |
 | [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
@@ -696,6 +696,8 @@ Transform class name prefixes before merging documentation from providers:
 
 Set any supported rule to `off`, `warn`, or `error`. Unspecified rules use their defaults.
 See the [rule index](/guide/lint-reference#rule-index) for each rule's default and what triggers it.
+Set a rule to `null` to clear its inherited explicit severity and use its default. Set `rules` to
+`null` to clear all earlier explicit severities.
 
 <details>
 <summary>Show examples</summary>
@@ -732,6 +734,7 @@ See the [rule index](/guide/lint-reference#rule-index) for each rule's default a
 Each override requires `files` and `rules`. `files` is one glob or an array of globs, all relative to the
 config file where the override is declared. Matching overrides apply in order, and later matches win.
 The `rules` object accepts the same rule names and severities as the top-level `rules` field.
+Its `null` resets apply only to matching files, after earlier settings in layer order.
 Inherited override blocks append across config layers. Set `overrides` to `null` to clear inherited
 blocks; an empty array leaves them intact.
 

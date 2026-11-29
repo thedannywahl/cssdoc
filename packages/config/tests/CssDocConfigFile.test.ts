@@ -166,6 +166,51 @@ test("null clears inherited overrides without clearing global rule settings", ()
   }
 });
 
+test("rule resets clear inherited explicit severities in layer and file order", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      rules: { "missing-summary": "error", "undocumented-part": "off" },
+      overrides: [{ files: "*.css", rules: { "missing-summary": "warn" } }],
+    });
+    write("child.json", {
+      extends: ["./base.json"],
+      rules: { "missing-summary": null },
+      overrides: [
+        { files: "reset.css", rules: { "undocumented-part": null } },
+        { files: "all.css", rules: null },
+        { files: "all.css", rules: { "missing-summary": "error" } },
+      ],
+    });
+    const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeverities).toEqual({ "undocumented-part": "off" });
+    expect(config.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
+      "undocumented-part": "off",
+    });
+    expect(config.ruleSeveritiesForFile(join(dir, "reset.css"))).toEqual({});
+    expect(config.ruleSeveritiesForFile(join(dir, "all.css"))).toEqual({
+      "missing-summary": "error",
+    });
+
+    write("reset.json", { extends: ["./base.json"], rules: null });
+    write("grandchild.json", {
+      extends: ["./reset.json"],
+      rules: { "undocumented-part": "error" },
+    });
+    const reset = CssDocConfigFile.loadFile(join(dir, "grandchild.json"));
+    expect(reset.getErrorSummary()).toBe("");
+    expect(reset.ruleSeverities).toEqual({ "undocumented-part": "error" });
+    expect(reset.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
+      "undocumented-part": "error",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("empty rule option families preserve inherited policy fields", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-options-"));
   try {

@@ -28,20 +28,23 @@ import { cssDocSchema } from "./schema.ts";
 /** A per-rule severity override, as spelled in `cssdoc.json`. */
 type RuleSeverityOverride = "off" | "warn" | "error";
 
+/** Authored rule settings can clear one or all inherited explicit values. */
+type AuthoredRuleSeverities = Readonly<Record<string, RuleSeverityOverride | null>> | null;
+
 /** A per-glob rule override block, as spelled in `cssdoc.json`. */
 export interface RuleOverrideBlock {
   /** File globs matched relative to the config file. */
   files: string | readonly string[];
-  /** Per-rule severities applied to matching files. */
-  rules: Record<string, RuleSeverityOverride>;
+  /** Per-rule severities or resets applied to matching files. */
+  rules: AuthoredRuleSeverities;
 }
 
 /** A loaded per-glob rule override block, with globs normalized to this file's directory. */
 export interface ResolvedRuleOverrideBlock {
   /** File globs normalized to an array. */
   files: readonly string[];
-  /** Per-rule severities applied to matching files. */
-  rules: Readonly<Record<string, RuleSeverityOverride>>;
+  /** Authored per-rule severities or resets applied to matching files. */
+  rules: AuthoredRuleSeverities;
   /** Directory against which the globs are resolved. */
   basePath: string;
 }
@@ -151,7 +154,7 @@ interface RawConfig {
   inlineComments?: InlineCommentMode;
   prose?: ProseSettings | null;
   providers?: ProviderRef[];
-  rules?: Record<string, RuleSeverityOverride>;
+  rules?: AuthoredRuleSeverities;
   overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: RuleOptionsConfig;
   naming?: NamingOverride;
@@ -190,7 +193,7 @@ interface ConfigFileInit {
   inlineComments?: InlineCommentMode;
   prose?: ProseSettings | null;
   providers: ProviderRef[];
-  rules: Record<string, RuleSeverityOverride>;
+  rules: AuthoredRuleSeverities;
   overrides: ResolvedRuleOverrideBlock[] | null;
   ruleOptions: RuleOptionsConfig;
   naming: NamingOverride;
@@ -314,7 +317,7 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
 function providerAndRenderSettings(raw: RawConfig, filePath: string) {
   return {
     providers: raw.providers ?? [],
-    rules: raw.rules ?? {},
+    rules: raw.rules === undefined ? {} : raw.rules,
     overrides:
       raw.overrides === null
         ? null
@@ -339,6 +342,21 @@ function matchesOverride(override: ResolvedRuleOverrideBlock, absoluteFilePath: 
     !relativeFilePath.startsWith("../") &&
     override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))
   );
+}
+
+/** Applies authored severities, clearing explicit settings where requested. */
+function applyRuleSeverities(
+  target: Record<string, RuleSeverityOverride>,
+  authored: AuthoredRuleSeverities,
+): void {
+  if (authored === null) {
+    for (const rule of Object.keys(target)) delete target[rule];
+    return;
+  }
+  for (const [rule, severity] of Object.entries(authored)) {
+    if (severity === null) delete target[rule];
+    else target[rule] = severity;
+  }
 }
 
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */
@@ -427,7 +445,7 @@ export class CssDocConfigFile {
     const structureIgnore = new Set<string>();
     const layers = [...configLayers(init.extendsFiles).map((file) => file.authoredSettings), init];
     for (const layer of layers) {
-      Object.assign(severities, layer.rules);
+      applyRuleSeverities(severities, layer.rules);
       if (layer.overrides === null) overrides.length = 0;
       else overrides.push(...layer.overrides);
       Object.assign(naming, layer.naming);
@@ -494,11 +512,11 @@ export class CssDocConfigFile {
     const absoluteFilePath = resolve(filePath);
     const activeOverrides = new Set(this.ruleOverrides);
     for (const layer of configLayers([this])) {
-      Object.assign(severities, layer.authoredSettings.rules);
+      applyRuleSeverities(severities, layer.authoredSettings.rules);
       for (const override of layer.authoredSettings.overrides ?? []) {
         if (!activeOverrides.has(override)) continue;
         if (matchesOverride(override, absoluteFilePath)) {
-          Object.assign(severities, override.rules);
+          applyRuleSeverities(severities, override.rules);
         }
       }
     }

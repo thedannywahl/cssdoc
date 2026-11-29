@@ -58,6 +58,36 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   expect(result?.violations).toEqual([]);
 });
 
+test("lintFiles applies inherited rule resets and matching file overrides", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-reset-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({ rules: { "missing-summary": "error" } }),
+    );
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        extends: ["./base.json"],
+        rules: { "missing-summary": null },
+        overrides: [{ files: "strict.css", rules: { "missing-summary": "error" } }],
+      }),
+    );
+    for (const name of ["normal.css", "strict.css"]) {
+      writeFileSync(join(dir, name), "/** @component button */\n.button {}\n");
+    }
+    const results = lintFiles(["*.css"], dir);
+    expect(results.find((result) => result.file === "normal.css")?.violations).not.toContainEqual(
+      expect.objectContaining({ rule: "missing-summary" }),
+    );
+    expect(results.find((result) => result.file === "strict.css")?.violations).toContainEqual(
+      expect.objectContaining({ rule: "missing-summary", severity: "error" }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test.each([
   [
     "invalid inherited config",
