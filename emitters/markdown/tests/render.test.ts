@@ -1,0 +1,96 @@
+import { parseCssDocs } from "@cssdoc/core";
+import { expect, test } from "vite-plus/test";
+
+import { renderEntry } from "../src/render.ts";
+
+test("renders member, declaration, and modifier facets with optional details", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.since = "1.0";
+  entry.group = "Surfaces";
+  entry.deprecated = "Use panel.";
+  entry.releaseStage = "beta";
+  entry.modifiers.push(
+    { name: "busy", prop: "busy", interaction: true },
+    { name: "old", prop: "old", deprecated: { canonical: "new" } },
+    { name: "legacy", prop: "legacy", deprecated: { note: "Retired" } },
+    { name: "alt", prop: "alt", alias: { canonical: "new" } },
+    { name: "other", prop: "other", description: "@alias Same as new" },
+  );
+  entry.parts.push({ name: "content" });
+  entry.shadowParts.push({ name: "label", description: "Label" });
+  entry.pseudoElements.push({ name: "before" });
+  entry.states.push(
+    { kind: "custom", name: "loading" },
+    { kind: "attribute", name: "expanded", selector: "[aria-expanded=true]" },
+    { kind: "class", name: "open" },
+  );
+  entry.slots.push({ name: "" });
+  entry.cssPropertiesDeclared.push({ name: "--gap" });
+  entry.functions.push({ name: "--size", parameters: [] });
+  entry.animations.push({ name: "fade" });
+  entry.layers.push({ name: "components" });
+  entry.conditions.push({ type: "container", containerName: "card", query: "(width > 20px)" });
+  entry.compat.push("Modern browsers");
+  entry.accessibility = "Add a label.";
+  entry.see.push("Card guide");
+  const page = renderEntry(entry, { includePrivate: true });
+  for (const text of [
+    "Use panel.",
+    "**Since:** 1.0",
+    "**Group:** Surfaces",
+    "_Interaction_",
+    "use `.new`.",
+    "Retired",
+    "maps to `.new`.",
+    "Same as new",
+    "`::part(label)`",
+    "`::before`",
+    "`:state(loading)`",
+    "`[aria-expanded=true]`",
+    "_(default)_",
+    "`--gap`",
+    "`--size`",
+    "`fade`",
+    "`components`",
+    "card (width > 20px)",
+    "Modern browsers",
+    "Add a label.",
+    "Card guide",
+  ]) {
+    expect(page).toContain(text);
+  }
+});
+
+test("renders resolved and unresolved record references with cardinality and nested variants", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.structure = [
+    {
+      selector: ".card",
+      children: [
+        { selector: "@badge:optional", children: [] },
+        { selector: "@component panel:many", children: [] },
+        { selector: ".item", colocated: "#shell", children: [] },
+        {
+          selector: "",
+          children: [],
+          variants: [
+            { nodes: [{ selector: "slot", children: [] }] },
+            { name: "Other", nodes: [{ selector: ".fallback", children: [] }] },
+          ],
+        },
+      ],
+    },
+  ];
+  const page = renderEntry(entry, {
+    includePrivate: true,
+    structureView: "text",
+    resolveComponent: (name) => (name === "badge" ? { name: "Badge", href: "/badge" } : undefined),
+  });
+  expect(page).toContain("Badge (component, 0..1)");
+  expect(page).toContain("panel (component, 0..n)");
+  expect(page).toContain(".item + #shell (component)");
+  expect(page).toContain("(choose one)");
+  expect(page).toContain("Variant 1");
+  expect(page).toContain("‹content›");
+  expect(page).toContain("[Badge](/badge)");
+});
