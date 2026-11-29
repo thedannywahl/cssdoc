@@ -39,7 +39,7 @@ test("a fully documented stylesheet produces no messages", () => {
   const clean = `
 /**
  * @component chip
- * @summary A small labelled tag.
+ * @summary - A small labelled tag.
  * @modifier chip--color-info — Informational.
  */
 .chip { color: red; }

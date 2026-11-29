@@ -231,6 +231,7 @@ test("handles incomplete tags and unannotated members without inventing descript
   expect(doc.releaseStage).toBe("not-a-stage");
   expect(doc.visibility).toBeUndefined();
   expect(doc.cssProperties).toEqual([
+    { name: "--not-a-property", syntax: undefined, description: undefined },
     { name: "--tone", syntax: undefined, description: undefined },
   ]);
   expect(doc.cssStates.get("[disabled]")).toBe("");

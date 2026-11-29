@@ -3765,9 +3765,15 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
   const directory = mkdtempSync(join(root, "packages/core/src/.tsdoc-check-"));
   try {
     const file = join(directory, "tags.ts");
-    const tags = ["module", ...CSSDOC_TAG_NAMES, "unknownCssdocTag"]
-      .map((tag) => ` * @${tag} example`)
-      .join("\n");
+    const tags = [
+      " * @module example",
+      ...CSSDOC_TAGS.map((tag) =>
+        tag.kind === "inline"
+          ? ` * {@${tag.name}${tag.name === "private" ? "" : " example"}}`
+          : ` * @${tag.name} example`,
+      ),
+      " * @unknownCssdocTag example",
+    ].join("\n");
     writeFileSync(file, `/**\n${tags}\n */\nexport const example = 1;\n`);
     for (const cwd of [root, join(root, "packages/core")]) {
       const result = spawnSync(

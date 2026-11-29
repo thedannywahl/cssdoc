@@ -97,7 +97,10 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "structure-and-record-relationships",
     "A parent names an unknown record in `@member` or `@members`.",
   ],
-  "missing-summary": ["doc-comments", "A record lacks a `@summary` description."],
+  "missing-summary": [
+    "doc-comments",
+    "A record lacks a summary in its header or legacy `@summary` tag.",
+  ],
   "unknown-release-stage": [
     "doc-comments",
     "An `@stage` value isn't among the configured release stages.",
@@ -242,6 +245,10 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   "public-ref-to-private-annotation": [
     "doc-comments",
     "A public reference targets an annotation marked private.",
+  ],
+  "record-summary-conflict": [
+    "doc-comments",
+    "Record-header prose and the legacy `@summary` tag provide different summaries.",
   ],
   "record-deprecation-requires-replacement": [
     "doc-comments",

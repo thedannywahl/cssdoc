@@ -10,6 +10,7 @@ import {
 
 test("registers the planned 1.0 authoring rules with their catalog defaults", () => {
   const expected: Partial<Record<RuleId, RuleSeverity>> = {
+    "record-summary-conflict": "warn",
     "malformed-tag-header": "error",
     "missing-prose-divider": "error",
     "unknown-block-tag": "warn",
@@ -19,6 +20,7 @@ test("registers the planned 1.0 authoring rules with their catalog defaults", ()
     "restricted-member-outside-structure": "warn",
   };
   const plannedRules = [
+    "record-summary-conflict",
     "malformed-tag-header",
     "missing-prose-divider",
     "unknown-block-tag",

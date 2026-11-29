@@ -200,6 +200,57 @@ test("configured tag order and since formats diagnose without changing the model
     false,
   );
   expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(entryBefore);
+
+  const malformedOrder = createIndex(`/**
+ * @component button - A button.
+ * @remarks usage Missing divider.
+ * @remarks compat - Compatibility note.
+ */
+.button {}`);
+  const malformedOrderDiagnostics = lintModel(
+    malformedOrder,
+    resolveRuleSeverities({ "tag-order": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { tagOrder: ["remarks.compat", "remarks.usage"] },
+  );
+  expect(malformedOrderDiagnostics.map(({ rule }) => rule)).toEqual(["missing-prose-divider"]);
+});
+
+test("record-header prose takes precedence over a conflicting legacy summary", () => {
+  const sourceIndex = createIndex(`/**
+ * @component button - Header summary.
+ * @summary - Legacy summary.
+ */
+.button {}`);
+  const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry);
+  const diagnostics = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({ "record-summary-conflict": "error" }),
+  ).filter(({ rule }) => rule === "record-summary-conflict");
+
+  expect(sourceIndex.records[0]?.entry.summary).toBe("Header summary.");
+  expect(diagnostics).toMatchObject([
+    {
+      severity: "error",
+      message: "Record-header prose takes precedence over a conflicting @summary value.",
+      span: { start: { line: 3, column: 4 } },
+    },
+  ]);
+  expect(
+    lintModel(sourceIndex, resolveRuleSeverities({ "record-summary-conflict": "off" })).some(
+      ({ rule }) => rule === "record-summary-conflict",
+    ),
+  ).toBe(false);
+  expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
+
+  const sameSummary = createIndex(`/**
+ * @component button - Shared summary.
+ * @summary - Shared summary.
+ */
+.button {}`);
+  expect(lintModel(sameSummary).some(({ rule }) => rule === "record-summary-conflict")).toBe(false);
 });
 
 test("custom-property policy validates authored form and decoded namespaces", () => {
@@ -229,6 +280,79 @@ test("custom-property policy validates authored form and decoded namespaces", ()
     "--acme-space",
     "--other-color",
   ]);
+});
+
+test("authoring grammar diagnostics report malformed, undivided, duplicate, and empty headers", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "privateAlias",
+      syntaxKind: "inline",
+      aliasFor: "private",
+    }),
+  );
+  const source = `/**
+ * @component button A button.
+ * @cssproperty --button-color Button color.
+ * @cssproperty - Missing subject.
+ * @remarks usage
+ * @remarks usage Missing divider.
+ * @remarks useage Typo wins over dependent grammar.
+ * @example -
+ * @example {@private} {@privateAlias} - Private example.
+ * @modifier .button--busy {@interaction} {@interaction} - Busy.
+ * @modifier .button--other {@profile compact} - Other.
+ * @modifier {@interaction} - Missing subject.
+ * @example {@private - Unclosed metadata.
+ */
+.button {}`;
+  const sourceIndex = createIndex(source, { configuration });
+  const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) =>
+    [
+      "malformed-tag-header",
+      "missing-prose-divider",
+      "duplicate-singleton-metadata",
+      "invalid-inline-tag",
+      "empty-prose",
+      "unknown-remark-kind",
+      "invalid-surface-subject",
+    ].includes(rule),
+  );
+  expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
+    ["missing-prose-divider", 2],
+    ["missing-prose-divider", 3],
+    ["malformed-tag-header", 4],
+    ["empty-prose", 5],
+    ["missing-prose-divider", 6],
+    ["unknown-remark-kind", 7],
+    ["empty-prose", 8],
+    ["duplicate-singleton-metadata", 9],
+    ["duplicate-singleton-metadata", 10],
+    ["invalid-inline-tag", 11],
+    ["malformed-tag-header", 12],
+    ["malformed-tag-header", 13],
+  ]);
+  const withUnknownKindDisabled = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({ "unknown-remark-kind": "off" }),
+  ).filter(({ rule }) => rule === "missing-prose-divider");
+  expect(withUnknownKindDisabled.map(({ span }) => span?.start.line)).toEqual([2, 3, 6]);
+  expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
+});
+
+test("structured tag bodies aren't mistaken for prose that needs a divider", () => {
+  const sourceIndex = createIndex(`/**
+ * @component card
+ * @annotations
+ * 1. Keep focus visible.
+ * @example labels=[demo]
+ * const card = document.querySelector(".card");
+ * @ref 1 - Shared interaction guidance.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "missing-prose-divider");
+  expect(diagnostics).toEqual([]);
 });
 
 test("block highlighting follows scanner ownership and configuration", () => {
@@ -532,7 +656,7 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
   expect(
     diagnostics.find((d) => d.record === "chip" && d.rule === "missing-summary")?.fix?.edits[0]
       .text,
-  ).toBe(" * @summary TODO.\n");
+  ).toBe(" * @summary - TODO.\n");
 });
 
 test("missing-summary is disabled by default", () => {

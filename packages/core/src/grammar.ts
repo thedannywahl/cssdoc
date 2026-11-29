@@ -169,7 +169,7 @@ const PROPERTY_TAIL = /^(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as 
   LocalCaptureNames["grammar.PROPERTY_TAIL"]
 >;
 /** Matches a prose separator at the start of a description. */
-const DESCRIPTION_MARKER: RegExp = /^(?:—|-)\s*/u;
+const DESCRIPTION_MARKER: RegExp = /^(?:—|-)(?=\s|$)\s*/u;
 /** Matches a CSS attribute selector at an argument start. */
 const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`, "u");
 /** Parses a description after a block-tag separator. */
@@ -1207,9 +1207,10 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     if (!propertyName) return;
     const propMatch = PROPERTY_TAIL.exec(rest.slice(propertyName.authoredName.length));
     if (propMatch) {
-      const description = requiredCapture(propMatch.groups.description)
-        .trim()
-        .replace(DESCRIPTION_MARKER, "");
+      const authoredDescription = requiredCapture(propMatch.groups.description).trim();
+      const description = DESCRIPTION_MARKER.test(authoredDescription)
+        ? authoredDescription.replace(DESCRIPTION_MARKER, "").trim()
+        : "";
       doc.cssProperties.push({
         name: propertyName.canonicalName,
         syntax: propMatch.groups.syntax,

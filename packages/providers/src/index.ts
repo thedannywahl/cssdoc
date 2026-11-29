@@ -49,6 +49,78 @@ const SEMVER_VERSION: RegExp =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
 /** Splits a version identifier from any malformed trailing prose. */
 const ARGUMENT_WHITESPACE: RegExp = /\s/u;
+/** Finds a line ending while preserving the original tag text. */
+const LINE_ENDING: RegExp = /[\r\n]/u;
+/** Tests one whitespace character without allocating a matcher per diagnostic. */
+const WHITESPACE_CHARACTER: RegExp = /^\s$/u;
+/** Finds the boundary between a record name and unseparated prose. */
+const WHITESPACE_SEQUENCE: RegExp = /\s/u;
+/** Captures the optional CSS syntax descriptor in a property header. */
+const PROPERTY_SYNTAX: RegExp = /^<[^>]+>\s*/u;
+/** Tags whose headers require a structured subject. */
+const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
+  "component",
+  "declaration",
+  "utility",
+  "selector",
+  "modifier",
+  "part",
+  "wrapper",
+  "csspart",
+  "pseudo",
+  "cssproperty",
+  "tokens",
+  "cssstate",
+  "element",
+  "function",
+  "keyframes",
+  "animation",
+  "layer",
+  "container",
+  "supports",
+  "media",
+  "responsive",
+  "member",
+  "memberOf",
+  "members",
+  "affects",
+  "extends",
+  "stage",
+  "since",
+]);
+/** Record tags whose header prose can replace the legacy @summary block. */
+const RECORD_SUMMARY_TAGS: ReadonlySet<string> = new Set(["component", "utility", "declaration"]);
+/** Prose-only tags whose first-line arguments are unambiguously prose. */
+const PROSE_ONLY_TAGS: ReadonlySet<string> = new Set([
+  "summary",
+  "deprecated",
+  "privateRemarks",
+  "usage",
+  "compat",
+  "a11y",
+  "accessibility",
+  "todo",
+]);
+/** Tags whose continuation lines are structured payloads rather than header prose. */
+const STRUCTURED_BODY_TAGS: ReadonlySet<string> = new Set(["annotations", "example", "structure"]);
+/** Scoped 1.0 header metadata permitted for each parent block tag. */
+const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
+  component: new Set(["private"]),
+  utility: new Set(["private"]),
+  declaration: new Set(["private"]),
+  modifier: new Set(["interaction", "global", "deprecated", "replacement", "alias"]),
+  part: new Set(["as"]),
+  wrapper: new Set(["as"]),
+  cssproperty: new Set(["syntax", "initial", "inherits"]),
+  element: new Set(["profile"]),
+  member: new Set(["restricted"]),
+  memberOf: new Set(["restricted"]),
+  example: new Set(["private"]),
+  annotation: new Set(["private"]),
+  ref: new Set(["private"]),
+};
+/** Markdown formatting shells that contain no visible prose. */
+const EMPTY_FORMATTING_SHELL: RegExp = /^(?:\*\*\s*\*\*|__\s*__|\*\s*\*|_\s*_)$/u;
 
 export * from "./types.ts";
 export * from "./syntax.ts";
@@ -244,6 +316,226 @@ function propertySubjectDiagnostics(
   return diagnostics;
 }
 
+/** Removes scoped header metadata before validating a tag's required subject. */
+function headerArgumentWithoutMetadata(tag: AuthoredTag): string {
+  const argumentStart = tag.headerText.indexOf("@") + tag.name.length + 1;
+  const rawArgument = tag.headerText.slice(argumentStart);
+  const leadingWhitespace = rawArgument.length - rawArgument.trimStart().length;
+  const ranges = tag.headerMetadata
+    .map(({ start, end }) => ({
+      start: start - argumentStart - leadingWhitespace,
+      end: end - argumentStart - leadingWhitespace,
+    }))
+    .filter(({ start, end }) => start >= 0 && end <= tag.argument.length)
+    .sort((left, right) => right.start - left.start);
+  let { argument } = tag;
+  for (const { start, end } of ranges) {
+    argument = `${argument.slice(0, start)} ${argument.slice(end)}`;
+  }
+  return argument.trim();
+}
+
+/** Reports a required structured subject omitted from a recognized tag header. */
+function malformedTagHeaderDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+): Diagnostic | undefined {
+  const unclosedMetadata = tag.headerMetadata.find(({ closed }) => !closed);
+  if (unclosedMetadata) {
+    return grammarDiagnostic(
+      "malformed-tag-header",
+      `Inline metadata in "@${tag.name}" must be closed.`,
+      recordName,
+      authoredTagRange(tag, unclosedMetadata.start, unclosedMetadata.end),
+    );
+  }
+  if (!tag.canonicalName || !REQUIRED_SUBJECT_TAGS.has(tag.canonicalName)) return undefined;
+  if (headerArgumentWithoutMetadata(tag)) return undefined;
+  return grammarDiagnostic(
+    "malformed-tag-header",
+    `Block tag "@${tag.name}" requires a subject.`,
+    recordName,
+    tag.span,
+  );
+}
+
+/** Whether prose contains visible text instead of whitespace or an empty Markdown shell. */
+function hasMeaningfulProse(text: string): boolean {
+  const prose = text.trim();
+  return prose.length > 0 && !EMPTY_FORMATTING_SHELL.test(prose);
+}
+
+/** Finds the first visible character in a continuation line, when one exists. */
+function continuationProseRange(tag: AuthoredTag): Diagnostic["span"] {
+  const lineEnding = LINE_ENDING.exec(tag.text);
+  if (!lineEnding) return undefined;
+  let start = lineEnding.index + lineEnding[0].length;
+  while (start < tag.text.length && WHITESPACE_CHARACTER.test(tag.text[start])) start++;
+  if (start === tag.text.length) return undefined;
+  let end = start;
+  while (end < tag.text.length && !LINE_ENDING.test(tag.text[end])) end++;
+  return authoredTagRange(tag, start, end);
+}
+
+/** Creates the common missing-divider diagnostic for a specific source span. */
+function missingDividerDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+  span: Diagnostic["span"],
+): Diagnostic {
+  return grammarDiagnostic(
+    "missing-prose-divider",
+    `Prose on "@${tag.name}" must be preceded by "-" or "—".`,
+    recordName,
+    span,
+  );
+}
+
+/** Finds unseparated prose after a recognized @remarks kind. */
+function missingRemarkDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (tag.canonicalName !== "remarks" || !tag.remarkKind || tag.remarkKindKnown === false) {
+    return undefined;
+  }
+  const prose = tag.argument.slice(tag.remarkKind.length).trim();
+  return hasMeaningfulProse(prose)
+    ? missingDividerDiagnostic(tag, recordName, argumentTokenRange(tag, prose))
+    : undefined;
+}
+
+/** Finds prose-only tag arguments that lack their required divider. */
+function missingProseOnlyDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  return tag.canonicalName &&
+    PROSE_ONLY_TAGS.has(tag.canonicalName) &&
+    hasMeaningfulProse(tag.argument)
+    ? missingDividerDiagnostic(tag, recordName, argumentTokenRange(tag, tag.argument))
+    : undefined;
+}
+
+/** Finds unseparated prose after a custom-property name and optional syntax descriptor. */
+function missingPropertyDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (tag.canonicalName !== "cssproperty") return undefined;
+  const property = parseCssDocPropertyName(tag.argument);
+  if (!property) return undefined;
+  let tail = tag.argument.slice(property.authoredName.length).trim();
+  const syntax = PROPERTY_SYNTAX.exec(tail);
+  if (syntax) tail = tail.slice(syntax[0].length);
+  return hasMeaningfulProse(tail)
+    ? missingDividerDiagnostic(tag, recordName, argumentTokenRange(tag, tail))
+    : undefined;
+}
+
+/** Finds unseparated prose after a record's required name. */
+function missingRecordDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (!tag.canonicalName || !["component", "utility", "declaration"].includes(tag.canonicalName)) {
+    return undefined;
+  }
+  const argument = headerArgumentWithoutMetadata(tag);
+  const subjectEnd = argument.search(WHITESPACE_SEQUENCE);
+  if (subjectEnd < 0) return undefined;
+  const prose = argument.slice(subjectEnd).trim();
+  return hasMeaningfulProse(prose)
+    ? missingDividerDiagnostic(tag, recordName, argumentTokenRange(tag, prose))
+    : undefined;
+}
+
+/** Reports a prose body that can be identified without a divider. */
+function missingProseDividerDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+): Diagnostic | undefined {
+  if (tag.hasDivider || !tag.canonicalName || STRUCTURED_BODY_TAGS.has(tag.canonicalName)) {
+    return undefined;
+  }
+  const specific =
+    missingRemarkDivider(tag, recordName) ??
+    missingProseOnlyDivider(tag, recordName) ??
+    missingRecordDivider(tag, recordName) ??
+    missingPropertyDivider(tag, recordName);
+  if (specific) return specific;
+  const span = continuationProseRange(tag);
+  return span ? missingDividerDiagnostic(tag, recordName, span) : undefined;
+}
+
+/** Reports an explicitly empty prose body on tags whose grammar accepts prose. */
+function emptyProseDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (!tag.canonicalName) return undefined;
+  const proseRequired =
+    tag.canonicalName === "remarks" ||
+    tag.canonicalName === "example" ||
+    tag.canonicalName === "annotation";
+  if (!proseRequired && !tag.hasDivider) return undefined;
+  const prose =
+    tag.canonicalName === "structure"
+      ? (tag.proseText.split(LINE_ENDING, 1)[0] ?? "")
+      : tag.proseText;
+  if (hasMeaningfulProse(prose)) return undefined;
+  const position = tag.hasDivider ? tag.headerText.length : tag.text.length;
+  return grammarDiagnostic(
+    "empty-prose",
+    `Block tag "@${tag.name}" has an empty prose body.`,
+    recordName,
+    authoredTagRange(tag, position, position),
+  );
+}
+
+/** Returns the first body grammar failure, respecting malformed-header precedence. */
+function primaryGrammarDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  const malformedHeader = malformedTagHeaderDiagnostic(tag, recordName);
+  if (malformedHeader) return malformedHeader;
+  const missingDivider = missingProseDividerDiagnostic(tag, recordName);
+  return missingDivider ?? emptyProseDiagnostic(tag, recordName);
+}
+
+/** Reports out-of-scope and repeated singleton metadata in a block header. */
+function headerMetadataDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  const allowed = tag.canonicalName ? HEADER_METADATA_BY_TAG[tag.canonicalName] : undefined;
+  const seen = new Set<string>();
+  const diagnostics: Diagnostic[] = [];
+  for (const metadata of tag.headerMetadata) {
+    if (!allowed?.has(metadata.tag)) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "invalid-inline-tag",
+          `Inline metadata "{@${metadata.tag}}" isn't valid in "@${tag.name}".`,
+          recordName,
+          authoredTagRange(tag, metadata.start, metadata.end),
+        ),
+      );
+      continue;
+    }
+    if (seen.has(metadata.tag)) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "duplicate-singleton-metadata",
+          `Inline metadata "{@${metadata.tag}}" repeats in "@${tag.name}".`,
+          recordName,
+          authoredTagRange(tag, metadata.start, metadata.end),
+        ),
+      );
+    } else {
+      seen.add(metadata.tag);
+    }
+  }
+  return diagnostics;
+}
+
+/** Runs grammar checks only after support and remark-kind precedence have been resolved. */
+function authoredGrammarDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  if (!tag.known || !tag.enabled) return [];
+  if (
+    tag.canonicalName === "remarks" &&
+    tag.remarkKind !== undefined &&
+    (!tag.remarkKindKnown || tag.remarkKindEnabled === false)
+  ) {
+    return [];
+  }
+  const primaryDiagnostic = primaryGrammarDiagnostic(tag, recordName);
+  return [
+    ...(primaryDiagnostic ? [primaryDiagnostic] : []),
+    ...headerMetadataDiagnostics(tag, recordName),
+  ];
+}
+
 /** Classifies unknown and disabled tags and remark kinds without changing the parsed model. */
 function authoredTagSupportDiagnostics(
   tag: NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number],
@@ -312,7 +604,10 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
         singletonTags.add(tag.canonicalName);
       }
     }
-    diagnostics.push(...authoredTagSupportDiagnostics(tag, recordInfo.entry.name));
+    diagnostics.push(
+      ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
+      ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+    );
   }
   return diagnostics;
 }
@@ -387,47 +682,105 @@ function tagOrderPosition(
   return {};
 }
 
+/** Whether malformed grammar prevents reliable tag-order classification. */
+function hasUnusableTagOrderHeader(tag: AuthoredTag, recordName: string): boolean {
+  return Boolean(
+    malformedTagHeaderDiagnostic(tag, recordName) ?? missingProseDividerDiagnostic(tag, recordName),
+  );
+}
+
+/** Tracks the state needed to compare one ordered tag with its predecessor. */
+interface TagOrderState {
+  diagnostics: Diagnostic[];
+  previous?: { position: number; description: string };
+}
+
+/** Adds order diagnostics for one reliably identified authored tag. */
+function appendTagOrderDiagnostics(
+  tag: AuthoredTag,
+  recordName: string,
+  positions: ReadonlyMap<string, number>,
+  state: TagOrderState,
+): void {
+  if (hasUnusableTagOrderHeader(tag, recordName)) return;
+  const current = tagOrderPosition(tag, positions);
+  if (current.ambiguous) {
+    state.diagnostics.push(
+      grammarDiagnostic(
+        "tag-order",
+        `Example labels ${current.ambiguous.map((label) => JSON.stringify(label)).join(", ")} match different configured positions.`,
+        recordName,
+        current.span,
+      ),
+    );
+    return;
+  }
+  if (current.position === undefined) return;
+  const description =
+    tag.canonicalName === "remarks" && tag.remarkKind !== undefined
+      ? `@remarks ${tag.remarkKind}`
+      : tag.canonicalName === "example" && tag.exampleLabels?.length
+        ? `@example ${tag.exampleLabels.join(", ")}`
+        : `@${tag.name}`;
+  if (state.previous !== undefined && current.position < state.previous.position) {
+    state.diagnostics.push(
+      grammarDiagnostic(
+        "tag-order",
+        `Block tag "${description}" is out of the configured order after "${state.previous.description}".`,
+        recordName,
+        tag.span,
+      ),
+    );
+  }
+  state.previous = { position: current.position, description };
+}
+
 /** Checks ordering across configured remark kinds and example labels. */
 function tagOrderDiagnostics(
   recordInfo: CssDocIndex["records"][number],
   configuredOrder: readonly string[],
 ): Diagnostic[] {
+  const state: TagOrderState = { diagnostics: [] };
   const positions = new Map(configuredOrder.map((entry, index) => [entry, index]));
-  const diagnostics: Diagnostic[] = [];
-  let previous: { position: number; description: string } | undefined;
   for (const tag of recordInfo.authoredDocTags ?? []) {
-    const current = tagOrderPosition(tag, positions);
-    if (current.ambiguous) {
-      diagnostics.push(
-        grammarDiagnostic(
-          "tag-order",
-          `Example labels ${current.ambiguous.map((label) => JSON.stringify(label)).join(", ")} match different configured positions.`,
-          recordInfo.entry.name,
-          current.span,
-        ),
-      );
-      continue;
-    }
-    if (current.position === undefined) continue;
-    const description =
-      tag.canonicalName === "remarks" && tag.remarkKind !== undefined
-        ? `@remarks ${tag.remarkKind}`
-        : tag.canonicalName === "example" && tag.exampleLabels?.length
-          ? `@example ${tag.exampleLabels.join(", ")}`
-          : `@${tag.name}`;
-    if (previous !== undefined && current.position < previous.position) {
-      diagnostics.push(
-        grammarDiagnostic(
-          "tag-order",
-          `Block tag "${description}" is out of the configured order after "${previous.description}".`,
-          recordInfo.entry.name,
-          tag.span,
-        ),
-      );
-    }
-    previous = { position: current.position, description };
+    appendTagOrderDiagnostics(tag, recordInfo.entry.name, positions, state);
   }
-  return diagnostics;
+  return state.diagnostics;
+}
+
+/** Reports differing record-header and legacy @summary prose without changing summary precedence. */
+function recordSummaryConflictDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const tags = recordInfo.authoredDocTags ?? [];
+  const recordTag = tags.find(
+    (tag) =>
+      tag.known &&
+      tag.enabled &&
+      RECORD_SUMMARY_TAGS.has(tag.canonicalName ?? "") &&
+      tag.hasDivider &&
+      !malformedTagHeaderDiagnostic(tag, recordInfo.entry.name),
+  );
+  const summaryTag = tags.find(
+    (tag) =>
+      tag.known &&
+      tag.enabled &&
+      tag.canonicalName === "summary" &&
+      tag.hasDivider &&
+      hasMeaningfulProse(tag.proseText),
+  );
+  if (!recordTag || !summaryTag || !hasMeaningfulProse(recordTag.proseText)) return [];
+  const recordSummary = recordTag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
+  const legacySummary = summaryTag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
+  if (recordSummary === legacySummary) return [];
+  return [
+    grammarDiagnostic(
+      "record-summary-conflict",
+      "Record-header prose takes precedence over a conflicting @summary value.",
+      recordInfo.entry.name,
+      summaryTag.span,
+    ),
+  ];
 }
 
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
@@ -447,14 +800,18 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
         recordInfo.entry.name,
         ruleOptions?.sinceFormat,
       );
+      const malformedHeader = malformedTagHeaderDiagnostic(tag, recordInfo.entry.name);
       return [
         ...(formatDiagnostic ? [formatDiagnostic] : []),
-        ...propertySubjectDiagnostics(tag, recordInfo.entry.name, ruleOptions),
+        ...(malformedHeader
+          ? []
+          : propertySubjectDiagnostics(tag, recordInfo.entry.name, ruleOptions)),
       ];
     }),
   );
   return [
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
+    ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
       ? index.records.flatMap((recordInfo) =>

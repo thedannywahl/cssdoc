@@ -21,6 +21,7 @@ import {
   parseDocComment as parseFullDocComment,
   parseInlineLink,
   parseReference,
+  scanInlineMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
   selectExamples,
@@ -171,6 +172,16 @@ test("inline scanner uses the active vocabulary and skips disabled tags", () => 
   expect(
     scanInlineTags("{@link disabled} {@custom value} {@unknown value}", configuration),
   ).toEqual([{ start: 17, end: 32, nameEnd: 25, tag: "link", closed: true }]);
+});
+
+test("header metadata scanning accepts scoped forms of block and inline tags", () => {
+  const header = "@modifier .button--old {@deprecated} {@replacement .button--new} {@interaction}";
+  expect(scanInlineTags(header)).toEqual([]);
+  expect(scanInlineMetadata(header).map(({ tag }) => tag)).toEqual([
+    "deprecated",
+    "replacement",
+    "interaction",
+  ]);
 });
 
 test("inline link labels treat quotes and brackets as plain text", () => {
@@ -1269,10 +1280,10 @@ test("parses a functional custom-state selector in a cssstate tag", () => {
   expect(doc.cssStates.get(":state(open)")).toBe("Open state.");
 });
 
-test("legacy property prose doesn't shorten a hyphenated custom-property name", () => {
+test("custom-property prose requires a description divider", () => {
   const doc = parseDocComment("/** @cssproperty --button-color Button color. */");
   expect(doc.cssProperties).toEqual([
-    { name: "--button-color", syntax: undefined, description: "Button color." },
+    { name: "--button-color", syntax: undefined, description: undefined },
   ]);
 });
 

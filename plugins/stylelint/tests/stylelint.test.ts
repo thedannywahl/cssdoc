@@ -181,7 +181,7 @@ test("a fully documented stylesheet produces no warnings", async () => {
   const clean = `
 /**
  * @component chip
- * @summary A small labelled tag.
+ * @summary - A small labelled tag.
  * @modifier -color-info — Informational.
  */
 .chip { color: red; }
@@ -201,7 +201,7 @@ test("name-not-in-css points at the @modifier tag's own line, not the whole doc-
   const css = `
 /**
  * @component chip
- * @summary A small labelled tag.
+ * @summary - A small labelled tag.
  * @modifier -color-nope — Doesn't exist in any selector.
  */
 .chip { color: green; }

@@ -11,9 +11,10 @@ import {
   PAREN_OPEN_CHAR,
   PIPE_CHAR,
 } from "@cssdoc/regex";
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 
 import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
-import { CssDocConfiguration } from "./configuration.ts";
+import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { safeProseUrl } from "./prose-url.ts";
 import {
@@ -27,6 +28,17 @@ const NAME = /^(?<name>[A-Za-z][\w-]*)(?=\s|\}|$)/u as NamedRegExp<
   LocalCaptureNames["inline.NAME"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Block-tag names that also have a scoped header-metadata form in 1.0. */
+const HEADER_METADATA_BLOCK_TAGS: ReadonlySet<string> = new Set([
+  "alias",
+  "deprecated",
+  "global",
+  "interaction",
+]);
+/** Inline-tag names that the canonical vocabulary restricts to block headers. */
+const HEADER_ONLY_METADATA_TAGS: ReadonlySet<string> = new Set(
+  CSSDOC_TAGS.filter(({ headerOnly }) => headerOnly).map(({ name }) => name),
+);
 /** A recognized inline tag, with UTF-16 offsets relative to the scanned text. */
 export interface InlineTag {
   /** Inclusive offset of the opening brace. */
@@ -160,24 +172,35 @@ function isEscapedOpener(text: string, start: number): boolean {
   return slashes % 2 !== 0;
 }
 
+/** Resolves a tag definition accepted in the selected inline scope. */
+function supportedInlineDefinition(
+  name: string,
+  configuration: CssDocConfiguration,
+  headerMetadata: boolean,
+): CssDocTagDefinition | undefined {
+  const definition = configuration.tryGetTagDefinition(name);
+  if (!definition || !configuration.isTagSupported(definition)) return undefined;
+  const isHeaderOnly =
+    HEADER_ONLY_METADATA_TAGS.has(definition.canonicalName) ||
+    HEADER_METADATA_BLOCK_TAGS.has(definition.canonicalName);
+  const isInline = definition.syntaxKind === "inline" && (headerMetadata || !isHeaderOnly);
+  const isHeaderMetadata = headerMetadata && isHeaderOnly;
+  return isInline || isHeaderMetadata ? definition : undefined;
+}
+
 /** Recognizes a supported inline tag at one source offset. */
 function inlineTagAt(
   text: string,
   start: number,
   configuration: CssDocConfiguration,
+  headerMetadata = false,
 ): { tag: InlineTag; end: number } | undefined {
   if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
   if (isEscapedOpener(text, start)) return undefined;
   const name = NAME.exec(text.slice(start + 2))?.groups.name;
   if (!name) return undefined;
-  const definition = configuration.tryGetTagDefinition(name);
-  if (
-    !definition ||
-    definition.syntaxKind !== "inline" ||
-    !configuration.isTagSupported(definition)
-  ) {
-    return undefined;
-  }
+  const definition = supportedInlineDefinition(name, configuration, headerMetadata);
+  if (!definition) return undefined;
   const nameEnd = start + 2 + name.length;
   const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
   const closed = end < text.length;
@@ -205,9 +228,32 @@ export function scanInlineTags(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): InlineTag[] {
+  return scanInlineTagsInScope(text, configuration, false);
+}
+
+/**
+ * Scan recognized inline metadata in a block-tag header, including metadata aliases of block tags.
+ *
+ * @param text - Header text, excluding any prose divider and body.
+ * @param configuration - Active tag vocabulary.
+ * @returns Metadata ranges in source order.
+ */
+export function scanInlineMetadata(
+  text: string,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): InlineTag[] {
+  return scanInlineTagsInScope(text, configuration, true);
+}
+
+/** Scans tags in the selected prose or header-metadata scope. */
+function scanInlineTagsInScope(
+  text: string,
+  configuration: CssDocConfiguration,
+  headerMetadata: boolean,
+): InlineTag[] {
   const result: InlineTag[] = [];
   for (let start = 0; start + 1 < text.length; start++) {
-    const scanned = inlineTagAt(text, start, configuration);
+    const scanned = inlineTagAt(text, start, configuration, headerMetadata);
     if (!scanned) continue;
     result.push(scanned.tag);
     start = scanned.end;

@@ -44,7 +44,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component button",
-      " * @summary A button.",
+      " * @summary - A button.",
       " */",
       ".button {}",
       ".button.-size-sm {}",
@@ -55,7 +55,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component menu",
-      " * @summary A menu.",
+      " * @summary - A menu.",
       " */",
       ".menu { min-width: 10rem; }",
       "@scope (.menu) {",
@@ -68,7 +68,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component switch",
-      " * @summary A toggle.",
+      " * @summary - A toggle.",
       " * @csspart thumb",
       " */",
       ".switch {}",
@@ -81,7 +81,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component button",
-      " * @summary A button.",
+      " * @summary - A button.",
       " * @modifier -variant-old — @deprecated",
       " */",
       ".button {}",
@@ -94,7 +94,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component breadcrumb",
-      " * @summary Breadcrumb navigation.",
+      " * @summary - Breadcrumb navigation.",
       " * @modifier -size-small — @alias (a canonical name isn't picked yet)",
       " */",
       ".breadcrumb {}",
@@ -106,7 +106,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component chip",
-      " * @summary A small labelled tag.",
+      " * @summary - A small labelled tag.",
       " * @modifier -color-nope — Doesn't exist in any selector.",
       " */",
       ".chip { color: green; }",
@@ -118,7 +118,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component tabs",
-      " * @summary Tabs.",
+      " * @summary - Tabs.",
       " * @part .list — The row.",
       " * @structure",
       " * .tabs {",
@@ -134,7 +134,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component shell",
-      " * @summary A shell.",
+      " * @summary - A shell.",
       " * @structure",
       " * .shell {",
       " *   .tabs-list:optional:is(.unknown-card) {}",
@@ -148,7 +148,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component card",
-      " * @summary A card.",
+      " * @summary - A card.",
       " * @annotations",
       " * 1. Keep focus ring.",
       " * @ref 2",
@@ -161,7 +161,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component table-cell",
-      " * @summary A table cell.",
+      " * @summary - A table cell.",
       " * @memberOf ghost-table",
       " */",
       ".table-cell {}",
@@ -172,13 +172,13 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component tabs",
-      " * @summary Tabs.",
+      " * @summary - Tabs.",
       " * @members tab, ghost-panel",
       " */",
       ".tabs {}",
       "/**",
       " * @component tab",
-      " * @summary A tab.",
+      " * @summary - A tab.",
       " */",
       ".tab {}",
     ].join("\n"),
@@ -189,7 +189,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component table",
-      " * @summary A data table.",
+      " * @summary - A data table.",
       " * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.",
       " */",
       ".table {}",
@@ -201,7 +201,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component slider",
-      " * @summary A slider.",
+      " * @summary - A slider.",
       " * @cssproperty --track — the rail.",
       " */",
       "@property --track {",
@@ -217,7 +217,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component slider",
-      " * @summary A slider.",
+      " * @summary - A slider.",
       " * @cssproperty --track — the rail.",
       " */",
       "@property --track {",
@@ -233,7 +233,7 @@ const FIXTURES: Fixture[] = [
     css: [
       "/**",
       " * @component slider",
-      " * @summary A slider.",
+      " * @summary - A slider.",
       " * @cssproperty --track — the rail.",
       " */",
       "@property --track {",
@@ -255,7 +255,7 @@ const SCOPED_FIXTURE: Fixture = {
   css: [
     "/**",
     " * @component panel",
-    " * @summary A panel.",
+    " * @summary - A panel.",
     " * @part .ghost — A part no selector defines.",
     " * @structure",
     " * .panel {",
@@ -402,7 +402,7 @@ const CROSS_HOST_FILES = [
     source: [
       "/* cssdoc-expect-error missing-summary */",
       "/** @component documented",
-      " * @summary A documented card.",
+      " * @summary - A documented card.",
       " */",
       ".documented {}",
     ].join("\n"),

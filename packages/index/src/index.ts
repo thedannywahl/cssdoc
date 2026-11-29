@@ -25,6 +25,7 @@ import {
   type StructureNode,
   type StructureVariant,
   type CssDocTagDefinition,
+  type InlineTag,
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   isCssDocComment,
@@ -33,6 +34,7 @@ import {
   parseDocComment,
   recordNameOf,
   resolveModifierConvention,
+  scanInlineMetadata,
   splitModifierArg,
   splitPartArg,
 } from "@cssdoc/core";
@@ -155,8 +157,14 @@ export interface AuthoredDocTag {
   canonicalName?: string;
   /** Full framing-free block content. */
   text: string;
+  /** First-line header text through the subject and metadata, excluding a prose divider. */
+  headerText: string;
+  /** Recognized scoped metadata in the header, with canonical names and relative ranges. */
+  headerMetadata: readonly InlineTag[];
   /** Header argument before the prose divider, or the complete first-line argument if absent. */
   argument: string;
+  /** Prose after the divider, or continuation lines when no divider is present. */
+  proseText: string;
   /** Whether the first line contains a top-level prose divider. */
   hasDivider: boolean;
   /** Whether the tag is registered in the active configuration. */
@@ -435,6 +443,21 @@ function authoredTagArgument(block: DocCommentBlock, tagEnd: number): string {
   return block.text.slice(tagEnd, block.header?.argumentEnd ?? end).trim();
 }
 
+/** Returns the first-line header through its argument and inline metadata. */
+function authoredTagHeaderText(block: DocCommentBlock): string {
+  const end = block.header?.dividerStart ?? firstLineEnd(block.text);
+  return block.text.slice(0, end);
+}
+
+/** Returns prose after the first-line divider or any continuation lines. */
+function authoredTagProseText(block: DocCommentBlock): string {
+  const end = firstLineEnd(block.text);
+  if (block.header) return block.text.slice(block.header.proseStart);
+  const lineEndingLength =
+    block.text[end] === "\r" && block.text[end + 1] === "\n" ? 2 : block.text[end] ? 1 : 0;
+  return block.text.slice(end + lineEndingLength);
+}
+
 /** Finds the optional first-word kind of an `@remarks` header. */
 function authoredRemarkKind(block: DocCommentBlock, tagEnd: number): string | undefined {
   const argument = authoredTagArgument(block, tagEnd);
@@ -506,13 +529,17 @@ function authoredDocTags(
       entry,
       exampleIndex,
     );
+    const headerText = authoredTagHeaderText(block);
     const start = base ? commentPositionAt(raw, block.start, base) : undefined;
     const end = base ? commentPositionAt(raw, block.end, base) : undefined;
     return {
       name,
       ...(canonicalName === undefined ? {} : { canonicalName }),
       text: block.text,
+      headerText,
+      headerMetadata: scanInlineMetadata(headerText, configuration),
       argument: authoredTagArgument(block, tagEnd),
+      proseText: authoredTagProseText(block),
       hasDivider: block.header !== undefined,
       ...support,
       ...(remarkKind === undefined

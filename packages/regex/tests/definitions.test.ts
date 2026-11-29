@@ -105,7 +105,11 @@ const SINGLE_VALUE_PATTERNS = new Set([
   "TRAILING_BRACKET",
   "CSSDOC_PRIVATE_INLINE",
 ]);
-const TWO_VALUE_PATTERNS = new Set(["SPACE_TAB", "HTML_LIKE_CLASS_ATTRIBUTE_NAME"]);
+const TWO_VALUE_PATTERNS = new Set([
+  "SPACE_TAB",
+  "HTML_LIKE_CLASS_ATTRIBUTE_NAME",
+  "CSSDOC_DESCRIPTION_SEPARATOR",
+]);
 
 function matchesFixture(name: string, def: UnifiedPatternDef, input: string): boolean {
   if (def.tier === 0 && (name.endsWith("_CHAR") || name.endsWith("_TEXT"))) {

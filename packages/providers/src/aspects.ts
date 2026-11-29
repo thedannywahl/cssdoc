@@ -465,7 +465,7 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
         message: `Record "${info.entry.name}" has no ${AT_CHAR}summary.`,
         record: info.entry.name,
         span: info.span,
-        fix: scaffoldDocLine(info.span, `${AT_CHAR}summary TODO.`),
+        fix: scaffoldDocLine(info.span, `${AT_CHAR}summary - TODO.`),
       }),
     );
   }

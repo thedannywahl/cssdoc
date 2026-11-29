@@ -299,7 +299,7 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   );
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
   const fixed = readFileSync(join(dir, "a.css"), "utf8");
-  expect(fixed).toContain(" * @summary TODO.\n");
+  expect(fixed).toContain(" * @summary - TODO.\n");
   expect(fixed).toContain(" * @modifier -size-sm — TODO.\n");
   expect(result.output).toBe("");
   expect(result.exitCode).toBe(0);

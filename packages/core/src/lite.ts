@@ -35,6 +35,7 @@ export { cssDocEntrySchema, cssDocSchema } from "./generated/model-schema.ts";
 export {
   fencedProseRanges,
   parseInlineLink,
+  scanInlineMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
 } from "./inline.ts";

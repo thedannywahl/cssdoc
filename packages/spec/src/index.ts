@@ -33,6 +33,8 @@ export interface CssdocTag {
   aliasFor?: string;
   /** Whether the tag may appear more than once in a comment. */
   allowMultiple?: boolean;
+  /** Whether an inline tag is valid only in a block-tag header. */
+  headerOnly?: boolean;
   /** For `record` tags, the {@link CssdocRecordKind} the tag selects. */
   recordKind?: CssdocRecordKind;
   /** For the argument-bearing tags, the shape of the token that follows the tag. */
@@ -372,6 +374,48 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   { name: "link", kind: "inline", description: "An inline link to another record or a URL." },
   { name: "private", kind: "inline", description: "Marks the containing item as private." },
   { name: "inheritDoc", kind: "inline", description: "Inherits prose from another record." },
+  {
+    name: "as",
+    kind: "inline",
+    headerOnly: true,
+    description: "Overrides the name derived from a CSS selector.",
+  },
+  {
+    name: "replacement",
+    kind: "inline",
+    headerOnly: true,
+    description: "Names a deprecated modifier's replacement.",
+  },
+  {
+    name: "restricted",
+    kind: "inline",
+    headerOnly: true,
+    description: "Restricts a member to its declared parent.",
+  },
+  {
+    name: "syntax",
+    kind: "inline",
+    headerOnly: true,
+    description: "Declares a custom property's value syntax.",
+  },
+  {
+    name: "initial",
+    kind: "inline",
+    headerOnly: true,
+    description: "Declares a custom property's initial value.",
+  },
+  {
+    name: "inherits",
+    kind: "inline",
+    headerOnly: true,
+    description: "Declares whether a custom property inherits.",
+  },
+  {
+    name: "profile",
+    kind: "inline",
+    headerOnly: true,
+    description: "Selects an element-constraint profile.",
+  },
   {
     name: "label",
     kind: "inline",

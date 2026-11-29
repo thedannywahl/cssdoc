@@ -281,6 +281,41 @@ LabelTag :
 PrivateTag :
     InlineOpen `private` InlineClose
 
+AsMetadata :
+    InlineOpen `as` WhiteSpace Identifier InlineClose
+
+ReplacementMetadata :
+    InlineOpen `replacement` WhiteSpace CssReference InlineClose
+
+RestrictedMetadata :
+    InlineOpen `restricted` InlineClose
+
+SyntaxMetadata :
+    InlineOpen `syntax` WhiteSpace SyntaxDescriptor InlineClose
+
+InitialMetadata :
+    InlineOpen `initial` WhiteSpace MetadataArgument InlineClose
+
+InheritsMetadata :
+    InlineOpen `inherits` WhiteSpace Identifier InlineClose
+
+ProfileMetadata :
+    InlineOpen `profile` WhiteSpace Identifier InlineClose
+
+MetadataArgument ::
+    > one or more characters up to the matching inline close brace
+
+// These values are recognized in block headers only; their allowed parent tags are defined by the
+// CSSDoc vocabulary. They aren't part of Description or the prose InlineTag production.
+HeaderMetadata :
+    AsMetadata
+    ReplacementMetadata
+    RestrictedMetadata
+    SyntaxMetadata
+    InitialMetadata
+    InheritsMetadata
+    ProfileMetadata
+
 InlineTag :
     LinkTag
     InheritDocTag

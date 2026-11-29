@@ -52,6 +52,13 @@
     { "tagName": "@memberOf", "syntaxKind": "block" },
     { "tagName": "@members", "syntaxKind": "block" },
     { "tagName": "@member", "syntaxKind": "block", "allowMultiple": true },
-    { "tagName": "@private", "syntaxKind": "inline" }
+    { "tagName": "@private", "syntaxKind": "inline" },
+    { "tagName": "@as", "syntaxKind": "inline" },
+    { "tagName": "@replacement", "syntaxKind": "inline" },
+    { "tagName": "@restricted", "syntaxKind": "inline" },
+    { "tagName": "@syntax", "syntaxKind": "inline" },
+    { "tagName": "@initial", "syntaxKind": "inline" },
+    { "tagName": "@inherits", "syntaxKind": "inline" },
+    { "tagName": "@profile", "syntaxKind": "inline" }
   ]
 }

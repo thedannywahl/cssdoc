@@ -4,15 +4,18 @@ The canonical cssdoc tag vocabulary — the single source of truth for the doc-c
 the parser and every syntax grammar. Zero dependencies, data only.
 
 Each tag carries its name, syntactic `kind` (`record` / `block` / `modifier` / `inline`), any
-`aliasFor` target, whether it `allowMultiple`, its `recordKind` (for record tags), and its `argument`
-shape (for the three argument-bearing tags: `@modifier`, `@part`/`@slot`, `@cssproperty`).
+`aliasFor` target, whether it `allowMultiple`, whether inline syntax is `headerOnly`, its `recordKind`
+(for record tags), and its `argument` shape (for `@modifier`, `@part`/`@slot`, and `@cssproperty`).
 
 ```ts
 import { CSSDOC_TAGS, cssdocTagNamesByKind, cssdocTagNamesByArgument } from "@cssdoc/spec";
 
-cssdocTagNamesByKind("inline"); // ["link", "inheritDoc", "label"]
+cssdocTagNamesByKind("inline"); // ["link", "private", "inheritDoc", "as", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "label"]
 cssdocTagNamesByArgument("custom-property"); // ["cssproperty", "property"]
 ```
+
+Header metadata scanning also accepts scoped forms of `@interaction`, `@global`, `@deprecated`, and
+`@alias`, whose block-tag definitions remain unchanged.
 
 ## Consumers
 

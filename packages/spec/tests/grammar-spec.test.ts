@@ -49,29 +49,46 @@ test("the grammar includes every standard tag in its reachable block or inline p
       .filter((element): element is Production => element instanceof Production)
       .map((production) => [production.name.text, production]),
   );
-  const reachable = new Set<string>();
-  const terminals = new Set<string>();
-  const visit = (node: Node): void => {
-    if (node instanceof TerminalLiteral && node.text) terminals.add(node.text);
-    if (node instanceof Nonterminal && node.name.text && !reachable.has(node.name.text)) {
-      reachable.add(node.name.text);
-      const target = productions.get(node.name.text);
-      if (target) visit(target);
-    }
-    for (const child of node.children()) visit(child);
+  const collectTerminals = (root: Production): Set<string> => {
+    const reachable = new Set<string>();
+    const terminals = new Set<string>();
+    const visit = (node: Node): void => {
+      if (node instanceof TerminalLiteral && node.text) terminals.add(node.text);
+      if (node instanceof Nonterminal && node.name.text && !reachable.has(node.name.text)) {
+        reachable.add(node.name.text);
+        const target = productions.get(node.name.text);
+        if (target) visit(target);
+      }
+      for (const child of node.children()) visit(child);
+    };
+    visit(root);
+    return terminals;
   };
   const block = productions.get("BlockTag");
   const inline = productions.get("InlineTag");
+  const headerMetadata = productions.get("HeaderMetadata");
   expect(block).toBeDefined();
   expect(inline).toBeDefined();
-  if (!block || !inline) throw new Error("Missing tag productions");
-  visit(block);
-  visit(inline);
+  expect(headerMetadata).toBeDefined();
+  if (!block || !inline || !headerMetadata) throw new Error("Missing tag productions");
+  const terminals = new Set([
+    ...collectTerminals(block),
+    ...collectTerminals(inline),
+    ...collectTerminals(headerMetadata),
+  ]);
+  const proseInlineTerminals = collectTerminals(inline);
+  const metadataTerminals = collectTerminals(headerMetadata);
 
   const missing = CSSDOC_TAGS.filter((tag) =>
     tag.kind === "inline" ? !terminals.has(tag.name) : !terminals.has(`@${tag.name}`),
   ).map((tag) => tag.name);
   expect(missing).toEqual([]);
+  expect(
+    CSSDOC_TAGS.filter((tag) => tag.headerOnly).every(({ name }) => metadataTerminals.has(name)),
+  ).toBe(true);
+  expect(
+    CSSDOC_TAGS.filter((tag) => tag.headerOnly).some(({ name }) => proseInlineTerminals.has(name)),
+  ).toBe(false);
 });
 
 test("the grammar includes each supported description separator", async () => {

@@ -30,6 +30,7 @@ export const RULE_CATALOG = {
   "invalid-property-value": { severity: "warn", applicability: "both" },
   "invalid-fallback-value": { severity: "warn", applicability: "both" },
   "cssdoc-directive": { severity: "warn", applicability: "authoring" },
+  "record-summary-conflict": { severity: "warn", applicability: "authoring" },
   "malformed-tag-header": { severity: "error", applicability: "authoring" },
   "missing-prose-divider": { severity: "error", applicability: "authoring" },
   "duplicate-singleton-tag": { severity: "error", applicability: "authoring" },

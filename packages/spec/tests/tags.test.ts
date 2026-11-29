@@ -44,7 +44,19 @@ test("every alias points at a real canonical tag of the same kind", () => {
 });
 
 test("exposes the groups grammars need", () => {
-  expect(cssdocTagNamesByKind("inline")).toEqual(["link", "private", "inheritDoc", "label"]);
+  expect(cssdocTagNamesByKind("inline")).toEqual([
+    "link",
+    "private",
+    "inheritDoc",
+    "as",
+    "replacement",
+    "restricted",
+    "syntax",
+    "initial",
+    "inherits",
+    "profile",
+    "label",
+  ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
   expect(cssdocTagNamesByArgument("part-name")).toEqual(["part", "csspart", "wrapper", "slot"]);
   expect(cssdocTagNamesByArgument("custom-property")).toEqual([
@@ -77,4 +89,18 @@ test("the new hoisted tags are registered with the expected kinds", () => {
   for (const name of ["alpha", "beta", "experimental", "internal", "public", "stable"]) {
     expect(byName(name)).toBeUndefined();
   }
+});
+
+test("metadata-only inline tags are marked as header-scoped", () => {
+  const headerOnly = CSSDOC_TAGS.filter(({ headerOnly: isHeaderOnly }) => isHeaderOnly);
+  expect(headerOnly.map(({ name }) => name)).toEqual([
+    "as",
+    "replacement",
+    "restricted",
+    "syntax",
+    "initial",
+    "inherits",
+    "profile",
+  ]);
+  expect(headerOnly.every(({ kind }) => kind === "inline")).toBe(true);
 });

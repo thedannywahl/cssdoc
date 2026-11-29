@@ -35,13 +35,17 @@ test("reports unknown and removed release stages while accepting configured stag
   expect(
     lintModel(configuredIndex).filter((item) => item.rule === "unknown-release-stage"),
   ).toEqual([]);
-  expect(lintModel(unknownIndex)).toMatchObject([
+  expect(
+    lintModel(unknownIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toMatchObject([
     {
       rule: "unknown-release-stage",
       message: 'Release stage "future" isn\'t configured.',
     },
   ]);
-  expect(lintModel(removedIndex)).toMatchObject([{ rule: "unknown-release-stage" }]);
+  expect(
+    lintModel(removedIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toMatchObject([{ rule: "unknown-release-stage" }]);
 });
 
 test("suggests the configured release-stage vocabulary", () => {
