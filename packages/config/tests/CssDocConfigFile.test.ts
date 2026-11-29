@@ -312,6 +312,56 @@ test("naming null resets inherited conventions by object or field", () => {
   }
 });
 
+test("render resets clear inherited options and restore surface defaults", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      render: {
+        includeInternal: true,
+        headingPrefix: "Base: ",
+        sectionOrder: ["examples"],
+        exampleFilters: {
+          markdown: { labels: ["docs"] },
+          html: { labels: ["docs"] },
+        },
+      },
+    });
+    write("partial-reset.json", {
+      extends: ["./base.json"],
+      render: {
+        includeInternal: null,
+        headingPrefix: null,
+        sectionOrder: null,
+        exampleFilters: { markdown: null },
+      },
+    });
+    write("filter-reset.json", {
+      extends: ["./base.json"],
+      render: { exampleFilters: null },
+    });
+    write("all-reset.json", { extends: ["./base.json"], render: null });
+    const partial = CssDocConfigFile.loadFile(join(dir, "partial-reset.json"));
+    expect(partial.getErrorSummary()).toBe("");
+    expect(partial.render).toEqual({
+      exampleFilters: { markdown: null, html: { labels: ["docs"] } },
+    });
+    const all = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+    expect(all.getErrorSummary()).toBe("");
+    expect(all.render).toEqual({});
+    const filterReset = CssDocConfigFile.loadFile(join(dir, "filter-reset.json"));
+    expect(filterReset.getErrorSummary()).toBe("");
+    expect(filterReset.render).toEqual({
+      includeInternal: true,
+      headingPrefix: "Base: ",
+      sectionOrder: ["examples"],
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {

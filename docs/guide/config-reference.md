@@ -26,7 +26,7 @@ by the schema.
 | [`ruleOptions`](#ruleoptions)               | `object \| null`                                 | Per option | Tune behavior shared by lint rules.                                        |
 | [`naming`](#naming)                         | `object \| null`                                 | —          | Enforce naming conventions for component and part classes.                 |
 | [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
-| [`render`](#render-options)                 | `object`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
+| [`render`](#render-options)                 | `object \| null`                                 | Per option | Set defaults for generated pages and editor hovers.                        |
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
@@ -985,18 +985,20 @@ Entries can be literal names or simple globs, where `*` matches any run of chara
 
 ## Render options
 
-The `render` object supplies defaults to consumers. Explicit emitter options override them.
+The `render` object supplies defaults to consumers. Explicit emitter options override them. Set
+`render` to `null` to clear all inherited options, or an individual option to `null` to use its
+consumer default.
 
-| Property               | Type                            | Purpose                                                                                                   |
-| ---------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `includeInternal`      | boolean                         | Include records marked `@visibility internal`; defaults to `false`.                                       |
-| `sectionOrder`         | string[]                        | Order and include record-page sections. Omitted section keys are dropped.                                 |
-| `headingPrefix`        | string                          | Prefix each record-page title.                                                                            |
-| `baseHref`             | string                          | Base URL for `@related` links and index/sidebar links.                                                    |
-| `structureView`        | `"text" \| "diagram" \| "both"` | Choose the structure tree, flowchart, or both; defaults to `both`.                                        |
-| `structureVariantView` | `"diagram" \| "sections"`       | Render structure variants as one combined diagram or separate variant subsections; defaults to `diagram`. |
-| `groups`               | string[]                        | Put named sidebar/index groups first in the listed order; unlisted groups follow the default order.       |
-| `exampleFilters`       | object                          | Filter examples independently for Markdown, HTML, and hover.                                              |
+| Property               | Type                                    | Purpose                                                                                                       |
+| ---------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `includeInternal`      | `boolean \| null`                       | Include records marked `@visibility internal`; `null` resets to `false`.                                      |
+| `sectionOrder`         | `string[] \| null`                      | Order and include record-page sections; `null` restores the consumer default.                                 |
+| `headingPrefix`        | `string \| null`                        | Prefix each record-page title; `null` removes an inherited prefix.                                            |
+| `baseHref`             | `string \| null`                        | Base URL for `@related` links and index/sidebar links; `null` removes an inherited base URL.                  |
+| `structureView`        | `"text" \| "diagram" \| "both" \| null` | Choose the structure tree, flowchart, or both; `null` restores `both`.                                        |
+| `structureVariantView` | `"diagram" \| "sections" \| null`       | Render structure variants as one combined diagram or separate variant subsections; `null` restores `diagram`. |
+| `groups`               | `string[] \| null`                      | Put named sidebar/index groups first in the listed order; `null` restores the consumer default.               |
+| `exampleFilters`       | `object \| null`                        | Filter examples independently for Markdown, HTML, and hover; `null` clears all inherited filters.             |
 
 ### Sections and structure views
 

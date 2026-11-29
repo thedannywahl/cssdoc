@@ -9,7 +9,7 @@ import { RULE_CATALOG } from "@cssdoc/core/lite";
 
 /** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
-  description: "Select examples by label; null disables an inherited filter.",
+  description: "Select examples by label; null resets to the surface default.",
   oneOf: [
     { type: "null" },
     {
@@ -301,24 +301,29 @@ export const cssDocSchema: Record<string, unknown> = {
     },
     render: {
       description:
-        "Presentation options for CSS API pages and editor hovers. Explicit emitter options still override these.",
-      type: "object",
+        "Presentation options for CSS API pages and editor hovers; null clears inherited settings.",
+      type: ["object", "null"],
       additionalProperties: false,
       properties: {
         includeInternal: {
           description: "Include records marked @visibility internal in generated API pages.",
-          type: "boolean",
+          type: ["boolean", "null"],
           default: false,
         },
         exampleFilters: {
-          type: "object",
-          additionalProperties: false,
-          properties: { markdown: exampleFilter, html: exampleFilter, hover: exampleFilter },
+          anyOf: [
+            { type: "null" },
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: { markdown: exampleFilter, html: exampleFilter, hover: exampleFilter },
+            },
+          ],
         },
         sectionOrder: {
           description:
             "Order (and inclusion) of the reorderable ## sections on a record page; omitted keys are dropped.",
-          type: "array",
+          type: ["array", "null"],
           items: {
             enum: [
               "demo",
@@ -348,26 +353,26 @@ export const cssDocSchema: Record<string, unknown> = {
         },
         headingPrefix: {
           description: 'Prefix for each record page title, e.g. "CSS:".',
-          type: "string",
+          type: ["string", "null"],
         },
         baseHref: {
           description: "Base href for @related cross-links and the sidebar/index links.",
-          type: "string",
+          type: ["string", "null"],
         },
         structureView: {
           description:
             'Which Structure representation(s) to emit: "text" tree, "diagram" flowchart, or "both" (default).',
-          enum: ["text", "diagram", "both"],
+          enum: ["text", "diagram", "both", null],
         },
         structureVariantView: {
           description:
             'How alternative DOM shapes (from top-level @variant blocks in @structure) render: "diagram" (default) emits one combined flowchart with a labelled subgraph per variant; "sections" emits a "### Variant: <name>" subsection per variant.',
-          enum: ["diagram", "sections"],
+          enum: ["diagram", "sections", null],
         },
         groups: {
           description:
             "Explicit sidebar/index group order. Listed group labels come first, in this order; unlisted groups follow the default order (record kinds, then custom @group groups).",
-          type: "array",
+          type: ["array", "null"],
           items: { type: "string" },
         },
       },

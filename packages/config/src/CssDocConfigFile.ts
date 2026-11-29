@@ -103,6 +103,58 @@ interface RenderConfig {
   groups?: readonly string[];
 }
 
+/** Authored render settings can reset inherited options or the full render map. */
+type AuthoredRenderConfig = {
+  [K in keyof RenderConfig]?: K extends "exampleFilters"
+    ? RenderConfig[K] | null
+    : RenderConfig[K] | null;
+};
+
+/** Applies an optional render setting, removing an inherited value when reset. */
+function mergeRenderSetting<K extends keyof RenderConfig>(
+  target: RenderConfig,
+  key: K,
+  value: RenderConfig[K] | null | undefined,
+): void {
+  if (value === null) delete target[key];
+  else if (value !== undefined) target[key] = value;
+}
+
+/** Merges render settings in layer order, with filters merged by surface. */
+function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): void {
+  if (next === null) {
+    for (const key of [
+      "exampleFilters",
+      "includeInternal",
+      "sectionOrder",
+      "headingPrefix",
+      "baseHref",
+      "structureView",
+      "structureVariantView",
+      "groups",
+    ] as const) {
+      delete target[key];
+    }
+    return;
+  }
+  const { exampleFilters, ...settings } = next;
+  for (const key of [
+    "includeInternal",
+    "sectionOrder",
+    "headingPrefix",
+    "baseHref",
+    "structureView",
+    "structureVariantView",
+    "groups",
+  ] as const) {
+    mergeRenderSetting(target, key, settings[key]);
+  }
+  if (exampleFilters === null) delete target.exampleFilters;
+  else if (exampleFilters !== undefined) {
+    target.exampleFilters = { ...target.exampleFilters, ...exampleFilters };
+  }
+}
+
 /** Policy options for rule behavior families (`ruleOptions` in cssdoc.json). */
 export interface RuleOptionsConfig {
   /** Policy for reset-like values in decorator checks. */
@@ -209,7 +261,7 @@ interface RawConfig {
   naming?: AuthoredNamingOverride | null;
   structureIgnore?: string[];
   globalPrecedence?: "base" | "global" | null;
-  render?: RenderConfig;
+  render?: AuthoredRenderConfig | null;
 }
 
 /** Schema validator configured to collect all config errors. */
@@ -248,7 +300,7 @@ interface ConfigFileInit {
   naming: AuthoredNamingOverride | null;
   structureIgnore: string[];
   globalPrecedence?: "base" | "global" | null;
-  render: RenderConfig;
+  render: AuthoredRenderConfig | null;
 }
 
 /** Parses JSONC from disk and records syntax errors without throwing. */
@@ -379,7 +431,7 @@ function providerAndRenderSettings(raw: RawConfig, filePath: string) {
     naming: raw.naming === undefined ? {} : raw.naming,
     structureIgnore: raw.structureIgnore ?? [],
     globalPrecedence: raw.globalPrecedence,
-    render: raw.render ?? {},
+    render: raw.render === undefined ? {} : raw.render,
   };
 }
 
@@ -484,11 +536,6 @@ export class CssDocConfigFile {
     const naming: NamingOverride = {};
     const ruleOptions: RuleOptionsConfig = {};
     const render: RenderConfig = {};
-    const mergeRender = (next: RenderConfig): void => {
-      const { exampleFilters, ...rest } = next;
-      Object.assign(render, rest);
-      if (exampleFilters) render.exampleFilters = { ...render.exampleFilters, ...exampleFilters };
-    };
     const overrides: ResolvedRuleOverrideBlock[] = [];
     let globalPrecedence: "base" | "global" | undefined;
     const structureIgnore = new Set<string>();
@@ -499,7 +546,7 @@ export class CssDocConfigFile {
       else overrides.push(...layer.overrides);
       mergeNaming(naming, layer.naming);
       mergeRuleOptions(ruleOptions, layer.ruleOptions);
-      mergeRender(layer.render);
+      mergeRender(render, layer.render);
       if (layer.globalPrecedence !== undefined) {
         globalPrecedence = layer.globalPrecedence ?? undefined;
       }

@@ -919,111 +919,127 @@
       ]
     },
     "render": {
-      "description": "Presentation options for CSS API pages and editor hovers. Explicit emitter options still override these.",
-      "type": "object",
+      "description": "Presentation options for CSS API pages and editor hovers; null clears inherited settings.",
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
       "properties": {
         "includeInternal": {
           "description": "Include records marked @visibility internal in generated API pages.",
-          "type": "boolean",
+          "type": [
+            "boolean",
+            "null"
+          ],
           "default": false
         },
         "exampleFilters": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "markdown": {
-              "description": "Select examples by label; null disables an inherited filter.",
-              "oneOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "labels"
-                  ],
-                  "properties": {
-                    "labels": {
-                      "type": "array",
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                      }
-                    },
-                    "includeUnlabeled": {
-                      "type": "boolean",
-                      "default": true
-                    }
-                  }
-                }
-              ]
+          "anyOf": [
+            {
+              "type": "null"
             },
-            "html": {
-              "description": "Select examples by label; null disables an inherited filter.",
-              "oneOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "labels"
-                  ],
-                  "properties": {
-                    "labels": {
-                      "type": "array",
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-                      }
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "markdown": {
+                  "description": "Select examples by label; null resets to the surface default.",
+                  "oneOf": [
+                    {
+                      "type": "null"
                     },
-                    "includeUnlabeled": {
-                      "type": "boolean",
-                      "default": true
-                    }
-                  }
-                }
-              ]
-            },
-            "hover": {
-              "description": "Select examples by label; null disables an inherited filter.",
-              "oneOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "labels"
-                  ],
-                  "properties": {
-                    "labels": {
-                      "type": "array",
-                      "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "labels"
+                      ],
+                      "properties": {
+                        "labels": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                          }
+                        },
+                        "includeUnlabeled": {
+                          "type": "boolean",
+                          "default": true
+                        }
                       }
-                    },
-                    "includeUnlabeled": {
-                      "type": "boolean",
-                      "default": true
                     }
-                  }
+                  ]
+                },
+                "html": {
+                  "description": "Select examples by label; null resets to the surface default.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "labels"
+                      ],
+                      "properties": {
+                        "labels": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                          }
+                        },
+                        "includeUnlabeled": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                "hover": {
+                  "description": "Select examples by label; null resets to the surface default.",
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "labels"
+                      ],
+                      "properties": {
+                        "labels": {
+                          "type": "array",
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                          }
+                        },
+                        "includeUnlabeled": {
+                          "type": "boolean",
+                          "default": true
+                        }
+                      }
+                    }
+                  ]
                 }
-              ]
+              }
             }
-          }
+          ]
         },
         "sectionOrder": {
           "description": "Order (and inclusion) of the reorderable ## sections on a record page; omitted keys are dropped.",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "enum": [
               "demo",
@@ -1053,30 +1069,41 @@
         },
         "headingPrefix": {
           "description": "Prefix for each record page title, e.g. \"CSS:\".",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "baseHref": {
           "description": "Base href for @related cross-links and the sidebar/index links.",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "structureView": {
           "description": "Which Structure representation(s) to emit: \"text\" tree, \"diagram\" flowchart, or \"both\" (default).",
           "enum": [
             "text",
             "diagram",
-            "both"
+            "both",
+            null
           ]
         },
         "structureVariantView": {
           "description": "How alternative DOM shapes (from top-level @variant blocks in @structure) render: \"diagram\" (default) emits one combined flowchart with a labelled subgraph per variant; \"sections\" emits a \"### Variant: <name>\" subsection per variant.",
           "enum": [
             "diagram",
-            "sections"
+            "sections",
+            null
           ]
         },
         "groups": {
           "description": "Explicit sidebar/index group order. Listed group labels come first, in this order; unlisted groups follow the default order (record kinds, then custom @group groups).",
-          "type": "array",
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "type": "string"
           }
