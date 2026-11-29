@@ -68,7 +68,9 @@ configurations and throws with the error summary for an invalid config or inheri
 versioned report without writing files. It adds `configVersion: 1` and converts legacy
 example-filter `null` values to `"all"`. It marks ambiguous `demo` sections, section names whose 1.0
 renderer conversion isn't available yet, and settings rejected by the 1.0 schema for review; inspect
-the report before writing the proposed content.
+the report before writing the proposed content. `parseCssDocConfigMigrationReport(json)` validates
+saved report versions, file paths, hashes, issue codes, and status/hash consistency before accepting
+the data. These APIs don't write files or resume migrations.
 
 ## Provider models
 

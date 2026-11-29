@@ -17,10 +17,30 @@ import { cssDocSchema } from "./schema.ts";
 /** Source version accepted by the initial config migration. */
 export type CssDocConfigSourceVersion = "0.20.x";
 
+/** Issue codes allowed in the version 1 migration report format. */
+const MIGRATION_REPORT_ISSUE_CODES = {
+  "ambiguous-legacy-syntax": true,
+  "unsupported-legacy-syntax": true,
+  "conflicting-declarations": true,
+  "unsupported-config-setting": true,
+  "ambiguous-rule-mapping": true,
+  "dynamic-host-config": true,
+  "manual-integration-update": true,
+  "file-changed": true,
+  "file-missing": true,
+  "file-moved": true,
+  "file-read-failed": true,
+  "file-write-failed": true,
+  "report-missing": true,
+  "report-invalid": true,
+  "report-version-unsupported": true,
+  "report-write-failed": true,
+  "journal-invalid": true,
+  "journal-write-failed": true,
+} as const;
+
 /** Stable issue codes emitted while converting a legacy config. */
-export type CssDocConfigMigrationIssueCode =
-  | "ambiguous-legacy-syntax"
-  | "unsupported-config-setting";
+export type CssDocConfigMigrationIssueCode = keyof typeof MIGRATION_REPORT_ISSUE_CODES;
 
 /** Source range for a config migration issue, using UTF-16 offsets. */
 export interface CssDocConfigMigrationRange {
@@ -84,6 +104,8 @@ export interface CssDocConfigMigrationOptions {
   path: string;
 }
 
+/** Matches a lowercase SHA-256 digest. */
+const SHA256: RegExp = /^[a-f\d]{64}$/u;
 /** Validates the complete proposed config against the published schema. */
 const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
@@ -244,6 +266,162 @@ function reportUnmigratedSectionNames(
 /** Narrows JSON objects parsed from JSONC without asserting their shape. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Rejects unrecognized fields instead of silently dropping persisted migration data. */
+function hasOnlyKeys(record: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(record).every((key) => allowed.includes(key));
+}
+
+/** Narrows a persisted issue code to the version 1 vocabulary. */
+function isMigrationIssueCode(value: string): value is CssDocConfigMigrationIssueCode {
+  return Object.hasOwn(MIGRATION_REPORT_ISSUE_CODES, value);
+}
+
+/** Narrows a non-empty string field from persisted migration data. */
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+/** Narrows a source range from persisted migration data. */
+function isMigrationRange(value: unknown): value is CssDocConfigMigrationRange {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["start", "end"])) return false;
+  const { start, end } = value;
+  return (
+    typeof start === "number" &&
+    Number.isInteger(start) &&
+    start >= 0 &&
+    typeof end === "number" &&
+    Number.isInteger(end) &&
+    end >= start
+  );
+}
+
+/** Narrows a serialized report path to a project-relative POSIX path. */
+function isProjectRelativePath(value: unknown): value is string {
+  return (
+    isNonEmptyString(value) &&
+    !value.startsWith("/") &&
+    value[1] !== ":" &&
+    !value.includes("\\") &&
+    !value.split("/").includes("..")
+  );
+}
+
+/** Narrows a persisted file status to the version 1 vocabulary. */
+function isMigrationFileStatus(value: unknown): value is CssDocConfigMigrationFile["status"] {
+  return value === "migrated" || value === "unchanged" || value === "needs-review";
+}
+
+/** Checks whether hashes and unresolved issues agree with the reported file status. */
+function hasConsistentFileStatus(
+  status: CssDocConfigMigrationFile["status"],
+  beforeSha256: string,
+  afterSha256: string,
+  issueCount: number,
+): boolean {
+  const sameHash = beforeSha256 === afterSha256;
+  return (
+    (status === "migrated" && !sameHash && issueCount === 0) ||
+    (status === "unchanged" && sameHash && issueCount === 0) ||
+    (status === "needs-review" && issueCount > 0)
+  );
+}
+
+/** Validates one persisted migration issue without coercing malformed report data. */
+function parseMigrationIssue(value: unknown, filePath: string): CssDocConfigMigrationIssue {
+  if (!isRecord(value) || !hasOnlyKeys(value, ["id", "code", "range", "reason"])) {
+    throw new TypeError(`Invalid migration issue in ${filePath}.`);
+  }
+  const { id, code, range, reason } = value;
+  if (!isNonEmptyString(id) || typeof code !== "string" || !isMigrationIssueCode(code)) {
+    throw new TypeError(`Invalid migration issue fields in ${filePath}.`);
+  }
+  if (!isNonEmptyString(reason)) {
+    throw new TypeError(`Invalid migration issue fields in ${filePath}.`);
+  }
+  if (range === undefined) return { id, code, reason };
+  if (!isMigrationRange(range)) {
+    throw new TypeError(`Invalid migration issue range in ${filePath}.`);
+  }
+  return {
+    id,
+    code,
+    range: { start: range.start, end: range.end },
+    reason,
+  };
+}
+
+/** Validates a persisted per-file outcome and its status/hash invariants. */
+function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["path", "status", "beforeSha256", "afterSha256", "issues"])
+  ) {
+    throw new TypeError("Invalid migration file entry.");
+  }
+  const { path, status, beforeSha256, afterSha256, issues } = value;
+  if (
+    !isProjectRelativePath(path) ||
+    !isMigrationFileStatus(status) ||
+    typeof beforeSha256 !== "string" ||
+    !SHA256.test(beforeSha256) ||
+    typeof afterSha256 !== "string" ||
+    !SHA256.test(afterSha256) ||
+    !Array.isArray(issues)
+  ) {
+    throw new TypeError("Invalid migration file fields.");
+  }
+
+  const parsedIssues = issues.map((issue) => parseMigrationIssue(issue, path));
+  if (!hasConsistentFileStatus(status, beforeSha256, afterSha256, parsedIssues.length)) {
+    throw new TypeError(`Inconsistent migration status for ${path}.`);
+  }
+
+  return { path, status, beforeSha256, afterSha256, issues: parsedIssues };
+}
+
+/**
+ * Parses and validates a saved version 1 migration report.
+ *
+ * @param source - JSON-serialized report contents.
+ * @returns A validated report with no untrusted fields retained.
+ * @throws SyntaxError If the report isn't valid JSON.
+ * @throws TypeError If the report shape or its status/hash invariants are invalid.
+ */
+export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMigrationReport {
+  const value: unknown = JSON.parse(source);
+  if (
+    !isRecord(value) ||
+    !hasOnlyKeys(value, ["reportVersion", "sourceVersion", "targetVersion", "files"])
+  ) {
+    throw new TypeError("Invalid migration report root.");
+  }
+  if (value.reportVersion !== 1) throw new TypeError("Unsupported migration report version.");
+  if (value.sourceVersion !== "0.20.x" || value.targetVersion !== "1.0") {
+    throw new TypeError("Invalid migration report source or target version.");
+  }
+  if (!Array.isArray(value.files)) throw new TypeError("Invalid migration report files.");
+
+  const files = value.files.map(parseMigrationFile);
+  const filePaths = new Set<string>();
+  const issueIds = new Set<string>();
+  for (const file of files) {
+    if (filePaths.has(file.path)) {
+      throw new TypeError(`Duplicate migration file path: ${file.path}.`);
+    }
+    filePaths.add(file.path);
+    for (const issue of file.issues) {
+      if (issueIds.has(issue.id)) throw new TypeError(`Duplicate migration issue ID: ${issue.id}.`);
+      issueIds.add(issue.id);
+    }
+  }
+  return {
+    reportVersion: 1,
+    sourceVersion: "0.20.x",
+    targetVersion: "1.0",
+    files,
+  };
 }
 
 /** Adds the required version and performs deterministic legacy setting conversions. */

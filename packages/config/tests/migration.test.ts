@@ -1,7 +1,7 @@
 import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { migrateConfigText } from "../src/index.ts";
+import { migrateConfigText, parseCssDocConfigMigrationReport } from "../src/index.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
@@ -96,4 +96,90 @@ test("treats a versioned config as an unchanged no-op", () => {
     beforeSha256: result.report.files[0].afterSha256,
     issues: [],
   });
+});
+
+test("validates persisted report versions, issue codes, and file status invariants", () => {
+  const migrated = migrateConfigText(
+    '{ "rules": { "missing-summary": "warn" } }',
+    migrationOptions,
+  );
+  expect(parseCssDocConfigMigrationReport(JSON.stringify(migrated.report))).toEqual(
+    migrated.report,
+  );
+
+  expect(() =>
+    parseCssDocConfigMigrationReport(JSON.stringify({ ...migrated.report, reportVersion: 2 })),
+  ).toThrow("Unsupported migration report version");
+  expect(() =>
+    parseCssDocConfigMigrationReport(
+      JSON.stringify({
+        sourceVersion: migrated.report.sourceVersion,
+        targetVersion: migrated.report.targetVersion,
+        files: migrated.report.files,
+      }),
+    ),
+  ).toThrow("Unsupported migration report version");
+
+  const unchanged = migrateConfigText(
+    '{ "configVersion": 1, "rules": { "missing-summary": "warn" } }',
+    migrationOptions,
+  );
+  const inconsistentStatus = {
+    ...unchanged.report,
+    files: unchanged.report.files.map((file) => ({ ...file, status: "migrated" })),
+  };
+  expect(() => parseCssDocConfigMigrationReport(JSON.stringify(inconsistentStatus))).toThrow(
+    "Inconsistent migration status",
+  );
+
+  const review = migrateConfigText('{ "unknownSetting": true }', migrationOptions);
+  const invalidIssueCode = {
+    ...review.report,
+    files: review.report.files.map((file) => ({
+      ...file,
+      issues: file.issues.map((issue) => ({ ...issue, code: "unknown-report-code" })),
+    })),
+  };
+  expect(() => parseCssDocConfigMigrationReport(JSON.stringify(invalidIssueCode))).toThrow(
+    "Invalid migration issue fields",
+  );
+
+  const fileFailure = {
+    ...review.report,
+    files: review.report.files.map((file) => ({
+      ...file,
+      issues: file.issues.map((issue) => ({ ...issue, code: "file-missing" })),
+    })),
+  };
+  expect(
+    parseCssDocConfigMigrationReport(JSON.stringify(fileFailure)).files[0]?.issues[0]?.code,
+  ).toBe("file-missing");
+});
+
+test("rejects malformed or non-project-relative persisted report data", () => {
+  expect(() => parseCssDocConfigMigrationReport("{")).toThrow(SyntaxError);
+
+  const result = migrateConfigText(
+    '{ "configVersion": 1, "rules": { "missing-summary": "warn" } }',
+    migrationOptions,
+  );
+  const outsideProject = {
+    ...result.report,
+    files: result.report.files.map((file) => ({ ...file, path: "../outside.json" })),
+  };
+  expect(() => parseCssDocConfigMigrationReport(JSON.stringify(outsideProject))).toThrow(
+    "Invalid migration file fields",
+  );
+  const absolutePath = {
+    ...result.report,
+    files: result.report.files.map((file) => ({ ...file, path: "C:/outside.json" })),
+  };
+  expect(() => parseCssDocConfigMigrationReport(JSON.stringify(absolutePath))).toThrow(
+    "Invalid migration file fields",
+  );
+
+  const extendedReport = { ...result.report, extraField: true };
+  expect(() => parseCssDocConfigMigrationReport(JSON.stringify(extendedReport))).toThrow(
+    "Invalid migration report root",
+  );
 });
