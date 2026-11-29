@@ -46,7 +46,6 @@ import {
   CSSDOC_CANONICAL_AND_NOTE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_DEPRECATED_ANNOTATION,
-  CSSDOC_FINAL_COMPOUND,
   CSSDOC_INLINE_LINK_CONTENT,
   CSSDOC_LEGACY_INLINE_LINK,
   CSSDOC_PRIVATE_INLINE,
@@ -87,7 +86,11 @@ import type {
   StructureVariant,
 } from "./model.ts";
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
-import { docProseStart } from "./structure-boundaries.ts";
+import {
+  analyzeDocCommentHeader,
+  docProseStart,
+  finalSelectorCompound,
+} from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures an attribute selector name before its value operator. */
 const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
@@ -99,11 +102,6 @@ const LEADING_NON_WORD: RegExp = /^\W+/u;
 const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.DESCRIPTION"]
 >;
-/** Splits a selector or query from trailing prose. */
-const QUERY =
-  /^(?<selector>[\s\S]*?)(?<!\s)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
-    LocalCaptureNames["grammar.QUERY"]
-  >;
 /** Matches standalone carriage returns and line feeds. */
 const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
 /** Reuses the shared leading-dot pattern. */
@@ -196,8 +194,6 @@ const SPLIT_PART_ARG_ALIAS = /^(?<selector>[\s\S]*\S)\s+(?<alias>[\w-]+)$/u as N
 >;
 /** Detects a selector ending in a combinator. */
 const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
-/** Reuses the shared final-compound selector grammar. */
-const FINAL_SEGMENT: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 /** Parses a modifier alias followed by its description. */
 const SPLIT_MODIFIER_ARG_ALIAS =
   /^(?<alias>[\w-]+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
@@ -579,13 +575,14 @@ function splitDesc(rest: string): { head: string; description?: string } {
   return { head: rest.trim() || rest };
 }
 
-/** Split any argument into `query` (everything before the first ` — `/` - `) and `description`. */
+/** Split a CSS subject from prose using the shared top-level tag-line divider. */
 function splitQuery(rest: string): { query: string; description?: string } {
-  const m = QUERY.exec(rest);
-  if (m) {
+  const lineEnd = rest.search(FIRST_LINE_END);
+  const header = analyzeDocCommentHeader(rest.slice(0, lineEnd < 0 ? undefined : lineEnd), 0, true);
+  if (header) {
     return {
-      query: requiredCapture(m.groups.selector).trim(),
-      description: normalizeMultilineDescription(requiredCapture(m.groups.description)),
+      query: rest.slice(0, header.dividerStart).trim(),
+      description: normalizeMultilineDescription(rest.slice(header.proseStart)),
     };
   }
   return { query: rest.trim() };
@@ -1483,10 +1480,8 @@ export function splitPartArg(rest: string): {
 } {
   // Split on the description separator to isolate selector+alias from description.
 
-  const descM = QUERY.exec(rest);
-  const selectorPlusAlias = (descM ? requiredCapture(descM.groups.selector) : rest).trim();
-  const rawDescription = descM?.groups.description;
-  const description = rawDescription ? normalizeMultilineDescription(rawDescription) : undefined;
+  const { query: selectorPlusAlias, description: parsedDescription } = splitQuery(rest);
+  const description = parsedDescription || undefined;
 
   // Greedy-match the last bare [\w-]+ token as a potential alias. A CSS selector segment always
   // starts with . # [ : — if the candidate selector ends with a combinator (>, ~, +) the last
@@ -1503,7 +1498,7 @@ export function splitPartArg(rest: string): {
 
   // No alias — derive the name from the final compound of the (possibly chained) selector.
 
-  const finalSeg = FINAL_SEGMENT.exec(selectorPlusAlias)?.groups.selector ?? selectorPlusAlias;
+  const finalSeg = finalSelectorCompound(selectorPlusAlias) || selectorPlusAlias;
   return { selector: selectorPlusAlias, name: deriveSelectorName(finalSeg), description };
 }
 

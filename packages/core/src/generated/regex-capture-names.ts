@@ -26,7 +26,6 @@ export interface CaptureNames {
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";
   "grammar.PROPERTY": "description" | "name" | "syntax";
-  "grammar.QUERY": "description" | "selector";
   "grammar.SELECTOR_ATTR_KEY": "name";
   "grammar.SHORTHAND": "identifier";
   "grammar.SPLIT_MODIFIER_ARG_ALIAS": "alias" | "description";

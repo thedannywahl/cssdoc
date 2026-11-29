@@ -50,6 +50,27 @@ test("parses modifier status markers and selector aliases", () => {
   expect(parseCanonicalAndNote("guidance only", false)).toEqual({ note: "guidance only" });
 });
 
+test("keeps dividers inside CSS subjects and queries out of descriptions", () => {
+  const selector = '[data-label="Save - changes"]:is(.action, .submit)';
+  expect(splitPartArg(`${selector} - Action label.`)).toEqual({
+    selector,
+    name: "data-label",
+    description: "Action label.",
+  });
+  const doc = parsePlainDocComment(`/**
+ * @component card
+ * @part ${selector} - Action label.
+ * @supports (font-family: "A - B") - Custom font.
+ * @container style(--status: "a - b") - Status container.
+ */`);
+  expect(doc.partSelectors.get("data-label")).toBe(selector);
+  expect(doc.parts.get("data-label")).toBe("Action label.");
+  expect(doc.conditions).toEqual([
+    { type: "supports", query: '(font-family: "A - B")', description: "Custom font." },
+    { type: "container", query: 'style(--status: "a - b")', description: "Status container." },
+  ]);
+});
+
 test("parses annotation references, state descriptions, examples, and membership", () => {
   const doc = parsePlainDocComment(`/**
  * @component card

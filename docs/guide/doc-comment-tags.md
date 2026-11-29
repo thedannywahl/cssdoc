@@ -248,6 +248,10 @@ When a description is too long for a single line, indent continuation lines for 
 normalizes whitespace by joining them into a single line, except where **Markdown structure is detected
 and preserved**.
 
+For part selectors and conditional queries, the separator must be outside CSS strings and nested
+brackets or functions. For example, `@part [data-label="Save - changes"] - Action label` keeps the
+hyphen in the selector.
+
 ### Wrapping long descriptions
 
 Continuation lines are joined with spaces unless they form Markdown list items, headers, blockquotes,

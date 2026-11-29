@@ -11,6 +11,7 @@ import {
   QUOTE_DOUBLE_CHAR,
   QUOTE_SINGLE_CHAR,
   CARRIAGE_RETURN_CHAR,
+  WHITESPACE_RUN,
 } from "@cssdoc/regex";
 
 import type { FramedCommentLine } from "./framing.ts";
@@ -55,13 +56,20 @@ export interface DocCommentHeaderAnalysis {
  *
  * @param line - The framing-free first line of one block.
  * @param argumentStart - Offset immediately after the matched tag name.
+ * @param legacyDoubleHyphen - Whether to accept the legacy `--` divider.
  * @returns Shared header ranges, or undefined when no top-level divider is present.
  */
 export function analyzeDocCommentHeader(
   line: string,
   argumentStart: number,
+  legacyDoubleHyphen = false,
 ): DocCommentHeaderAnalysis | undefined {
-  const result = scanStructure(line, { stack: [], comment: false, escaped: false }, true);
+  const result = scanStructure(
+    line,
+    { stack: [], comment: false, escaped: false },
+    true,
+    legacyDoubleHyphen,
+  );
   if (result.dividerAt === undefined || result.dividerLength === undefined) return undefined;
   const dividerEnd = result.dividerAt + result.dividerLength;
   let start = argumentStart;
@@ -216,14 +224,54 @@ function updateStructureNesting(char: string, state: StructureBoundaryState): bo
   return false;
 }
 
+/**
+ * Find the final top-level selector compound without splitting strings or nested CSS functions.
+ *
+ * @param selector - A CSS selector or selector chain.
+ * @returns The last compound as authored.
+ */
+export function finalSelectorCompound(selector: string): string {
+  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+  let start = 0;
+  for (let index = 0; index < selector.length; index++) {
+    const consumed = consumeCssLexical(selector, index, state);
+    if (consumed) {
+      index += consumed - 1;
+      continue;
+    }
+    const started = startCssQuoteOrComment(selector, index, state);
+    if (started) {
+      index += started - 1;
+      continue;
+    }
+    const char = selector[index];
+    if (
+      state.stack.length === 0 &&
+      (WHITESPACE_RUN.test(char) || char === ">" || char === "+" || char === "~" || char === ",")
+    ) {
+      start = index + 1;
+    }
+    updateStructureNesting(char, state);
+  }
+  return selector.slice(start).trim();
+}
+
 /** Finds a description divider outside nested CSS constructs. */
 function structureDivider(
   line: string,
   index: number,
   state: StructureBoundaryState,
+  legacyDoubleHyphen: boolean,
 ): string | undefined {
   if (state.stack.length > 0 || index === 0) return undefined;
   if (line[index - 1] !== " " && line[index - 1] !== "\t") return undefined;
+  if (
+    legacyDoubleHyphen &&
+    line.slice(index, index + 2) === "--" &&
+    (index + 2 === line.length || WHITESPACE_RUN.test(line[index + 2]))
+  ) {
+    return "--";
+  }
   return DESCRIPTION_SEPARATOR.exec(line.slice(index))?.[0];
 }
 
@@ -242,12 +290,13 @@ function scanStructureCharacter(
   index: number,
   state: StructureBoundaryState,
   findDivider: boolean,
+  legacyDoubleHyphen: boolean,
   result: StructureScanResult,
 ): number {
   const consumed = consumeCssLexical(line, index, state);
   if (consumed) return consumed - 1;
   if (findDivider) {
-    const match = structureDivider(line, index, state);
+    const match = structureDivider(line, index, state, legacyDoubleHyphen);
     if (match) {
       result.divider = true;
       result.dividerAt = index;
@@ -269,11 +318,12 @@ function scanStructure(
   input: string,
   state: StructureBoundaryState,
   findDivider: boolean,
+  legacyDoubleHyphen = false,
 ): StructureScanResult {
   const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
   const result: StructureScanResult = { opened: false, divider: false };
   for (let i = 0; i < line.length; i++) {
-    const skipped = scanStructureCharacter(line, i, state, findDivider, result);
+    const skipped = scanStructureCharacter(line, i, state, findDivider, legacyDoubleHyphen, result);
     if (result.divider) break;
     i += skipped;
   }
