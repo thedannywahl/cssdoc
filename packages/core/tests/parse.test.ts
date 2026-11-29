@@ -3454,6 +3454,16 @@ test("CSSOM at-rule surfaces are AST-derived (function, keyframes, layer, media,
   expect(entry.states.map((s) => s.name)).toContain("paused");
 });
 
+test("authored at-rule surface descriptions do not create CSSOM entries", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component spinner\n * @function --missing — Missing function.\n` +
+      ` * @keyframes missing — Missing animation.\n * @layer missing — Missing layer.\n */\n.spinner {}`,
+  );
+  expect(entry.functions).toEqual([]);
+  expect(entry.animations).toEqual([]);
+  expect(entry.layers).toEqual([]);
+});
+
 test("a custom tag is captured only when registered in the configuration", () => {
   const configuration = new CssDocConfiguration();
   const token = new CssDocTagDefinition({ tagName: "@fixture-token", syntaxKind: "block" });
@@ -3752,7 +3762,7 @@ test("multi-line tag descriptions: @csspart with wrapped description", () => {
     " * @csspart handle — The drag handle, exposing the full",
     " *   surface area for user interaction.",
     " */",
-    ".x-widget {}",
+    ".x-widget::part(handle) {}",
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const part = widget.shadowParts.find((p) => p.name === "handle");

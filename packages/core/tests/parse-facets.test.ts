@@ -111,6 +111,8 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   @property --tone {}
   @function --dynamic(--size) { result: calc(var(--size) * 2); }
   @container (width > 5px) { .menu {} }
+  .menu::part(icon) {}
+  .menu::before {}
   `,
     { modifierConvention: "bem" },
   );
@@ -135,15 +137,17 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
     description: "Tone.",
   });
   expect(entry.functions).toContainEqual({
-    name: "--missing",
-    parameters: [],
-    description: "Authored function.",
-  });
-  expect(entry.functions).toContainEqual({
     name: "--dynamic",
     parameters: ["--size"],
     result: "calc(var(--size) * 2)",
   });
+  expect(entry.functions).not.toContainEqual({
+    name: "--missing",
+    parameters: [],
+    description: "Authored function.",
+  });
+  expect(entry.animations).toEqual([]);
+  expect(entry.layers).toEqual([]);
   expect(entry.elements?.default.any).toBe(true);
   expect(entry.elements?.default.exclude).toContain("script");
   expect(entry.elements?.profiles.links.allowed).toContain("a");

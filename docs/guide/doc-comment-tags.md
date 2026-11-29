@@ -134,7 +134,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@part #id — <desc>`                                     | An ID-selector part; name derived by stripping `#`                        | authored               |
 | `@part :host — <desc>`                                   | The shadow host itself as a documented part                               | authored               |
 | `@part <sel> <alias> — <desc>`                           | Any selector with an explicit name alias; overrides the derived name      | authored               |
-| `@csspart <x> — <desc>`                                  | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` / authored |
+| `@csspart <x> — <desc>`                                  | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` selectors  |
 | `@pseudo ::<x> — <desc>`                                 | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors        |
 | `@cssstate <x> — <desc>`                                 | A custom `:state(x)` state                                                | `:state(x)` selectors  |
 | `@cssstate :<x> — <desc>`                                | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
@@ -161,6 +161,11 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@related <name> — <desc>`                               | A related component cross-reference                                       | authored               |
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
+
+`@csspart`, `@pseudo`, `@function`, `@keyframes`/`@animation`, and `@layer` add prose to surfaces
+found in CSS; they don't create model entries. A tag without a matching CSS surface reports
+`surface-not-found`, while an AST-derived surface without authored prose reports
+`undocumented-surface`.
 
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
 `var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-

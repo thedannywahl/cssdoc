@@ -845,13 +845,13 @@ function buildEntry(
   });
   mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
   mergePartDescriptions(doc, acc, inlineMode);
-  mergeDirectDescriptions(doc.cssParts, acc.shadowParts, namedDescription);
+  mergeDirectDescriptions(doc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(doc, acc, inlineMode);
   mergeStateDescriptions(doc, acc);
   mergePropertyDescriptions(doc, acc);
-  mergeDirectDescriptions(doc.functions, acc.functions, functionDescription);
-  mergeDirectDescriptions(doc.animations, acc.animations, namedDescription);
-  mergeDirectDescriptions(doc.layers, acc.layers, namedDescription);
+  mergeDirectDescriptions(doc.functions, acc.functions);
+  mergeDirectDescriptions(doc.animations, acc.animations);
+  mergeDirectDescriptions(doc.layers, acc.layers);
   mergeConditionDescriptions(doc, acc);
   return assembleEntry(name, doc, acc, source);
 }
@@ -1163,30 +1163,18 @@ function mergePartDescriptions(
   }
 }
 
-/** Builds a named model entry with its optional description. */
-function namedDescription(name: string, description: string | undefined) {
-  return { name, description };
-}
-
-/** Builds a custom-function entry with authored prose. */
-function functionDescription(name: string, description: string | undefined): CssFunction {
-  return { name, parameters: [], description };
-}
-
-/** Merges authored descriptions into a map of derived model entries. */
+/** Merges authored descriptions into AST-derived model entries without creating new surfaces. */
 function mergeDirectDescriptions<T extends { name: string; description?: string }>(
   descriptions: ReadonlyMap<string, string>,
   collected: Map<string, T>,
-  create: (name: string, description: string | undefined) => T,
 ): void {
   for (const [name, description] of descriptions) {
     const existing = collected.get(name);
     if (existing) existing.description = description || existing.description;
-    else collected.set(name, create(name, description || undefined));
   }
 }
 
-/** Merges authored descriptions into pseudo-element entries. */
+/** Merges authored descriptions into AST-derived pseudo-element entries. */
 function mergePseudoDescriptions(
   doc: ParsedDoc,
   acc: Collected,
@@ -1200,7 +1188,7 @@ function mergePseudoDescriptions(
         description || undefined,
         existing.description,
       );
-    } else acc.pseudoElements.set(pseudo, { name: pseudo, description: description || undefined });
+    }
   }
 }
 

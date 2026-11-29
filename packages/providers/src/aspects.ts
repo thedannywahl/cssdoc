@@ -32,6 +32,7 @@ import {
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   CSS_CLASS_REFERENCE,
   CSS_IDENTIFIER,
+  CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_FINAL_COMPOUND,
   CSSDOC_STRUCTURE_RECORD_KIND,
   LINE_ENDING as REGEX_LINE_ENDING,
@@ -1589,6 +1590,8 @@ export const record = {
         ...recordMetadataDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info),
         ...undocumentedPseudoElementDiagnostics(info),
+        ...authoredAtRuleSurfaceDiagnostics(info),
+        ...undocumentedAtRuleSurfaceDiagnostics(info),
       ];
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
@@ -2193,6 +2196,112 @@ function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
             span:
               info.memberSpans.get(memberKey("pseudo-element", pseudoElement.name)) ?? info.span,
             fix: scaffoldDocLine(info.span, `${AT_CHAR}pseudo ::${pseudoElement.name} — TODO.`),
+          }),
+        ],
+  );
+}
+
+/** A source kind and member-map key for an AST-derived at-rule surface. */
+type AtRuleSurface = "function" | "keyframes" | "layer";
+
+/** An authored tag retained in a record's source-preserving index metadata. */
+type AuthoredRecordTag = NonNullable<RecordInfo["authoredDocTags"]>[number];
+
+/** Returns the index member key for an AST-derived at-rule surface. */
+function atRuleSurfaceMemberKey(surface: AtRuleSurface, name: string): string {
+  const memberKind = surface === "keyframes" ? "animation" : surface;
+  return memberKey(memberKind, name);
+}
+
+/** Validates the authored name shape for an at-rule surface. */
+function validAtRuleSurfaceSubject(surface: AtRuleSurface, subject: string): boolean {
+  if (surface === "function") {
+    return CSSDOC_CUSTOM_FUNCTION_PREFIX.exec(subject)?.[0] === subject;
+  }
+  const segments = surface === "layer" ? subject.split(".") : [subject];
+  return (
+    segments.length > 0 &&
+    segments.every((segment) => CSS_IDENTIFIER.exec(segment)?.[0] === segment)
+  );
+}
+
+/** Reports invalid or unmatched authored function, keyframes, and layer subjects. */
+function authoredAtRuleSurfaceDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+): Diagnostic | undefined {
+  const surface = tag.canonicalName;
+  if (
+    (surface !== "function" && surface !== "keyframes" && surface !== "layer") ||
+    !tag.known ||
+    !tag.enabled ||
+    !tag.hasDivider
+  ) {
+    return undefined;
+  }
+  const subject = tag.argument.trim();
+  if (!subject) return undefined;
+  const span = tag.span ?? info.docCommentSpan ?? info.span;
+  if (!validAtRuleSurfaceSubject(surface, subject)) {
+    return warn({
+      aspect: "record",
+      rule: "invalid-surface-subject",
+      tag: surface,
+      message: `Invalid @${surface} subject ${JSON.stringify(subject)}.`,
+      record: info.entry.name,
+      span,
+    });
+  }
+  if (info.memberSpans.has(atRuleSurfaceMemberKey(surface, subject))) return undefined;
+  return warn({
+    aspect: "record",
+    rule: "surface-not-found",
+    tag: surface,
+    message: `Documented @${surface} surface "${subject}" has no matching CSS at-rule.`,
+    record: info.entry.name,
+    span,
+  });
+}
+
+/** Reports invalid or unmatched authored function, keyframes, and layer subjects. */
+function authoredAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    const diagnostic = authoredAtRuleSurfaceDiagnostic(info, tag);
+    return diagnostic ? [diagnostic] : [];
+  });
+}
+
+/** Reports AST-derived at-rule surfaces that lack an authored description. */
+function undocumentedAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
+  const surfaces = [
+    ...info.entry.functions.map(({ name, description }) => ({
+      kind: "function" as const,
+      name,
+      description,
+    })),
+    ...info.entry.animations.map(({ name, description }) => ({
+      kind: "keyframes" as const,
+      name,
+      description,
+    })),
+    ...info.entry.layers.map(({ name, description }) => ({
+      kind: "layer" as const,
+      name,
+      description,
+    })),
+  ];
+  return surfaces.flatMap(({ kind, name, description }) =>
+    !info.memberSpans.has(atRuleSurfaceMemberKey(kind, name)) || description?.trim()
+      ? []
+      : [
+          warn({
+            aspect: "record",
+            rule: "undocumented-surface",
+            tag: kind,
+            message: `CSS @${kind} surface "${name}" of "${info.entry.name}" has no @${kind} description.`,
+            record: info.entry.name,
+            span: info.memberSpans.get(atRuleSurfaceMemberKey(kind, name)) ?? info.span,
+            fix: scaffoldDocLine(info.span, `@${kind} ${name} — TODO.`),
           }),
         ],
   );

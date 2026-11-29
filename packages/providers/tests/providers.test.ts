@@ -2188,6 +2188,7 @@ test("surface-not-found flags documented shadow parts absent from CSS", () => {
 
   expect(diagnostic?.tag).toBe("csspart");
   expect(diagnostic?.message).toContain("no matching CSS ::part() selector");
+  expect(shadowPartIndex.records[0].entry.shadowParts).toEqual([]);
 });
 
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
@@ -2199,6 +2200,7 @@ test("surface-not-found flags documented pseudo-elements absent from CSS", () =>
 
   expect(diagnostic?.tag).toBe("pseudo");
   expect(diagnostic?.message).toContain("no matching CSS selector");
+  expect(missing.records[0].entry.pseudoElements).toEqual([]);
   expect(
     lintModel(
       createIndex(`/** @component switch - A toggle.
@@ -2254,6 +2256,51 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
 .switch::before {}`),
     ).map(({ rule }) => rule),
   ).not.toContain("undocumented-surface");
+});
+
+test("at-rule surface tags must match AST-derived functions, keyframes, and layers", () => {
+  const missing = lintModel(
+    createIndex(`/** @component spinner - A spinner.
+ * @function --missing - Missing function.
+ * @keyframes missing - Missing animation.
+ * @layer missing - Missing layer.
+ */
+.spinner {}`),
+  );
+  expect(
+    missing
+      .filter(({ rule }) => rule === "surface-not-found")
+      .map(({ tag }) => tag ?? "")
+      .sort((a, b) => a.localeCompare(b)),
+  ).toEqual(["function", "keyframes", "layer"]);
+
+  const invalid = lintModel(
+    createIndex(`/** @component spinner - A spinner.
+ * @function spin - Invalid function.
+ * @keyframes fade-in, fade-out - Invalid animation.
+ * @layer components, utilities - Invalid layer.
+ */
+.spinner {}`),
+  );
+  expect(
+    invalid
+      .filter(({ rule }) => rule === "invalid-surface-subject")
+      .map(({ tag }) => tag ?? "")
+      .sort((a, b) => a.localeCompare(b)),
+  ).toEqual(["function", "keyframes", "layer"]);
+
+  const undocumented = lintModel(
+    createIndex(`/** @component spinner - A spinner. */
+@function --spin() returns <number> { result: 1; }
+@keyframes spin {}
+@layer components;
+.spinner {}`),
+  ).filter(({ rule }) => rule === "undocumented-surface");
+  expect(undocumented.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
+    "function",
+    "keyframes",
+    "layer",
+  ]);
 });
 
 test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
