@@ -21,7 +21,11 @@ export type CssdocTagKind = "record" | "block" | "modifier" | "inline";
 export type CssdocRecordKind = "component" | "utility" | "declaration";
 
 /** The argument shape a tag accepts, for grammars that highlight it distinctly. */
-export type CssdocTagArgument = "modifier-name" | "part-name" | "custom-property";
+export type CssdocTagArgument =
+  | "modifier-name"
+  | "part-name"
+  | "custom-property"
+  | "custom-property-list";
 
 /** One tag in the canonical vocabulary. */
 export interface CssdocTag {
@@ -250,11 +254,19 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   },
   // A design token the component consumes (`var(--*)`); the set is derived from the CSS, this adds prose.
   {
+    name: "token",
+    kind: "block",
+    allowMultiple: true,
+    argument: "custom-property-list",
+    description: "Documents consumed design tokens or provides general token guidance.",
+  },
+  {
     name: "tokens",
     kind: "block",
     allowMultiple: true,
-    argument: "custom-property",
-    description: "Documents a design token (custom property) the component consumes.",
+    aliasFor: "token",
+    argument: "custom-property-list",
+    description: "Legacy alias for @token.",
   },
   // CSSOM at-rule surfaces.
   {

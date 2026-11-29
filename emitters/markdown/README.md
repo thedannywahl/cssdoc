@@ -57,7 +57,7 @@ buildCssApi({
 });
 ```
 
-Without it, consumed tokens are listed by name only. An authored `@tokens --x — <desc>` adds a
+Without it, consumed tokens are listed by name only. An authored `@token --x — <desc>` adds a
 Description column for tokens found via `var()`; an authored name absent from the CSS is diagnosed and
 doesn't add a token to the emitted list.
 

@@ -14,22 +14,22 @@ template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embe
 
 ## Tag index
 
-| Look up                                                       | Tags and topics                                                                    |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                                  |
-| [Prose tags](#prose-tags)                                     | `@summary`, `@remarks`, `@example`, `@see`, and other record metadata              |
-| [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@cssproperty`, `@tokens`, and more |
-| [Example labels](#example-labels)                             | `@example docs, demo - …`                                                          |
-| [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                         |
-| [Declaring individual members](#declaring-individual-members) | `@member`                                                                          |
-| [Modifier annotations](#modifier-annotations)                 | `@alias`, `@deprecated`, `@interaction`, `@global`, `@affects`                     |
-| [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                           |
-| [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                    |
-| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                            |
-| [Annotations and refs](#annotations-and-refs)                 | `@annotations`, `@ref`                                                             |
-| [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                            |
-| [Inline tags](#inline-tags)                                   | `{@link}`, `{@inheritDoc}`, `{@label}`                                             |
-| [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples             |
+| Look up                                                       | Tags and topics                                                                   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                                 |
+| [Prose tags](#prose-tags)                                     | `@summary`, `@remarks`, `@example`, `@see`, and other record metadata             |
+| [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@cssproperty`, `@token`, and more |
+| [Example labels](#example-labels)                             | `@example docs, demo - …`                                                         |
+| [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                        |
+| [Declaring individual members](#declaring-individual-members) | `@member`                                                                         |
+| [Modifier annotations](#modifier-annotations)                 | `@alias`, `@deprecated`, `@interaction`, `@global`, `@affects`                    |
+| [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                          |
+| [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                   |
+| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                           |
+| [Annotations and refs](#annotations-and-refs)                 | `@annotations`, `@ref`                                                            |
+| [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                           |
+| [Inline tags](#inline-tags)                                   | `{@link}`, `{@inheritDoc}`, `{@label}`                                            |
+| [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples            |
 
 ## Record tags
 
@@ -141,7 +141,8 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@cssstate [attr="val"] — <desc>`                        | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
 | `@slot <x> — <desc>`                                     | A named slot                                                              | authored (CEM)         |
 | `@cssproperty` / `@property [--]<x> [<syntax>] — <desc>` | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
-| `@tokens --<x> — <desc>`                                 | A consumed design token (annotates the auto-derived list)                 | `var(--x)` usages      |
+| `@token [--<x>[, --<y>…]] — <desc>`                      | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
+| `@token — <desc>`                                        | General token guidance                                                    | authored               |
 | `@function --<x> — <desc>`                               | A CSS custom function                                                     | `@function` at-rules   |
 | `@keyframes` / `@animation <x> — <desc>`                 | An exposed animation                                                      | `@keyframes` at-rules  |
 | `@layer <x> — <desc>`                                    | A cascade layer                                                           | `@layer` at-rules      |
@@ -161,10 +162,12 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
-The `@tokens` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every `var(--*)`
-a record references, and `@tokens --x — <desc>` attaches prose to a matching token. A named token
-without a matching `var()` reference is diagnosed and doesn't add a token to the list. Emitters resolve
-each token's type and value separately — see the markdown emitter's `resolveToken` hook.
+The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
+`var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-
+separated list shares one description. A named token without a matching `var()` reference is diagnosed
+and doesn't add a token to the list. Use unqualified `@token — <desc>` for general guidance. The former
+`@tokens` spelling remains a migration alias. Emitters resolve each token's type and value separately —
+see the markdown emitter's `resolveToken` hook.
 
 ## Allowed HTML elements
 

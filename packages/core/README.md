@@ -167,6 +167,7 @@ interface CssDocEntry {
     deprecated?: { canonical: string };
   }[];
   parts: { name: string; description?: string }[];
+  tokenProse: string[];
   cssPropertiesConsumed: { name: string; description?: string }[];
   cssPropertiesDeclared: {
     name: string;

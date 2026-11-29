@@ -152,7 +152,7 @@
       }
     },
     "property-tag": {
-      "match": "(@(?:cssproperty|property|tokens))\\b[ \\t]*(--[A-Za-z][\\w\\-]*)?",
+      "match": "(@(?:cssproperty|property|token|tokens))\\b[ \\t]*(--[A-Za-z][\\w\\-]*)?",
       "captures": {
         "1": {
           "name": "storage.type.class.cssdoc"

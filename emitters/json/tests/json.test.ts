@@ -20,7 +20,7 @@ const CSS = `
  * @sealed
  * @modifier -color-secondary — A lower-emphasis action.
  * @cssstate loading — Awaiting a response.
- * @tokens --r — The corner radius token.
+ * @token --r — The corner radius token.
  * @usage Import the sheet and apply the class.
  * @compat Uses :state(); needs a recent browser.
  * @related link — A textual action.

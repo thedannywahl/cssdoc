@@ -128,7 +128,7 @@ test("loadFile applies tagDefinitions, extends, and supportForTags to a configur
 
   const configuration = configFile.toConfiguration();
   // From extends (base.cssdoc.json):
-  expect(configuration.tryGetTagDefinition("@token")?.syntaxKind).toBe("block");
+  expect(configuration.tryGetTagDefinition("@fixture-token")?.syntaxKind).toBe("block");
   // From this file:
   expect(configuration.tryGetTagDefinition("@pattern")?.recordKind).toBe("component");
   // supportForTags disabled a standard tag:
@@ -140,10 +140,10 @@ test("the resulting configuration drives parseCssDocs (custom tag captured, cust
   const configuration = CssDocConfigFile.loadFile(fixture("cssdoc.json")).toConfiguration();
 
   const chip = parseCssDocs(
-    `/**\n * @component chip\n * @token --chip-bg\n */\n.chip { color: red; }`,
+    `/**\n * @component chip\n * @fixture-token --chip-bg\n */\n.chip { color: red; }`,
     { configuration },
   );
-  expect(chip[0].customBlocks).toEqual({ token: ["--chip-bg"] });
+  expect(chip[0].customBlocks).toEqual({ "fixture-token": ["--chip-bg"] });
 
   const [card] = parseCssDocs(`/**\n * @pattern card\n */\n.card { display: block; }`, {
     configuration,

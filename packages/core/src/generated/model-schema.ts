@@ -73,6 +73,9 @@ const entryDefinitions = {
       "todos": {
         "$ref": "#/definitions/intersection289"
       },
+      "tokenProse": {
+        "$ref": "#/definitions/intersection289"
+      },
       "accessibility": {
         "$ref": "#/definitions/union33"
       },
@@ -169,7 +172,8 @@ const entryDefinitions = {
       "shadowParts",
       "slots",
       "states",
-      "todos"
+      "todos",
+      "tokenProse"
     ],
     "additionalProperties": false
   },

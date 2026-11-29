@@ -235,7 +235,10 @@ function recordRules(): InjectionGrammar["repository"] {
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function valueRules(): InjectionGrammar["repository"] {
   const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
-  const propertyTags = alt(cssdocTagNamesByArgument("custom-property"));
+  const propertyTags = alt([
+    ...cssdocTagNamesByArgument("custom-property"),
+    ...cssdocTagNamesByArgument("custom-property-list"),
+  ]);
   // Everything argument-less that isn't a record tag or `@cssstate` — those get their own value-colouring
   // rules below (a record's name, a state's `:state(…)`), so they must not fall through to the bare
   // keyword rule. Also exclude selector/pseudo which are handled in part-tag.

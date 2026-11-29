@@ -884,6 +884,7 @@ function entryDocumentationFields(doc: ParsedDoc) {
     deprecated: doc.deprecated,
     see: doc.see,
     usage: doc.usage,
+    tokenProse: doc.tokenProse,
   };
 }
 

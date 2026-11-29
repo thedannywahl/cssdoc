@@ -162,6 +162,7 @@ const model = scope(
       states: "State[]",
       slots: "Named[]",
       todos: "string[]",
+      tokenProse: "string[]",
       cssPropertiesConsumed: "Named[]",
       cssPropertiesDeclared: "Property[]",
       functions: "Function[]",

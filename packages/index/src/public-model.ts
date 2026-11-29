@@ -265,6 +265,7 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
     summary: project(entry.summary, "summary"),
     remarks: project(entry.remarks, "remarks"),
     usage: project(entry.usage, "usage"),
+    tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
     accessibility: project(entry.accessibility, "accessibility"),
     deprecated: project(entry.deprecated, "deprecated"),
     structureDescription: project(entry.structureDescription, "structureDescription"),

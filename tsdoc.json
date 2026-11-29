@@ -32,6 +32,7 @@
     { "tagName": "@pseudo", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@wrapper", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@slot", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@token", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@tokens", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@function", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@keyframes", "syntaxKind": "block", "allowMultiple": true },

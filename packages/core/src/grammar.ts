@@ -398,8 +398,10 @@ export interface ParsedDoc {
    * callers reconstruct the selector as `.${name}` when absent.
    */
   partSelectors: Map<string, string>;
-  /** `@tokens` descriptions, keyed by custom-property name (e.g. `--color-primary`). */
+  /** Named `@token` descriptions, keyed by custom-property name (e.g. `--color-primary`). */
   tokens: Map<string, string>;
+  /** General prose from unqualified `@token` tags, in author order. */
+  tokenProse: string[];
   /** `@csspart` descriptions (shadow-DOM `::part()`), keyed by the bare part name (e.g. `header`). */
   cssParts: Map<string, string>;
   /** `@pseudo` descriptions (native pseudo-elements), keyed by the bare name (e.g. `before`). */
@@ -808,6 +810,7 @@ function createParsedDoc(
     parts: new Map(),
     partSelectors: new Map(),
     tokens: new Map(),
+    tokenProse: [],
     cssParts: new Map(),
     pseudoElements: new Map(),
     wrappers: new Map(),
@@ -1261,11 +1264,19 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   part: (doc, rest) => {
     applyPartDescription(doc.parts, doc.partSelectors, rest);
   },
-  tokens: (doc, rest) => {
-    // `--name — description`; the token set is derived from the CSS, this annotates (or adds) one.
-    const { head, description } = splitDesc(rest);
-    const existing = doc.tokens.get(head);
-    if (existing === undefined || !existing.trim()) doc.tokens.set(head, description ?? "");
+  token: (doc, rest) => {
+    // Keep a boundary before a leading divider after the block header has been trimmed.
+    const { query: head, description } = splitQuery(` ${rest}`);
+    if (!head.trim()) {
+      if (description?.trim()) doc.tokenProse.push(description);
+      return;
+    }
+    for (const authoredName of head.split(",").map((name) => name.trim())) {
+      const existing = doc.tokens.get(authoredName);
+      if (existing === undefined || !existing.trim()) {
+        doc.tokens.set(authoredName, description ?? "");
+      }
+    }
   },
   csspart: (doc, rest) => {
     // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).

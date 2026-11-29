@@ -465,9 +465,20 @@ CssPropertyTag :
     CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace? SyntaxDescriptor WhiteSpace? Separator WhiteSpace? Description
 
 // A design token the component consumes (`var(--name)`); the set is derived from the CSS, this adds prose.
+TokenTag :
+    `@token` WhiteSpace? Separator WhiteSpace Description
+    `@token` WhiteSpace CustomPropertyNameList
+    `@token` WhiteSpace CustomPropertyNameList WhiteSpace Separator WhiteSpace Description
+
+// Legacy spelling retained as an alias while existing comments are migrated.
 TokensTag :
-    `@tokens` WhiteSpace CustomPropertyName
-    `@tokens` WhiteSpace CustomPropertyName WhiteSpace Separator WhiteSpace Description
+    `@tokens` WhiteSpace? Separator WhiteSpace Description
+    `@tokens` WhiteSpace CustomPropertyNameList
+    `@tokens` WhiteSpace CustomPropertyNameList WhiteSpace Separator WhiteSpace Description
+
+CustomPropertyNameList :
+    CustomPropertyName
+    CustomPropertyNameList WhiteSpace? `,` WhiteSpace? CustomPropertyName
 
 // A state name: a bare identifier, a custom `:state(name)`, a native pseudo-class (e.g.
 // `:disabled`), or a bracketed attribute-reflected state (e.g. `[aria-sort="ascending"]`).
@@ -646,6 +657,7 @@ BlockTag :
     CssPartTag
     PseudoTag
     CssPropertyTag
+    TokenTag
     TokensTag
     CssStateTag
     CssFunctionTag

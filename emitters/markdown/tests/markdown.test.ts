@@ -527,8 +527,9 @@ const RICH_CSS = `
  * @annotations
  * 1. Focus ring stays visible.
  * @ref 1
- * @tokens --color-bg — The surface background.
- * @tokens --color-fg-indirect — Set on the element by script.
+ * @token — Theme defaults apply to this component.
+ * @token --color-bg — The surface background.
+ * @token --color-fg-indirect — Set on the element by script.
  * @usage Include the sheet, then apply the class.
  * @compat Uses \`@scope\`; needs a recent browser.
  * @compat Anchor positioning is progressively enhanced.
@@ -552,18 +553,19 @@ test("omits the Annotations section by default", () => {
   expect(renderEntry(card)).not.toContain("## Annotations");
 });
 
-test("Tokens consumed gains a Description column from @tokens without listing unconsumed names", () => {
+test("Tokens consumed renders general @token prose and excludes unconsumed names", () => {
   const [card] = parseCssDocs(RICH_CSS);
   const md = renderEntry(card, {
     resolveToken: (name) =>
       name === "--color-bg" ? { syntax: "<color>", value: "#fff" } : undefined,
   });
   expect(md).toContain("| Token | Type | Value | Description |");
+  expect(md).toContain("Theme defaults apply to this component.");
   expect(md).toContain("The surface background.");
   expect(md).not.toContain("`--color-fg-indirect`");
 });
 
-test("without resolveToken, consumed tokens render as bullets with their @tokens description", () => {
+test("without resolveToken, consumed tokens render as bullets with their @token description", () => {
   const [card] = parseCssDocs(RICH_CSS);
   const md = renderEntry(card);
   expect(md).toContain("- `--color-bg` — The surface background.");

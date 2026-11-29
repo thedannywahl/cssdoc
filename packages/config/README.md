@@ -31,7 +31,7 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
   "extends": ["./base.cssdoc.json"],
   "noStandardTags": false,
   "tagDefinitions": [
-    { "tagName": "@token", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@fixture-token", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@pattern", "syntaxKind": "record", "recordKind": "component" },
     {
       "tagName": "@audience",

@@ -60,11 +60,8 @@ test("exposes the groups grammars need", () => {
   ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
   expect(cssdocTagNamesByArgument("part-name")).toEqual(["part", "csspart", "wrapper", "slot"]);
-  expect(cssdocTagNamesByArgument("custom-property")).toEqual([
-    "cssproperty",
-    "property",
-    "tokens",
-  ]);
+  expect(cssdocTagNamesByArgument("custom-property")).toEqual(["cssproperty", "property"]);
+  expect(cssdocTagNamesByArgument("custom-property-list")).toEqual(["token", "tokens"]);
 });
 
 test("the new hoisted tags are registered with the expected kinds", () => {
@@ -76,10 +73,16 @@ test("the new hoisted tags are registered with the expected kinds", () => {
   expect(byName("noextend")).toMatchObject({ kind: "block", aliasFor: "preventExtensions" });
   expect(byName("sealed")).toMatchObject({ kind: "block" });
   expect(byName("frozen")).toMatchObject({ kind: "block" });
+  expect(byName("token")).toMatchObject({
+    kind: "block",
+    allowMultiple: true,
+    argument: "custom-property-list",
+  });
   expect(byName("tokens")).toMatchObject({
     kind: "block",
     allowMultiple: true,
-    argument: "custom-property",
+    aliasFor: "token",
+    argument: "custom-property-list",
   });
   expect(byName("usage")).toMatchObject({ kind: "block" });
   expect(byName("compat")).toMatchObject({ kind: "block", allowMultiple: true });

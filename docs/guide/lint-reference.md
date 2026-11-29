@@ -59,7 +59,7 @@ and flags `button--loud`.
  * @summary Triggers an action.
  * @modifier button--quiet — Use for secondary actions next to a
  *   primary button.
- * @tokens --button-radius — Adjusts the rounding of the corners.
+ * @token --button-radius — Adjusts the rounding of the corners.
  */
 .button {
   padding: 0.5rem 1rem;

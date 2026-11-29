@@ -1013,6 +1013,16 @@ function consumedTokenName(argument: string): string | undefined {
   return parsedName.canonicalName;
 }
 
+/** Splits a token tag's optional subject list into independently validated entries. */
+function consumedTokenNames(argument: string): Array<{ subject: string; name?: string }> {
+  if (!argument.trim()) return [];
+  return argument.split(",").map((subject) => {
+    const trimmed = subject.trim();
+    const name = consumedTokenName(trimmed);
+    return { subject: trimmed, ...(name ? { name } : {}) };
+  });
+}
+
 /** Reports differing nonempty descriptions for one consumed token, retaining the first. */
 function conflictingTokenDescriptionDiagnostics(
   recordInfo: CssDocIndex["records"][number],
@@ -1022,67 +1032,69 @@ function conflictingTokenDescriptionDiagnostics(
   const diagnostics: Diagnostic[] = [];
   for (const tag of recordInfo.authoredDocTags ?? []) {
     if (
-      tag.canonicalName !== "tokens" ||
+      tag.canonicalName !== "token" ||
       !tag.known ||
       !tag.enabled ||
       !hasMeaningfulProse(tag.proseText)
     ) {
       continue;
     }
-    const name = consumedTokenName(tag.argument.trim());
-    if (!name || !consumedNames.has(name)) continue;
     const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
-    const first = firstDescriptions.get(name);
-    if (first === undefined) {
-      firstDescriptions.set(name, description);
-    } else if (first !== description) {
-      diagnostics.push(
-        grammarDiagnostic(
-          "conflicting-token-description",
-          `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
-          recordInfo.entry.name,
-          tag.span,
-        ),
-      );
+    for (const { name } of consumedTokenNames(tag.argument.trim())) {
+      if (!name || !consumedNames.has(name)) continue;
+      const first = firstDescriptions.get(name);
+      if (first === undefined) {
+        firstDescriptions.set(name, description);
+      } else if (first !== description) {
+        diagnostics.push(
+          grammarDiagnostic(
+            "conflicting-token-description",
+            `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
+            recordInfo.entry.name,
+            tag.span,
+          ),
+        );
+      }
     }
   }
   return diagnostics;
 }
 
-/** Reports malformed or unconsumed names authored by the legacy `@tokens` tag. */
+/** Reports malformed or unconsumed names authored by token tags. */
 function consumedTokenSurfaceDiagnostics(recordInfo: CssDocIndex["records"][number]): Diagnostic[] {
   const consumedNames = new Set(recordInfo.entry.cssPropertiesConsumed.map(({ name }) => name));
   return (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
-    if (tag.canonicalName !== "tokens" || !tag.known || !tag.enabled || !tag.hasDivider) {
+    if (tag.canonicalName !== "token" || !tag.known || !tag.enabled || !tag.hasDivider) {
       return [];
     }
     const argument = tag.argument.trim();
-    const name = consumedTokenName(argument);
-    if (!name) {
+    return consumedTokenNames(argument).flatMap(({ subject, name }) => {
+      if (!name) {
+        return [
+          {
+            ...grammarDiagnostic(
+              "invalid-surface-subject",
+              `Invalid consumed-token subject ${JSON.stringify(subject)}.`,
+              recordInfo.entry.name,
+              tag.span,
+            ),
+            tag: "token",
+          },
+        ];
+      }
+      if (consumedNames.has(name)) return [];
       return [
         {
           ...grammarDiagnostic(
-            "invalid-surface-subject",
-            `Invalid consumed-token subject ${JSON.stringify(argument)}.`,
+            "surface-not-found",
+            `Documented token "${name}" isn't consumed by a var() reference in "${recordInfo.entry.name}".`,
             recordInfo.entry.name,
             tag.span,
           ),
-          tag: "tokens",
+          tag: "token",
         },
       ];
-    }
-    if (consumedNames.has(name)) return [];
-    return [
-      {
-        ...grammarDiagnostic(
-          "surface-not-found",
-          `Documented token "${name}" isn't consumed by a var() reference in "${recordInfo.entry.name}".`,
-          recordInfo.entry.name,
-          tag.span,
-        ),
-        tag: "tokens",
-      },
-    ];
+    });
   });
 }
 

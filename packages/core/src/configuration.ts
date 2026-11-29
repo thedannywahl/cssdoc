@@ -299,7 +299,7 @@ function collectRemarkProseModes(
  * import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
  *
  * const config = new CssDocConfiguration();
- * config.addTagDefinition(new CssDocTagDefinition({ tagName: "@token", syntaxKind: "block" }), true);
+ * config.addTagDefinition(new CssDocTagDefinition({ tagName: "@fixture-token", syntaxKind: "block" }), true);
  * const model = parseCssDocs(css, { configuration: config });
  * ```
  */

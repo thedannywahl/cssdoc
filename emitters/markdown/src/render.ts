@@ -1209,9 +1209,11 @@ function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
   const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
   const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
-  if (consumed.length === 0) return;
+  if (consumed.length === 0 && entry.tokenProse.length === 0) return;
   const lines = fragments.tokensConsumed;
   lines.push("## Tokens consumed", "");
+  for (const prose of entry.tokenProse) lines.push(escProse(prose), "");
+  if (consumed.length === 0) return;
   const hasDescriptions = consumed.some((token) => token.description);
   if (options.resolveToken) {
     renderResolvedTokens(consumed, options.resolveToken, hasDescriptions, lines);

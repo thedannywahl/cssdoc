@@ -86,7 +86,10 @@ const MODIFIER_TAGS = cssdocTagNamesByArgument("modifier-name");
 /** Stores tags whose argument names a part or selector. */
 const PART_TAGS = [...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"];
 /** Stores tags whose argument names a custom property. */
-const PROPERTY_TAGS = cssdocTagNamesByArgument("custom-property");
+const PROPERTY_TAGS = [
+  ...cssdocTagNamesByArgument("custom-property"),
+  ...cssdocTagNamesByArgument("custom-property-list"),
+];
 /** Stores supported block tags without a specialized argument kind. */
 const PLAIN_TAGS = CSSDOC_TAGS.filter(
   (t) =>

@@ -20,7 +20,7 @@ If you followed [Getting started](/guide/getting-started), replace your `button.
  * @component button - Triggers an action.
  * @modifier button--quiet — Use for secondary actions next to a
  *   primary button.
- * @tokens --button-radius — Adjusts the rounding of the corners.
+ * @token --button-radius — Adjusts the rounding of the corners.
  */
 .button {
   padding: 0.5rem 1rem;
@@ -33,7 +33,7 @@ If you followed [Getting started](/guide/getting-started), replace your `button.
 ```
 
 cssdoc finds the quiet modifier in the selector and the custom property in the `var()` call.
-`@modifier` adds usage guidance to the modifier, and `@tokens` describes a custom property the
+`@modifier` adds usage guidance to the modifier, and `@token` describes a custom property the
 component reads. The token must occur in a `var()` reference; both descriptions appear alongside their
 names in the generated docs.
 

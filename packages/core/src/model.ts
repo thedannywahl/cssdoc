@@ -315,13 +315,13 @@ export interface StructureVariant {
 
 /**
  * A design token the component consumes via `var(--*)`. The set is derived from the CSS; an authored
- * `@tokens` tag can annotate a consumed token with prose but can't add one. Type and resolved value are
+ * `@token` tag can annotate a consumed token with prose but can't add one. Type and resolved value are
  * not modeled here — an emitter resolves them via its own token source (e.g. a `resolveToken` hook).
  */
 export interface CssTokenConsumed {
   /** The custom-property name, e.g. `--color-primary`. */
   name: string;
-  /** Prose from an `@tokens` doc tag, when authored for a consumed token. */
+  /** Prose from an `@token` doc tag, when authored for a consumed token. */
   description?: string;
 }
 
@@ -446,9 +446,11 @@ export interface CssDocEntry {
    * not public API — emitters may omit them (like {@link CssDocEntry.privateRemarks}).
    */
   todos: string[];
+  /** General prose from unqualified `@token` tags, separate from named consumed tokens. */
+  tokenProse: string[];
   /**
    * Design tokens this component consumes: every `--*` custom property referenced via `var(...)` inside
-   * its rules, each annotated with `@tokens` prose where authored. Authored tags don't add consumed
+   * its rules, each annotated with `@token` prose where authored. Authored tags don't add consumed
    * tokens that aren't present in the CSS.
    */
   cssPropertiesConsumed: CssTokenConsumed[];

@@ -143,7 +143,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "conflicting-token-description": [
     "properties-and-values",
-    "Repeated `@tokens` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
+    "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
   ],
   "disabled-block-tag": [
     "doc-comments",

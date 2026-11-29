@@ -3456,15 +3456,15 @@ test("CSSOM at-rule surfaces are AST-derived (function, keyframes, layer, media,
 
 test("a custom tag is captured only when registered in the configuration", () => {
   const configuration = new CssDocConfiguration();
-  const token = new CssDocTagDefinition({ tagName: "@token", syntaxKind: "block" });
+  const token = new CssDocTagDefinition({ tagName: "@fixture-token", syntaxKind: "block" });
   configuration.addTagDefinition(token);
-  const css = `/**\n * @component chip\n * @token --chip-bg\n */\n.chip { color: red; }`;
+  const css = `/**\n * @component chip\n * @fixture-token --chip-bg\n */\n.chip { color: red; }`;
 
   // Unregistered: the tag is ignored (graceful degradation).
   expect(parseCssDocs(css)[0].customBlocks).toBeUndefined();
   // Registered: captured under customBlocks, keyed by tag name.
   expect(parseCssDocs(css, { configuration })[0].customBlocks).toEqual({
-    token: ["--chip-bg"],
+    "fixture-token": ["--chip-bg"],
   });
 });
 
@@ -3551,6 +3551,23 @@ test("@tokens keeps the first nonempty description", () => {
   expect(card.cssPropertiesConsumed.find(({ name }) => name === "--color-bg")?.description).toBe(
     "First description.",
   );
+});
+
+test("@token accepts general prose and shares list descriptions across consumed tokens", () => {
+  const [card] = parseCssDocs(`/** @component card
+ * @token - General guidance for this component's tokens.
+ * @token --color-bg, --space-small - Theme values.
+ */
+.card {
+  color: var(--color-bg);
+  margin: var(--space-small);
+}`);
+
+  expect(card.tokenProse).toEqual(["General guidance for this component's tokens."]);
+  expect(card.cssPropertiesConsumed).toEqual([
+    { name: "--color-bg", description: "Theme values." },
+    { name: "--space-small", description: "Theme values." },
+  ]);
 });
 
 test("@usage, @compat, and @related populate their fields", () => {

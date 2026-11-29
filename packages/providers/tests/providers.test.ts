@@ -895,9 +895,7 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
 
 test("consumed-token tags diagnose malformed and unconsumed names", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @tokens --used - A consumed token.
- * @tokens --missing - An unconsumed token.
- * @tokens not-a-property - An invalid token name.
+ * @token --used, --missing, not-a-property - A consumed token and two invalid entries.
  */
 .example { color: var(--used); }`);
   const diagnostics = lintModel(sourceIndex).filter(
@@ -908,7 +906,7 @@ test("consumed-token tags diagnose malformed and unconsumed names", () => {
     "surface-not-found",
     "invalid-surface-subject",
   ]);
-  expect(diagnostics.map(({ tag }) => tag)).toEqual(["tokens", "tokens"]);
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["token", "token"]);
   expect(diagnostics[0]?.message).toContain("--missing");
   expect(diagnostics[1]?.message).toContain("not-a-property");
   expect(sourceIndex.records[0]?.entry.cssPropertiesConsumed.map(({ name }) => name)).toEqual([

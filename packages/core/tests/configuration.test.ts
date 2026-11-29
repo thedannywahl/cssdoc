@@ -5,7 +5,7 @@ import { parseCssDocs } from "../src/parse.ts";
 
 test("disabling standard tags preserves custom tags and permits selective re-enabling", () => {
   const configuration = new CssDocConfiguration();
-  const custom = new CssDocTagDefinition({ tagName: "token", syntaxKind: "block" });
+  const custom = new CssDocTagDefinition({ tagName: "fixture-token", syntaxKind: "block" });
   configuration.addTagDefinition(custom);
   const component = configuration.tryGetTagDefinition("component");
   const summary = configuration.tryGetTagDefinition("summary");
@@ -15,18 +15,19 @@ test("disabling standard tags preserves custom tags and permits selective re-ena
   expect(configuration.tagDefinitions).toContain(custom);
   expect(configuration.isTagSupported(custom)).toBe(true);
   expect(configuration.isTagSupported(component)).toBe(false);
-  const css = "/** @component card\n * @summary Details.\n * @token --card-color\n */ .card {}";
+  const css =
+    "/** @component card\n * @summary Details.\n * @fixture-token --card-color\n */ .card {}";
   expect(parseCssDocs(css, { configuration })).toEqual([]);
 
   configuration.setSupportForTags([component, summary], true);
   const [entry] = parseCssDocs(css, { configuration });
   expect(entry.summary).toBe("Details.");
-  expect(entry.customBlocks).toEqual({ token: ["--card-color"] });
+  expect(entry.customBlocks).toEqual({ "fixture-token": ["--card-color"] });
 });
 
 test("tag support reset restores registration and vocabulary defaults", () => {
   const configuration = new CssDocConfiguration();
-  const custom = new CssDocTagDefinition({ tagName: "token", syntaxKind: "block" });
+  const custom = new CssDocTagDefinition({ tagName: "fixture-token", syntaxKind: "block" });
   configuration.addTagDefinition(custom);
   const part = configuration.tryGetTagDefinition("part");
   if (!part) throw new Error("Missing standard part tag");
