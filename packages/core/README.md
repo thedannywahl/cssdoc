@@ -134,7 +134,7 @@ they exist, so it's standards-aligned:
 | `@summary <text>`                          | One-line intro.                                                                |
 | `@modifier -<x> — <desc>`                  | Prose for a modifier (the list itself is AST-derived).                         |
 | `@part` / `@csspart .<x> — <desc>`         | Prose for a sub-element part.                                                  |
-| `@cssproperty --<x> [<syntax>] — <desc>`   | A declared custom property.                                                    |
+| `@cssproperty [--]<x> [<syntax>] — <desc>` | A declared custom property; CSS escapes are decoded for its canonical name.    |
 | `@cssstate <x> — <desc>`                   | A component state.                                                             |
 | `@example`, `@deprecated`, `@demo`, `@see` | As in TSDoc.                                                                   |
 

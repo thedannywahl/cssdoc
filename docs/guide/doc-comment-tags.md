@@ -123,43 +123,43 @@ at-rules; you don't have to list what's already there.
 The `@modifier` example below uses the default **BEM** convention (`.base--x`). cssdoc supports other
 modifier conventions — see [modifier and state conventions](/guide/config-reference#modifierconvention).
 
-| Tag                                                    | Documents                                                             | Derived from           |
-| ------------------------------------------------------ | --------------------------------------------------------------------- | ---------------------- |
-| `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                      | modifier selectors     |
-| `@modifier [attr="val"] — <desc>`                      | An attribute-selector modifier; key is the inner attribute expression | modifier selectors     |
-| `@modifier #id — <desc>`                               | An ID-selector modifier; name derived by stripping `#`                | authored               |
-| `@modifier <sel> <alias> — <desc>`                     | Any selector with an explicit name alias; overrides the derived name  | authored               |
-| `@part .<x> — <desc>`                                  | A class-based sub-element part                                        | scoped child selectors |
-| `@part [attr="val"] — <desc>`                          | An attribute-selector part; name derived as the first attribute key   | authored               |
-| `@part #id — <desc>`                                   | An ID-selector part; name derived by stripping `#`                    | authored               |
-| `@part :host — <desc>`                                 | The shadow host itself as a documented part                           | authored               |
-| `@part <sel> <alias> — <desc>`                         | Any selector with an explicit name alias; overrides the derived name  | authored               |
-| `@csspart <x> — <desc>`                                | A shadow-DOM exposed part (`::part(x)`)                               | `::part(x)` / authored |
-| `@pseudo ::<x> — <desc>`                               | A native pseudo-element (`::before`, `::marker`, …)                   | `::x` selectors        |
-| `@cssstate <x> — <desc>`                               | A custom `:state(x)` state                                            | `:state(x)` selectors  |
-| `@cssstate :<x> — <desc>`                              | A native pseudo-class state (`:disabled`)                             | pseudo-class selectors |
-| `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)  | attribute selectors    |
-| `@slot <x> — <desc>`                                   | A named slot                                                          | authored (CEM)         |
-| `@cssproperty` / `@property --<x> [<syntax>] — <desc>` | A registered custom property                                          | `@property` at-rules   |
-| `@tokens --<x> — <desc>`                               | A consumed design token (annotates the auto-derived list)             | `var(--x)` usages      |
-| `@function --<x> — <desc>`                             | A CSS custom function                                                 | `@function` at-rules   |
-| `@keyframes` / `@animation <x> — <desc>`               | An exposed animation                                                  | `@keyframes` at-rules  |
-| `@layer <x> — <desc>`                                  | A cascade layer                                                       | `@layer` at-rules      |
-| `@container` / `@supports` / `@media <query> — <desc>` | A conditional block                                                   | those at-rules         |
-| `@a11y` / `@accessibility <text>`                      | Accessibility guidance                                                | authored               |
-| `@structure`                                           | A nested-CSS element tree                                             | authored               |
-| `@wrapper .<x> — <desc>`                               | Prose for a class-selector wrapper node in `@structure`               | authored               |
-| `@wrapper [attr="val"] — <desc>`                       | Prose for an attribute-selector wrapper node; name is the attr key    | authored               |
-| `@wrapper #id — <desc>`                                | Prose for an ID-selector wrapper node                                 | authored               |
-| `@wrapper :host — <desc>`                              | Prose for a `:host` wrapper node                                      | authored               |
-| `@wrapper <sel> <alias> — <desc>`                      | Any selector with an explicit name alias                              | authored               |
-| `@demo <spec>`                                         | An embeddable demo (`self:button`, `stackblitz:…`, a URL)             | authored               |
-| `@defaultValue <value>`                                | The default of the preceding `@cssproperty`                           | authored               |
-| `@usage <text>`                                        | How to include the stylesheet / use the component                     | authored               |
-| `@compat <text>`                                       | A browser-support / feature-compatibility note                        | authored               |
-| `@related <name> — <desc>`                             | A related component cross-reference                                   | authored               |
-| `@memberOf <name> [private]`                           | Declares this record a member of `<name>`'s family                    | authored               |
-| `@members <name>, <name>, …`                           | Declares this record's members, from the parent's side                | authored               |
+| Tag                                                      | Documents                                                                 | Derived from           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
+| `@modifier <x> — <desc>`                                 | A modifier on the base class (class / bare name)                          | modifier selectors     |
+| `@modifier [attr="val"] — <desc>`                        | An attribute-selector modifier; key is the inner attribute expression     | modifier selectors     |
+| `@modifier #id — <desc>`                                 | An ID-selector modifier; name derived by stripping `#`                    | authored               |
+| `@modifier <sel> <alias> — <desc>`                       | Any selector with an explicit name alias; overrides the derived name      | authored               |
+| `@part .<x> — <desc>`                                    | A class-based sub-element part                                            | scoped child selectors |
+| `@part [attr="val"] — <desc>`                            | An attribute-selector part; name derived as the first attribute key       | authored               |
+| `@part #id — <desc>`                                     | An ID-selector part; name derived by stripping `#`                        | authored               |
+| `@part :host — <desc>`                                   | The shadow host itself as a documented part                               | authored               |
+| `@part <sel> <alias> — <desc>`                           | Any selector with an explicit name alias; overrides the derived name      | authored               |
+| `@csspart <x> — <desc>`                                  | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` / authored |
+| `@pseudo ::<x> — <desc>`                                 | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors        |
+| `@cssstate <x> — <desc>`                                 | A custom `:state(x)` state                                                | `:state(x)` selectors  |
+| `@cssstate :<x> — <desc>`                                | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
+| `@cssstate [attr="val"] — <desc>`                        | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
+| `@slot <x> — <desc>`                                     | A named slot                                                              | authored (CEM)         |
+| `@cssproperty` / `@property [--]<x> [<syntax>] — <desc>` | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
+| `@tokens --<x> — <desc>`                                 | A consumed design token (annotates the auto-derived list)                 | `var(--x)` usages      |
+| `@function --<x> — <desc>`                               | A CSS custom function                                                     | `@function` at-rules   |
+| `@keyframes` / `@animation <x> — <desc>`                 | An exposed animation                                                      | `@keyframes` at-rules  |
+| `@layer <x> — <desc>`                                    | A cascade layer                                                           | `@layer` at-rules      |
+| `@container` / `@supports` / `@media <query> — <desc>`   | A conditional block                                                       | those at-rules         |
+| `@a11y` / `@accessibility <text>`                        | Accessibility guidance                                                    | authored               |
+| `@structure`                                             | A nested-CSS element tree                                                 | authored               |
+| `@wrapper .<x> — <desc>`                                 | Prose for a class-selector wrapper node in `@structure`                   | authored               |
+| `@wrapper [attr="val"] — <desc>`                         | Prose for an attribute-selector wrapper node; name is the attr key        | authored               |
+| `@wrapper #id — <desc>`                                  | Prose for an ID-selector wrapper node                                     | authored               |
+| `@wrapper :host — <desc>`                                | Prose for a `:host` wrapper node                                          | authored               |
+| `@wrapper <sel> <alias> — <desc>`                        | Any selector with an explicit name alias                                  | authored               |
+| `@demo <spec>`                                           | An embeddable demo (`self:button`, `stackblitz:…`, a URL)                 | authored               |
+| `@defaultValue <value>`                                  | The default of the preceding `@cssproperty`                               | authored               |
+| `@usage <text>`                                          | How to include the stylesheet / use the component                         | authored               |
+| `@compat <text>`                                         | A browser-support / feature-compatibility note                            | authored               |
+| `@related <name> — <desc>`                               | A related component cross-reference                                       | authored               |
+| `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
+| `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
 The `@tokens` tag annotates the auto-derived "Tokens consumed" list: cssdoc already collects every
 `var(--*)` a record references, and `@tokens --x — <desc>` attaches a description (a `@tokens` entry with

@@ -30,6 +30,14 @@ export type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 /** A resolved severity for every rule. */
 export type RuleSeverities = Record<RuleId, RuleSeverity>;
 
+/** Explicit overrides stay associated with resolved maps for options with conditional defaults. */
+const explicitRuleSeverities = new WeakMap<RuleSeverities, ReadonlySet<string>>();
+
+/** Whether a resolved severity map contains an explicit override for one rule. */
+export function hasExplicitRuleSeverity(severities: RuleSeverities, rule: RuleId): boolean {
+  return explicitRuleSeverities.get(severities)?.has(rule) ?? false;
+}
+
 /**
  * The default rule severities. `unknown-modifier` defaults to `warn` — safe under the BEM default's
  * strong `--` signal; lower it to `off` for weak-signal conventions (bare/OOCSS) where every chained
@@ -137,12 +145,18 @@ export function resolveRuleSeverities(
     ...DEFAULT_RULE_SEVERITIES,
   };
   const defaults: Readonly<Record<string, RuleSeverity | undefined>> = DEFAULT_RULE_SEVERITIES;
-  if (!overrides) return resolved;
+  const explicitRules = new Set<string>();
+  if (!overrides) {
+    explicitRuleSeverities.set(resolved, explicitRules);
+    return resolved;
+  }
   for (const [rule, value] of Object.entries(overrides)) {
     if (value === undefined) continue;
+    explicitRules.add(rule);
     if (typeof value === "boolean") resolved[rule] = value ? defaults[rule] : "off";
     else resolved[rule] = value;
   }
+  explicitRuleSeverities.set(resolved, explicitRules);
   return resolved;
 }
 

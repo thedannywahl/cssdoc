@@ -76,8 +76,9 @@ export const CSSDOC_STRUCTURE_SLOT =
   /slot(?:\[\s*name\s*=\s*["']?(?<name>[\w\-]+)["']?\s*\])?/ as NamedRegExp<
     CaptureNames["CSSDOC_STRUCTURE_SLOT"]
   >;
-/** Custom property name accepted in a cssdoc tag */
-export const CSSDOC_CUSTOM_PROPERTY_TAG_NAME: RegExp = /--[\w\-]+/;
+/** Optional-prefix custom-property subject with CSS identifier escapes accepted in a cssdoc tag. */
+export const CSSDOC_CUSTOM_PROPERTY_TAG_NAME: RegExp =
+  /(?:--(?:[\w\-\u0080-\u{10FFFF}]|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^\n\r\f0-9a-fA-F]))+|(?!--)(?:[A-Za-z_\u0080-\u{10FFFF}]|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^\n\r\f0-9a-fA-F])|-(?:[-A-Za-z_\u0080-\u{10FFFF}]|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^\n\r\f0-9a-fA-F])))(?:[\w\-\u0080-\u{10FFFF}]|\\(?:[0-9a-fA-F]{1,6}[\t\n\f\r ]?|[^\n\r\f0-9a-fA-F]))*)/u;
 /** Block tag name without its at sign */
 export const CSSDOC_BLOCK_TAG_NAME: RegExp = /[A-Za-z][\w-]*/;
 /** Lowercase alphanumeric example label with optional hyphens */
@@ -443,13 +444,21 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
     grammarRelation: "exact",
     tier: 2,
     regex: CSSDOC_CUSTOM_PROPERTY_TAG_NAME,
-    description: "Custom property name accepted in a cssdoc tag",
+    description: "Optional-prefix custom-property subject with CSS identifier escapes",
     composedFrom: ["DOUBLE_DASH", "ALPHANUMERIC_EXTENDED"],
     fixtures: {
-      passes: [{ input: "--color" }, { input: "--123" }, { input: "--_value" }, { input: "---" }],
+      passes: [
+        { input: "--color" },
+        { input: "--123" },
+        { input: "--_value" },
+        { input: "---" },
+        { input: "color" },
+        { input: String.raw`ac\63 me-size` },
+        { input: String.raw`--ac\63 me-size` },
+      ],
       fails: [
         { input: "--", reason: "missing name" },
-        { input: "color", reason: "missing prefix" },
+        { input: "123color", reason: "invalid bare identifier start" },
         { input: "--a.b", reason: "dot in name" },
       ],
     },

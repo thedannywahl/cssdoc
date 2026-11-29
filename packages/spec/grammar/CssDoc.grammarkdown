@@ -192,6 +192,11 @@ CssSelectorArgument ::
 CustomPropertyName ::
     > two hyphens followed by one or more ASCII letters, digits, underscores, or hyphens
 
+// A documented property name accepts the CSS custom-property spelling with an optional prefix;
+// escaped identifiers are decoded to the same canonical custom-property name.
+CssPropertySubject ::
+    > a CSS identifier, optionally prefixed by two hyphens
+
 // The doc-comment parser captures any nonempty descriptor body; CSS registration validation is separate.
 SyntaxBody ::
     > one or more characters other than >
@@ -415,10 +420,10 @@ CssPropertyKeyword :
 
 // A registered custom property; the registration is derived from the `@property` at-rule, this adds prose.
 CssPropertyTag :
-    CssPropertyKeyword WhiteSpace CustomPropertyName
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? SyntaxDescriptor
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? Separator WhiteSpace? Description
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? SyntaxDescriptor WhiteSpace? Separator WhiteSpace? Description
+    CssPropertyKeyword WhiteSpace CssPropertySubject
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace? SyntaxDescriptor
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace? Separator WhiteSpace? Description
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace? SyntaxDescriptor WhiteSpace? Separator WhiteSpace? Description
 
 // A design token the component consumes (`var(--name)`); the set is derived from the CSS, this adds prose.
 TokensTag :

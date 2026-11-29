@@ -69,6 +69,9 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 `ruleOptions.tagOrder` accepts `remarks`, `remarks.<kind>`, `example`, and
 `example.<label>` entries. A specific kind or label overrides its parent entry; unlisted blocks
 don't constrain ordering. Custom `@since` patterns must match the complete identifier.
+`ruleOptions.propertyNameForm` accepts `either`, `prefixed`, or `bare`; bare names are normalized
+with `--`. Each `propertyNamespaces` entry requires the decoded canonical name to start with
+`--<namespace>-` and contain a suffix.
 
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses

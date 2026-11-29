@@ -85,6 +85,7 @@ import type {
   StructureNode,
   StructureVariant,
 } from "./model.ts";
+import { parseCssDocPropertyName } from "./property-name.ts";
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
 import {
   analyzeDocCommentHeader,
@@ -163,11 +164,10 @@ const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u")
 const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
 /** Matches the leading double colon of a pseudo-element. */
 const LEADING_PSEUDO: RegExp = /^:{2}/u;
-/** Parses a custom property name, syntax, and description. */
-const PROPERTY =
-  /^(?<name>--[\w-]+)(?![\w-])(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
-    LocalCaptureNames["grammar.PROPERTY"]
-  >;
+/** Parses syntax and description after a custom-property subject. */
+const PROPERTY_TAIL = /^(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
+  LocalCaptureNames["grammar.PROPERTY_TAIL"]
+>;
 /** Matches a prose separator at the start of a description. */
 const DESCRIPTION_MARKER: RegExp = /^(?:—|-)\s*/u;
 /** Matches a CSS attribute selector at an argument start. */
@@ -1202,15 +1202,16 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
   },
   cssproperty: (doc, rest) => {
-    // `--name [<syntax>] [—] description`
-
-    const propMatch = PROPERTY.exec(rest);
+    // `[--]name [<syntax>] [—] description`
+    const propertyName = parseCssDocPropertyName(rest);
+    if (!propertyName) return;
+    const propMatch = PROPERTY_TAIL.exec(rest.slice(propertyName.authoredName.length));
     if (propMatch) {
       const description = requiredCapture(propMatch.groups.description)
         .trim()
         .replace(DESCRIPTION_MARKER, "");
       doc.cssProperties.push({
-        name: requiredCapture(propMatch.groups.name),
+        name: propertyName.canonicalName,
         syntax: propMatch.groups.syntax,
         description: description ? normalizeMultilineDescription(description) : undefined,
       });

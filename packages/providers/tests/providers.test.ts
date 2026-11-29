@@ -158,6 +158,17 @@ test("configured tag order and since formats diagnose without changing the model
     tagOrder: ["remarks", "remarks.usage", "example.docs", "remarks.compat", "example.demo"],
     sinceFormat: "semver" as const,
   };
+  const defaultOrderDiagnostics = lintModel(
+    sourceIndex,
+    resolveRuleSeverities(),
+    undefined,
+    undefined,
+    undefined,
+    ruleOptions,
+  ).filter(({ rule }) => rule === "tag-order");
+  expect(defaultOrderDiagnostics).toHaveLength(2);
+  expect(defaultOrderDiagnostics.every(({ severity }) => severity === "warning")).toBe(true);
+
   const diagnostics = lintModel(
     sourceIndex,
     resolveRuleSeverities({ "tag-order": "error", "since-format": "error" }),
@@ -189,6 +200,35 @@ test("configured tag order and since formats diagnose without changing the model
     false,
   );
   expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(entryBefore);
+});
+
+test("custom-property policy validates authored form and decoded namespaces", () => {
+  const source = String.raw`/**
+ * @component button - A button.
+ * @cssproperty acme-color - Bare spelling.
+ * @cssproperty --a\63 me-space <length> - Escaped namespace.
+ * @cssproperty --other-color - Wrong namespace.
+ * @cssproperty -- - Invalid subject.
+ */
+.button {}`;
+  const sourceIndex = createIndex(source);
+  const diagnostics = lintModel(sourceIndex, undefined, undefined, undefined, undefined, {
+    propertyNameForm: "prefixed",
+    propertyNamespaces: ["acme"],
+  }).filter(({ rule }) => rule === "invalid-surface-subject");
+
+  expect(diagnostics).toHaveLength(3);
+  expect(diagnostics.map(({ message }) => message)).toEqual([
+    'Custom-property subject "acme-color" must include the leading "--".',
+    'Custom-property subject "--other-color" must use one of the configured namespaces: acme.',
+    'Invalid custom-property subject "--".',
+  ]);
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([3, 5, 6]);
+  expect(sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+    "--acme-color",
+    "--acme-space",
+    "--other-color",
+  ]);
 });
 
 test("block highlighting follows scanner ownership and configuration", () => {

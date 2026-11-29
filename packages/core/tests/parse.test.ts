@@ -1276,6 +1276,19 @@ test("legacy property prose doesn't shorten a hyphenated custom-property name", 
   ]);
 });
 
+test("custom-property doc subjects normalize bare names and decode CSS escapes", () => {
+  const doc = parseDocComment(String.raw`/**
+ * @cssproperty button-color — Button color.
+ * @cssproperty --a\63 me-accent <color> — Accent color.
+ * @cssproperty a\63 me-space <length> — Spacing.
+ */`);
+  expect(doc.cssProperties).toEqual([
+    { name: "--button-color", syntax: undefined, description: "Button color." },
+    { name: "--acme-accent", syntax: "<color>", description: "Accent color." },
+    { name: "--acme-space", syntax: "<length>", description: "Spacing." },
+  ]);
+});
+
 test("part parsing handles a long whitespace run without a description separator", () => {
   const selector = `.part${" ".repeat(100_000)}!`;
   const start = performance.now();

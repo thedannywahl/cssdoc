@@ -7,6 +7,7 @@
  * @module \@cssdoc/providers
  */
 import type { ExampleFilter } from "@cssdoc/core";
+import { parseCssDocPropertyName } from "@cssdoc/core/lite";
 import type {
   ClassUsage,
   CssDocIndex,
@@ -40,6 +41,7 @@ import {
   type RuleSeverities,
   type RuleSeverity,
   type UsageOptions,
+  hasExplicitRuleSeverity,
 } from "./types.ts";
 
 /** SemVer 2.0.0, including valid prerelease and build identifiers. */
@@ -152,6 +154,94 @@ function sinceFormatDiagnostic(
     recordName,
     argumentTokenRange(tag, identifier),
   );
+}
+
+/** Enforces the configured spelling and namespace for one documented custom property. */
+function invalidPropertySubjectDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+  subject: string,
+): Diagnostic {
+  return grammarDiagnostic(
+    "invalid-surface-subject",
+    `Invalid custom-property subject ${JSON.stringify(subject)}.`,
+    recordName,
+    argumentTokenRange(tag, subject),
+  );
+}
+
+/** Checks a custom property's authored prefix against the configured name form. */
+function propertyFormDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+  property: NonNullable<ReturnType<typeof parseCssDocPropertyName>>,
+  form: RuleOptions["propertyNameForm"],
+): Diagnostic | undefined {
+  if ((form === "prefixed" && property.prefixed) || (form === "bare" && !property.prefixed)) {
+    return undefined;
+  }
+  if (form === undefined || form === "either") return undefined;
+  const requiredForm = form === "prefixed" ? "include" : "omit";
+  return grammarDiagnostic(
+    "invalid-surface-subject",
+    `Custom-property subject ${JSON.stringify(property.authoredName)} must ${requiredForm} the leading "--".`,
+    recordName,
+    argumentTokenRange(tag, property.authoredName),
+  );
+}
+
+/** Checks whether a decoded property name has a configured namespace and nonempty suffix. */
+function matchesPropertyNamespace(name: string, namespace: string): boolean {
+  const prefix = `--${namespace}-`;
+  return name.startsWith(prefix) && name.length > prefix.length;
+}
+
+/** Reports a custom property outside the configured decoded namespaces. */
+function propertyNamespaceDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+  property: NonNullable<ReturnType<typeof parseCssDocPropertyName>>,
+  options: RuleOptions | undefined,
+): Diagnostic | undefined {
+  const namespaces = options?.propertyNamespaces ?? [];
+  if (
+    namespaces.length === 0 ||
+    namespaces.some((namespace) => matchesPropertyNamespace(property.canonicalName, namespace))
+  ) {
+    return undefined;
+  }
+  return grammarDiagnostic(
+    "invalid-surface-subject",
+    `Custom-property subject ${JSON.stringify(property.canonicalName)} must use one of the configured namespaces: ${namespaces.join(", ")}.`,
+    recordName,
+    argumentTokenRange(tag, property.authoredName),
+  );
+}
+
+/** Enforces the configured spelling and namespace for one documented custom property. */
+function propertySubjectDiagnostics(
+  tag: AuthoredTag,
+  recordName: string,
+  options: RuleOptions | undefined,
+): Diagnostic[] {
+  if (tag.canonicalName !== "cssproperty") return [];
+  const property = parseCssDocPropertyName(tag.argument);
+  if (!property) {
+    const subject = tag.argument.split(ARGUMENT_WHITESPACE, 1)[0] ?? "";
+    return [invalidPropertySubjectDiagnostic(tag, recordName, subject)];
+  }
+
+  const formDiagnostic = propertyFormDiagnostic(
+    tag,
+    recordName,
+    property,
+    options?.propertyNameForm,
+  );
+  const namespaceDiagnostic = propertyNamespaceDiagnostic(tag, recordName, property, options);
+  const diagnostics: Diagnostic[] = [];
+  if (formDiagnostic) diagnostics.push(formDiagnostic);
+  if (namespaceDiagnostic) diagnostics.push(namespaceDiagnostic);
+  return diagnostics;
 }
 
 /** Classifies unknown and disabled tags and remark kinds without changing the parsed model. */
@@ -342,7 +432,7 @@ function tagOrderDiagnostics(
 
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
-  const formatDiagnostics = index.records.flatMap((recordInfo) =>
+  const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
     (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
       if (!tag.known || !tag.enabled) return [];
       if (
@@ -352,17 +442,20 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
       ) {
         return [];
       }
-      const diagnostic = sinceFormatDiagnostic(
+      const formatDiagnostic = sinceFormatDiagnostic(
         tag,
         recordInfo.entry.name,
         ruleOptions?.sinceFormat,
       );
-      return diagnostic ? [diagnostic] : [];
+      return [
+        ...(formatDiagnostic ? [formatDiagnostic] : []),
+        ...propertySubjectDiagnostics(tag, recordInfo.entry.name, ruleOptions),
+      ];
     }),
   );
   return [
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
-    ...formatDiagnostics,
+    ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
       ? index.records.flatMap((recordInfo) =>
           tagOrderDiagnostics(recordInfo, ruleOptions.tagOrder ?? []),
@@ -407,6 +500,14 @@ export function lintModel(
   siblingIndex?: CssDocIndex,
   ruleOptions?: RuleOptions,
 ): Diagnostic[] {
+  const effectiveSeverities = { ...severities };
+  if (
+    ruleOptions?.tagOrder?.length &&
+    !hasExplicitRuleSeverity(severities, "tag-order") &&
+    effectiveSeverities["tag-order"] === "off"
+  ) {
+    effectiveSeverities["tag-order"] = "warn";
+  }
   return applySeverities(
     [
       ...authoredTagDiagnostics(index, ruleOptions),
@@ -416,7 +517,7 @@ export function lintModel(
       ...cssPart.model(index),
       ...customProperty.model(index),
     ],
-    severities,
+    effectiveSeverities,
   );
 }
 
