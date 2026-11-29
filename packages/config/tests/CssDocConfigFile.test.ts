@@ -286,6 +286,32 @@ test("ruleOptions null clears inherited families and fields", () => {
   }
 });
 
+test("naming null resets inherited conventions by object or field", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", { naming: { component: "lowercase", part: "camelCase" } });
+    write("field-reset.json", {
+      extends: ["./base.json"],
+      naming: { component: null },
+    });
+    write("all-reset.json", { extends: ["./base.json"], naming: null });
+    write("empty.json", { extends: ["./base.json"], naming: {} });
+    const fieldReset = CssDocConfigFile.loadFile(join(dir, "field-reset.json"));
+    expect(fieldReset.getErrorSummary()).toBe("");
+    expect(fieldReset.naming).toEqual({ part: "camelCase" });
+    const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+    expect(allReset.getErrorSummary()).toBe("");
+    expect(allReset.naming).toEqual({});
+    const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+    expect(empty.getErrorSummary()).toBe("");
+    expect(empty.naming).toEqual({ component: "lowercase", part: "camelCase" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {

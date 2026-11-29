@@ -24,7 +24,7 @@ by the schema.
 | [`rules`](#rules)                           | `object \| null`                                 | Per rule   | Set lint rule severities.                                                  |
 | [`overrides`](#overrides)                   | `object[] \| null`                               | —          | Set rule severities for matching file globs.                               |
 | [`ruleOptions`](#ruleoptions)               | `object \| null`                                 | Per option | Tune behavior shared by lint rules.                                        |
-| [`naming`](#naming)                         | `object`                                         | —          | Enforce naming conventions for component and part classes.                 |
+| [`naming`](#naming)                         | `object \| null`                                 | —          | Enforce naming conventions for component and part classes.                 |
 | [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
 | [`render`](#render-options)                 | `object`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
 
@@ -866,6 +866,8 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 Set `component` and/or `part` to a naming preset (`pascalCase`, `camelCase`, or `lowercase`) or a custom
 regular-expression source. The corresponding name-case rule checks each configured class kind.
+Set a field to `null` to clear that inherited convention and use its default. Set `naming` to
+`null` to clear all inherited naming conventions.
 
 #### Naming presets
 

@@ -55,6 +55,26 @@ interface NamingOverride {
   part?: string;
 }
 
+/** Authored naming settings can clear inherited conventions. */
+interface AuthoredNamingOverride {
+  component?: string | null;
+  part?: string | null;
+}
+
+/** Applies naming conventions and resets in one config layer. */
+function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null): void {
+  if (next === null) {
+    delete target.component;
+    delete target.part;
+    return;
+  }
+  for (const key of ["component", "part"] as const) {
+    const value = next[key];
+    if (value === null) delete target[key];
+    else if (value !== undefined) target[key] = value;
+  }
+}
+
 /**
  * The `render` block: markdown render options for the CSS API pages, as spelled in `cssdoc.json`.
  * `sectionOrder` items are the emitter's section keys (typed loosely here to keep `@cssdoc/config`
@@ -186,7 +206,7 @@ interface RawConfig {
   rules?: AuthoredRuleSeverities;
   overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: AuthoredRuleOptionsConfig | null;
-  naming?: NamingOverride;
+  naming?: AuthoredNamingOverride | null;
   structureIgnore?: string[];
   globalPrecedence?: "base" | "global" | null;
   render?: RenderConfig;
@@ -225,7 +245,7 @@ interface ConfigFileInit {
   rules: AuthoredRuleSeverities;
   overrides: ResolvedRuleOverrideBlock[] | null;
   ruleOptions: AuthoredRuleOptionsConfig | null;
-  naming: NamingOverride;
+  naming: AuthoredNamingOverride | null;
   structureIgnore: string[];
   globalPrecedence?: "base" | "global" | null;
   render: RenderConfig;
@@ -356,7 +376,7 @@ function providerAndRenderSettings(raw: RawConfig, filePath: string) {
             basePath: dirname(filePath),
           })),
     ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
-    naming: raw.naming ?? {},
+    naming: raw.naming === undefined ? {} : raw.naming,
     structureIgnore: raw.structureIgnore ?? [],
     globalPrecedence: raw.globalPrecedence,
     render: raw.render ?? {},
@@ -477,7 +497,7 @@ export class CssDocConfigFile {
       applyRuleSeverities(severities, layer.rules);
       if (layer.overrides === null) overrides.length = 0;
       else overrides.push(...layer.overrides);
-      Object.assign(naming, layer.naming);
+      mergeNaming(naming, layer.naming);
       mergeRuleOptions(ruleOptions, layer.ruleOptions);
       mergeRender(layer.render);
       if (layer.globalPrecedence !== undefined) {

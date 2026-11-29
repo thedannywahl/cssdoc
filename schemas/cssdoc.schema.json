@@ -878,17 +878,30 @@
       ]
     },
     "naming": {
-      "description": "Enforce a name case on class names: a preset (pascalCase, camelCase, lowercase) or a custom regex.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "component": {
-          "type": "string"
+      "description": "Enforce naming conventions; null clears inherited settings, and null fields reset to defaults.",
+      "anyOf": [
+        {
+          "type": "null"
         },
-        "part": {
-          "type": "string"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "component": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "part": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
         }
-      }
+      ]
     },
     "structureIgnore": {
       "description": "Class names to exempt from the structure-unknown-selector rule — legitimately-external classes (utilities, cross-component refs) referenced in @structure. Literal names or simple globs where * matches any run of characters (e.g. util-*).",

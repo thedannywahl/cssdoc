@@ -275,13 +275,18 @@ export const cssDocSchema: Record<string, unknown> = {
     },
     naming: {
       description:
-        "Enforce a name case on class names: a preset (pascalCase, camelCase, lowercase) or a custom regex.",
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        component: { type: "string" },
-        part: { type: "string" },
-      },
+        "Enforce naming conventions; null clears inherited settings, and null fields reset to defaults.",
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            component: { type: ["string", "null"] },
+            part: { type: ["string", "null"] },
+          },
+        },
+      ],
     },
     structureIgnore: {
       description:

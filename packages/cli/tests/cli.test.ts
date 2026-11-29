@@ -253,6 +253,25 @@ test("lintFiles applies ruleOptions resets from inherited config", () => {
   }
 });
 
+test("lintFiles applies naming resets from inherited config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-naming-reset-"));
+  try {
+    writeFileSync(join(dir, "base.json"), JSON.stringify({ naming: { component: "lowercase" } }));
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        extends: ["./base.json"],
+        naming: { component: null },
+      }),
+    );
+    writeFileSync(join(dir, "a.css"), "/** @component MyButton */\n.MyButton {}");
+    const [{ violations }] = lintFiles(["*.css"], dir);
+    expect(violations.some((violation) => violation.rule === "component-name-case")).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("runLint exits 0 on a clean tree", () => {
   const { exitCode } = runLint({ globs: ["clean/*.css"], cwd: FIXTURES });
   expect(exitCode).toBe(0);
