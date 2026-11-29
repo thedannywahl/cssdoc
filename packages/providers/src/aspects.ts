@@ -1583,6 +1583,7 @@ export const record = {
     ruleOptions?: RuleOptions,
   ): Diagnostic[] {
     const context = recordModelContext(index, naming, structureIgnore, siblingIndex, ruleOptions);
+    const atRuleLookup = atRuleSurfaceLookup(index);
     const out: Diagnostic[] = [];
     for (const info of index.records) {
       const recordDiagnostics = [
@@ -1593,7 +1594,7 @@ export const record = {
         ...recordMetadataDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info),
         ...undocumentedPseudoElementDiagnostics(info),
-        ...authoredAtRuleSurfaceDiagnostics(info),
+        ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
       ];
       structureDiagnostics(info, context, recordDiagnostics);
@@ -2273,60 +2274,141 @@ function atRuleSurfaceMemberKey(surface: AtRuleSurface, name: string): string {
   return memberKey(memberKind, name);
 }
 
-/** Validates the authored name shape for an at-rule surface. */
-function validAtRuleSurfaceSubject(surface: AtRuleSurface, subject: string): boolean {
-  if (surface === "function") {
-    return CSSDOC_CUSTOM_FUNCTION_PREFIX.exec(subject)?.[0] === subject;
+/** Builds complete named-member occurrences for AST-derived at-rule surfaces. */
+function atRuleSurfaceLookup(index: CssDocIndex): ReferenceLookup {
+  const namedMemberOccurrences = new Map<RecordInfo, NamedMemberOccurrence[]>();
+  for (const info of index.records) {
+    const functions = info.entry.functions.flatMap((member) => {
+      const span = info.memberSpans.get(atRuleSurfaceMemberKey("function", member.name));
+      return span ? [{ kind: "function" as const, member, span }] : [];
+    });
+    const keyframes = info.entry.animations.flatMap((member) => {
+      const span = info.memberSpans.get(atRuleSurfaceMemberKey("keyframes", member.name));
+      return span ? [{ kind: "keyframes" as const, member, span }] : [];
+    });
+    const layers = info.entry.layers.flatMap((member) => {
+      const span = info.memberSpans.get(atRuleSurfaceMemberKey("layer", member.name));
+      return span ? [{ kind: "layer" as const, member, span }] : [];
+    });
+    namedMemberOccurrences.set(info, [...functions, ...keyframes, ...layers]);
   }
-  const segments = surface === "layer" ? subject.split(".") : [subject];
-  return (
-    segments.length > 0 &&
-    segments.every((segment) => CSS_IDENTIFIER.exec(segment)?.[0] === segment)
-  );
+  return {
+    workspace: {
+      complete: true,
+      sources: [{ index, membersComplete: true, namedMemberOccurrences }],
+    },
+  };
 }
 
-/** Reports invalid or unmatched authored function, keyframes, and layer subjects. */
-function authoredAtRuleSurfaceDiagnostic(
+/** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
+function atRuleSurfaceDiagnostic(
   info: RecordInfo,
-  tag: AuthoredRecordTag,
-): Diagnostic | undefined {
-  const surface = tag.canonicalName;
-  if (
-    (surface !== "function" && surface !== "keyframes" && surface !== "layer") ||
-    !tag.known ||
-    !tag.enabled ||
-    !tag.hasDivider
-  ) {
-    return undefined;
-  }
-  const subject = tag.argument.trim();
-  if (!subject) return undefined;
-  const span = tag.span ?? info.docCommentSpan ?? info.span;
-  if (!validAtRuleSurfaceSubject(surface, subject)) {
-    return warn({
-      aspect: "record",
-      rule: "invalid-surface-subject",
-      tag: surface,
-      message: `Invalid @${surface} subject ${JSON.stringify(subject)}.`,
-      record: info.entry.name,
-      span,
-    });
-  }
-  if (info.memberSpans.has(atRuleSurfaceMemberKey(surface, subject))) return undefined;
+  surface: AtRuleSurface,
+  rule: string,
+  message: string,
+  span: SourceSpan | undefined,
+): Diagnostic {
   return warn({
     aspect: "record",
-    rule: "surface-not-found",
+    rule,
     tag: surface,
-    message: `Documented @${surface} surface "${subject}" has no matching CSS at-rule.`,
+    message,
     record: info.entry.name,
     span,
   });
 }
 
-/** Reports invalid or unmatched authored function, keyframes, and layer subjects. */
-function authoredAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
+/** Converts one named-member resolution into its at-rule surface diagnostic. */
+function atRuleSurfaceResolutionDiagnostic(
+  resolution: ReturnType<typeof resolveNamedMemberReference>,
+  info: RecordInfo,
+  surface: AtRuleSurface,
+  subject: string,
+  span: SourceSpan | undefined,
+): Diagnostic | undefined {
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous": {
+      const rule = resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference";
+      const message =
+        resolution.stage === "member"
+          ? `Documented @${surface} surface "${subject}" matches multiple CSS at-rules.`
+          : `Record "${info.entry.name}" is ambiguous in the CSS index.`;
+      return atRuleSurfaceDiagnostic(info, surface, rule, message, span);
+    }
+    case "invalid-subject":
+      return atRuleSurfaceDiagnostic(
+        info,
+        surface,
+        "invalid-surface-subject",
+        `Invalid @${surface} subject ${JSON.stringify(subject)}.`,
+        span,
+      );
+    case "missing":
+      return atRuleSurfaceDiagnostic(
+        info,
+        surface,
+        "surface-not-found",
+        `Documented @${surface} surface "${subject}" has no matching CSS at-rule.`,
+        span,
+      );
+    default:
+      return undefined;
+  }
+}
+
+/** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
+function isAtRuleSurfaceTag(
+  tag: AuthoredRecordTag,
+): tag is AuthoredRecordTag & { canonicalName: AtRuleSurface } {
+  return (
+    (tag.canonicalName === "function" ||
+      tag.canonicalName === "keyframes" ||
+      tag.canonicalName === "layer") &&
+    tag.known &&
+    tag.enabled &&
+    tag.hasDivider
+  );
+}
+
+/** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
+function authoredAtRuleSurfaceDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
+): Diagnostic | undefined {
+  if (!isAtRuleSurfaceTag(tag)) return undefined;
+  const { canonicalName: surface } = tag;
+  const subject = tag.argument.trim();
+  if (!subject) return undefined;
+  const span = tag.span ?? info.docCommentSpan ?? info.span;
+  if (surface === "function" && CSSDOC_CUSTOM_FUNCTION_PREFIX.exec(subject)?.[0] !== subject) {
+    return atRuleSurfaceDiagnostic(
+      info,
+      surface,
+      "invalid-surface-subject",
+      `Invalid @${surface} subject ${JSON.stringify(subject)}.`,
+      span,
+    );
+  }
+  const kind = surface === "keyframes" ? "keyframes" : surface;
+  const resolution = resolveNamedMemberReference(
+    {
+      scope: { kind: "workspace" },
+      name: info.entry.name,
+      member: { kind, subject },
+    },
+    lookup,
+  );
+  return atRuleSurfaceResolutionDiagnostic(resolution, info, surface, subject, span);
+}
+
+/** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
+function authoredAtRuleSurfaceDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
   return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredAtRuleSurfaceDiagnostic(info, tag);
+    const diagnostic = authoredAtRuleSurfaceDiagnostic(info, tag, lookup);
     return diagnostic ? [diagnostic] : [];
   });
 }

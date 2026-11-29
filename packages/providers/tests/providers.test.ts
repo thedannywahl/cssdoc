@@ -2314,6 +2314,17 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
       .sort((a, b) => a.localeCompare(b)),
   ).toEqual(["function", "keyframes", "layer"]);
 
+  const escapedLayer = createIndex(`/** @component spinner - A spinner.
+ * @layer \\63 omponents - Component layer.
+ */
+@layer components;
+.spinner {}`);
+  expect(
+    lintModel(escapedLayer)
+      .filter(({ rule }) => rule === "invalid-surface-subject" || rule === "surface-not-found")
+      .map(({ rule }) => rule),
+  ).toEqual([]);
+
   const undocumented = lintModel(
     createIndex(`/** @component spinner - A spinner. */
 @function --spin() returns <number> { result: 1; }
