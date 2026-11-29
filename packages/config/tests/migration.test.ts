@@ -96,6 +96,14 @@ test("treats a versioned config as an unchanged no-op", () => {
     beforeSha256: result.report.files[0].afterSha256,
     issues: [],
   });
+
+  const invalid = '{ "configVersion": 1, "unknownSetting": true }';
+  const invalidResult = migrateConfigText(invalid, migrationOptions);
+  expect(invalidResult.content).toBe(invalid);
+  expect(invalidResult.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "unsupported-config-setting" })],
+  });
 });
 
 test("validates persisted report versions, issue codes, and file status invariants", () => {

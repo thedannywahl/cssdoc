@@ -548,7 +548,9 @@ export function migrateConfigText(
     reportInvalidConfig(path, parseErrors, issues);
   } else if (config.configVersion === undefined) {
     content = migrateUnversionedConfig(content, path, issues);
-  } else if (config.configVersion !== 1) {
+  } else if (config.configVersion === 1) {
+    validateMigratedConfig(content, path, issues);
+  } else {
     reportUnsupportedVersion(source, path, config.configVersion, issues);
   }
 
