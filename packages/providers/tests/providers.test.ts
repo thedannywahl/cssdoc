@@ -1239,7 +1239,7 @@ test("@structure @member shorthand resolves to a component record reference", ()
   expect(structureUnknown).toHaveLength(0);
 });
 
-test("private-member-orphaned flags a private member the parent's own @structure never references back", () => {
+test("restricted-member-outside-structure flags a restricted member absent from its parent structure", () => {
   const css = [
     "/**",
     " * @component side-nav-bar",
@@ -1254,10 +1254,10 @@ test("private-member-orphaned flags a private member the parent's own @structure
     ".side-nav-bar-item {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).toContain("private-member-orphaned");
+  expect(diagnostics.map((d) => d.rule)).toContain("restricted-member-outside-structure");
 });
 
-test("private-member-orphaned doesn't fire when the parent's @structure references the private member back", () => {
+test("restricted-member-outside-structure doesn't fire when the parent's structure references the member", () => {
   const css = [
     "/**",
     " * @component side-nav-bar",
@@ -1276,10 +1276,10 @@ test("private-member-orphaned doesn't fire when the parent's @structure referenc
     ".side-nav-bar-item {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("private-member-orphaned");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
 });
 
-test("private-member-orphaned doesn't fire for a non-private @memberOf even without structural nesting", () => {
+test("restricted-member-outside-structure doesn't fire for an unrestricted @memberOf", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1294,10 +1294,10 @@ test("private-member-orphaned doesn't fire for a non-private @memberOf even with
     ".table-cell {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("private-member-orphaned");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
 });
 
-test("private-member-orphaned flags a parent @member private without matching child @memberOf private", () => {
+test("missing-membership-reciprocity flags a parent @member without a child @memberOf", () => {
   const css = [
     "/**",
     " * @component tabs",
@@ -1316,18 +1316,21 @@ test("private-member-orphaned flags a parent @member private without matching ch
     ".tab {}",
   ].join("\n");
 
-  const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).toContain("private-member-orphaned");
+  const diagnostics = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+  );
+  expect(diagnostics.map((d) => d.rule)).toContain("missing-membership-reciprocity");
   expect(
     diagnostics.some(
       (d) =>
-        d.rule === "private-member-orphaned" &&
-        d.message.includes('doesn\'t declare a matching @memberOf "tabs" private'),
+        d.rule === "missing-membership-reciprocity" &&
+        d.message.includes("@member \"tab\" isn't reflected by the child's @memberOf declaration"),
     ),
   ).toBe(true);
 });
 
-test("parent @member private doesn't fire when child @memberOf private matches and structure references it", () => {
+test("restricted-member-outside-structure doesn't fire when both sides agree and structure references it", () => {
   const css = [
     "/**",
     " * @component tabs",
@@ -1348,7 +1351,115 @@ test("parent @member private doesn't fire when child @memberOf private matches a
   ].join("\n");
 
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("private-member-orphaned");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
+});
+
+test("relationship-conflict reports competing parent-side membership claims once", () => {
+  const css = [
+    "/**",
+    " * @component alpha",
+    " * @member tab",
+    " */",
+    ".alpha {}",
+    "/**",
+    " * @component beta",
+    " * @member tab",
+    " */",
+    ".beta {}",
+    "/**",
+    " * @component tab",
+    " * @memberOf beta",
+    " */",
+    ".tab {}",
+  ].join("\n");
+  const diagnostics = lintModel(createIndex(css)).filter(
+    (diagnostic) => diagnostic.rule === "relationship-conflict",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ tag: "member" });
+  expect(diagnostics[0]?.message).toContain("alpha, beta");
+});
+
+test("restriction-mismatch keeps a one-sided restriction effective", () => {
+  const css = [
+    "/**",
+    " * @component tabs",
+    " * @member tab private",
+    " */",
+    ".tabs {}",
+    "/**",
+    " * @component tab",
+    " * @memberOf tabs",
+    " */",
+    ".tab {}",
+  ].join("\n");
+  const diagnostics = lintModel(createIndex(css));
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "restriction-mismatch", tag: "member" }),
+  );
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "restricted-member-outside-structure" }),
+  );
+});
+
+test("missing-membership-reciprocity reports a child-only claim when enabled", () => {
+  const css = [
+    "/**",
+    " * @component tabs",
+    " */",
+    ".tabs {}",
+    "/**",
+    " * @component tab",
+    " * @memberOf tabs",
+    " */",
+    ".tab {}",
+  ].join("\n");
+  const diagnostics = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+  );
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "memberOf" }),
+  );
+});
+
+test("missing-membership-reciprocity reports a parent-only claim when enabled", () => {
+  const css = [
+    "/**",
+    " * @component tabs",
+    " * @member tab",
+    " */",
+    ".tabs {}",
+    "/**",
+    " * @component tab",
+    " */",
+    ".tab {}",
+  ].join("\n");
+  const diagnostics = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+  );
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "member" }),
+  );
+});
+
+test("restricted-member-outside-structure also checks a parent-only restricted claim", () => {
+  const css = [
+    "/**",
+    " * @component tabs",
+    " * @member tab private",
+    " */",
+    ".tabs {}",
+    "/**",
+    " * @component tab",
+    " */",
+    ".tab {}",
+  ].join("\n");
+  const diagnostics = lintModel(createIndex(css));
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "restricted-member-outside-structure", tag: "member" }),
+  );
 });
 
 test("reference-not-found flags an @affects target that isn't a documented record", () => {

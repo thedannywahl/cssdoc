@@ -144,7 +144,7 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
 
 test("generic reference rules honor tag-scoped and file-override severities", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
-  const names = ["memberOf", "members", "private-member-orphaned", "modifier"];
+  const names = ["memberOf", "members", "restricted-member-outside-structure", "modifier"];
   const css = `
 /**
  * @component tabs
@@ -170,19 +170,19 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
       join(dir, "cssdoc.json"),
       configJson({
         modifierConvention: "rscss",
-        rules: { "private-member-orphaned": "error" },
+        rules: { "restricted-member-outside-structure": "error" },
         ruleSeveritiesByTag: Object.fromEntries(
           names
-            .filter((name) => name !== "private-member-orphaned")
+            .filter((name) => name !== "restricted-member-outside-structure")
             .map((tag) => [tag, { "reference-not-found": "error" }]),
         ),
         overrides: [
           {
             files: "docs/*.css",
-            rules: { "private-member-orphaned": "off" },
+            rules: { "restricted-member-outside-structure": "off" },
             ruleSeveritiesByTag: Object.fromEntries(
               names
-                .filter((name) => name !== "private-member-orphaned")
+                .filter((name) => name !== "restricted-member-outside-structure")
                 .map((tag) => [tag, { "reference-not-found": "off" }]),
             ),
           },
@@ -195,12 +195,12 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
     const global = results.find((result) => result.file === "a.css");
     const overridden = results.find((result) => result.file === "docs/a.css");
     for (const name of names) {
-      const rule = name === "private-member-orphaned" ? name : "reference-not-found";
+      const rule = name === "restricted-member-outside-structure" ? name : "reference-not-found";
       expect(
         global?.violations.some(
           (violation) =>
             violation.rule === rule &&
-            (name === "private-member-orphaned" || violation.tag === name) &&
+            (name === "restricted-member-outside-structure" || violation.tag === name) &&
             violation.severity === "error",
         ),
       ).toBe(true);
@@ -208,7 +208,7 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
         overridden?.violations.some(
           (violation) =>
             violation.rule === rule &&
-            (name === "private-member-orphaned" || violation.tag === name),
+            (name === "restricted-member-outside-structure" || violation.tag === name),
         ),
       ).toBe(false);
     }

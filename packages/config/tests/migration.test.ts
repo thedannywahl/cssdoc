@@ -72,9 +72,12 @@ test("reports conflicting legacy and current restriction severities without choo
   });
   const file = result.report.files[0];
   expect(file?.status).toBe("needs-review");
-  expect(file?.issues).toHaveLength(1);
-  expect(file?.issues[0]?.code).toBe("conflicting-declarations");
-  expect(file?.issues[0]?.reason).toContain("different severities");
+  const conflict = file?.issues.find((issue) => issue.code === "conflicting-declarations");
+  expect(conflict?.reason).toContain("different severities");
+  const unsupportedSetting = file?.issues.find(
+    (issue) => issue.code === "unsupported-config-setting",
+  );
+  expect(unsupportedSetting?.reason).toContain("rules.private-member-orphaned");
 });
 
 test("migrates legacy surface and reference rules to tag-scoped settings", () => {

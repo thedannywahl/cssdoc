@@ -572,14 +572,6 @@
             null
           ]
         },
-        "private-member-orphaned": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "conflicting-global-modifier": {
           "enum": [
             "off",
@@ -1048,14 +1040,6 @@
                 ]
               },
               "sealed-reset-value": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "private-member-orphaned": {
                 "enum": [
                   "off",
                   "warn",
@@ -1561,14 +1545,6 @@
                   null
                 ]
               },
-              "private-member-orphaned": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "conflicting-global-modifier": {
                 "enum": [
                   "off",
@@ -2037,14 +2013,6 @@
                       ]
                     },
                     "sealed-reset-value": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "private-member-orphaned": {
                       "enum": [
                         "off",
                         "warn",

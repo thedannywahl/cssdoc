@@ -261,6 +261,7 @@ interface RecordModelContext {
   nameKinds: Map<string, Set<string>>;
   siblingNameCounts: Map<string, number>;
   siblingNameKinds: Map<string, Set<string>>;
+  siblingMemberClaims: Map<string, RecordInfo[]>;
   siblingByClassName: Map<string, Set<string>>;
   siblingClasses: Set<string>;
   siblingNames: Set<string>;
@@ -305,11 +306,17 @@ function recordModelContext(
   }
   const siblingNameCounts = new Map<string, number>();
   const siblingNameKinds = new Map<string, Set<string>>();
+  const siblingMemberClaims = new Map<string, RecordInfo[]>();
   const siblingByClassName = new Map<string, Set<string>>();
   for (const info of siblingIndex.records) {
     siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
     addKind(siblingNameKinds, info.entry.name, info.entry.kind);
     addKind(siblingByClassName, info.entry.className, info.entry.kind);
+    for (const declaration of info.entry.memberDeclarations ?? []) {
+      const claims = siblingMemberClaims.get(declaration.name) ?? [];
+      claims.push(info);
+      siblingMemberClaims.set(declaration.name, claims);
+    }
   }
   const ruleOptions = resolveRuleOptions(options);
   return {
@@ -321,6 +328,7 @@ function recordModelContext(
     nameKinds,
     siblingNameCounts,
     siblingNameKinds,
+    siblingMemberClaims,
     siblingByClassName,
     siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
     siblingNames: new Set(
@@ -738,51 +746,95 @@ function structureDiagnostics(
   for (const roots of structureGroups(info)) walkStructure(roots, validation);
 }
 
-/** Checks that private memberOf relationships resolve and are reciprocal. */
-function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
-  const relation = info.entry.memberOf;
-  if (!relation) return [];
+/** Resolves the uniquely named parent for an authored `@memberOf` relationship. */
+function memberOfParent(
+  info: RecordInfo,
+  relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
+  context: RecordModelContext,
+): { parent: RecordInfo } | { diagnostics: Diagnostic[] } {
   const parentCount = context.siblingNameCounts.get(relation.component) ?? 0;
   if (parentCount === 0) {
-    return [
-      structureWarning(
-        info,
-        "reference-not-found",
-        `${AT_CHAR}memberOf references "${relation.component}", but no documented record with that name was found.`,
-        undefined,
-        "memberOf",
-      ),
-    ];
+    return {
+      diagnostics: [
+        structureWarning(
+          info,
+          "reference-not-found",
+          `${AT_CHAR}memberOf references "${relation.component}", but no documented record with that name was found.`,
+          undefined,
+          "memberOf",
+        ),
+      ],
+    };
   }
   if (parentCount > 1) {
-    return [
-      ambiguousRecordReference(
-        info,
-        relation.component,
-        parentCount,
-        "memberOf",
-        `${AT_CHAR}memberOf`,
-      ),
-    ];
+    return {
+      diagnostics: [
+        ambiguousRecordReference(
+          info,
+          relation.component,
+          parentCount,
+          "memberOf",
+          `${AT_CHAR}memberOf`,
+        ),
+      ],
+    };
   }
-  if (!relation.private) return [];
   const parent = context.siblingIndex.records.find(
     (record) => record.entry.name === relation.component,
   );
-  if (parent === undefined) return [];
-  const roots = parent.entry.structureVariants?.length
-    ? parent.entry.structureVariants.flatMap((variant) => variant.nodes)
-    : (parent.entry.structure ?? []);
-  if (structureReferences(roots, stripDot(info.entry.className), info.entry.name)) {
-    return [];
+  return parent ? { parent } : { diagnostics: [] };
+}
+
+/** Returns a child-side missing-reciprocity diagnostic when the parent has no matching claim. */
+function memberOfReciprocityDiagnostic(
+  info: RecordInfo,
+  parent: RecordInfo,
+): Diagnostic | undefined {
+  const declarations = parent.entry.memberDeclarations?.filter(
+    (declaration) => declaration.name === info.entry.name,
+  );
+  if (declarations?.length) return undefined;
+  return structureWarning(
+    info,
+    "missing-membership-reciprocity",
+    `${AT_CHAR}memberOf "${parent.entry.name}" isn't reflected by the parent's ${AT_CHAR}member declaration.`,
+    undefined,
+    "memberOf",
+  );
+}
+
+/** Detects an explicit parent-side claim that conflicts with the child's `@memberOf` target. */
+function hasConflictingParentClaim(
+  info: RecordInfo,
+  relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
+  context: RecordModelContext,
+): boolean {
+  return (context.siblingMemberClaims.get(info.entry.name) ?? []).some(
+    (claim) => claim.entry.name !== relation.component,
+  );
+}
+
+/** Checks child-side membership resolution, reciprocity, and restrictions. */
+function memberOfRelationDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const relation = info.entry.memberOf;
+  if (!relation) return [];
+  const resolution = memberOfParent(info, relation, context);
+  if ("diagnostics" in resolution) return resolution.diagnostics;
+  const { parent } = resolution;
+  if (hasConflictingParentClaim(info, relation, context)) return [];
+  const diagnostics: Diagnostic[] = [];
+  const reciprocity = memberOfReciprocityDiagnostic(info, parent);
+  if (reciprocity) diagnostics.push(reciprocity);
+  const declarations = parent.entry.memberDeclarations?.filter(
+    (declaration) => declaration.name === info.entry.name,
+  );
+  const restricted = relation.private || declarations?.some((declaration) => declaration.private);
+  if (restricted && !parentStructureReferences(parent, info)) {
+    diagnostics.push(
+      restrictedMemberOutsideStructure(info, info.entry.name, relation.component, "memberOf"),
+    );
   }
-  return [
-    structureWarning(
-      info,
-      "private-member-orphaned",
-      `"${info.entry.name}" declares ${AT_CHAR}memberOf "${relation.component}" private, but "${relation.component}"'s own ${AT_CHAR}structure never references it back.`,
-    ),
-  ];
+  return diagnostics;
 }
 
 /** Reports member names that do not resolve to documented records. */
@@ -839,47 +891,77 @@ function findMemberRecord(
   );
 }
 
-/** Checks private member declarations against their target records. */
-function privateMemberDeclarationDiagnostics(
+/** Checks parent-side member declarations against their target records. */
+function parentMemberDeclarationDiagnostics(
   info: RecordInfo,
   context: RecordModelContext,
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const declaration of info.entry.memberDeclarations ?? []) {
-    if (!declaration.private) continue;
+    if ((context.siblingNameCounts.get(declaration.name) ?? 0) !== 1) continue;
     const member = findMemberRecord(info, declaration.name, context.siblingIndex);
     if (!member) continue;
-    const diagnostic = privateMemberDeclarationDiagnostic(info, declaration.name, member);
-    if (diagnostic) result.push(diagnostic);
+    result.push(...parentMemberClaimDiagnostics(info, declaration, member, context));
   }
   return result;
 }
 
-/** Verifies a private member's reciprocal declaration and structure reference. */
-function privateMemberDeclarationDiagnostic(
+/** Checks a parent-side membership declaration against the child's explicit relationship. */
+function parentMemberClaimDiagnostics(
   info: RecordInfo,
-  name: string,
+  declaration: NonNullable<RecordInfo["entry"]["memberDeclarations"]>[number],
   member: RecordInfo,
-): Diagnostic | undefined {
+  context: RecordModelContext,
+): Diagnostic[] {
   const { memberOf } = member.entry;
-  if (memberOf?.component !== info.entry.name || !memberOf?.private) {
-    return structureWarning(
+  const claimedParents = [
+    ...new Set(
+      (context.siblingMemberClaims.get(declaration.name) ?? []).map((claim) => claim.entry.name),
+    ),
+  ].toSorted();
+  const parents = new Set(claimedParents);
+  if (memberOf) parents.add(memberOf.component);
+  if (parents.size > 1) {
+    if (claimedParents[0] !== info.entry.name) return [];
+    return [
+      structureWarning(
+        info,
+        "relationship-conflict",
+        `Membership declarations for "${declaration.name}" name conflicting parents (${[...parents]
+          .toSorted()
+          .join(", ")}).`,
+        undefined,
+        "member",
+      ),
+    ];
+  }
+  if (!memberOf) {
+    const diagnostics = [
+      structureWarning(
+        info,
+        "missing-membership-reciprocity",
+        `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
+        undefined,
+        "member",
+      ),
+    ];
+    if (declaration.private && !parentStructureReferences(info, member)) {
+      diagnostics.push(
+        restrictedMemberOutsideStructure(info, declaration.name, info.entry.name, "member"),
+      );
+    }
+    return diagnostics;
+  }
+  if (declaration.private === memberOf.private) return [];
+  return [
+    structureWarning(
       info,
-      "private-member-orphaned",
-      `"${info.entry.name}" declares ${AT_CHAR}member "${name}" private, but "${name}" doesn't declare a matching ${AT_CHAR}memberOf "${info.entry.name}" private.`,
-    );
-  }
-  const roots = info.entry.structureVariants?.length
-    ? info.entry.structureVariants.flatMap((variant) => variant.nodes)
-    : (info.entry.structure ?? []);
-  if (structureReferences(roots, stripDot(member.entry.className), member.entry.name)) {
-    return undefined;
-  }
-  return structureWarning(
-    info,
-    "private-member-orphaned",
-    `"${info.entry.name}" declares ${AT_CHAR}member "${name}" private, but "${info.entry.name}"'s own ${AT_CHAR}structure never references it back.`,
-  );
+      "restriction-mismatch",
+      `${AT_CHAR}member "${declaration.name}" and its ${AT_CHAR}memberOf declaration disagree about whether membership is restricted.`,
+      undefined,
+      "member",
+    ),
+  ];
 }
 
 /** Reports modifier affects targets with no documented record. */
@@ -966,6 +1048,30 @@ function structureReferences(
     }
     return structureReferences(node.children, className, recordName);
   });
+}
+
+/** Checks a parent's structure for a child's selector or record reference. */
+function parentStructureReferences(parent: RecordInfo, member: RecordInfo): boolean {
+  const roots = parent.entry.structureVariants?.length
+    ? parent.entry.structureVariants.flatMap((variant) => variant.nodes)
+    : (parent.entry.structure ?? []);
+  return structureReferences(roots, stripDot(member.entry.className), member.entry.name);
+}
+
+/** Creates the restriction diagnostic at the tag that authored the claim. */
+function restrictedMemberOutsideStructure(
+  info: RecordInfo,
+  memberName: string,
+  parentName: string,
+  tag: string,
+): Diagnostic {
+  return structureWarning(
+    info,
+    "restricted-member-outside-structure",
+    `"${memberName}" is restricted to "${parentName}", but the parent's ${AT_CHAR}structure doesn't reference it.`,
+    undefined,
+    tag,
+  );
 }
 
 /**
@@ -1456,9 +1562,9 @@ export const record = {
       ];
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
-        ...privateMemberOfDiagnostics(info, context),
+        ...memberOfRelationDiagnostics(info, context),
         ...unknownMembersDiagnostics(info, context),
-        ...privateMemberDeclarationDiagnostics(info, context),
+        ...parentMemberDeclarationDiagnostics(info, context),
         ...affectsDiagnostics(info, context),
       );
       out.push(...recordDiagnostics);

@@ -97,10 +97,6 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "selectors-and-class-usage",
     "Part name must match the configured naming convention.",
   ],
-  "private-member-orphaned": [
-    "structure-and-record-relationships",
-    "A private member is missing a matching relationship or a reference in its parent's structure.",
-  ],
   "readonly-redefinition": [
     "properties-and-values",
     "A `@readonly` or `@frozen` record redefines a property with incompatible values.",
@@ -192,7 +188,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "missing-membership-reciprocity": [
     "structure-and-record-relationships",
-    "A `@memberOf` relationship isn't reflected by the parent's membership tag.",
+    "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.",
   ],
   "missing-prose-divider": [
     "doc-comments",
@@ -228,7 +224,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "restriction-mismatch": [
     "structure-and-record-relationships",
-    "A member's access restriction conflicts with its parent's structure.",
+    "Parent-side and child-side membership declarations disagree about restriction.",
   ],
   "restricted-member-outside-structure": [
     "structure-and-record-relationships",

@@ -15,7 +15,6 @@ export const RULE_CATALOG = {
   "unknown-annotation-ref": { severity: "warn", applicability: "authoring" },
   "readonly-redefinition": { severity: "warn", applicability: "authoring" },
   "sealed-reset-value": { severity: "warn", applicability: "authoring" },
-  "private-member-orphaned": { severity: "warn", applicability: "authoring" },
   "conflicting-global-modifier": { severity: "warn", applicability: "authoring" },
   "invalid-default-value": { severity: "warn", applicability: "authoring" },
   "invalid-property-value": { severity: "warn", applicability: "both" },

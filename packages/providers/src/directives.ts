@@ -63,10 +63,15 @@ const LEGACY_SCOPED_RULE_ALIASES: Readonly<
   "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
   "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 };
+/** Exact one-to-one aliases for renamed rules. */
+const LEGACY_RULE_ALIASES: Readonly<Record<string, string>> = {
+  "private-member-orphaned": "restricted-member-outside-structure",
+};
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
 const AUTHOR_RULES: ReadonlySet<string> = new Set([
   ...AUTHOR_RULE_NAMES,
   ...Object.keys(LEGACY_SCOPED_RULE_ALIASES),
+  ...Object.keys(LEGACY_RULE_ALIASES),
 ]);
 
 /** Finds recognized directive comments and retains their source offsets. */
@@ -161,6 +166,9 @@ export function parseDirectives(source: string): Directive[] {
 /** Rule names that preserve the diagnostic's exact tag scope. */
 function applicableDirectiveRuleNames(rule: string, tag?: string): string[] {
   const names = [rule];
+  for (const [legacyName, currentName] of Object.entries(LEGACY_RULE_ALIASES)) {
+    if (currentName === rule) names.push(legacyName);
+  }
   if (tag !== undefined) {
     for (const [legacyName, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
       if (target.rule === rule && target.tags.includes(tag)) names.push(legacyName);

@@ -31,6 +31,15 @@ function expectDiagnosticPresence(
   expect(diagnostics?.some((diagnostic) => diagnostic.code === code) ?? false).toBe(expected);
 }
 
+function expectProviderDiagnosticState(
+  diagnostics: ReadonlyArray<{ code?: string }> | undefined,
+  providerLoaded: boolean,
+): void {
+  expectDiagnosticPresence(diagnostics, "structure-unknown-selector", providerLoaded);
+  expectDiagnosticPresence(diagnostics, "reference-not-found", providerLoaded);
+  expectDiagnosticPresence(diagnostics, "missing-membership-reciprocity", providerLoaded);
+}
+
 vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -438,13 +447,19 @@ test("the source server treats failed provider lookups as incomplete", async () 
     configPath,
     JSON.stringify({
       configVersion: 1,
-      rules: { "missing-summary": "off", "structure-unknown-selector": "error" },
+      rules: {
+        "missing-summary": "off",
+        "structure-unknown-selector": "error",
+        "missing-membership-reciprocity": "error",
+      },
       providers: [{ path: "./vendor.css" }],
     }),
   );
   const source = `/**
  * @component host
  * @summary - Host component.
+ * @member vendor
+ * @members ghost
  * @structure
  * .host {
  *   .vendor {}
@@ -488,16 +503,14 @@ test("the source server treats failed provider lookups as incomplete", async () 
       expect(latest).toBeDefined();
       expect(messages.some((message) => message.includes("Cannot load provider"))).toBe(true);
     });
-    expectDiagnosticPresence(latest?.diagnostics, "structure-unknown-selector", false);
-    expectDiagnosticPresence(latest?.diagnostics, "reference-not-found", false);
+    expectProviderDiagnosticState(latest?.diagnostics, false);
 
     writeFileSync(providerPath, "/** @component vendor */\n.vendor {}");
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(providerPath).href, type: 1 }],
     });
     await vi.waitFor(() => {
-      expectDiagnosticPresence(latest?.diagnostics, "structure-unknown-selector", true);
-      expectDiagnosticPresence(latest?.diagnostics, "reference-not-found", true);
+      expectProviderDiagnosticState(latest?.diagnostics, true);
     });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");

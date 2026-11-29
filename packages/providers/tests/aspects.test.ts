@@ -325,7 +325,9 @@ test("private members resolve through the parent's structure variants", () => {
   expect(index.entries[0].structureVariants).toHaveLength(2);
   expect(index.entries[0].memberDeclarations).toContainEqual({ name: "tab", private: true });
   expect(index.entries[1].memberOf).toEqual({ component: "tabs", private: true });
-  expect(lintModel(index).filter((d) => d.rule === "private-member-orphaned")).toEqual([]);
+  expect(lintModel(index).filter((d) => d.rule === "restricted-member-outside-structure")).toEqual(
+    [],
+  );
 });
 
 test("record hygiene checks naming, duplicate identifiers, and missing annotation references", () => {

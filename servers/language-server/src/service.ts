@@ -76,9 +76,10 @@ const SEMANTIC_TOKENS_LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
-/** Structure lookups aren't conclusive when a configured provider failed to load. */
+/** Index-dependent diagnostics aren't conclusive when a configured provider failed to load. */
 const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
   "structure-unknown-selector",
+  "missing-membership-reciprocity",
 ]);
 /** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {
@@ -1622,9 +1623,8 @@ export class CssDocLanguageService {
       const scopedModelDiagnostics =
         scope.providerScopeComplete === false
           ? modelDiagnostics.filter(
-              ({ rule, tag }) =>
-                !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule) &&
-                !(rule === "reference-not-found" && tag === "structure"),
+              ({ rule }) =>
+                !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule) && rule !== "reference-not-found",
             )
           : modelDiagnostics;
       const diags = applyDirectives(

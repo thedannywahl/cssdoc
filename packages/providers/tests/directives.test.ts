@@ -23,6 +23,12 @@ test("legacy directive aliases preserve the exact scope of generic 1.0 rules", (
   expect(applyDirectives([part, modifier], source)).toEqual([modifier]);
 });
 
+test("legacy renamed-rule directives suppress only their replacement diagnostic", () => {
+  const source = ["/* cssdoc-disable-next-line private-member-orphaned */", ".tabs {}"].join("\n");
+  const violation = diagnostic("restricted-member-outside-structure", 2);
+  expect(applyDirectives([violation], source)).toEqual([]);
+});
+
 test("legacy structure directive aliases stay scoped to structure references", () => {
   const source = [
     "/* cssdoc-disable-next-line structure-unknown-record */",
