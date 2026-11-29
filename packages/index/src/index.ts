@@ -34,7 +34,10 @@ import {
   parseDocComment,
   recordNameOf,
   resolveModifierConvention,
+  fencedProseRanges,
+  inlineCodeRanges,
   scanInlineMetadata,
+  scanInlineTagCandidatesOutsideCode,
   splitModifierArg,
   splitPartArg,
 } from "@cssdoc/core";
@@ -173,6 +176,13 @@ export interface AuthoredDocTag {
   enabled: boolean;
   /** Whether the configured definition allows repeated occurrences. */
   allowMultiple?: boolean;
+  /** Inline-tag-shaped tokens and whether their names were registered at parse time. */
+  inlineTagCandidates: ReadonlyArray<{
+    name: string;
+    start: number;
+    end: number;
+    known: boolean;
+  }>;
   /** Parsed kind for an `@remarks` block, when present. */
   remarkKind?: string;
   /** Parsed labels for an `@example` block, when present. */
@@ -458,6 +468,23 @@ function authoredTagProseText(block: DocCommentBlock): string {
   return block.text.slice(end + lineEndingLength);
 }
 
+/** Merges overlapping inline-code and fenced-code ranges for the candidate scanner. */
+function protectedAuthoredCodeRanges(text: string): Array<{ start: number; end: number }> {
+  const ranges = [...inlineCodeRanges(text), ...fencedProseRanges(text)].sort(
+    (left, right) => left.start - right.start || left.end - right.end,
+  );
+  const merged: Array<{ start: number; end: number }> = [];
+  for (const range of ranges) {
+    const previous = merged.at(-1);
+    if (previous && range.start <= previous.end) {
+      previous.end = Math.max(previous.end, range.end);
+    } else {
+      merged.push({ ...range });
+    }
+  }
+  return merged;
+}
+
 /** Finds the optional first-word kind of an `@remarks` header. */
 function authoredRemarkKind(block: DocCommentBlock, tagEnd: number): string | undefined {
   const argument = authoredTagArgument(block, tagEnd);
@@ -541,6 +568,16 @@ function authoredDocTags(
       argument: authoredTagArgument(block, tagEnd),
       proseText: authoredTagProseText(block),
       hasDivider: block.header !== undefined,
+      inlineTagCandidates: scanInlineTagCandidatesOutsideCode(
+        block.text,
+        protectedAuthoredCodeRanges(block.text),
+        configuration,
+      ).map(({ name: candidateName, start: candidateStart, end: candidateEnd }) => ({
+        name: candidateName,
+        start: candidateStart,
+        end: candidateEnd,
+        known: configuration.tryGetTagDefinition(candidateName) !== undefined,
+      })),
       ...support,
       ...(remarkKind === undefined
         ? {}

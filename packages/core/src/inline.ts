@@ -55,6 +55,20 @@ export interface InlineTag {
   separator?: number;
 }
 
+/** An inline-tag-shaped token, whether or not its name is registered. */
+export interface InlineTagCandidate {
+  /** Inclusive offset of the opening brace. */
+  start: number;
+  /** Exclusive offset of the closing brace, or the end of incomplete input. */
+  end: number;
+  /** Exclusive offset of the tag name, including its at sign. */
+  nameEnd: number;
+  /** Authored tag name, without the at sign. */
+  name: string;
+  /** Whether the closing brace was found. */
+  closed: boolean;
+}
+
 /** A parsed link, or an explicit reason its syntax cannot be interpreted. */
 export type InlineLinkResult =
   | {
@@ -286,6 +300,60 @@ export function scanInlineTagsOutsideCode(
         nameEnd: tag.nameEnd + start,
         ...(tag.separator === undefined ? {} : { separator: tag.separator + start }),
       });
+    }
+  };
+  for (const range of protectedRanges) {
+    if (
+      !Number.isInteger(range.start) ||
+      !Number.isInteger(range.end) ||
+      range.start < cursor ||
+      range.end < range.start ||
+      range.end > text.length
+    ) {
+      throw new RangeError("Invalid protected code range");
+    }
+    append(cursor, range.start);
+    cursor = range.end;
+  }
+  append(cursor, text.length);
+  return result;
+}
+
+/**
+ * Scan inline-tag-shaped tokens between protected ranges such as Markdown code spans.
+ *
+ * @param text - Text to scan.
+ * @param protectedRanges - Ordered, non-overlapping UTF-16 ranges to exclude.
+ * @param configuration - Active vocabulary, used to parse known link aliases.
+ * @returns Source-relative candidates in source order.
+ * @throws If a protected range is invalid or out of order.
+ */
+export function scanInlineTagCandidatesOutsideCode(
+  text: string,
+  protectedRanges: ReadonlyArray<{ start: number; end: number }>,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): InlineTagCandidate[] {
+  const result: InlineTagCandidate[] = [];
+  let cursor = 0;
+  const append = (start: number, end: number): void => {
+    const segment = text.slice(start, end);
+    for (let offset = 0; offset + 1 < segment.length; offset++) {
+      if (segment[offset] !== BRACE_OPEN_CHAR || segment[offset + 1] !== AT_CHAR) continue;
+      if (isEscapedOpener(segment, offset)) continue;
+      const name = NAME.exec(segment.slice(offset + 2))?.groups.name;
+      if (!name) continue;
+      const nameEnd = offset + 2 + name.length;
+      const definition = configuration.tryGetTagDefinition(name);
+      const { end: tagEnd } = inlineTagEnd(segment, nameEnd, definition?.canonicalName === "link");
+      const closed = tagEnd < segment.length;
+      result.push({
+        start: start + offset,
+        end: start + (closed ? tagEnd + 1 : tagEnd),
+        nameEnd: start + nameEnd,
+        name,
+        closed,
+      });
+      offset = tagEnd;
     }
   };
   for (const range of protectedRanges) {

@@ -35,11 +35,12 @@ export { cssDocEntrySchema, cssDocSchema } from "./generated/model-schema.ts";
 export {
   fencedProseRanges,
   parseInlineLink,
+  scanInlineTagCandidatesOutsideCode,
   scanInlineMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
 } from "./inline.ts";
-export type { InlineLinkResult, InlineTag } from "./inline.ts";
+export type { InlineLinkResult, InlineTag, InlineTagCandidate } from "./inline.ts";
 export { parseReference } from "./reference.ts";
 export type {
   CssDocReference,

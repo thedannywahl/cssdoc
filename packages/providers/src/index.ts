@@ -607,6 +607,16 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
     diagnostics.push(
       ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
       ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+      ...(tag.inlineTagCandidates ?? [])
+        .filter(({ known }) => !known)
+        .map(({ name, start, end }) =>
+          grammarDiagnostic(
+            "unknown-inline-tag",
+            `Unknown inline tag "{@${name}}".`,
+            recordInfo.entry.name,
+            authoredTagRange(tag, start, end),
+          ),
+        ),
     );
   }
   return diagnostics;
