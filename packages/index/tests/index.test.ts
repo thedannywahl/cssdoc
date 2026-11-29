@@ -622,6 +622,22 @@ test("scope documentation matches CSS-equivalent preludes", () => {
   expect(index.records[0].entry.scopes[0]?.description).toBe("Styles scoped to the card title.");
 });
 
+test("condition documentation matches CSS-equivalent preludes", () => {
+  const index = createIndex(`/** @component card - A card.
+ * @media (width>30rem) - Wide layout.
+ * @supports (display:grid) - Grid enhancement.
+ * @container card (width>30rem) - Wide container.
+ */
+@media (width > 30rem) { .card {} }
+@supports (display: grid) { .card {} }
+@container card (width > 30rem) { .card {} }`);
+  const { conditions } = index.records[0].entry;
+
+  expect(conditions.find(({ type }) => type === "media")?.description).toBe("Wide layout.");
+  expect(conditions.find(({ type }) => type === "supports")?.description).toBe("Grid enhancement.");
+  expect(conditions.find(({ type }) => type === "container")?.description).toBe("Wide container.");
+});
+
 test("ordinary comments cannot steal a record's source scope occurrences", () => {
   const index = createIndex(`/* @component card */
 @scope (.decoy) { .decoy {} }

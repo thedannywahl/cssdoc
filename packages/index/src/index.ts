@@ -15,6 +15,7 @@ import {
   type CssCondition,
   CssDocConfiguration,
   type DocCommentBlock,
+  type CssDocReference,
   type CssDocEntry,
   type CssFunction,
   type CssModifier,
@@ -63,7 +64,13 @@ import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { projectPublicModel, type PublicModelOptions } from "./public-model.ts";
-import { resolveScopeMemberReference, type ReferenceLookup } from "./reference.ts";
+import {
+  resolveContainerMemberReference,
+  resolveMediaMemberReference,
+  resolveScopeMemberReference,
+  resolveSupportsMemberReference,
+  type ReferenceLookup,
+} from "./reference.ts";
 
 export {
   resolveContainerMemberReference,
@@ -1430,6 +1437,7 @@ export function createIndex(
     options.configuration?.releaseStageNames,
   );
   applyScopeTagDescriptions(index);
+  applyConditionTagDescriptions(index);
   return index;
 }
 
@@ -1482,6 +1490,80 @@ function scopeOccurrenceForTag(
   return resolution.status === "resolved" && resolution.candidate.record.record === recordInfo
     ? resolution.candidate.occurrence
     : undefined;
+}
+
+/** Reconciles authored condition prose with CSS occurrences after parsed-prelude resolution. */
+function applyConditionTagDescriptions(index: CssDocIndex): void {
+  const lookup: ReferenceLookup = {
+    workspace: { complete: true, sources: [{ index }] },
+  };
+  for (const recordInfo of index.records) {
+    for (const tag of recordInfo.authoredDocTags ?? []) {
+      if (!isDescriptiveConditionTag(tag)) continue;
+      const description = tag.prose?.text.trim();
+      if (!description) continue;
+      const occurrence = conditionOccurrenceForTag(recordInfo, tag, lookup);
+      if (!occurrence) continue;
+      const fields = conditionFields(tag.canonicalName, occurrence.prelude);
+      const matches = recordInfo.entry.conditions.filter(
+        (condition) =>
+          condition.type === tag.canonicalName &&
+          condition.query === fields.query &&
+          condition.containerName === fields.containerName,
+      );
+      if (matches.length === 1) matches[0].description = description;
+    }
+  }
+}
+
+/** Whether a source-preserved tag is an enabled condition annotation with a prose divider. */
+function isDescriptiveConditionTag(
+  tag: AuthoredDocTag,
+): tag is AuthoredDocTag & { canonicalName: "container" | "media" | "supports" } {
+  return (
+    (tag.canonicalName === "container" ||
+      tag.canonicalName === "media" ||
+      tag.canonicalName === "supports") &&
+    tag.known &&
+    tag.enabled &&
+    tag.hasDivider
+  );
+}
+
+/** Resolves a condition tag to one occurrence owned by its record. */
+function conditionOccurrenceForTag(
+  recordInfo: RecordInfo,
+  tag: AuthoredDocTag & { canonicalName: "container" | "media" | "supports" },
+  lookup: ReferenceLookup,
+): ContainerOccurrence | MediaOccurrence | SupportsOccurrence | undefined {
+  const reference: CssDocReference = {
+    scope: { kind: "workspace" },
+    name: recordInfo.entry.name,
+    member: { kind: tag.canonicalName, subject: tag.argument },
+  };
+  const resolution =
+    tag.canonicalName === "container"
+      ? resolveContainerMemberReference(reference, lookup)
+      : tag.canonicalName === "media"
+        ? resolveMediaMemberReference(reference, lookup)
+        : resolveSupportsMemberReference(reference, lookup);
+  return resolution.status === "resolved" && resolution.candidate.record.record === recordInfo
+    ? resolution.candidate.occurrence
+    : undefined;
+}
+
+/** Converts a CSS condition prelude into the fields used by the core model. */
+function conditionFields(
+  type: "container" | "media" | "supports",
+  prelude: string,
+): { query: string; containerName?: string } {
+  if (type !== "container" || !prelude || prelude.startsWith("(")) return { query: prelude };
+  const separator = prelude.indexOf(" ");
+  if (separator <= 0) return { query: prelude };
+  return {
+    containerName: prelude.slice(0, separator),
+    query: prelude.slice(separator + 1).trim(),
+  };
 }
 
 /**
