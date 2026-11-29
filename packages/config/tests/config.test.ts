@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type CssDocEntry, parseCssDocs, selectExamples } from "@cssdoc/core";
+import { RULE_CATALOG } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
 import { findSchemaDrift } from "../../../scripts/sync-schema.ts";
@@ -216,6 +217,32 @@ test("rule overrides apply to matching files in declaration order", () => {
   expect(configFile.ruleSeveritiesForFile(join(dir, "docs/special.css"))["missing-summary"]).toBe(
     "warn",
   );
+});
+
+test("all registered rules are accepted globally and in file overrides", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-catalog-"));
+  const file = join(dir, "cssdoc.json");
+  const rules = Object.fromEntries(Object.keys(RULE_CATALOG).map((name) => [name, "warn"]));
+  const overrides = Object.fromEntries(Object.keys(RULE_CATALOG).map((name) => [name, "error"]));
+  try {
+    writeFileSync(
+      file,
+      JSON.stringify({ rules, overrides: [{ files: "*.css", rules: overrides }] }),
+    );
+    const config = CssDocConfigFile.loadFile(file);
+    expect(config.messages).toEqual([]);
+    expect(config.ruleSeverities).toEqual(rules);
+    expect(config.ruleSeveritiesForFile(join(dir, "card.css"))).toEqual(overrides);
+    writeFileSync(file, JSON.stringify({ rules: { "not-a-rule": "warn" } }));
+    expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
+    writeFileSync(
+      file,
+      JSON.stringify({ overrides: [{ files: "*.css", rules: { "not-a-rule": "warn" } }] }),
+    );
+    expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("inherited rule overrides stay relative to the file that authored them", () => {

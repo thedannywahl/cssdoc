@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { RULE_CATALOG } from "@cssdoc/core/lite";
 
 /** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
@@ -28,36 +29,9 @@ const exampleFilter: Record<string, unknown> = {
 };
 
 /** JSON Schema fragment enumerating supported lint-rule severity overrides. */
-const ruleSeverities: Record<string, unknown> = {
-  "missing-summary": { enum: ["off", "warn", "error"] },
-  "undocumented-modifier": { enum: ["off", "warn", "error"] },
-  "deprecated-requires-canonical": { enum: ["off", "warn", "error"] },
-  "alias-requires-canonical": { enum: ["off", "warn", "error"] },
-  "name-not-in-css": { enum: ["off", "warn", "error"] },
-  "unknown-modifier": { enum: ["off", "warn", "error"] },
-  "deprecated-modifier": { enum: ["off", "warn", "error"] },
-  "disallowed-element": { enum: ["off", "warn", "error"] },
-  "unknown-state": { enum: ["off", "warn", "error"] },
-  "unknown-part": { enum: ["off", "warn", "error"] },
-  "undocumented-part": { enum: ["off", "warn", "error"] },
-  "undocumented-css-part": { enum: ["off", "warn", "error"] },
-  "component-name-case": { enum: ["off", "warn", "error"] },
-  "part-name-case": { enum: ["off", "warn", "error"] },
-  "duplicate-record-id": { enum: ["off", "warn", "error"] },
-  "duplicate-record-id-cross-kind": { enum: ["off", "warn", "error"] },
-  "structure-unknown-selector": { enum: ["off", "warn", "error"] },
-  "structure-unknown-record": { enum: ["off", "warn", "error"] },
-  "structure-ambiguous-record": { enum: ["off", "warn", "error"] },
-  "invalid-default-value": { enum: ["off", "warn", "error"] },
-  "invalid-property-value": { enum: ["off", "warn", "error"] },
-  "invalid-fallback-value": { enum: ["off", "warn", "error"] },
-  "unknown-custom-property": { enum: ["off", "warn", "error"] },
-  "unknown-annotation-ref": { enum: ["off", "warn", "error"] },
-  "readonly-redefinition": { enum: ["off", "warn", "error"] },
-  "sealed-reset-value": { enum: ["off", "warn", "error"] },
-  "cssdoc-directive": { enum: ["off", "warn", "error"] },
-  "conflicting-global-modifier": { enum: ["off", "warn", "error"] },
-};
+const ruleSeverities: Record<string, unknown> = Object.fromEntries(
+  Object.keys(RULE_CATALOG).map((name) => [name, { enum: ["off", "warn", "error"] }]),
+);
 
 /** The JSON Schema (draft-07) describing a valid `cssdoc.json`. */
 export const cssDocSchema: Record<string, unknown> = {

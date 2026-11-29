@@ -4,6 +4,8 @@
  *
  * @module
  */
+import { RULE_DEFAULT_SEVERITIES } from "@cssdoc/core/lite";
+import type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 import type { SourceSpan } from "@cssdoc/index";
 
 /** Diagnostic severity. */
@@ -23,47 +25,7 @@ export interface DiagnosticFix {
   edits: readonly TextEdit[];
 }
 
-/** A configurable per-rule severity — `off` suppresses the rule entirely. */
-export type RuleSeverity = "off" | "warn" | "error";
-
-/**
- * Every rule id an aspect can emit, author-side and consumer-side. A superset of `@cssdoc/lint-core`'s
- * author-side `RuleName` (which omits the consumer-side `unknown-modifier`/`deprecated-modifier` and
- * the opt-in `unknown-custom-property`).
- */
-export type RuleId =
-  | "missing-summary"
-  | "undocumented-modifier"
-  | "deprecated-requires-canonical"
-  | "alias-requires-canonical"
-  | "name-not-in-css"
-  | "unknown-modifier"
-  | "deprecated-modifier"
-  | "disallowed-element"
-  | "unknown-state"
-  | "unknown-part"
-  | "undocumented-part"
-  | "undocumented-css-part"
-  | "component-name-case"
-  | "part-name-case"
-  | "duplicate-record-id"
-  | "duplicate-record-id-cross-kind"
-  | "structure-unknown-selector"
-  | "structure-unknown-record"
-  | "structure-ambiguous-record"
-  | "invalid-default-value"
-  | "invalid-property-value"
-  | "invalid-fallback-value"
-  | "unknown-custom-property"
-  | "unknown-annotation-ref"
-  | "readonly-redefinition"
-  | "sealed-reset-value"
-  | "member-of-unknown-component"
-  | "private-member-orphaned"
-  | "members-unknown-component"
-  | "affects-unknown-component"
-  | "conflicting-global-modifier"
-  | "cssdoc-directive";
+export type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 
 /** A resolved severity for every rule. */
 export type RuleSeverities = Record<RuleId, RuleSeverity>;
@@ -73,42 +35,7 @@ export type RuleSeverities = Record<RuleId, RuleSeverity>;
  * strong `--` signal; lower it to `off` for weak-signal conventions (bare/OOCSS) where every chained
  * class is a candidate. `unknown-custom-property` stays `off` (it needs an opt-in `propertyPrefix`).
  */
-export const DEFAULT_RULE_SEVERITIES: RuleSeverities = {
-  "missing-summary": "off",
-  "undocumented-modifier": "warn",
-  "deprecated-requires-canonical": "warn",
-  "alias-requires-canonical": "warn",
-  "name-not-in-css": "warn",
-  "unknown-modifier": "warn",
-  "deprecated-modifier": "warn",
-  "disallowed-element": "warn",
-  "unknown-state": "warn",
-  "unknown-part": "warn",
-  "undocumented-part": "warn",
-  "undocumented-css-part": "warn",
-  // The name-case rules only fire when a `naming` convention is configured, so `warn` is safe.
-  "component-name-case": "warn",
-  "part-name-case": "warn",
-  "duplicate-record-id": "error",
-  "duplicate-record-id-cross-kind": "warn",
-  "structure-unknown-selector": "warn",
-  "structure-unknown-record": "warn",
-  "structure-ambiguous-record": "warn",
-  "invalid-default-value": "warn",
-  "invalid-property-value": "warn",
-  "invalid-fallback-value": "warn",
-  "unknown-custom-property": "off",
-  "unknown-annotation-ref": "warn",
-  "readonly-redefinition": "warn",
-  "sealed-reset-value": "warn",
-  "member-of-unknown-component": "warn",
-  "private-member-orphaned": "warn",
-  "members-unknown-component": "warn",
-  "affects-unknown-component": "warn",
-  "conflicting-global-modifier": "warn",
-  // Fires when a `cssdoc-expect-error` directive matched no problem (like an unused ts-expect-error).
-  "cssdoc-directive": "warn",
-};
+export const DEFAULT_RULE_SEVERITIES: RuleSeverities = RULE_DEFAULT_SEVERITIES;
 
 /** Optional lint behavior knobs for rule families with policy choices. */
 export interface RuleOptions {

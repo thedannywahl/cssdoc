@@ -278,62 +278,6 @@
             "error"
           ]
         },
-        "deprecated-requires-canonical": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "alias-requires-canonical": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "name-not-in-css": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "unknown-modifier": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "deprecated-modifier": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "disallowed-element": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "unknown-state": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "unknown-part": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
         "undocumented-part": {
           "enum": [
             "off",
@@ -356,6 +300,27 @@
           ]
         },
         "part-name-case": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "deprecated-requires-canonical": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "alias-requires-canonical": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "name-not-in-css": {
           "enum": [
             "off",
             "warn",
@@ -397,34 +362,6 @@
             "error"
           ]
         },
-        "invalid-default-value": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "invalid-property-value": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "invalid-fallback-value": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
-        "unknown-custom-property": {
-          "enum": [
-            "off",
-            "warn",
-            "error"
-          ]
-        },
         "unknown-annotation-ref": {
           "enum": [
             "off",
@@ -446,7 +383,28 @@
             "error"
           ]
         },
-        "cssdoc-directive": {
+        "member-of-unknown-component": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "private-member-orphaned": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "members-unknown-component": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "affects-unknown-component": {
           "enum": [
             "off",
             "warn",
@@ -454,6 +412,76 @@
           ]
         },
         "conflicting-global-modifier": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "invalid-default-value": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "invalid-property-value": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "invalid-fallback-value": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "cssdoc-directive": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "unknown-modifier": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "deprecated-modifier": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "disallowed-element": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "unknown-state": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "unknown-part": {
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ]
+        },
+        "unknown-custom-property": {
           "enum": [
             "off",
             "warn",
@@ -506,62 +534,6 @@
                   "error"
                 ]
               },
-              "deprecated-requires-canonical": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "alias-requires-canonical": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "name-not-in-css": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "unknown-modifier": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "deprecated-modifier": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "disallowed-element": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "unknown-state": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "unknown-part": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
               "undocumented-part": {
                 "enum": [
                   "off",
@@ -584,6 +556,27 @@
                 ]
               },
               "part-name-case": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "deprecated-requires-canonical": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "alias-requires-canonical": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "name-not-in-css": {
                 "enum": [
                   "off",
                   "warn",
@@ -625,34 +618,6 @@
                   "error"
                 ]
               },
-              "invalid-default-value": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "invalid-property-value": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "invalid-fallback-value": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
-              "unknown-custom-property": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error"
-                ]
-              },
               "unknown-annotation-ref": {
                 "enum": [
                   "off",
@@ -674,7 +639,28 @@
                   "error"
                 ]
               },
-              "cssdoc-directive": {
+              "member-of-unknown-component": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "private-member-orphaned": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "members-unknown-component": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "affects-unknown-component": {
                 "enum": [
                   "off",
                   "warn",
@@ -682,6 +668,76 @@
                 ]
               },
               "conflicting-global-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "invalid-default-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "invalid-property-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "invalid-fallback-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "cssdoc-directive": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "unknown-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "deprecated-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "disallowed-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "unknown-state": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "unknown-part": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error"
+                ]
+              },
+              "unknown-custom-property": {
                 "enum": [
                   "off",
                   "warn",

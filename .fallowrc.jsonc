@@ -191,6 +191,7 @@
           "packages/core/src/blocks.ts",
           "packages/core/src/structure-boundaries.ts",
           "packages/core/src/prose-shared.ts",
+          "packages/core/src/rules.ts",
           "packages/core/src/generated/model-schema.ts",
           "packages/core/src/inline.ts",
           "packages/core/src/reference.ts",

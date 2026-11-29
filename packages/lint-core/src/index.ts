@@ -7,11 +7,13 @@
  * @module \@cssdoc/lint-core
  */
 import type {
+  AuthorRuleId,
   CssDocConfiguration,
   CssDocEntry,
   CssParse,
   ModifierConventionInput,
 } from "@cssdoc/core";
+import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
 import { createIndex, cssValueSites, indexFromEntries, type SourceSpan } from "@cssdoc/index";
 import {
   applyDirectives,
@@ -37,63 +39,10 @@ export type {
 } from "@cssdoc/providers";
 
 /** The rules this package surfaces (doc-comment hygiene plus registered-property value checks). */
-export type RuleName =
-  | "missing-summary"
-  | "undocumented-modifier"
-  | "undocumented-part"
-  | "undocumented-css-part"
-  | "component-name-case"
-  | "part-name-case"
-  | "deprecated-requires-canonical"
-  | "alias-requires-canonical"
-  | "name-not-in-css"
-  | "duplicate-record-id"
-  | "duplicate-record-id-cross-kind"
-  | "structure-unknown-selector"
-  | "structure-unknown-record"
-  | "structure-ambiguous-record"
-  | "unknown-annotation-ref"
-  | "readonly-redefinition"
-  | "sealed-reset-value"
-  | "member-of-unknown-component"
-  | "private-member-orphaned"
-  | "members-unknown-component"
-  | "affects-unknown-component"
-  | "conflicting-global-modifier"
-  | "invalid-default-value"
-  | "invalid-property-value"
-  | "invalid-fallback-value"
-  | "cssdoc-directive";
+export type RuleName = AuthorRuleId;
 
 /** Every rule name, in a stable order. */
-export const RULE_NAMES: readonly RuleName[] = [
-  "missing-summary",
-  "undocumented-modifier",
-  "undocumented-part",
-  "undocumented-css-part",
-  "component-name-case",
-  "part-name-case",
-  "deprecated-requires-canonical",
-  "alias-requires-canonical",
-  "name-not-in-css",
-  "duplicate-record-id",
-  "duplicate-record-id-cross-kind",
-  "structure-unknown-selector",
-  "structure-unknown-record",
-  "structure-ambiguous-record",
-  "unknown-annotation-ref",
-  "readonly-redefinition",
-  "sealed-reset-value",
-  "member-of-unknown-component",
-  "private-member-orphaned",
-  "members-unknown-component",
-  "affects-unknown-component",
-  "conflicting-global-modifier",
-  "invalid-default-value",
-  "invalid-property-value",
-  "invalid-fallback-value",
-  "cssdoc-directive",
-];
+export const RULE_NAMES: readonly RuleName[] = AUTHOR_RULE_NAMES;
 
 /** One rule violation. */
 export interface Violation {

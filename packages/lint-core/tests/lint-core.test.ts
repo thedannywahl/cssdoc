@@ -1,7 +1,13 @@
-import { parseCssDocs } from "@cssdoc/core";
+import { RULE_CATALOG, parseCssDocs } from "@cssdoc/core";
+import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { type LintOptions, type Violation, lintCssDocs as lintRaw } from "../src/index.ts";
+import {
+  RULE_NAMES,
+  type LintOptions,
+  type Violation,
+  lintCssDocs as lintRaw,
+} from "../src/index.ts";
 
 // The fixtures below use the rscss convention; the parser now defaults to BEM.
 const lintCssDocs = (css: string, opts: LintOptions = {}): Violation[] =>
@@ -25,6 +31,20 @@ const CSS = `
 .button.-size-sm { font-size: small; }
 .button.-variant-old { color: gray; }
 `;
+
+test("author rules and provider defaults follow the shared catalog", () => {
+  expect(RULE_NAMES).toEqual(
+    Object.entries(RULE_CATALOG)
+      .filter(([, rule]) => rule.applicability !== "usage")
+      .map(([name]) => name),
+  );
+  expect(DEFAULT_RULE_SEVERITIES).toEqual(
+    Object.fromEntries(Object.entries(RULE_CATALOG).map(([name, rule]) => [name, rule.severity])),
+  );
+  expect(RULE_NAMES).not.toContain("unknown-modifier");
+  expect(DEFAULT_RULE_SEVERITIES["duplicate-record-id"]).toBe("error");
+  expect(DEFAULT_RULE_SEVERITIES["unknown-custom-property"]).toBe("off");
+});
 
 test("missing-summary is off by default and can be enabled", () => {
   expect(byRule(lintCssDocs(CSS), "missing-summary")).toHaveLength(0);
