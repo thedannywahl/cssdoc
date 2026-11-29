@@ -334,6 +334,33 @@ export const cssDocSchema: Record<string, unknown> = {
                 },
               ],
             },
+            tagOrder: {
+              type: ["array", "null"],
+              description: "Ordered tag/kind/label entries; an empty array selects no entries.",
+              items: { type: "string", minLength: 1 },
+            },
+            propertyNameForm: {
+              enum: ["either", "prefixed", "bare", null],
+              description: "Accepted custom-property subject spelling; null resets to either.",
+            },
+            propertyNamespaces: {
+              type: ["array", "null"],
+              description: "Accepted custom-property namespaces; null resets to no requirement.",
+              uniqueItems: true,
+              items: { type: "string", pattern: releaseStagePattern },
+            },
+            sinceFormat: {
+              anyOf: [
+                { enum: ["any", "semver", null] },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["pattern"],
+                  properties: { pattern: { type: "string" } },
+                },
+              ],
+              description: 'Accepted version format for `@since`; defaults to "any".',
+            },
           },
         },
       ],

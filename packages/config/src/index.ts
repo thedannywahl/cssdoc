@@ -36,6 +36,8 @@ export {
   type ResolvedRuleOverrideBlock,
   type RuleOverrideBlock,
   type RuleOptionsConfig,
+  type SinceFormat,
+  type SinceFormatPattern,
 } from "./CssDocConfigFile.ts";
 export {
   resolveProviders,

@@ -336,6 +336,7 @@ test("usage and remarks identify the effective prose occurrence without matching
     remarkKinds: { usage: "markdown" },
     tags: { usage: "markdown" },
   });
+  config.setRemarksSettings({ kinds: { note: { enabled: true } } });
   const full = parseFullDocComment(raw, config);
   const lite = parseLiteDocComment(raw, config);
   expect(full.remarks).toBe("**same**");
@@ -396,6 +397,7 @@ test("remark-kind configuration controls accepted kinds and effective visibility
   expect(config.isRemarkKindKnown("usage")).toBe(true);
   expect(config.isRemarkKindEnabled("usage")).toBe(true);
   expect(config.isRemarkKindEnabled("compat")).toBe(false);
+  expect(config.isRemarkKindEnabled("deprecation")).toBe(true);
   expect(config.isRemarkKindKnown("troubleshooting")).toBe(true);
   expect(
     parsed.prose
@@ -404,6 +406,17 @@ test("remark-kind configuration controls accepted kinds and effective visibility
   ).toEqual([false, true]);
   expect(config.remarkVisibilityFor("todo")).toBe("public");
   expect(config.remarkVisibilityFor("troubleshooting")).toBe("private");
+
+  const disabled = parseFullDocComment(
+    `/** @component button
+ * @remarks compat - Disabled compatibility note.
+ * @remarks troubleshooting - Custom note.
+ * @remarks - Unlabeled note.
+ */`,
+    config,
+  );
+  expect(disabled.remarks).toBe("Unlabeled note.");
+  expect(disabled.prose.filter(({ tag }) => tag === "remarks")).toHaveLength(3);
 
   config.setRemarksSettings({ kinds: { todo: { visibility: null } } });
   expect(config.remarkVisibilityFor("todo")).toBe("private");

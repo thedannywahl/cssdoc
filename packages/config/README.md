@@ -48,24 +48,31 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
       "troubleshooting": { "enabled": true, "visibility": "public" },
     },
   },
+  "ruleOptions": {
+    "propertyNameForm": "either",
+    "propertyNamespaces": ["acme"],
+    "sinceFormat": "semver",
+  },
 }
 ```
 
-| Field            | Meaning                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `extends`        | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                    |
-| `noStandardTags` | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                 |
-| `tagDefinitions` | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`. |
-| `supportForTags` | Enable/disable specific tags by name.                                                                                      |
-| `prose`          | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                        |
-| `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                           |
+| Field            | Meaning                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `extends`        | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                         |
+| `noStandardTags` | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                      |
+| `tagDefinitions` | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`.      |
+| `supportForTags` | Enable/disable specific tags by name.                                                                                           |
+| `prose`          | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                             |
+| `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                |
+| `ruleOptions`    | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists. |
 
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses
 `plain`. Emitter integration is still in progress.
 
-The built-in kinds are `usage`, `compat`, `a11y`, `see`, and `todo`. `todo` remarks are private by
-default; other kinds are public. Custom kinds must be enabled explicitly under `remarks.kinds`.
+The built-in kinds are `usage`, `compat`, `a11y`, `see`, `todo`, `deprecation`, and `alias`. `todo`
+remarks are private by default; other kinds are public. Custom kinds must be enabled explicitly under
+`remarks.kinds`.
 
 `loadForFolder` walks up from a folder to the nearest `cssdoc.json`. A missing file yields a
 `fileNotFound` instance (not an error); a malformed one collects messages on `getErrorSummary()`

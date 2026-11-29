@@ -1008,6 +1008,13 @@ function applyProseBlock(
   configuration: CssDocConfiguration,
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
+  if (
+    canonicalName === "remarks" &&
+    body?.remarkKind !== undefined &&
+    !configuration.isRemarkKindEnabled(body.remarkKind)
+  ) {
+    return;
+  }
   if (body?.private && canonicalName !== "todo") {
     applyPrivateProseBlock(doc, block, tag, body, ownership, parse, configuration);
     return;

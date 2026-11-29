@@ -391,6 +391,43 @@ test("ruleOptions null clears inherited families and fields", () => {
   }
 });
 
+test("1.0 rule options replace arrays, reset fields, and validate since patterns", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-1-0-rule-options-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      ruleOptions: {
+        tagOrder: ["remarks.usage", "example.docs"],
+        propertyNameForm: "bare",
+        propertyNamespaces: ["acme"],
+        sinceFormat: "semver",
+      },
+    });
+    write("cssdoc.json", {
+      extends: ["./base.json"],
+      ruleOptions: {
+        tagOrder: [],
+        propertyNameForm: null,
+        propertyNamespaces: null,
+        sinceFormat: { pattern: "^v[0-9]+$" },
+      },
+    });
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleOptions).toEqual({
+      tagOrder: [],
+      sinceFormat: { pattern: "^v[0-9]+$" },
+    });
+
+    write("cssdoc.json", { ruleOptions: { sinceFormat: { pattern: "[" } } });
+    const invalid = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(invalid.getErrorSummary()).toContain("Invalid sinceFormat pattern");
+    expect(invalid.ruleOptions).toEqual({});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("naming null resets inherited conventions by object or field", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-reset-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);

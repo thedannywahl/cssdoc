@@ -143,7 +143,15 @@ export interface RemarksSettings {
 }
 
 /** Built-in remark kinds accepted without explicit configuration. */
-const BUILT_IN_REMARK_KINDS = new Set(["usage", "compat", "a11y", "see", "todo"]);
+const BUILT_IN_REMARK_KINDS = new Set([
+  "usage",
+  "compat",
+  "a11y",
+  "see",
+  "todo",
+  "deprecation",
+  "alias",
+]);
 
 /** Throws when a remark-kind policy is malformed. */
 function collectRemarkKindSettings(

@@ -20,10 +20,33 @@ test("merges rule options without replacing the other family's defaults", () => 
   expect(resolveRuleOptions({ values: { allowInherit: true } })).toEqual({
     values: { allowInherit: true },
     sealed: { mode: "strict" },
+    tagOrder: [],
+    propertyNameForm: "either",
+    propertyNamespaces: [],
+    sinceFormat: "any",
   });
   expect(resolveRuleOptions({ sealed: { mode: "compat" } })).toEqual({
     values: { allowInherit: false },
     sealed: { mode: "compat" },
+    tagOrder: [],
+    propertyNameForm: "either",
+    propertyNamespaces: [],
+    sinceFormat: "any",
+  });
+  expect(
+    resolveRuleOptions({
+      tagOrder: ["remarks.usage"],
+      propertyNameForm: "bare",
+      propertyNamespaces: ["acme"],
+      sinceFormat: { pattern: "^v[0-9]+$" },
+    }),
+  ).toEqual({
+    values: { allowInherit: false },
+    sealed: { mode: "strict" },
+    tagOrder: ["remarks.usage"],
+    propertyNameForm: "bare",
+    propertyNamespaces: ["acme"],
+    sinceFormat: { pattern: "^v[0-9]+$" },
   });
 });
 

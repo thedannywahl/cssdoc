@@ -174,12 +174,33 @@ export interface RuleOptionsConfig {
     /** Sealed-rule policy; defaults to `strict`. */
     mode?: "strict" | "compat";
   };
+  /** Ordered tag occurrences checked by `tag-order`; omitted entries impose no constraint. */
+  tagOrder?: readonly string[];
+  /** Accepted authored spelling for CSS custom-property subjects. */
+  propertyNameForm?: "either" | "prefixed" | "bare";
+  /** Required namespaces for documented custom-property names. */
+  propertyNamespaces?: readonly string[];
+  /** Accepted format for `@since` values. */
+  sinceFormat?: SinceFormat;
 }
+
+/** A custom regular-expression policy for `@since` values. */
+export interface SinceFormatPattern {
+  /** JavaScript regular-expression source, compiled in Unicode mode. */
+  pattern: string;
+}
+
+/** Accepted version policy for `@since` values. */
+export type SinceFormat = "any" | "semver" | SinceFormatPattern;
 
 /** Authored rule options can clear inherited policies or individual values. */
 interface AuthoredRuleOptionsConfig {
   values?: { allowInherit?: boolean | null } | null;
   sealed?: { mode?: "strict" | "compat" | null } | null;
+  tagOrder?: readonly string[] | null;
+  propertyNameForm?: "either" | "prefixed" | "bare" | null;
+  propertyNamespaces?: readonly string[] | null;
+  sinceFormat?: SinceFormat | null;
 }
 
 /** Merges a nullable nested options family, dropping it when all of its values are reset. */
@@ -199,6 +220,10 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
   if (next === null) {
     delete target.values;
     delete target.sealed;
+    delete target.tagOrder;
+    delete target.propertyNameForm;
+    delete target.propertyNamespaces;
+    delete target.sinceFormat;
     return;
   }
   target.values = mergeOptionFamily(target.values, next.values, (previous, { allowInherit }) =>
@@ -209,6 +234,22 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
   target.sealed = mergeOptionFamily(target.sealed, next.sealed, (previous, { mode }) =>
     mode === null ? {} : { ...previous, ...(mode === undefined ? {} : { mode }) },
   );
+  mergeArrayOption(target, "tagOrder", next.tagOrder);
+  mergeArrayOption(target, "propertyNamespaces", next.propertyNamespaces);
+  if (next.propertyNameForm === null) delete target.propertyNameForm;
+  else if (next.propertyNameForm !== undefined) target.propertyNameForm = next.propertyNameForm;
+  if (next.sinceFormat === null) delete target.sinceFormat;
+  else if (next.sinceFormat !== undefined) target.sinceFormat = next.sinceFormat;
+}
+
+/** Replaces an inherited array policy, preserving an explicit empty array. */
+function mergeArrayOption(
+  target: RuleOptionsConfig,
+  key: "tagOrder" | "propertyNamespaces",
+  value: readonly string[] | null | undefined,
+): void {
+  if (value === null) delete target[key];
+  else if (value !== undefined) target[key] = [...value];
 }
 
 /**
@@ -443,6 +484,31 @@ function validatedRemarks(
     return remarks;
   } catch (error) {
     messages.push(isErrorInstance(error) ? error.message : String(error));
+    return undefined;
+  }
+}
+
+/** Rejects invalid custom `@since` patterns before a config can be applied to provider rules. */
+function validatedRuleOptions(
+  options: AuthoredRuleOptionsConfig | null | undefined,
+  messages: string[],
+): AuthoredRuleOptionsConfig | null | undefined {
+  if (
+    options === null ||
+    options === undefined ||
+    options.sinceFormat === null ||
+    typeof options.sinceFormat !== "object"
+  ) {
+    return options;
+  }
+  try {
+    const compiled = new RegExp(options.sinceFormat.pattern, "u");
+    compiled.test("");
+    return options;
+  } catch (error) {
+    messages.push(
+      `Invalid sinceFormat pattern: ${isErrorInstance(error) ? error.message : String(error)}`,
+    );
     return undefined;
   }
 }
@@ -817,6 +883,7 @@ export class CssDocConfigFile {
       const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
       const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
+      const ruleOptions = validatedRuleOptions(raw.ruleOptions, messages);
 
       return new CssDocConfigFile({
         filePath,
@@ -833,6 +900,7 @@ export class CssDocConfigFile {
         prose,
         remarks,
         ...providerAndRenderSettings(raw, filePath),
+        ruleOptions: ruleOptions ?? (raw.ruleOptions === null ? null : {}),
       });
     } finally {
       visited.delete(filePath);

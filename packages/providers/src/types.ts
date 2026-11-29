@@ -49,7 +49,24 @@ export interface RuleOptions {
     /** strict: flag all reset-like keywords; compat: keep legacy behavior hooks. */
     mode?: "strict" | "compat";
   };
+  /** Ordered tag occurrences checked by `tag-order`. */
+  tagOrder?: readonly string[];
+  /** Accepted authored spelling for CSS custom-property subjects. */
+  propertyNameForm?: "either" | "prefixed" | "bare";
+  /** Required namespaces for documented custom-property names. */
+  propertyNamespaces?: readonly string[];
+  /** Accepted format for `@since` values. */
+  sinceFormat?: SinceFormat;
 }
+
+/** Custom regular-expression policy for `@since` values. */
+export interface SinceFormatPattern {
+  /** JavaScript regular-expression source, compiled in Unicode mode. */
+  pattern: string;
+}
+
+/** Accepted version policy for `@since` values. */
+export type SinceFormat = "any" | "semver" | SinceFormatPattern;
 
 /** Resolved rule options with defaults applied. */
 export interface ResolvedRuleOptions {
@@ -63,12 +80,24 @@ export interface ResolvedRuleOptions {
     /** The selected sealed-rule mode. */
     mode: "strict" | "compat";
   };
+  /** Ordered tag occurrences; an empty list selects no entries. */
+  tagOrder: readonly string[];
+  /** Accepted custom-property subject spelling. */
+  propertyNameForm: "either" | "prefixed" | "bare";
+  /** Required documented-property namespaces. */
+  propertyNamespaces: readonly string[];
+  /** Accepted `@since` format. */
+  sinceFormat: SinceFormat;
 }
 
 /** Default rule options used when config omits `ruleOptions`. */
 export const DEFAULT_RULE_OPTIONS: ResolvedRuleOptions = {
   values: { allowInherit: false },
   sealed: { mode: "strict" },
+  tagOrder: [],
+  propertyNameForm: "either",
+  propertyNamespaces: [],
+  sinceFormat: "any",
 };
 
 /** Merge user rule options over defaults. */
@@ -78,6 +107,22 @@ export function resolveRuleOptions(options?: RuleOptions): ResolvedRuleOptions {
       allowInherit: options?.values?.allowInherit ?? DEFAULT_RULE_OPTIONS.values.allowInherit,
     },
     sealed: { mode: options?.sealed?.mode ?? DEFAULT_RULE_OPTIONS.sealed.mode },
+    ...resolveAdditionalRuleOptions(options),
+  };
+}
+
+/** Resolves the additive 1.0 policy options. */
+function resolveAdditionalRuleOptions(
+  options?: RuleOptions,
+): Pick<
+  ResolvedRuleOptions,
+  "tagOrder" | "propertyNameForm" | "propertyNamespaces" | "sinceFormat"
+> {
+  return {
+    tagOrder: options?.tagOrder ?? DEFAULT_RULE_OPTIONS.tagOrder,
+    propertyNameForm: options?.propertyNameForm ?? DEFAULT_RULE_OPTIONS.propertyNameForm,
+    propertyNamespaces: options?.propertyNamespaces ?? DEFAULT_RULE_OPTIONS.propertyNamespaces,
+    sinceFormat: options?.sinceFormat ?? DEFAULT_RULE_OPTIONS.sinceFormat,
   };
 }
 
