@@ -209,6 +209,66 @@ test("renderPage produces a standalone, escaped HTML document", () => {
   expect(html).toContain("<strong>Refs:</strong>");
 });
 
+test("renders declaration, state, and member facets with missing and supplied descriptions", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.modifiers.push(
+    { name: "old", prop: "old", deprecated: { canonical: "new" } },
+    { name: "legacy", prop: "legacy", deprecated: { note: "Use new styles" } },
+    { name: "alt", prop: "alt", alias: { canonical: "new" } },
+    { name: "other", prop: "other", alias: { note: "Same as new" } },
+  );
+  entry.releaseStage = "beta";
+  entry.deprecated = "Migrate to new card.";
+  entry.since = "1.0";
+  entry.group = "Surfaces";
+  entry.shadowParts.push({ name: "label", description: "Label" }, { name: "icon" });
+  entry.pseudoElements.push({ name: "before", description: "Decoration" }, { name: "after" });
+  entry.states.push(
+    { name: "loading", kind: "custom", description: "Loading" },
+    { name: "disabled", kind: "pseudo-class" },
+    { name: "is-open", kind: "class" },
+  );
+  entry.slots.push({ name: "", description: "Default content" }, { name: "actions" });
+  entry.cssPropertiesDeclared.push(
+    { name: "--card-color", syntax: "<color>", defaultValue: "red", description: "Color" },
+    { name: "--card-gap" },
+  );
+  entry.functions.push(
+    { name: "--scale", parameters: ["--size"], result: "<length>", description: "Scale" },
+    { name: "--reset", parameters: [] },
+  );
+  entry.animations.push({ name: "fade", description: "Fade in" }, { name: "pulse" });
+  entry.layers.push({ name: "components", description: "Components" }, { name: "utilities" });
+  entry.conditions.push(
+    { type: "container", containerName: "card", query: "(width > 20px)", description: "Wide" },
+    { type: "media", query: "(hover: hover)" },
+  );
+  entry.accessibility = "Provide a label.";
+  entry.see.push("Card guide");
+  const html = renderPage(entry, { indexHref: "https://example.com/index" });
+  for (const expected of [
+    "::part(label)",
+    "Migrate to new card.",
+    "Use new styles",
+    "Same as new",
+    "::before",
+    ":state(loading)",
+    ":disabled",
+    ".is-open",
+    "(default)",
+    "--card-color",
+    "--scale",
+    "fade",
+    "components",
+    "card (width &gt; 20px)",
+    "Provide a label.",
+    "Card guide",
+    'href="https://example.com/index"',
+  ]) {
+    expect(html).toContain(expected);
+  }
+});
+
 test("renderPage renders each @variant block under its own labelled heading", () => {
   const [progress] = parseCssDocs(
     [
