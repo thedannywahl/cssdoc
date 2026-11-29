@@ -77,6 +77,63 @@ test("lintFiles applies per-glob rule overrides from cssdoc.jsonc", () => {
   expect(results.find((r) => r.file === "docs/a.css")?.violations).toEqual([]);
 });
 
+test("membership and affects rules honor global and file-override severities", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
+  const names = [
+    "member-of-unknown-component",
+    "members-unknown-component",
+    "private-member-orphaned",
+    "affects-unknown-component",
+  ];
+  const css = `
+/**
+ * @component tabs
+ * @members ghost-panel
+ * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.
+ */
+.tabs {}
+.tabs.-layout-stacked {}
+/**
+ * @component tab
+ * @memberOf tabs private
+ */
+.tab {}
+/**
+ * @component cell
+ * @memberOf ghost-table
+ */
+.cell {}
+`;
+  try {
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        modifierConvention: "rscss",
+        rules: Object.fromEntries(names.map((name) => [name, "error"])),
+        overrides: [
+          { files: "docs/*.css", rules: Object.fromEntries(names.map((name) => [name, "off"])) },
+        ],
+      }),
+    );
+    writeFileSync(join(dir, "a.css"), css);
+    writeFileSync(join(dir, "docs", "a.css"), css);
+    const results = lintFiles(["**/*.css"], dir);
+    const global = results.find((result) => result.file === "a.css");
+    const overridden = results.find((result) => result.file === "docs/a.css");
+    for (const name of names) {
+      expect(
+        global?.violations.some(
+          (violation) => violation.rule === name && violation.severity === "error",
+        ),
+      ).toBe(true);
+      expect(overridden?.violations.some((violation) => violation.rule === name)).toBe(false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles passes configured rule options to authoring checks", () => {
   for (const allowInherit of [false, true]) {
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-options-"));
