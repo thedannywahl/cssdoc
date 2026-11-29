@@ -78,10 +78,61 @@ async function checkCompletion(client: MessageConnection, dir: string): Promise<
   await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
 }
 
+async function checkHintsAndActions(client: MessageConnection, uri: string): Promise<void> {
+  const range = { start: { line: 0, character: 0 }, end: { line: 5, character: 0 } };
+  const hints = await client.sendRequest<Array<{ label: string }>>("textDocument/inlayHint", {
+    textDocument: { uri },
+    range,
+  });
+  expect(hints.length).toBeGreaterThan(0);
+  await expect(
+    client.sendRequest("textDocument/inlayHint", {
+      textDocument: { uri },
+      range: { start: { line: 0, character: 0 }, end: { line: 1, character: 0 } },
+    }),
+  ).resolves.toEqual([]);
+  await expect(
+    client.sendRequest("textDocument/codeAction", {
+      textDocument: { uri },
+      range,
+      context: { diagnostics: [] },
+    }),
+  ).resolves.toEqual([]);
+  await expect(
+    client.sendRequest("textDocument/codeAction", {
+      textDocument: { uri },
+      range,
+      context: {
+        diagnostics: [
+          {
+            range,
+            message: "Deprecated",
+            code: "deprecated-modifier",
+            data: { replace: "button--new" },
+          },
+        ],
+      },
+    }),
+  ).resolves.toMatchObject([
+    { kind: "quickfix", edit: { changes: { [uri]: [{ range, newText: "button--new" }] } } },
+  ]);
+}
+
+function disposeServer(client: MessageConnection, dir: string): void {
+  client.dispose();
+  transport.server?.dispose();
+  transport.streams?.input.destroy();
+  transport.streams?.output.destroy();
+  transport.server = null;
+  transport.streams = null;
+  rmSync(dir, { recursive: true, force: true });
+}
+
 test("the source server handles LSP requests and document lifecycle over streams", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const file = join(dir, "button.css");
-  const css = "/** @component button\n * @summary Primary action.\n */\n.button {}";
+  const css =
+    "/** @component button\n * @summary Primary action.\n * @cssproperty --button-color - Color.\n */\n.button { color: var(--button-color); }";
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -89,6 +140,10 @@ test("the source server handles LSP requests and document lifecycle over streams
     new StreamMessageReader(transport.streams.output),
     new StreamMessageWriter(transport.streams.input),
   );
+  const diagnosticUris: string[] = [];
+  client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
+    diagnosticUris.push(params.uri);
+  });
   client.listen();
   const uri = pathToFileURL(file).href;
   try {
@@ -108,12 +163,12 @@ test("the source server handles LSP requests and document lifecycle over streams
 
     const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
       textDocument: { uri },
-      position: { line: 3, character: 2 },
+      position: { line: 4, character: 2 },
     });
     expect(hover.contents.value).toContain("Primary action.");
     const definition = await client.sendRequest<{ uri: string }>("textDocument/definition", {
       textDocument: { uri },
-      position: { line: 3, character: 2 },
+      position: { line: 4, character: 2 },
     });
     expect(definition.uri).toBe(uri);
     const tokens = await client.sendRequest<{ data: number[] }>(
@@ -123,29 +178,84 @@ test("the source server handles LSP requests and document lifecycle over streams
       },
     );
     expect(tokens.data.length).toBeGreaterThan(0);
-    const range = { start: { line: 0, character: 0 }, end: { line: 4, character: 0 } };
-    await expect(
-      client.sendRequest("textDocument/inlayHint", { textDocument: { uri }, range }),
-    ).resolves.toEqual([]);
-    await expect(
-      client.sendRequest("textDocument/codeAction", {
+    await checkHintsAndActions(client, uri);
+
+    const diagnosticsBeforeChange = diagnosticUris.length;
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: css.replace("Primary action.", "Updated action.") }],
+    });
+    const updated = await client.sendRequest<{ contents: { value: string } }>(
+      "textDocument/hover",
+      {
         textDocument: { uri },
-        range,
-        context: { diagnostics: [] },
-      }),
-    ).resolves.toEqual([]);
+        position: { line: 4, character: 2 },
+      },
+    );
+    expect(updated.contents.value).toContain("Updated action.");
+    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(diagnosticsBeforeChange));
+    const diagnosticsBeforeRefresh = diagnosticUris.length;
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri } });
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri, type: 2 }],
+    });
+    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(diagnosticsBeforeRefresh));
 
     await checkCompletion(client, dir);
     await checkMissingDocument(client);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
-    client.dispose();
-    transport.server?.dispose();
-    transport.streams.input.destroy();
-    transport.streams.output.destroy();
-    transport.server = null;
-    transport.streams = null;
-    rmSync(dir, { recursive: true, force: true });
+    disposeServer(client, dir);
+  }
+});
+
+test("the source server applies workspace settings and registers watchers", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-settings-"));
+  const uri = pathToFileURL(dir).href;
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const configurations: unknown[] = [];
+  const registrations: unknown[] = [];
+  client.onRequest("workspace/configuration", (params) => {
+    configurations.push(params);
+    return [{ include: ["**/*.css"], editor: { providerDiscovery: false } }];
+  });
+  client.onRequest("client/registerCapability", (params) => {
+    registrations.push(params);
+    return null;
+  });
+  client.onRequest("client/unregisterCapability", () => null);
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: uri,
+      capabilities: {
+        workspace: {
+          configuration: true,
+          workspaceFolders: true,
+          didChangeWatchedFiles: { dynamicRegistration: true },
+        },
+      },
+    });
+    await client.sendNotification("initialized", {});
+    await vi.waitFor(() => {
+      expect(configurations.length).toBeGreaterThan(0);
+      expect(registrations.length).toBeGreaterThan(0);
+    });
+    await client.sendNotification("workspace/didChangeConfiguration", { settings: {} });
+    await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(1));
+    await client.sendNotification("workspace/didChangeWorkspaceFolders", {
+      event: { removed: [{ uri, name: "root" }], added: [{ uri, name: "root" }] },
+    });
+    await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(2));
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
   }
 });
