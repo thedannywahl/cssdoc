@@ -16,11 +16,56 @@ test("reports malformed JSON, missing extends packages, and circular config chai
     writeFileSync(path, JSON.stringify({ extends: ["cssdoc-nonexistent-test-package"] }));
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain("Cannot resolve extends");
 
+    writeFileSync(path, JSON.stringify({ extends: ["./missing.json"] }));
+    expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain(
+      'Cannot resolve extends "./missing.json": file not found',
+    );
+
     writeFileSync(path, JSON.stringify({ extends: ["./parent.json"] }));
     writeFileSync(join(dir, "parent.json"), JSON.stringify({ extends: ["./cssdoc.json"] }));
     const config = CssDocConfigFile.loadFile(path);
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Circular extends reference");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("diamond inheritance applies shared ancestors once before their descendants", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-diamond-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      rules: { "missing-summary": "warn" },
+      overrides: [{ files: "*.css", rules: { "undocumented-part": "warn" } }],
+      prose: { mode: "markdown" },
+      globalPrecedence: "base",
+      naming: { component: "camelCase" },
+      render: { headingPrefix: "Base" },
+    });
+    write("left.json", {
+      extends: ["./base.json"],
+      rules: { "missing-summary": "error" },
+      overrides: [{ files: "*.css", rules: { "undocumented-part": "error" } }],
+      prose: { mode: "plain" },
+      globalPrecedence: "global",
+      naming: { component: "pascalCase" },
+      render: { headingPrefix: "Left" },
+    });
+    write("right.json", { extends: ["./base.json"] });
+    write("cssdoc.json", { extends: ["./left.json", "./right.json", "./base.json"] });
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeverities["missing-summary"]).toBe("error");
+    expect(config.ruleOverrides).toHaveLength(2);
+    expect(config.ruleSeveritiesForFile(join(dir, "a.css"))["undocumented-part"]).toBe("error");
+    expect(config.globalPrecedence).toBe("global");
+    expect(config.toConfiguration().globalPrecedence).toBe("global");
+    expect(config.toConfiguration().proseModeFor("@part")).toBe("plain");
+    expect(config.naming.component).toBe("pascalCase");
+    expect(config.render.headingPrefix).toBe("Left");
+    expect(config.extendsFiles[1].toConfiguration().proseModeFor("@part")).toBe("markdown");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -255,7 +255,7 @@ function validatedProse(
 ): RawConfig["prose"] {
   if (!prose) return prose;
   const configuration = new CssDocConfiguration();
-  for (const extended of extendsFiles) extended.configureParser(configuration);
+  applyParserLayers(configuration, configLayers(extendsFiles));
   configuration.addTagDefinitions(tagDefinitions, true);
   try {
     configuration.setProseSettings(prose);
@@ -263,6 +263,44 @@ function validatedProse(
   } catch (error) {
     messages.push(isErrorInstance(error) ? error.message : String(error));
     return undefined;
+  }
+}
+
+/** Orders ancestors before descendants and applies each file only once. */
+function configLayers(roots: readonly CssDocConfigFile[]): CssDocConfigFile[] {
+  const seen = new Set<string>();
+  const layers: CssDocConfigFile[] = [];
+  const visit = (file: CssDocConfigFile): void => {
+    if (seen.has(file.filePath)) return;
+    seen.add(file.filePath);
+    for (const parent of file.extendsFiles) visit(parent);
+    layers.push(file);
+  };
+  for (const root of roots) visit(root);
+  return layers;
+}
+
+/** Applies only settings authored in each ordered config layer. */
+function applyParserLayers(configuration: CssDocConfiguration, layers: CssDocConfigFile[]): void {
+  for (const layer of layers) applyParserLayer(configuration, layer);
+}
+
+/** Applies one file's parser settings without replaying its ancestors. */
+function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfigFile): void {
+  if (layer.noStandardTags) configuration.setNoStandardTags();
+  configuration.addTagDefinitions(layer.tagDefinitions, true);
+  for (const [tagName, supported] of layer.supportForTags) {
+    const definition = configuration.tryGetTagDefinition(tagName);
+    if (definition) configuration.setSupportForTag(definition, supported);
+  }
+  if (layer.modifierConvention !== undefined) {
+    configuration.setModifierConvention(layer.modifierConvention);
+  }
+  if (layer.inlineComments !== undefined) configuration.setInlineComments(layer.inlineComments);
+  if (layer.prose === null) {
+    configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
+  } else if (layer.prose !== undefined) {
+    configuration.setProseSettings(layer.prose);
   }
 }
 
@@ -336,7 +374,7 @@ export class CssDocConfigFile {
    * Merged across the `extends` chain (this file wins). Passed to `@cssdoc/index` for validation.
    */
   readonly globalPrecedence: "base" | "global";
-  private readonly configuredGlobalPrecedence?: "base" | "global";
+  private readonly authoredSettings: ConfigFileInit;
   /**
    * Presentation options merged across the `extends` chain (this file wins). Hosts read these as
    * defaults; explicit options still override. Not part of the parser `CssDocConfiguration`.
@@ -344,6 +382,7 @@ export class CssDocConfigFile {
   readonly render: Readonly<RenderConfig>;
 
   private constructor(init: ConfigFileInit) {
+    this.authoredSettings = init;
     this.filePath = init.filePath;
     this.fileNotFound = init.fileNotFound;
     this.messages = init.messages;
@@ -367,28 +406,21 @@ export class CssDocConfigFile {
     const overrides: ResolvedRuleOverrideBlock[] = [];
     let globalPrecedence: "base" | "global" | undefined;
     const structureIgnore = new Set<string>();
-    for (const extended of init.extendsFiles) {
-      Object.assign(severities, extended.ruleSeverities);
-      overrides.push(...extended.ruleOverrides);
-      Object.assign(naming, extended.naming);
-      Object.assign(ruleOptions, extended.ruleOptions);
-      mergeRender(extended.render);
-      globalPrecedence = extended.configuredGlobalPrecedence ?? globalPrecedence;
-      for (const g of extended.structureIgnore) structureIgnore.add(g);
+    const layers = [...configLayers(init.extendsFiles).map((file) => file.authoredSettings), init];
+    for (const layer of layers) {
+      Object.assign(severities, layer.rules);
+      overrides.push(...layer.overrides);
+      Object.assign(naming, layer.naming);
+      Object.assign(ruleOptions, layer.ruleOptions);
+      mergeRender(layer.render);
+      globalPrecedence = layer.globalPrecedence ?? globalPrecedence;
+      for (const g of layer.structureIgnore) structureIgnore.add(g);
     }
-    Object.assign(severities, init.rules);
-    overrides.push(...init.overrides);
-    Object.assign(naming, init.naming);
-    Object.assign(ruleOptions, init.ruleOptions);
-    mergeRender(init.render);
-    globalPrecedence = init.globalPrecedence ?? globalPrecedence;
-    for (const g of init.structureIgnore) structureIgnore.add(g);
     this.ruleSeverities = severities;
     this.ruleOverrides = overrides;
     this.naming = naming;
     this.ruleOptions = ruleOptions;
     this.render = render;
-    this.configuredGlobalPrecedence = globalPrecedence;
     this.globalPrecedence = globalPrecedence ?? "base";
     this.structureIgnore = [...structureIgnore];
   }
@@ -415,25 +447,7 @@ export class CssDocConfigFile {
    * @param configuration - The configuration to mutate.
    */
   configureParser(configuration: CssDocConfiguration): void {
-    for (const extended of this.extendsFiles) extended.configureParser(configuration);
-    if (this.noStandardTags) configuration.setNoStandardTags();
-    configuration.addTagDefinitions(this.tagDefinitions, true);
-    for (const [tagName, supported] of this.supportForTags) {
-      const definition = configuration.tryGetTagDefinition(tagName);
-      if (definition) configuration.setSupportForTag(definition, supported);
-    }
-    // Extended files applied their convention first; this file's (if any) wins.
-    if (this.modifierConvention !== undefined) {
-      configuration.setModifierConvention(this.modifierConvention);
-    }
-    if (this.inlineComments !== undefined) {
-      configuration.setInlineComments(this.inlineComments);
-    }
-    if (this.prose === null) {
-      configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
-    } else if (this.prose !== undefined) {
-      configuration.setProseSettings(this.prose);
-    }
+    applyParserLayers(configuration, configLayers([this]));
     configuration.setGlobalPrecedence(this.globalPrecedence);
   }
 
@@ -536,33 +550,36 @@ export class CssDocConfigFile {
       return empty(false);
     }
     visited.add(filePath);
+    try {
+      if (!existsSync(filePath)) return empty(true);
 
-    if (!existsSync(filePath)) return empty(true);
+      const raw = readConfig(filePath, messages);
+      if (!raw) return empty(false);
+      const extendsFiles = CssDocConfigFile.loadExtends(
+        filePath,
+        raw.extends ?? [],
+        visited,
+        messages,
+      );
+      const tagDefinitions = readTagDefinitions(raw, messages);
+      const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
 
-    const raw = readConfig(filePath, messages);
-    if (!raw) return empty(false);
-    const extendsFiles = CssDocConfigFile.loadExtends(
-      filePath,
-      raw.extends ?? [],
-      visited,
-      messages,
-    );
-    const tagDefinitions = readTagDefinitions(raw, messages);
-    const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
-
-    return new CssDocConfigFile({
-      filePath,
-      fileNotFound: false,
-      messages,
-      noStandardTags: raw.noStandardTags ?? false,
-      tagDefinitions,
-      supportForTags: new Map(Object.entries(raw.supportForTags ?? {})),
-      extendsFiles,
-      modifierConvention: raw.modifierConvention,
-      inlineComments: raw.inlineComments,
-      prose,
-      ...providerAndRenderSettings(raw, filePath),
-    });
+      return new CssDocConfigFile({
+        filePath,
+        fileNotFound: false,
+        messages,
+        noStandardTags: raw.noStandardTags ?? false,
+        tagDefinitions,
+        supportForTags: new Map(Object.entries(raw.supportForTags ?? {})),
+        extendsFiles,
+        modifierConvention: raw.modifierConvention,
+        inlineComments: raw.inlineComments,
+        prose,
+        ...providerAndRenderSettings(raw, filePath),
+      });
+    } finally {
+      visited.delete(filePath);
+    }
   }
 
   private static loadExtends(
@@ -582,7 +599,9 @@ export class CssDocConfigFile {
         messages.push(`Cannot resolve extends "${ref}": ${message}`);
         continue;
       }
-      files.push(CssDocConfigFile.loadFileRecursive(resolved, visited));
+      const extended = CssDocConfigFile.loadFileRecursive(resolved, visited);
+      if (extended.fileNotFound) messages.push(`Cannot resolve extends "${ref}": file not found.`);
+      files.push(extended);
     }
     return files;
   }

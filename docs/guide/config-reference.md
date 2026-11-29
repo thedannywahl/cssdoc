@@ -114,7 +114,8 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 Extended configs apply first; fields in the current file override them. Rule severities, naming,
 `ruleOptions`, and render settings merge with the current file taking precedence. Structure-ignore
 patterns are unioned, while rule overrides are appended and evaluated in order. `providers` belong to
-the current config and aren't inherited.
+the current config and aren't inherited. A shared ancestor in an inheritance diamond applies once,
+before its descendants. Missing extended files and circular references produce configuration errors.
 
 ### Basic extends
 
