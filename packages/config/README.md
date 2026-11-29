@@ -33,6 +33,14 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
   "tagDefinitions": [
     { "tagName": "@token", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@pattern", "syntaxKind": "record", "recordKind": "component" },
+    {
+      "tagName": "@audience",
+      "syntaxKind": "inline",
+      "metadata": {
+        "parents": ["@modifier", "@example"],
+        "argument": "required",
+      },
+    },
   ],
   "supportForTags": {
     "@privateRemarks": false,
@@ -69,18 +77,18 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 }
 ```
 
-| Field                 | Meaning                                                                                                                                                                                                                |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extends`             | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                                                                                                                |
-| `noStandardTags`      | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                                                                                                             |
-| `tagDefinitions`      | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`.                                                                                             |
-| `supportForTags`      | Enable/disable specific tags by name.                                                                                                                                                                                  |
-| `prose`               | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                                                                                                                    |
-| `remarks`             | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                                                                                                       |
-| `membership`          | Resolve membership claims with `conflicts` (`unresolved`, `prefer-child`, `prefer-unique-parent`) and `reciprocity` (`infer`, `require`). Omitted fields use the documented defaults; `null` resets to those defaults. |
-| `inheritance`         | Set merge policies by prose field or remark kind. Unset single-value fields default to `fill`; repeatable prose defaults to `append`. `null` restores the applicable default.                                          |
-| `render.destinations` | Map a record reference to a portable, extensionless output slug. Values use lowercase, hyphenated path segments; entries merge across `extends`, and `null` resets an entry or the map.                                |
-| `ruleOptions`         | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists.                                                                                        |
+| Field                 | Meaning                                                                                                                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extends`             | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                                                                                                                               |
+| `noStandardTags`      | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                                                                                                                            |
+| `tagDefinitions`      | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`; inline tags may define header `metadata.parents` and `metadata.argument` (`none`, `optional`, `required`). |
+| `supportForTags`      | Enable/disable specific tags by name.                                                                                                                                                                                                 |
+| `prose`               | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                                                                                                                                   |
+| `remarks`             | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                                                                                                                      |
+| `membership`          | Resolve membership claims with `conflicts` (`unresolved`, `prefer-child`, `prefer-unique-parent`) and `reciprocity` (`infer`, `require`). Omitted fields use the documented defaults; `null` resets to those defaults.                |
+| `inheritance`         | Set merge policies by prose field or remark kind. Unset single-value fields default to `fill`; repeatable prose defaults to `append`. `null` restores the applicable default.                                                         |
+| `render.destinations` | Map a record reference to a portable, extensionless output slug. Values use lowercase, hyphenated path segments; entries merge across `extends`, and `null` resets an entry or the map.                                               |
+| `ruleOptions`         | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists.                                                                                                       |
 
 `ruleOptions.tagOrder` accepts `remarks`, `remarks.<kind>`, `example`, and
 `example.<label>` entries. A specific kind or label overrides its parent entry; unlisted blocks
@@ -88,6 +96,12 @@ don't constrain ordering. Custom `@since` patterns must match the complete ident
 `ruleOptions.propertyNameForm` accepts `either`, `prefixed`, or `bare`; bare names are normalized
 with `--`. Each `propertyNamespaces` entry requires the decoded canonical name to start with
 `--<namespace>-` and contain a suffix.
+
+Custom inline tags are available in prose by default. To use one as header metadata, list the
+canonical parent tags that support metadata headers and select an argument rule: `none` accepts a
+flag, `optional` accepts either form, and `required` requires non-whitespace argument text. Parent
+aliases resolve to their canonical tags; unknown, unsupported, or canonically duplicated parents
+invalidate that definition. Header metadata uses these constraints without changing prose usage.
 
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses

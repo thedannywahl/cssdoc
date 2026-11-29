@@ -184,6 +184,25 @@ test("header metadata scanning accepts scoped forms of block and inline tags", (
   ]);
 });
 
+test("custom inline metadata carries its argument rule through aliases", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "audience",
+      syntaxKind: "inline",
+      metadata: { parents: ["modifier"], argument: "required" },
+    }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "aud", syntaxKind: "inline", aliasFor: "audience" }),
+  );
+  const [metadata] = scanInlineMetadata("@modifier .button--busy {@aud value}", configuration);
+  expect(metadata).toMatchObject({
+    tag: "audience",
+    metadata: { parents: ["modifier"], argument: "required" },
+  });
+});
+
 test("inline link labels treat quotes and brackets as plain text", () => {
   const text = '{@link source("a|b.css")::component:x | An "open [label} {@link next}';
   const tags = scanInlineTags(text);

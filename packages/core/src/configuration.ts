@@ -35,6 +35,34 @@ export const DEFAULT_RELEASE_STAGES = ["alpha", "beta", "experimental", "stable"
  */
 export type CssDocSyntaxKind = "record" | "block" | "modifier" | "inline";
 
+/** Argument constraints for an inline tag when it is used as header metadata. */
+export type CssDocInlineMetadataArgument = "none" | "optional" | "required";
+
+/** Header-metadata behavior for a custom inline tag. */
+export interface CssDocInlineMetadataOptions {
+  /** Canonical parent block tags that may contain this inline tag as metadata. */
+  parents: readonly string[];
+  /** Whether header metadata accepts no argument, any optional argument, or requires one. */
+  argument: CssDocInlineMetadataArgument;
+}
+
+/** Built-in block tags whose headers support scoped inline metadata. */
+export const CSSDOC_HEADER_METADATA_PARENTS: ReadonlySet<string> = new Set([
+  "component",
+  "utility",
+  "declaration",
+  "modifier",
+  "part",
+  "wrapper",
+  "cssproperty",
+  "element",
+  "member",
+  "memberOf",
+  "example",
+  "annotation",
+  "ref",
+]);
+
 /** Options for constructing a {@link CssDocTagDefinition}. */
 export interface CssDocTagDefinitionOptions {
   /** The tag name, with or without a leading `@` (e.g. `@modifier` or `modifier`). */
@@ -49,6 +77,8 @@ export interface CssDocTagDefinitionOptions {
   aliasFor?: string;
   /** A one-line description of the tag's purpose, surfaced in editor completions/hover. */
   description?: string;
+  /** Optional header-metadata behavior for custom inline tags. */
+  metadata?: CssDocInlineMetadataOptions;
 }
 
 /** Validates tag names with an optional leading at sign. */
@@ -73,6 +103,8 @@ export class CssDocTagDefinition {
   readonly aliasFor?: string;
   /** A one-line description of the tag's purpose, surfaced in editor completions/hover. */
   readonly description?: string;
+  /** Header-metadata behavior for a custom inline tag, when configured. */
+  readonly metadata?: CssDocInlineMetadataOptions;
 
   /**
    * Normalize and validate a tag definition.
@@ -92,6 +124,31 @@ export class CssDocTagDefinition {
     this.recordKind = options.recordKind;
     this.aliasFor = options.aliasFor;
     this.description = options.description;
+    if (options.metadata !== undefined) {
+      if (options.syntaxKind !== "inline") {
+        throw new Error(`Metadata is only valid for inline tag ${JSON.stringify(this.tagName)}.`);
+      }
+      if (options.metadata.parents.length === 0) {
+        throw new Error(
+          `Metadata for ${JSON.stringify(this.tagName)} must list at least one parent.`,
+        );
+      }
+      if (new Set(options.metadata.parents).size !== options.metadata.parents.length) {
+        throw new Error(`Metadata for ${JSON.stringify(this.tagName)} contains duplicate parents.`);
+      }
+      if (options.metadata.parents.some((parent) => !TAG_NAME.test(parent))) {
+        throw new Error(`Metadata for ${JSON.stringify(this.tagName)} contains an invalid parent.`);
+      }
+      if (!["none", "optional", "required"].includes(options.metadata.argument)) {
+        throw new Error(
+          `Metadata for ${JSON.stringify(this.tagName)} has an invalid argument rule.`,
+        );
+      }
+      this.metadata = {
+        parents: [...options.metadata.parents],
+        argument: options.metadata.argument,
+      };
+    }
   }
 
   /** The tag this definition resolves to when handled — its alias target, or itself. */

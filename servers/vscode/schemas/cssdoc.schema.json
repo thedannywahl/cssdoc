@@ -66,6 +66,33 @@
           },
           "aliasFor": {
             "type": "string"
+          },
+          "metadata": {
+            "description": "Header-metadata grammar for a custom inline tag; prose use is unchanged.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parents",
+              "argument"
+            ],
+            "properties": {
+              "parents": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^@?[a-zA-Z][a-zA-Z0-9-]*$"
+                }
+              },
+              "argument": {
+                "enum": [
+                  "none",
+                  "optional",
+                  "required"
+                ]
+              }
+            }
           }
         }
       }

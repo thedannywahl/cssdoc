@@ -488,19 +488,16 @@ function primaryGrammarDiagnostic(tag: AuthoredTag, recordName: string): Diagnos
 
 /** Reports out-of-scope and repeated singleton metadata in a block header. */
 function headerMetadataDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
-  const allowed = tag.canonicalName ? HEADER_METADATA_BY_TAG[tag.canonicalName] : undefined;
   const seen = new Set<string>();
   const diagnostics: Diagnostic[] = [];
   for (const metadata of tag.headerMetadata) {
-    if (!allowed?.has(metadata.tag)) {
-      diagnostics.push(
-        grammarDiagnostic(
-          "invalid-inline-tag",
-          `Inline metadata "{@${metadata.tag}}" isn't valid in "@${tag.name}".`,
-          recordName,
-          authoredTagRange(tag, metadata.start, metadata.end),
-        ),
-      );
+    if (!isHeaderMetadataAllowed(tag, metadata)) {
+      diagnostics.push(invalidHeaderMetadataDiagnostic(tag, metadata, recordName));
+      continue;
+    }
+    const invalidArgument = invalidHeaderMetadataArgument(tag, metadata, recordName);
+    if (invalidArgument) {
+      diagnostics.push(invalidArgument);
       continue;
     }
     if (seen.has(metadata.tag)) {
@@ -517,6 +514,53 @@ function headerMetadataDiagnostics(tag: AuthoredTag, recordName: string): Diagno
     }
   }
   return diagnostics;
+}
+
+/** Whether a built-in or configured inline tag is permitted in this block header. */
+function isHeaderMetadataAllowed(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+): boolean {
+  const builtIn = tag.canonicalName
+    ? HEADER_METADATA_BY_TAG[tag.canonicalName]?.has(metadata.tag)
+    : false;
+  const configured = metadata.metadata?.parents.includes(tag.canonicalName ?? "") ?? false;
+  return builtIn || configured;
+}
+
+/** Constructs the out-of-scope diagnostic for a header metadata tag. */
+function invalidHeaderMetadataDiagnostic(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic {
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    `Inline metadata "{@${metadata.tag}}" isn't valid in "@${tag.name}".`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
+}
+
+/** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
+function invalidHeaderMetadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  const rule = metadata.metadata?.argument;
+  if (rule === undefined || rule === "optional") return undefined;
+  const argument = tag.headerText
+    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
+    .trim();
+  if ((rule === "none" && !argument) || (rule === "required" && argument)) return undefined;
+  const detail = rule === "none" ? "doesn't accept an argument" : "requires an argument";
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    `Inline metadata "{@${metadata.tag}}" ${detail}.`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
 }
 
 /** Runs grammar checks only after support and remark-kind precedence have been resolved. */

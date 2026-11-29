@@ -14,7 +14,11 @@ import {
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 
 import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
-import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
+import {
+  CssDocConfiguration,
+  type CssDocTagDefinition,
+  type CssDocInlineMetadataOptions,
+} from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { safeProseUrl } from "./prose-url.ts";
 import {
@@ -53,6 +57,8 @@ export interface InlineTag {
   closed: boolean;
   /** Offset of the top-level link label separator, when present. */
   separator?: number;
+  /** Configured metadata grammar when this is a custom inline tag in a header. */
+  metadata?: CssDocInlineMetadataOptions;
 }
 
 /** An inline-tag-shaped token, whether or not its name is registered. */
@@ -202,6 +208,22 @@ function supportedInlineDefinition(
   return isInline || isHeaderMetadata ? definition : undefined;
 }
 
+/** Follows aliases to the definition that owns the custom metadata grammar. */
+function metadataDefinition(
+  definition: CssDocTagDefinition,
+  configuration: CssDocConfiguration,
+): CssDocTagDefinition {
+  const visited = new Set<string>();
+  let current = definition;
+  while (current.aliasFor && !visited.has(current.tagNameWithoutAt)) {
+    visited.add(current.tagNameWithoutAt);
+    const target = configuration.tryGetTagDefinition(current.aliasFor);
+    if (!target) break;
+    current = target;
+  }
+  return current;
+}
+
 /** Recognizes a supported inline tag at one source offset. */
 function inlineTagAt(
   text: string,
@@ -215,6 +237,9 @@ function inlineTagAt(
   if (!name) return undefined;
   const definition = supportedInlineDefinition(name, configuration, headerMetadata);
   if (!definition) return undefined;
+  const metadata = headerMetadata
+    ? metadataDefinition(definition, configuration).metadata
+    : undefined;
   const nameEnd = start + 2 + name.length;
   const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
   const closed = end < text.length;
@@ -226,6 +251,7 @@ function inlineTagAt(
       tag: definition.canonicalName,
       closed,
       ...(separator === undefined ? {} : { separator }),
+      ...(metadata === undefined ? {} : { metadata }),
     },
     end,
   };

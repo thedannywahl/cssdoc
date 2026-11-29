@@ -370,6 +370,44 @@ test("unknown inline tags exclude registered tags and Markdown code", () => {
   });
 });
 
+test("custom inline metadata enforces configured parent scopes and argument presence", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "audience",
+      syntaxKind: "inline",
+      metadata: { parents: ["modifier", "example"], argument: "required" },
+    }),
+    new CssDocTagDefinition({
+      tagName: "reviewed",
+      syntaxKind: "inline",
+      metadata: { parents: ["modifier"], argument: "none" },
+    }),
+    new CssDocTagDefinition({
+      tagName: "source",
+      syntaxKind: "inline",
+      metadata: { parents: ["modifier"], argument: "optional" },
+    }),
+  ]);
+  const metadataIndex = createIndex(
+    `/**
+ * @component button - Button.
+ * @modifier .button--busy {@audience internal} {@reviewed} - Busy.
+ * @modifier .button--missing {@audience} - Missing audience argument.
+ * @modifier .button--extra {@reviewed yes} - Unexpected flag argument.
+ * @part .icon {@audience internal} - Not an allowed metadata parent.
+ * @modifier .button--optional-empty {@source} - Optional argument omitted.
+ * @modifier .button--optional-value {@source design-system} - Optional argument provided.
+ * @example {@audience public} - Public example.
+ * @summary - Prose usage remains unaffected: {@audience}.
+ */
+.button {}`,
+    { configuration },
+  );
+  const diagnostics = lintModel(metadataIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5, 6]);
+});
+
 test("structured tag bodies aren't mistaken for prose that needs a divider", () => {
   const sourceIndex = createIndex(`/**
  * @component card

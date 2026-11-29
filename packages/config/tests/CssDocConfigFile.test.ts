@@ -119,6 +119,75 @@ test("supportForTags null resets entries or the full inherited map to defaults",
   }
 });
 
+test("custom inline metadata resolves parent aliases and validates parent capability", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-inline-metadata-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
+    });
+    write("valid.json", {
+      extends: ["./base.json"],
+      tagDefinitions: [
+        {
+          tagName: "audience",
+          syntaxKind: "inline",
+          metadata: { parents: ["modifierAlias", "@example"], argument: "required" },
+        },
+      ],
+    });
+    write("unknown.json", {
+      tagDefinitions: [
+        {
+          tagName: "audience",
+          syntaxKind: "inline",
+          metadata: { parents: ["missing"], argument: "required" },
+        },
+      ],
+    });
+    write("duplicate.json", {
+      tagDefinitions: [
+        { tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" },
+        {
+          tagName: "audience",
+          syntaxKind: "inline",
+          metadata: {
+            parents: ["modifier", "modifierAlias"],
+            argument: "required",
+          },
+        },
+      ],
+    });
+    write("unsupported.json", {
+      tagDefinitions: [
+        {
+          tagName: "audience",
+          syntaxKind: "inline",
+          metadata: { parents: ["summary"], argument: "required" },
+        },
+      ],
+    });
+
+    const valid = CssDocConfigFile.loadFile(join(dir, "valid.json"));
+    expect(valid.getErrorSummary()).toBe("");
+    expect(valid.tagDefinitions.find(({ tagName }) => tagName === "@audience")?.metadata).toEqual({
+      parents: ["modifier", "example"],
+      argument: "required",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "unknown.json")).getErrorSummary()).toContain(
+      'Unknown metadata parent "missing"',
+    );
+    expect(CssDocConfigFile.loadFile(join(dir, "duplicate.json")).getErrorSummary()).toContain(
+      'Duplicate metadata parent "modifier"',
+    );
+    expect(CssDocConfigFile.loadFile(join(dir, "unsupported.json")).getErrorSummary()).toContain(
+      'Metadata parent "summary" for "@audience" doesn\'t support header metadata',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("stages apply ordered vocabulary operations and reject conflicts", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-stages-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);

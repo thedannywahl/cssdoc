@@ -54,11 +54,14 @@ export { safeProseUrl } from "./prose-url.ts";
 export { parseCssDocPropertyName } from "./property-name.ts";
 export type { CssDocPropertyName } from "./property-name.ts";
 export {
+  CSSDOC_HEADER_METADATA_PARENTS,
   CssDocConfiguration,
   CssDocTagDefinition,
   DEFAULT_RELEASE_STAGES,
 } from "./configuration.ts";
 export type {
+  CssDocInlineMetadataArgument,
+  CssDocInlineMetadataOptions,
   CssDocSyntaxKind,
   CssDocTagDefinitionOptions,
   InlineCommentMode,

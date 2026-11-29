@@ -11,8 +11,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { CssDocConfiguration, CssDocTagDefinition, parseReference } from "@cssdoc/core";
+import {
+  CSSDOC_HEADER_METADATA_PARENTS,
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  parseReference,
+} from "@cssdoc/core";
 import type {
+  CssDocInlineMetadataOptions,
   CssDocSyntaxKind,
   CssRecordKind,
   ExampleFilter,
@@ -428,6 +434,7 @@ interface RawTagDefinition {
   allowMultiple?: boolean;
   recordKind?: CssRecordKind;
   aliasFor?: string;
+  metadata?: CssDocInlineMetadataOptions;
 }
 
 /** Ordered release-stage vocabulary operations authored by one config layer. */
@@ -581,6 +588,71 @@ function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefini
     }
   }
   return definitions;
+}
+
+/** Reads and validates the custom tags against the inherited vocabulary. */
+function resolvedTagDefinitions(
+  raw: RawConfig,
+  extendsFiles: CssDocConfigFile[],
+  messages: string[],
+): CssDocTagDefinition[] {
+  return validatedTagDefinitions(readTagDefinitions(raw, messages), extendsFiles, messages);
+}
+
+/** Resolves custom metadata parents after all inherited and local definitions are registered. */
+function validatedTagDefinitions(
+  definitions: CssDocTagDefinition[],
+  extendsFiles: CssDocConfigFile[],
+  messages: string[],
+): CssDocTagDefinition[] {
+  const configuration = new CssDocConfiguration();
+  applyParserLayers(configuration, configLayers(extendsFiles));
+  configuration.addTagDefinitions(definitions, true);
+  return definitions.flatMap((definition) => {
+    if (!definition.metadata) return [definition];
+    const parents: string[] = [];
+    const seen = new Set<string>();
+    let valid = true;
+    for (const authoredParent of definition.metadata.parents) {
+      const parent = configuration.tryGetTagDefinition(authoredParent);
+      if (!parent) {
+        messages.push(
+          `Unknown metadata parent ${JSON.stringify(authoredParent)} for ${JSON.stringify(definition.tagName)}.`,
+        );
+        valid = false;
+        continue;
+      }
+      const canonical = parent.canonicalName;
+      if (seen.has(canonical)) {
+        messages.push(
+          `Duplicate metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} after alias resolution.`,
+        );
+        valid = false;
+        continue;
+      }
+      seen.add(canonical);
+      if (!CSSDOC_HEADER_METADATA_PARENTS.has(canonical)) {
+        messages.push(
+          `Metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} doesn't support header metadata.`,
+        );
+        valid = false;
+        continue;
+      }
+      parents.push(canonical);
+    }
+    if (!valid) return [];
+    return [
+      new CssDocTagDefinition({
+        tagName: definition.tagName,
+        syntaxKind: definition.syntaxKind,
+        allowMultiple: definition.allowMultiple,
+        recordKind: definition.recordKind,
+        aliasFor: definition.aliasFor,
+        description: definition.description,
+        metadata: { ...definition.metadata, parents },
+      }),
+    ];
+  });
 }
 
 /** Rejects contradictory release-stage operations within one config layer. */
@@ -1068,7 +1140,7 @@ export class CssDocConfigFile {
         visited,
         messages,
       );
-      const tagDefinitions = readTagDefinitions(raw, messages);
+      const tagDefinitions = resolvedTagDefinitions(raw, extendsFiles, messages);
       const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
       const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
