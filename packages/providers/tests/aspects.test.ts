@@ -23,6 +23,10 @@ test.each([
   ['[class*="--icon-"]', ".button--icon-*", true],
   ['[class$="icon-"]', ".button--icon-*", true],
   ['[class~="button--icon-search"]', ".button--icon-*", true],
+  ["[class~='button--busy']", ".button--busy", true],
+  ["[class~=button--busy]", ".button--busy", true],
+  ['[class=""]', ".button--busy", false],
+  ['[class*="button--icon-search"]', ".button--icon-*", true],
   ['[data-size="large"]', '[data-size="large"]', true],
 ] as const)("checks selector %s against %s", (source, selector, expected) => {
   expect(selectorDefines(source, selector)).toBe(expected);
@@ -188,4 +192,172 @@ test("custom hover sections show requested empty fields and omit disabled conten
   expect(empty).toContain("**Deprecated**");
   expect(empty).toContain("**Example**");
   expect(empty).toContain("_—_");
+});
+
+test("private members resolve through the parent's structure variants", () => {
+  const index = createIndex(`/** @component tabs
+ * @member tab private
+ * @structure
+ * @variant inline {
+ *   .tabs { @component tab {} }
+ * }
+ * @variant stacked {
+ *   .tabs {}
+ * }
+ */
+.tabs {}
+/** @component tab
+ * @memberOf tabs private
+ */
+.tab {}
+`);
+  expect(index.entries[0].structureVariants).toHaveLength(2);
+  expect(index.entries[0].memberDeclarations).toContainEqual({ name: "tab", private: true });
+  expect(index.entries[1].memberOf).toEqual({ component: "tabs", private: true });
+  expect(lintModel(index).filter((d) => d.rule === "private-member-orphaned")).toEqual([]);
+});
+
+test("record hygiene checks naming, duplicate identifiers, and missing annotation references", () => {
+  const index = createIndex(`/** @component Card
+ * @ref 3
+ */
+.Card {}
+/** @component Card */
+.Card {}
+`);
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "component-name-case": "warn", "unknown-annotation-ref": "warn" }),
+    { component: /^[a-z][a-z-]*$/u },
+  );
+  expect(diagnostics.map((item) => item.rule)).toEqual(
+    expect.arrayContaining([
+      "component-name-case",
+      "duplicate-record-id",
+      "unknown-annotation-ref",
+    ]),
+  );
+});
+
+test("compact and full hovers preserve internal release and deprecation details", () => {
+  const index = createIndex(`/** @component card
+ * @visibility internal
+ * @stage beta
+ * @since 1.2.0
+ * @summary Internal card.
+ * @deprecated Use panel.
+ * @cssstate :disabled - Disabled.
+ * @cssproperty --tone - Tone.
+ */
+.card:disabled {}
+@property --tone { syntax: "*"; inherits: true; initial-value: red; }
+`);
+  const compact = hoverForClass(
+    "card",
+    "card",
+    index,
+    "compact",
+    undefined,
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+  expect(compact).toContain("beta");
+  expect(compact).toContain("since 1.2.0");
+  expect(compact).toContain("Internal card.");
+  expect(compact).toContain("Use panel.");
+  expect(compact).toContain("1 states");
+  const full = hoverForClass(
+    "card",
+    "card",
+    index,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+  expect(full).toContain("**Deprecated**");
+  expect(full).toContain(":disabled");
+  expect(full).toContain("`*`");
+  expect(full).toContain("red");
+});
+
+test("deprecated modifiers need a replacement or note", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card--old - @deprecated
+ * @modifier card--noted - @deprecated Use another option.
+ */
+.card {}
+.card--old {}
+.card--noted {}
+`);
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({
+      "deprecated-requires-canonical": "warn",
+    }),
+  );
+  expect(diagnostics.map((item) => item.rule)).toContain("deprecated-requires-canonical");
+  expect(hoverForClass("card", "card--noted", index)?.contents).toContain("Use another option.");
+});
+
+test("frozen records reject multiple property values and reset keywords", () => {
+  const index = createIndex(`/** @component card
+ * @frozen
+ */
+.card { color: red; display: revert-layer; margin: inherit; }
+.card { color: blue; }
+`);
+  const diagnostics = lintModel(index);
+  expect(diagnostics.find((d) => d.rule === "readonly-redefinition")?.message).toContain("@frozen");
+  expect(diagnostics.find((d) => d.rule === "sealed-reset-value")?.message).toContain("revert");
+  const compat = lintModel(index, undefined, undefined, undefined, undefined, {
+    values: { allowInherit: true },
+    sealed: { mode: "compat" },
+  });
+  expect(compat.filter((d) => d.rule === "sealed-reset-value")).toEqual([]);
+});
+
+test("consumer checks ignore unrelated values and allow explicitly unrestricted elements", () => {
+  const index = createIndex(`/** @component card
+ * @element any, !<script>
+ */
+.card {}
+@property --free { inherits: true; }
+`);
+  const usage = { base: "card", token: "card", tokens: ["card"] };
+  expect(elementUsage({ ...usage, elementName: "div" }, index)).toEqual([]);
+  expect(elementUsage({ ...usage, elementName: "script" }, index)).toMatchObject([
+    { rule: "disallowed-element" },
+  ]);
+  expect(elementUsage(usage, index)).toEqual([]);
+  expect(
+    elementUsage({ ...usage, base: "missing", token: "missing", elementName: "div" }, index),
+  ).toEqual([]);
+  expect(stateUsage({ ...usage, base: "missing", token: "pending" }, index)).toEqual([]);
+  expect(customProperty.assignment({ name: "--free", value: "anything" }, index)).toEqual([]);
+  expect(customProperty.propertyUsage({ name: "--free", fallback: "anything" }, index, {})).toEqual(
+    [],
+  );
+  expect(customProperty.propertyUsage({ name: "--missing", fallback: "red" }, index, {})).toEqual(
+    [],
+  );
+});
+
+test("property and function hovers handle value-only properties and undocumented functions", () => {
+  const index = createIndex(`/** @component card */
+.card { --base: red; --tone: var(--base); }
+@function --plain(--value) { color: red; }
+`);
+  const property = customProperty.hover("--tone", index)?.contents;
+  expect(property).toContain("Value: `var(--base)`");
+  expect(property).toContain("Resolves to: `red`");
+  expect(func.hover("--plain", index)?.contents).toBe("`--plain(--value)`");
+  expect(func.completions(index)).toContainEqual({
+    label: "--plain",
+    kind: "function",
+    detail: "(--value)",
+    documentation: undefined,
+  });
 });
