@@ -2253,6 +2253,14 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
   ).find(({ rule }) => rule === "invalid-surface-subject");
   expect(invalid).toMatchObject({ tag: "pseudo" });
 
+  const escaped = lintModel(
+    createIndex(`/** @component switch - A toggle.
+ * @pseudo ::\\62 efore - Decoration.
+ */
+.switch::before {}`),
+  ).filter(({ rule }) => rule === "invalid-surface-subject" || rule === "surface-not-found");
+  expect(escaped).toEqual([]);
+
   const undocumented = lintModel(
     createIndex(`/** @component switch - A toggle. */
 .switch::before {}`),

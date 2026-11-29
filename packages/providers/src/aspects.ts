@@ -25,16 +25,17 @@ import {
   type PropertyUsage,
   type ReferenceLookup,
   type RecordInfo,
+  type SelectorMemberOccurrence,
   type SourceSpan,
   memberKey,
   projectPublicModel,
   resolveNamedMemberReference,
+  resolveSelectorMemberReference,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
   CSS_CLASS_ATTRIBUTE_SELECTOR,
   CSS_CLASS_REFERENCE,
-  CSS_IDENTIFIER,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_FINAL_COMPOUND,
   CSSDOC_STRUCTURE_RECORD_KIND,
@@ -1584,6 +1585,7 @@ export const record = {
   ): Diagnostic[] {
     const context = recordModelContext(index, naming, structureIgnore, siblingIndex, ruleOptions);
     const atRuleLookup = atRuleSurfaceLookup(index);
+    const pseudoElementReferenceLookup = pseudoElementLookup(index);
     const out: Diagnostic[] = [];
     for (const info of index.records) {
       const recordDiagnostics = [
@@ -1592,7 +1594,7 @@ export const record = {
         ...propertyValueDiagnostics(info),
         ...sealedValueDiagnostics(info, context),
         ...recordMetadataDiagnostics(info, context),
-        ...authoredPseudoElementDiagnostics(info),
+        ...authoredPseudoElementDiagnostics(info, pseudoElementReferenceLookup),
         ...undocumentedPseudoElementDiagnostics(info),
         ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
@@ -2204,43 +2206,98 @@ function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
   );
 }
 
-/** Parses the single named pseudo-element subject accepted by `@pseudo`. */
-function pseudoElementSubject(raw: string): { authoredName: string; name: string } | undefined {
-  const authoredName = raw.trim();
-  const name = authoredName.startsWith("::") ? authoredName.slice(2) : authoredName;
-  return CSS_IDENTIFIER.exec(name)?.[0] === name ? { authoredName, name } : undefined;
+/** Builds complete selector occurrences for AST-derived pseudo-elements. */
+function pseudoElementLookup(index: CssDocIndex): ReferenceLookup {
+  const selectorMemberOccurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
+  for (const info of index.records) {
+    const occurrences: SelectorMemberOccurrence[] = [];
+    for (const pseudoElement of info.entry.pseudoElements) {
+      const span = info.memberSpans.get(memberKey("pseudo-element", pseudoElement.name));
+      if (span) {
+        occurrences.push({
+          kind: "pseudo-element",
+          selector: `::${pseudoElement.name}`,
+          span,
+        });
+      }
+    }
+    selectorMemberOccurrences.set(info, occurrences);
+  }
+  return {
+    workspace: {
+      complete: true,
+      sources: [{ index, selectorMembersComplete: true, selectorMemberOccurrences }],
+    },
+  };
 }
 
-/** Reports malformed or unmatched pseudo-element descriptions. */
-function authoredPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
-  return (info.authoredDocTags ?? []).flatMap((tag) => {
-    if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled || !tag.hasDivider) {
-      return [];
+/** Reports invalid, missing, or ambiguous pseudo-element descriptions. */
+function authoredPseudoElementDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
+): Diagnostic | undefined {
+  if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled || !tag.hasDivider) {
+    return undefined;
+  }
+  const authoredSubject = tag.argument.trim();
+  const subject = authoredSubject.startsWith("::") ? authoredSubject : `::${authoredSubject}`;
+  const span = tag.span ?? info.docCommentSpan ?? info.span;
+  const resolution = resolveSelectorMemberReference(
+    {
+      scope: { kind: "workspace" },
+      name: info.entry.name,
+      member: { kind: "pseudo-element", subject },
+    },
+    lookup,
+  );
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous": {
+      const rule = resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference";
+      const message =
+        resolution.stage === "member"
+          ? `Documented pseudo-element "${authoredSubject}" matches multiple CSS selectors.`
+          : `Record "${info.entry.name}" is ambiguous in the CSS index.`;
+      return warn({
+        aspect: "record",
+        rule,
+        tag: "pseudo",
+        message,
+        record: info.entry.name,
+        span,
+      });
     }
-    const subject = pseudoElementSubject(tag.argument);
-    if (!subject) {
-      return [
-        warn({
-          aspect: "record",
-          rule: "invalid-surface-subject",
-          tag: "pseudo",
-          message: `Invalid @pseudo subject ${JSON.stringify(tag.argument.trim())}.`,
-          record: info.entry.name,
-          span: tag.span ?? info.docCommentSpan ?? info.span,
-        }),
-      ];
-    }
-    if (info.memberSpans.has(memberKey("pseudo-element", subject.name))) return [];
-    return [
-      warn({
+    case "invalid-subject":
+      return warn({
+        aspect: "record",
+        rule: "invalid-surface-subject",
+        tag: "pseudo",
+        message: `Invalid @pseudo subject ${JSON.stringify(authoredSubject)}.`,
+        record: info.entry.name,
+        span,
+      });
+    case "missing":
+      return warn({
         aspect: "record",
         rule: "surface-not-found",
         tag: "pseudo",
-        message: `Documented pseudo-element "${subject.authoredName}" of "${info.entry.name}" has no matching CSS selector.`,
+        message: `Documented pseudo-element "${authoredSubject}" of "${info.entry.name}" has no matching CSS selector.`,
         record: info.entry.name,
-        span: tag.span ?? info.docCommentSpan ?? info.span,
-      }),
-    ];
+        span,
+      });
+    default:
+      return undefined;
+  }
+}
+
+/** Reports invalid, missing, or ambiguous pseudo-element descriptions. */
+function authoredPseudoElementDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    const diagnostic = authoredPseudoElementDiagnostic(info, tag, lookup);
+    return diagnostic ? [diagnostic] : [];
   });
 }
 
