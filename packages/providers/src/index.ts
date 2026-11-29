@@ -933,6 +933,41 @@ function recordSummaryConflictDiagnostics(
   ];
 }
 
+/** Reports differing nonempty descriptions for one consumed token, retaining the first. */
+function conflictingTokenDescriptionDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const firstDescriptions = new Map<string, string>();
+  const diagnostics: Diagnostic[] = [];
+  for (const tag of recordInfo.authoredDocTags ?? []) {
+    if (
+      tag.canonicalName !== "tokens" ||
+      !tag.known ||
+      !tag.enabled ||
+      !hasMeaningfulProse(tag.proseText)
+    ) {
+      continue;
+    }
+    const name = tag.argument.trim();
+    if (!name) continue;
+    const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
+    const first = firstDescriptions.get(name);
+    if (first === undefined) {
+      firstDescriptions.set(name, description);
+    } else if (first !== description) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "conflicting-token-description",
+          `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
+          recordInfo.entry.name,
+          tag.span,
+        ),
+      );
+    }
+  }
+  return diagnostics;
+}
+
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
   const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
@@ -962,6 +997,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
   return [
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
+    ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
       ? index.records.flatMap((recordInfo) =>

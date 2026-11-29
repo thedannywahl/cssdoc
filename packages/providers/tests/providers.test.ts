@@ -866,6 +866,33 @@ test("Markdown syntax in plain prose is opt-in and respects the effective prose 
   ).not.toContain("markdown-in-plain-prose");
 });
 
+test("conflicting consumed-token descriptions diagnose later prose but retain the first nonempty value", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @tokens --color -
+ * @tokens --color - First description.
+ * @tokens --color - Later description.
+ * @tokens --other - Shared description.
+ * @tokens --other - Shared description.
+ */
+.example { color: var(--color); }`);
+  const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "conflicting-token-description",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]?.span?.start.line).toBe(4);
+  expect(sourceIndex.records[0]?.entry.cssPropertiesConsumed).toContainEqual({
+    name: "--color",
+    description: "First description.",
+  });
+  expect(
+    lintModel(sourceIndex, resolveRuleSeverities({ "conflicting-token-description": "off" })).some(
+      ({ rule }) => rule === "conflicting-token-description",
+    ),
+  ).toBe(false);
+  expect(JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed)).toBe(entryBefore);
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

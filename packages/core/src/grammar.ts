@@ -1188,7 +1188,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   tokens: (doc, rest) => {
     // `--name — description`; the token set is derived from the CSS, this annotates (or adds) one.
     const { head, description } = splitDesc(rest);
-    doc.tokens.set(head, description ?? "");
+    const existing = doc.tokens.get(head);
+    if (existing === undefined || !existing.trim()) doc.tokens.set(head, description ?? "");
   },
   csspart: (doc, rest) => {
     // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).

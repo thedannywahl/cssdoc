@@ -3515,6 +3515,18 @@ test("@tokens annotates an AST-discovered token and unions a token not found via
   expect(byName.get("--color-fg-indirect")).toBe("Set on the element by script.");
 });
 
+test("@tokens keeps the first nonempty description", () => {
+  const [card] = parseCssDocs(`/** @component card
+ * @tokens --color-bg —
+ * @tokens --color-bg — First description.
+ * @tokens --color-bg — Later description.
+ */
+.card { background: var(--color-bg); }`);
+  expect(card.cssPropertiesConsumed.find(({ name }) => name === "--color-bg")?.description).toBe(
+    "First description.",
+  );
+});
+
 test("@usage, @compat, and @related populate their fields", () => {
   const css = [
     "/**",
