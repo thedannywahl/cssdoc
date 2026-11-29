@@ -21,12 +21,19 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import docsConfig from "../../../docs/vite.config.ts";
 import htmlConfig from "../../../emitters/html/vite.config.ts";
+import stylelintConfig from "../../../plugins/stylelint/vite.config.ts";
+import typedocConfig from "../../../plugins/typedoc/vite.config.ts";
+import vscodeConfig from "../../../servers/vscode/vite.config.ts";
 import codemirrorConfig from "../../../syntaxes/cssdoc/codemirror/vite.config.ts";
 import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
+import grammarkdownConfig from "../../../syntaxes/grammarkdown/tmlanguage/vite.config.ts";
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
+import benchmarkConfig from "../../../vite.bench.config.ts";
 import rootConfig from "../../../vite.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
+import coreConfig from "../../core/vite.config.ts";
+import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import { CSSDOC_TAG_NAMES, CSSDOC_TAGS } from "../../spec/src/index.ts";
 
@@ -613,6 +620,36 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   expect(regexConfig.pack).toEqual({ entry: "src/index.ts", dts: true });
   expect(docsConfig).not.toHaveProperty("pack");
   expect(docsConfig.run?.tasks).not.toHaveProperty("build");
+});
+
+test("merged configs retain required artifact and publishing boundaries", () => {
+  expect(coreConfig).toMatchObject({
+    root: dirname(fileURLToPath(new URL("../../core/vite.config.ts", import.meta.url))),
+    pack: { entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts"] },
+  });
+  expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.ts");
+  expect(providersConfig).toMatchObject({
+    pack: {
+      entry: ["src/index.ts", "src/highlighting.ts"],
+      exports: false,
+    },
+  });
+  expect(stylelintConfig.lint?.ignorePatterns).toContain("src/index.d.ts");
+  expect(typedocConfig.run?.tasks?.["type-check"]).toContain("typescript/bin/tsc");
+  expect(grammarkdownConfig).toMatchObject({
+    pack: { exports: false },
+    run: { tasks: { generate: { cache: false } } },
+  });
+  expect(vscodeConfig).toMatchObject({
+    run: {
+      tasks: {
+        "publish:vsce": { cache: { untrackedEnv: ["VSCE_PAT"] } },
+        "publish:ovsx": { cache: { untrackedEnv: ["OVSX_PAT"] } },
+      },
+    },
+  });
+  expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
+  expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
 });
 
 test("JSDoc lint accepts cssdoc tags but still reports unknown tags", () => {
