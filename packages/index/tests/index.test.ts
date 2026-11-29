@@ -614,6 +614,14 @@ test("scope member resolution retains nested CSS occurrences and source spans", 
   expect(resolve("card#scope((.card))", invalidSource)).toMatchObject({ status: "unavailable" });
 });
 
+test("scope documentation matches CSS-equivalent preludes", () => {
+  const index = createIndex(`/** @component card - A card.
+ * @scope (.c\\61 rd>.title) to (.footer) - Styles scoped to the card title.
+ */
+@scope (.card > .title) to (.footer) { .card {} }`);
+  expect(index.records[0].entry.scopes[0]?.description).toBe("Styles scoped to the card title.");
+});
+
 test("ordinary comments cannot steal a record's source scope occurrences", () => {
   const index = createIndex(`/* @component card */
 @scope (.decoy) { .decoy {} }

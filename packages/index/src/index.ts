@@ -63,6 +63,7 @@ import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { projectPublicModel, type PublicModelOptions } from "./public-model.ts";
+import { resolveScopeMemberReference, type ReferenceLookup } from "./reference.ts";
 
 export {
   resolveContainerMemberReference,
@@ -1420,7 +1421,7 @@ export function createIndex(
 
   const globalPrecedence = options.configuration?.globalPrecedence ?? ("base" as const);
 
-  return new CssDocIndex(
+  const index = new CssDocIndex(
     records,
     options.file,
     matcher,
@@ -1428,6 +1429,59 @@ export function createIndex(
     globalPrecedence,
     options.configuration?.releaseStageNames,
   );
+  applyScopeTagDescriptions(index);
+  return index;
+}
+
+/** Reconciles authored scope prose with parsed occurrences after the index can resolve CSS preludes. */
+function applyScopeTagDescriptions(index: CssDocIndex): void {
+  const lookup: ReferenceLookup = {
+    workspace: { complete: true, sources: [{ index }] },
+  };
+  for (const recordInfo of index.records) {
+    for (const tag of recordInfo.authoredDocTags ?? []) {
+      if (!isDescriptiveScopeTag(tag)) continue;
+      const description = tag.prose?.text.trim();
+      if (!description) continue;
+      const occurrence = scopeOccurrenceForTag(index, recordInfo, tag, lookup);
+      if (!occurrence) continue;
+      const matchingScopes = recordInfo.entry.scopes.filter(
+        (scope) => scope.prelude === occurrence.prelude,
+      );
+      if (matchingScopes.length === 1) matchingScopes[0].description = description;
+    }
+  }
+}
+
+/** Whether a source-preserved tag is an enabled scope annotation with a prose divider. */
+function isDescriptiveScopeTag(tag: AuthoredDocTag): boolean {
+  return tag.canonicalName === "scope" && tag.known && tag.enabled && tag.hasDivider;
+}
+
+/** Resolves an authored scope prelude to one occurrence owned by its record. */
+function scopeOccurrenceForTag(
+  index: CssDocIndex,
+  recordInfo: RecordInfo,
+  tag: AuthoredDocTag,
+  lookup: ReferenceLookup,
+): ScopeOccurrence | undefined {
+  if (!tag.argument.trim()) {
+    const sameName = index.records.filter(({ entry }) => entry.name === recordInfo.entry.name);
+    return sameName.length === 1 && recordInfo.scopeOccurrences?.length === 1
+      ? recordInfo.scopeOccurrences[0]
+      : undefined;
+  }
+  const resolution = resolveScopeMemberReference(
+    {
+      scope: { kind: "workspace" },
+      name: recordInfo.entry.name,
+      member: { kind: "scope", subject: tag.argument },
+    },
+    lookup,
+  );
+  return resolution.status === "resolved" && resolution.candidate.record.record === recordInfo
+    ? resolution.candidate.occurrence
+    : undefined;
 }
 
 /**
