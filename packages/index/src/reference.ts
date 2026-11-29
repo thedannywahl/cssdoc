@@ -577,6 +577,9 @@ type SelectorKey =
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/** CSS selector subject classification and its normalized identity when supported. */
+export type SelectorMemberSubjectKey = SelectorKey;
+
 /** Matches ASCII uppercase letters for CSS name normalization. */
 const ASCII_UPPER = /[A-Z]/gu;
 /** Lowercases ASCII letters without locale-dependent transformations. */
@@ -671,21 +674,36 @@ function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSel
 }
 
 /** Checks selector structure allowed for the requested member kind. */
+function isSimpleModifierSelector(node: CssNode | null | undefined): boolean {
+  return (
+    node?.type === "ClassSelector" ||
+    node?.type === "AttributeSelector" ||
+    node?.type === "IdSelector" ||
+    node?.type === "PseudoClassSelector"
+  );
+}
+
+/** Checks the selector node kinds accepted for a state subject. */
+function isSimpleStateSelector(node: CssNode | null | undefined): boolean {
+  return (
+    node?.type === "ClassSelector" ||
+    node?.type === "AttributeSelector" ||
+    node?.type === "PseudoClassSelector"
+  );
+}
+
+/** Checks selector structure allowed for the requested member kind. */
 function validSelectorShape(
   ast: Extract<CssNode, { type: "Selector" }>,
   kind: SelectorMemberOccurrence["kind"],
 ): boolean {
   const { first } = ast.children;
+  if (kind === "modifier") return ast.children.size === 1 && isSimpleModifierSelector(first);
   if (kind === "pseudo-element") {
     return ast.children.size === 1 && first?.type === "PseudoElementSelector" && !first.children;
   }
-  if (kind !== "state") return true;
-  return (
-    ast.children.size === 1 &&
-    (first?.type === "ClassSelector" ||
-      first?.type === "AttributeSelector" ||
-      first?.type === "PseudoClassSelector")
-  );
+  if (kind === "state") return ast.children.size === 1 && isSimpleStateSelector(first);
+  return true;
 }
 
 /** Builds a canonical selector key unless normalization is incomplete. */
@@ -720,12 +738,20 @@ function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): Sel
   }
 }
 
+/** Parses and normalizes a selector-backed member subject without resolving its source occurrence. */
+export function normalizeSelectorMemberSubject(
+  subject: string,
+  kind: SelectorMemberOccurrence["kind"],
+): SelectorMemberSubjectKey {
+  return selectorKey(subject, kind);
+}
+
 /** Classifies a selector-backed member subject without resolving it against a source index. */
 export function validateSelectorMemberSubject(
   subject: string,
   kind: SelectorMemberOccurrence["kind"],
 ): SelectorKey["status"] {
-  return selectorKey(subject, kind).status;
+  return normalizeSelectorMemberSubject(subject, kind).status;
 }
 
 /** Narrows member kinds to selector-backed surfaces. */

@@ -429,6 +429,23 @@ test("targeted deprecation guidance satisfies the modifier note requirement", ()
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("modifier-guidance-mismatch");
 });
 
+test("targeted guidance resolves CSS-equivalent attribute modifier selectors", () => {
+  const index = createIndex(
+    `/** @component card - Component.
+ * @modifier [data-variant=ghost] - @deprecated
+ * @remarks deprecation {@for [data-variant = "ghost"]} - Migrate to the new variant.
+ */
+.card {}
+.card[data-variant = "ghost"] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+  const diagnostics = lintModel(index).map(({ rule }) => rule);
+
+  expect(diagnostics).not.toContain("surface-not-found");
+  expect(diagnostics).not.toContain("modifier-guidance-mismatch");
+  expect(diagnostics).not.toContain("deprecated-requires-canonical");
+});
+
 test("targeted modifier guidance requires an AST-backed modifier", () => {
   const index = createIndex(`/** @component card - Component.
  * @modifier card--old - @deprecated
@@ -441,6 +458,7 @@ test("targeted modifier guidance requires an AST-backed modifier", () => {
   );
 
   expect(diagnostic).toMatchObject({ rule: "surface-not-found" });
+  expect(lintModel(index).map(({ rule }) => rule)).toContain("deprecated-requires-canonical");
 });
 
 test("targeted guidance must match an existing modifier relationship", () => {

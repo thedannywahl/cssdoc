@@ -28,6 +28,7 @@ import {
   type SelectorMemberOccurrence,
   type SourceSpan,
   memberKey,
+  normalizeSelectorMemberSubject,
   projectPublicModel,
   resolveNamedMemberReference,
   resolveSelectorMemberReference,
@@ -1712,11 +1713,41 @@ function modifierAliasDiagnostics(
   ];
 }
 
+/** Resolves a selector to one AST-backed modifier on the current record. */
+export function resolveAstBackedModifier(
+  index: CssDocIndex,
+  info: RecordInfo,
+  subject: string,
+):
+  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
+  | { status: "invalid-subject" }
+  | { status: "unavailable" }
+  | { status: "missing" }
+  | { status: "ambiguous" } {
+  const subjectKey = normalizeSelectorMemberSubject(subject, "modifier");
+  if (subjectKey.status === "invalid") return { status: "invalid-subject" };
+  if (subjectKey.status === "unsupported") return { status: "unavailable" };
+  const matches = info.entry.modifiers.filter((candidate) => {
+    if (!info.memberSpans.has(memberKey("modifier", candidate.name))) return false;
+    const candidateKey = normalizeSelectorMemberSubject(
+      candidate.selector ?? index.matcher.selectorFor(candidate.name),
+      "modifier",
+    );
+    return candidateKey.status === "valid" && candidateKey.key === subjectKey.key;
+  });
+  if (matches.length === 0) return { status: "missing" };
+  if (matches.length > 1) return { status: "ambiguous" };
+  const modifier = matches[0];
+  if (modifier === undefined) return { status: "missing" };
+  return { status: "resolved", modifier };
+}
+
 /** Reports deprecated modifiers missing a replacement or note. */
 function modifierDeprecationDiagnostics(
   info: RecordInfo,
   modifier: RecordInfo["entry"]["modifiers"][number],
   selector: string,
+  index: CssDocIndex,
 ): Diagnostic[] {
   const targetedGuidance = info.authoredDocTags?.some((tag) => {
     if (
@@ -1732,7 +1763,8 @@ function modifierDeprecationDiagnostics(
     const subject = tag.headerText
       .slice(target.nameEnd, target.end - (target.closed ? 1 : 0))
       .trim();
-    return subject === `${DOT_CHAR}${modifier.name}`;
+    const resolution = resolveAstBackedModifier(index, info, subject);
+    return resolution.status === "resolved" && resolution.modifier.name === modifier.name;
   });
   if (
     !modifier.deprecated ||
@@ -1801,7 +1833,7 @@ function modifierMemberDiagnostics(
   return [
     ...undocumentedModifierDiagnostic(info, modifier, selector, index),
     ...modifierAliasDiagnostics(info, modifier, selector),
-    ...modifierDeprecationDiagnostics(info, modifier, selector),
+    ...modifierDeprecationDiagnostics(info, modifier, selector, index),
     ...globalModifierConflicts(info, modifier, selector, index),
   ];
 }

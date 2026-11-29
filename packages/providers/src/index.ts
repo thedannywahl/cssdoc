@@ -22,7 +22,6 @@ import type {
   ReferenceLookup,
 } from "@cssdoc/index";
 import {
-  memberKey,
   normalizeCssPropertyValue,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -39,6 +38,7 @@ import {
   part,
   partUsage,
   record,
+  resolveAstBackedModifier,
   stateUsage,
 } from "./aspects.ts";
 import {
@@ -1427,7 +1427,9 @@ function modifierGuidanceSubjectDiagnostic(
   subject: string,
   range: Diagnostic["span"],
 ): Diagnostic[] {
-  if (!subject.startsWith(".") || subject.length === 1 || WHITESPACE_SEQUENCE.test(subject)) {
+  const resolution = resolveAstBackedModifier(index, recordInfo, subject);
+  if (resolution.status === "unavailable") return [];
+  if (resolution.status === "invalid-subject") {
     return [
       grammarDiagnostic(
         "invalid-surface-subject",
@@ -1437,12 +1439,7 @@ function modifierGuidanceSubjectDiagnostic(
       ),
     ];
   }
-  const matches = recordInfo.entry.modifiers.filter(
-    (candidate) =>
-      candidate.name === subject.slice(1) &&
-      recordInfo.memberSpans.has(memberKey("modifier", candidate.name)),
-  );
-  if (matches.length === 0) {
+  if (resolution.status === "missing") {
     return [
       grammarDiagnostic(
         "surface-not-found",
@@ -1452,7 +1449,7 @@ function modifierGuidanceSubjectDiagnostic(
       ),
     ];
   }
-  if (matches.length > 1) {
+  if (resolution.status === "ambiguous") {
     return [
       grammarDiagnostic(
         "ambiguous-surface",
@@ -1462,19 +1459,20 @@ function modifierGuidanceSubjectDiagnostic(
       ),
     ];
   }
-  const matchedModifier = matches[0];
+  const matchedModifier = resolution.modifier;
   const relationship =
     remarkKind === "deprecation" ? matchedModifier?.deprecated : matchedModifier?.alias;
-  return relationship
-    ? []
-    : [
-        grammarDiagnostic(
-          "modifier-guidance-mismatch",
-          `@remarks ${remarkKind} targets ${JSON.stringify(subject)}, which has no matching ${remarkKind} relationship.`,
-          recordInfo.entry.name,
-          range,
-        ),
-      ];
+  if (relationship === undefined) {
+    return [
+      grammarDiagnostic(
+        "modifier-guidance-mismatch",
+        `@remarks ${remarkKind} targets ${JSON.stringify(subject)}, which has no matching ${remarkKind} relationship.`,
+        recordInfo.entry.name,
+        range,
+      ),
+    ];
+  }
+  return [];
 }
 
 /** Validates one targeted alias or deprecation remark. */

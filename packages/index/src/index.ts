@@ -80,6 +80,7 @@ export {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
+  normalizeSelectorMemberSubject,
   validateSelectorMemberSubject,
 } from "./reference.ts";
 export { projectPrivateLinksInLookup, referenceVisibility } from "./projection.ts";
@@ -124,6 +125,7 @@ export type {
   SelectorMemberCandidate,
   SelectorMemberOccurrence,
   SelectorMemberResolution,
+  SelectorMemberSubjectKey,
   SupportsMemberCandidate,
   SupportsMemberResolution,
 } from "./reference.ts";
