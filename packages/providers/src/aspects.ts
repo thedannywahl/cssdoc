@@ -2087,29 +2087,61 @@ export const part = {
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
 /** Providers for documented shadow parts. */
+function authoredCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    const name = tag.argument.trim();
+    const hasCssOccurrence = info.memberSpans.has(memberKey("shadow-part", name));
+    if (
+      tag.canonicalName !== "csspart" ||
+      !tag.known ||
+      !tag.enabled ||
+      !tag.hasDivider ||
+      !name ||
+      hasCssOccurrence
+    ) {
+      return [];
+    }
+    return [
+      warn({
+        aspect: "css-part",
+        rule: "surface-not-found",
+        tag: "csspart",
+        message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
+        record: info.entry.name,
+        span: tag.span ?? info.docCommentSpan ?? info.span,
+      }),
+    ];
+  });
+}
+
+/** Reports AST-derived shadow parts that lack an authored description. */
+function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
+  return info.entry.shadowParts.flatMap((shadowPart) =>
+    !info.memberSpans.has(memberKey("shadow-part", shadowPart.name)) ||
+    shadowPart.description?.trim()
+      ? []
+      : [
+          warn({
+            aspect: "css-part",
+            rule: "undocumented-surface",
+            tag: "csspart",
+            message: `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${shadowPart.name}${PAREN_CLOSE_CHAR}" of "${info.entry.name}" has no ${AT_CHAR}csspart description.`,
+            record: info.entry.name,
+            span: info.memberSpans.get(memberKey("shadow-part", shadowPart.name)) ?? info.span,
+            fix: scaffoldDocLine(info.span, `${AT_CHAR}csspart ${shadowPart.name} — TODO.`),
+          }),
+        ],
+  );
+}
+
+/** Providers for documented shadow parts. */
 export const cssPart = {
   /** Check shadow-part descriptions on indexed records. */
   model(index: CssDocIndex): Diagnostic[] {
-    const out: Diagnostic[] = [];
-    for (const info of index.records) {
-      const { name } = info.entry;
-      for (const p of info.entry.shadowParts) {
-        if (!p.description?.trim()) {
-          out.push(
-            warn({
-              aspect: "css-part",
-              rule: "undocumented-surface",
-              tag: "csspart",
-              message: `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${p.name}${PAREN_CLOSE_CHAR}" of "${name}" has no ${AT_CHAR}csspart description.`,
-              record: name,
-              span: info.memberSpans.get(memberKey("shadow-part", p.name)) ?? info.span,
-              fix: scaffoldDocLine(info.span, `${AT_CHAR}csspart ${p.name} — TODO.`),
-            }),
-          );
-        }
-      }
-    }
-    return out;
+    return index.records.flatMap((info) => [
+      ...authoredCssPartDiagnostics(info),
+      ...undocumentedCssPartDiagnostics(info),
+    ]);
   },
 };
 

@@ -2158,6 +2158,28 @@ test("undocumented-surface flags a @csspart without a description", () => {
   expect(lintModel(createIndex(ok)).map((d) => d.rule)).not.toContain("undocumented-surface");
 });
 
+test("surface-not-found flags documented shadow parts absent from CSS", () => {
+  const shadowPartIndex = createIndex(`/** @component switch - A toggle.
+ * @csspart thumb - The knob.
+ */
+.switch {}`);
+  const diagnostic = lintModel(shadowPartIndex).find(({ rule }) => rule === "surface-not-found");
+
+  expect(diagnostic?.tag).toBe("csspart");
+  expect(diagnostic?.message).toContain("no matching CSS ::part() selector");
+});
+
+test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
+  const shadowPartIndex = createIndex(`/** @component switch - A toggle.
+ * @csspart thumb
+ */
+.switch {}`);
+  const rules = lintModel(shadowPartIndex).map(({ rule }) => rule);
+
+  expect(rules).not.toContain("surface-not-found");
+  expect(rules).not.toContain("undocumented-surface");
+});
+
 test("checkClassUsage flags an unknown modifier and a deprecated one", () => {
   const diagnostics = checkClassUsage(
     [
