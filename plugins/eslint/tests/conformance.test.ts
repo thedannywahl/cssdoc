@@ -4,12 +4,19 @@
  * diagnostics for the same `(css, cssdoc.jsonc)` input — normalizing only for each host's column base
  * and message decoration (ESLint's raw `[rule] message`; Stylelint's `[rule] (line N) message.`).
  */
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
+import { CssDocConfigFile } from "@cssdoc/config";
+import { createIndex } from "@cssdoc/index";
+import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 import { Linter } from "eslint";
 import stylelint from "stylelint";
 import { expect, test } from "vite-plus/test";
 
+import { lintFiles } from "../../../packages/cli/src/index.ts";
+import { CssDocLanguageService } from "../../../servers/language-server/src/service.ts";
 import stylelintPlugin, { ruleName } from "../../stylelint/src/index.ts";
 import eslintPlugin from "../src/index.ts";
 
@@ -318,7 +325,7 @@ function runEslint(fixture: Fixture): Diagnostic[] {
       },
     },
   ];
-  const linter = new Linter();
+  const linter = new Linter({ cwd: dirname(filename) });
   return linter
     .verify(fixture.css, config, filename)
     .map((m) => normalize(m.message, m.line, m.severity === 2 ? "error" : "warning"));
@@ -341,7 +348,7 @@ async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
   return result.results[0].warnings.map((w) => normalize(w.text, w.line, w.severity));
 }
 
-const sortDiagnostics = (diagnostics: Diagnostic[]): Diagnostic[] =>
+const sortDiagnostics = (diagnostics: readonly Diagnostic[]): Diagnostic[] =>
   [...diagnostics].sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
 
 test.each([...FIXTURES, SCOPED_FIXTURE, EXTENDS_FIXTURE, OVERRIDES_FIXTURE])(
@@ -371,4 +378,167 @@ test("the extends fixture inherits the base's rule off-list", async () => {
 test("the overrides fixture applies its matching rule off-list", async () => {
   const diagnostics = await runStylelint(OVERRIDES_FIXTURE);
   expect(diagnostics.some((d) => d.rule === "missing-summary")).toBe(false);
+});
+
+const CROSS_HOST_FILES = [
+  {
+    path: "src/card.css",
+    source: [
+      "/* cssdoc-expect-error missing-summary */",
+      "/**",
+      " * @component card",
+      " * @sealed",
+      " * @annotations",
+      " * 1. Keep focus.",
+      " * @ref 2",
+      " */",
+      ".card { margin: inherit; }",
+    ].join("\n"),
+    expectedRules: ["unknown-annotation-ref"],
+    expectedSeverities: ["warning"],
+  },
+  {
+    path: "docs/card.css",
+    source: [
+      "/* cssdoc-expect-error missing-summary */",
+      "/** @component documented",
+      " * @summary A documented card.",
+      " */",
+      ".documented {}",
+    ].join("\n"),
+    expectedRules: ["cssdoc-directive"],
+    expectedSeverities: ["error"],
+  },
+  {
+    path: "directive-off.css",
+    source: "/* cssdoc-expect-error missing-summary */\n.plain {}\n",
+    expectedRules: [],
+    expectedSeverities: [],
+  },
+  {
+    path: "directive-warn.css",
+    source: "/* cssdoc-expect-error missing-summary */\n.plain {}\n",
+    expectedRules: ["cssdoc-directive"],
+    expectedSeverities: ["warning"],
+  },
+  {
+    path: "directive-error.css",
+    source: "/* cssdoc-expect-error missing-summary */\n.plain {}\n",
+    expectedRules: ["cssdoc-directive"],
+    expectedSeverities: ["error"],
+  },
+] as const;
+
+const CROSS_HOST_CONFIG = {
+  configVersion: 1,
+  rules: {
+    "missing-summary": "error",
+    "unknown-annotation-ref": "warn",
+    "sealed-reset-value": "error",
+    "cssdoc-directive": "warn",
+  },
+  ruleOptions: { values: { allowInherit: true } },
+  overrides: [
+    { files: "src/*.css", rules: { "missing-summary": "error" } },
+    { files: "docs/*.css", rules: { "missing-summary": "off", "cssdoc-directive": "error" } },
+    { files: "directive-off.css", rules: { "cssdoc-directive": "off" } },
+    { files: "directive-warn.css", rules: { "cssdoc-directive": "warn" } },
+    { files: "directive-error.css", rules: { "cssdoc-directive": "error" } },
+  ],
+};
+
+function createCrossHostService(dir: string): CssDocLanguageService {
+  const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+  if (config.hasErrors) throw new Error(config.getErrorSummary());
+  const configuration = config.toConfiguration();
+  const index = createIndex("", { configuration });
+  const service = new CssDocLanguageService(index);
+  service.setScopes([
+    {
+      dir,
+      configuration,
+      index,
+      severities: resolveRuleSeverities(config.ruleSeverities),
+      severitiesForFile: (path) => resolveRuleSeverities(config.ruleSeveritiesForFile(path)),
+      ruleOptions: config.ruleOptions,
+      naming: resolveNaming(config.naming),
+      structureIgnore: config.structureIgnore,
+    },
+  ]);
+  return service;
+}
+
+type DiagnosticSignature = Pick<Diagnostic, "rule" | "line" | "severity">;
+
+function signatures(diagnostics: readonly DiagnosticSignature[]) {
+  return [...diagnostics]
+    .sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule))
+    .map(({ rule, line }) => ({ rule, line }));
+}
+
+function languageServiceSignatures(
+  service: CssDocLanguageService,
+  source: string,
+  path: string,
+): DiagnosticSignature[] {
+  return service.diagnostics(source, "css", path).map((item) => ({
+    rule: String(item.code),
+    line: item.range.start.line + 1,
+    severity: item.severity === 1 ? "error" : "warning",
+  }));
+}
+
+test("CLI, language service, Stylelint, and ESLint agree on a shared configured fixture", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cross-host-"));
+  try {
+    mkdirSync(join(dir, "src"));
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(CROSS_HOST_CONFIG));
+    for (const { path, source } of CROSS_HOST_FILES) writeFileSync(join(dir, path), source);
+    const service = createCrossHostService(dir);
+    const cliResults = new Map(
+      lintFiles(["**/*.css"], dir).map((result) => [result.file, result.violations]),
+    );
+    const hostResults = await Promise.all(
+      CROSS_HOST_FILES.map(async ({ path, source }) => {
+        const fixture: Fixture = { name: path, css: source, filename: join(dir, path) };
+        const stylelintDiagnostics = await runStylelint(fixture);
+        const cli = (cliResults.get(path) ?? []).map((item) => ({
+          rule: item.rule,
+          line: item.line,
+          severity: item.severity,
+        }));
+        return {
+          path,
+          hosts: [
+            ["ESLint", runEslint(fixture)],
+            ["Stylelint", stylelintDiagnostics],
+            ["CLI", cli],
+            ["language service", languageServiceSignatures(service, source, join(dir, path))],
+          ] as const,
+        };
+      }),
+    );
+
+    for (const { path, hosts } of hostResults) {
+      const expected = signatures(hosts[0][1]);
+      for (const [host, diagnostics] of hosts.slice(1)) {
+        expect(signatures(diagnostics), `${path}: ${host}`).toEqual(expected);
+      }
+      const fixture = CROSS_HOST_FILES.find((item) => item.path === path);
+      expect(expected.map((diagnostic) => diagnostic.rule)).toEqual(fixture?.expectedRules);
+      expect(
+        hosts[0][1].map(({ severity }) => severity),
+        `${path}: ESLint wrapper severity`,
+      ).toEqual(fixture?.expectedRules.map(() => "warning"));
+      for (const [host, diagnostics] of hosts.slice(1)) {
+        expect(
+          diagnostics.map(({ severity }) => severity),
+          `${path}: ${host} configured severity`,
+        ).toEqual(fixture?.expectedSeverities);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
