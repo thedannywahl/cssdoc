@@ -39,10 +39,14 @@ test("requires configVersion 1 for every file in an extends chain", () => {
   try {
     const missingPath = join(dir, "missing.json");
     const incompatiblePath = join(dir, "incompatible.json");
+    const missingParentPath = join(dir, "missing-parent.json");
+    const missingChildPath = join(dir, "missing-child.json");
     const parentPath = join(dir, "parent.json");
     const childPath = join(dir, "child.json");
     writeFileSync(missingPath, JSON.stringify({ rules: {} }));
     writeConfigFile(incompatiblePath, { configVersion: 2 });
+    writeFileSync(missingParentPath, JSON.stringify({ rules: {} }));
+    writeConfigFile(missingChildPath, { extends: ["./missing-parent.json"] });
     writeConfigFile(parentPath, { configVersion: 0 });
     writeConfigFile(childPath, { extends: ["./parent.json"] });
 
@@ -51,6 +55,9 @@ test("requires configVersion 1 for every file in an extends chain", () => {
     );
     expect(CssDocConfigFile.loadFile(incompatiblePath).getErrorSummary()).toContain(
       "Unsupported configVersion 2",
+    );
+    expect(CssDocConfigFile.loadFile(missingChildPath).getErrorSummary()).toContain(
+      `${missingParentPath}: Missing required configVersion`,
     );
     expect(CssDocConfigFile.loadFile(childPath).getErrorSummary()).toContain(
       "Unsupported configVersion 0",
