@@ -93,6 +93,29 @@ test("initialization validates settings and preserves an explicit empty CSS list
   );
 });
 
+test("validates malformed client and initialization settings", () => {
+  for (const [value, message] of [
+    [42, "cssdoc settings must be an object"],
+    [{ css: ["one.css", 1] }, "cssdoc.css"],
+    [{ hover: null }, "cssdoc.hover must be an object"],
+    [{ hover: { detail: "brief" } }, "cssdoc.hover.detail"],
+    [{ hover: { sections: [] } }, "cssdoc.hover.sections must be an object"],
+    [{ editor: [] }, "cssdoc.editor must be an object"],
+    [{ editor: { providerGlobs: "yes" } }, "cssdoc.editor.providerGlobs"],
+    [{ editor: { circularReferenceMode: "other" } }, "cssdoc.editor.circularReferenceMode"],
+  ] as const) {
+    expect(() => parseClientSettings(value)).toThrow(message);
+  }
+  expect(parseClientSettings(null)).toEqual({});
+  expect(parseInitializationOptions(undefined)).toEqual({});
+  expect(() => parseInitializationOptions("invalid")).toThrow(
+    "cssdoc initialization options must be an object",
+  );
+  expect(
+    parseClientSettings({ editor: { providerGlobs: true, circularReferenceMode: "last" } }),
+  ).toEqual({ providerGlobs: true, circularReferenceMode: "last" });
+});
+
 test("configuration discovery respects depth and skips dependency directories", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-config-discovery-"));
   try {
