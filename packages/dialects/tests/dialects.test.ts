@@ -28,6 +28,13 @@ test("dialectForFilename maps extensions", () => {
   expect(dialectForFilename(undefined)).toBe("css");
 });
 
+test("the css parser reads a plain CSS component", () => {
+  const [entry] = parseCssDocs("/**\n * @component button\n */\n.button {}", {
+    parse: resolveParser("css"),
+  });
+  expect(entry?.name).toBe("button");
+});
+
 test("the scss parser lets parseCssDocs read a component past $vars and @mixin", () => {
   const parse = resolveParser("scss");
   const [card] = parseCssDocs(SCSS, { parse });
