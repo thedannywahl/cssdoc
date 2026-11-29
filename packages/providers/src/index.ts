@@ -22,7 +22,7 @@ import type {
   ReferenceLookup,
 } from "@cssdoc/index";
 import {
-  memberKey,
+  normalizeCssPropertyValue,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
   resolveSupportsMemberReference,
@@ -606,11 +606,42 @@ function invalidHeaderMetadataDiagnostic(
 }
 
 /** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
+function invalidBuiltInPropertyMetadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  if (
+    tag.canonicalName !== "cssproperty" ||
+    (metadata.tag !== "syntax" && metadata.tag !== "initial" && metadata.tag !== "inherits")
+  ) {
+    return undefined;
+  }
+  const argument = tag.headerText
+    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
+    .trim();
+  const valid =
+    metadata.tag === "inherits"
+      ? !argument || argument.toLowerCase() === "true" || argument.toLowerCase() === "false"
+      : Boolean(argument);
+  if (valid) return undefined;
+  const expectation = metadata.tag === "inherits" ? "must be true or false" : "requires a value";
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    `Inline metadata "{@${metadata.tag}}" ${expectation}.`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
+}
+
+/** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
 function invalidHeaderMetadataArgument(
   tag: AuthoredTag,
   metadata: AuthoredTag["headerMetadata"][number],
   recordName: string,
 ): Diagnostic | undefined {
+  const builtIn = invalidBuiltInPropertyMetadataArgument(tag, metadata, recordName);
+  if (builtIn) return builtIn;
   const rule = metadata.metadata?.argument;
   if (rule === undefined || rule === "optional") return undefined;
   const argument = tag.headerText
@@ -993,7 +1024,8 @@ function isPropertyDescriptorField(tag: string): tag is PropertyDescriptorField 
 function normalizedPropertyDescriptor(field: PropertyDescriptorField, value: string): string {
   const trimmed = value.trim();
   if (field === "syntax" && PROPERTY_SYNTAX_QUOTES.test(trimmed)) return trimmed.slice(1, -1);
-  return field === "inherits" ? trimmed.toLowerCase() : trimmed;
+  if (field === "inherits") return trimmed.toLowerCase();
+  return field === "initial" ? normalizeCssPropertyValue(trimmed) : trimmed;
 }
 
 /** Returns the registered descriptor for a documented custom property, when present. */
@@ -1002,16 +1034,11 @@ function registeredPropertyDescriptor(
   name: string,
   field: PropertyDescriptorField,
 ): string | undefined {
-  if (!recordInfo.memberSpans.has(memberKey("property", name))) return undefined;
-  const property = recordInfo.entry.cssPropertiesDeclared.find(
-    (candidate) => candidate.name === name,
-  );
-  if (!property) return undefined;
-  if (field === "syntax") return property.syntax;
-  if (field === "inherits") {
-    return property.inherits === undefined ? undefined : String(property.inherits);
-  }
-  return property.defaultValue;
+  const registration = recordInfo.cssPropertyRegistrations?.get(name);
+  if (!registration) return undefined;
+  if (field === "syntax") return registration.syntax;
+  if (field === "inherits") return registration.inherits;
+  return registration.initialValue;
 }
 
 /** Creates a diagnostic when one authored descriptor disagrees with its CSS registration. */

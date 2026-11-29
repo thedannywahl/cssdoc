@@ -478,8 +478,11 @@ function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   acc.declared.set(name, {
     name,
     syntax: syntax === undefined ? undefined : unquote(syntax),
+    ...(syntax === undefined ? {} : { syntaxSource: "css" as const }),
     inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
+    ...(inherits === undefined ? {} : { inheritsSource: "css" as const }),
     defaultValue: initial === undefined ? undefined : initial.trim(),
+    ...(initial === undefined ? {} : { defaultValueSource: "css" as const }),
   });
 }
 
@@ -1233,17 +1236,66 @@ function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
   }
 }
 
+/** Merges the syntax descriptor while preserving whether it came from CSS or documentation. */
+function syntaxDescriptorFields(
+  existing: CssPropertyDeclared | undefined,
+  authored: ParsedDoc["cssProperties"][number],
+): Pick<CssPropertyDeclared, "syntax" | "syntaxSource"> {
+  const syntax = existing?.syntax ?? authored.syntax;
+  if (syntax === undefined) return {};
+  return {
+    syntax,
+    syntaxSource: existing?.syntax === undefined ? "authored" : (existing.syntaxSource ?? "css"),
+  };
+}
+
+/** Merges the inheritance descriptor while preserving its source. */
+function inheritsDescriptorFields(
+  existing: CssPropertyDeclared | undefined,
+  authored: ParsedDoc["cssProperties"][number],
+): Pick<CssPropertyDeclared, "inherits" | "inheritsSource"> {
+  const inherits = existing?.inherits ?? authored.inherits;
+  if (inherits === undefined) return {};
+  return {
+    inherits,
+    inheritsSource:
+      existing?.inherits === undefined ? "authored" : (existing.inheritsSource ?? "css"),
+  };
+}
+
+/** Merges the initial-value descriptor while preserving its source. */
+function initialDescriptorFields(
+  existing: CssPropertyDeclared | undefined,
+  authored: ParsedDoc["cssProperties"][number],
+): Pick<CssPropertyDeclared, "defaultValue" | "defaultValueSource"> {
+  const defaultValue = existing?.defaultValue ?? authored.defaultValue;
+  if (defaultValue === undefined) return {};
+  return {
+    defaultValue,
+    defaultValueSource:
+      existing?.defaultValue === undefined ? "authored" : (existing.defaultValueSource ?? "css"),
+  };
+}
+
+/** Combines authored property prose and descriptor gaps with the current entry. */
+function mergePropertyDescription(
+  prop: ParsedDoc["cssProperties"][number],
+  existing: CssPropertyDeclared | undefined,
+): CssPropertyDeclared {
+  return {
+    name: prop.name,
+    ...syntaxDescriptorFields(existing, prop),
+    ...inheritsDescriptorFields(existing, prop),
+    ...initialDescriptorFields(existing, prop),
+    description: prop.description ?? existing?.description,
+  };
+}
+
 /** Merges authored custom-property details with CSS declarations. */
 function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const prop of doc.cssProperties) {
     const existing = acc.declared.get(prop.name);
-    acc.declared.set(prop.name, {
-      name: prop.name,
-      syntax: existing === undefined ? prop.syntax : existing.syntax,
-      inherits: existing?.inherits,
-      defaultValue: existing === undefined ? prop.defaultValue : existing.defaultValue,
-      description: prop.description ?? existing?.description,
-    });
+    acc.declared.set(prop.name, mergePropertyDescription(prop, existing));
   }
 }
 

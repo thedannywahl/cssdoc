@@ -2438,7 +2438,15 @@ test("parts come from scoped child selectors; consumed + declared custom propert
   const circle = model.find((e) => e.name === "progress-circle")!;
   // Declared custom properties now carry the full @property registration (syntax, inherits, default).
   expect(circle.cssPropertiesDeclared).toEqual([
-    { name: "--value", syntax: "<number>", inherits: true, defaultValue: "0" },
+    {
+      name: "--value",
+      syntax: "<number>",
+      syntaxSource: "css",
+      inherits: true,
+      inheritsSource: "css",
+      defaultValue: "0",
+      defaultValueSource: "css",
+    },
   ]);
 });
 

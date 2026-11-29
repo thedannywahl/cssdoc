@@ -326,6 +326,11 @@ export interface RecordInfo {
   ruleSpan?: SourceSpan;
   /** Spans keyed by {@link memberKey}, e.g. `modifier:-color-secondary`, `property:--value`. */
   memberSpans: Map<string, SourceSpan>;
+  /** Raw descriptors from CSS `@property` registrations, before authored documentation is merged. */
+  cssPropertyRegistrations?: Map<
+    string,
+    { syntax?: string; inherits?: string; initialValue?: string }
+  >;
   /** CSS scope occurrences; absent when the index was built without source CSS. */
   scopeOccurrences?: readonly ScopeOccurrence[];
   /** CSS media occurrences; absent when the source can't be analyzed as plain CSS. */
@@ -697,6 +702,61 @@ function resolveValue(
   return valueParser.stringify(parsed.nodes);
 }
 
+/** Whether a CSS value node is only whitespace or a comment. */
+function isCssValueWhitespace(node: ReturnType<typeof valueParser>["nodes"][number]): boolean {
+  return node.type === "space" || node.type === "comment";
+}
+
+/** Whether a CSS value delimiter ignores whitespace on both sides. */
+function isWhitespaceInsensitiveDelimiter(
+  node: ReturnType<typeof valueParser>["nodes"][number],
+): boolean {
+  return node.type === "div" && (node.value === "," || node.value === "/");
+}
+
+/** Serializes one value node while normalizing nested CSS functions. */
+function normalizedCssValueNode(node: ReturnType<typeof valueParser>["nodes"][number]): string {
+  if (node.type === "function") {
+    return `${node.value}(${normalizeCssValueNodes(node.nodes)})`;
+  }
+  return node.type === "string" ? valueParser.stringify(node) : node.value;
+}
+
+/** Whether adjacent CSS tokens need one whitespace separator. */
+function hasCssTokenSeparator(output: string, token: string): boolean {
+  return Boolean(
+    output && !output.endsWith("(") && !output.endsWith("[") && token !== ")" && token !== "]",
+  );
+}
+
+/** Normalizes insignificant whitespace in a custom property's CSS initial value. */
+function normalizeCssValueNodes(nodes: ReturnType<typeof valueParser>["nodes"]): string {
+  let result = "";
+  let pendingSpace = false;
+  for (const node of nodes) {
+    if (isCssValueWhitespace(node)) {
+      pendingSpace = true;
+      continue;
+    }
+    if (isWhitespaceInsensitiveDelimiter(node)) {
+      result = result.trimEnd() + node.value;
+      pendingSpace = false;
+      continue;
+    }
+    if ("before" in node && node.before) pendingSpace = true;
+    const token = normalizedCssValueNode(node);
+    if (pendingSpace && hasCssTokenSeparator(result, token)) result += " ";
+    result += token;
+    pendingSpace = node.type === "div" && Boolean(node.after);
+  }
+  return result.trimEnd();
+}
+
+/** Normalizes insignificant whitespace in a custom property's CSS initial value. */
+export function normalizeCssPropertyValue(value: string): string {
+  return normalizeCssValueNodes(valueParser(value).nodes).trim();
+}
+
 /**
  * A queryable view over parsed records and, when available, their source spans.
  *
@@ -977,6 +1037,7 @@ export function indexFromEntries(
   const records: RecordInfo[] = entries.map((entry) => ({
     entry,
     memberSpans: new Map(),
+    cssPropertyRegistrations: new Map(),
     authoredModifiers: new Set(),
     authoredParts: new Map(),
     authoredShadowParts: new Set(),
@@ -991,6 +1052,7 @@ export function indexFromEntries(
 
 /** Extends record metadata with source occurrences collected during the CSS pass. */
 interface Build extends RecordInfo {
+  cssPropertyRegistrations: NonNullable<RecordInfo["cssPropertyRegistrations"]>;
   scopeOccurrences: ScopeOccurrence[];
   mediaOccurrences: MediaOccurrence[];
   containerOccurrences: ContainerOccurrence[];
@@ -1126,6 +1188,17 @@ function atRuleMemberKey(node: AtRule): string | undefined {
 
 /** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
+  if (node.name === "property") {
+    const declaration = (name: string): string | undefined => {
+      const found = node.nodes?.find((child) => child.type === "decl" && child.prop === name);
+      return found && "value" in found ? found.value : undefined;
+    };
+    build.cssPropertyRegistrations.set(node.params.trim(), {
+      syntax: declaration("syntax"),
+      inherits: declaration("inherits"),
+      initialValue: declaration("initial-value"),
+    });
+  }
   if (node.name === "layer") {
     scanLayerMembers(node, build);
     return;
@@ -1175,6 +1248,7 @@ function createBuild(
     docCommentSpan: docSpan,
     authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration, entry),
     memberSpans: new Map(),
+    cssPropertyRegistrations: new Map(),
     scopeOccurrences: [],
     mediaOccurrences: [],
     containerOccurrences: [],
@@ -1235,6 +1309,7 @@ function recordDataFromBuild(build: Build | undefined) {
     selectorText: build?.selectorText ?? "",
     propertyValues: build?.propertyValues ?? new Map<string, Set<string>>(),
     resetValueUsages: build?.resetValueUsages ?? [],
+    cssPropertyRegistrations: build?.cssPropertyRegistrations ?? new Map(),
   };
 }
 

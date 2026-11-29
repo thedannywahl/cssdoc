@@ -168,7 +168,16 @@ interface CssDocEntry {
   }[];
   parts: { name: string; description?: string }[];
   cssPropertiesConsumed: { name: string; description?: string }[];
-  cssPropertiesDeclared: { name: string; syntax?: string; description?: string }[];
+  cssPropertiesDeclared: {
+    name: string;
+    syntax?: string;
+    syntaxSource?: "css" | "authored";
+    inherits?: boolean;
+    inheritsSource?: "css" | "authored";
+    defaultValue?: string;
+    defaultValueSource?: "css" | "authored";
+    description?: string;
+  }[];
   examples: string[];
   demo?: string;
   deprecated?: string;

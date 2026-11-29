@@ -56,8 +56,11 @@ test("merges authored facets with declarations and selector-derived members", ()
   expect(entry.cssPropertiesDeclared).toContainEqual({
     name: "--gap",
     syntax: "<length>",
+    syntaxSource: "css",
     inherits: false,
+    inheritsSource: "css",
     defaultValue: "4px",
+    defaultValueSource: "css",
     description: "Spacing.",
   });
   expect(entry.functions).toContainEqual({
@@ -163,15 +166,18 @@ test("CSS property descriptors take precedence over conflicting authored descrip
   expect(entry.cssPropertiesDeclared).toContainEqual({
     name: "--value",
     syntax: "<number>",
+    syntaxSource: "css",
     inherits: false,
+    inheritsSource: "css",
     defaultValue: "4px",
+    defaultValueSource: "css",
     description: "A documented value.",
   });
 });
 
-test("authored property descriptors don't fill missing CSS registration descriptors", () => {
+test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
- * @cssproperty --value <length> - A documented value.
+ * @cssproperty --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
  * @defaultValue 2px
  */
 .token {}
@@ -179,9 +185,12 @@ test("authored property descriptors don't fill missing CSS registration descript
 
   expect(entry.cssPropertiesDeclared).toContainEqual({
     name: "--value",
-    syntax: undefined,
-    inherits: undefined,
-    defaultValue: undefined,
+    syntax: "<length>",
+    syntaxSource: "authored",
+    inherits: false,
+    inheritsSource: "authored",
+    defaultValue: "2px",
+    defaultValueSource: "authored",
     description: "A documented value.",
   });
 });

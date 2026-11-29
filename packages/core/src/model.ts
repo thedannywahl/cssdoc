@@ -162,10 +162,16 @@ export interface CssPropertyDeclared {
   name: string;
   /** The `@property` `syntax` descriptor, e.g. `<number>`, when known. */
   syntax?: string;
+  /** Whether `syntax` came from the CSS registration or authored documentation. */
+  syntaxSource?: "css" | "authored";
   /** The `@property` `inherits` flag, when declared. */
   inherits?: boolean;
+  /** Whether `inherits` came from the CSS registration or authored documentation. */
+  inheritsSource?: "css" | "authored";
   /** The default value (`@property` `initial-value`, or an authored `@defaultValue`), when known. */
   defaultValue?: string;
+  /** Whether `defaultValue` came from the CSS registration or authored documentation. */
+  defaultValueSource?: "css" | "authored";
   /** Prose from a `@cssproperty` doc tag, when authored. */
   description?: string;
 }

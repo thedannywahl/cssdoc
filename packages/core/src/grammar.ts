@@ -75,7 +75,7 @@ import {
 import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { scanInlineTags } from "./inline.ts";
+import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
 import type {
   CssParse,
   CssRelated,
@@ -168,6 +168,8 @@ const LEADING_PSEUDO: RegExp = /^:{2}/u;
 const PROPERTY_TAIL = /^(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.PROPERTY_TAIL"]
 >;
+/** Captures the content of a quoted property syntax descriptor. */
+const QUOTED_PROPERTY_SYNTAX: RegExp = /^(['"])(?<value>[\s\S]*)\1$/u;
 /** Matches a prose separator at the start of a description. */
 const DESCRIPTION_MARKER: RegExp = /^(?:—|-)(?=\s|$)\s*/u;
 /** Matches a CSS attribute selector at an argument start. */
@@ -293,6 +295,8 @@ export interface DocCssProperty {
   name: string;
   /** Authored syntax descriptor, when supplied. */
   syntax?: string;
+  /** Authored inheritance descriptor, when supplied. */
+  inherits?: boolean;
   /** Authored default value, when supplied. */
   defaultValue?: string;
   /** Authored descriptive prose, when supplied. */
@@ -851,6 +855,72 @@ function supportedBlockTag(
   return { tagName, text, rest: text.trim(), definition };
 }
 
+/** One descriptor value and source range from a property header. */
+interface ParsedPropertyMetadata {
+  tag: "syntax" | "inherits" | "initial";
+  value: string;
+  start: number;
+  end: number;
+}
+
+/** Extracts a property descriptor value from a scanned inline metadata tag. */
+function parsedPropertyMetadata(
+  tag: ReturnType<typeof scanInlineMetadata>[number],
+  header: string,
+): ParsedPropertyMetadata | undefined {
+  if (tag.tag !== "syntax" && tag.tag !== "inherits" && tag.tag !== "initial") return undefined;
+  const end = tag.end - (tag.closed ? 1 : 0);
+  return {
+    tag: tag.tag,
+    value: header.slice(tag.nameEnd, end).trim(),
+    start: tag.start,
+    end: tag.end,
+  };
+}
+
+/** Applies one parsed metadata value to the property descriptor accumulator. */
+function applyPropertyMetadata(
+  metadata: ParsedPropertyMetadata,
+  values: { syntax?: string; inherits?: boolean; initial?: string },
+): void {
+  if (metadata.tag === "syntax" && metadata.value) {
+    const quoted = QUOTED_PROPERTY_SYNTAX.exec(metadata.value);
+    values.syntax = quoted?.groups?.value ?? metadata.value;
+    return;
+  }
+  if (metadata.tag === "initial" && metadata.value) {
+    values.initial = metadata.value;
+    return;
+  }
+  if (metadata.tag !== "inherits") return;
+  const value = metadata.value.toLowerCase();
+  if (!value || value === "true") values.inherits = true;
+  else if (value === "false") values.inherits = false;
+}
+
+/** Reads property descriptor metadata from a `@cssproperty` header. */
+function cssPropertyMetadata(
+  rest: string,
+  configuration: CssDocConfiguration,
+): { header: string; syntax?: string; inherits?: boolean; initial?: string } {
+  const firstLineEnd = rest.search(FIRST_LINE_END);
+  const header = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  const values: { syntax?: string; inherits?: boolean; initial?: string } = {};
+  const ranges: Array<{ start: number; end: number }> = [];
+  for (const tag of scanInlineMetadata(header, configuration)) {
+    const metadata = parsedPropertyMetadata(tag, header);
+    if (!metadata) continue;
+    ranges.push({ start: metadata.start, end: metadata.end });
+    applyPropertyMetadata(metadata, values);
+  }
+  let cleanHeader = header;
+  for (const { start, end } of ranges.toReversed()) {
+    cleanHeader = `${cleanHeader.slice(0, start)} ${cleanHeader.slice(end)}`;
+  }
+  const bodyStart = firstLineEnd < 0 ? rest.length : firstLineEnd;
+  return { header: `${cleanHeader}${rest.slice(bodyStart)}`, ...values };
+}
+
 /** Detects a private marker in a record-tag header. */
 function isPrivateRecordBlock(block: DocCommentBlock): boolean {
   const firstLineEnd = block.text.search(FIRST_LINE_END);
@@ -1206,11 +1276,12 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   wrapper: (doc, rest) => {
     applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
   },
-  cssproperty: (doc, rest) => {
+  cssproperty: (doc, rest, _parse, _canonical, configuration) => {
     // `[--]name [<syntax>] [—] description`
     const propertyName = parseCssDocPropertyName(rest);
     if (!propertyName) return;
-    const propMatch = PROPERTY_TAIL.exec(rest.slice(propertyName.authoredName.length));
+    const metadata = cssPropertyMetadata(rest, configuration);
+    const propMatch = PROPERTY_TAIL.exec(metadata.header.slice(propertyName.authoredName.length));
     if (propMatch) {
       const authoredDescription = requiredCapture(propMatch.groups.description).trim();
       const description = DESCRIPTION_MARKER.test(authoredDescription)
@@ -1218,7 +1289,9 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
         : "";
       doc.cssProperties.push({
         name: propertyName.canonicalName,
-        syntax: propMatch.groups.syntax,
+        syntax: metadata.syntax ?? propMatch.groups.syntax,
+        ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
+        ...(metadata.initial === undefined ? {} : { defaultValue: metadata.initial }),
         description: description ? normalizeMultilineDescription(description) : undefined,
       });
     }

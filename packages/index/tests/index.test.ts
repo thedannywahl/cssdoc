@@ -1131,7 +1131,15 @@ test("authored modifier/part tag lines point at their own doc-comment line, not 
 test("allCustomProperties pairs each property with its record", () => {
   const all = sharedIndex.allCustomProperties();
   expect(all).toContainEqual({
-    property: { name: "--value", syntax: "<number>", inherits: true, defaultValue: "0" },
+    property: {
+      name: "--value",
+      syntax: "<number>",
+      syntaxSource: "css",
+      inherits: true,
+      inheritsSource: "css",
+      defaultValue: "0",
+      defaultValueSource: "css",
+    },
     record: "progress",
   });
 });

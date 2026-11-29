@@ -925,7 +925,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
 
 test("matching authored property descriptors don't conflict with CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --value {@syntax "<length>"} {@inherits false} - A value.
+ * @cssproperty --value {@syntax '<length>'} {@inherits false} - A value.
  * @defaultValue 4px
  */
 .example {}
@@ -934,6 +934,43 @@ test("matching authored property descriptors don't conflict with CSS registratio
   expect(
     lintModel(sourceIndex).filter(({ rule }) => rule === "property-descriptor-conflict"),
   ).toEqual([]);
+});
+
+test("initial-value conflicts compare normalized CSS tokens regardless of rule severity", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @cssproperty --equivalent {@initial calc(1px  +  2px)} - Equivalent spacing.
+ * @cssproperty --different {@initial 0} - Different unit.
+ */
+.example {}
+@property --equivalent { syntax: "*"; inherits: false; initial-value: calc(1px + 2px); }
+@property --different { syntax: "*"; inherits: false; initial-value: 0px; }`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "property-descriptor-conflict",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]?.message).toContain('"--different"');
+
+  const before = JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesDeclared);
+  expect(
+    lintModel(sourceIndex, resolveRuleSeverities({ "property-descriptor-conflict": "off" })).some(
+      ({ rule }) => rule === "property-descriptor-conflict",
+    ),
+  ).toBe(false);
+  expect(JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesDeclared)).toBe(before);
+});
+
+test("property inheritance metadata accepts only true, false, or an empty marker", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @cssproperty --invalid {@inherits maybe} - Invalid inheritance metadata.
+ * @cssproperty --valid {@inherits false} - Valid inheritance metadata.
+ */
+.example {}`);
+
+  expect(
+    lintModel(sourceIndex)
+      .filter(({ rule }) => rule === "invalid-inline-tag")
+      .map(({ message }) => message),
+  ).toEqual(['Inline metadata "{@inherits}" must be true or false.']);
 });
 
 test("condition descriptions distinguish missing and ambiguous AST surfaces", () => {
