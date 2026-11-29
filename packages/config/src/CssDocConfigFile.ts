@@ -256,7 +256,7 @@ interface RawConfig {
   extends?: string[];
   noStandardTags?: boolean | null;
   tagDefinitions?: RawTagDefinition[];
-  supportForTags?: Record<string, boolean>;
+  supportForTags?: Record<string, boolean | null> | null;
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
@@ -294,7 +294,7 @@ interface ConfigFileInit {
   messages: string[];
   noStandardTags?: boolean | null;
   tagDefinitions: CssDocTagDefinition[];
-  supportForTags: Map<string, boolean>;
+  supportForTags: Map<string, boolean | null> | null;
   extendsFiles: CssDocConfigFile[];
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
@@ -401,16 +401,30 @@ function applyParserLayers(configuration: CssDocConfiguration, layers: CssDocCon
   for (const layer of layers) applyParserLayer(configuration, layer);
 }
 
+/** Applies tag support overrides or restores support defaults for a config layer. */
+function applyTagSupportLayer(
+  configuration: CssDocConfiguration,
+  supportForTags: ReadonlyMap<string, boolean | null> | null,
+): void {
+  if (supportForTags === null) {
+    configuration.resetSupportForTags();
+    return;
+  }
+  for (const [tagName, supported] of supportForTags) {
+    const definition = configuration.tryGetTagDefinition(tagName);
+    if (!definition) continue;
+    if (supported === null) configuration.resetSupportForTag(definition);
+    else configuration.setSupportForTag(definition, supported);
+  }
+}
+
 /** Applies one file's parser settings without replaying its ancestors. */
 function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfigFile): void {
   if (layer.noStandardTags !== undefined) {
     configuration.setNoStandardTags(layer.noStandardTags ?? false);
   }
   configuration.addTagDefinitions(layer.tagDefinitions, true);
-  for (const [tagName, supported] of layer.supportForTags) {
-    const definition = configuration.tryGetTagDefinition(tagName);
-    if (definition) configuration.setSupportForTag(definition, supported);
-  }
+  applyTagSupportLayer(configuration, layer.supportForTags);
   if (layer.modifierConvention !== undefined) {
     configuration.setModifierConvention(layer.modifierConvention ?? "bem");
   }
@@ -483,7 +497,7 @@ export class CssDocConfigFile {
   /** The custom tag definitions declared by this file. */
   readonly tagDefinitions: readonly CssDocTagDefinition[];
   /** Per-tag support overrides declared by this file. */
-  readonly supportForTags: ReadonlyMap<string, boolean>;
+  readonly supportForTags: ReadonlyMap<string, boolean | null> | null;
   /** The resolved files this one `extends`, in declaration order. */
   readonly extendsFiles: readonly CssDocConfigFile[];
   /** The modifier convention declared by this file, if any. */
@@ -718,7 +732,8 @@ export class CssDocConfigFile {
         messages,
         noStandardTags: raw.noStandardTags,
         tagDefinitions,
-        supportForTags: new Map(Object.entries(raw.supportForTags ?? {})),
+        supportForTags:
+          raw.supportForTags === null ? null : new Map(Object.entries(raw.supportForTags ?? {})),
         extendsFiles,
         modifierConvention: raw.modifierConvention,
         inlineComments: raw.inlineComments,

@@ -191,6 +191,7 @@ function collectRemarkProseModes(
 export class CssDocConfiguration {
   private readonly registeredTags: CssDocTagDefinition[] = [];
   private readonly tagsByName = new Map<string, CssDocTagDefinition>();
+  private readonly defaultSupportedTags = new Set<CssDocTagDefinition>();
   private readonly supportedTags = new Set<CssDocTagDefinition>();
   private configuredModifierConvention: ModifierConvention = DEFAULT_MODIFIER_CONVENTION;
   private configuredInlineComments: InlineCommentMode = "append";
@@ -299,10 +300,14 @@ export class CssDocConfiguration {
     if (existing) {
       this.registeredTags.splice(this.registeredTags.indexOf(existing), 1);
       this.supportedTags.delete(existing);
+      this.defaultSupportedTags.delete(existing);
     }
     this.registeredTags.push(definition);
     this.tagsByName.set(definition.tagNameWithoutAt, definition);
-    if (supported) this.supportedTags.add(definition);
+    if (supported) {
+      this.supportedTags.add(definition);
+      this.defaultSupportedTags.add(definition);
+    }
   }
 
   /**
@@ -346,6 +351,11 @@ export class CssDocConfiguration {
     else this.supportedTags.delete(definition);
   }
 
+  /** Restore one tag's support state to its registered or vocabulary-level default. */
+  resetSupportForTag(definition: CssDocTagDefinition): void {
+    this.setSupportForTag(definition, this.defaultSupportedTags.has(definition));
+  }
+
   /**
    * Enable or disable several definitions without changing their registration.
    *
@@ -356,12 +366,19 @@ export class CssDocConfiguration {
     for (const definition of definitions) this.setSupportForTag(definition, supported);
   }
 
+  /** Restore every registered tag's support state to its default. */
+  resetSupportForTags(): void {
+    for (const definition of this.registeredTags) this.resetSupportForTag(definition);
+  }
+
   /** Enable or disable every standard tag (custom tags added later remain supported). */
   setNoStandardTags(disabled = true): void {
-    this.setSupportForTags(
-      CssDocConfiguration.standardTagNames.map((n) => this.tagsByName.get(n)!),
-      !disabled,
-    );
+    for (const name of CssDocConfiguration.standardTagNames) {
+      const definition = this.tagsByName.get(name)!;
+      this.setSupportForTag(definition, !disabled);
+      if (disabled) this.defaultSupportedTags.delete(definition);
+      else this.defaultSupportedTags.add(definition);
+    }
   }
 
   /** The names (without `@`) of every standard tag — the canonical vocabulary from `@cssdoc/spec`. */

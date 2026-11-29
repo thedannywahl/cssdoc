@@ -63,10 +63,16 @@
       }
     },
     "supportForTags": {
-      "description": "Enable or disable specific tags by name.",
-      "type": "object",
+      "description": "Enable or disable specific tags by name; null clears inherited support overrides, and null entries reset that tag to its default.",
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": {
-        "type": "boolean"
+        "type": [
+          "boolean",
+          "null"
+        ]
       }
     },
     "modifierConvention": {

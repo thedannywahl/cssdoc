@@ -56,6 +56,35 @@ test("noStandardTags can be disabled or reset in a child config", () => {
   }
 });
 
+test("supportForTags null resets entries or the full inherited map to defaults", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", { supportForTags: { part: false, summary: false } });
+    write("entry-reset.json", {
+      extends: ["./base.json"],
+      supportForTags: { part: null },
+    });
+    write("all-reset.json", { extends: ["./base.json"], supportForTags: null });
+    write("empty.json", { extends: ["./base.json"], supportForTags: {} });
+
+    const entryReset = CssDocConfigFile.loadFile(join(dir, "entry-reset.json")).toConfiguration();
+    expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("part")!)).toBe(true);
+    expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("summary")!)).toBe(false);
+
+    const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json")).toConfiguration();
+    expect(allReset.isTagSupported(allReset.tryGetTagDefinition("part")!)).toBe(true);
+    expect(allReset.isTagSupported(allReset.tryGetTagDefinition("summary")!)).toBe(true);
+
+    const empty = CssDocConfigFile.loadFile(join(dir, "empty.json")).toConfiguration();
+    expect(empty.isTagSupported(empty.tryGetTagDefinition("part")!)).toBe(false);
+    expect(empty.isTagSupported(empty.tryGetTagDefinition("summary")!)).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cached loading rejects invalid configs without caching the failure", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-loader-"));
   const path = join(dir, "cssdoc.json");

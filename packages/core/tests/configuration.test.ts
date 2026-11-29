@@ -23,3 +23,24 @@ test("disabling standard tags preserves custom tags and permits selective re-ena
   expect(entry.summary).toBe("Details.");
   expect(entry.customBlocks).toEqual({ token: ["--card-color"] });
 });
+
+test("tag support reset restores registration and vocabulary defaults", () => {
+  const configuration = new CssDocConfiguration();
+  const custom = new CssDocTagDefinition({ tagName: "token", syntaxKind: "block" });
+  configuration.addTagDefinition(custom);
+  const part = configuration.tryGetTagDefinition("part");
+  if (!part) throw new Error("Missing standard part tag");
+
+  configuration.setNoStandardTags();
+  configuration.setSupportForTag(part, true);
+  configuration.resetSupportForTag(part);
+  expect(configuration.isTagSupported(part)).toBe(false);
+
+  configuration.setSupportForTag(custom, false);
+  configuration.resetSupportForTags();
+  expect(configuration.isTagSupported(part)).toBe(false);
+  expect(configuration.isTagSupported(custom)).toBe(true);
+
+  configuration.setNoStandardTags(false);
+  expect(configuration.isTagSupported(part)).toBe(true);
+});

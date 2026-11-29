@@ -16,7 +16,7 @@ by the schema.
 | [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
 | [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
 | [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
-| [`supportForTags`](#supportfortags)         | `object`                                                 | —          | Enable or disable individual tags.                                                           |
+| [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.                        |
 | [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
 | [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
 | [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
@@ -325,7 +325,8 @@ Each definition requires `tagName` and `syntaxKind`.
 ### `supportForTags`
 
 Use tag names as keys and booleans as values. Set a standard tag to `false` to disable it or `true` to
-enable it. This is useful when keeping the standard vocabulary but changing support for selected tags.
+enable it. A `null` value resets that tag to its default support state, and `supportForTags: null`
+resets every tag. Omitting the field or using an empty object preserves inherited overrides.
 
 <details>
 <summary>Show examples</summary>

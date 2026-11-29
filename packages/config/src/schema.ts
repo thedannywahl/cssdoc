@@ -78,9 +78,10 @@ export const cssDocSchema: Record<string, unknown> = {
       },
     },
     supportForTags: {
-      description: "Enable or disable specific tags by name.",
-      type: "object",
-      additionalProperties: { type: "boolean" },
+      description:
+        "Enable or disable specific tags by name; null clears inherited support overrides, and null entries reset that tag to its default.",
+      type: ["object", "null"],
+      additionalProperties: { type: ["boolean", "null"] },
     },
     modifierConvention: {
       description:
