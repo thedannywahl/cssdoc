@@ -3,6 +3,11 @@ import process from "node:process";
 import tab from "@bomb.sh/tab/commander";
 import * as clack from "@clack/prompts";
 import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
+import {
+  migrateConfigFiles,
+  type MigrateConfigFilesOptions,
+  type MigrateConfigFilesResult,
+} from "@cssdoc/config";
 import { Command as CommanderCommand } from "commander";
 
 import packageMetadata from "../package.json" with { type: "json" };
@@ -32,6 +37,7 @@ export interface CliRuntime {
   setExitCode: (exitCode: number) => void;
   prompts: PromptAdapter;
   lint: (options: LintCliOptions) => LintCliResult;
+  migrateConfig: (options: MigrateConfigFilesOptions) => MigrateConfigFilesResult;
 }
 
 /** Checks whether a Node stream is attached to a terminal. */
@@ -58,6 +64,7 @@ export const defaultRuntime: CliRuntime = {
     log: clack.log,
   },
   lint: runLint,
+  migrateConfig: migrateConfigFiles,
 };
 
 /** Parses the warning threshold, allowing only integers of at least -1. */
@@ -128,6 +135,42 @@ function runLintAction(
   runtime.setExitCode(result.exitCode);
 }
 
+/** Runs the config migration and reports its complete versioned result as JSON. */
+function runMigrationAction(
+  runtime: CliRuntime,
+  files: string[],
+  options: {
+    sourceVersion: MigrateConfigFilesOptions["sourceVersion"];
+    report?: string;
+    journal?: string;
+    resume: boolean;
+  },
+): void {
+  if (files.length === 0 && !options.resume) {
+    runtime.writeErr(
+      "Provide at least one config path, or use --resume with saved migration state.\n",
+    );
+    runtime.setExitCode(1);
+    return;
+  }
+  try {
+    const result = runtime.migrateConfig({
+      root: process.cwd(),
+      ...(files.length > 0 ? { files } : {}),
+      sourceVersion: options.sourceVersion,
+      ...(options.report ? { reportPath: options.report } : {}),
+      ...(options.journal ? { journalPath: options.journal } : {}),
+      resume: options.resume,
+    });
+    writeLine((message) => runtime.writeOut(message), JSON.stringify(result.report, null, 2));
+    runtime.setExitCode(result.report.files.some((file) => file.status === "needs-review") ? 1 : 0);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    writeLine((line) => runtime.writeErr(line), message);
+    runtime.setExitCode(1);
+  }
+}
+
 /** Runs the interactive prompt sequence for a terminal-only lint invocation. */
 async function runGuidedLint(runtime: CliRuntime): Promise<void> {
   if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) return;
@@ -173,28 +216,8 @@ async function runGuidedLint(runtime: CliRuntime): Promise<void> {
   runtime.prompts.outro("Lint complete.");
 }
 
-/** Create the command-line program with an optional host runtime. */
-export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
-  const program = new Command("cssdoc")
-    .description("Lint CSS documentation without a host linter.")
-    .version(version)
-    .showHelpAfterError()
-    .showSuggestionAfterError()
-    .exitOverride()
-    .configureOutput({
-      writeOut: (message) => runtime.writeOut(message),
-      writeErr: (message) => runtime.writeErr(message),
-    });
-
-  program.action(async () => {
-    if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) {
-      program.outputHelp();
-      runtime.setExitCode(1);
-      return;
-    }
-    await runGuidedLint(runtime);
-  });
-
+/** Registers lint options and their runtime handler. */
+function registerLintCommand(program: Command, runtime: CliRuntime): void {
   program
     .command("lint")
     .description("Lint CSS documentation comments.")
@@ -220,6 +243,55 @@ export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Comma
         fix: options.fix,
       });
     });
+}
+
+/** Registers the explicit config migration command. */
+function registerMigrationCommand(program: Command, runtime: CliRuntime): void {
+  program
+    .command("migrate-config")
+    .description("Migrate legacy cssdoc config files to configVersion 1.")
+    .argument("[files...]", "project-relative JSON config file paths")
+    .addOption(
+      new Option("--source-version <version>", "legacy config version to migrate")
+        .choices(["0.20.x"] as const)
+        .makeOptionMandatory(),
+    )
+    .option("--report <path>", "project-relative migration report path")
+    .option("--journal <path>", "project-relative pending journal path")
+    .option("--resume", "resume using an existing report or journal", false)
+    .action((files, options) => {
+      runMigrationAction(runtime, files, {
+        sourceVersion: options.sourceVersion,
+        report: options.report,
+        journal: options.journal,
+        resume: options.resume,
+      });
+    });
+}
+
+/** Create the command-line program with an optional host runtime. */
+export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
+  const program = new Command("cssdoc")
+    .description("Lint and migrate CSS documentation.")
+    .version(version)
+    .showHelpAfterError()
+    .showSuggestionAfterError()
+    .exitOverride()
+    .configureOutput({
+      writeOut: (message) => runtime.writeOut(message),
+      writeErr: (message) => runtime.writeErr(message),
+    });
+
+  program.action(async () => {
+    if (!runtime.stdinIsTTY || !runtime.stdoutIsTTY) {
+      program.outputHelp();
+      runtime.setExitCode(1);
+      return;
+    }
+    await runGuidedLint(runtime);
+  });
+  registerLintCommand(program, runtime);
+  registerMigrationCommand(program, runtime);
 
   if (!(program instanceof CommanderCommand)) {
     throw new TypeError("Shell completion requires a Commander command");

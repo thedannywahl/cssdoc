@@ -1,8 +1,7 @@
 /**
- * `@cssdoc/cli` — a host-agnostic `cssdoc lint` command: the same `@cssdoc/lint-core` rules the
- * Stylelint and ESLint adapters run, with no host linter required. Auto-loads the nearest
- * `cssdoc.jsonc`/`cssdoc.json` per file (honoring `extends`, `providers`, and `structureIgnore`) exactly
- * as the plugins do, via `@cssdoc/config`.
+ * `@cssdoc/cli` — host-agnostic CSS documentation linting and versioned config migration. The lint
+ * command runs the same `@cssdoc/lint-core` rules as the Stylelint and ESLint adapters, loading the
+ * nearest `cssdoc.jsonc`/`cssdoc.json` per file via `@cssdoc/config`.
  *
  * @module \@cssdoc/cli
  */

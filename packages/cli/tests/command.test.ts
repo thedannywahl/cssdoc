@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 
+import type { MigrateConfigFilesOptions, MigrateConfigFilesResult } from "@cssdoc/config";
 import { expect, test } from "vite-plus/test";
 
 import packageMetadata from "../package.json" with { type: "json" };
@@ -16,6 +17,7 @@ interface HarnessOptions {
   textValue?: string | symbol;
   confirmValues?: Array<boolean | symbol>;
   result?: LintCliResult;
+  migrationResult?: MigrateConfigFilesResult;
 }
 
 function cleanResult(output = ""): LintCliResult {
@@ -28,11 +30,24 @@ function cleanResult(output = ""): LintCliResult {
   };
 }
 
+function cleanMigrationResult(): MigrateConfigFilesResult {
+  return {
+    report: {
+      reportVersion: 1,
+      sourceVersion: "0.20.x",
+      targetVersion: "1.0",
+      files: [],
+    },
+    changedFiles: [],
+  };
+}
+
 function createHarness(options: HarnessOptions = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const exits: number[] = [];
   const lintCalls: LintCliOptions[] = [];
+  const migrationCalls: MigrateConfigFilesOptions[] = [];
   const promptEvents: string[] = [];
   const confirmValues = [...(options.confirmValues ?? [false, false])];
   const formatMessage = (message: string | string[] | undefined): string =>
@@ -63,9 +78,13 @@ function createHarness(options: HarnessOptions = {}) {
       lintCalls.push(lintOptions);
       return options.result ?? cleanResult();
     },
+    migrateConfig: (migrationOptions) => {
+      migrationCalls.push(migrationOptions);
+      return options.migrationResult ?? cleanMigrationResult();
+    },
   };
 
-  return { runtime, out, err, exits, lintCalls, promptEvents };
+  return { runtime, out, err, exits, lintCalls, migrationCalls, promptEvents };
 }
 
 test("generated root help and version use configured output", async () => {
@@ -109,6 +128,85 @@ test("lint maps validated Commander arguments to the lint runner", async () => {
   ]);
   expect(harness.out).toEqual(["machine output\n"]);
   expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("migrate-config requires and forwards a source version and explicit paths", async () => {
+  const harness = createHarness();
+  await runCli(
+    ["migrate-config", "cssdoc.json", "docs/cssdoc.jsonc", "--source-version", "0.20.x"],
+    harness.runtime,
+  );
+
+  expect(harness.migrationCalls).toEqual([
+    {
+      root: process.cwd(),
+      files: ["cssdoc.json", "docs/cssdoc.jsonc"],
+      sourceVersion: "0.20.x",
+      resume: false,
+    },
+  ]);
+  expect(JSON.parse(harness.out[0] ?? "{}")).toMatchObject({
+    reportVersion: 1,
+    targetVersion: "1.0",
+    files: [],
+  });
+  expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("migrate-config resumes without paths and fails when review remains", async () => {
+  const harness = createHarness({
+    migrationResult: {
+      ...cleanMigrationResult(),
+      report: {
+        ...cleanMigrationResult().report,
+        files: [
+          {
+            path: "cssdoc.json",
+            status: "needs-review",
+            beforeSha256: "0".repeat(64),
+            afterSha256: "0".repeat(64),
+            issues: [
+              {
+                id: "config-review",
+                code: "ambiguous-legacy-syntax",
+                reason: "Resolve the legacy setting.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  await runCli(["migrate-config", "--source-version", "0.20.x", "--resume"], harness.runtime);
+
+  expect(harness.migrationCalls[0]).toMatchObject({
+    root: process.cwd(),
+    sourceVersion: "0.20.x",
+    resume: true,
+  });
+  expect(harness.migrationCalls[0]).not.toHaveProperty("files");
+  expect(harness.exits.at(-1)).toBe(1);
+});
+
+test("migrate-config reports runner failures and rejects implicit source versions", async () => {
+  const failed = createHarness();
+  failed.runtime.migrateConfig = () => {
+    throw new Error("saved report is invalid");
+  };
+  await runCli(["migrate-config", "cssdoc.json", "--source-version", "0.20.x"], failed.runtime);
+  expect(failed.err).toEqual(["saved report is invalid\n"]);
+  expect(failed.exits.at(-1)).toBe(1);
+
+  const missingVersion = createHarness();
+  await runCli(["migrate-config", "cssdoc.json"], missingVersion.runtime);
+  expect(missingVersion.err.join("")).toContain("required option '--source-version <version>'");
+  expect(missingVersion.exits.at(-1)).toBe(1);
+
+  const missingPaths = createHarness();
+  await runCli(["migrate-config", "--source-version", "0.20.x"], missingPaths.runtime);
+  expect(missingPaths.err.join("")).toContain("Provide at least one config path");
+  expect(missingPaths.exits.at(-1)).toBe(1);
+  expect(missingPaths.migrationCalls).toEqual([]);
 });
 
 test("Commander rejects missing globs and invalid option values", async () => {

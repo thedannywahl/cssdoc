@@ -1,9 +1,8 @@
 # @cssdoc/cli
 
-A host-agnostic `cssdoc lint` command: the same [`@cssdoc/lint-core`](../lint-core) rules the
-Stylelint and ESLint adapters run, with no host linter required. Useful for toolchains that don't
-already have Stylelint or ESLint in the loop (or that want CSS doc-hygiene checks in a pre-commit hook
-without one).
+Host-agnostic CSS documentation linting and config migration. `cssdoc lint` runs the same
+[`@cssdoc/lint-core`](../lint-core) rules as the Stylelint and ESLint adapters, with no host linter
+required.
 
 ## Install
 
@@ -86,6 +85,26 @@ echo 'source ~/.cssdoc-completion.zsh' >> ~/.zshrc
 ```
 
 Use the corresponding shell name and startup file for bash, fish, or PowerShell.
+
+## Migrate a config
+
+Run the migration explicitly against legacy config files; the source version is required:
+
+```sh
+cssdoc migrate-config cssdoc.json --source-version 0.20.x
+```
+
+The command writes a pending `.cssdoc-migration-journal.json` before editing, applies deterministic
+conversions, and then writes `.cssdoc-migration-report.json`. Review the report for unresolved cases.
+A completed run removes its journal; if interrupted, resume with the same source version:
+
+```sh
+cssdoc migrate-config --source-version 0.20.x --resume
+```
+
+The report is printed as JSON. The command exits non-zero while any file needs review or when saved
+state cannot be read or recovered. Paths are relative to the current working directory; pass each
+config path explicitly.
 
 ## License
 
