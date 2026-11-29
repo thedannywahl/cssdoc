@@ -1304,7 +1304,6 @@ function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const cond of doc.conditions) {
     const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
     if (existing) existing.description = cond.description || existing.description;
-    else acc.conditions.push({ type: cond.type, query: cond.query, description: cond.description });
   }
 }
 

@@ -163,8 +163,9 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
 `@csspart`, `@pseudo`, `@function`, `@keyframes`/`@animation`, and `@layer` add prose to surfaces
-found in CSS; they don't create model entries. A tag without a matching CSS surface reports
-`surface-not-found`, while an AST-derived surface without authored prose reports
+found in CSS; they don't create model entries. `@container`, `@supports`, and
+`@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
+CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.
 
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every

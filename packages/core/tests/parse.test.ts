@@ -3464,6 +3464,13 @@ test("authored at-rule surface descriptions do not create CSSOM entries", () => 
   expect(entry.layers).toEqual([]);
 });
 
+test("authored condition descriptions do not create CSS condition entries", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @media (width > 30rem) — Wide layout.\n */\n.card {}`,
+  );
+  expect(entry.conditions).toEqual([]);
+});
+
 test("a custom tag is captured only when registered in the configuration", () => {
   const configuration = new CssDocConfiguration();
   const token = new CssDocTagDefinition({ tagName: "@fixture-token", syntaxKind: "block" });
