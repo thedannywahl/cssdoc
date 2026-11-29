@@ -29,6 +29,11 @@ export {
   type CssDocConfigSourceVersion,
 } from "./migration.ts";
 export {
+  migrateConfigFiles,
+  type MigrateConfigFilesOptions,
+  type MigrateConfigFilesResult,
+} from "./migration-runner.ts";
+export {
   CssDocConfigFile,
   CSSDOC_CONFIG_FILENAME,
   CSSDOC_CONFIG_FILENAMES,

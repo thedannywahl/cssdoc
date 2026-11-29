@@ -1,0 +1,110 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { expect, test } from "vite-plus/test";
+
+import {
+  migrateConfigFiles,
+  migrateConfigText,
+  parseCssDocConfigMigrationReport,
+} from "../src/index.ts";
+
+function withProject(run: (root: string) => void): void {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-config-migration-"));
+  try {
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("migrates selected files and persists a report after writing", () => {
+  withProject((root) => {
+    const source = '{ "rules": { "missing-summary": "error" } }\n';
+    writeFileSync(join(root, "cssdoc.json"), source);
+
+    const result = migrateConfigFiles({
+      root,
+      files: ["cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+
+    expect(result.changedFiles).toEqual(["cssdoc.json"]);
+    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toContain('"configVersion": 1');
+    expect(result.report.files[0]).toMatchObject({ path: "cssdoc.json", status: "migrated" });
+    expect(
+      parseCssDocConfigMigrationReport(
+        readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8"),
+      ),
+    ).toEqual(result.report);
+    expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
+  });
+});
+
+test("resumes a pending journal and preserves unresolved cases on a no-op rerun", () => {
+  withProject((root) => {
+    const source = '{ "render": { "sectionOrder": ["demo"] } }\n';
+    const planned = migrateConfigText(source, {
+      sourceVersion: "0.20.x",
+      path: "cssdoc.json",
+    });
+    writeFileSync(join(root, "cssdoc.json"), source);
+    writeFileSync(
+      join(root, ".cssdoc-migration-journal.json"),
+      JSON.stringify({
+        journalVersion: 1,
+        sourceVersion: "0.20.x",
+        targetVersion: "1.0",
+        files: [{ file: planned.report.files[0], state: "pending" }],
+      }),
+    );
+
+    const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+    expect(resumed.changedFiles).toEqual(["cssdoc.json"]);
+    expect(resumed.report.files[0]?.issues[0]?.code).toBe("ambiguous-legacy-syntax");
+
+    const reportBeforeRerun = readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8");
+    const rerun = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+    expect(rerun.changedFiles).toEqual([]);
+    expect(rerun.report).toEqual(resumed.report);
+    expect(readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8")).toBe(
+      reportBeforeRerun,
+    );
+    expect(rerun.report.files[0]?.issues).toEqual(resumed.report.files[0]?.issues);
+  });
+});
+
+test("reports edits made after migration without overwriting them", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "cssdoc.json"), '{ "rules": {} }\n');
+    migrateConfigFiles({
+      root,
+      files: ["cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+    const authorEdit = `${readFileSync(join(root, "cssdoc.json"), "utf8")}// keep this edit\n`;
+    writeFileSync(join(root, "cssdoc.json"), authorEdit);
+
+    const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(authorEdit);
+    expect(resumed.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "file-changed" })],
+    });
+  });
+});
+
+test("rejects paths outside the project before creating migration state", () => {
+  withProject((root) => {
+    expect(() =>
+      migrateConfigFiles({
+        root,
+        files: ["../outside.json"],
+        sourceVersion: "0.20.x",
+      }),
+    ).toThrow("project-relative");
+    expect(existsSync(join(root, ".cssdoc-migration-report.json"))).toBe(false);
+    expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
+  });
+});

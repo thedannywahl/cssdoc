@@ -96,7 +96,12 @@ the report before writing the proposed content. `parseCssDocConfigMigrationRepor
 saved report versions, file paths, hashes, issue codes, and status/hash consistency before accepting
 the data. Pass a parsed file entry back as `previousFile` to preserve unresolved issues on a no-op
 rerun, resume from its before hash, or report `file-changed` if neither recorded hash matches. These
-APIs don't write files or provide journal-based crash recovery.
+text APIs don't write files. `migrateConfigFiles({ root, files, sourceVersion })` applies the same
+conversion to project-relative paths, writes each changed file atomically, and persists
+`.cssdoc-migration-report.json` plus a pending `.cssdoc-migration-journal.json` before making file
+changes. If either state file already exists, pass `resume: true`; the runner validates saved state,
+reconciles file hashes without overwriting edits, finalizes the report, and removes the journal.
+Unresolved files remain in the report for later review.
 
 ## Provider models
 
