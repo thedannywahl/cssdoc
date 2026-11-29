@@ -174,6 +174,44 @@ test("adapts shared Markdown spans without coloring inline tags as Markdown", ()
   expect(ordered.every((token, i) => i === 0 || ordered[i - 1].to <= token.from)).toBe(true);
 });
 
+test("classifies Markdown constructs and nested at-rules", () => {
+  const src = [
+    "/**",
+    " * @remarks -",
+    " * # Heading",
+    " * *emphasis* and [link](https://example.com)",
+    " *",
+    " * @structure",
+    " * @media (min-width: 20px) { .card {} }",
+    " */",
+  ].join("\n");
+  const tokens = label(src);
+  expect(tokens.some((token) => token.type === "markdown-heading")).toBe(true);
+  expect(tokens.some((token) => token.type === "markdown-emphasis")).toBe(true);
+  expect(tokens.some((token) => token.type === "markdown-link")).toBe(true);
+  expect(tokens).toContainEqual({ type: "tag", text: "@media" });
+});
+
+test("classifies header arguments that are not simple lexical tokens", () => {
+  const src = [
+    "/**",
+    " * @component menu.item - Menu item.",
+    " * @modifier [aria-busy] - Busy.",
+    " * @cssproperty --card-gap - Gap.",
+    " * @example labels=[demo, docs] - Example.",
+    " */",
+  ].join("\n");
+  const tokens = label(src);
+  expect(tokens).toContainEqual({ type: "record", text: "menu.item" });
+  expect(
+    tokens.some((token) => token.type === "modifier" && token.text.includes("[aria-busy]")),
+  ).toBe(true);
+  expect(tokens).toContainEqual({ type: "property", text: "--card-gap" });
+  expect(tokens.some((token) => token.type === "keyword" && token.text.includes("labels"))).toBe(
+    true,
+  );
+});
+
 test("lightly highlights an @structure body — class selectors and braces, nothing else", () => {
   const toks = label("@structure Caption.\n.tabs {\n  .list:has(.tab) {}\n}\n@a11y ok");
   // The parts (class selectors) light up, including one inside :has().
