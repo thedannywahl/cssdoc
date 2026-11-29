@@ -10,23 +10,23 @@ by the schema.
 
 ## Field index
 
-| Field                                       | Type                                                     | Default    | Purpose                                                                    |
-| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------- |
-| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                           |
-| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                            |
-| [`noStandardTags`](#nostandardtags)         | `boolean`                                                | `false`    | Start without the standard tag vocabulary.                                 |
-| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                           |
-| [`supportForTags`](#supportfortags)         | `object`                                                 | —          | Enable or disable individual tags.                                         |
-| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
-| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                         |
-| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
-| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                |
-| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                  |
-| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set rule severities for matching file globs.                               |
-| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                        |
-| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                 |
-| [`structureIgnore`](#structureignore)       | `string[]`                                               | —          | Exempt external classes from `structure-unknown-selector`.                 |
-| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
+| Field                                       | Type                                                     | Default    | Purpose                                                                                      |
+| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
+| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
+| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
+| [`noStandardTags`](#nostandardtags)         | `boolean`                                                | `false`    | Start without the standard tag vocabulary.                                                   |
+| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
+| [`supportForTags`](#supportfortags)         | `object`                                                 | —          | Enable or disable individual tags.                                                           |
+| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
+| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
+| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
+| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                                  |
+| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                                    |
+| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set rule severities for matching file globs.                                                 |
+| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                                          |
+| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                                   |
+| [`structureIgnore`](#structureignore)       | `string[] \| null`                                       | —          | Exempt external classes from `structure-unknown-selector`; `null` clears inherited patterns. |
+| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                                          |
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
@@ -201,7 +201,7 @@ Omitting either field keeps the inherited setting.
 
 ### Special merge behaviors
 
-Some fields have unique merging semantics. `structureIgnore` patterns are combined into a single array, while `overrides` are appended in order and evaluated last-match-wins. These behaviors allow you to layer rules without replacing base configurations.
+Some fields have unique merging semantics. `structureIgnore` patterns are combined into a single array; `null` clears inherited patterns, while an empty array adds none. `overrides` are appended in order and evaluated last-match-wins. These behaviors allow you to layer rules without replacing base configurations.
 
 <details>
 <summary>Show examples</summary>
@@ -952,6 +952,7 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 List external class names that are valid in `@structure` but aren't documented in the current scope.
 Entries can be literal names or simple globs, where `*` matches any run of characters.
+Use `null` to clear patterns inherited from extended configs; an empty array leaves them unchanged.
 
 <details>
 <summary>Show examples</summary>

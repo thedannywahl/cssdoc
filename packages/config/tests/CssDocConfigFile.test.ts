@@ -345,6 +345,26 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
   }
 });
 
+test("structureIgnore null clears inherited patterns while an empty array preserves them", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-structure-ignore-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", { structureIgnore: ["vendor-*", "utility"] });
+    write("reset.json", { extends: ["./base.json"], structureIgnore: null });
+    write("empty.json", { extends: ["./base.json"], structureIgnore: [] });
+
+    const reset = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+    expect(reset.getErrorSummary()).toBe("");
+    expect(reset.structureIgnore).toEqual([]);
+    const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+    expect(empty.getErrorSummary()).toBe("");
+    expect(empty.structureIgnore).toEqual(["vendor-*", "utility"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("render resets clear inherited options and restore surface defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-reset-"));
   const write = (name: string, value: object): void =>

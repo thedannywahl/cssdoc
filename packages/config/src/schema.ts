@@ -291,8 +291,8 @@ export const cssDocSchema: Record<string, unknown> = {
     },
     structureIgnore: {
       description:
-        "Class names to exempt from the structure-unknown-selector rule — legitimately-external classes (utilities, cross-component refs) referenced in @structure. Literal names or simple globs where * matches any run of characters (e.g. util-*).",
-      type: "array",
+        "Class names to exempt from the structure-unknown-selector rule — legitimately-external classes (utilities, cross-component refs) referenced in @structure. Literal names or simple globs where * matches any run of characters (e.g. util-*). Null clears inherited patterns.",
+      type: ["array", "null"],
       items: { type: "string" },
     },
     globalPrecedence: {

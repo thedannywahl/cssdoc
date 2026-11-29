@@ -155,6 +155,12 @@ function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): v
   }
 }
 
+/** Merges additive structure-ignore patterns, with null clearing inherited entries. */
+function mergeStructureIgnore(target: Set<string>, authored: readonly string[] | null): void {
+  if (authored === null) target.clear();
+  for (const pattern of authored ?? []) target.add(pattern);
+}
+
 /** Policy options for rule behavior families (`ruleOptions` in cssdoc.json). */
 export interface RuleOptionsConfig {
   /** Policy for reset-like values in decorator checks. */
@@ -259,7 +265,7 @@ interface RawConfig {
   overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: AuthoredRuleOptionsConfig | null;
   naming?: AuthoredNamingOverride | null;
-  structureIgnore?: string[];
+  structureIgnore?: string[] | null;
   globalPrecedence?: "base" | "global" | null;
   render?: AuthoredRenderConfig | null;
 }
@@ -298,7 +304,7 @@ interface ConfigFileInit {
   overrides: ResolvedRuleOverrideBlock[] | null;
   ruleOptions: AuthoredRuleOptionsConfig | null;
   naming: AuthoredNamingOverride | null;
-  structureIgnore: string[];
+  structureIgnore: string[] | null;
   globalPrecedence?: "base" | "global" | null;
   render: AuthoredRenderConfig | null;
 }
@@ -431,7 +437,7 @@ function providerAndRenderSettings(raw: RawConfig, filePath: string) {
           })),
     ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
     naming: raw.naming === undefined ? {} : raw.naming,
-    structureIgnore: raw.structureIgnore ?? [],
+    structureIgnore: raw.structureIgnore === undefined ? [] : raw.structureIgnore,
     globalPrecedence: raw.globalPrecedence,
     render: raw.render === undefined ? {} : raw.render,
   };
@@ -552,7 +558,7 @@ export class CssDocConfigFile {
       if (layer.globalPrecedence !== undefined) {
         globalPrecedence = layer.globalPrecedence ?? undefined;
       }
-      for (const g of layer.structureIgnore) structureIgnore.add(g);
+      mergeStructureIgnore(structureIgnore, layer.structureIgnore);
     }
 
     this.ruleSeverities = severities;
