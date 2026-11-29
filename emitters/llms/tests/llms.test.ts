@@ -1,8 +1,12 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { parseCssDocs } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { renderLlms } from "../src/index.ts";
+import { renderLlms, writeLlms } from "../src/index.ts";
 
 const CSS = `
 /**
@@ -98,4 +102,53 @@ test("omits internal records by default and includes them on request", () => {
 `);
   expect(renderLlms(entries)).not.toContain("author-note");
   expect(renderLlms(entries, { includeInternal: true })).toContain("## author-note [internal]");
+});
+
+test("summarizes less common component facets and modifier guidance", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.parts.push({ name: "content" });
+  entry.shadowParts.push({ name: "label", description: "Label text" }, { name: "icon" });
+  entry.pseudoElements.push({ name: "before", description: "Decoration" }, { name: "after" });
+  entry.states.push({ name: "disabled", kind: "pseudo-class" }, { name: "is-open", kind: "class" });
+  entry.slots.push({ name: "" }, { name: "actions" });
+  entry.functions.push({ name: "--scale", parameters: ["--size"] });
+  entry.cssPropertiesDeclared.push({ name: "--card-color" });
+  entry.layers.push({ name: "components" });
+  entry.modifiers.push(
+    { name: "old", prop: "old", deprecated: { note: "Use the new variant" } },
+    { name: "alternate", prop: "alternate", alias: { note: "Equivalent" } },
+  );
+  entry.deprecated = "Replace this component.";
+  entry.accessibility = "Provide a label.";
+  const digest = renderLlms([entry]);
+  expect(digest).toContain("- Shadow parts: `::part(label)` (Label text), `::part(icon)`");
+  expect(digest).toContain("- Parts: `.content`");
+  expect(digest).toContain("- Custom properties: `--card-color`");
+  expect(digest).toContain("- Pseudo-elements: `::before` (Decoration), `::after`");
+  expect(digest).toContain("- States: `:disabled`, `.is-open`");
+  expect(digest).toContain("- Slots: `(default)`, `actions`");
+  expect(digest).toContain("- Functions: `--scale(--size)`");
+  expect(digest).toContain("- Layers: `components`");
+  expect(digest).toContain("`-old` (deprecated Use the new variant)");
+  expect(digest).toContain("`-alternate` (alias Equivalent)");
+  expect(digest).toContain("Deprecated: Replace this component.");
+  expect(digest).toContain("- Accessibility: Provide a label.");
+});
+
+test("writes a digest to a nested output path from embedded CSS", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-llms-"));
+  try {
+    const outFile = join(directory, "nested", "llms.txt");
+    const result = writeLlms({
+      css: "<style>/** @component card */ .card {}</style>",
+      lang: "html",
+      outFile,
+      title: "Components",
+    });
+    expect(result.outFile).toBe(outFile);
+    expect(readFileSync(outFile, "utf8")).toContain("## card");
+    expect(readFileSync(outFile, "utf8")).toContain("# Components");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
