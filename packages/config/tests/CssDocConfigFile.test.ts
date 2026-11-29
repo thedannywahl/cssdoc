@@ -288,6 +288,50 @@ test("render destinations merge by reference and validate portable slugs", () =>
   }
 });
 
+test("inheritance policies merge by key and reset to field-specific defaults", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-inheritance-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      inheritance: {
+        fields: { summary: "local-only", examples: "prepend" },
+        remarkKinds: { troubleshooting: "prepend" },
+      },
+    });
+    write("child.json", {
+      extends: ["./base.json"],
+      inheritance: {
+        fields: { summary: null, examples: "append" },
+        remarkKinds: { troubleshooting: null, compat: "local-only" },
+      },
+    });
+    write("field-reset.json", {
+      extends: ["./base.json"],
+      inheritance: { fields: null },
+    });
+    write("full-reset.json", { extends: ["./base.json"], inheritance: null });
+    write("invalid.json", { inheritance: { remarkKinds: { compat: "fill" } } });
+
+    expect(CssDocConfigFile.loadFile(join(dir, "child.json")).inheritance).toEqual({
+      fields: { examples: "append" },
+      remarkKinds: { compat: "local-only" },
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "field-reset.json")).inheritance).toEqual({
+      fields: {},
+      remarkKinds: { troubleshooting: "prepend" },
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "full-reset.json")).inheritance).toEqual({
+      fields: {},
+      remarkKinds: {},
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).getErrorSummary()).toContain(
+      "inheritance/remarkKinds/compat",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("later inherited rule layers override earlier file matches", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
   try {

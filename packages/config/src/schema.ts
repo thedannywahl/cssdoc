@@ -286,6 +286,42 @@ export const cssDocSchema: Record<string, unknown> = {
         },
       ],
     },
+    inheritance: {
+      description:
+        "Per-field and per-remark-kind prose inheritance overrides; null clears inherited overrides so field-specific defaults apply.",
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            fields: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  additionalProperties: {
+                    enum: ["fill", "append", "prepend", "local-if-present", "local-only", null],
+                  },
+                },
+              ],
+            },
+            remarkKinds: {
+              anyOf: [
+                { type: "null" },
+                {
+                  type: "object",
+                  propertyNames: { pattern: releaseStagePattern },
+                  additionalProperties: {
+                    enum: ["append", "prepend", "local-if-present", "local-only", null],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
+    },
     rules: {
       description: "Per-rule severity overrides (off/warn/error); null clears inherited settings.",
       type: ["object", "null"],

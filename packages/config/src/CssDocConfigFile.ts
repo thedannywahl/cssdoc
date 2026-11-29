@@ -66,6 +66,54 @@ function mergeMembership(
   else if (reciprocity !== undefined) target.reciprocity = reciprocity;
 }
 
+/** Merge policies for inherited prose, selected by field or remark kind. */
+export type InheritancePolicy = "fill" | "append" | "prepend" | "local-if-present" | "local-only";
+
+/** Explicit prose inheritance policies; absent keys use the 1.0 field-specific defaults. */
+export interface InheritanceConfig {
+  fields: Readonly<Record<string, InheritancePolicy>>;
+  remarkKinds: Readonly<Record<string, Exclude<InheritancePolicy, "fill">>>;
+}
+
+/** Authored inheritance maps support whole-map and per-key resets. */
+interface AuthoredInheritanceConfig {
+  fields?: Readonly<Record<string, InheritancePolicy | null>> | null;
+  remarkKinds?: Readonly<Record<string, Exclude<InheritancePolicy, "fill"> | null>> | null;
+}
+
+/** Merges policy entries, deleting an inherited override when a value is reset. */
+function mergePolicyMap<T extends string>(
+  target: Record<string, T>,
+  next: Readonly<Record<string, T | null>> | null | undefined,
+): void {
+  if (next === null) {
+    for (const key of Object.keys(target)) delete target[key];
+    return;
+  }
+  for (const [key, value] of Object.entries(next ?? {})) {
+    if (value === null) delete target[key];
+    else target[key] = value;
+  }
+}
+
+/** Merges inheritance maps, preserving omission and explicit resets. */
+function mergeInheritance(
+  target: {
+    fields: Record<string, InheritancePolicy>;
+    remarkKinds: Record<string, Exclude<InheritancePolicy, "fill">>;
+  },
+  next: AuthoredInheritanceConfig | null | undefined,
+): void {
+  if (next === null) {
+    target.fields = {};
+    target.remarkKinds = {};
+    return;
+  }
+  if (!next) return;
+  mergePolicyMap(target.fields, next.fields);
+  mergePolicyMap(target.remarkKinds, next.remarkKinds);
+}
+
 /** Authored rule settings can clear one or all inherited explicit values. */
 type AuthoredRuleSeverities = Readonly<Record<string, RuleSeverityOverride | null>> | null;
 
@@ -401,6 +449,7 @@ interface RawConfig {
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   remarks?: RemarksSettings | null;
+  inheritance?: AuthoredInheritanceConfig | null;
   membership?: AuthoredMembershipConfig;
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
@@ -461,6 +510,7 @@ interface ConfigFileInit {
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   remarks?: RemarksSettings | null;
+  inheritance?: AuthoredInheritanceConfig | null;
   membership?: AuthoredMembershipConfig;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
@@ -470,6 +520,13 @@ interface ConfigFileInit {
   structureIgnore: string[] | null;
   globalPrecedence?: "base" | "global" | null;
   render: AuthoredRenderConfig | null;
+}
+
+/** Keeps the record-resolution policy maps grouped at the config-file load boundary. */
+function authoredResolutionPolicies(
+  raw: RawConfig,
+): Pick<ConfigFileInit, "inheritance" | "membership"> {
+  return { inheritance: raw.inheritance, membership: raw.membership };
 }
 
 /** Parses JSONC from disk and records syntax errors without throwing. */
@@ -776,6 +833,8 @@ export class CssDocConfigFile {
   readonly prose?: ProseSettings | null;
   /** Remark-kind policies declared by this file. */
   readonly remarks?: RemarksSettings | null;
+  /** Explicit prose inheritance policies, merged across `extends`. */
+  readonly inheritance: InheritanceConfig;
   /** Membership conflict and reciprocity policies, merged across `extends`. */
   readonly membership: Readonly<MembershipConfig>;
   /**
@@ -830,6 +889,10 @@ export class CssDocConfigFile {
     this.prose = init.prose;
     this.remarks = init.remarks;
     this.providers = init.providers;
+    const inheritance: {
+      fields: Record<string, InheritancePolicy>;
+      remarkKinds: Record<string, Exclude<InheritancePolicy, "fill">>;
+    } = { fields: {}, remarkKinds: {} };
     const membership = { ...DEFAULT_MEMBERSHIP };
     const severities: Record<string, RuleSeverityOverride> = {};
     const naming: NamingOverride = {};
@@ -844,6 +907,7 @@ export class CssDocConfigFile {
       if (layer.overrides === null) overrides.length = 0;
       else overrides.push(...layer.overrides);
       mergeNaming(naming, layer.naming);
+      mergeInheritance(inheritance, layer.inheritance);
       mergeMembership(membership, layer.membership);
       mergeRuleOptions(ruleOptions, layer.ruleOptions);
       mergeRender(render, layer.render);
@@ -854,6 +918,10 @@ export class CssDocConfigFile {
     }
 
     this.ruleSeverities = severities;
+    this.inheritance = {
+      fields: { ...inheritance.fields },
+      remarkKinds: { ...inheritance.remarkKinds },
+    };
     this.membership = membership;
     this.ruleOverrides = overrides;
     this.naming = naming;
@@ -1004,7 +1072,6 @@ export class CssDocConfigFile {
       const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
       const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
-      const ruleOptions = validatedRuleOptions(raw.ruleOptions, messages);
       return new CssDocConfigFile({
         filePath,
         fileNotFound: false,
@@ -1019,9 +1086,10 @@ export class CssDocConfigFile {
         inlineComments: raw.inlineComments,
         prose,
         remarks,
-        membership: raw.membership,
+        ...authoredResolutionPolicies(raw),
         ...providerAndRenderSettings(raw, filePath, messages),
-        ruleOptions: ruleOptions ?? (raw.ruleOptions === null ? null : {}),
+        ruleOptions:
+          validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });
     } finally {
       visited.delete(filePath);

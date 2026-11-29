@@ -52,6 +52,10 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
     "conflicts": "unresolved",
     "reciprocity": "infer",
   },
+  "inheritance": {
+    "fields": { "summary": "local-only" },
+    "remarkKinds": { "troubleshooting": "prepend" },
+  },
   "render": {
     "destinations": {
       "source(\"src/forms.css\")::component:button": "forms/button",
@@ -74,6 +78,7 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 | `prose`               | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                                                                                                                    |
 | `remarks`             | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                                                                                                       |
 | `membership`          | Resolve membership claims with `conflicts` (`unresolved`, `prefer-child`, `prefer-unique-parent`) and `reciprocity` (`infer`, `require`). Omitted fields use the documented defaults; `null` resets to those defaults. |
+| `inheritance`         | Set merge policies by prose field or remark kind. Unset single-value fields default to `fill`; repeatable prose defaults to `append`. `null` restores the applicable default.                                          |
 | `render.destinations` | Map a record reference to a portable, extensionless output slug. Values use lowercase, hyphenated path segments; entries merge across `extends`, and `null` resets an entry or the map.                                |
 | `ruleOptions`         | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists.                                                                                        |
 

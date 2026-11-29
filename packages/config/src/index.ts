@@ -42,6 +42,8 @@ export {
   type ProviderRef,
   type ResolvedRuleOverrideBlock,
   type RuleOverrideBlock,
+  type InheritanceConfig,
+  type InheritancePolicy,
   type MembershipConfig,
   type RuleOptionsConfig,
   type SinceFormat,
