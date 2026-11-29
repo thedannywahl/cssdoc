@@ -94,6 +94,12 @@ export interface RuleOptionsConfig {
   };
 }
 
+/** Merges explicitly authored options within each policy family. */
+function mergeRuleOptions(target: RuleOptionsConfig, next: RuleOptionsConfig): void {
+  if (next.values !== undefined) target.values = { ...target.values, ...next.values };
+  if (next.sealed !== undefined) target.sealed = { ...target.sealed, ...next.sealed };
+}
+
 /**
  * An upstream cssdoc provider this config consumes. `path` points at the provider's published model
  * (`model.json`, the JSON emitter's output) or a source stylesheet (`.css`/`.scss`/…) — resolved
@@ -411,7 +417,7 @@ export class CssDocConfigFile {
       Object.assign(severities, layer.rules);
       overrides.push(...layer.overrides);
       Object.assign(naming, layer.naming);
-      Object.assign(ruleOptions, layer.ruleOptions);
+      mergeRuleOptions(ruleOptions, layer.ruleOptions);
       mergeRender(layer.render);
       globalPrecedence = layer.globalPrecedence ?? globalPrecedence;
       for (const g of layer.structureIgnore) structureIgnore.add(g);

@@ -107,6 +107,41 @@ test("later inherited rule layers override earlier file matches", () => {
   }
 });
 
+test("empty rule option families preserve inherited policy fields", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-options-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({
+        ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
+      }),
+    );
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ extends: ["./base.json"], ruleOptions: { values: {}, sealed: {} } }),
+    );
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleOptions).toEqual({
+      values: { allowInherit: true },
+      sealed: { mode: "compat" },
+    });
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        extends: ["./base.json"],
+        ruleOptions: { values: { allowInherit: false }, sealed: { mode: "strict" } },
+      }),
+    );
+    expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).ruleOptions).toEqual({
+      values: { allowInherit: false },
+      sealed: { mode: "strict" },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {
