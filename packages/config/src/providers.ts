@@ -81,7 +81,9 @@ function loadModel(file: string): CssDocEntry[] {
 
 /** Parse a provider source stylesheet with its own governing `cssdoc.json` convention. */
 function loadStylesheet(file: string): CssDocEntry[] {
-  const configuration = CssDocConfigFile.loadForFolder(dirname(file)).toConfiguration();
+  const config = CssDocConfigFile.loadForFolder(dirname(file));
+  if (config.hasErrors) throw new Error(config.getErrorSummary());
+  const configuration = config.toConfiguration();
   return parseCssDocs(readFileSync(file, "utf8"), { configuration, fileName: file });
 }
 
@@ -211,4 +213,16 @@ export function resolveProviders(
   }
 
   return { entries, messages, href: (className) => hrefByClass.get(stripDot(className)) };
+}
+
+/**
+ * Resolve providers for a lint host, rejecting incomplete provider sets.
+ *
+ * @param config - The config declaring the providers.
+ * @returns Resolved provider entries and links.
+ */
+export function resolveProvidersOrThrow(config: CssDocConfigFile): ResolvedProviders {
+  const providers = resolveProviders(config);
+  if (providers.messages.length > 0) throw new Error(providers.messages.join("\n"));
+  return providers;
 }

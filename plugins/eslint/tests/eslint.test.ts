@@ -96,18 +96,25 @@ test("the rule passes configured rule options to authoring checks", () => {
   }
 });
 
-test("the rule rejects an invalid inherited config", () => {
+test.each([
+  [
+    "invalid inherited config",
+    { extends: ["./base.json"] },
+    'additional properties: "unknown-rule"',
+  ],
+  ["unavailable provider", { providers: [{ path: "./missing.css" }] }, "missing.css"],
+])("the rule rejects an %s", (_name, config, error) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-invalid-config-"));
   try {
     writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
-    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ extends: ["./base.json"] }));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(config));
     expect(() =>
       new Linter({ cwd: dir }).verify(
         ".card { color: red; }",
         plugin.configs.recommended,
         join(dir, "a.css"),
       ),
-    ).toThrow('additional properties: "unknown-rule"');
+    ).toThrow(error);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

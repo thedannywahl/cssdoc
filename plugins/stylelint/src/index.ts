@@ -16,7 +16,7 @@
  */
 import { dirname } from "node:path";
 
-import { createConfigLoader, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { type NamingRules, type RuleName, type RuleSeverity, lintCssDocs } from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
@@ -101,7 +101,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
     modifierConvention: secondaryOptions?.modifierConvention ?? configFile.modifierConvention,
     naming: { ...configFile.naming, ...secondaryOptions?.naming },
     structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
-    providerEntries: resolveProviders(configFile).entries,
+    providerEntries: resolveProvidersOrThrow(configFile).entries,
   });
 }
 

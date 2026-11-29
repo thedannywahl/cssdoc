@@ -505,6 +505,28 @@ test("resolveProviders reports an unresolvable provider without throwing", () =>
   expect(messages[0]).toContain("missing.json");
 });
 
+test("resolveProviders reports invalid configuration governing a provider stylesheet", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-config-error-"));
+  try {
+    mkdirSync(join(dir, "provider"));
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ providers: [{ path: "./provider/components.css" }] }),
+    );
+    writeFileSync(
+      join(dir, "provider", "cssdoc.json"),
+      JSON.stringify({ rules: { "unknown-rule": "warn" } }),
+    );
+    writeFileSync(join(dir, "provider", "components.css"), ".button { color: red; }");
+    const result = resolveProviders(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")));
+    expect(result.entries).toEqual([]);
+    expect(result.messages.join("\n")).toContain('additional properties: "unknown-rule"');
+    expect(result.messages.join("\n")).toContain("components.css");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resolveProviders expands stylesheet globs and reports unmatched patterns", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-globs-"));
   try {

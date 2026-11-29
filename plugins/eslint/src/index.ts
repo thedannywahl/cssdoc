@@ -37,7 +37,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { createConfigLoader, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
@@ -211,7 +211,7 @@ const validDocComments: RuleModule = {
           modifierConvention: options.modifierConvention ?? configFile.modifierConvention,
           naming: { ...configFile.naming, ...options.naming },
           structureIgnore: options.structureIgnore ?? configFile.structureIgnore,
-          providerEntries: resolveProviders(configFile).entries,
+          providerEntries: resolveProvidersOrThrow(configFile).entries,
         });
         for (const violation of violations) {
           // A full span narrows the reported range to the offending rule/tag; without one, fall back

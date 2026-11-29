@@ -27,6 +27,7 @@ export {
 } from "./CssDocConfigFile.ts";
 export {
   resolveProviders,
+  resolveProvidersOrThrow,
   type ResolveProvidersOptions,
   type ResolvedProviders,
 } from "./providers.ts";
@@ -46,6 +47,7 @@ export function createConfigLoader(): (folder: string) => CssDocConfigFile {
       if (config.hasErrors) throw new Error(config.getErrorSummary());
       cache.set(folder, config);
     }
+
     return config;
   };
 }

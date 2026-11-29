@@ -119,8 +119,8 @@ before its descendants. Missing extended files and circular references produce c
 For each layer, matching file overrides apply after that layer's general rules; later layers then
 take precedence, even over matching overrides from earlier layers. Rule option families merge by
 field, so an empty family object doesn't clear inherited settings. The CLI and linter plugins stop
-on invalid configurations instead of linting with partial settings; the language server reports
-configuration errors in its log.
+on invalid configurations or unavailable providers instead of linting with partial context; the
+language server reports configuration and provider errors in its log.
 
 ### Basic extends
 

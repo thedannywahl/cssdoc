@@ -58,13 +58,20 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   expect(result?.violations).toEqual([]);
 });
 
-test("lintFiles rejects an invalid inherited config instead of using defaults", () => {
+test.each([
+  [
+    "invalid inherited config",
+    { extends: ["./base.json"] },
+    'additional properties: "unknown-rule"',
+  ],
+  ["unavailable provider", { providers: [{ path: "./missing.css" }] }, "missing.css"],
+])("lintFiles rejects an %s instead of using partial context", (_name, config, error) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-config-"));
   try {
     writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
-    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ extends: ["./base.json"] }));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(config));
     writeFileSync(join(dir, "a.css"), ".button { color: red; }");
-    expect(() => lintFiles(["*.css"], dir)).toThrow('additional properties: "unknown-rule"');
+    expect(() => lintFiles(["*.css"], dir)).toThrow(error);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

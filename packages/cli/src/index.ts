@@ -9,7 +9,7 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { createConfigLoader, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, type LintOptions, type Violation } from "@cssdoc/lint-core";
 
@@ -186,7 +186,7 @@ export function lintFiles(
       modifierConvention: configFile.modifierConvention,
       naming: configFile.naming,
       structureIgnore: configFile.structureIgnore,
-      providerEntries: resolveProviders(configFile).entries,
+      providerEntries: resolveProvidersOrThrow(configFile).entries,
     };
     let source = readFileSync(file, "utf8");
     let violations = lintCssDocs(source, lintOptions);

@@ -49,18 +49,25 @@ const lintRanged = async (
   }));
 };
 
-test("the rule rejects an invalid inherited config", async () => {
+test.each([
+  [
+    "invalid inherited config",
+    { extends: ["./base.json"] },
+    'additional properties: "unknown-rule"',
+  ],
+  ["unavailable provider", { providers: [{ path: "./missing.css" }] }, "missing.css"],
+])("the rule rejects an %s", async (_name, config, error) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-stylelint-invalid-config-"));
   try {
     writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
-    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ extends: ["./base.json"] }));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(config));
     await expect(
       stylelint.lint({
         code: ".card { color: red; }",
         codeFilename: join(dir, "a.css"),
         config: { plugins: [plugin], rules: { [ruleName]: true } },
       }),
-    ).rejects.toThrow('additional properties: "unknown-rule"');
+    ).rejects.toThrow(error);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
