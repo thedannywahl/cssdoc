@@ -39,6 +39,7 @@ import {
   type ResolvedNaming,
   type RuleOptions,
   type RuleSeverities,
+  type RuleSeveritiesByTag,
   type RuleSeverity,
   type UsageOptions,
   hasExplicitRuleSeverity,
@@ -151,15 +152,50 @@ export {
  * severity onto the rest. This is the single place severity/enablement is decided — every host inherits
  * it. Aspects emit a placeholder `warning`; this overrides it.
  */
-function applySeverities(diagnostics: Diagnostic[], severities: RuleSeverities): Diagnostic[] {
+function applySeverities(
+  diagnostics: Diagnostic[],
+  severities: RuleSeverities,
+  tagSeverities?: RuleSeveritiesByTag,
+  tagForDiagnostic?: (diagnostic: Diagnostic) => string | undefined,
+): Diagnostic[] {
   const configuredSeverities: Readonly<Record<string, RuleSeverity | undefined>> = severities;
   const out: Diagnostic[] = [];
   for (const d of diagnostics) {
-    const severity = configuredSeverities[d.rule] ?? "warn";
+    const tag = tagForDiagnostic?.(d);
+    const severity =
+      (tag && tagSeverities?.[tag]?.[d.rule]) ?? configuredSeverities[d.rule] ?? "warn";
     if (severity === "off") continue;
     out.push({ ...d, severity: severity === "error" ? "error" : "warning" });
   }
   return out;
+}
+
+/** Orders source positions for source-preserving diagnostic-to-tag association. */
+function compareSourcePositions(
+  left: NonNullable<Diagnostic["span"]>["start"],
+  right: NonNullable<Diagnostic["span"]>["start"],
+): number {
+  return left.line - right.line || left.column - right.column;
+}
+
+/** Finds the canonical authored block tag containing a diagnostic's source position. */
+function authoredTagForDiagnostic(index: CssDocIndex, diagnostic: Diagnostic): string | undefined {
+  const start = diagnostic.span?.start;
+  if (!start) return undefined;
+  for (const recordInfo of index.records) {
+    if (diagnostic.record !== undefined && recordInfo.entry.name !== diagnostic.record) continue;
+    for (const tag of recordInfo.authoredDocTags ?? []) {
+      if (
+        tag.canonicalName &&
+        tag.span &&
+        compareSourcePositions(tag.span.start, start) <= 0 &&
+        compareSourcePositions(start, tag.span.end) < 0
+      ) {
+        return tag.canonicalName;
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Constructs one grammar diagnostic with the index's authored source location. */
@@ -899,6 +935,7 @@ export const ASPECTS = [
  * @param structureIgnore - Class names or glob patterns exempt from structure selector checks.
  * @param siblingIndex - Project-wide records used for sibling references; defaults to `index`.
  * @param ruleOptions - Additional rule-specific options.
+ * @param tagSeverities - Optional tag-scoped rule overrides, keyed by canonical tag name.
  * @returns Diagnostics for the indexed records.
  */
 export function lintModel(
@@ -910,6 +947,7 @@ export function lintModel(
   // sibling component defined elsewhere. Defaults (in `record.model`) to `index` — single-sheet linting.
   siblingIndex?: CssDocIndex,
   ruleOptions?: RuleOptions,
+  tagSeverities?: RuleSeveritiesByTag,
 ): Diagnostic[] {
   const effectiveSeverities = { ...severities };
   if (
@@ -929,6 +967,8 @@ export function lintModel(
       ...customProperty.model(index),
     ],
     effectiveSeverities,
+    tagSeverities,
+    (diagnostic) => authoredTagForDiagnostic(index, diagnostic),
   );
 }
 

@@ -1014,6 +1014,565 @@
         }
       }
     },
+    "ruleSeveritiesByTag": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "propertyNames": {
+        "pattern": "^@?[A-Za-z][A-Za-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "missing-summary": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-release-stage": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "undocumented-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "undocumented-part": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "undocumented-css-part": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "component-name-case": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "part-name-case": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "deprecated-requires-canonical": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "alias-requires-canonical": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "name-not-in-css": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "duplicate-record-id": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "duplicate-record-id-cross-kind": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "structure-unknown-selector": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "structure-unknown-record": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "structure-ambiguous-record": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-annotation-ref": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "readonly-redefinition": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "sealed-reset-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "member-of-unknown-component": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "private-member-orphaned": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "members-unknown-component": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "affects-unknown-component": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "conflicting-global-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "invalid-default-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "invalid-property-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "invalid-fallback-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "cssdoc-directive": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "record-summary-conflict": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "malformed-tag-header": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "missing-prose-divider": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "duplicate-singleton-tag": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "duplicate-singleton-metadata": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "invalid-surface-subject": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "inheritance-cycle": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "conflicting-annotation-definition": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-block-tag": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "disabled-block-tag": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-remark-kind": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "disabled-remark-kind": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "invalid-inline-tag": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-inline-tag": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "empty-prose": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "surface-not-found": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "ambiguous-surface": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "undocumented-surface": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "conflicting-token-description": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "property-descriptor-conflict": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "reference-not-found": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "ambiguous-reference": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "relationship-conflict": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "restriction-mismatch": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "modifier-guidance-mismatch": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "public-ref-to-private-annotation": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unsafe-prose-link": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "since-format": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "tag-order": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "missing-membership-reciprocity": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "record-deprecation-requires-replacement": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "markdown-unclosed-fence": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "markdown-in-plain-prose": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "restricted-member-outside-structure": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "deprecated-modifier": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "disallowed-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-state": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-part": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-custom-property": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "description": "Per-tag rule severity overrides; null clears inherited tag-scoped settings and null entries reset one tag."
+    },
     "overrides": {
       "description": "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
       "type": [
@@ -1587,6 +2146,565 @@
                 ]
               }
             }
+          },
+          "ruleSeveritiesByTag": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "propertyNames": {
+              "pattern": "^@?[A-Za-z][A-Za-z0-9-]*$"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "missing-summary": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-release-stage": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "undocumented-modifier": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "undocumented-part": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "undocumented-css-part": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "component-name-case": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "part-name-case": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "deprecated-requires-canonical": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "alias-requires-canonical": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "name-not-in-css": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "duplicate-record-id": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "duplicate-record-id-cross-kind": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "structure-unknown-selector": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "structure-unknown-record": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "structure-ambiguous-record": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-annotation-ref": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "readonly-redefinition": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "sealed-reset-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "member-of-unknown-component": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "private-member-orphaned": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "members-unknown-component": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "affects-unknown-component": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "conflicting-global-modifier": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "invalid-default-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "invalid-property-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "invalid-fallback-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "cssdoc-directive": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "record-summary-conflict": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "malformed-tag-header": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "missing-prose-divider": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "duplicate-singleton-tag": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "duplicate-singleton-metadata": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "invalid-surface-subject": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "inheritance-cycle": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "conflicting-annotation-definition": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-block-tag": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "disabled-block-tag": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-remark-kind": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "disabled-remark-kind": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "invalid-inline-tag": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-inline-tag": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "empty-prose": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "surface-not-found": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "ambiguous-surface": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "undocumented-surface": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "conflicting-token-description": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "property-descriptor-conflict": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "reference-not-found": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "ambiguous-reference": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "relationship-conflict": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "restriction-mismatch": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "modifier-guidance-mismatch": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "public-ref-to-private-annotation": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unsafe-prose-link": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "since-format": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "tag-order": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "missing-membership-reciprocity": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "record-deprecation-requires-replacement": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "markdown-unclosed-fence": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "markdown-in-plain-prose": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "restricted-member-outside-structure": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-modifier": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "deprecated-modifier": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "disallowed-element": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-state": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-part": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unknown-custom-property": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "description": "Per-tag rule severity overrides for matching files."
           }
         }
       }

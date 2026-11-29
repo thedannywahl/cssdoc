@@ -55,6 +55,26 @@ test("missing-summary is off by default and can be enabled", () => {
   expect(v[0].fix?.edits[0]?.text).toBe(" * @summary - TODO.\n");
 });
 
+test("tag-scoped severity overrides apply through the author lint API", () => {
+  const css = `/**
+ * @component button - Button.
+ * @summary Missing divider.
+ * @deprecated Legacy text without a divider.
+ */
+.button {}`;
+  const violations = lintCssDocs(css, {
+    rules: { "missing-prose-divider": "error" },
+    ruleSeveritiesByTag: { summary: { "missing-prose-divider": "off" } },
+  });
+  expect(byRule(violations, "missing-prose-divider")).toMatchObject([
+    {
+      rule: "missing-prose-divider",
+      message: 'Prose on "@deprecated" must be preceded by "-" or "—".',
+      severity: "error",
+    },
+  ]);
+});
+
 test("directives: disable, disable-next-line, and expect-error suppress and verify", () => {
   const missing = "/**\n * @component chip\n */\n.chip { color: red; }"; // no @summary → missing-summary
   expect(byRule(lintWithMissingSummary(missing), "missing-summary")).toHaveLength(1); // baseline

@@ -30,6 +30,11 @@ export type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 /** A resolved severity for every rule. */
 export type RuleSeverities = Record<RuleId, RuleSeverity>;
 
+/** Explicit rule severity overrides by canonical authored tag name. */
+export type RuleSeveritiesByTag = Readonly<
+  Record<string, Readonly<Record<string, RuleSeverity | undefined>>>
+>;
+
 /** Explicit overrides stay associated with resolved maps for options with conditional defaults. */
 const explicitRuleSeverities = new WeakMap<RuleSeverities, ReadonlySet<string>>();
 

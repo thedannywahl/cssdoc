@@ -37,6 +37,21 @@ const releaseStagePattern = LOWERCASE_HYPHENATED_NAME.source;
 const ruleSeverities: Record<string, unknown> = Object.fromEntries(
   Object.keys(RULE_CATALOG).map((name) => [name, { enum: ["off", "warn", "error", null] }]),
 );
+/** JSON Schema fragment for tag-keyed severity maps, including explicit reset forms. */
+const ruleSeveritiesByTag: Record<string, unknown> = {
+  type: ["object", "null"],
+  propertyNames: { pattern: "^@?[A-Za-z][A-Za-z0-9-]*$" },
+  additionalProperties: {
+    anyOf: [
+      { type: "null" },
+      {
+        type: "object",
+        additionalProperties: false,
+        properties: ruleSeverities,
+      },
+    ],
+  },
+};
 
 /** The JSON Schema (draft-07) describing a valid `cssdoc.json`. */
 export const cssDocSchema: Record<string, unknown> = {
@@ -343,6 +358,11 @@ export const cssDocSchema: Record<string, unknown> = {
       additionalProperties: false,
       properties: ruleSeverities,
     },
+    ruleSeveritiesByTag: {
+      ...ruleSeveritiesByTag,
+      description:
+        "Per-tag rule severity overrides; null clears inherited tag-scoped settings and null entries reset one tag.",
+    },
     overrides: {
       description:
         "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
@@ -362,6 +382,10 @@ export const cssDocSchema: Record<string, unknown> = {
             type: ["object", "null"],
             additionalProperties: false,
             properties: ruleSeverities,
+          },
+          ruleSeveritiesByTag: {
+            ...ruleSeveritiesByTag,
+            description: "Per-tag rule severity overrides for matching files.",
           },
         },
       },

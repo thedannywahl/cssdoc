@@ -181,6 +181,7 @@ export function lintFiles(
     const lintOptions: LintOptions = {
       configuration: configFile.toConfiguration(),
       rules: configFile.ruleSeveritiesForFile(file),
+      ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
       ruleOptions: configFile.ruleOptions,
       modifierConvention: configFile.modifierConvention ?? undefined,
       naming: configFile.naming,

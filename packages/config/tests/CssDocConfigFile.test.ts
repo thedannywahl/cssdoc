@@ -517,6 +517,108 @@ test("rule resets clear inherited explicit severities in layer and file order", 
   }
 });
 
+test("tag-scoped severities resolve aliases and apply with layer and file precedence", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rules-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
+      rules: { "missing-prose-divider": "warn" },
+      ruleSeveritiesByTag: {
+        modifierAlias: { "missing-prose-divider": "error", "malformed-tag-header": "off" },
+      },
+      overrides: [
+        {
+          files: "*.css",
+          rules: { "missing-prose-divider": "error" },
+          ruleSeveritiesByTag: { part: { "malformed-tag-header": "error" } },
+        },
+      ],
+    });
+    write("child.json", {
+      extends: ["./base.json"],
+      rules: { "missing-prose-divider": "off" },
+      ruleSeveritiesByTag: {
+        modifier: { "missing-prose-divider": "warn" },
+      },
+      overrides: [
+        {
+          files: "special.css",
+          rules: { "missing-prose-divider": "warn" },
+          ruleSeveritiesByTag: { modifier: { "missing-prose-divider": "error" } },
+        },
+      ],
+    });
+
+    const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeveritiesByTagForFile(join(dir, "ordinary.css"))).toEqual({
+      modifier: { "malformed-tag-header": "off", "missing-prose-divider": "warn" },
+      part: { "malformed-tag-header": "error" },
+    });
+    expect(config.ruleSeveritiesByTagForFile(join(dir, "special.css"))).toEqual({
+      modifier: { "malformed-tag-header": "off", "missing-prose-divider": "error" },
+      part: { "malformed-tag-header": "error" },
+    });
+    expect(config.ruleSeveritiesByTagForFile()).toEqual({
+      modifier: { "malformed-tag-header": "off", "missing-prose-divider": "warn" },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("tag-scoped severity maps validate canonical keys and preserve explicit resets", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rule-resets-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
+      rules: { "missing-prose-divider": "warn" },
+      ruleSeveritiesByTag: {
+        summary: { "missing-prose-divider": "error" },
+        modifier: { "malformed-tag-header": "off" },
+      },
+    });
+    write("entry-reset.json", {
+      extends: ["./base.json"],
+      ruleSeveritiesByTag: {
+        summary: null,
+        modifier: { "malformed-tag-header": null },
+      },
+    });
+    write("whole-reset.json", {
+      extends: ["./base.json"],
+      ruleSeveritiesByTag: null,
+    });
+    write("unknown.json", {
+      ruleSeveritiesByTag: { notRegistered: { "missing-prose-divider": "error" } },
+    });
+    write("duplicate.json", {
+      tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
+      ruleSeveritiesByTag: {
+        modifier: { "missing-prose-divider": "warn" },
+        modifierAlias: { "missing-prose-divider": "error" },
+      },
+    });
+
+    expect(
+      CssDocConfigFile.loadFile(join(dir, "entry-reset.json")).ruleSeveritiesByTagForFile(),
+    ).toEqual({});
+    expect(
+      CssDocConfigFile.loadFile(join(dir, "whole-reset.json")).ruleSeveritiesByTagForFile(),
+    ).toEqual({});
+    expect(CssDocConfigFile.loadFile(join(dir, "unknown.json")).getErrorSummary()).toContain(
+      'Unknown tag "notRegistered" in ruleSeveritiesByTag',
+    );
+    expect(CssDocConfigFile.loadFile(join(dir, "duplicate.json")).getErrorSummary()).toContain(
+      'Duplicate tag "modifier" in ruleSeveritiesByTag after alias resolution',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("empty rule option families preserve inherited policy fields", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-options-"));
   try {

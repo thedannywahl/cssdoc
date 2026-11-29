@@ -40,6 +40,7 @@ import {
   type ResolvedNaming,
   type RuleOptions,
   type RuleSeverities,
+  type RuleSeveritiesByTag,
   applyDirectives,
   checkClassUsage,
   checkPropertyAssignments,
@@ -890,10 +891,24 @@ export interface ConfigScope {
   severities: RuleSeverities;
   /** Resolve rule severities for a document path, including file overrides. */
   severitiesForFile?: (path: string) => RuleSeverities;
+  /** Resolve tag-scoped rule severities for a document path. */
+  tagSeveritiesForFile?: (path: string) => RuleSeveritiesByTag;
+  /** Tag-scoped rule severities when no document path is available. */
+  tagSeverities?: RuleSeveritiesByTag;
   ruleOptions?: RuleOptions;
   naming: ResolvedNaming;
   /** Class names exempt from the `structure-unknown-selector` rule. */
   structureIgnore?: readonly string[];
+}
+
+/** Selects file-specific global rule settings, falling back to the scope defaults. */
+function severitiesForPath(scope: ConfigScope, path?: string): RuleSeverities {
+  return path ? (scope.severitiesForFile?.(path) ?? scope.severities) : scope.severities;
+}
+
+/** Selects file-specific tag rule settings when a document path is available. */
+function tagSeveritiesForPath(scope: ConfigScope, path?: string): RuleSeveritiesByTag | undefined {
+  return path ? scope.tagSeveritiesForFile?.(path) : scope.tagSeverities;
 }
 
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
@@ -1525,9 +1540,7 @@ export class CssDocLanguageService {
   ): LspDiagnostic[] {
     const out: LspDiagnostic[] = [];
     const index = scope.siblingIndex ?? scope.index;
-    const severities = path
-      ? (scope.severitiesForFile?.(path) ?? scope.severities)
-      : scope.severities;
+    const severities = severitiesForPath(scope, path);
     for (const candidate of this.modifierUsages(text, scope)) {
       const { usage, start, end } = candidate;
       for (const diagnostic of checkClassUsage([usage], index, severities)) {
@@ -1605,6 +1618,7 @@ export class CssDocLanguageService {
         scope.structureIgnore,
         scope.siblingIndex ?? scope.index,
         scope.ruleOptions,
+        tagSeveritiesForPath(scope, path),
       );
       const scopedModelDiagnostics =
         scope.providerScopeComplete === false

@@ -26,6 +26,7 @@ import {
   type NamingRules,
   type RuleOptions,
   type RuleSeverity,
+  type RuleSeveritiesByTag,
   type Severity,
 } from "@cssdoc/providers";
 
@@ -34,6 +35,7 @@ export type {
   RuleId,
   RuleOptions,
   RuleSeverities,
+  RuleSeveritiesByTag,
   RuleSeverity,
   Severity,
 } from "@cssdoc/providers";
@@ -74,6 +76,8 @@ export interface LintOptions {
    * `off`.
    */
   rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  /** Tag-scoped rule severities from the resolved cssdoc configuration. */
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
   /** Rule-specific behavior options. */
   ruleOptions?: RuleOptions;
   /** Name-case conventions to enforce (`component`/`part`); drives the `*-name-case` rules. */
@@ -125,6 +129,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
             )
           : index,
         options.ruleOptions,
+        options.ruleSeveritiesByTag,
       ),
       ...checkPropertyAssignments(assignments, index, severities), // invalid-property-value
       ...checkPropertyUsage(usages, index, {}, severities), // invalid-fallback-value (unknown-property opt-in, off here)

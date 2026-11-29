@@ -97,6 +97,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
       ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
       ...secondaryOptions?.rules,
     },
+    ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
     ruleOptions: configFile.ruleOptions,
     modifierConvention:
       secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,

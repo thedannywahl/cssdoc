@@ -74,6 +74,12 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
     "propertyNamespaces": ["acme"],
     "sinceFormat": "semver",
   },
+  "rules": {
+    "missing-prose-divider": "error",
+  },
+  "ruleSeveritiesByTag": {
+    "@summary": { "empty-prose": "off" },
+  },
 }
 ```
 
@@ -89,6 +95,8 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 | `inheritance`         | Set merge policies by prose field or remark kind. Unset single-value fields default to `fill`; repeatable prose defaults to `append`. `null` restores the applicable default.                                                         |
 | `render.destinations` | Map a record reference to a portable, extensionless output slug. Values use lowercase, hyphenated path segments; entries merge across `extends`, and `null` resets an entry or the map.                                               |
 | `ruleOptions`         | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists.                                                                                                       |
+| `rules`               | Set general rule severities (`off`, `warn`, `error`); `null` clears inherited explicit values.                                                                                                                                        |
+| `ruleSeveritiesByTag` | Set rule severities for canonical tags; aliases resolve after config inheritance. Matching file overrides accept the same shape.                                                                                                      |
 
 `ruleOptions.tagOrder` accepts `remarks`, `remarks.<kind>`, `example`, and
 `example.<label>` entries. A specific kind or label overrides its parent entry; unlisted blocks
@@ -102,6 +110,9 @@ canonical parent tags that support metadata headers and select an argument rule:
 flag, `optional` accepts either form, and `required` requires non-whitespace argument text. Parent
 aliases resolve to their canonical tags; unknown, unsupported, or canonically duplicated parents
 invalidate that definition. Header metadata uses these constraints without changing prose usage.
+For lint configuration, same-layer tag-specific severities take precedence over general severities;
+a later layer's general severity supersedes an earlier tag-specific severity. `null` clears an
+inherited tag map, tag entry, or rule entry.
 
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses

@@ -408,6 +408,30 @@ test("custom inline metadata enforces configured parent scopes and argument pres
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5, 6]);
 });
 
+test("tag-scoped severities override general rules for the matching authored tag", () => {
+  const source = `/**
+ * @component button - Button.
+ * @summary Summary without a divider.
+ * @deprecated Legacy text without a divider.
+ */
+.button {}`;
+  const diagnostics = lintModel(
+    createIndex(source),
+    resolveRuleSeverities({ "missing-prose-divider": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { summary: { "missing-prose-divider": "off" } },
+  );
+  expect(diagnostics.filter(({ rule }) => rule === "missing-prose-divider")).toMatchObject([
+    {
+      message: 'Prose on "@deprecated" must be preceded by "-" or "—".',
+      severity: "error",
+    },
+  ]);
+});
+
 test("structured tag bodies aren't mistaken for prose that needs a divider", () => {
   const sourceIndex = createIndex(`/**
  * @component card

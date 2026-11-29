@@ -43,6 +43,43 @@ export interface MembershipConfig {
   reciprocity: "infer" | "require";
 }
 
+/** Builds the effective tag vocabulary used to validate tag-keyed configuration. */
+function effectiveTagConfiguration(
+  extendsFiles: readonly CssDocConfigFile[],
+  definitions: readonly CssDocTagDefinition[],
+): CssDocConfiguration {
+  const configuration = new CssDocConfiguration();
+  applyParserLayers(configuration, configLayers(extendsFiles));
+  configuration.addTagDefinitions(definitions, true);
+  return configuration;
+}
+
+/** Resolves authored tag keys to canonical names and rejects unknown or duplicate targets. */
+function validatedTagRuleSeverities(
+  authored: AuthoredRuleSeveritiesByTag | undefined,
+  configuration: CssDocConfiguration,
+  messages: string[],
+): AuthoredRuleSeveritiesByTag | undefined {
+  if (authored === undefined || authored === null) return authored;
+  const resolved: Record<string, AuthoredRuleSeverities> = {};
+  for (const [authoredTag, severities] of Object.entries(authored)) {
+    const definition = configuration.tryGetTagDefinition(authoredTag);
+    if (!definition) {
+      messages.push(`Unknown tag ${JSON.stringify(authoredTag)} in ruleSeveritiesByTag.`);
+      continue;
+    }
+    const canonical = definition.canonicalName;
+    if (Object.hasOwn(resolved, canonical)) {
+      messages.push(
+        `Duplicate tag ${JSON.stringify(canonical)} in ruleSeveritiesByTag after alias resolution.`,
+      );
+      continue;
+    }
+    resolved[canonical] = severities;
+  }
+  return resolved;
+}
+
 /** Authored membership policies can reset inherited fields or the whole policy object. */
 type AuthoredMembershipConfig = {
   conflicts?: MembershipConfig["conflicts"] | null;
@@ -123,20 +160,27 @@ function mergeInheritance(
 /** Authored rule settings can clear one or all inherited explicit values. */
 type AuthoredRuleSeverities = Readonly<Record<string, RuleSeverityOverride | null>> | null;
 
+/** Tag-specific rule maps can clear a tag, a rule, or all inherited tag maps. */
+type AuthoredRuleSeveritiesByTag = Readonly<Record<string, AuthoredRuleSeverities>> | null;
+
 /** A per-glob rule override block, as spelled in `cssdoc.json`. */
 export interface RuleOverrideBlock {
   /** File globs matched relative to the config file. */
   files: string | readonly string[];
-  /** Per-rule severities or resets applied to matching files. */
+  /** General per-rule severities or resets applied to matching files. */
   rules: AuthoredRuleSeverities;
+  /** Per-tag rule severities or resets applied to matching files. */
+  ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
 }
 
 /** A loaded per-glob rule override block, with globs normalized to this file's directory. */
 export interface ResolvedRuleOverrideBlock {
   /** File globs normalized to an array. */
   files: readonly string[];
-  /** Authored per-rule severities or resets applied to matching files. */
+  /** Authored general per-rule severities or resets applied to matching files. */
   rules: AuthoredRuleSeverities;
+  /** Authored per-tag rule severities or resets applied to matching files. */
+  ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
   /** Directory against which the globs are resolved. */
   basePath: string;
 }
@@ -460,6 +504,7 @@ interface RawConfig {
   membership?: AuthoredMembershipConfig;
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
+  ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
   overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: AuthoredRuleOptionsConfig | null;
   naming?: AuthoredNamingOverride | null;
@@ -521,6 +566,7 @@ interface ConfigFileInit {
   membership?: AuthoredMembershipConfig;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
+  ruleSeveritiesByTag: AuthoredRuleSeveritiesByTag;
   overrides: ResolvedRuleOverrideBlock[] | null;
   ruleOptions: AuthoredRuleOptionsConfig | null;
   naming: AuthoredNamingOverride | null;
@@ -605,9 +651,7 @@ function validatedTagDefinitions(
   extendsFiles: CssDocConfigFile[],
   messages: string[],
 ): CssDocTagDefinition[] {
-  const configuration = new CssDocConfiguration();
-  applyParserLayers(configuration, configLayers(extendsFiles));
-  configuration.addTagDefinitions(definitions, true);
+  const configuration = effectiveTagConfiguration(extendsFiles, definitions);
   return definitions.flatMap((definition) => {
     if (!definition.metadata) return [definition];
     const parents: string[] = [];
@@ -833,17 +877,39 @@ function applyRemarksLayer(
 }
 
 /** Resolves overrides, validates explicit destinations, and supplies provider/render defaults. */
-function providerAndRenderSettings(raw: RawConfig, filePath: string, messages: string[]) {
+function providerAndRenderSettings(
+  raw: RawConfig,
+  filePath: string,
+  messages: string[],
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+) {
   validateRenderDestinations(raw.render, messages);
+  const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
+  const tagSeverities = validatedTagRuleSeverities(
+    raw.ruleSeveritiesByTag,
+    tagConfiguration,
+    messages,
+  );
   return {
     providers: raw.providers ?? [],
     rules: raw.rules === undefined ? {} : raw.rules,
+    ruleSeveritiesByTag: tagSeverities === undefined ? {} : tagSeverities,
     overrides:
       raw.overrides === null
         ? null
         : (raw.overrides ?? []).map((override) => ({
             files: Array.isArray(override.files) ? override.files : [override.files],
             rules: override.rules,
+            ...(override.ruleSeveritiesByTag === undefined
+              ? {}
+              : {
+                  ruleSeveritiesByTag: validatedTagRuleSeverities(
+                    override.ruleSeveritiesByTag,
+                    tagConfiguration,
+                    messages,
+                  ),
+                }),
             basePath: dirname(filePath),
           })),
     ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
@@ -876,6 +942,46 @@ function applyRuleSeverities(
   for (const [rule, severity] of Object.entries(authored)) {
     if (severity === null) delete target[rule];
     else target[rule] = severity;
+  }
+}
+
+/** Applies canonical-tag severity maps, preserving omission and explicit resets. */
+function applyTagRuleSeverities(
+  target: Record<string, Record<string, RuleSeverityOverride>>,
+  authored: AuthoredRuleSeveritiesByTag | undefined,
+): void {
+  if (authored === null) {
+    for (const tag of Object.keys(target)) delete target[tag];
+    return;
+  }
+  if (authored === undefined) return;
+  for (const [tag, rules] of Object.entries(authored)) {
+    if (rules === null) {
+      delete target[tag];
+      continue;
+    }
+    let severities = target[tag];
+    if (severities === undefined) {
+      severities = {};
+      target[tag] = severities;
+    }
+    applyRuleSeverities(severities, rules);
+    if (Object.keys(severities).length === 0) delete target[tag];
+  }
+}
+
+/** A later general severity supersedes an earlier per-tag severity for the same rule. */
+function supersedeTagSeverities(
+  target: Record<string, Record<string, RuleSeverityOverride>>,
+  authored: AuthoredRuleSeverities,
+): void {
+  if (authored === null) return;
+  for (const [rule, severity] of Object.entries(authored)) {
+    if (severity === null) continue;
+    for (const [tag, severities] of Object.entries(target)) {
+      delete severities[rule];
+      if (Object.keys(severities).length === 0) delete target[tag];
+    }
   }
 }
 
@@ -1061,6 +1167,34 @@ export class CssDocConfigFile {
   }
 
   /**
+   * Return explicit tag-scoped rule severities for a file. Later general severities supersede earlier
+   * tag-specific values; tag-specific values in the same layer then take precedence.
+   */
+  ruleSeveritiesByTagForFile(
+    filePath?: string,
+  ): Record<string, Record<string, RuleSeverityOverride>> {
+    const severities: Record<string, Record<string, RuleSeverityOverride>> = {};
+    const absoluteFilePath = filePath === undefined ? undefined : resolve(filePath);
+    const activeOverrides = new Set(this.ruleOverrides);
+    for (const layer of configLayers([this])) {
+      supersedeTagSeverities(severities, layer.authoredSettings.rules);
+      applyTagRuleSeverities(severities, layer.authoredSettings.ruleSeveritiesByTag);
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (
+          !activeOverrides.has(override) ||
+          absoluteFilePath === undefined ||
+          !matchesOverride(override, absoluteFilePath)
+        ) {
+          continue;
+        }
+        supersedeTagSeverities(severities, override.rules);
+        applyTagRuleSeverities(severities, override.ruleSeveritiesByTag);
+      }
+    }
+    return severities;
+  }
+
+  /**
    * Load a `cssdoc.json` from an exact path. Missing files yield a `fileNotFound` instance (not an
    * error); malformed ones collect messages.
    *
@@ -1097,6 +1231,7 @@ export class CssDocConfigFile {
       extendsFiles: [],
       providers: [],
       rules: {},
+      ruleSeveritiesByTag: {},
       overrides: [],
       ruleOptions: {},
       naming: {},
@@ -1117,6 +1252,7 @@ export class CssDocConfigFile {
         extendsFiles: [],
         providers: [],
         rules: {},
+        ruleSeveritiesByTag: {},
         overrides: [],
         ruleOptions: {},
         naming: {},
@@ -1141,7 +1277,6 @@ export class CssDocConfigFile {
         messages,
       );
       const tagDefinitions = resolvedTagDefinitions(raw, extendsFiles, messages);
-      const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
       const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
       return new CssDocConfigFile({
@@ -1152,14 +1287,14 @@ export class CssDocConfigFile {
         tagDefinitions,
         supportForTags:
           raw.supportForTags === null ? null : new Map(Object.entries(raw.supportForTags ?? {})),
-        stages,
+        stages: readStages(raw, messages),
         extendsFiles,
         modifierConvention: raw.modifierConvention,
         inlineComments: raw.inlineComments,
         prose,
         remarks,
         ...authoredResolutionPolicies(raw),
-        ...providerAndRenderSettings(raw, filePath, messages),
+        ...providerAndRenderSettings(raw, filePath, messages, extendsFiles, tagDefinitions),
         ruleOptions:
           validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });

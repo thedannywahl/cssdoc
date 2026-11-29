@@ -207,6 +207,7 @@ const validDocComments: RuleModule = {
               : configFile.ruleSeverities),
             ...options.rules,
           },
+          ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(context.filename),
           ruleOptions: configFile.ruleOptions,
           modifierConvention:
             options.modifierConvention ?? configFile.modifierConvention ?? undefined,
