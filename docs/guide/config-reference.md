@@ -10,23 +10,23 @@ by the schema.
 
 ## Field index
 
-| Field                                       | Type                                             | Default    | Purpose                                                                    |
-| ------------------------------------------- | ------------------------------------------------ | ---------- | -------------------------------------------------------------------------- |
-| [`$schema`](#editor-validation)             | `string`                                         | —          | Schema URL for editor validation and completion.                           |
-| [`extends`](#inheritance)                   | `string[]`                                       | —          | Inherit settings from files or package exports.                            |
-| [`noStandardTags`](#nostandardtags)         | `boolean`                                        | `false`    | Start without the standard tag vocabulary.                                 |
-| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                       | —          | Add custom tags.                                                           |
-| [`supportForTags`](#supportfortags)         | `object`                                         | —          | Enable or disable individual tags.                                         |
-| [`modifierConvention`](#modifierconvention) | `preset` or `object`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
-| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore"` | `append`   | Combine a member's CSS comment with its tag prose.                         |
-| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                     | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
-| [`providers`](#providers)                   | `object[]`                                       | —          | Consume records from another stylesheet or published model.                |
-| [`rules`](#rules)                           | `object \| null`                                 | Per rule   | Set lint rule severities.                                                  |
-| [`overrides`](#overrides)                   | `object[] \| null`                               | —          | Set rule severities for matching file globs.                               |
-| [`ruleOptions`](#ruleoptions)               | `object \| null`                                 | Per option | Tune behavior shared by lint rules.                                        |
-| [`naming`](#naming)                         | `object \| null`                                 | —          | Enforce naming conventions for component and part classes.                 |
-| [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
-| [`render`](#render-options)                 | `object \| null`                                 | Per option | Set defaults for generated pages and editor hovers.                        |
+| Field                                       | Type                                                     | Default    | Purpose                                                                    |
+| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------- |
+| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                           |
+| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                            |
+| [`noStandardTags`](#nostandardtags)         | `boolean`                                                | `false`    | Start without the standard tag vocabulary.                                 |
+| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                           |
+| [`supportForTags`](#supportfortags)         | `object`                                                 | —          | Enable or disable individual tags.                                         |
+| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
+| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                         |
+| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
+| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                |
+| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                  |
+| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set rule severities for matching file globs.                               |
+| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                        |
+| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                 |
+| [`structureIgnore`](#structureignore)       | `string[]`                                               | —          | Exempt external classes from `structure-unknown-selector`.                 |
+| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
@@ -165,6 +165,10 @@ specifier must point to a JSON config exported by that package.
 ### Merge behavior
 
 Most config fields merge with inherited values rather than replace them completely. When you specify a field, it overrides the inherited value for that specific key, but other keys from the base config are preserved. This applies to `rules`, `naming`, `ruleOptions`, and `render`.
+
+For optional scalar settings, `null` clears the inherited value and restores the built-in default.
+For example, `modifierConvention: null` restores BEM and `inlineComments: null` restores `append`.
+Omitting either field keeps the inherited setting.
 
 <details>
 <summary>Show examples</summary>
@@ -357,6 +361,8 @@ enable it. This is useful when keeping the standard vocabulary but changing supp
 
 Choose a preset or supply a custom convention:
 
+Use `null` to reset an inherited convention to the default BEM preset.
+
 ```jsonc
 {
   "modifierConvention": "bem",
@@ -465,6 +471,8 @@ Define custom naming conventions by specifying structure, separators, and prefix
 </details>
 
 ### `inlineComments`
+
+Use `null` to reset an inherited setting to `append`.
 
 Choose how an ordinary CSS comment on a member rule combines with prose from its doc tag:
 

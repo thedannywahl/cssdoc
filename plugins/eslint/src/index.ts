@@ -208,7 +208,8 @@ const validDocComments: RuleModule = {
             ...options.rules,
           },
           ruleOptions: configFile.ruleOptions,
-          modifierConvention: options.modifierConvention ?? configFile.modifierConvention,
+          modifierConvention:
+            options.modifierConvention ?? configFile.modifierConvention ?? undefined,
           naming: { ...configFile.naming, ...options.naming },
           structureIgnore: options.structureIgnore ?? configFile.structureIgnore,
           providerEntries: resolveProvidersOrThrow(configFile).entries,

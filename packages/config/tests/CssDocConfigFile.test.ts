@@ -312,6 +312,39 @@ test("naming null resets inherited conventions by object or field", () => {
   }
 });
 
+test("parser scalar nulls reset inherited settings to built-in defaults", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-parser-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      modifierConvention: "bare",
+      inlineComments: "ignore",
+    });
+    write("reset.json", {
+      extends: ["./base.json"],
+      modifierConvention: null,
+      inlineComments: null,
+    });
+    write("inherit.json", { extends: ["./base.json"] });
+
+    const config = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.toConfiguration().modifierConvention).toMatchObject({
+      structure: "suffix",
+      separator: "--",
+    });
+    expect(config.toConfiguration().inlineComments).toBe("append");
+
+    const inherited = CssDocConfigFile.loadFile(join(dir, "inherit.json"));
+    expect(inherited.getErrorSummary()).toBe("");
+    expect(inherited.toConfiguration().modifierConvention.structure).toBe("chained");
+    expect(inherited.toConfiguration().inlineComments).toBe("ignore");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("render resets clear inherited options and restore surface defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-reset-"));
   const write = (name: string, value: object): void =>

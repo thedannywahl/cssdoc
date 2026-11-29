@@ -251,8 +251,8 @@ interface RawConfig {
   noStandardTags?: boolean;
   tagDefinitions?: RawTagDefinition[];
   supportForTags?: Record<string, boolean>;
-  modifierConvention?: ModifierConventionInput;
-  inlineComments?: InlineCommentMode;
+  modifierConvention?: ModifierConventionInput | null;
+  inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
@@ -290,8 +290,8 @@ interface ConfigFileInit {
   tagDefinitions: CssDocTagDefinition[];
   supportForTags: Map<string, boolean>;
   extendsFiles: CssDocConfigFile[];
-  modifierConvention?: ModifierConventionInput;
-  inlineComments?: InlineCommentMode;
+  modifierConvention?: ModifierConventionInput | null;
+  inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
@@ -404,9 +404,11 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
     if (definition) configuration.setSupportForTag(definition, supported);
   }
   if (layer.modifierConvention !== undefined) {
-    configuration.setModifierConvention(layer.modifierConvention);
+    configuration.setModifierConvention(layer.modifierConvention ?? "bem");
   }
-  if (layer.inlineComments !== undefined) configuration.setInlineComments(layer.inlineComments);
+  if (layer.inlineComments !== undefined) {
+    configuration.setInlineComments(layer.inlineComments ?? "append");
+  }
   if (layer.prose === null) {
     configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
   } else if (layer.prose !== undefined) {
@@ -477,9 +479,9 @@ export class CssDocConfigFile {
   /** The resolved files this one `extends`, in declaration order. */
   readonly extendsFiles: readonly CssDocConfigFile[];
   /** The modifier convention declared by this file, if any. */
-  readonly modifierConvention?: ModifierConventionInput;
+  readonly modifierConvention?: ModifierConventionInput | null;
   /** How inline `/* … *\/` comments combine with tag prose, if declared by this file. */
-  readonly inlineComments?: InlineCommentMode;
+  readonly inlineComments?: InlineCommentMode | null;
   /** Prose overrides declared by this file. */
   readonly prose?: ProseSettings | null;
   /**

@@ -85,6 +85,7 @@ export const cssDocSchema: Record<string, unknown> = {
       description:
         "How modifier classes are spelled: a preset name (bem, rscss, bare) or a custom convention.",
       oneOf: [
+        { type: "null" },
         { enum: ["bem", "rscss", "bare"] },
         {
           type: "object",
@@ -125,7 +126,7 @@ export const cssDocSchema: Record<string, unknown> = {
     inlineComments: {
       description:
         "How a /* … */ comment on a member's rule combines with its tag prose: append (default), prepend, replace, or ignore.",
-      enum: ["append", "prepend", "replace", "ignore"],
+      enum: ["append", "prepend", "replace", "ignore", null],
     },
     providers: {
       description:

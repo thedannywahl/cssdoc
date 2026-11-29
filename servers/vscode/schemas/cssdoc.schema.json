@@ -70,6 +70,9 @@
       "description": "How modifier classes are spelled: a preset name (bem, rscss, bare) or a custom convention.",
       "oneOf": [
         {
+          "type": "null"
+        },
+        {
           "enum": [
             "bem",
             "rscss",
@@ -155,7 +158,8 @@
         "append",
         "prepend",
         "replace",
-        "ignore"
+        "ignore",
+        null
       ]
     },
     "providers": {

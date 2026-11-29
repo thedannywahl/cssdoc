@@ -98,7 +98,8 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
       ...secondaryOptions?.rules,
     },
     ruleOptions: configFile.ruleOptions,
-    modifierConvention: secondaryOptions?.modifierConvention ?? configFile.modifierConvention,
+    modifierConvention:
+      secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
     naming: { ...configFile.naming, ...secondaryOptions?.naming },
     structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
     providerEntries: resolveProvidersOrThrow(configFile).entries,

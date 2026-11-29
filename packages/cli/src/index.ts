@@ -183,7 +183,7 @@ export function lintFiles(
       configuration: configFile.toConfiguration(),
       rules: configFile.ruleSeveritiesForFile(file),
       ruleOptions: configFile.ruleOptions,
-      modifierConvention: configFile.modifierConvention,
+      modifierConvention: configFile.modifierConvention ?? undefined,
       naming: configFile.naming,
       structureIgnore: configFile.structureIgnore,
       providerEntries: resolveProvidersOrThrow(configFile).entries,
