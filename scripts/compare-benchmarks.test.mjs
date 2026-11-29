@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
@@ -74,4 +75,72 @@ test("reports missing workload IDs and rejects incomparable environments", () =>
       headDirectories: [incompatible, createRun("head", 1)],
     }),
   ).toThrow("runtime differs");
+});
+
+test("validates metadata and latency before comparing results", () => {
+  const base = [createRun("base", 1), createRun("base", 1)];
+  const bad = createRun("head", 1);
+  const head = [bad, createRun("head", 1)];
+  const metadataPath = join(bad, "metadata.json");
+  const metadata = JSON.parse(readFileSync(metadataPath, "utf8"));
+  const compare = () => compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
+
+  writeFileSync(metadataPath, JSON.stringify({ ...metadata, schemaVersion: 2 }));
+  expect(compare).toThrow("Unsupported benchmark metadata");
+  writeFileSync(metadataPath, JSON.stringify({ ...metadata, commit: "" }));
+  expect(compare).toThrow("missing: commit");
+  writeFileSync(metadataPath, JSON.stringify(metadata));
+  writeFileSync(join(bad, `${workloads[0]}.json`), JSON.stringify({ latency: { mean: 0 } }));
+  expect(compare).toThrow(`Invalid latency result for ${workloads[0]}`);
+  expect(() => compareBenchmarkRuns({ baseDirectories: [], headDirectories: head })).toThrow(
+    "at least two base runs",
+  );
+});
+
+test("reports added workloads, mismatched inventories, and missing median values", () => {
+  const base = [createRun("base", 1), createRun("base", 2)];
+  const missing = workloads[0];
+  const changed = createRun("head", 1, { omit: [missing] });
+  const metadataPath = join(changed, "metadata.json");
+  const metadata = JSON.parse(readFileSync(metadataPath, "utf8"));
+  metadata.workloads.push(missing);
+  writeFileSync(metadataPath, JSON.stringify(metadata));
+  writeFileSync(
+    join(changed, "unexpected.json"),
+    JSON.stringify({
+      latency: { mean: 1, rme: 1, samplesCount: 10 },
+    }),
+  );
+  const comparison = compareBenchmarkRuns({
+    baseDirectories: base,
+    headDirectories: [changed, createRun("head", 0.5)],
+  });
+  expect(comparison.baselineChanges).toContain("trial 1 head has unexpected workload unexpected");
+  expect(comparison.baselineChanges).toContain(
+    "trial 1 head metadata does not match its result files",
+  );
+  expect(comparison.text).toContain(`| ${missing} | 1.500000 | n/a | n/a |`);
+  expect(comparison.text).toContain("-50.0%");
+});
+
+test("CLI writes the comparison and optional job summary and rejects bad arguments", () => {
+  const base = [createRun("base", 1), createRun("base", 1)];
+  const head = [createRun("head", 1), createRun("head", 1)];
+  const summary = join(base[0], "summary.md");
+  const script = resolve("scripts/compare-benchmarks.mjs");
+  const args = [
+    ...base.flatMap((dir) => ["--base", dir]),
+    ...head.flatMap((dir) => ["--head", dir]),
+  ];
+  const result = spawnSync(process.execPath, [script, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+  });
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain("Workload IDs match");
+  expect(readFileSync(summary, "utf8")).toContain("Advisory benchmark comparison");
+
+  const invalid = spawnSync(process.execPath, [script, "--base"], { encoding: "utf8" });
+  expect(invalid.status).toBe(2);
+  expect(invalid.stderr).toContain("Expected repeated --base");
 });
