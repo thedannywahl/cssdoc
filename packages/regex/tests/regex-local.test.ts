@@ -4,7 +4,11 @@ import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
-import { localCaptureMaps, localCaptureNames } from "../../../scripts/regex-local.ts";
+import {
+  localCaptureMaps,
+  localCaptureNames,
+  validateSharedCaptureAssertions,
+} from "../../../scripts/regex-local.ts";
 import { syncRegex } from "../../../scripts/sync-regex.ts";
 import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
 
@@ -98,7 +102,7 @@ test("module-stem collisions reject ambiguous local contracts", () => {
   }
 });
 
-test("capture assertions must reference the declaration's own local or shared key", () => {
+test("local capture assertions must reference the declaration's own key", () => {
   const local = `
 import type {NamedRegExp as Native} from "@cssdoc/regex";
 import type {CaptureNames as Local} from "./generated/regex-capture-names.ts";
@@ -118,6 +122,15 @@ const NUMBER = /(?<number>\\d+)/ as Native<Local["consumer.NUMBER"]>;
   expect(() =>
     localCaptureNames(local.replace("consumer.NUMBER", "consumer.OTHER"), "consumer.ts"),
   ).toThrow('own generated key "consumer.NUMBER"; actual key "consumer.OTHER"');
+  expect(() =>
+    localCaptureNames(local.replace('Local["consumer.NUMBER"]', "string"), "consumer.ts"),
+  ).toThrow("capture assertion must use its own generated key");
+  expect(
+    localCaptureNames(
+      local.replace("NamedRegExp as Native", '"NamedRegExp" as Native'),
+      "consumer.ts",
+    ),
+  ).toEqual({ NUMBER: ["number"] });
   const namespace = `
 import type * as Types from "@cssdoc/regex";
 import type * as Fields from "./generated/regex-capture-names.ts";
@@ -126,6 +139,9 @@ const NUMBER = /(?<number>\\d+)/ as (Types.NamedRegExp<Fields.CaptureNames["cons
   expect(() => localCaptureNames(namespace, "consumer.ts")).toThrow(
     'own generated key "consumer.NUMBER"',
   );
+});
+
+test("shared and JSDoc capture assertions use the correct generated keys", () => {
   const shared = `
 import type {NamedRegExp} from "../types.ts";
 import type {CaptureNames} from "../generated/capture-names.ts";
@@ -135,6 +151,16 @@ const NUMBER = /(?<number>\\d+)/ as NamedRegExp<CaptureNames["CSSDOC_PART_NAME"]
     'own generated key "NUMBER"; actual key "CSSDOC_PART_NAME"',
   );
   const correct = shared.replace("CSSDOC_PART_NAME", "NUMBER");
+  expect(
+    localCaptureNames(
+      correct.replace(
+        'as NamedRegExp<CaptureNames["NUMBER"]>',
+        'as (NamedRegExp<CaptureNames["NUMBER"]> | RegExp)',
+      ),
+      "tier.ts",
+      { shared: true },
+    ),
+  ).toEqual({ NUMBER: ["number"] });
   expect(() =>
     localCaptureNames(correct, "tier.ts", {
       shared: true,
@@ -151,4 +177,37 @@ const NUMBER = /(?<number>\\d+)/ as NamedRegExp<CaptureNames["CSSDOC_PART_NAME"]
   expect(() => localCaptureNames(js, "consumer.mjs")).toThrow(
     'own generated key "consumer.NUMBER"',
   );
+  expect(
+    localCaptureNames(js.replace("consumer.OTHER", "consumer.NUMBER"), "consumer.mjs"),
+  ).toEqual({ NUMBER: ["number"] });
+  expect(() =>
+    localCaptureNames(
+      String.raw`const NUMBER = /** @type {NamedRegExp<} */ (/(?<number>\d+)/);`,
+      "consumer.mjs",
+    ),
+  ).toThrow("invalid JSDoc capture assertion");
+  expect(() =>
+    localCaptureNames(correct, "tier.ts", { shared: true, registry: { NUMBER: {} } }),
+  ).toThrow("NUMBER does not match its shared registry entry");
+});
+
+test("shared registry validation checks tier files against generated contracts", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-shared-regex-"));
+  const directory = join(root, "packages/regex/src/definitions");
+  try {
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, "tier-test.ts"),
+      `import type { NamedRegExp } from "../types.ts";
+import type { CaptureNames } from "../generated/capture-names.ts";
+const NUMBER = /(?<number>\\d+)/u as NamedRegExp<CaptureNames["NUMBER"]>;`,
+    );
+    const registry = { NUMBER: { regex: /(?<number>\d+)/u } };
+    expect(() => validateSharedCaptureAssertions(root, registry)).not.toThrow();
+    expect(() => validateSharedCaptureAssertions(root, {})).toThrow(
+      "NUMBER does not match its shared registry entry",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
