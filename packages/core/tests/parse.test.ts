@@ -1205,7 +1205,7 @@ test("a comment terminator before a final newline is not stripped", () => {
   expect(frameCommentLines("text*/\n", "none").map((line) => line.text)).toEqual(["text*/", ""]);
 });
 
-test.each(["—", "-", "--"])("parses %s description separators across tag kinds", (separator) => {
+test.each(["—", "-"])("parses %s description separators across tag kinds", (separator) => {
   const doc = parseDocComment(`/**
  * @slot action ${separator} Slot description
  * @media (min-width: 20px) ${separator} Media description
@@ -1224,6 +1224,11 @@ test.each(["—", "-", "--"])("parses %s description separators across tag kinds
   expect(doc.modifiers.get("-active")?.description).toBe("Modifier description");
   expect(doc.cssProperties[0]?.description).toBe("Property description");
   expect(doc.cssStates.get("[aria-selected]")).toBe("State description");
+});
+
+test("does not accept the legacy double-hyphen description divider", () => {
+  const doc = parseDocComment("/**\n * @slot action -- not a separator\n */");
+  expect(doc.slots.get("action -- not a separator")).toBe("");
 });
 
 test("does not split a slot description on three hyphens", () => {

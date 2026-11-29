@@ -18,8 +18,8 @@ import type { FramedCommentLine } from "./framing.ts";
 
 /** Matches an inline tag at the start of structure metadata. */
 const INLINE_TAG: RegExp = /^\{@\w+\b[^}]*\}?/u;
-/** Matches a description divider that isn't part of a longer hyphen run. */
-const DESCRIPTION_SEPARATOR: RegExp = /^(?!-{2})(?:—|-{1,2})(?=\s|$)/u;
+/** Matches a 1.0 description divider. */
+const DESCRIPTION_SEPARATOR: RegExp = /^(?:—|-)(?=\s|$)/u;
 
 /** CSS string, comment, and escape state for source scanners. */
 export interface CssLexicalState {
@@ -56,20 +56,13 @@ export interface DocCommentHeaderAnalysis {
  *
  * @param line - The framing-free first line of one block.
  * @param argumentStart - Offset immediately after the matched tag name.
- * @param legacyDoubleHyphen - Whether to accept the legacy `--` divider.
  * @returns Shared header ranges, or undefined when no top-level divider is present.
  */
 export function analyzeDocCommentHeader(
   line: string,
   argumentStart: number,
-  legacyDoubleHyphen = false,
 ): DocCommentHeaderAnalysis | undefined {
-  const result = scanStructure(
-    line,
-    { stack: [], comment: false, escaped: false },
-    true,
-    legacyDoubleHyphen,
-  );
+  const result = scanStructure(line, { stack: [], comment: false, escaped: false }, true);
   if (result.dividerAt === undefined || result.dividerLength === undefined) return undefined;
   const dividerEnd = result.dividerAt + result.dividerLength;
   let start = argumentStart;
@@ -261,17 +254,9 @@ function structureDivider(
   line: string,
   index: number,
   state: StructureBoundaryState,
-  legacyDoubleHyphen: boolean,
 ): string | undefined {
   if (state.stack.length > 0 || index === 0) return undefined;
   if (line[index - 1] !== " " && line[index - 1] !== "\t") return undefined;
-  if (
-    legacyDoubleHyphen &&
-    line.slice(index, index + 2) === "--" &&
-    (index + 2 === line.length || WHITESPACE_RUN.test(line[index + 2]))
-  ) {
-    return "--";
-  }
   return DESCRIPTION_SEPARATOR.exec(line.slice(index))?.[0];
 }
 
@@ -290,13 +275,12 @@ function scanStructureCharacter(
   index: number,
   state: StructureBoundaryState,
   findDivider: boolean,
-  legacyDoubleHyphen: boolean,
   result: StructureScanResult,
 ): number {
   const consumed = consumeCssLexical(line, index, state);
   if (consumed) return consumed - 1;
   if (findDivider) {
-    const match = structureDivider(line, index, state, legacyDoubleHyphen);
+    const match = structureDivider(line, index, state);
     if (match) {
       result.divider = true;
       result.dividerAt = index;
@@ -318,12 +302,11 @@ function scanStructure(
   input: string,
   state: StructureBoundaryState,
   findDivider: boolean,
-  legacyDoubleHyphen = false,
 ): StructureScanResult {
   const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
   const result: StructureScanResult = { opened: false, divider: false };
   for (let i = 0; i < line.length; i++) {
-    const skipped = scanStructureCharacter(line, i, state, findDivider, legacyDoubleHyphen, result);
+    const skipped = scanStructureCharacter(line, i, state, findDivider, result);
     if (result.divider) break;
     i += skipped;
   }

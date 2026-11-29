@@ -99,7 +99,7 @@ const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
 /** Matches leading non-word characters before an identifier. */
 const LEADING_NON_WORD: RegExp = /^\W+/u;
 /** Splits a leading name from its prose description. */
-const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.DESCRIPTION"]
 >;
 /** Matches standalone carriage returns and line feeds. */
@@ -132,7 +132,7 @@ const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
 >;
 /** Parses a descendant component and modifier reference. */
 const AFFECTS =
-  /^(?<component>[\w-]+)\.(?<modifier>[\w-]+)(?![\w-])\s*(?:(?:—|-{1,2})(?<description>[\s\S]*))?$/u as NamedRegExp<
+  /^(?<component>[\w-]+)\.(?<modifier>[\w-]+)(?![\w-])\s*(?:(?:—|-)(?<description>[\s\S]*))?$/u as NamedRegExp<
     LocalCaptureNames["grammar.AFFECTS"]
   >;
 /** Parses a block tag name and its remaining text. */
@@ -169,11 +169,11 @@ const PROPERTY =
     LocalCaptureNames["grammar.PROPERTY"]
   >;
 /** Matches a prose separator at the start of a description. */
-const DESCRIPTION_MARKER: RegExp = /^(?:—|-{1,2})\s*/u;
+const DESCRIPTION_MARKER: RegExp = /^(?:—|-)\s*/u;
 /** Matches a CSS attribute selector at an argument start. */
 const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`, "u");
 /** Parses a description after a block-tag separator. */
-const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.APPLY_BLOCK_TAG_DESCRIPTION"]
 >;
 /** Parses a named element profile and its required value. */
@@ -196,7 +196,7 @@ const SPLIT_PART_ARG_ALIAS = /^(?<selector>[\s\S]*\S)\s+(?<alias>[\w-]+)$/u as N
 const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
 /** Parses a modifier alias followed by its description. */
 const SPLIT_MODIFIER_ARG_ALIAS =
-  /^(?<alias>[\w-]+)\s+(?:—|-{1,2})\s(?<description>[\s\S]*)$/u as NamedRegExp<
+  /^(?<alias>[\w-]+)\s+(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
     LocalCaptureNames["grammar.SPLIT_MODIFIER_ARG_ALIAS"]
   >;
 /** Detects selector punctuation before structure CSS. */
@@ -565,7 +565,7 @@ function splitDesc(rest: string): { head: string; description?: string } {
 /** Split a CSS subject from prose using the shared top-level tag-line divider. */
 function splitQuery(rest: string): { query: string; description?: string } {
   const lineEnd = rest.search(FIRST_LINE_END);
-  const header = analyzeDocCommentHeader(rest.slice(0, lineEnd < 0 ? undefined : lineEnd), 0, true);
+  const header = analyzeDocCommentHeader(rest.slice(0, lineEnd < 0 ? undefined : lineEnd), 0);
   if (header) {
     return {
       query: rest.slice(0, header.dividerStart).trim(),

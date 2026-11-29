@@ -165,7 +165,7 @@ choose anchoring and required whitespace.
 `MARKDOWN_ATX_HEADING_PREFIX` matches one to six hash marks followed by whitespace.
 Use `RegExp.escape(text)` when interpolating literal runtime data into a regex. Don't escape values
 that are explicitly configured as regex syntax.
-`CSSDOC_DESCRIPTION_SEPARATOR` matches `—`, `-`, and the parser's legacy `--` separator.
+`CSSDOC_DESCRIPTION_SEPARATOR` matches the canonical `—` and `-` description separators.
 Callers supply any whitespace required around it.
 `CSSDOC_MODIFIER_REFERENCE` matches canonical modifier references, and
 `CSSDOC_MODIFIER_ANNOTATION_PREFIX` matches optional punctuation before modifier annotations.

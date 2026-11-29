@@ -89,7 +89,7 @@ test("the grammar includes each supported description separator", async () => {
     for (const child of node.children()) visit(child);
   };
   visit(separator);
-  expect(terminals).toEqual(["—", "-", "--"]);
+  expect(terminals).toEqual(["—", "-"]);
 });
 
 test("pattern associations identify an existing cssdoc production and their relationship", async () => {
@@ -123,7 +123,7 @@ test("the separator pattern matches the grammar's terminal alternatives", async 
   const { source, flags } = PATTERN_DEFINITIONS.CSSDOC_DESCRIPTION_SEPARATOR;
   const pattern = new RegExp(`^(?:${source})$`, flags);
   expect(terminals.filter((terminal) => !pattern.test(terminal))).toEqual([]);
-  expect(["", "–", "---"].filter((invalid) => pattern.test(invalid))).toEqual([]);
+  expect(["", "–", "--", "---"].filter((invalid) => pattern.test(invalid))).toEqual([]);
 });
 
 test("tag descriptions include the whitespace used by the parser around separators", async () => {

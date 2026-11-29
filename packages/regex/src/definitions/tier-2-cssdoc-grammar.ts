@@ -83,7 +83,7 @@ export const CSSDOC_BLOCK_TAG_NAME: RegExp = /[A-Za-z][\w-]*/;
 /** Lowercase alphanumeric example label with optional hyphens */
 export const CSSDOC_EXAMPLE_LABEL: RegExp = /[a-z0-9]+(?:-[a-z0-9]+)*/;
 /** Separator between a cssdoc tag argument and its description */
-export const CSSDOC_DESCRIPTION_SEPARATOR: RegExp = /(?:—|-{1,2})/;
+export const CSSDOC_DESCRIPTION_SEPARATOR: RegExp = /(?:—|-)/;
 /** Optional punctuation before a modifier annotation */
 export const CSSDOC_MODIFIER_ANNOTATION_PREFIX: RegExp = /(?:[-—]\s*)?/;
 /** A bare, class, or bracketed canonical modifier reference */
@@ -502,9 +502,10 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
     description: "Separator between a cssdoc tag argument and its description",
     composedFrom: ["DASH"],
     fixtures: {
-      passes: [{ input: "—" }, { input: "-" }, { input: "--" }],
+      passes: [{ input: "—" }, { input: "-" }],
       fails: [
-        { input: "---", reason: "more than two hyphens" },
+        { input: "--", reason: "legacy double-hyphen separator" },
+        { input: "---", reason: "multiple hyphens" },
         { input: "–", reason: "en dash" },
         { input: "", reason: "empty" },
       ],
