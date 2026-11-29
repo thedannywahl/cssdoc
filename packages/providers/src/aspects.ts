@@ -20,12 +20,15 @@ import {
   type ClassUsage,
   type CssDocIndex,
   type Location,
+  type NamedMemberOccurrence,
   type PropertyAssignment,
   type PropertyUsage,
+  type ReferenceLookup,
   type RecordInfo,
   type SourceSpan,
   memberKey,
   projectPublicModel,
+  resolveNamedMemberReference,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
@@ -47,7 +50,6 @@ import {
   CARET_CHAR,
   COLON_CHAR,
   COMMENT_END_TEXT,
-  CSSDOC_SHADOW_PART_SELECTOR,
   DOLLAR_CHAR,
   DOT_CHAR,
   DOT,
@@ -2100,40 +2102,85 @@ type AuthoredRecordTag = NonNullable<RecordInfo["authoredDocTags"]>[number];
 function authoredCssPartDiagnostic(
   info: RecordInfo,
   tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
 ): Diagnostic | undefined {
   const name = tag.argument.trim();
   if (tag.canonicalName !== "csspart" || !tag.known || !tag.enabled || !tag.hasDivider || !name) {
     return undefined;
   }
   const span = tag.span ?? info.docCommentSpan ?? info.span;
-  const wrappedSelector = `::part(${name})`;
-  if (CSSDOC_SHADOW_PART_SELECTOR.exec(wrappedSelector)?.[0] !== wrappedSelector) {
-    return warn({
-      aspect: "css-part",
-      rule: "invalid-surface-subject",
-      tag: "csspart",
-      message: `Invalid @csspart subject ${JSON.stringify(name)}.`,
-      record: info.entry.name,
-      span,
-    });
+  const resolution = resolveNamedMemberReference(
+    {
+      scope: { kind: "workspace" },
+      name: info.entry.name,
+      member: { kind: "csspart", subject: name },
+    },
+    lookup,
+  );
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous":
+      return warn({
+        aspect: "css-part",
+        rule: resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference",
+        tag: "csspart",
+        message:
+          resolution.stage === "member"
+            ? `Documented shadow part "${name}" matches multiple CSS occurrences.`
+            : `Record "${info.entry.name}" is ambiguous in the CSS index.`,
+        record: info.entry.name,
+        span,
+      });
+    case "invalid-subject":
+      return warn({
+        aspect: "css-part",
+        rule: "invalid-surface-subject",
+        tag: "csspart",
+        message: `Invalid @csspart subject ${JSON.stringify(name)}.`,
+        record: info.entry.name,
+        span,
+      });
+    case "missing":
+      return warn({
+        aspect: "css-part",
+        rule: "surface-not-found",
+        tag: "csspart",
+        message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
+        record: info.entry.name,
+        span,
+      });
+    default:
+      return undefined;
   }
-  if (info.memberSpans.has(memberKey("shadow-part", name))) return undefined;
-  return warn({
-    aspect: "css-part",
-    rule: "surface-not-found",
-    tag: "csspart",
-    message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
-    record: info.entry.name,
-    span,
-  });
 }
 
 /** Providers for documented shadow parts. */
-function authoredCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
+function authoredCssPartDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
   return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredCssPartDiagnostic(info, tag);
+    const diagnostic = authoredCssPartDiagnostic(info, tag, lookup);
     return diagnostic ? [diagnostic] : [];
   });
+}
+
+/** Builds complete named-member occurrences from AST-backed shadow-part source spans. */
+function shadowPartLookup(index: CssDocIndex): ReferenceLookup {
+  const namedMemberOccurrences = new Map<RecordInfo, NamedMemberOccurrence[]>();
+  for (const info of index.records) {
+    const occurrences: NamedMemberOccurrence[] = [];
+    for (const member of info.entry.shadowParts) {
+      const span = info.memberSpans.get(memberKey("shadow-part", member.name));
+      if (span) occurrences.push({ kind: "csspart", member, span });
+    }
+    namedMemberOccurrences.set(info, occurrences);
+  }
+  return {
+    workspace: {
+      complete: true,
+      sources: [{ index, membersComplete: true, namedMemberOccurrences }],
+    },
+  };
 }
 
 /** Reports AST-derived shadow parts that lack an authored description. */
@@ -2324,8 +2371,9 @@ function undocumentedAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
 export const cssPart = {
   /** Check shadow-part descriptions on indexed records. */
   model(index: CssDocIndex): Diagnostic[] {
+    const lookup = shadowPartLookup(index);
     return index.records.flatMap((info) => [
-      ...authoredCssPartDiagnostics(info),
+      ...authoredCssPartDiagnostics(info, lookup),
       ...undocumentedCssPartDiagnostics(info),
     ]);
   },

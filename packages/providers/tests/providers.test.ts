@@ -2203,6 +2203,19 @@ test("invalid @csspart subjects use the shared surface diagnostic", () => {
   expect(lintModel(invalid).map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
+test("@csspart subjects resolve CSS identifier escapes against AST names", () => {
+  const scopeIndex = createIndex(`/** @component switch - A toggle.
+ * @csspart \\74 humb - The knob.
+ */
+.switch::part(thumb) {}`);
+  const diagnostics = lintModel(scopeIndex);
+
+  expect(diagnostics).not.toContainEqual(
+    expect.objectContaining({ rule: "invalid-surface-subject" }),
+  );
+  expect(diagnostics).not.toContainEqual(expect.objectContaining({ rule: "surface-not-found" }));
+});
+
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
   const missing = createIndex(`/** @component switch - A toggle.
  * @pseudo ::before - Decoration.
