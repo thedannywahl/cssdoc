@@ -952,6 +952,19 @@ test("public annotation references warn when they target private definitions", (
   ).not.toContain("public-ref-to-private-annotation");
 });
 
+test("conflicting annotation definitions report later descriptions", () => {
+  const sourceIndex = createIndex(`/** @component card - Card.
+ * @annotation badge.note - First definition.
+ * @annotation badge.note - Later definition.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "conflicting-annotation-definition",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]?.span?.start.line).toBe(3);
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

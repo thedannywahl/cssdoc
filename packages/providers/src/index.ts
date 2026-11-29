@@ -1098,6 +1098,34 @@ function publicRefToPrivateAnnotationDiagnostics(
   });
 }
 
+/** Reports conflicting authored definitions for one named annotation. */
+function conflictingAnnotationDefinitionDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const firstDescriptions = new Map<string, string>();
+  const diagnostics: Diagnostic[] = [];
+  for (const tag of recordInfo.authoredDocTags ?? []) {
+    if (tag.canonicalName !== "annotation" || !tag.known || !tag.enabled) continue;
+    const id = headerArgumentWithoutMetadata(tag).trim().split(WHITESPACE_SEQUENCE, 1)[0];
+    const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
+    if (!id || !hasMeaningfulProse(description)) continue;
+    const first = firstDescriptions.get(id);
+    if (first === undefined) {
+      firstDescriptions.set(id, description);
+    } else if (first !== description) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "conflicting-annotation-definition",
+          `Annotation "${id}" has conflicting definitions.`,
+          recordInfo.entry.name,
+          tag.span,
+        ),
+      );
+    }
+  }
+  return diagnostics;
+}
+
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
   const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
@@ -1129,6 +1157,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
+    ...index.records.flatMap(conflictingAnnotationDefinitionDiagnostics),
     ...conditionSurfaceDiagnostics(index),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
