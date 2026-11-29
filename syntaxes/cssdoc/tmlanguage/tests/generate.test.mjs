@@ -9,7 +9,7 @@ vi.mock(import("node:fs"), async (importOriginal) => ({
 }));
 
 test("generates both CSS TextMate injections from the built grammar", async () => {
-  await import("../scripts/generate.mjs");
+  await import("../scripts/generate.mts");
   expect(writeFileSync).toHaveBeenCalledTimes(2);
   for (const [index, name] of [
     "cssdoc.injection.tmLanguage.json",

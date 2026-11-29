@@ -17,7 +17,7 @@ import {
   localCaptureTargets,
   namedCaptureNames,
   validateSharedCaptureAssertions,
-} from "./regex-local.ts";
+} from "./regex-local.mts";
 
 /** Holds native pattern definitions needed by capture-map generation. */
 type Registry = Readonly<Record<string, Pick<UnifiedPatternDef, "regex">>>;

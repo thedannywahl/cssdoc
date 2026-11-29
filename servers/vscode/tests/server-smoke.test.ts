@@ -106,7 +106,7 @@ function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buf
 test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
-  const buildArgs = ["scripts/build.mjs"];
+  const buildArgs = ["scripts/build.mts"];
   if (process.env.NODE_V8_COVERAGE) buildArgs.push("--sourcemap");
   execFileSync("node", buildArgs, { cwd: root });
 
@@ -397,7 +397,7 @@ async function assertConfiguredStylesheetLoaded(
 }
 
 test("the bundled server applies file overrides and reloads them for open documents", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-rule-overrides-"));
   const configPath = join(fixture, "cssdoc.json");
   const writeConfig = (severity: "off" | "warn") =>
@@ -453,7 +453,7 @@ test("the bundled server applies file overrides and reloads them for open docume
 }, 20_000);
 
 test("the bundled server returns an explicit replacement for doc-tag completions", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const { server, request } = ipcServer();
   const uri = "file:///completion.css";
   try {
@@ -509,7 +509,7 @@ test("the bundled server returns an explicit replacement for doc-tag completions
 }, 20_000);
 
 test("hover presentation follows client format and VS Code opt-in", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   for (const [format, presentation] of [
     ["markdown", undefined],
     ["markdown", "vscode"],
@@ -558,7 +558,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
 }, 30_000);
 
 test("the server applies per-folder client settings and reloads them on change", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-settings-"));
   const first = join(fixture, "first");
   const second = join(fixture, "second");
@@ -638,7 +638,7 @@ test("the server applies per-folder client settings and reloads them on change",
 }, 30_000);
 
 test("the server discovers CSS and keeps workspace folders independent", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-workspaces-"));
   const first = join(fixture, "first");
   const second = join(fixture, "second");
@@ -691,7 +691,7 @@ test("the server discovers CSS and keeps workspace folders independent", async (
 }, 30_000);
 
 test("the server refreshes discovered files and unsaved stylesheet changes", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-refresh-"));
   const css = join(fixture, "widget.css");
   const cssUri = pathToFileURL(css).href;
@@ -739,7 +739,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
 }, 30_000);
 
 test("the server indexes workspace folders added after initialization", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-folders-"));
   const added = join(fixture, "added");
   const other = join(fixture, "other");
@@ -811,7 +811,7 @@ test("the server indexes workspace folders added after initialization", async ()
 }, 30_000);
 
 test("the server discovers nested provider configs without a local stylesheet", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-provider-scope-"));
   const consumer = join(fixture, "consumer");
   const vendor = join(fixture, "vendor");
@@ -869,7 +869,7 @@ test("the server discovers nested provider configs without a local stylesheet", 
 }, 30_000);
 
 test("inlay hint requests return only hints within the requested range", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-inlay-range-"));
   writeFileSync(
     join(fixture, "button.css"),
@@ -908,7 +908,7 @@ test("inlay hint requests return only hints within the requested range", async (
 }, 30_000);
 
 test("definitions from a multi-file index retain their source URI and local line", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-definitions-"));
   const alpha = join(fixture, "alpha.css");
   const beta = join(fixture, "beta.css");
@@ -962,7 +962,7 @@ test("definitions from a multi-file index retain their source URI and local line
 }, 30_000);
 
 test("the bundled server uses the nearest config for example filtering in hover", async () => {
-  execFileSync("node", ["scripts/build.mjs"], { cwd: root });
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-hover-"));
   const nested = join(fixture, "nested");
   mkdirSync(nested);

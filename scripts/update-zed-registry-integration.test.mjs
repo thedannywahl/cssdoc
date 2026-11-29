@@ -34,8 +34,8 @@ function createSource(dir) {
   init(source);
   mkdirSync(join(source, "scripts"));
   for (const file of [
-    "sync-zed-version.mjs",
-    "update-zed-registry.mjs",
+    "sync-zed-version.mts",
+    "update-zed-registry.mts",
     "update-zed-registry.sh",
   ]) {
     copyFileSync(join(scriptRoot, file), join(source, "scripts", file));

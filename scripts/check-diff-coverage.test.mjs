@@ -5,7 +5,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
-const script = resolve("scripts/check-diff-coverage.mjs");
+const script = resolve("scripts/check-diff-coverage.mts");
 const source = "packages/core/src/coverage-probe.ts";
 const temporary = [];
 

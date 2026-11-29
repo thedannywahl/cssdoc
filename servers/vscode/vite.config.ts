@@ -15,11 +15,11 @@ const config: UserConfig = mergeConfig(
     // back to an anonymous credential and fails auth, `ovsx` prompts interactively and the job aborts.
     run: {
       tasks: {
-        build: "node scripts/build.mjs",
+        build: "node scripts/build.mts",
         check: "vp check",
         "type-check": "tsc --noEmit && tsc --noEmit -p examples/tsconfig.json",
         test: "vp test",
-        icon: { command: "node scripts/gen-icon.mjs", cache: false },
+        icon: { command: "node scripts/gen-icon.mts", cache: false },
         package: {
           command: "vp run -t build && vsce package --no-dependencies -o cssdoc.vsix",
           cache: false,

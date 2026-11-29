@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
-const script = resolve("scripts/summarize-coverage.mjs");
+const script = resolve("scripts/summarize-coverage.mts");
 const env = { ...process.env };
 delete env.GITHUB_STEP_SUMMARY;
 
@@ -38,7 +38,7 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
     [resolve("packages/core/src/index.ts")]: metrics(2, 4),
     [resolve("docs/.vitepress/theme/editor.vue")]: metrics(1, 2),
     [resolve("scripts/tool.mjs")]: metrics(0, 0),
-    [resolve("syntaxes/cssdoc/tmlanguage/scripts/generate.mjs")]: metrics(1, 2),
+    [resolve("syntaxes/cssdoc/tmlanguage/scripts/generate.mts")]: metrics(1, 2),
   };
   const { dir, result } = runSummary(summary);
   expect(result.status).toBe(0);
@@ -51,7 +51,9 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
   expect(report.packages["syntaxes/cssdoc/tmlanguage"].lines.covered).toBe(1);
   const metadata = JSON.parse(readFileSync(join(dir, "metadata.json"), "utf8"));
   expect(metadata.testInventory).toContain("root script tests");
-  expect(metadata.sourceScope).toContain("packages/*/{src,bin}/**/*.{ts,tsx,js,jsx,mjs,cjs}");
+  expect(metadata.sourceScope).toContain(
+    "packages/*/{src,bin}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+  );
 });
 
 test.each([

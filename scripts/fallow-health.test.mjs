@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
-const guard = resolve("scripts/check-fallow-health-inputs.mjs");
+const guard = resolve("scripts/check-fallow-health-inputs.mts");
 const binary = resolve("node_modules/.bin/fallow");
 const config = {
   entry: ["index.ts"],

@@ -13,7 +13,7 @@ async function check(types) {
   vi.resetModules();
   vi.mocked(execFileSync).mockReset();
   vi.mocked(execFileSync).mockReturnValue(JSON.stringify({ analysis: { types } }));
-  const module = await import("./check-package-types.mjs");
+  const module = await import("./check-package-types.mts");
   return module;
 }
 

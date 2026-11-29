@@ -750,11 +750,11 @@ function libraryTasks(packageTypesScript: string): UserConfig {
 
 /** Common tasks for packages two directories below the workspace root. */
 export const standardLibraryConfig: UserConfig = libraryTasks(
-  "../../scripts/check-package-types.mjs",
+  "../../scripts/check-package-types.mts",
 );
 
 /** CodeMirror packages use hand-managed exports and live one directory deeper. */
 export const codemirrorLibraryConfig: UserConfig = mergeConfig(
-  libraryTasks("../../../scripts/check-package-types.mjs"),
+  libraryTasks("../../../scripts/check-package-types.mts"),
   { pack: { exports: false } },
 );

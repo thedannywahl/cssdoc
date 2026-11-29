@@ -9,7 +9,7 @@ vi.mock(import("node:fs"), async (importOriginal) => ({
 }));
 
 test("generates the Grammarkdown TextMate grammar from the built package", async () => {
-  await import("../scripts/generate.mjs");
+  await import("../scripts/generate.mts");
   const path = fileURLToPath(new URL("../grammarkdown.tmLanguage.json", import.meta.url));
   const [writtenPath, content] = writeFileSync.mock.calls[0];
   expect(writtenPath).toBe(path);

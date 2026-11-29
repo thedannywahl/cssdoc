@@ -40,21 +40,21 @@ function prepare() {
   vi.mocked(mkdirSync).mockReset();
   vi.mocked(writeFileSync).mockReset();
   vi.spyOn(console, "log").mockReturnValue(undefined);
-  process.argv = [process.execPath, "scripts/fallow-runtime.mjs"];
+  process.argv = [process.execPath, "scripts/fallow-runtime.mts"];
 }
 
 test("captures artifact identity and invokes workload and health with the coverage path", async () => {
   prepare();
-  await import("./fallow-runtime.mjs");
+  await import("./fallow-runtime.mts");
   expect(execFileSync).toHaveBeenCalledWith(
     process.execPath,
-    ["scripts/build.mjs", "--sourcemap"],
+    ["scripts/build.mts", "--sourcemap"],
     expect.objectContaining({ stdio: "inherit" }),
   );
   const [workload, health] = vi.mocked(spawnSync).mock.calls;
   expect(workload[1]).toEqual([
     "--enable-source-maps",
-    expect.stringContaining("fallow-runtime.mjs"),
+    expect.stringContaining("fallow-runtime.mts"),
     "--workload",
     "/tmp/cssdoc-runtime-test",
   ]);
@@ -72,22 +72,22 @@ test("captures artifact identity and invokes workload and health with the covera
 test("fails capture if a subprocess fails or cannot be started", async () => {
   prepare();
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 3, signal: null });
-  await expect(import("./fallow-runtime.mjs")).rejects.toThrow("exited 3");
+  await expect(import("./fallow-runtime.mts")).rejects.toThrow("exited 3");
   vi.resetModules();
   prepare();
   vi.mocked(spawnSync).mockReturnValueOnce({ error: new Error("cannot spawn") });
-  await expect(import("./fallow-runtime.mjs")).rejects.toThrow("cannot spawn");
+  await expect(import("./fallow-runtime.mts")).rejects.toThrow("cannot spawn");
 });
 
 test("rejects changed build artifacts and unexpected command arguments", async () => {
   prepare();
   vi.mocked(readdirSync).mockReturnValueOnce(["a.mjs"]).mockReturnValue(["changed.mjs"]);
-  await expect(import("./fallow-runtime.mjs")).rejects.toThrow("Built artifacts changed");
+  await expect(import("./fallow-runtime.mts")).rejects.toThrow("Built artifacts changed");
   expect(writeFileSync).not.toHaveBeenCalled();
   vi.resetModules();
   prepare();
   process.argv.push("--invalid");
-  await expect(import("./fallow-runtime.mjs")).rejects.toThrow(
-    "Run node scripts/fallow-runtime.mjs without arguments.",
+  await expect(import("./fallow-runtime.mts")).rejects.toThrow(
+    "Run node scripts/fallow-runtime.mts without arguments.",
   );
 });

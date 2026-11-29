@@ -109,6 +109,7 @@ catalog:
   happy-dom: ^21.0.4
   diff-cover-js: 0.3.1
   picomatch: 4.0.7
+  "@types/picomatch": ^4.0.3
 
 overrides:
   vite@*: "catalog:"

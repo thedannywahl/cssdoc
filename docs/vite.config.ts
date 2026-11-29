@@ -18,11 +18,11 @@ const config: UserConfig = mergeConfig(
         "type-check":
           "node ../node_modules/typescript/bin/tsc --noEmit -p .vitepress/tsconfig.json && node ../node_modules/typescript/bin/tsc --noEmit -p tsconfig.typedoc.json",
         "docs:dev": {
-          command: "node scripts/copy-schema.mjs && typedoc && vitepress dev",
+          command: "node scripts/copy-schema.mts && typedoc && vitepress dev",
           cache: false,
         },
         "docs:build": {
-          command: "node scripts/copy-schema.mjs && typedoc && vitepress build",
+          command: "node scripts/copy-schema.mts && typedoc && vitepress build",
           cache: false,
         },
         "docs:preview": { command: "vitepress preview", cache: false },

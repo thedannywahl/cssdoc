@@ -47,7 +47,7 @@ register(${JSON.stringify(loader)}, import.meta.url);
     );
     const result = spawnSync(
       process.execPath,
-      ["--import", preload, resolve("scripts/fallow-runtime.mjs"), "--workload", dir],
+      ["--import", preload, resolve("scripts/fallow-runtime.mts"), "--workload", dir],
       { encoding: "utf8" },
     );
     if (result.status !== 0) throw new Error(`Workload failed: ${result.stderr}`);

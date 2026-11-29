@@ -14,7 +14,7 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 });
 
 test("generates the committed model schema byte-for-byte", async () => {
-  await import("../../../scripts/sync-model-schema.ts");
+  await import("../../../scripts/sync-model-schema.mts");
   const target = fileURLToPath(new URL("../src/generated/model-schema.ts", import.meta.url));
   expect(mkdirSync).toHaveBeenCalledWith(
     fileURLToPath(new URL("../src/generated", import.meta.url)),
@@ -33,7 +33,7 @@ test("check mode reports drift and leaves generated files untouched", async () =
   const previousExitCode = process.exitCode;
   process.argv.push("--check");
   try {
-    await import("../../../scripts/sync-model-schema.ts");
+    await import("../../../scripts/sync-model-schema.mts");
     expect(process.exitCode).toBe(1);
     expect(readFileSync).toHaveBeenCalledWith(
       fileURLToPath(new URL("../src/generated/model-schema.ts", import.meta.url)),

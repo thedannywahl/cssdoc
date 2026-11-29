@@ -34,20 +34,20 @@ const config: UserConfig = mergeConfig(
         provider: "v8",
         autoAttachSubprocess: true,
         include: [
-          "packages/*/{src,bin}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
-          "{emitters,generators,plugins}/*/src/**/*.{ts,tsx,js,jsx,mjs,cjs}",
-          "servers/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
-          "syntaxes/*/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
-          "docs/{.vitepress,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs,vue}",
-          "{scripts,benchmarks}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "packages/*/{src,bin}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "{emitters,generators,plugins}/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "servers/*/{src,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "syntaxes/*/*/{src,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "docs/{.vitepress,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue}",
+          "{scripts,benchmarks}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
           "{packages,emitters,generators,plugins,servers}/*/vite.config.ts",
           "syntaxes/*/*/vite.config.ts",
           "docs/vite.config.ts",
-          "*.{ts,js,mjs,cjs}",
+          "*.{ts,mts,cts,js,mjs,cjs}",
         ],
         exclude: [
           "**/*.d.ts",
-          "**/*.{test,bench}.{ts,tsx,js,jsx,mjs,cjs}",
+          "**/*.{test,bench}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
           "**/tests/**",
           "**/node_modules/**",
           "**/dist/**",
@@ -71,9 +71,9 @@ const config: UserConfig = mergeConfig(
       },
     },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
-    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mjs); its markdown
+    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mts); its markdown
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
-    //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.ts from the
+    //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.mts from the
     //     `cssDocSchema` source of truth; oxfmt would collapse arrays and break the byte-exact drift check.
     //   - scripts/sync-schema.d.ts — unused, but tsgo's experimental type-aware lint pass re-emits it as a
     //     side effect of type-checking the config package test's relative import, ignoring `noEmit`.
@@ -173,30 +173,30 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && vpx scripts/sync-model-schema.ts --check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
+            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
-        "sync:schema": { cache: false, command: "node scripts/sync-schema.ts" },
-        "sync:regex": { cache: false, command: "vpx scripts/sync-regex.ts" },
-        "sync:regex:check": { cache: false, command: "vpx scripts/sync-regex.ts --check" },
+        "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
+        "sync:regex": { cache: false, command: "node scripts/sync-regex.mts" },
+        "sync:regex:check": { cache: false, command: "node scripts/sync-regex.mts --check" },
         "fallow:report": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mjs && mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+            "node scripts/check-fallow-health-inputs.mts && mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
         },
         "fallow:health:report": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --no-cache",
+            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --no-cache",
         },
         "fallow:audit": {
           cache: false,
-          command: "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-audit.mjs",
+          command: "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-audit.mts",
         },
         "fallow:staged": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-audit.mjs --staged",
+            "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-audit.mts --staged",
         },
         "fallow:type-aware": {
           cache: false,
@@ -223,7 +223,7 @@ const config: UserConfig = mergeConfig(
         },
         "fallow:runtime": {
           cache: false,
-          command: "node scripts/check-fallow-health-inputs.mjs && node scripts/fallow-runtime.mjs",
+          command: "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-runtime.mts",
         },
         "fallow:runtime:classify": {
           cache: false,
@@ -241,7 +241,7 @@ const config: UserConfig = mergeConfig(
         "check:fallow:health": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
+            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
         },
         "check:fallow": {
           cache: false,
@@ -254,29 +254,29 @@ const config: UserConfig = mergeConfig(
         },
         "test:coverage": {
           cache: false,
-          command: "vp test --run --coverage && node scripts/summarize-coverage.mjs",
+          command: "vp test --run --coverage && node scripts/summarize-coverage.mts",
         },
         "coverage:staged": {
           cache: false,
-          command: "node scripts/check-diff-coverage.mjs",
+          command: "node scripts/check-diff-coverage.mts",
         },
         "coverage:pr": {
           cache: false,
-          command: "node scripts/check-diff-coverage.mjs --base",
+          command: "node scripts/check-diff-coverage.mts --base",
         },
         "coverage:ratchet": {
           cache: false,
-          command: "node scripts/check-coverage-ratchet.mjs",
+          command: "node scripts/check-coverage-ratchet.mts",
         },
         "fallow:health:measured": {
           cache: false,
           command:
-            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mjs && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
         },
         bench: {
           cache: false,
           command:
-            'vp run build && CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mjs)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mjs',
+            'vp run build && CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mts)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mts',
         },
         "bench:docker": { cache: false, command: "sh benchmarks/docker/run.sh" },
         "bench:docker:dirty": {
@@ -299,7 +299,7 @@ const config: UserConfig = mergeConfig(
         release: {
           cache: false,
           command:
-            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mjs" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
+            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mts" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
         },
         publish: {
           cache: false,

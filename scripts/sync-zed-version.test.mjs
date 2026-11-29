@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
-import { syncZedVersion } from "./sync-zed-version.mjs";
+import { syncZedVersion } from "./sync-zed-version.mts";
 
 const directories = [];
 
@@ -82,10 +82,10 @@ test.each(["1.2", "1.2.3+build", "", 123])(
 );
 
 test("the command checks the repository and reports invalid modes", () => {
-  const script = fileURLToPath(new URL("./sync-zed-version.mjs", import.meta.url));
+  const script = fileURLToPath(new URL("./sync-zed-version.mts", import.meta.url));
   const check = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
   expect(check.status).toBe(0);
   const invalid = spawnSync(process.execPath, [script, "--invalid"], { encoding: "utf8" });
   expect(invalid.status).not.toBe(0);
-  expect(invalid.stderr).toContain("Usage: node scripts/sync-zed-version.mjs");
+  expect(invalid.stderr).toContain("Usage: node scripts/sync-zed-version.mts");
 });

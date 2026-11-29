@@ -318,7 +318,7 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       expect(result?.fatalErrorCount, `Invalid syntax: ${file}`).toBe(1);
     }),
   );
-  await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mjs"))).resolves.toBe(
+  await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
     true,
   );
   await expect(
@@ -466,7 +466,7 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
   await expect(eslint.isPathIgnored(join(docs, "reference/classes/Generated.md"))).resolves.toBe(
     true,
   );
-  await expect(eslint.isPathIgnored(join(docs, "scripts/copy-schema.mjs"))).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(docs, "scripts/copy-schema.mts"))).resolves.toBe(true);
   const root = dirname(docs);
   const fromRoot = new ESLint({
     cwd: root,
@@ -619,7 +619,7 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
         check: "vp check",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mjs",
+        attw: "node ../../scripts/check-package-types.mts",
       },
     },
   });
@@ -635,11 +635,11 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   });
   expect(grammarConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { generate: { command: "node scripts/generate.mjs", cache: false } } },
+    run: { tasks: { generate: { command: "node scripts/generate.mts", cache: false } } },
   });
   expect(codemirrorConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { attw: "node ../../../scripts/check-package-types.mjs" } },
+    run: { tasks: { attw: "node ../../../scripts/check-package-types.mts" } },
   });
   expect(regexConfig.pack).toEqual({ entry: "src/index.ts", dts: true });
   expect(docsConfig).not.toHaveProperty("pack");
@@ -651,7 +651,7 @@ test("merged configs retain required artifact and publishing boundaries", () => 
     root: dirname(fileURLToPath(new URL("../../core/vite.config.ts", import.meta.url))),
     pack: { entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts"] },
   });
-  expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.ts");
+  expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.mts");
   expect(providersConfig).toMatchObject({
     pack: {
       entry: ["src/index.ts", "src/highlighting.ts"],
@@ -866,7 +866,7 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
       expect(fixture).not.toContain(rule);
     }
     const script = diagnostics(
-      "scripts/build.mjs",
+      "scripts/build.mts",
       'await Promise.resolve();\nconsole.log("done");',
     );
     expect(script).not.toContain("node(no-top-level-await)");
@@ -3898,7 +3898,7 @@ test("the package type check fails on missing declarations and cleans its tarbal
     );
     writeFileSync(join(packageDir, "index.js"), "export const example = 1;\n");
     const script = fileURLToPath(
-      new URL("../../../scripts/check-package-types.mjs", import.meta.url),
+      new URL("../../../scripts/check-package-types.mts", import.meta.url),
     );
     const result = spawnSync(process.execPath, [script], {
       cwd: packageDir,

@@ -6,8 +6,9 @@ import { createRequire } from "node:module";
 import { sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { build } from "esbuild";
+import { build, type BuildOptions } from "esbuild";
 
+/** Resolver scoped to the VS Code extension package. */
 const require = createRequire(import.meta.url);
 
 // css-tree's ESM entry loads its data with `createRequire(import.meta.url)`, which is `undefined` in a
@@ -15,14 +16,20 @@ const require = createRequire(import.meta.url);
 // css-tree's CJS build instead: it uses plain `require` (no `import.meta.url`) and, unlike the standalone
 // `dist/csstree` browser bundle, exposes `fork()` + `lexer` — which the `@property` value checks need to
 // validate a value against its syntax. Resolve the extension's declared dependency with the require condition.
+/** Resolved language-server entry from the extension's declared dependency. */
 const languageServer = require.resolve("@cssdoc/language-server");
+/** css-tree CommonJS entry bundled into the language server. */
 const cssTreeBundle = require.resolve("css-tree");
+/** Local compatibility shim that routes css-tree to its CommonJS entry. */
 const cssTreeForkShim = fileURLToPath(new URL("../src/shims/css-tree.ts", import.meta.url));
+/** Resolved css-tree tokenizer entry. */
 const cssTreeTokenizer = require.resolve("css-tree/tokenizer");
+/** Import specifier handled by the css-tree compatibility plugin. */
 const CSS_TREE_IMPORT = /^css-tree$/;
 
 // jsonc-parser (via @cssdoc/config) resolves to its UMD build by default, whose factory does a runtime
 // `require("./impl/format")` esbuild can't follow. Point at its ESM build, which uses static imports.
+/** ESM entry for jsonc-parser, whose UMD build can't be statically bundled. */
 const jsoncParserEsm = (() => {
   const config = createRequire(languageServer).resolve("@cssdoc/config");
   const umd = createRequire(config).resolve("jsonc-parser"); // …/lib/umd/main.js
@@ -53,7 +60,8 @@ copyFileSync(
   "schemas/cssdoc.schema.json",
 );
 
-const common = {
+/** Shared esbuild options for the two CommonJS extension bundles. */
+const common: BuildOptions = {
   bundle: true,
   platform: "node",
   format: "cjs",

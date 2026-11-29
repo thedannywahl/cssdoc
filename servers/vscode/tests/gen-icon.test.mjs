@@ -9,7 +9,7 @@ vi.mock(import("node:fs"), async (importOriginal) => ({
 }));
 
 test("renders both marketplace icons as 128-pixel PNGs", async () => {
-  await import("../scripts/gen-icon.mjs");
+  await import("../scripts/gen-icon.mts");
   expect(writeFileSync).toHaveBeenCalledTimes(2);
   for (const [index, name] of ["icon", "icon-dark"].entries()) {
     const [path, png] = writeFileSync.mock.calls[index];

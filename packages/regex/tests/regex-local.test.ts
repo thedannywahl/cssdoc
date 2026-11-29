@@ -8,8 +8,8 @@ import {
   localCaptureMaps,
   localCaptureNames,
   validateSharedCaptureAssertions,
-} from "../../../scripts/regex-local.ts";
-import { syncRegex } from "../../../scripts/sync-regex.ts";
+} from "../../../scripts/regex-local.mts";
+import { syncRegex } from "../../../scripts/sync-regex.mts";
 import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
 
 test("local discovery unwraps assertions and satisfies without executing consumer modules", () => {

@@ -7,7 +7,9 @@
 import { copyFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+/** Config package's source JSON Schema file. */
 const from = fileURLToPath(new URL("../../packages/config/cssdoc.schema.json", import.meta.url));
+/** VitePress public directory that serves the schema. */
 const toDir = fileURLToPath(new URL("../public/", import.meta.url));
 
 mkdirSync(toDir, { recursive: true });

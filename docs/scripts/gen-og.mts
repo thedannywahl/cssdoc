@@ -1,6 +1,6 @@
 /**
  * Render the checked-in light and dark social-card SVGs to PNG for link-preview scrapers.
- * Regenerate the committed PNGs when the branding changes: `node scripts/gen-og.mjs`.
+ * Regenerate the committed PNGs when the branding changes: `node scripts/gen-og.mts`.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

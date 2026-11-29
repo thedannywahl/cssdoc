@@ -10,7 +10,7 @@ vi.mock(import("node:fs"), async (importOriginal) => ({
 }));
 
 test("publishes the shipped config schema to the docs public directory", async () => {
-  await import("./copy-schema.mjs");
+  await import("./copy-schema.mts");
   const source = fileURLToPath(
     new URL("../../packages/config/cssdoc.schema.json", import.meta.url),
   );

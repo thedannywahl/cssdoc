@@ -12,12 +12,12 @@ vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return { ...original, readFileSync: vi.fn(original.readFileSync) };
 });
-vi.mock(import("./sync-zed-version.mjs"), () => ({ syncZedVersion: vi.fn() }));
+vi.mock(import("./sync-zed-version.mts"), () => ({ syncZedVersion: vi.fn() }));
 
 test("release hook syncs Zed and generates notes for the package version", async () => {
-  const { syncZedVersion } = await import("./sync-zed-version.mjs");
+  const { syncZedVersion } = await import("./sync-zed-version.mts");
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  await import("./release-changelog.mjs");
+  await import("./release-changelog.mts");
   expect(syncZedVersion).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), true);
   expect(execFileSync).toHaveBeenCalledWith("changelogen", ["--output", "-r", version], {
     stdio: "inherit",
@@ -31,7 +31,7 @@ test("release hook fails explicitly when the package version is missing", async 
   const error = vi.spyOn(console, "error").mockReturnValue(undefined);
   const previousExitCode = process.exitCode;
   try {
-    await import("./release-changelog.mjs");
+    await import("./release-changelog.mts");
     expect(process.exitCode).toBe(1);
     expect(error).toHaveBeenCalledWith(
       "release-changelog: could not read version from package.json",

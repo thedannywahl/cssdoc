@@ -7,7 +7,7 @@ import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
 const binary = resolve("node_modules/.bin/fallow");
-const wrapper = resolve("scripts/fallow-audit.mjs");
+const wrapper = resolve("scripts/fallow-audit.mts");
 const config = {
   entry: ["main.ts"],
   includeEntryExports: true,

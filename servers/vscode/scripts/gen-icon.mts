@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { Resvg } from "@resvg/resvg-js";
 
+/** Shared SVG inputs and their required Marketplace PNG outputs. */
 const icons = [
   ["../../../icon.svg", "../icon.png"],
   ["../../../icon-dark.svg", "../icon-dark.png"],

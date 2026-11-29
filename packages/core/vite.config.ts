@@ -10,7 +10,7 @@ const config: UserConfig = mergeConfig(
     fmt: { ignorePatterns: ["src/generated/model-schema.ts"] },
     run: {
       tasks: {
-        build: "vpx ../../scripts/sync-model-schema.ts && vp pack",
+        build: "vpx ../../scripts/sync-model-schema.mts && vp pack",
         dev: { command: "vp pack --watch", cache: false },
         test: "vp test",
         "fallow:mutation:plan": {
@@ -23,11 +23,11 @@ const config: UserConfig = mergeConfig(
           command:
             "vp exec fallow mutation --config fallow.mutation.json --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --runner-config vite.config.ts --format json --quiet --no-cache",
         },
-        check: "vpx ../../scripts/sync-model-schema.ts --check && vp check",
-        "sync:model-schema": "vpx ../../scripts/sync-model-schema.ts",
+        check: "vpx ../../scripts/sync-model-schema.mts --check && vp check",
+        "sync:model-schema": "vpx ../../scripts/sync-model-schema.mts",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mjs",
+        attw: "node ../../scripts/check-package-types.mts",
       },
     },
     pack: {

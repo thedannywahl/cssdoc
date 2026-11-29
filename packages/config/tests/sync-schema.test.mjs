@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 
 import { expect, test, vi } from "vite-plus/test";
 
-import { findSchemaDrift } from "../../../scripts/sync-schema.ts";
+import { findSchemaDrift } from "../../../scripts/sync-schema.mts";
 
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
@@ -31,7 +31,7 @@ test("detects both missing and modified schema mirrors", () => {
 });
 
 test("schema check command succeeds without modifying the mirrors", () => {
-  const result = spawnSync(process.execPath, ["scripts/sync-schema.ts", "--check"], {
+  const result = spawnSync(process.execPath, ["scripts/sync-schema.mts", "--check"], {
     cwd: resolve("."),
     encoding: "utf8",
   });
@@ -62,7 +62,7 @@ syncBuiltinESMExports();
 `,
     );
     const invoke = (...args) =>
-      spawnSync(process.execPath, ["--require", preload, "scripts/sync-schema.ts", ...args], {
+      spawnSync(process.execPath, ["--require", preload, "scripts/sync-schema.mts", ...args], {
         cwd: resolve("."),
         encoding: "utf8",
       });

@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
-const script = resolve("scripts/prepare-benchmark-results.mjs");
+const script = resolve("scripts/prepare-benchmark-results.mts");
 
 afterEach(() => {
   for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });

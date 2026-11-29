@@ -8,7 +8,7 @@
  *   - schemas/cssdoc.schema.json                — the repo-root copy
  *
  * `docs/public/cssdoc.schema.json` (served at https://cssdoc.dev/cssdoc.schema.json) is deliberately
- * NOT listed here: it's gitignored and generated at docs-build time by `docs/scripts/copy-schema.mjs`,
+ * NOT listed here: it's gitignored and generated at docs-build time by `docs/scripts/copy-schema.mts`,
  * which copies `packages/config/cssdoc.schema.json` verbatim. Since that copy is a target below, the
  * docs site still tracks the source. Including it here would make `--check` fail in a clean checkout
  * (e.g. CI), where the artifact doesn't exist yet.
@@ -18,8 +18,8 @@
  * the drift check below be a plain byte comparison.
  *
  * Usage:
- *   node scripts/sync-schema.ts           regenerate every mirror from the source
- *   node scripts/sync-schema.ts --check   verify every mirror is in sync (exit 1 on drift)
+ *   node scripts/sync-schema.mts           regenerate every mirror from the source
+ *   node scripts/sync-schema.mts --check   verify every mirror is in sync (exit 1 on drift)
  *
  * `--check` runs as part of `vp run check` and is mirrored by a test in `@cssdoc/config`, so drift
  * fails CI either way.

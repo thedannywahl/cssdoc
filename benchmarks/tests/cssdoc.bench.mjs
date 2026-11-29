@@ -25,7 +25,7 @@ import {
   BENCHMARK_LOOKUPS_PER_BATCH,
   BENCHMARK_SAMPLING,
   BENCHMARK_WORKLOADS as workloads,
-} from "../workloads.mjs";
+} from "../workloads.mts";
 
 const plainComment = `/**
  * @component bench-button

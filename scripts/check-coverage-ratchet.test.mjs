@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
-const script = resolve("scripts/check-coverage-ratchet.mjs");
+const script = resolve("scripts/check-coverage-ratchet.mts");
 const env = { ...process.env };
 delete env.GITHUB_STEP_SUMMARY;
 const floors = {

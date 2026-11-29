@@ -9,7 +9,7 @@ import {
   formatCaptureMap,
   generateCaptureNames,
   syncRegex as syncFormattedRegex,
-} from "../../../scripts/sync-regex.ts";
+} from "../../../scripts/sync-regex.mts";
 import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
 import { CSSDOC_PART_NAME } from "../src/index.ts";
 
