@@ -548,22 +548,6 @@
             null
           ]
         },
-        "structure-unknown-record": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
-        "structure-ambiguous-record": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "unknown-annotation-ref": {
           "enum": [
             "off",
@@ -1040,22 +1024,6 @@
                 ]
               },
               "structure-unknown-selector": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "structure-unknown-record": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "structure-ambiguous-record": {
                 "enum": [
                   "off",
                   "warn",
@@ -1569,22 +1537,6 @@
                   null
                 ]
               },
-              "structure-unknown-record": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "structure-ambiguous-record": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "unknown-annotation-ref": {
                 "enum": [
                   "off",
@@ -2061,22 +2013,6 @@
                       ]
                     },
                     "structure-unknown-selector": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "structure-unknown-record": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "structure-ambiguous-record": {
                       "enum": [
                         "off",
                         "warn",

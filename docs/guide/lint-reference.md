@@ -84,7 +84,7 @@ modifier of "button". <!-- [!code warning] -->
 ### Resolve an ambiguous structure reference
 
 If a component and a utility share the ID `badge`, cssdoc reports
-[`structure-ambiguous-record`](#structure-ambiguous-record) for the untyped `@badge` reference:
+[`ambiguous-reference`](#ambiguous-reference) for the untyped `@badge` reference:
 
 <!-- prettier-ignore -->
 ```css diagnostic-warning="@badge"

@@ -109,14 +109,6 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "properties-and-values",
     "A `@sealed` or `@frozen` record uses a disallowed reset keyword.",
   ],
-  "structure-ambiguous-record": [
-    "structure-and-record-relationships",
-    "An untyped `@structure` reference matches records of more than one kind.",
-  ],
-  "structure-unknown-record": [
-    "structure-and-record-relationships",
-    "`@structure` references a missing record or a record of a different kind.",
-  ],
   "structure-unknown-selector": [
     "structure-and-record-relationships",
     "`@structure` references a selector that isn't the component class or a documented member.",
@@ -143,7 +135,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "ambiguous-reference": [
     "structure-and-record-relationships",
-    "A prose reference resolves to more than one public target.",
+    "An unqualified prose reference or relationship matches multiple record targets.",
   ],
   "ambiguous-surface": [
     "selectors-and-class-usage",

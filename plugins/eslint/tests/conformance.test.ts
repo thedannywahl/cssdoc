@@ -130,7 +130,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "structure-unknown-record",
+    name: "reference-not-found",
     css: [
       "/**",
       " * @component shell",

@@ -23,6 +23,22 @@ test("legacy directive aliases preserve the exact scope of generic 1.0 rules", (
   expect(applyDirectives([part, modifier], source)).toEqual([modifier]);
 });
 
+test("legacy structure directive aliases stay scoped to structure references", () => {
+  const source = [
+    "/* cssdoc-disable-next-line structure-unknown-record */",
+    ".shell {}",
+    "/* cssdoc-disable-next-line structure-ambiguous-record */",
+    ".other {}",
+  ].join("\n");
+  const diagnostics = [
+    diagnostic("reference-not-found", 2, "structure"),
+    diagnostic("reference-not-found", 2, "memberOf"),
+    diagnostic("ambiguous-reference", 4, "structure"),
+    diagnostic("ambiguous-reference", 4, "members"),
+  ];
+  expect(applyDirectives(diagnostics, source)).toEqual([diagnostics[1], diagnostics[3]]);
+});
+
 test("parses and highlights only comment directives, excluding their reasons", () => {
   const source = [
     '.x { content: "/* cssdoc-disable fake */"; }',

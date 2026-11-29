@@ -1035,10 +1035,10 @@ test(":is() co-location is accepted when the class resolves to a sibling compone
   ].join("\n");
   const rules = lintModel(createIndex(css)).map((d) => d.rule);
   expect(rules).not.toContain("structure-unknown-selector");
-  expect(rules).not.toContain("structure-unknown-record");
+  expect(rules).not.toContain("reference-not-found");
 });
 
-test(":is() co-location emits structure-unknown-record when the class has no matching component", () => {
+test(":is() co-location emits reference-not-found when the class has no matching component", () => {
   const css = [
     "/**",
     " * @component shell",
@@ -1051,12 +1051,14 @@ test(":is() co-location emits structure-unknown-record when the class has no mat
     ".shell {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "structure-unknown-record");
+  const unknowns = diagnostics.filter(
+    (d) => d.rule === "reference-not-found" && d.tag === "structure",
+  );
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("unknown-card");
 });
 
-test(":is() co-location emits structure-unknown-record when the class is a utility, not a component", () => {
+test(":is() co-location emits reference-not-found when the class is a utility, not a component", () => {
   const css = [
     "/**",
     " * @component shell",
@@ -1074,7 +1076,9 @@ test(":is() co-location emits structure-unknown-record when the class is a utili
     ".pfx-layout {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "structure-unknown-record");
+  const unknowns = diagnostics.filter(
+    (d) => d.rule === "reference-not-found" && d.tag === "structure",
+  );
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("isn't documented as a component");
 });
@@ -1229,7 +1233,9 @@ test("@structure @member shorthand resolves to a component record reference", ()
   ].join("\n");
 
   const diagnostics = lintModel(createIndex(css));
-  const structureUnknown = diagnostics.filter((d) => d.rule === "structure-unknown-record");
+  const structureUnknown = diagnostics.filter(
+    (d) => d.rule === "reference-not-found" && d.tag === "structure",
+  );
   expect(structureUnknown).toHaveLength(0);
 });
 
@@ -1476,8 +1482,8 @@ test("structure record refs flag unknown and ambiguous records", () => {
     resolveRuleSeverities({ "duplicate-record-id-cross-kind": "off" }),
   );
 
-  expect(diagnostics.map((d) => d.rule)).toContain("structure-unknown-record");
-  expect(diagnostics.map((d) => d.rule)).toContain("structure-ambiguous-record");
+  expect(diagnostics.map((d) => d.rule)).toContain("reference-not-found");
+  expect(diagnostics.map((d) => d.rule)).toContain("ambiguous-reference");
 });
 
 test("typed structure record refs resolve by kind", () => {
@@ -1508,8 +1514,8 @@ test("typed structure record refs resolve by kind", () => {
       "duplicate-record-id-cross-kind": "off",
     }),
   ).map((d) => d.rule);
-  expect(diagnostics).not.toContain("structure-unknown-record");
-  expect(diagnostics).not.toContain("structure-ambiguous-record");
+  expect(diagnostics).not.toContain("reference-not-found");
+  expect(diagnostics).not.toContain("ambiguous-reference");
 });
 
 test("typed structure refs flag mismatched kinds", () => {
@@ -1530,7 +1536,7 @@ test("typed structure refs flag mismatched kinds", () => {
     ".frame {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css)).filter(
-    (d) => d.rule === "structure-unknown-record",
+    (d) => d.rule === "reference-not-found" && d.tag === "structure",
   );
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0].message).toContain("isn't documented as kind");
@@ -1555,8 +1561,8 @@ test("custom-media-style structure refs parse and resolve typed record reference
   ].join("\n");
 
   const diagnostics = lintModel(createIndex(css)).map((d) => d.rule);
-  expect(diagnostics).not.toContain("structure-unknown-record");
-  expect(diagnostics).not.toContain("structure-ambiguous-record");
+  expect(diagnostics).not.toContain("reference-not-found");
+  expect(diagnostics).not.toContain("ambiguous-reference");
 });
 
 test("the hover Structure block carries @wrapper prose as a trailing comment", () => {

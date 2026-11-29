@@ -60,6 +60,8 @@ const LEGACY_SCOPED_RULE_ALIASES: Readonly<
   "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
   "members-unknown-component": { rule: "reference-not-found", tags: ["members"] },
   "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
+  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
+  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 };
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
 const AUTHOR_RULES: ReadonlySet<string> = new Set([

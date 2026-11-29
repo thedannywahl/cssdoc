@@ -600,8 +600,10 @@ function coLocatedDiagnostics(node: StructureNode, context: StructureValidationC
     context.out.push(
       structureWarning(
         context.info,
-        "structure-unknown-record",
+        "reference-not-found",
         `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but no documented record with selector "${node.colocated}" was found.`,
+        undefined,
+        "structure",
       ),
     );
     return;
@@ -610,8 +612,10 @@ function coLocatedDiagnostics(node: StructureNode, context: StructureValidationC
     context.out.push(
       structureWarning(
         context.info,
-        "structure-unknown-record",
+        "reference-not-found",
         `${AT_CHAR}structure co-locates "${node.colocated}" via :is(), but "${node.colocated}" isn't documented as a component.`,
+        undefined,
+        "structure",
       ),
     );
     return;
@@ -620,8 +624,10 @@ function coLocatedDiagnostics(node: StructureNode, context: StructureValidationC
     context.out.push(
       structureWarning(
         context.info,
-        "structure-ambiguous-record",
+        "ambiguous-reference",
         `${AT_CHAR}structure :is() co-location "${node.colocated}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${name}.`,
+        undefined,
+        "structure",
       ),
     );
   }
@@ -641,8 +647,10 @@ function recordReferenceDiagnostics(
     context.out.push(
       structureWarning(
         context.info,
-        "structure-unknown-record",
+        "reference-not-found",
         `${AT_CHAR}structure references "${node.selector}", but no documented record named "${ref.name}" was found.`,
+        undefined,
+        "structure",
       ),
     );
     return;
@@ -651,8 +659,10 @@ function recordReferenceDiagnostics(
     context.out.push(
       structureWarning(
         context.info,
-        "structure-unknown-record",
+        "reference-not-found",
         `${AT_CHAR}structure references "${node.selector}", but "${ref.name}" isn't documented as kind "${ref.kind}".`,
+        undefined,
+        "structure",
       ),
     );
     return;
@@ -661,8 +671,10 @@ function recordReferenceDiagnostics(
     context.out.push(
       structureWarning(
         context.info,
-        "structure-ambiguous-record",
+        "ambiguous-reference",
         `${AT_CHAR}structure reference "${node.selector}" is ambiguous across kinds (${[...kinds].toSorted().join(", ")}); use a typed ref like ${AT_CHAR}component ${ref.name}.`,
+        undefined,
+        "structure",
       ),
     );
   }

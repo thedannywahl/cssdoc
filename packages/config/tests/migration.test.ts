@@ -83,7 +83,9 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
   "rules": {
     "name-not-in-css": "warn",
     "undocumented-modifier": "error",
-    "member-of-unknown-component": "warn"
+    "member-of-unknown-component": "warn",
+    "structure-unknown-record": "off",
+    "structure-ambiguous-record": "error"
   },
   "overrides": [
     {
@@ -111,6 +113,10 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
         "surface-not-found": "warn",
       },
       memberOf: { "reference-not-found": "warn" },
+      structure: {
+        "reference-not-found": "off",
+        "ambiguous-reference": "error",
+      },
     },
     overrides: [
       {
@@ -124,7 +130,7 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
     ],
   });
   expect(result.content).not.toMatch(
-    /"(?:name-not-in-css|undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component)"/u,
+    /"(?:name-not-in-css|undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component|structure-unknown-record|structure-ambiguous-record)"/u,
   );
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });

@@ -12,8 +12,6 @@ export const RULE_CATALOG = {
   "duplicate-record-id": { severity: "error", applicability: "authoring" },
   "duplicate-record-id-cross-kind": { severity: "warn", applicability: "authoring" },
   "structure-unknown-selector": { severity: "warn", applicability: "authoring" },
-  "structure-unknown-record": { severity: "warn", applicability: "authoring" },
-  "structure-ambiguous-record": { severity: "warn", applicability: "authoring" },
   "unknown-annotation-ref": { severity: "warn", applicability: "authoring" },
   "readonly-redefinition": { severity: "warn", applicability: "authoring" },
   "sealed-reset-value": { severity: "warn", applicability: "authoring" },

@@ -23,6 +23,14 @@ const transport = vi.hoisted(() => ({
   server: null as null | Connection,
 }));
 
+function expectDiagnosticPresence(
+  diagnostics: ReadonlyArray<{ code?: string }> | undefined,
+  code: string,
+  expected: boolean,
+): void {
+  expect(diagnostics?.some((diagnostic) => diagnostic.code === code) ?? false).toBe(expected);
+}
+
 vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
@@ -441,6 +449,8 @@ test("the source server treats failed provider lookups as incomplete", async () 
  * .host {
  *   .vendor {}
  *   .typo {}
+ *   @vendor {}
+ *   @ghost {}
  * }
  */
 .host {}`;
@@ -478,18 +488,16 @@ test("the source server treats failed provider lookups as incomplete", async () 
       expect(latest).toBeDefined();
       expect(messages.some((message) => message.includes("Cannot load provider"))).toBe(true);
     });
-    expect(latest?.diagnostics.some(({ code }) => code === "structure-unknown-selector")).toBe(
-      false,
-    );
+    expectDiagnosticPresence(latest?.diagnostics, "structure-unknown-selector", false);
+    expectDiagnosticPresence(latest?.diagnostics, "reference-not-found", false);
 
     writeFileSync(providerPath, "/** @component vendor */\n.vendor {}");
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(providerPath).href, type: 1 }],
     });
     await vi.waitFor(() => {
-      expect(latest?.diagnostics).toContainEqual(
-        expect.objectContaining({ code: "structure-unknown-selector" }),
-      );
+      expectDiagnosticPresence(latest?.diagnostics, "structure-unknown-selector", true);
+      expectDiagnosticPresence(latest?.diagnostics, "reference-not-found", true);
     });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");

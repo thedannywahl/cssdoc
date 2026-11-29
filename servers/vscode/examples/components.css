@@ -161,6 +161,6 @@
 
 /* TRY these edits to the layout above:
  *   - Change `@component nav` to `@component nope` in @structure
- *     ......................................... "structure-unknown-record"
+ *     ......................................... "reference-not-found"
  *     (typed record refs are validated against known records)
  */

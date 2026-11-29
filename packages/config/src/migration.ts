@@ -619,6 +619,8 @@ const SCOPED_RULE_MIGRATIONS = {
   "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
   "members-unknown-component": { rule: "reference-not-found", tags: ["members"] },
   "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
+  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
+  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 } as const;
 
 /** Moves one legacy rule setting into its equivalent generic, tag-scoped setting. */

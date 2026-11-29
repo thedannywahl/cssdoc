@@ -16,8 +16,8 @@ one place.
 | `duplicate-record-id`            | A record id appears more than once for the same kind.                                       |
 | `duplicate-record-id-cross-kind` | A record id is shared across multiple kinds.                                                |
 | `structure-unknown-selector`     | `@structure` references an unknown selector/class target.                                   |
-| `structure-unknown-record`       | `@structure` references a record id or typed record kind that doesn't exist.                |
-| `structure-ambiguous-record`     | `@structure` uses an untyped record reference that matches multiple kinds.                  |
+| `reference-not-found`            | A `@structure` reference, membership, or affects target doesn't resolve to a record.        |
+| `ambiguous-reference`            | An unqualified reference or relationship matches multiple records.                          |
 | `unknown-annotation-ref`         | A `@ref` points at no row in the local `@annotations` legend.                               |
 | `readonly-redefinition`          | A `@readonly` record redefines a declaration in a later rule.                               |
 | `sealed-reset-value`             | A `@sealed` record uses disallowed reset-like keywords.                                     |
