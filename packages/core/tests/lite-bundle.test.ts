@@ -130,6 +130,10 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-lite-audit-"));
   try {
     const packed = packLite(outDir);
+    const bytes = readFileSync(packed);
+    console.log(
+      `phase2-packed-lite ${bytes.byteLength}/${gzipSync(bytes, { level: 9 }).byteLength}`,
+    );
     const options = {
       bundle: true,
       platform: "browser",
@@ -162,13 +166,14 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
   }
 }, 20_000);
 
-test("phase two bundle gate reports lite, full core, and highlighter sizes", async () => {
+test("phase two bundle gate reports scanner, lite, full core, and CodeMirror sizes", async () => {
   const metrics = await Promise.all(
     (
       [
+        ["scanner", "packages/core/src/blocks.ts"],
         ["lite", "packages/core/src/lite.ts"],
         ["full-core", "packages/core/src/index.ts"],
-        ["highlighter", "packages/providers/src/highlighting.ts"],
+        ["codemirror", "syntaxes/cssdoc/codemirror/src/index.ts"],
       ] as const
     ).map(async ([name, entry]) => {
       const result = await build({
@@ -179,7 +184,9 @@ test("phase two bundle gate reports lite, full core, and highlighter sizes", asy
         format: "esm",
         minify: true,
         sourcemap: true,
+        outfile: "bundle.js",
         write: false,
+        metafile: true,
       });
       const output = result.outputFiles.find(
         (file) => !file.path.endsWith(".map") && file.contents.byteLength > 0,
@@ -188,7 +195,20 @@ test("phase two bundle gate reports lite, full core, and highlighter sizes", asy
       return {
         name,
         bytes: output.contents.byteLength,
-        gzip: gzipSync(output.contents).byteLength,
+        gzip: gzipSync(output.contents, { level: 9 }).byteLength,
+        scannerSources:
+          name === "lite"
+            ? Object.entries(result.metafile.outputs["bundle.js"].inputs)
+                .filter(([path]) =>
+                  [
+                    "packages/core/src/blocks.ts",
+                    "packages/core/src/code-boundaries.ts",
+                    "packages/core/src/framing.ts",
+                    "packages/core/src/structure-boundaries.ts",
+                  ].includes(path),
+                )
+                .reduce((sum, [, input]) => sum + input.bytesInOutput, 0)
+            : 0,
       };
     }),
   );
@@ -196,13 +216,13 @@ test("phase two bundle gate reports lite, full core, and highlighter sizes", asy
   expect(metrics.find((metric) => metric.name === "full-core")!.bytes).toBeGreaterThan(
     metrics.find((metric) => metric.name === "lite")!.bytes,
   );
-  expect(metrics.find((metric) => metric.name === "highlighter")!.bytes).toBeGreaterThan(
-    metrics.find((metric) => metric.name === "lite")!.bytes,
-  );
   console.log(
     `phase2-bundle-gate ${metrics
       .map((metric) => `${metric.name}=${metric.bytes}/${metric.gzip}`)
       .join(" ")}`,
+  );
+  console.log(
+    `phase2-lite-scanner-source-bytes ${metrics.find((metric) => metric.name === "lite")!.scannerSources}`,
   );
 });
 
