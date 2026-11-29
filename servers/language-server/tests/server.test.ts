@@ -116,6 +116,13 @@ async function checkHintsAndActions(client: MessageConnection, uri: string): Pro
   ).resolves.toMatchObject([
     { kind: "quickfix", edit: { changes: { [uri]: [{ range, newText: "button--new" }] } } },
   ]);
+  await expect(
+    client.sendRequest("textDocument/codeAction", {
+      textDocument: { uri },
+      range,
+      context: { diagnostics: [{ range, message: "Invalid replacement", data: { replace: 3 } }] },
+    }),
+  ).rejects.toThrow("cssdoc diagnostic replacement must be a string");
 }
 
 function disposeServer(client: MessageConnection, dir: string): void {
@@ -221,6 +228,10 @@ test("the source server applies workspace settings and registers watchers", asyn
   );
   const configurations: unknown[] = [];
   const registrations: unknown[] = [];
+  const messages: string[] = [];
+  client.onNotification("window/logMessage", (params: { message: string }) => {
+    messages.push(params.message);
+  });
   client.onRequest("workspace/configuration", (params) => {
     configurations.push(params);
     return [{ include: ["**/*.css"], editor: { providerDiscovery: false } }];
@@ -251,9 +262,158 @@ test("the source server applies workspace settings and registers watchers", asyn
     await client.sendNotification("workspace/didChangeConfiguration", { settings: {} });
     await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(1));
     await client.sendNotification("workspace/didChangeWorkspaceFolders", {
-      event: { removed: [{ uri, name: "root" }], added: [{ uri, name: "root" }] },
+      event: {
+        removed: [{ uri, name: "root" }],
+        added: [
+          { uri, name: "root" },
+          { uri: "https://example.test/workspace", name: "remote" },
+        ],
+      },
     });
     await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(2));
+    await vi.waitFor(() =>
+      expect(messages.some((message) => message.includes("non-file workspace"))).toBe(true),
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("the source server handles non-file documents and invalid pushed configuration", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
+  const file = join(dir, "card.css");
+  const css = "/** @component card\n * @summary A card.\n */\n.card {}";
+  writeFileSync(file, css);
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const messages: string[] = [];
+  client.onNotification("window/logMessage", (params: { message: string }) => {
+    messages.push(params.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: null,
+      initializationOptions: { css: [file], hoverDetail: "compact" },
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("workspace/didChangeConfiguration", { settings: "invalid" });
+    await vi.waitFor(() =>
+      expect(
+        messages.some((message) => message.includes("Client settings must be an object")),
+      ).toBe(true),
+    );
+    await client.sendNotification("workspace/didChangeConfiguration", {
+      settings: { cssdoc: { hover: { detail: "compact" } } },
+    });
+    const uri = "untitled:card.css";
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text: css },
+    });
+    const hover = await client.sendRequest<{ contents: { kind: string; value: string } }>(
+      "textDocument/hover",
+      { textDocument: { uri }, position: { line: 3, character: 2 } },
+    );
+    expect(hover.contents.kind).toBe("plaintext");
+    expect(hover.contents.value).toContain("A card.");
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test.each([
+  [
+    "styles.scss",
+    "/** @component card\n * @summary From SCSS.\n */\n.card { &:hover { color: red; } }",
+    "From SCSS.",
+  ],
+  [
+    "styles.less",
+    "/** @component card\n * @summary From Less.\n */\n.card { &:hover { color: red; } }",
+    "From Less.",
+  ],
+  [
+    "component.vue",
+    "<style>/** @component card\n * @summary From Vue.\n */\n.card { color: red; }</style>",
+    "From Vue.",
+  ],
+] as const)("indexes %s for host-document hover and definition", async (name, css, summary) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-dialect-"));
+  const file = join(dir, name);
+  writeFileSync(file, css);
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  const uri = pathToFileURL(join(dir, "host.html")).href;
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      initializationOptions: { css: [file] },
+      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+    });
+    const request = { textDocument: { uri }, position: { line: 0, character: 13 } };
+    const hover = await client.sendRequest<{ contents: { value: string } }>(
+      "textDocument/hover",
+      request,
+    );
+    expect(hover.contents.value).toContain(summary);
+    const definition = await client.sendRequest<{ uri: string }>(
+      "textDocument/definition",
+      request,
+    );
+    expect(definition.uri).toBe(pathToFileURL(file).href);
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("the source server reports invalid config and stylesheet indexing errors", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-errors-"));
+  const file = join(dir, "broken.css");
+  writeFileSync(join(dir, "cssdoc.json"), "{ invalid json");
+  writeFileSync(file, "/** @component card */\n.card {");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const messages: string[] = [];
+  client.onNotification("window/logMessage", (params: { message: string }) => {
+    messages.push(params.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      initializationOptions: { css: [file] },
+      capabilities: {},
+    });
+    await vi.waitFor(() => {
+      expect(messages.some((message) => message.includes("Cannot index CSS"))).toBe(true);
+      expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
+    });
     await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
