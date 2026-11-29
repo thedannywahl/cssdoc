@@ -173,18 +173,26 @@ export const selectorDefines = (selectorText: string, selector: string): boolean
     const name = stripDot(selector); // e.g. `-icon-*` or `-foo`
     return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
   }
-  return attributeSelectorDefines(selectorText, selector) || selectorText.includes(selector);
+  return canonicalSelectorDefines(selectorText, selector) || selectorText.includes(selector);
 };
 
-/** Matches simple attribute selectors by parsed CSS identity, independent of quoting or spacing. */
-function attributeSelectorDefines(selectorText: string, subject: string): boolean {
-  if (!subject.startsWith(BRACKET_OPEN_CHAR) || !subject.endsWith(BRACKET_CLOSE_CHAR)) return false;
+/** Selector node kinds that can be compared as authored `@part` subjects. */
+const CANONICAL_PART_SELECTOR_TYPES = new Set([
+  "AttributeSelector",
+  "IdSelector",
+  "PseudoClassSelector",
+]);
+
+/** Matches simple selector subjects by CSS identity, independent of escaping or formatting. */
+function canonicalSelectorDefines(selectorText: string, subject: string): boolean {
   try {
     const subjectAst = parse(subject, { context: "selector" });
+    const subjectNode = subjectAst.type === "Selector" ? subjectAst.children.first : undefined;
+    const subjectType = subjectNode?.type;
     if (
       subjectAst.type !== "Selector" ||
       subjectAst.children.size !== 1 ||
-      subjectAst.children.first?.type !== "AttributeSelector"
+      !CANONICAL_PART_SELECTOR_TYPES.has(subjectType ?? "")
     ) {
       return false;
     }
@@ -194,7 +202,7 @@ function attributeSelectorDefines(selectorText: string, subject: string): boolea
     const selectorAst = parse(selectorText, { context: "selectorList" });
     let found = false;
     walk(selectorAst, (node) => {
-      if (node.type !== "AttributeSelector") return;
+      if (node.type !== subjectType) return;
       const candidateKey = normalizeSelectorMemberSubject(generate(node), "part");
       if (candidateKey.status === "valid" && candidateKey.key === subjectKey.key) found = true;
     });
