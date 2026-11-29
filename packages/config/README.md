@@ -70,7 +70,9 @@ example-filter `null` values to `"all"`. It marks ambiguous `demo` sections, sec
 renderer conversion isn't available yet, and settings rejected by the 1.0 schema for review; inspect
 the report before writing the proposed content. `parseCssDocConfigMigrationReport(json)` validates
 saved report versions, file paths, hashes, issue codes, and status/hash consistency before accepting
-the data. These APIs don't write files or resume migrations.
+the data. Pass a parsed file entry back as `previousFile` to preserve unresolved issues on a no-op
+rerun, resume from its before hash, or report `file-changed` if neither recorded hash matches. These
+APIs don't write files or provide journal-based crash recovery.
 
 ## Provider models
 

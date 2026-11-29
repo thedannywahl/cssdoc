@@ -39,7 +39,7 @@ const MIGRATION_REPORT_ISSUE_CODES = {
   "journal-write-failed": true,
 } as const;
 
-/** Stable issue codes emitted while converting a legacy config. */
+/** Stable issue codes allowed in persisted migration reports. */
 export type CssDocConfigMigrationIssueCode = keyof typeof MIGRATION_REPORT_ISSUE_CODES;
 
 /** Source range for a config migration issue, using UTF-16 offsets. */
@@ -102,6 +102,8 @@ export interface CssDocConfigMigrationOptions {
   sourceVersion: CssDocConfigSourceVersion;
   /** Project-relative path used in the migration report and issue IDs. */
   path: string;
+  /** Prior outcome for this file, used to preserve and resume migration state. */
+  previousFile?: CssDocConfigMigrationFile;
 }
 
 /** Matches a lowercase SHA-256 digest. */
@@ -381,6 +383,23 @@ function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   return { path, status, beforeSha256, afterSha256, issues: parsedIssues };
 }
 
+/** Builds a one-file report result without rewriting its recorded migration state. */
+function migrationResult(
+  content: string,
+  sourceVersion: CssDocConfigSourceVersion,
+  file: CssDocConfigMigrationFile,
+): CssDocConfigMigrationResult {
+  return {
+    content,
+    report: {
+      reportVersion: 1,
+      sourceVersion,
+      targetVersion: "1.0",
+      files: [file],
+    },
+  };
+}
+
 /**
  * Parses and validates a saved version 1 migration report.
  *
@@ -496,6 +515,30 @@ export function migrateConfigText(
 ): CssDocConfigMigrationResult {
   const { path } = options;
   const beforeSha256 = sha256(source);
+  if (options.previousFile) {
+    const previousFile = parseMigrationFile(options.previousFile);
+    if (previousFile.path !== path) {
+      throw new TypeError(`Previous migration report path doesn't match ${path}.`);
+    }
+    if (previousFile.afterSha256 === beforeSha256) {
+      return migrationResult(source, options.sourceVersion, previousFile);
+    }
+    if (previousFile.beforeSha256 !== beforeSha256) {
+      const issue = migrationIssue(
+        path,
+        "file-changed",
+        "The file matches neither the recorded before nor after hash; review it before migrating again.",
+      );
+      return migrationResult(source, options.sourceVersion, {
+        path,
+        status: "needs-review",
+        beforeSha256,
+        afterSha256: beforeSha256,
+        issues: [...previousFile.issues, issue],
+      });
+    }
+  }
+
   const issues: CssDocConfigMigrationIssue[] = [];
   const parseErrors: ParseError[] = [];
   const config: unknown = parse(source, parseErrors, { allowTrailingComma: true });
@@ -516,13 +559,5 @@ export function migrateConfigText(
     afterSha256: sha256(content),
     issues,
   };
-  return {
-    content,
-    report: {
-      reportVersion: 1,
-      sourceVersion: options.sourceVersion,
-      targetVersion: "1.0",
-      files: [file],
-    },
-  };
+  return migrationResult(content, options.sourceVersion, file);
 }

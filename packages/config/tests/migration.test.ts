@@ -183,3 +183,40 @@ test("rejects malformed or non-project-relative persisted report data", () => {
     "Invalid migration report root",
   );
 });
+
+test("preserves unresolved report state on no-op reruns and resumes unchanged legacy input", () => {
+  const source = '{ "render": { "sectionOrder": ["demo"] } }';
+  const first = migrateConfigText(source, migrationOptions);
+  const previousFile = first.report.files[0];
+  expect(previousFile?.status).toBe("needs-review");
+
+  const noOp = migrateConfigText(first.content, { ...migrationOptions, previousFile });
+  expect(noOp.content).toBe(first.content);
+  expect(JSON.stringify(noOp.report)).toBe(JSON.stringify(first.report));
+  expect(noOp.report.files[0]?.issues).toEqual(previousFile?.issues);
+
+  const resumed = migrateConfigText(source, { ...migrationOptions, previousFile });
+  expect(resumed.content).toBe(first.content);
+  expect(resumed.report.files[0]?.issues).toEqual(previousFile?.issues);
+});
+
+test("doesn't overwrite content changed since the prior migration report", () => {
+  const first = migrateConfigText('{ "render": { "sectionOrder": ["demo"] } }', migrationOptions);
+  const previousFile = first.report.files[0];
+  const changedSource = `${first.content}\n// Author edit\n`;
+  const rerun = migrateConfigText(changedSource, { ...migrationOptions, previousFile });
+
+  expect(rerun.content).toBe(changedSource);
+  expect(rerun.report.files[0]).toMatchObject({
+    status: "needs-review",
+    beforeSha256: rerun.report.files[0]?.afterSha256,
+    issues: [...(previousFile?.issues ?? []), expect.objectContaining({ code: "file-changed" })],
+  });
+  expect(() =>
+    migrateConfigText(changedSource, {
+      ...migrationOptions,
+      path: "other.json",
+      previousFile,
+    }),
+  ).toThrow("Previous migration report path doesn't match");
+});
