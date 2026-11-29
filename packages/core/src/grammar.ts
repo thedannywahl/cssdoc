@@ -990,6 +990,10 @@ function applyPrivateProseBlock(
     .slice(tag.tagName.length + 1)
     .replace(PRIVATE, "")
     .trim();
+  if (canonicalName === "annotation" || canonicalName === "ref") {
+    const headerRest = body.header.slice(tag.tagName.length + 1).trim();
+    safeRest = body.text ? `${headerRest} - ${body.text}` : headerRest;
+  }
   if (canonicalName === "structure") {
     const lineEnd = block.text.search(FIRST_LINE_END);
     if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);

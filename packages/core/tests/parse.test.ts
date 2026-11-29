@@ -2539,6 +2539,24 @@ test("annotation and ref parsing preserves punctuation and Unicode prose", () =>
   ]);
 });
 
+test("private annotation definitions retain their prose and metadata", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation badge.secret {@private} - Internal detail.
+ * @ref badge.secret - Public reference.
+ */
+.card {}`);
+  expect(entry.annotations).toContainEqual({
+    ref: "badge.secret",
+    text: "Public reference.",
+    private: true,
+  });
+  expect(entry.refs).toContainEqual({
+    ref: "badge.secret",
+    text: "Public reference.",
+    attachment: "record",
+  });
+});
+
 test("@ref inline prose and @annotations block merge; block row wins on collision", () => {
   const [entry] = parseCssDocs(`/**
  * @component card

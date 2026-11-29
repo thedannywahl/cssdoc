@@ -932,6 +932,26 @@ test("condition descriptions distinguish missing and ambiguous AST surfaces", ()
   ).not.toContain("ambiguous-surface");
 });
 
+test("public annotation references warn when they target private definitions", () => {
+  const sourceIndex = createIndex(`/** @component card - Card.
+ * @annotation badge.secret {@private} - Internal detail.
+ * @ref badge.secret - Publicly referenced detail.
+ * @ref badge.secret {@private} - Private reference.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "public-ref-to-private-annotation",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]?.span?.start.line).toBe(3);
+  expect(
+    lintModel(
+      sourceIndex,
+      resolveRuleSeverities({ "public-ref-to-private-annotation": "off" }),
+    ).map(({ rule }) => rule),
+  ).not.toContain("public-ref-to-private-annotation");
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

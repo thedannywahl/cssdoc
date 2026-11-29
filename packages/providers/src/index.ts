@@ -67,6 +67,8 @@ const LINE_ENDING: RegExp = /[\r\n]/u;
 const WHITESPACE_CHARACTER: RegExp = /^\s$/u;
 /** Finds the boundary between a record name and unseparated prose. */
 const WHITESPACE_SEQUENCE: RegExp = /\s/u;
+/** Recognizes numeric local annotation identifiers. */
+const NUMERIC_ANNOTATION_ID: RegExp = /^\d+$/u;
 /** Captures the optional CSS syntax descriptor in a property header. */
 const PROPERTY_SYNTAX: RegExp = /^<[^>]+>\s*/u;
 /** Tags whose headers require a structured subject. */
@@ -1064,6 +1066,38 @@ function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
   );
 }
 
+/** Warns when a public local reference targets a private annotation. */
+function publicRefToPrivateAnnotationDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const privateAnnotations = new Set(
+    recordInfo.entry.annotations.filter((annotation) => annotation.private).map(({ ref }) => ref),
+  );
+  if (privateAnnotations.size === 0) return [];
+  return (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
+    if (
+      tag.canonicalName !== "ref" ||
+      !tag.known ||
+      !tag.enabled ||
+      tag.headerMetadata.some(({ tag: metadata }) => metadata === "private")
+    ) {
+      return [];
+    }
+    const authoredId = tag.argument.trim().split(WHITESPACE_SEQUENCE, 1)[0];
+    if (!authoredId) return [];
+    const id = NUMERIC_ANNOTATION_ID.test(authoredId) ? Number(authoredId) : authoredId;
+    if (!privateAnnotations.has(id)) return [];
+    return [
+      grammarDiagnostic(
+        "public-ref-to-private-annotation",
+        `Public @ref "${authoredId}" targets a private annotation.`,
+        recordInfo.entry.name,
+        tag.span,
+      ),
+    ];
+  });
+}
+
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
   const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
@@ -1094,6 +1128,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
+    ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
     ...conditionSurfaceDiagnostics(index),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
