@@ -417,6 +417,12 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Selects an element-constraint profile.",
   },
   {
+    name: "for",
+    kind: "inline",
+    headerOnly: true,
+    description: "Targets modifier guidance in a @remarks header.",
+  },
+  {
     name: "label",
     kind: "inline",
     description: "An inline label for a @structure/@example annotation.",

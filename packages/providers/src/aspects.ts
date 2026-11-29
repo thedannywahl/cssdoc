@@ -1705,7 +1705,28 @@ function modifierDeprecationDiagnostics(
   modifier: RecordInfo["entry"]["modifiers"][number],
   selector: string,
 ): Diagnostic[] {
-  if (!modifier.deprecated || modifier.deprecated.canonical || modifier.deprecated.note?.trim()) {
+  const targetedGuidance = info.authoredDocTags?.some((tag) => {
+    if (
+      tag.canonicalName !== "remarks" ||
+      tag.remarkKind !== "deprecation" ||
+      !tag.known ||
+      !tag.enabled
+    ) {
+      return false;
+    }
+    const target = tag.headerMetadata.find(({ tag: name }) => name === "for");
+    if (!target) return false;
+    const subject = tag.headerText
+      .slice(target.nameEnd, target.end - (target.closed ? 1 : 0))
+      .trim();
+    return subject === `${DOT_CHAR}${modifier.name}`;
+  });
+  if (
+    !modifier.deprecated ||
+    modifier.deprecated.canonical ||
+    modifier.deprecated.note?.trim() ||
+    targetedGuidance
+  ) {
     return [];
   }
   return [

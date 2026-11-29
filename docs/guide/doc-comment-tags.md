@@ -241,6 +241,20 @@ to describe an effect on another record. `@global` marks a modifier for use acro
 See [ModifierAnnotationTag](/guide/grammar#production-modifierannotationtag) for the grammar and
 [global precedence](/guide/config-reference#globalprecedence) for conflicts with local modifiers.
 
+Keep the modifier's general description on `@modifier`. Add repeatable, targeted guidance as a
+remark when a deprecation or alias needs a separate note:
+
+```css
+/**
+ * @modifier button--old - @deprecated
+ * @remarks deprecation {@for .button--old} - Update spacing tokens before switching.
+ */
+```
+
+`{@for ...}` is valid on `deprecation` and `alias` remark headers. Its selector must identify one
+modifier in the current record, and that modifier must have the corresponding relationship metadata.
+An untargeted `@remarks deprecation` or `@remarks alias` remains record-level.
+
 ## Multi-line tag descriptions
 
 Many tags accept a description after the `—` or `-` separator (e.g., `@modifier`, `@part`, `@cssproperty`).

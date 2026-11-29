@@ -55,6 +55,7 @@ test("exposes the groups grammars need", () => {
     "initial",
     "inherits",
     "profile",
+    "for",
     "label",
   ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
@@ -101,6 +102,7 @@ test("metadata-only inline tags are marked as header-scoped", () => {
     "initial",
     "inherits",
     "profile",
+    "for",
   ]);
   expect(headerOnly.every(({ kind }) => kind === "inline")).toBe(true);
 });

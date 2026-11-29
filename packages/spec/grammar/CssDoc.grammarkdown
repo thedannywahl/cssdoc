@@ -302,6 +302,9 @@ InheritsMetadata :
 ProfileMetadata :
     InlineOpen `profile` WhiteSpace Identifier InlineClose
 
+ForMetadata :
+    InlineOpen `for` WhiteSpace CssSelectorArgument InlineClose
+
 MetadataArgument ::
     > one or more characters up to the matching inline close brace
 
@@ -315,6 +318,7 @@ HeaderMetadata :
     InitialMetadata
     InheritsMetadata
     ProfileMetadata
+    ForMetadata
 
 InlineTag :
     LinkTag

@@ -415,6 +415,47 @@ test("deprecated modifiers need a replacement or note", () => {
   expect(hoverForClass("card", "card--noted", index)?.contents).toContain("Use another option.");
 });
 
+test("targeted deprecation guidance satisfies the modifier note requirement", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Migrate to the new spacing token.
+ */
+.card {}
+.card--old {}
+`);
+  const diagnostics = lintModel(index);
+
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("deprecated-requires-canonical");
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("modifier-guidance-mismatch");
+});
+
+test("targeted guidance must match an existing modifier relationship", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @modifier card--old - Old variant.
+ * @remarks alias {@for .card--old} - Prefer the canonical variant.
+ */
+.card {}
+.card--old {}
+`);
+  const diagnostics = lintModel(index);
+
+  const mismatch = diagnostics.find(({ rule }) => rule === "modifier-guidance-mismatch");
+  expect(mismatch?.message).toContain("no matching alias relationship");
+});
+
+test("for metadata requires a selector and is limited to guidance remarks", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @remarks deprecation {@for} - Missing a target.
+ * @remarks usage {@for .card--old} - Not targeted guidance.
+ */
+.card {}
+`);
+  const diagnostics = lintModel(index);
+
+  expect(diagnostics.filter(({ rule }) => rule === "invalid-inline-tag")).toHaveLength(2);
+  expect(diagnostics.some(({ rule }) => rule === "invalid-surface-subject")).toBe(false);
+});
+
 test("frozen records reject multiple property values and reset keywords", () => {
   const index = createIndex(`/** @component card
  * @frozen

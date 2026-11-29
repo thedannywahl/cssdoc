@@ -137,6 +137,7 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   example: new Set(["private"]),
   annotation: new Set(["private"]),
   ref: new Set(["private"]),
+  remarks: new Set(["for"]),
 };
 /** Markdown formatting shells that contain no visible prose. */
 const EMPTY_FORMATTING_SHELL: RegExp = /^(?:\*\*\s*\*\*|__\s*__|\*\s*\*|_\s*_)$/u;
@@ -584,6 +585,13 @@ function isHeaderMetadataAllowed(
   tag: AuthoredTag,
   metadata: AuthoredTag["headerMetadata"][number],
 ): boolean {
+  if (
+    metadata.tag === "for" &&
+    (tag.canonicalName !== "remarks" ||
+      (tag.remarkKind !== "deprecation" && tag.remarkKind !== "alias"))
+  ) {
+    return false;
+  }
   const builtIn = tag.canonicalName
     ? HEADER_METADATA_BY_TAG[tag.canonicalName]?.has(metadata.tag)
     : false;
@@ -611,6 +619,7 @@ function invalidBuiltInPropertyMetadataArgument(
   metadata: AuthoredTag["headerMetadata"][number],
   recordName: string,
 ): Diagnostic | undefined {
+  if (metadata.tag === "for") return invalidRequiredForArgument(tag, metadata, recordName);
   if (
     tag.canonicalName !== "cssproperty" ||
     (metadata.tag !== "syntax" && metadata.tag !== "initial" && metadata.tag !== "inherits")
@@ -629,6 +638,24 @@ function invalidBuiltInPropertyMetadataArgument(
   return grammarDiagnostic(
     "invalid-inline-tag",
     `Inline metadata "{@${metadata.tag}}" ${expectation}.`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
+}
+
+/** Requires a selector argument for built-in `{@for}` metadata. */
+function invalidRequiredForArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  const argument = tag.headerText
+    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
+    .trim();
+  if (argument) return undefined;
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    'Inline metadata "{@for}" requires a selector.',
     recordName,
     authoredTagRange(tag, metadata.start, metadata.end),
   );
@@ -1213,6 +1240,96 @@ function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
   );
 }
 
+/** Validates one targeted alias or deprecation remark. */
+function modifierGuidanceSubjectDiagnostic(
+  recordInfo: CssDocIndex["records"][number],
+  remarkKind: "deprecation" | "alias",
+  subject: string,
+  range: Diagnostic["span"],
+): Diagnostic[] {
+  if (!subject.startsWith(".") || subject.length === 1 || WHITESPACE_SEQUENCE.test(subject)) {
+    return [
+      grammarDiagnostic(
+        "invalid-surface-subject",
+        `Invalid @for modifier selector ${JSON.stringify(subject)}.`,
+        recordInfo.entry.name,
+        range,
+      ),
+    ];
+  }
+  const matches = recordInfo.entry.modifiers.filter(
+    (candidate) => candidate.name === subject.slice(1),
+  );
+  if (matches.length === 0) {
+    return [
+      grammarDiagnostic(
+        "surface-not-found",
+        `@remarks ${remarkKind} targets no CSS modifier matching ${JSON.stringify(subject)}.`,
+        recordInfo.entry.name,
+        range,
+      ),
+    ];
+  }
+  if (matches.length > 1) {
+    return [
+      grammarDiagnostic(
+        "ambiguous-surface",
+        `@for selector ${JSON.stringify(subject)} matches multiple CSS modifiers.`,
+        recordInfo.entry.name,
+        range,
+      ),
+    ];
+  }
+  const matchedModifier = matches[0];
+  const relationship =
+    remarkKind === "deprecation" ? matchedModifier?.deprecated : matchedModifier?.alias;
+  return relationship
+    ? []
+    : [
+        grammarDiagnostic(
+          "modifier-guidance-mismatch",
+          `@remarks ${remarkKind} targets ${JSON.stringify(subject)}, which has no matching ${remarkKind} relationship.`,
+          recordInfo.entry.name,
+          range,
+        ),
+      ];
+}
+
+/** Validates one targeted alias or deprecation remark. */
+function modifierGuidanceDiagnostic(
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+): Diagnostic[] {
+  if (
+    tag.canonicalName !== "remarks" ||
+    !tag.known ||
+    !tag.enabled ||
+    malformedTagHeaderDiagnostic(tag, recordInfo.entry.name) ||
+    (tag.remarkKind !== "deprecation" && tag.remarkKind !== "alias")
+  ) {
+    return [];
+  }
+  const target = tag.headerMetadata.find(({ tag: name }) => name === "for");
+  if (!target) return [];
+  if (invalidRequiredForArgument(tag, target, recordInfo.entry.name)) return [];
+  const subject = tag.headerText.slice(target.nameEnd, target.end - (target.closed ? 1 : 0)).trim();
+  return modifierGuidanceSubjectDiagnostic(
+    recordInfo,
+    tag.remarkKind,
+    subject,
+    authoredTagRange(tag, target.start, target.end),
+  );
+}
+
+/** Validates targeted alias and deprecation remarks against their CSS-derived modifier. */
+function modifierGuidanceDiagnostics(index: CssDocIndex): Diagnostic[] {
+  return index.records.flatMap((recordInfo) =>
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) =>
+      modifierGuidanceDiagnostic(recordInfo, tag),
+    ),
+  );
+}
+
 /** Warns when a public local reference targets a private annotation. */
 function publicRefToPrivateAnnotationDiagnostics(
   recordInfo: CssDocIndex["records"][number],
@@ -1307,6 +1424,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
     ...index.records.flatMap(conflictingAnnotationDefinitionDiagnostics),
     ...conditionSurfaceDiagnostics(index),
+    ...modifierGuidanceDiagnostics(index),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
       ? index.records.flatMap((recordInfo) =>
