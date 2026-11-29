@@ -65,6 +65,7 @@ import type {
   ParseOptions,
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
+import { parseCssDocPropertyName } from "./property-name.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -1322,7 +1323,19 @@ function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
 function entryConsumedTokens(doc: ParsedDoc, acc: Collected): Map<string, CssTokenConsumed> {
   const consumedTokens = new Map<string, CssTokenConsumed>();
   for (const tokenName of acc.consumed) consumedTokens.set(tokenName, { name: tokenName });
-  mergeDirectDescriptions(doc.tokens, consumedTokens, namedDescription);
+  for (const [authoredName, description] of doc.tokens) {
+    const parsedName = parseCssDocPropertyName(authoredName);
+    if (
+      !parsedName?.prefixed ||
+      authoredName.slice(parsedName.authoredName.length).trim().length > 0
+    ) {
+      continue;
+    }
+    const consumed = consumedTokens.get(parsedName.canonicalName);
+    if (consumed && !consumed.description?.trim() && description.trim()) {
+      consumed.description = description;
+    }
+  }
   return consumedTokens;
 }
 

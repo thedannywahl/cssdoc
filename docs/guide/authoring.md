@@ -33,8 +33,9 @@ If you followed [Getting started](/guide/getting-started), replace your `button.
 ```
 
 cssdoc finds the quiet modifier in the selector and the custom property in the `var()` call.
-`@modifier` adds usage guidance to the modifier, and `@tokens` describes the custom property the
-component reads. Both descriptions appear alongside their names in the generated docs.
+`@modifier` adds usage guidance to the modifier, and `@tokens` describes a custom property the
+component reads. The token must occur in a `var()` reference; both descriptions appear alongside their
+names in the generated docs.
 
 ## Next steps
 

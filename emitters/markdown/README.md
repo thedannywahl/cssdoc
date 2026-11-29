@@ -58,7 +58,8 @@ buildCssApi({
 ```
 
 Without it, consumed tokens are listed by name only. An authored `@tokens --x — <desc>` adds a
-Description column (and can document a token consumed indirectly, not just those found via `var()`).
+Description column for tokens found via `var()`; an authored name absent from the CSS is diagnosed and
+doesn't add a token to the emitted list.
 
 ## Other `renderEntry` / `buildCssApi` options
 

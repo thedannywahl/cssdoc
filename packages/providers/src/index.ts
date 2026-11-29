@@ -1004,11 +1004,21 @@ function recordSummaryConflictDiagnostics(
   ];
 }
 
+/** Parses a prefixed custom-property name when the complete argument is one token subject. */
+function consumedTokenName(argument: string): string | undefined {
+  const parsedName = parseCssDocPropertyName(argument);
+  if (!parsedName?.prefixed || argument.slice(parsedName.authoredName.length).trim().length > 0) {
+    return undefined;
+  }
+  return parsedName.canonicalName;
+}
+
 /** Reports differing nonempty descriptions for one consumed token, retaining the first. */
 function conflictingTokenDescriptionDiagnostics(
   recordInfo: CssDocIndex["records"][number],
 ): Diagnostic[] {
   const firstDescriptions = new Map<string, string>();
+  const consumedNames = new Set(recordInfo.entry.cssPropertiesConsumed.map(({ name }) => name));
   const diagnostics: Diagnostic[] = [];
   for (const tag of recordInfo.authoredDocTags ?? []) {
     if (
@@ -1019,8 +1029,8 @@ function conflictingTokenDescriptionDiagnostics(
     ) {
       continue;
     }
-    const name = tag.argument.trim();
-    if (!name) continue;
+    const name = consumedTokenName(tag.argument.trim());
+    if (!name || !consumedNames.has(name)) continue;
     const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
     const first = firstDescriptions.get(name);
     if (first === undefined) {
@@ -1037,6 +1047,43 @@ function conflictingTokenDescriptionDiagnostics(
     }
   }
   return diagnostics;
+}
+
+/** Reports malformed or unconsumed names authored by the legacy `@tokens` tag. */
+function consumedTokenSurfaceDiagnostics(recordInfo: CssDocIndex["records"][number]): Diagnostic[] {
+  const consumedNames = new Set(recordInfo.entry.cssPropertiesConsumed.map(({ name }) => name));
+  return (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
+    if (tag.canonicalName !== "tokens" || !tag.known || !tag.enabled || !tag.hasDivider) {
+      return [];
+    }
+    const argument = tag.argument.trim();
+    const name = consumedTokenName(argument);
+    if (!name) {
+      return [
+        {
+          ...grammarDiagnostic(
+            "invalid-surface-subject",
+            `Invalid consumed-token subject ${JSON.stringify(argument)}.`,
+            recordInfo.entry.name,
+            tag.span,
+          ),
+          tag: "tokens",
+        },
+      ];
+    }
+    if (consumedNames.has(name)) return [];
+    return [
+      {
+        ...grammarDiagnostic(
+          "surface-not-found",
+          `Documented token "${name}" isn't consumed by a var() reference in "${recordInfo.entry.name}".`,
+          recordInfo.entry.name,
+          tag.span,
+        ),
+        tag: "tokens",
+      },
+    ];
+  });
 }
 
 /** Authored descriptor fields that can conflict with a CSS registration. */
@@ -1419,6 +1466,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
   return [
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
+    ...index.records.flatMap(consumedTokenSurfaceDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...index.records.flatMap(propertyDescriptorConflictDiagnostics),
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),

@@ -161,10 +161,10 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
-The `@tokens` tag annotates the auto-derived "Tokens consumed" list: cssdoc already collects every
-`var(--*)` a record references, and `@tokens --x — <desc>` attaches a description (a `@tokens` entry with
-no matching `var()` is added to the list too). Emitters resolve each token's type and value separately —
-see the markdown emitter's `resolveToken` hook.
+The `@tokens` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every `var(--*)`
+a record references, and `@tokens --x — <desc>` attaches prose to a matching token. A named token
+without a matching `var()` reference is diagnosed and doesn't add a token to the list. Emitters resolve
+each token's type and value separately — see the markdown emitter's `resolveToken` hook.
 
 ## Allowed HTML elements
 

@@ -552,7 +552,7 @@ test("omits the Annotations section by default", () => {
   expect(renderEntry(card)).not.toContain("## Annotations");
 });
 
-test("Tokens consumed gains a Description column from @tokens, and unions non-var() tokens", () => {
+test("Tokens consumed gains a Description column from @tokens without listing unconsumed names", () => {
   const [card] = parseCssDocs(RICH_CSS);
   const md = renderEntry(card, {
     resolveToken: (name) =>
@@ -560,9 +560,7 @@ test("Tokens consumed gains a Description column from @tokens, and unions non-va
   });
   expect(md).toContain("| Token | Type | Value | Description |");
   expect(md).toContain("The surface background.");
-  // A token declared only via @tokens (never seen in var()) is still listed.
-  expect(md).toContain("`--color-fg-indirect`");
-  expect(md).toContain("Set on the element by script.");
+  expect(md).not.toContain("`--color-fg-indirect`");
 });
 
 test("without resolveToken, consumed tokens render as bullets with their @tokens description", () => {

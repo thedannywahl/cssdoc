@@ -3520,7 +3520,7 @@ test("only /** doc comments open records — a plain comment mentioning @compone
   expect(entries[0]?.modifiers.map((m) => m.name)).toContain("button--secondary");
 });
 
-test("@tokens annotates an AST-discovered token and unions a token not found via var()", () => {
+test("@tokens annotates AST-discovered tokens without adding unconsumed names", () => {
   const css = [
     "/**",
     " * @component card",
@@ -3537,8 +3537,8 @@ test("@tokens annotates an AST-discovered token and unions a token not found via
   // A var() token with no @tokens prose is present without a description.
   expect(byName.has("--color-fg")).toBe(true);
   expect(byName.get("--color-fg")).toBeUndefined();
-  // A @tokens-declared token never seen in var() is unioned in.
-  expect(byName.get("--color-fg-indirect")).toBe("Set on the element by script.");
+  // Authored prose can't invent a consumed token that isn't present in the CSS.
+  expect(byName.has("--color-fg-indirect")).toBe(false);
 });
 
 test("@tokens keeps the first nonempty description", () => {

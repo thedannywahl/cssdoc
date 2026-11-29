@@ -874,7 +874,7 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
  * @tokens --other - Shared description.
  * @tokens --other - Shared description.
  */
-.example { color: var(--color); }`);
+.example { color: var(--color); background: var(--other); }`);
   const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed);
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "conflicting-token-description",
@@ -891,6 +891,29 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
     ),
   ).toBe(false);
   expect(JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed)).toBe(entryBefore);
+});
+
+test("consumed-token tags diagnose malformed and unconsumed names", () => {
+  const sourceIndex = createIndex(`/** @component example - Component.
+ * @tokens --used - A consumed token.
+ * @tokens --missing - An unconsumed token.
+ * @tokens not-a-property - An invalid token name.
+ */
+.example { color: var(--used); }`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "surface-not-found" || rule === "invalid-surface-subject",
+  );
+
+  expect(diagnostics.map(({ rule }) => rule)).toEqual([
+    "surface-not-found",
+    "invalid-surface-subject",
+  ]);
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["tokens", "tokens"]);
+  expect(diagnostics[0]?.message).toContain("--missing");
+  expect(diagnostics[1]?.message).toContain("not-a-property");
+  expect(sourceIndex.records[0]?.entry.cssPropertiesConsumed.map(({ name }) => name)).toEqual([
+    "--used",
+  ]);
 });
 
 test("conflicting authored property descriptors are diagnosed without overriding CSS registrations", () => {
