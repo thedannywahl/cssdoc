@@ -30,7 +30,7 @@ function dtcgType(syntax: string | undefined): string | undefined {
 
 /** A single DTCG token. */
 export interface DtcgToken {
-  /** The custom property's default value, or an empty string when absent. */
+  /** The custom property's initial value or authored default, or an empty string when absent. */
   $value: string;
   /** DTCG type mapped from a recognized CSS syntax, when available. */
   $type?: string;
@@ -46,7 +46,7 @@ type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][
 
 /** Converts one declared custom property into a DTCG token. */
 function dtcgToken(property: DeclaredProperty): DtcgToken {
-  const token: DtcgToken = { $value: property.defaultValue ?? "" };
+  const token: DtcgToken = { $value: property.initialValue ?? property.defaultValue ?? "" };
   const type = dtcgType(property.syntax);
   if (type) token.$type = type;
   if (property.description) token.$description = property.description;

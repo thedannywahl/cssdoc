@@ -73,7 +73,7 @@ export function toCem(index: CssDocIndex, options: { path?: string } = {}): Cust
     cssProperties: entry.cssPropertiesDeclared.map((p) => ({
       name: p.name,
       syntax: p.syntax,
-      default: p.defaultValue,
+      default: p.initialValue ?? p.defaultValue,
       description: p.description,
     })),
     // CEM `cssParts` are shadow-DOM `::part()` parts; class-based `parts` have no CEM slot.
