@@ -328,7 +328,7 @@ zero unreviewed groups, with the frozen 1% adjusted cap unchanged.
 dead code, architecture, duplication, strict health, lint, types, tests, publication, and docs.
 The core's 298 tests retain packed full/lite contracts; an uncached regex run passes 1,815 tests,
 including generator drift and actual Oxlint integration. The bundled VS Code smoke tests pass.
-Stages 5 and 6 remain pending; no hosted Linux run or Snyk scan is claimed.
+Stages 5 and 6 remain pending; no hosted Linux run is claimed.
 
 ### Warning cleanup
 
@@ -719,8 +719,8 @@ The follow-up below addresses both.
 The temporary mutation checkout was removed after preserving its reports locally. The PR audit
 and opt-in staged hook are implemented; all seven additional analyses have evidence and a scoped
 decision. Semantic completeness, regex mutation execution, and licensed runtime classification
-remain explicit limitations, not clean results. Hosted Linux CI and a Snyk scan weren't run
-from this session. Pushing, releasing, and paid/cloud monitoring remain outside this work.
+remain explicit limitations, not clean results. Hosted Linux CI wasn't run from this session.
+Pushing, releasing, and paid/cloud monitoring remain outside this work.
 
 ## Follow-up: smaller clones, measured scope, and config discovery
 
