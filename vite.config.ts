@@ -1,3 +1,4 @@
+import vue from "@vitejs/plugin-vue";
 import { configDefaults, defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
@@ -11,6 +12,7 @@ const WORKTREE_IGNORE = ["**/.worktrees/**", "**/.claude/worktrees/**"];
 const config: UserConfig = mergeConfig(
   baseConfig,
   defineConfig({
+    plugins: [vue()],
     staged: {
       "*": [
         "vp exec eslint --config docs/eslint.config.mjs --max-warnings 0 --no-warn-ignored",
@@ -19,9 +21,10 @@ const config: UserConfig = mergeConfig(
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
     test: {
-      // Match the root runner to `vp run test`: three root script suites plus workspace package suites.
+      // Match the root runner to `vp run test`, including docs tests outside package test directories.
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",
+        "docs/.vitepress/**/*.test.ts",
         "scripts/fallow-health.test.mjs",
         "scripts/fallow-audit.test.mjs",
         "scripts/compare-benchmarks.test.mjs",
@@ -32,25 +35,31 @@ const config: UserConfig = mergeConfig(
       exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
       coverage: {
         provider: "v8",
+        autoAttachSubprocess: true,
         include: [
-          "packages/*/src/**/*.ts",
-          "emitters/*/src/**/*.ts",
-          "generators/*/src/**/*.ts",
-          "plugins/*/src/**/*.ts",
-          "servers/*/src/**/*.ts",
-          "syntaxes/*/*/src/**/*.ts",
-          "docs/.vitepress/**/*.ts",
+          "packages/*/{src,bin}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "{emitters,generators,plugins}/*/src/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "servers/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "syntaxes/*/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "docs/{.vitepress,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs,vue}",
+          "{scripts,benchmarks}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+          "{packages,emitters,generators,plugins,servers}/*/vite.config.ts",
+          "syntaxes/*/*/vite.config.ts",
+          "docs/vite.config.ts",
+          "*.{ts,js,mjs,cjs}",
         ],
         exclude: [
           "**/*.d.ts",
-          "**/*.test.ts",
-          "**/*.bench.ts",
+          "**/*.{test,bench}.{ts,tsx,js,jsx,mjs,cjs}",
           "**/tests/**",
+          "**/node_modules/**",
           "**/dist/**",
+          "docs/.vitepress/cache/**",
           "**/generated/**",
           "**/fixtures/**",
           "**/examples/**",
           "**/vendor/**",
+          ...WORKTREE_IGNORE,
         ],
         reporter: ["text", "html", "json", "json-summary"],
         reportsDirectory: ".coverage-reports",
@@ -238,7 +247,7 @@ const config: UserConfig = mergeConfig(
         test: {
           cache: false,
           command:
-            "vp test scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs scripts/sync-zed-version.test.mjs scripts/update-zed-registry.test.mjs scripts/update-zed-registry-integration.test.mjs && vp run -r test",
+            "vp test docs/.vitepress scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs scripts/sync-zed-version.test.mjs scripts/update-zed-registry.test.mjs scripts/update-zed-registry-integration.test.mjs && vp run -r test",
         },
         "test:coverage": {
           cache: false,

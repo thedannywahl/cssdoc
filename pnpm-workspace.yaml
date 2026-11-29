@@ -104,6 +104,9 @@ catalog:
   hast-util-to-html: 9.0.5
   hast-util-sanitize: ^5.0.2
   shiki: ^4.6.0
+  "@vitejs/plugin-vue": 6.0.9
+  "@vue/test-utils": ^2.6.0
+  happy-dom: ^21.0.4
 
 overrides:
   vite@*: "catalog:"

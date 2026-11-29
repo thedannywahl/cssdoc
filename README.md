@@ -72,14 +72,17 @@ vp run fallow:health:measured # fresh coverage run plus measured Fallow health r
 vp run bench                  # serial Vitest 5 workloads; separate from tests and coverage
 ```
 
-Coverage includes hand-authored TypeScript under the workspace `src` directories and
-`docs/.vitepress`; generated files, tests, declarations, fixtures, examples, vendored inputs, and
+Coverage includes authored TypeScript, JavaScript, and Vue under workspace source directories,
+executable entry points, documentation tooling, root scripts and configuration, and benchmark
+helpers. Generated files, tests, declarations, fixtures, examples, vendored inputs, caches, and
 build output are excluded. Reports and per-package summaries go to the ignored
 `.coverage-reports/` directory. CI uploads HTML, Istanbul JSON, and both full-workspace and
 production-mode measured Fallow reports. Production mode excludes tests and many tooling files, but still
 includes the docs site; neither report is a complete measurement of subprocess or browser execution.
+V8 coverage doesn't measure Rust or shell scripts.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
+The targets of 85% per file and 90% overall for each metric aren't yet enforced or met.
 The benchmark task writes one JSON result per stable workload plus runner metadata to the ignored
 `.bench-reports/` directory. Dispatch the [benchmark comparison workflow](./.github/workflows/benchmark-comparison.yml)
 with base and head refs to run two trials in alternating order; it writes an advisory summary and

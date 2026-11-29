@@ -22,10 +22,15 @@ function packageForPath(file) {
   }
   if (relativePath.startsWith("docs/.vitepress/")) return "docs/.vitepress";
   const sourceIndex = relativePath.indexOf("/src/");
-  if (sourceIndex === -1) {
-    throw new Error(`Coverage source is outside the configured package scope: ${relativePath}`);
+  if (sourceIndex !== -1) return relativePath.slice(0, sourceIndex);
+  const [scope, name, nested] = relativePath.split("/");
+  if (scope === "syntaxes" && name && nested) return `${scope}/${name}/${nested}`;
+  if (["packages", "emitters", "generators", "plugins", "servers"].includes(scope) && name) {
+    return `${scope}/${name}`;
   }
-  return relativePath.slice(0, sourceIndex);
+  if (["docs", "scripts", "benchmarks"].includes(scope)) return scope;
+  if (!name) return "tooling";
+  throw new Error(`Coverage source is outside the configured package scope: ${relativePath}`);
 }
 
 function newMetrics() {
@@ -127,26 +132,32 @@ const metadata = {
   architecture: arch(),
   vitePlus: vitePlus.version,
   vitest: vitest.version,
-  testInventory: "Six root script suites plus all workspace tests under tests/.",
+  testInventory: "Docs site tests, six root script suites, and workspace tests under tests/.",
   sourceScope: [
-    "packages/*/src/**/*.ts",
-    "emitters/*/src/**/*.ts",
-    "generators/*/src/**/*.ts",
-    "plugins/*/src/**/*.ts",
-    "servers/*/src/**/*.ts",
-    "syntaxes/*/*/src/**/*.ts",
-    "docs/.vitepress/**/*.ts",
+    "packages/*/{src,bin}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+    "{emitters,generators,plugins}/*/src/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+    "servers/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+    "syntaxes/*/*/{src,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+    "docs/{.vitepress,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs,vue}",
+    "{scripts,benchmarks}/**/*.{ts,tsx,js,jsx,mjs,cjs}",
+    "{packages,emitters,generators,plugins,servers}/*/vite.config.ts",
+    "syntaxes/*/*/vite.config.ts",
+    "docs/vite.config.ts",
+    "*.{ts,js,mjs,cjs}",
   ],
   excluded: [
     "**/*.d.ts",
-    "**/*.test.ts",
-    "**/*.bench.ts",
+    "**/*.{test,bench}.{ts,tsx,js,jsx,mjs,cjs}",
     "**/tests/**",
+    "**/node_modules/**",
     "**/dist/**",
+    "docs/.vitepress/cache/**",
     "**/generated/**",
     "**/fixtures/**",
     "**/examples/**",
     "**/vendor/**",
+    "**/.worktrees/**",
+    "**/.claude/worktrees/**",
   ],
 };
 const metadataPath = resolve(dirname(reportPath), "metadata.json");
