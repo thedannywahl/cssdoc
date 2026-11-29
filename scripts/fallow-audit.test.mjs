@@ -204,3 +204,25 @@ test("advisory mode keeps a real new error report without treating it as a tool 
     verdict: "fail",
   });
 });
+
+test("the wrapper rejects conflicting base and staged options", () => {
+  const result = spawnSync(process.execPath, [wrapper, "--base", "HEAD", "--staged"], {
+    cwd: fixture(),
+    encoding: "utf8",
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("A staged audit uses HEAD");
+});
+
+test("the wrapper preserves a failing staged audit without advisory mode", () => {
+  const dir = fixture();
+  writeFileSync(join(dir, "broken.ts"), "import {");
+  git(dir, "add", "broken.ts");
+  const result = spawnSync(process.execPath, [wrapper, "--staged"], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).not.toContain("pilot is advisory");
+  expect(JSON.parse(result.stdout).verdict).toBe("fail");
+});
