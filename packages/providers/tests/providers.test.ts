@@ -815,6 +815,23 @@ test("record deprecation replacement requirements are opt-in and use the authore
   ).toEqual(["legacy"]);
 });
 
+test("unclosed Markdown fences are opt-in and point to the authored prose block", () => {
+  const unclosedFence = createIndex(`/** @component example - Component.
+ * @remarks - Supporting details.
+ * \`\`\`css
+ * .example {}
+ */
+.example {}`);
+  expect(lintModel(unclosedFence).map((diagnostic) => diagnostic.rule)).not.toContain(
+    "markdown-unclosed-fence",
+  );
+  expect(
+    lintModel(unclosedFence, resolveRuleSeverities({ "markdown-unclosed-fence": "error" }))
+      .filter((diagnostic) => diagnostic.rule === "markdown-unclosed-fence")
+      .map(({ span }) => span?.start),
+  ).toEqual([{ line: 2, column: 4 }]);
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

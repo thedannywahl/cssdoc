@@ -123,6 +123,25 @@ export function fencedProseRanges(text: string): Array<{
   return ranges;
 }
 
+/** Find the opener of an unclosed fenced code block in framing-free prose. */
+export function unclosedMarkdownFenceRange(
+  text: string,
+): { start: number; end: number } | undefined {
+  const ENDING = new RegExp(LINE_ENDING, "gu");
+  const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
+  let opener: { start: number; end: number } | undefined;
+  let start = 0;
+  for (const ending of [...text.matchAll(ENDING), undefined]) {
+    const end = ending?.index ?? text.length;
+    const wasFenced = state.fence !== undefined;
+    scanCodeBoundaryLine(text.slice(start, end), state);
+    if (!wasFenced && state.fence) opener = { start, end };
+    else if (wasFenced && !state.fence) opener = undefined;
+    start = end + (ending?.[0].length ?? 0);
+  }
+  return state.fence ? opener : undefined;
+}
+
 /** Updates nested argument delimiters and reports a top-level closing brace. */
 function inlineDelimiter(char: string, stack: string[]): boolean {
   if (char === PAREN_OPEN_CHAR || char === BRACKET_OPEN_CHAR) stack.push(char);

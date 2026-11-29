@@ -7,6 +7,7 @@ export {
   parseDocCommentProse,
   unescapeInlineOpeners,
 } from "./full-grammar.ts";
+export { unclosedMarkdownFenceRange } from "./inline.ts";
 export type { MarkdownSyntaxRange } from "./full-grammar.ts";
 export { projectPrivateLinks } from "./prose-links.ts";
 export type { PublicProseFragment, PublicProseProjection } from "./prose-links.ts";

@@ -8,7 +8,7 @@
  */
 import type { ExampleFilter } from "@cssdoc/core";
 import { parseCssDocPropertyName } from "@cssdoc/core/lite";
-import { unsafeMarkdownLinkRanges } from "@cssdoc/core/prose";
+import { unclosedMarkdownFenceRange, unsafeMarkdownLinkRanges } from "@cssdoc/core/prose";
 import type {
   ClassUsage,
   CssDocIndex,
@@ -698,6 +698,7 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
       ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
       ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
       ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
+      ...unclosedMarkdownFenceDiagnostics(tag, recordInfo.entry.name),
       ...(tag.inlineTagCandidates ?? [])
         .filter(({ known }) => !known)
         .map(({ name, start, end }) =>
@@ -728,6 +729,21 @@ function unsafeProseLinkDiagnostics(tag: AuthoredTag, recordName: string): Diagn
       sourceTextRange(prose.text, prose.span?.start, start, end),
     ),
   );
+}
+
+/** Reports an unclosed fenced code block with the authored prose block's source span. */
+function unclosedMarkdownFenceDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  const { prose } = tag;
+  if (!tag.known || !tag.enabled || !prose) return [];
+  if (!unclosedMarkdownFenceRange(prose.text)) return [];
+  return [
+    grammarDiagnostic(
+      "markdown-unclosed-fence",
+      "Fenced Markdown code block isn't closed.",
+      recordName,
+      tag.span ?? prose.span,
+    ),
+  ];
 }
 
 /** Resolves a supported remark occurrence's specific or parent order position. */
