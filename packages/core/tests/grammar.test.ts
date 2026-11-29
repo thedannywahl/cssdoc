@@ -71,6 +71,19 @@ test("keeps dividers inside CSS subjects and queries out of descriptions", () =>
   ]);
 });
 
+test.each(["component", "name", "utility", "declaration"])(
+  "uses %s record-header prose as its summary",
+  (tag) => {
+    const raw = `/**\r\n * @${tag} card - Hello 😀\r\n * continued.\r\n * @summary Legacy summary.\r\n */`;
+    const doc = parsePlainDocComment(raw);
+    expect(doc.component).toBe("card");
+    expect(doc.summary).toBe("Hello 😀\r\ncontinued.");
+    const body = doc.prose.find((item) => item.field === "summary");
+    expect(body).toMatchObject({ text: doc.summary, mode: "plain" });
+    expect(raw.slice(body!.span.start, body!.span.end)).toBe("Hello 😀\r\n * continued.");
+  },
+);
+
 test("parses annotation references, state descriptions, examples, and membership", () => {
   const doc = parsePlainDocComment(`/**
  * @component card

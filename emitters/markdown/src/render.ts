@@ -622,10 +622,17 @@ function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] 
     ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, `\`${entry.releaseStage}\``)}`
     : "";
   const visibility = entry.visibility === "internal" ? " · `internal`" : "";
+  const summary = entry.prose?.find((body) => body.field === "summary");
   lines.push(
-    `\`${entry.className}\`${stage}${visibility}${entry.summary ? ` — ${escProse(entry.summary)}` : ""}`,
+    `\`${entry.className}\`${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
     "",
   );
+  if (entry.summary && summary) {
+    lines.push(
+      summary.mode === "plain" ? plainProse(entry.summary) : safeMarkdownBlock(entry.summary),
+      "",
+    );
+  }
   entryNotices(entry, options, lines);
   entryMetadata(entry, options, lines);
   return lines;

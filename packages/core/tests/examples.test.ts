@@ -94,3 +94,11 @@ test("removes private remarks, usage, and todos while retaining public fields", 
   expect(entry.privateRemarks).toBe("internal");
   expect(projectPublicEntry(base)).toBe(base);
 });
+
+test("removes a private record-header summary from public projection", () => {
+  const entry = parseCssDocs("/** @component card {@private} - Secret.\n */\n.card {}")[0];
+  expect(entry.summary).toBe("Secret.");
+  expect(entry.visibility).toBe("internal");
+  expect(projectPublicEntry(entry).summary).toBeUndefined();
+  expect(entry.summary).toBe("Secret.");
+});

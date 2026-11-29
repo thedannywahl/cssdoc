@@ -139,6 +139,7 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   return {
     ...rest,
     todos: [],
+    ...(privateFields.has("summary") ? { summary: undefined } : {}),
     ...(privateFields.has("remarks") ? { remarks: undefined } : {}),
     ...(privateFields.has("usage") ? { usage: undefined } : {}),
   };

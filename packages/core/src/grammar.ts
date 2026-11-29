@@ -726,6 +726,7 @@ export function parsePlainDocComment(
     if (!tag) continue;
     privateRecord = applySupportedDocBlock(context, blockIndex, block, tag) || privateRecord;
   }
+  if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (ownership.usage) ownership.usage.field = "usage";
   if (privateRecord) doc.visibility = "internal";
@@ -751,8 +752,9 @@ interface SupportedBlockTag {
   definition: CssDocTagDefinition;
 }
 
-/** Tracks which tag owns remarks and usage prose. */
+/** Tracks the source occurrence that owns each effective prose field. */
 interface ProseOwnership {
+  summary?: DocCommentProse | undefined;
   remarks?: DocCommentProse | undefined;
   usage?: DocCommentProse | undefined;
 }
@@ -775,20 +777,25 @@ function applySupportedDocBlock(
 ): boolean {
   const { doc, raw, blocks, ownership, parse } = context;
   const { definition, rest } = tag;
-  if (definition.syntaxKind === "record") {
-    doc.component = rest.split(WHITESPACE)[0];
-    doc.kind = definition.recordKind;
-    return isPrivateRecordBlock(block);
-  }
-  if (definition.syntaxKind === "inline") return false;
-  if (definition.canonicalName === "example") {
-    applyExampleBlock(doc, block, tag, raw);
-    return false;
-  }
   const next = blocks[blockIndex + 1]?.start ?? raw.length;
   const body = doc.prose.find(
     (prose) => prose.span.start >= block.start && prose.span.start < next,
   );
+  if (definition.syntaxKind === "record") {
+    doc.component = rest.split(WHITESPACE)[0];
+    doc.kind = definition.recordKind;
+    if (body) {
+      doc.summary = body.text;
+      ownership.summary = body;
+    }
+    return isPrivateRecordBlock(block);
+  }
+  if (definition.syntaxKind === "inline") return false;
+  if (definition.canonicalName === "summary" && ownership.summary) return false;
+  if (definition.canonicalName === "example") {
+    applyExampleBlock(doc, block, tag, raw);
+    return false;
+  }
   applyProseBlock(doc, block, tag, body, ownership, parse);
   return false;
 }

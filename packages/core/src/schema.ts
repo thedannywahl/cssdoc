@@ -122,7 +122,7 @@ const model = scope(
       span: "ProseSpan",
       "remarkKind?": "string",
       "private?": "boolean",
-      "field?": "'remarks' | 'usage'",
+      "field?": "'summary' | 'remarks' | 'usage'",
       "exampleIndex?": "NonnegativeInteger",
     },
     Annotation: {

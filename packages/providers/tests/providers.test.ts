@@ -289,6 +289,20 @@ test("hover renders selected plain remarks literally, including their line break
   expect(hover).not.toContain("Private");
 });
 
+test.each(["compact", "full"] as const)(
+  "record-header summaries render literally in %s hover when configured plain",
+  (detail) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode: "plain" });
+    const summaryIndex = createIndex("/** @component card - **Literal**\n */\n.card {}", {
+      configuration,
+    });
+    const hover = hoverForClass("card", "card", summaryIndex, detail)?.contents ?? "";
+    expect(hover).toContain("&#42;&#42;Literal&#42;&#42;");
+    expect(hover).not.toContain("**Literal**");
+  },
+);
+
 test("filtered plain examples stay literal in hover after private examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });

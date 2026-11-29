@@ -1042,13 +1042,23 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
   ].filter((facet): facet is string => facet !== undefined);
 }
 
+/** Applies the effective prose mode to a record-header summary. */
+function recordSummary(entry: RecordHoverEntry): string | undefined {
+  if (!entry.summary) return entry.summary;
+  const mode = entry.prose?.find((body) => body.field === "summary")?.mode;
+  if (mode === "plain") return plainHoverProse(entry.summary);
+  if (mode === "markdown") return unescapeInlineOpeners(entry.summary, "markdown");
+  return entry.summary;
+}
+
 /** Builds the compact record hover from its summary and facet counts. */
 function compactRecordHover(
   entry: RecordHoverEntry,
   lines: string[],
   deprecatedLine: string | undefined,
 ): Hover {
-  if (entry.summary) lines.push("", entry.summary);
+  const summary = recordSummary(entry);
+  if (summary) lines.push("", summary);
   if (deprecatedLine) lines.push("", deprecatedLine);
   const facets = recordHoverFacets(entry);
   if (facets.length > 0) lines.push("", facets.join(" · "));
@@ -1061,7 +1071,7 @@ function addRecordHoverProse(
   context: RecordHoverContext,
   deprecatedLine: string | undefined,
 ): void {
-  setHoverProse(context, "summary", "", entry.summary);
+  setHoverProse(context, "summary", "", recordSummary(entry));
   const deprecatedMode = hoverSectionMode(context, "deprecated", Boolean(entry.deprecated));
   if (deprecatedMode !== "skip") {
     context.fragments.deprecated = [

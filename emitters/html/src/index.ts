@@ -124,9 +124,11 @@ function pageIndexLink(indexHref: string | undefined): string[] {
 function pageHeading(entry: CssDocEntry): string {
   const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
   const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
+  const summary = entry.prose?.find((body) => body.field === "summary");
   return [
     `<h1>${esc(entry.name)}${stage}${visibility}</h1>`,
-    `<div>${code(entry.className)}${entry.summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
+    `<div>${code(entry.className)}${entry.summary && !summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
+    ...(entry.summary && summary ? [renderProse(entry.summary, false, summary.mode)] : []),
   ].join("\n");
 }
 

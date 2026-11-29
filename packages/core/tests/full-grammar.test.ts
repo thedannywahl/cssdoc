@@ -50,6 +50,16 @@ test("auto prose mode recognizes resolved Markdown references but not plain pros
   ]);
 });
 
+test("record-header summaries use configured full-core prose modes", () => {
+  const source = "/** @component card - **Bold** 😀\n */";
+  const configuration = new CssDocConfiguration();
+  configuration.setProseSettings({ mode: "auto" });
+  const full = parseDocComment(source, configuration);
+  expect(full.summary).toBe("**Bold** 😀");
+  expect(full.prose[0]).toMatchObject({ field: "summary", mode: "markdown" });
+  expect(source.slice(full.prose[0].span.start, full.prose[0].span.end)).toBe(full.summary);
+});
+
 test.each(["plain", "markdown", "auto"] as const)(
   "prose-only parsing agrees with full parsing in %s mode",
   (mode) => {

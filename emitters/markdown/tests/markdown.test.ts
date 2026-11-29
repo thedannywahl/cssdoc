@@ -111,6 +111,44 @@ test.each(["plain", "markdown", "auto"] as const)(
 );
 
 test.each(["plain", "markdown", "auto"] as const)(
+  "record-header summaries respect %s mode in Markdown and HTML",
+  async (mode) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const [entry] = parseCssDocs(
+      "/** @component card - **Bold** <tag> {{value}}\n */\n.card { color: red; }",
+      { configuration },
+    );
+    const markdown = renderEntry(entry);
+    const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
+    const standalone = renderPage(entry);
+    expect(compileTemplate({ source: html, filename: "entry.vue", id: "entry" }).errors).toEqual(
+      [],
+    );
+    expect(html.includes("<strong>Bold</strong>")).toBe(mode !== "plain");
+    expect(standalone.includes("<strong>Bold</strong>")).toBe(mode !== "plain");
+    expect(html).not.toContain("<tag>");
+    expect(standalone).not.toContain("<tag>");
+  },
+);
+
+test("public record-header summaries don't expose private link targets", () => {
+  const index = createIndex(`/** @component visible - Read {@link component:secret | Hidden}.
+ */ .visible {}
+/** @component secret {@private} - Secret.
+ */ .secret {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  for (const output of [
+    renderEntry(index.entries[0], { lookupFor: () => lookup }),
+    renderPage(index.entries[0], { lookupFor: () => lookup }),
+  ]) {
+    expect(output).toContain("Hidden");
+    expect(output).not.toContain("component:secret");
+    expect(output).not.toContain("{@link");
+  }
+});
+
+test.each(["plain", "markdown", "auto"] as const)(
   "embedded parser and actual renderers agree in %s mode",
   async (mode) => {
     const configuration = new SourceConfiguration();

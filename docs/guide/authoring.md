@@ -8,8 +8,8 @@ describe the modifiers and custom properties you expect people to use.
 Put a `/** … */` comment above the component's base rule. Use `@component` to give the record a
 stable name. Here, `button` is the record name and cssdoc finds `.button` in the CSS.
 
-Add a short `@summary` that says what the component does. Each record covers the CSS up to the next
-record or the end of the file.
+Add a short description after the record name and a `-` divider. Each record covers the CSS up to
+the next record or the end of the file.
 
 ## Explain how to use it
 
@@ -17,8 +17,7 @@ If you followed [Getting started](/guide/getting-started), replace your `button.
 
 ```css
 /**
- * @component button
- * @summary Triggers an action.
+ * @component button - Triggers an action.
  * @modifier button--quiet — Use for secondary actions next to a
  *   primary button.
  * @tokens --button-radius — Adjusts the rounding of the corners.

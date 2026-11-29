@@ -400,7 +400,7 @@ export interface CssDocEntry {
    *  or shadow-DOM pseudo (`:host`) — inferred from the first bare-class rule or set explicitly via
    *  `@selector`. Always non-empty (falls back to `.${name}` when inference fails). */
   className: string;
-  /** One-line summary from `@summary`. */
+  /** Summary from record-header prose or the legacy `@summary` tag. */
   summary?: string;
   /** Extended prose from `@remarks`. */
   remarks?: string;
