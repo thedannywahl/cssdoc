@@ -247,7 +247,8 @@ const config: UserConfig = mergeConfig(
         },
         "test:coverage": {
           cache: false,
-          command: "vp test --run --coverage && node scripts/summarize-coverage.mjs",
+          command:
+            "vp test --run --coverage && node scripts/summarize-coverage.mjs && node scripts/check-coverage-floors.mjs",
         },
         "coverage:ratchet": {
           cache: false,

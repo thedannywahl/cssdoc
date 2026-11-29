@@ -82,7 +82,10 @@ includes the docs site; neither report is a complete measurement of subprocess o
 V8 coverage doesn't measure Rust or shell scripts.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
-The targets of 85% per file and 90% overall for each metric aren't yet enforced or met.
+`vp run test:coverage` and CI enforce 85% for every applicable metric in each file, plus workspace
+floors of 90% for statements, functions, and lines, and 85% for branches. Metrics with zero total
+items are inapplicable. The checker compares covered and total counts without rounding and rejects
+missing, malformed, or inconsistent reports.
 The benchmark task writes one JSON result per stable workload plus runner metadata to the ignored
 `.bench-reports/` directory. Dispatch the [benchmark comparison workflow](./.github/workflows/benchmark-comparison.yml)
 with base and head refs to run two trials in alternating order; it writes an advisory summary and
