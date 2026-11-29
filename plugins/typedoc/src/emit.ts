@@ -161,13 +161,12 @@ function resolveSectionOrder(
 /** Resolves structure and grouping defaults from explicit options and config. */
 function renderDefaults(options: EmitCssApiOptions) {
   const render = options.configFile?.render;
+  const configuredExampleFilter =
+    options.exampleFilter === undefined ? render?.exampleFilters?.markdown : options.exampleFilter;
   return {
     structureView: options.structureView ?? render?.structureView,
     structureVariantView: options.structureVariantView ?? render?.structureVariantView,
     groups: options.groups ?? render?.groups,
-    exampleFilter:
-      options.exampleFilter === undefined
-        ? render?.exampleFilters?.markdown
-        : options.exampleFilter,
+    exampleFilter: configuredExampleFilter === "all" ? null : configuredExampleFilter,
   };
 }

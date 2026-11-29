@@ -966,15 +966,15 @@ test("the bundled server uses the nearest config for example filtering in hover"
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-hover-"));
   const nested = join(fixture, "nested");
   mkdirSync(nested);
-  for (const [dir, label] of [
-    [fixture, "docs"],
-    [nested, "demo"],
-  ]) {
+  for (const [dir, filter] of [
+    [fixture, { labels: ["docs"] }],
+    [nested, "all"],
+  ] as const) {
     writeFileSync(
       join(dir, "cssdoc.json"),
       JSON.stringify({
         configVersion: 1,
-        render: { exampleFilters: { hover: { labels: [label] } } },
+        render: { exampleFilters: { hover: filter } },
       }),
     );
   }
@@ -1015,8 +1015,8 @@ test("the bundled server uses the nearest config for example filtering in hover"
         position: { line: 0, character: 13 },
       });
       const contents = hoverText(reply.result);
-      expect(contents).toContain("Shared example");
-      expect(contents).not.toContain("Audit fixture");
+      expect(contents, `hover for ${dir}`).toContain("Shared example");
+      expect(contents?.includes("Audit fixture")).toBe(dir === nested);
       expect(contents?.includes("Interactive example")).toBe(dir === nested);
     }
   } finally {

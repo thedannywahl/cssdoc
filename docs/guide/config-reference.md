@@ -1166,7 +1166,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
       "html": {
         "labels": ["web-component"], // Show only web-component examples in HTML output
       },
-      "hover": null, // No filter for hover; show all examples
+      "hover": "all", // Explicitly disable label filtering for hover
     },
   },
 }
@@ -1176,7 +1176,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 </details>
 
-**Example filter structure:** `exampleFilters` may set `markdown`, `html`, and `hover`. Each surface accepts either `null` or an object with a required `labels` array and optional `includeUnlabeled` boolean. Labels are unique lowercase kebab-case strings. An example is included when any label matches; unlabeled examples are included by default. Set a surface to `null` to clear an inherited filter for that surface. An omitted surface doesn't add a filter.
+**Example filter structure:** `exampleFilters` may set `markdown`, `html`, and `hover`. Each surface accepts `"all"`, `null`, or an object with a required `labels` array and optional `includeUnlabeled` boolean. `"all"` explicitly disables label filtering. Labels are unique lowercase kebab-case strings. An example is included when any label matches; unlabeled examples are included by default. Set a surface to `null` to clear an inherited filter and fall back to that surface's default. An omitted surface inherits any configured filter.
 
 ### General render configuration
 

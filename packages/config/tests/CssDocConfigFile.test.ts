@@ -495,11 +495,23 @@ test("render resets clear inherited options and restore surface defaults", () =>
       extends: ["./base.json"],
       render: { exampleFilters: null },
     });
+    write("all-selected.json", {
+      extends: ["./base.json"],
+      render: { exampleFilters: { markdown: "all" } },
+    });
     write("all-reset.json", { extends: ["./base.json"], render: null });
     const partial = CssDocConfigFile.loadFile(join(dir, "partial-reset.json"));
     expect(partial.getErrorSummary()).toBe("");
     expect(partial.render).toEqual({
       exampleFilters: { markdown: null, html: { labels: ["docs"] } },
+    });
+    const allSelected = CssDocConfigFile.loadFile(join(dir, "all-selected.json"));
+    expect(allSelected.getErrorSummary()).toBe("");
+    expect(allSelected.render).toEqual({
+      exampleFilters: { markdown: "all", html: { labels: ["docs"] } },
+      includeInternal: true,
+      headingPrefix: "Base: ",
+      sectionOrder: ["examples"],
     });
     const all = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
     expect(all.getErrorSummary()).toBe("");

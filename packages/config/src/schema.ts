@@ -10,8 +10,9 @@ import { LOWERCASE_HYPHENATED_NAME } from "@cssdoc/regex";
 
 /** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
-  description: "Select examples by label; null resets to the surface default.",
+  description: '"all" disables label filtering; null resets to the surface default.',
   oneOf: [
+    { const: "all" },
     { type: "null" },
     {
       type: "object",

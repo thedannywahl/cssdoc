@@ -81,7 +81,7 @@ function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null
  * independent of `@cssdoc/markdown`; the emitter validates/uses them).
  */
 interface RenderConfig {
-  exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | null>>;
+  exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all" | null>>;
   /** Include records marked `@visibility internal` in public-facing Markdown output. */
   includeInternal?: boolean;
   sectionOrder?: readonly string[];

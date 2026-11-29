@@ -113,7 +113,8 @@ class LanguageServer {
     if (this.hoverFilters.has(uri)) return this.hoverFilters.get(uri) ?? null;
     const config = CssDocConfigFile.loadForFolder(dirname(path));
     if (config.hasErrors) this.connection.console.warn(config.getErrorSummary());
-    const filter = config.render.exampleFilters?.hover ?? null;
+    const configuredFilter = config.render.exampleFilters?.hover;
+    const filter = configuredFilter === "all" ? null : (configuredFilter ?? null);
     this.hoverFilters.set(uri, filter);
     return filter;
   };

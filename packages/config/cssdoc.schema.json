@@ -1007,8 +1007,11 @@
               "additionalProperties": false,
               "properties": {
                 "markdown": {
-                  "description": "Select examples by label; null resets to the surface default.",
+                  "description": "\"all\" disables label filtering; null resets to the surface default.",
                   "oneOf": [
+                    {
+                      "const": "all"
+                    },
                     {
                       "type": "null"
                     },
@@ -1036,8 +1039,11 @@
                   ]
                 },
                 "html": {
-                  "description": "Select examples by label; null resets to the surface default.",
+                  "description": "\"all\" disables label filtering; null resets to the surface default.",
                   "oneOf": [
+                    {
+                      "const": "all"
+                    },
                     {
                       "type": "null"
                     },
@@ -1065,8 +1071,11 @@
                   ]
                 },
                 "hover": {
-                  "description": "Select examples by label; null resets to the surface default.",
+                  "description": "\"all\" disables label filtering; null resets to the surface default.",
                   "oneOf": [
+                    {
+                      "const": "all"
+                    },
                     {
                       "type": "null"
                     },

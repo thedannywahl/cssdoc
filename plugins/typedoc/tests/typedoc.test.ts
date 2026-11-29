@@ -92,6 +92,18 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
   expect(markdown).toContain("<button>Unlabeled</button>");
   expect(markdown).not.toContain("Audit fixture");
   expect(markdown).not.toContain("labels=[");
+  writeFileSync(
+    configPath,
+    JSON.stringify({
+      configVersion: 1,
+      render: { exampleFilters: { markdown: "all" } },
+    }),
+  );
+  emitCssApi({
+    ...options,
+    configFile: CssDocConfigFile.loadFile(configPath),
+  });
+  expect(readFileSync(page, "utf8")).toContain("Audit fixture");
   emitCssApi({ ...options, exampleFilter: null });
   expect(readFileSync(page, "utf8")).toContain("Audit fixture");
   emitCssApi({ ...options, exampleFilter: { labels: [], includeUnlabeled: false } });
