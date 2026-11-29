@@ -148,6 +148,17 @@ function setValue(source: string, path: JSONPath, value: unknown): string {
   );
 }
 
+/** Removes one JSONC value while preserving comments and surrounding formatting. */
+function removeValue(source: string, path: JSONPath): string {
+  const eol = source.includes("\r\n") ? "\r\n" : "\n";
+  return applyEdits(
+    source,
+    modify(source, path, undefined, {
+      formattingOptions: { insertSpaces: true, tabSize: 2, eol },
+    }),
+  );
+}
+
 /** Extracts a source range from an Ajv instance path and additional-property name. */
 function validationPath(error: ErrorObject): JSONPath {
   const path = error.instancePath
@@ -535,9 +546,67 @@ function migrateUnversionedConfig(
   if (errors.length === 0 && isRecord(value)) {
     const { render } = value;
     if (isRecord(render)) content = migrateExampleFilters(content, render);
+    content = migrateRestrictionRule(content, value, path, issues);
   }
   content = migrateSectionOrder(content, path, issues);
   validateMigratedConfig(content, path, issues);
+  return content;
+}
+
+/** Renames the legacy restriction rule in one general or file-scoped rule map. */
+function migrateRestrictionRuleMap(
+  source: string,
+  rules: Record<string, unknown>,
+  jsonPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const legacyRule = "private-member-orphaned";
+  const currentRule = "restricted-member-outside-structure";
+  if (!Object.hasOwn(rules, legacyRule)) return source;
+  const legacySeverity = rules[legacyRule];
+  if (Object.hasOwn(rules, currentRule)) {
+    if (rules[currentRule] !== legacySeverity) {
+      issues.push(
+        migrationIssue(
+          path,
+          "conflicting-declarations",
+          `Both "${legacyRule}" and "${currentRule}" are configured with different severities; resolve the conflict manually.`,
+          sourceRange(source, [...jsonPath, legacyRule]),
+        ),
+      );
+      return source;
+    }
+    return removeValue(source, [...jsonPath, legacyRule]);
+  }
+  const withCurrentRule = setValue(source, [...jsonPath, currentRule], legacySeverity);
+  return removeValue(withCurrentRule, [...jsonPath, legacyRule]);
+}
+
+/** Migrates the unambiguous membership-rule rename without losing differing settings. */
+function migrateRestrictionRule(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  let content = source;
+  if (isRecord(config.rules)) {
+    content = migrateRestrictionRuleMap(content, config.rules, ["rules"], path, issues);
+  }
+  if (Array.isArray(config.overrides)) {
+    for (const [index, override] of config.overrides.entries()) {
+      if (isRecord(override) && isRecord(override.rules)) {
+        content = migrateRestrictionRuleMap(
+          content,
+          override.rules,
+          ["overrides", index, "rules"],
+          path,
+          issues,
+        );
+      }
+    }
+  }
   return content;
 }
 

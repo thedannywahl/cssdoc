@@ -37,6 +37,46 @@ test("migrates deterministic legacy settings while preserving JSONC comments", (
   expect(result.report.files[0].beforeSha256).not.toBe(result.report.files[0].afterSha256);
 });
 
+test("migrates the legacy restriction rule in global and file-scoped settings", () => {
+  const result = migrateConfigText(
+    `{
+  "rules": { "private-member-orphaned": "warn" },
+  "overrides": [
+    { "files": "*.css", "rules": { "private-member-orphaned": "off" } }
+  ]
+}`,
+    migrationOptions,
+  );
+
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    rules: { "restricted-member-outside-structure": "warn" },
+    overrides: [{ rules: { "restricted-member-outside-structure": "off" } }],
+  });
+  expect(result.content).not.toContain('"private-member-orphaned"');
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports conflicting legacy and current restriction severities without choosing one", () => {
+  const result = migrateConfigText(
+    '{ "rules": { "private-member-orphaned": "warn", "restricted-member-outside-structure": "error" } }',
+    migrationOptions,
+  );
+
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    rules: {
+      "private-member-orphaned": "warn",
+      "restricted-member-outside-structure": "error",
+    },
+  });
+  const file = result.report.files[0];
+  expect(file?.status).toBe("needs-review");
+  expect(file?.issues).toHaveLength(1);
+  expect(file?.issues[0]?.code).toBe("conflicting-declarations");
+  expect(file?.issues[0]?.reason).toContain("different severities");
+});
+
 test("reports a demo-only section for review without silently enabling all examples", () => {
   const result = migrateConfigText(
     '{ "render": { "sectionOrder": ["demo", "usage"] } }',
