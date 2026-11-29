@@ -136,10 +136,48 @@ test("reports an undocumented selector-derived part and offers a doc scaffold", 
   const index = createIndex("/** @component card */\n.card {}\n.card__title {}", {
     file: "card.css",
   });
-  const diagnostics = lintModel(index, resolveRuleSeverities({ "undocumented-part": "warn" }));
-  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-part");
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "undocumented-surface": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { part: { "undocumented-surface": "warn" } },
+  );
+  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
+  expect(diagnostic?.tag).toBe("part");
   expect(diagnostic?.message).toContain(".card__title");
   expect(diagnostic?.fix?.edits[0].text).toContain("@part");
+});
+
+test("generic surface severities apply only to their authored tag scope", () => {
+  const index = createIndex(
+    "/** @component card */\n.card {}\n.card--busy {}\n.card__title {}\n.card::part(label) {}",
+  );
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "undocumented-surface": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      modifier: { "undocumented-surface": "off" },
+      part: { "undocumented-surface": "error" },
+      csspart: { "undocumented-surface": "off" },
+    },
+  );
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({
+      rule: "undocumented-surface",
+      tag: "part",
+      severity: "error",
+    }),
+  );
+  expect(
+    diagnostics.filter((diagnostic) => diagnostic.rule === "undocumented-surface"),
+  ).toHaveLength(1);
 });
 
 test("checks element, state, and part usages against a documented component", () => {

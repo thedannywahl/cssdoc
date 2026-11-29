@@ -30,7 +30,7 @@ test("the recommended config reports doc-hygiene violations on a .css file", () 
   expect(messages.some((m) => m.message.includes("missing-summary"))).toBe(false);
   expect(
     messages.some(
-      (m) => m.message.includes("undocumented-modifier") && m.message.includes("button--size-sm"),
+      (m) => m.message.includes("undocumented-surface") && m.message.includes("button--size-sm"),
     ),
   ).toBe(true);
 });
@@ -68,7 +68,7 @@ test("strict and relaxed presets report the same authoring findings at their ESL
       .filter((message) => message.ruleId?.startsWith("cssdoc/"));
   const strict = findings("strict");
   const relaxed = findings("relaxed");
-  expect(strict.some((message) => message.message.includes("undocumented-modifier"))).toBe(true);
+  expect(strict.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
   expect(strict.map((message) => message.message)).toEqual(
     relaxed.map((message) => message.message),
   );

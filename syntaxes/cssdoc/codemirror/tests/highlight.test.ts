@@ -9,20 +9,20 @@ const label = (src: string) =>
 test.each(["disable", "enable", "disable-line", "disable-next-line", "expect-error"])(
   "highlights the cssdoc-%s directive and its rule names",
   (kind) => {
-    const src = `/* cssdoc-${kind} missing-summary, undocumented-modifier - reason @component */`;
+    const src = `/* cssdoc-${kind} missing-summary, undocumented-surface - reason @component */`;
     expect(label(src)).toEqual([
       { type: "keyword", text: `cssdoc-${kind}` },
       { type: "rule", text: "missing-summary" },
-      { type: "rule", text: "undocumented-modifier" },
+      { type: "rule", text: "undocumented-surface" },
     ]);
   },
 );
 
 test("handles multiline and unscoped directives without highlighting prose", () => {
-  expect(label("/*\ncssdoc-enable\nmissing-summary, undocumented-modifier\n- reason\n*/")).toEqual([
+  expect(label("/*\ncssdoc-enable\nmissing-summary, undocumented-surface\n- reason\n*/")).toEqual([
     { type: "keyword", text: "cssdoc-enable" },
     { type: "rule", text: "missing-summary" },
-    { type: "rule", text: "undocumented-modifier" },
+    { type: "rule", text: "undocumented-surface" },
   ]);
   expect(label("/* cssdoc-disable */")).toEqual([{ type: "keyword", text: "cssdoc-disable" }]);
   expect(label("/* prose cssdoc-disable missing-summary */")).toEqual([]);

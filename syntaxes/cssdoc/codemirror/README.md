@@ -48,4 +48,4 @@ Override any token by styling its class: `.cm-cssdoc-tag`, `.cm-cssdoc-modifier`
 | Record name           | `side-nav-bar` after `@memberOf`             | `cm-cssdoc-record`   |
 | Membership keyword    | `private` after `@memberOf` or `@member`     | `cm-cssdoc-keyword`  |
 | Suppression directive | `cssdoc-disable-next-line`                   | `cm-cssdoc-keyword`  |
-| Suppressed rule       | `undocumented-modifier`                      | `cm-cssdoc-rule`     |
+| Suppressed rule       | `undocumented-surface`                       | `cm-cssdoc-rule`     |

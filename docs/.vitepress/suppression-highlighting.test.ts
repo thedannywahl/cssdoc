@@ -7,9 +7,9 @@ test("highlights suppression directives and rules without highlighting reasons o
   const markdown = await createMarkdownRenderer(process.cwd(), { languages: [cssdocGrammar] });
   const source = [
     "```css",
-    "/* cssdoc-disable-next-line undocumented-modifier - documented upstream */",
+    "/* cssdoc-disable-next-line undocumented-surface - documented upstream */",
     "/*",
-    "cssdoc-enable missing-summary, undocumented-modifier",
+    "cssdoc-enable missing-summary, undocumented-surface",
     "- reason",
     "*/",
     "/* prose cssdoc-disable missing-summary */",
@@ -23,10 +23,10 @@ test("highlights suppression directives and rules without highlighting reasons o
 
   expect(color("cssdoc-disable-next-line")).toBeDefined();
   expect(color("cssdoc-enable")).toBe(color("cssdoc-disable-next-line"));
-  expect(color("undocumented-modifier")).toBeDefined();
-  expect(color("undocumented-modifier")).not.toBe(color("cssdoc-disable-next-line"));
+  expect(color("undocumented-surface")).toBeDefined();
+  expect(color("undocumented-surface")).not.toBe(color("cssdoc-disable-next-line"));
   expect(color("- reason")).toBeDefined();
-  expect(color("- reason")).not.toBe(color("undocumented-modifier"));
+  expect(color("- reason")).not.toBe(color("undocumented-surface"));
   expect(html).toContain("prose cssdoc-disable missing-summary");
   expect(html).not.toContain('">cssdoc-disable</span>');
 });

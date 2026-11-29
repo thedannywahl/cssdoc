@@ -10,9 +10,7 @@ one place.
 | Rule                             | Fires when                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------- |
 | `missing-summary`                | A record has no `@summary`.                                                                 |
-| `undocumented-modifier`          | An AST modifier has no `@modifier` description (and isn't deprecated).                      |
-| `undocumented-part`              | A part has no `@part` description.                                                          |
-| `undocumented-css-part`          | A shadow part has no `@csspart` description.                                                |
+| `undocumented-surface`           | An AST-derived modifier, part, or shadow part lacks its matching documentation tag.         |
 | `deprecated-requires-canonical`  | A deprecated modifier has no canonical replacement (`{@link -x}`) or note.                  |
 | `name-not-in-css`                | A documented `@modifier`/`@part` isn't defined by any selector (drift).                     |
 | `duplicate-record-id`            | A record id appears more than once for the same kind.                                       |

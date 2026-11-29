@@ -198,7 +198,7 @@ test("representative corpus parsing, indexing, and linting", async ({ bench }) =
     "bench-button",
   );
   expect(corpus.flatMap((css) => lintCssDocs(css).map((diagnostic) => diagnostic.rule))).toEqual([
-    "undocumented-modifier",
+    "undocumented-surface",
   ]);
   await bench(workloads.corpusParse, () => corpus.flatMap((css) => parseCssDocs(css))).run(
     BENCHMARK_SAMPLING,

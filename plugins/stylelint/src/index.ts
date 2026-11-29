@@ -18,7 +18,13 @@ import { dirname } from "node:path";
 
 import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
-import { type NamingRules, type RuleName, type RuleSeverity, lintCssDocs } from "@cssdoc/lint-core";
+import {
+  type NamingRules,
+  type RuleName,
+  type RuleSeverity,
+  type RuleSeveritiesByTag,
+  lintCssDocs,
+} from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
 
 /** Retains Stylelint's typed plugin factory for the default export. */
@@ -44,11 +50,12 @@ export const meta = {
 };
 
 /**
- * Secondary options: per-rule severity (`off`/`warn`/`error`, or a boolean) and the modifier
- * convention, e.g. `{ rules: { "missing-summary": "off" }, modifierConvention: "rscss" }`.
+ * Secondary options: per-rule and tag-scoped severities plus parser conventions, e.g.
+ * `{ ruleSeveritiesByTag: { modifier: { "undocumented-surface": "error" } } }`.
  */
 interface SecondaryOptions {
   rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
   modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;
   structureIgnore?: string[];
@@ -75,6 +82,9 @@ function validateRuleOptions(
       actual: secondaryOptions,
       possible: {
         rules: [(value) => typeof value === "object"],
+        ruleSeveritiesByTag: [
+          (value) => value !== null && typeof value === "object" && !Array.isArray(value),
+        ],
         modifierConvention: [(value) => typeof value === "string" || typeof value === "object"],
         naming: [(value) => typeof value === "object"],
         // stylelint validates array options per element, so this must test the item type, not array-ness.
@@ -89,6 +99,10 @@ function validateRuleOptions(
 function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
+  const ruleSeveritiesByTag = mergeSecondaryTagSeverities(
+    configFile.ruleSeveritiesByTagForFile(file),
+    secondaryOptions,
+  );
   // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
   // available to the shared parser.
   return lintCssDocs(root.toString(), {
@@ -97,7 +111,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
       ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
       ...secondaryOptions?.rules,
     },
-    ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
+    ruleSeveritiesByTag,
     ruleOptions: configFile.ruleOptions,
     modifierConvention:
       secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
@@ -105,6 +119,27 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
     structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
     providerEntries: resolveProvidersOrThrow(configFile).entries,
   });
+}
+
+/** Reads tag severities from the Stylelint rule's optional secondary settings. */
+function mergeSecondaryTagSeverities(
+  base: RuleSeveritiesByTag,
+  secondaryOptions: SecondaryOptions | undefined,
+): RuleSeveritiesByTag {
+  return mergeTagSeverities(base, secondaryOptions?.ruleSeveritiesByTag);
+}
+
+/** Merges inline Stylelint tag severities over the resolved cssdoc config. */
+function mergeTagSeverities(
+  base: RuleSeveritiesByTag,
+  override?: RuleSeveritiesByTag,
+): RuleSeveritiesByTag {
+  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
+  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
+  for (const [tag, rules] of Object.entries(override ?? {})) {
+    merged[tag] = { ...merged[tag], ...rules };
+  }
+  return merged;
 }
 
 /** Reports shared cssdoc diagnostics with their source spans. */

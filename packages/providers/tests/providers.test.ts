@@ -743,7 +743,7 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
   const diagnostics = lintModel(index, resolveRuleSeverities({ "missing-summary": "warn" }));
   const rules = diagnostics.map((d) => `${String(d.record)}:${d.rule}`);
   expect(rules).toContain("chip:missing-summary");
-  expect(rules).toContain("button:undocumented-modifier"); // -size-sm
+  expect(rules).toContain("button:undocumented-surface"); // -size-sm
   expect(
     diagnostics.find((d) => d.record === "chip" && d.rule === "missing-summary")?.fix?.edits[0]
       .text,
@@ -755,7 +755,7 @@ test("missing-summary is disabled by default", () => {
   expect(rules).not.toContain("missing-summary");
 });
 
-test("a concrete instance of a documented `*` family is exempt from undocumented-modifier", () => {
+test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its
   // own description.
@@ -771,7 +771,7 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => `${String(d.record)}:${d.rule}:${d.message}`);
-  expect(rules.some((r) => r.includes("undocumented-modifier"))).toBe(false);
+  expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
 test("an @interaction-flagged modifier is exempt from name-not-in-css, even with no CSS rule at all", () => {
@@ -1041,7 +1041,7 @@ test(":is() co-location emits structure-unknown-record when the class is a utili
   expect(unknowns[0].message).toContain("isn't documented as a component");
 });
 
-test("member-of-unknown-component flags a @memberOf naming a record that isn't documented", () => {
+test("reference-not-found flags a @memberOf naming a record that isn't documented", () => {
   const css = [
     "/**",
     " * @component table-cell",
@@ -1051,10 +1051,12 @@ test("member-of-unknown-component flags a @memberOf naming a record that isn't d
     ".table-cell {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).toContain("member-of-unknown-component");
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "reference-not-found", tag: "memberOf" }),
+  );
 });
 
-test("members-unknown-component flags a @members entry naming a record that isn't documented", () => {
+test("reference-not-found flags a @members entry naming a record that isn't documented", () => {
   const css = [
     "/**",
     " * @component tabs",
@@ -1069,12 +1071,13 @@ test("members-unknown-component flags a @members entry naming a record that isn'
     ".tab {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "members-unknown-component");
+  const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
+  expect(unknowns.map((d) => d.tag)).toEqual(["members"]);
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("ghost-panel");
 });
 
-test("members-unknown-component also validates repeatable @member declarations", () => {
+test("reference-not-found also validates repeatable @member declarations", () => {
   const css = [
     "/**",
     " * @component tabs",
@@ -1090,12 +1093,13 @@ test("members-unknown-component also validates repeatable @member declarations",
     ".tab {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "members-unknown-component");
+  const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
+  expect(unknowns.map((d) => d.tag)).toEqual(["members"]);
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("ghost-panel");
 });
 
-test("members-unknown-component doesn't fire when every declared member is documented", () => {
+test("reference-not-found doesn't fire when every declared member is documented", () => {
   const css = [
     "/**",
     " * @component tabs",
@@ -1115,10 +1119,10 @@ test("members-unknown-component doesn't fire when every declared member is docum
     ".panel {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("members-unknown-component");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
-test("member-of-unknown-component doesn't fire when the parent is documented", () => {
+test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1133,7 +1137,7 @@ test("member-of-unknown-component doesn't fire when the parent is documented", (
     ".table-cell {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("member-of-unknown-component");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
 test("@structure @member shorthand resolves to a component record reference", () => {
@@ -1271,7 +1275,7 @@ test("parent @member private doesn't fire when child @memberOf private matches a
   expect(diagnostics.map((d) => d.rule)).not.toContain("private-member-orphaned");
 });
 
-test("affects-unknown-component flags an @affects target that isn't a documented record", () => {
+test("reference-not-found flags an @affects target that isn't a documented record", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1282,10 +1286,12 @@ test("affects-unknown-component flags an @affects target that isn't a documented
     ".table.-layout-stacked {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-  expect(diagnostics.map((d) => d.rule)).toContain("affects-unknown-component");
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "reference-not-found", tag: "modifier" }),
+  );
 });
 
-test("affects-unknown-component doesn't fire when the @affects target is documented", () => {
+test("reference-not-found doesn't fire when the @affects target is documented", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1301,7 +1307,7 @@ test("affects-unknown-component doesn't fire when the @affects target is documen
     ".table-cell {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("affects-unknown-component");
+  expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
 test("name-not-in-css: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
@@ -1665,7 +1671,7 @@ test("structure-unknown-selector is order-independent, checks inner :has() targe
   expect(flags(".list.util-grid", ["util-*"])).toEqual([]);
 });
 
-test("undocumented-css-part flags a @csspart without a description", () => {
+test("undocumented-surface flags a @csspart without a description", () => {
   const css = `/**
  * @component switch
  * @summary A toggle.
@@ -1674,7 +1680,7 @@ test("undocumented-css-part flags a @csspart without a description", () => {
 .switch {}
 .switch::part(thumb) {}`;
   const rules = lintModel(createIndex(css)).map((d) => d.rule);
-  expect(rules).toContain("undocumented-css-part");
+  expect(rules).toContain("undocumented-surface");
   // A described shadow part does not flag.
   const ok = `/**
  * @component switch
@@ -1683,7 +1689,7 @@ test("undocumented-css-part flags a @csspart without a description", () => {
  */
 .switch {}
 .switch::part(thumb) {}`;
-  expect(lintModel(createIndex(ok)).map((d) => d.rule)).not.toContain("undocumented-css-part");
+  expect(lintModel(createIndex(ok)).map((d) => d.rule)).not.toContain("undocumented-surface");
 });
 
 test("checkClassUsage flags an unknown modifier and a deprecated one", () => {

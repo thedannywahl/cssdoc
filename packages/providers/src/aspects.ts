@@ -567,13 +567,18 @@ function structureWarning(
   rule: string,
   message: string,
   data?: Diagnostic["data"],
+  tag?: string,
 ): Diagnostic {
+  const tagSpan = tag
+    ? info.authoredDocTags?.find((authoredTag) => authoredTag.canonicalName === tag)?.span
+    : undefined;
   return warn({
     aspect: "record",
     rule,
     message,
     record: info.entry.name,
-    span: info.span,
+    span: tagSpan ?? info.span,
+    ...(tag === undefined ? {} : { tag }),
     ...(data ? { data } : {}),
   });
 }
@@ -726,8 +731,10 @@ function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContex
     return [
       structureWarning(
         info,
-        "member-of-unknown-component",
+        "reference-not-found",
         `${AT_CHAR}memberOf references "${relation.component}", but no documented record with that name was found.`,
+        undefined,
+        "memberOf",
       ),
     ];
   }
@@ -762,8 +769,10 @@ function unknownMembersDiagnostics(
     result.push(
       structureWarning(
         info,
-        "members-unknown-component",
+        "reference-not-found",
         `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
+        undefined,
+        "members",
       ),
     );
   }
@@ -835,8 +844,10 @@ function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diag
       result.push(
         structureWarning(
           info,
-          "affects-unknown-component",
+          "reference-not-found",
           `Modifier "${modifier.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${affect.component}", but no documented record with that name was found.`,
+          undefined,
+          "modifier",
         ),
       );
     }
@@ -1465,7 +1476,8 @@ function undocumentedModifierDiagnostic(
   return [
     warn({
       aspect: "modifier",
-      rule: "undocumented-modifier",
+      rule: "undocumented-surface",
+      tag: "modifier",
       message: `Modifier "${selector}" of "${info.entry.name}" has no ${AT_CHAR}modifier description.`,
       record: info.entry.name,
       span:
@@ -1782,7 +1794,8 @@ function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic 
   if (covered) return undefined;
   return warn({
     aspect: "part",
-    rule: "undocumented-part",
+    rule: "undocumented-surface",
+    tag: "part",
     message: `Part "${selector}" of "${info.entry.name}" has no ${AT_CHAR}part description.`,
     record: info.entry.name,
     span:
@@ -1870,7 +1883,8 @@ export const cssPart = {
           out.push(
             warn({
               aspect: "css-part",
-              rule: "undocumented-css-part",
+              rule: "undocumented-surface",
+              tag: "csspart",
               message: `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${p.name}${PAREN_CLOSE_CHAR}" of "${name}" has no ${AT_CHAR}csspart description.`,
               record: name,
               span: info.memberSpans.get(memberKey("shadow-part", p.name)) ?? info.span,

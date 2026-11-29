@@ -175,6 +175,8 @@ export interface Diagnostic {
   message: string;
   /** The record it concerns, when applicable. */
   record?: string;
+  /** Canonical authored tag scope for generic tag-aware rules. */
+  tag?: string;
   /** The source span, when known (author-side comes from the index; usage-side from the usage). */
   span?: SourceSpan;
   /** Severity (defaults to `warning`). */

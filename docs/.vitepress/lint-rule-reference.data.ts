@@ -40,10 +40,6 @@ type LintRuleGroupId = keyof typeof sections;
 
 /** Maps every rule to its reference section and user-facing summary. */
 const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]> = {
-  "affects-unknown-component": [
-    "structure-and-record-relationships",
-    "An `@affects` target names a component that cannot be resolved.",
-  ],
   "alias-requires-canonical": [
     "doc-comments",
     "An `@alias` modifier has no canonical target, such as a `{@link}` reference.",
@@ -89,14 +85,6 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "properties-and-values",
     "Custom property value doesn't match declared syntax.",
   ],
-  "member-of-unknown-component": [
-    "structure-and-record-relationships",
-    "A record's `@memberOf` parent cannot be resolved.",
-  ],
-  "members-unknown-component": [
-    "structure-and-record-relationships",
-    "A parent names an unknown record in `@member` or `@members`.",
-  ],
   "missing-summary": [
     "doc-comments",
     "A record lacks a summary in its header or legacy `@summary` tag.",
@@ -136,18 +124,6 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   "structure-unknown-selector": [
     "structure-and-record-relationships",
     "`@structure` references a selector that isn't the component class or a documented member.",
-  ],
-  "undocumented-css-part": [
-    "doc-comments",
-    "A `::part()` selector lacks a corresponding `@csspart` description.",
-  ],
-  "undocumented-modifier": [
-    "doc-comments",
-    "A modifier selector lacks a corresponding `@modifier` description.",
-  ],
-  "undocumented-part": [
-    "doc-comments",
-    "A part selector lacks a corresponding `@part` description.",
   ],
   "unknown-annotation-ref": [
     "doc-comments",

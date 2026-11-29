@@ -18,7 +18,7 @@ npm install -D @cssdoc/cli
 npx cssdoc lint button.css
 ```
 
-Look for `undocumented-modifier`. cssdoc found `button--quiet` in the CSS and couldn't find its
+Look for `undocumented-surface`. cssdoc found `button--quiet` in the CSS and couldn't find its
 description. Add `@modifier button--quiet — Use for secondary actions.` to the doc comment, then
 run the command again to clear the diagnostic.
 

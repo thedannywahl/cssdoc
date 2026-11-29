@@ -49,8 +49,20 @@ const REASON_SEPARATOR = /\s-\s/u;
 const RULE_SEPARATOR = /[\s,]+/u;
 /** Finds individual rule identifiers in directive text. */
 const RULE = /[^\s,]+/gu;
+/** Legacy directive names retain their former precision when they target generic 1.0 rules. */
+const LEGACY_SCOPED_RULE_ALIASES: Readonly<Record<string, { rule: string; tag: string }>> = {
+  "undocumented-modifier": { rule: "undocumented-surface", tag: "modifier" },
+  "undocumented-part": { rule: "undocumented-surface", tag: "part" },
+  "undocumented-css-part": { rule: "undocumented-surface", tag: "csspart" },
+  "member-of-unknown-component": { rule: "reference-not-found", tag: "memberOf" },
+  "members-unknown-component": { rule: "reference-not-found", tag: "members" },
+  "affects-unknown-component": { rule: "reference-not-found", tag: "modifier" },
+};
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
-const AUTHOR_RULES: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
+const AUTHOR_RULES: ReadonlySet<string> = new Set([
+  ...AUTHOR_RULE_NAMES,
+  ...Object.keys(LEGACY_SCOPED_RULE_ALIASES),
+]);
 
 /** Finds recognized directive comments and retains their source offsets. */
 function directiveMatches(source: string): Array<{ start: number; match: RegExpMatchArray }> {
@@ -141,9 +153,21 @@ export function parseDirectives(source: string): Directive[] {
   return out;
 }
 
-/** Checks whether a directive applies to a given rule. */
-const scopesRule = (d: Directive, rule: string): boolean =>
-  d.rules === null || d.rules.includes(rule);
+/** Rule names that preserve the diagnostic's exact tag scope. */
+function applicableDirectiveRuleNames(rule: string, tag?: string): string[] {
+  const names = [rule];
+  if (tag !== undefined) {
+    for (const [legacyName, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
+      if (target.rule === rule && target.tag === tag) names.push(legacyName);
+    }
+  }
+  return names;
+}
+
+/** Checks whether a directive applies to a rule and, where needed, its authored-tag scope. */
+const scopesRule = (d: Directive, rule: string, tag?: string): boolean =>
+  d.rules === null ||
+  applicableDirectiveRuleNames(rule, tag).some((candidate) => d.rules?.includes(candidate));
 
 /** Tracks block-wide suppression and per-rule exceptions. */
 interface BlockDirectiveState {
@@ -183,7 +207,7 @@ function updateBlockRules(state: BlockDirectiveState, directive: Directive): voi
 }
 
 /** Determines whether a rule is disabled at a source line by block directives. */
-function blockDisabled(block: Directive[], line: number, rule: string): boolean {
+function blockDisabled(block: Directive[], line: number, rule: string, tag?: string): boolean {
   const state: BlockDirectiveState = {
     all: false,
     disabled: new Set<string>(),
@@ -193,13 +217,21 @@ function blockDisabled(block: Directive[], line: number, rule: string): boolean 
     if (directive.startLine > line) break;
     applyBlockDirective(state, directive);
   }
-  return state.all ? !state.exceptions.has(rule) : state.disabled.has(rule);
+  const names = applicableDirectiveRuleNames(rule, tag);
+  return state.all
+    ? !names.some((name) => state.exceptions.has(name))
+    : names.some((name) => state.disabled.has(name));
 }
 
 /** Finds a line-scoped directive that applies to a diagnostic at the given line. */
-function lineDirectiveFor(perLine: Directive[], line: number, rule: string): Directive | undefined {
+function lineDirectiveFor(
+  perLine: Directive[],
+  line: number,
+  rule: string,
+  tag?: string,
+): Directive | undefined {
   return perLine.find((directive) => {
-    if (!scopesRule(directive, rule)) return false;
+    if (!scopesRule(directive, rule, tag)) return false;
     if (directive.kind === "disable-line") {
       return line >= directive.startLine && line <= directive.endLine;
     }
@@ -304,12 +336,12 @@ function survivingDiagnostics(
       kept.push(diagnostic);
       continue;
     }
-    const lineHit = lineDirectiveFor(perLine, line, diagnostic.rule);
+    const lineHit = lineDirectiveFor(perLine, line, diagnostic.rule, diagnostic.tag);
     if (lineHit) {
       satisfied.add(lineHit);
       continue;
     }
-    if (!blockDisabled(block, line, diagnostic.rule)) kept.push(diagnostic);
+    if (!blockDisabled(block, line, diagnostic.rule, diagnostic.tag)) kept.push(diagnostic);
   }
   return kept;
 }

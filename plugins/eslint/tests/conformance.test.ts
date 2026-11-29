@@ -39,7 +39,7 @@ const FIXTURES: Fixture[] = [
     css: "/**\n * @component button\n */\n.button { color: red; }",
   },
   {
-    name: "undocumented-modifier",
+    name: "undocumented-surface",
     modifierConvention: "rscss",
     css: [
       "/**",
@@ -51,7 +51,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "undocumented-part",
+    name: "undocumented-surface",
     css: [
       "/**",
       " * @component menu",
@@ -64,7 +64,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "undocumented-css-part",
+    name: "undocumented-surface",
     css: [
       "/**",
       " * @component switch",
@@ -157,7 +157,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "member-of-unknown-component",
+    name: "reference-not-found",
     css: [
       "/**",
       " * @component table-cell",
@@ -168,7 +168,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "members-unknown-component",
+    name: "reference-not-found",
     css: [
       "/**",
       " * @component tabs",
@@ -184,7 +184,7 @@ const FIXTURES: Fixture[] = [
     ].join("\n"),
   },
   {
-    name: "affects-unknown-component",
+    name: "reference-not-found",
     modifierConvention: "rscss",
     css: [
       "/**",

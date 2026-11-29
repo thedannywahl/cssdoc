@@ -3,7 +3,7 @@
 // class parts and modifiers — here inside a Lit `css` template (the JS/TS embedded host). The doc
 // comment sits above the class; the projection keeps it in place. Clean by default. TRY:
 //   - Delete the `@summary` line ............... "missing-summary" on .switch
-//   - Remove the "— The rail…" text after ..... "undocumented-css-part" on the
+//   - Remove the "— The rail…" text after ..... "undocumented-surface" on the
 //     `@csspart track` ..........................  track part (a part needs a description)
 //   - Hover <x-switch> ......................... See all examples in hover card
 //   - Delete an @example line .................. "incomplete-example" diagnostic appears

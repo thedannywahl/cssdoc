@@ -104,7 +104,7 @@ fingerprint, and sampling settings. The local Bencher report stores latency in n
 operations per second. Query metrics are normalized per lookup from batches of 256.
 
 The benchmark corpus contains
-two CSS files, 1,270 bytes, and four records, with one expected `undocumented-modifier` diagnostic.
+two CSS files, 1,270 bytes, and four records, with one expected `undocumented-surface` diagnostic.
 Corpus workloads measure parsing, parsing and indexing, linting, Markdown and HTML rendering from a
 prebuilt model, and parsing through Markdown pages and index. Scaling workloads parse valid and
 near-miss tags with 128, 1,024, and 8,192 repeated characters. Synthetic workloads remain for

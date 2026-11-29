@@ -86,7 +86,7 @@ To use RSCSS convention on these components:
   ```
   - Both modifiers are recognized independently
 - Delete a `@modifier` description
-  - "undocumented-modifier" diagnostic appears
+  - "undocumented-surface" diagnostic appears
 
 ---
 
@@ -133,14 +133,14 @@ Demonstrates web component documentation with labeled examples.
 - Hover `.switch` class
   - Details show parts and states
 - Remove the `@csspart track` description
-  - "undocumented-css-part" diagnostic appears
+  - "undocumented-surface" diagnostic appears
 - Try using `::part()` in a style rule:
   ```css
   x-switch::part(track) {
     background: coral;
   }
   ```
-  - If not documented, an "undocumented-css-part" warning appears
+  - If not documented, an "undocumented-surface" warning appears
 
 ---
 
@@ -184,7 +184,7 @@ Configuration file controlling parser behavior and output filtering.
 
 - Hover any warning/error squiggle
   - Understand what the problem is
-  - See the rule name (e.g., "undocumented-modifier")
+  - See the rule name (e.g., "undocumented-surface")
 - Fix issues by adding missing tags or selectors
   - Diagnostic disappears when fixed
 
@@ -200,15 +200,13 @@ Configuration file controlling parser behavior and output filtering.
 
 ### 5. **Author-Side Validation**
 
-| Edit                                                       | Expect                          |
-| ---------------------------------------------------------- | ------------------------------- |
-| Delete a `@summary` line                                   | `missing-summary`               |
-| Remove the `— description` after a `@modifier`             | `undocumented-modifier`         |
-| Remove the `— description` after a `@part`                 | `undocumented-part`             |
-| Remove the `— description` after a `@csspart`              | `undocumented-css-part`         |
-| Delete the `{@link …}` from the deprecated `button--ghost` | `deprecated-requires-canonical` |
-| Point an `@structure` selector at an undefined class       | `structure-unknown-selector`    |
-| Delete an `@example` label or content                      | `incomplete-example`            |
+| Edit                                                                   | Expect                          |
+| ---------------------------------------------------------------------- | ------------------------------- |
+| Delete a `@summary` line                                               | `missing-summary`               |
+| Remove the `— description` after a `@modifier`, `@part`, or `@csspart` | `undocumented-surface`          |
+| Delete the `{@link …}` from the deprecated `button--ghost`             | `deprecated-requires-canonical` |
+| Point an `@structure` selector at an undefined class                   | `structure-unknown-selector`    |
+| Delete an `@example` label or content                                  | `incomplete-example`            |
 
 ---
 

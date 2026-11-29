@@ -161,7 +161,7 @@ test("unknown directive rules report without suppressing unrelated authoring dia
     rules: { "missing-summary": "warn", "cssdoc-directive": "error" },
   });
   expect(byRule(diagnostics, "missing-summary")).toEqual([]);
-  expect(byRule(diagnostics, "undocumented-modifier")).toHaveLength(1);
+  expect(byRule(diagnostics, "undocumented-surface")).toHaveLength(1);
   expect(byRule(diagnostics, "cssdoc-directive")).toMatchObject([
     { severity: "error", line: 1, message: 'Unknown cssdoc rule "typo" in directive.' },
   ]);
@@ -179,7 +179,7 @@ test("rule options control sealed value diagnostics", () => {
 });
 
 test("flags an AST modifier without a @modifier description", () => {
-  const v = byRule(lintCssDocs(CSS), "undocumented-modifier");
+  const v = byRule(lintCssDocs(CSS), "undocumented-surface");
   // -size-sm has no description; -color-secondary is documented; -variant-old is deprecated.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining("-size-sm")]);
   expect(v[0].fix?.edits[0]?.text).toBe(" * @modifier -size-sm — TODO.\n");
@@ -203,7 +203,7 @@ test("flags an undocumented part", () => {
   :scope > .item { padding: 0.5rem; }
 }
 `;
-  const v = byRule(lintCssDocs(css), "undocumented-part");
+  const v = byRule(lintCssDocs(css), "undocumented-surface");
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".item")]);
   expect(v[0].fix?.edits[0]?.text).toBe(" * @part .item — TODO.\n");
 });
@@ -214,7 +214,7 @@ test("fix metadata is omitted for non-scaffold rules", () => {
   expect(v[0].fix).toBeUndefined();
 });
 
-test("undocumented-part: authored chain @part suppresses the warning for its terminal compound", () => {
+test("undocumented-surface: authored chain @part suppresses the warning for its terminal compound", () => {
   const css = [
     "/**",
     " * @component menu",
@@ -226,8 +226,8 @@ test("undocumented-part: authored chain @part suppresses the warning for its ter
     '  [class$="-group"] > .item { padding: 0.5rem; }',
     "}",
   ].join("\n");
-  // .item is the final compound; the authored @part chain covers it — no undocumented-part.
-  expect(byRule(lintCssDocs(css), "undocumented-part")).toHaveLength(0);
+  // .item is the final compound; the authored @part chain covers it — no undocumented-surface.
+  expect(byRule(lintCssDocs(css), "undocumented-surface")).toHaveLength(0);
 });
 
 test("flags documentation that has drifted from the CSS (name-not-in-css)", () => {

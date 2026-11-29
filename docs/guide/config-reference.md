@@ -146,7 +146,7 @@ You can extend from local config files or published npm packages. When you exten
 ```jsonc [base.cssdoc.json]
 {
   "configVersion": 1,
-  "rules": { "missing-summary": "warn", "undocumented-part": "warn" },
+  "rules": { "missing-summary": "warn", "undocumented-surface": "warn" },
 }
 ```
 
@@ -771,6 +771,31 @@ See the [rule index](/guide/lint-reference#rule-index) for each rule's default a
 Set a rule to `null` to clear its inherited explicit severity and use its default. Set `rules` to
 `null` to clear all earlier explicit severities.
 
+### `ruleSeveritiesByTag`
+
+Apply a rule severity only to diagnostics associated with one authored tag. Keys are canonical tag
+names without `@`; aliases resolve before merging. These settings follow config inheritance and file
+override order like `rules`. A tag-scoped severity takes precedence over the general severity for
+that diagnostic, and `null` resets an inherited tag-specific setting.
+
+```jsonc
+{
+  "configVersion": 1,
+  "rules": { "undocumented-surface": "off" },
+  "ruleSeveritiesByTag": {
+    "modifier": { "undocumented-surface": "error" },
+    "part": { "undocumented-surface": "warn" },
+    "csspart": { "undocumented-surface": "warn" },
+  },
+}
+```
+
+`undocumented-surface` replaces the former modifier, part, and CSS-part documentation rule IDs.
+`reference-not-found` similarly covers unresolved `@memberOf`, `@members`, and `@affects`
+references; `@affects` is scoped to its containing `@modifier`. The config migrator preserves these
+scopes. Existing source directives using the former rule IDs remain supported as scoped aliases, so
+they don't widen suppression to unrelated surfaces or references.
+
 <details>
 <summary>Show examples</summary>
 
@@ -794,7 +819,7 @@ Set a rule to `null` to clear its inherited explicit severity and use its defaul
     "unknown-modifier": "error", // All modifiers must be documented
     "unknown-part": "error", // All parts must be documented
     "structure-unknown-selector": "error", // All structure references must exist
-    "undocumented-modifier": "error", // All modifiers must have prose
+    "undocumented-surface": "error", // All documented surfaces must have descriptions
   },
 }
 ```
@@ -838,13 +863,13 @@ blocks; an empty array leaves them intact.
 {
   "configVersion": 1,
   "rules": {
-    "undocumented-modifier": "warn", // Default to warning
+    "undocumented-surface": "warn", // Default to warning
   },
   "overrides": [
     {
       "files": "src/components/**/*.css", // But require docs for internal code
       "rules": {
-        "undocumented-modifier": "error", // All modifiers must have prose
+        "undocumented-surface": "error", // All documented surfaces must have descriptions
         "missing-summary": "error", // All components must have a summary
       },
     },

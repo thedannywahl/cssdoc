@@ -55,11 +55,11 @@
 
 /* TRY these edits to the button doc comment above (the JSDoc block):
  *   - Delete the `@summary` line ............... "missing-summary" on .button
- *   - Remove the "— A destructive action." .... "undocumented-modifier" on
+ *   - Remove the "— A destructive action." .... "undocumented-surface" on
  *     text after `@modifier button--danger` ....  button--danger
  *   - Delete `{@link button--secondary}` from .. "deprecated-requires-canonical"
  *     the `@modifier button--ghost` line ........  (a deprecation needs a target)
- *   - Remove "— A leading glyph." after ........ "undocumented-part" on
+ *   - Remove "— A leading glyph." after ........ "undocumented-surface" on
  *     `@part .button__icon` ....................   .button__icon
  *   - Add `@modifier button--huge — Big.` plus . button--huge then appears in
  *     a matching ".button--huge {}" rule .......  consumer completion (no warning)

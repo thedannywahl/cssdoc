@@ -77,6 +77,71 @@ test("reports conflicting legacy and current restriction severities without choo
   expect(file?.issues[0]?.reason).toContain("different severities");
 });
 
+test("migrates legacy surface and reference rules to tag-scoped settings", () => {
+  const result = migrateConfigText(
+    `{
+  "rules": {
+    "undocumented-modifier": "error",
+    "member-of-unknown-component": "warn"
+  },
+  "overrides": [
+    {
+      "files": "*.css",
+      "rules": {
+        "undocumented-part": "off",
+        "undocumented-css-part": "warn",
+        "members-unknown-component": "error",
+        "affects-unknown-component": "off"
+      }
+    }
+  ]
+}`,
+    migrationOptions,
+  );
+
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    ruleSeveritiesByTag: {
+      modifier: { "undocumented-surface": "error" },
+      memberOf: { "reference-not-found": "warn" },
+    },
+    overrides: [
+      {
+        ruleSeveritiesByTag: {
+          part: { "undocumented-surface": "off" },
+          csspart: { "undocumented-surface": "warn" },
+          members: { "reference-not-found": "error" },
+          modifier: { "reference-not-found": "off" },
+        },
+      },
+    ],
+  });
+  expect(result.content).not.toMatch(
+    /"(?:undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component)"/u,
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports conflicting scoped legacy rule settings without choosing a severity", () => {
+  const result = migrateConfigText(
+    `{
+  "rules": { "undocumented-part": "warn" },
+  "ruleSeveritiesByTag": {
+    "part": { "undocumented-surface": "error" }
+  }
+}`,
+    migrationOptions,
+  );
+  expect(parse(result.content)).toMatchObject({
+    rules: { "undocumented-part": "warn" },
+    ruleSeveritiesByTag: { part: { "undocumented-surface": "error" } },
+  });
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(result.report.files[0]?.issues).toContainEqual(
+    expect.objectContaining({ code: "conflicting-declarations" }),
+  );
+});
+
 test("reports a demo-only section for review without silently enabling all examples", () => {
   const result = migrateConfigText(
     '{ "render": { "sectionOrder": ["demo", "usage"] } }',

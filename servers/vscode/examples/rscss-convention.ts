@@ -7,7 +7,7 @@
 //   - Hover .form-field ..................... See modifiers split into prop/value pairs
 //   - Add `.form-field.-size-small.form-field.-variant-outline` ... chained modifiers work
 //   - Hover .form-field.-size-large ........ Modifier detail shows size=large
-//   - Try removing a @modifier description .. "undocumented-modifier" appears
+//   - Try removing a @modifier description .. "undocumented-surface" appears
 //   - Examine how prop names and values are extracted from the selector
 
 /** CSS template tag used by the embedded-CSS example. */

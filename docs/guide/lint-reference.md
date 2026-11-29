@@ -179,7 +179,7 @@ directive with the suppressed example:
 }
 
 .button--quiet { /* [!code warning] */
-  /* Warning: undocumented-modifier - Modifier ".button--quiet" of "button" */ /* [!code warning] */
+  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */ /* [!code warning] */
   /* has no @modifier description. */ /* [!code warning] */
   background: transparent;
 }
@@ -191,7 +191,7 @@ directive with the suppressed example:
   padding: 0.5rem;
 }
 
-/* cssdoc-disable-next-line undocumented-modifier - documented by the upstream package */
+/* cssdoc-disable-next-line undocumented-surface - documented by the upstream package */
 .button--quiet {
   background: transparent;
 }
@@ -205,6 +205,9 @@ Its configured severity controls that report, and directives can suppress it by 
 Unknown rule names and rules that don't apply to CSS authoring also produce `cssdoc-directive`
 diagnostics. Valid names in the same directive keep their scope; invalid names never suppress
 unrelated rules.
+Legacy names for undocumented surfaces and unresolved relationships remain accepted in directives
+as scoped aliases: for example, `undocumented-part` suppresses only `undocumented-surface` on a
+`@part`, not every surface diagnostic.
 
 <style module>
 .rules th,

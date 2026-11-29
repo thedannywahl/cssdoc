@@ -243,7 +243,7 @@ test("diamond inheritance applies shared ancestors once before their descendants
   try {
     write("base.json", {
       rules: { "missing-summary": "warn" },
-      overrides: [{ files: "*.css", rules: { "undocumented-part": "warn" } }],
+      overrides: [{ files: "*.css", rules: { "undocumented-surface": "warn" } }],
       prose: { mode: "markdown" },
       globalPrecedence: "base",
       naming: { component: "camelCase" },
@@ -252,7 +252,7 @@ test("diamond inheritance applies shared ancestors once before their descendants
     write("left.json", {
       extends: ["./base.json"],
       rules: { "missing-summary": "error" },
-      overrides: [{ files: "*.css", rules: { "undocumented-part": "error" } }],
+      overrides: [{ files: "*.css", rules: { "undocumented-surface": "error" } }],
       prose: { mode: "plain" },
       globalPrecedence: "global",
       naming: { component: "pascalCase" },
@@ -264,7 +264,7 @@ test("diamond inheritance applies shared ancestors once before their descendants
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(config.ruleOverrides).toHaveLength(2);
-    expect(config.ruleSeveritiesForFile(join(dir, "a.css"))["undocumented-part"]).toBe("error");
+    expect(config.ruleSeveritiesForFile(join(dir, "a.css"))["undocumented-surface"]).toBe("error");
     expect(config.globalPrecedence).toBe("global");
     expect(config.toConfiguration().globalPrecedence).toBe("global");
     expect(config.toConfiguration().proseModeFor("@part")).toBe("plain");
@@ -405,7 +405,7 @@ test("later inherited rule layers override earlier file matches", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
   try {
     writeConfigFile(join(dir, "base.json"), {
-      rules: { "missing-summary": "warn", "undocumented-part": "warn" },
+      rules: { "missing-summary": "warn", "undocumented-surface": "warn" },
       overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
     });
     writeConfigFile(join(dir, "cssdoc.json"), {
@@ -413,18 +413,18 @@ test("later inherited rule layers override earlier file matches", () => {
       rules: { "missing-summary": "error" },
       overrides: [
         { files: "specific.css", rules: { "missing-summary": "warn" } },
-        { files: "specific.css", rules: { "undocumented-part": "off" } },
+        { files: "specific.css", rules: { "undocumented-surface": "off" } },
       ],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
       "missing-summary": "error",
-      "undocumented-part": "warn",
+      "undocumented-surface": "warn",
     });
     expect(config.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
       "missing-summary": "warn",
-      "undocumented-part": "off",
+      "undocumented-surface": "off",
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -441,8 +441,8 @@ test("null clears inherited overrides without clearing global rule settings", ()
     });
     write("middle.json", {
       extends: ["./base.json"],
-      rules: { "undocumented-part": "error" },
-      overrides: [{ files: "specific.css", rules: { "undocumented-part": "off" } }],
+      rules: { "undocumented-surface": "error" },
+      overrides: [{ files: "specific.css", rules: { "undocumented-surface": "off" } }],
     });
     write("empty.json", { extends: ["./middle.json"], overrides: [] });
     write("reset.json", { extends: ["./middle.json"], overrides: null });
@@ -455,18 +455,18 @@ test("null clears inherited overrides without clearing global rule settings", ()
     expect(empty.ruleOverrides).toHaveLength(2);
     expect(empty.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
       "missing-summary": "off",
-      "undocumented-part": "off",
+      "undocumented-surface": "off",
     });
     const reset = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(reset.getErrorSummary()).toBe("");
     expect(reset.ruleOverrides).toHaveLength(1);
     expect(reset.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
       "missing-summary": "warn",
-      "undocumented-part": "error",
+      "undocumented-surface": "error",
     });
     expect(reset.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
       "missing-summary": "error",
-      "undocumented-part": "error",
+      "undocumented-surface": "error",
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -478,23 +478,23 @@ test("rule resets clear inherited explicit severities in layer and file order", 
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
-      rules: { "missing-summary": "error", "undocumented-part": "off" },
+      rules: { "missing-summary": "error", "undocumented-surface": "off" },
       overrides: [{ files: "*.css", rules: { "missing-summary": "warn" } }],
     });
     write("child.json", {
       extends: ["./base.json"],
       rules: { "missing-summary": null },
       overrides: [
-        { files: "reset.css", rules: { "undocumented-part": null } },
+        { files: "reset.css", rules: { "undocumented-surface": null } },
         { files: "all.css", rules: null },
         { files: "all.css", rules: { "missing-summary": "error" } },
       ],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
     expect(config.getErrorSummary()).toBe("");
-    expect(config.ruleSeverities).toEqual({ "undocumented-part": "off" });
+    expect(config.ruleSeverities).toEqual({ "undocumented-surface": "off" });
     expect(config.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
-      "undocumented-part": "off",
+      "undocumented-surface": "off",
     });
     expect(config.ruleSeveritiesForFile(join(dir, "reset.css"))).toEqual({});
     expect(config.ruleSeveritiesForFile(join(dir, "all.css"))).toEqual({
@@ -504,13 +504,13 @@ test("rule resets clear inherited explicit severities in layer and file order", 
     write("reset.json", { extends: ["./base.json"], rules: null });
     write("grandchild.json", {
       extends: ["./reset.json"],
-      rules: { "undocumented-part": "error" },
+      rules: { "undocumented-surface": "error" },
     });
     const reset = CssDocConfigFile.loadFile(join(dir, "grandchild.json"));
     expect(reset.getErrorSummary()).toBe("");
-    expect(reset.ruleSeverities).toEqual({ "undocumented-part": "error" });
+    expect(reset.ruleSeverities).toEqual({ "undocumented-surface": "error" });
     expect(reset.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
-      "undocumented-part": "error",
+      "undocumented-surface": "error",
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

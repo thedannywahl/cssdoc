@@ -54,6 +54,8 @@ export interface Violation {
   message: string;
   /** The record (component/utility/…) the violation is about. */
   record: string;
+  /** Canonical authored tag scope for generic tag-aware rules. */
+  tag?: string;
   /** The 1-based source line of the violation. */
   line: number;
   /** The full source range, when known — lets a host highlight just the offending span. */
@@ -144,6 +146,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
       rule,
       message: d.message,
       record: d.record ?? "",
+      ...(d.tag === undefined ? {} : { tag: d.tag }),
       line: d.span?.start.line ?? 1,
       span: d.span,
       severity: d.severity,

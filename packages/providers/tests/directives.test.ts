@@ -3,17 +3,25 @@ import { expect, test } from "vite-plus/test";
 import { applyDirectives, highlightDirectives, parseDirectives } from "../src/directives.ts";
 import type { Diagnostic } from "../src/types.ts";
 
-function diagnostic(rule: string, line?: number): Diagnostic {
+function diagnostic(rule: string, line?: number, tag?: string): Diagnostic {
   return {
     aspect: "test",
     rule,
     message: rule,
     severity: "warning",
+    ...(tag === undefined ? {} : { tag }),
     ...(line === undefined
       ? {}
       : { span: { start: { line, column: 1 }, end: { line, column: 2 } } }),
   };
 }
+
+test("legacy directive aliases preserve the exact scope of generic 1.0 rules", () => {
+  const source = ["/* cssdoc-disable-next-line undocumented-part */", ".card {}"].join("\n");
+  const part = diagnostic("undocumented-surface", 2, "part");
+  const modifier = diagnostic("undocumented-surface", 2, "modifier");
+  expect(applyDirectives([part, modifier], source)).toEqual([modifier]);
+});
 
 test("parses and highlights only comment directives, excluding their reasons", () => {
   const source = [
@@ -87,8 +95,8 @@ test("handles line directives and suppressed or unmatched expectations", () => {
   ].join("\n");
   const diagnostics = [
     diagnostic("name-not-in-css", 8),
-    diagnostic("undocumented-part", 10),
-    diagnostic("undocumented-modifier", 11),
+    diagnostic("undocumented-surface", 10, "part"),
+    diagnostic("undocumented-surface", 11, "modifier"),
   ];
   expect(applyDirectives(diagnostics, source, "error")).toEqual([
     expect.objectContaining({
@@ -124,7 +132,7 @@ test("reports invalid directive names without broadening suppression", () => {
   ].join("\n");
   const diagnostics = [
     diagnostic("missing-summary", 2),
-    diagnostic("undocumented-part", 2),
+    diagnostic("undocumented-surface", 2, "part"),
     diagnostic("missing-summary", 4),
   ];
   const result = applyDirectives(diagnostics, source, "error");

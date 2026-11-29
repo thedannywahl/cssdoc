@@ -492,30 +492,6 @@
             null
           ]
         },
-        "undocumented-modifier": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
-        "undocumented-part": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
-        "undocumented-css-part": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "component-name-case": {
           "enum": [
             "off",
@@ -620,31 +596,7 @@
             null
           ]
         },
-        "member-of-unknown-component": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "private-member-orphaned": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
-        "members-unknown-component": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
-        "affects-unknown-component": {
           "enum": [
             "off",
             "warn",
@@ -1047,30 +999,6 @@
                   null
                 ]
               },
-              "undocumented-modifier": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "undocumented-part": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "undocumented-css-part": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "component-name-case": {
                 "enum": [
                   "off",
@@ -1175,31 +1103,7 @@
                   null
                 ]
               },
-              "member-of-unknown-component": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "private-member-orphaned": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "members-unknown-component": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "affects-unknown-component": {
                 "enum": [
                   "off",
                   "warn",
@@ -1625,30 +1529,6 @@
                   null
                 ]
               },
-              "undocumented-modifier": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "undocumented-part": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "undocumented-css-part": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "component-name-case": {
                 "enum": [
                   "off",
@@ -1753,31 +1633,7 @@
                   null
                 ]
               },
-              "member-of-unknown-component": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "private-member-orphaned": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "members-unknown-component": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "affects-unknown-component": {
                 "enum": [
                   "off",
                   "warn",
@@ -2180,30 +2036,6 @@
                         null
                       ]
                     },
-                    "undocumented-modifier": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "undocumented-part": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "undocumented-css-part": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
                     "component-name-case": {
                       "enum": [
                         "off",
@@ -2308,31 +2140,7 @@
                         null
                       ]
                     },
-                    "member-of-unknown-component": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
                     "private-member-orphaned": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "members-unknown-component": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "affects-unknown-component": {
                       "enum": [
                         "off",
                         "warn",

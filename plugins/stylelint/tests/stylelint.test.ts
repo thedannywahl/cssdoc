@@ -81,7 +81,7 @@ test("the rule reports doc-hygiene violations from lint-core", async () => {
   const texts = warnings.map((w) => w.text);
   // button has no @summary; -size-sm has no @modifier description.
   expect(texts.some((t) => t.includes("missing-summary"))).toBe(true);
-  expect(texts.some((t) => t.includes("undocumented-modifier") && t.includes("-size-sm"))).toBe(
+  expect(texts.some((t) => t.includes("undocumented-surface") && t.includes("-size-sm"))).toBe(
     true,
   );
   expect(warnings.every((w) => w.rule === ruleName)).toBe(true);
@@ -140,8 +140,8 @@ test("the rule preserves cssdoc-configured error severity", async () => {
             modifierConvention: "rscss",
             rules: {
               "missing-summary": "error",
-              "undocumented-modifier": "off",
             },
+            ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
           },
         ],
       },
@@ -190,9 +190,9 @@ test("a fully documented stylesheet produces no warnings", async () => {
   await expect(lint(clean)).resolves.toEqual([]);
 });
 
-test("undocumented-modifier points at the offending CSS rule, not the whole file", async () => {
+test("undocumented-surface points at the offending CSS rule, not the whole file", async () => {
   const warnings = await lintRanged(CSS);
-  const w = warnings.find((x) => x.text.includes("undocumented-modifier"));
+  const w = warnings.find((x) => x.text.includes("undocumented-surface"));
   expect(w?.line).toBe(7); // `.button.-size-sm { font-size: small; }`
   expect(w?.endLine).toBe(7);
 });
@@ -238,7 +238,7 @@ test("lints a Vue <style> block through postcss-html (comment inside the block)"
   const warnings = await lintWith(vue, "postcss-html");
   // btn has no @summary; -size-sm is used but undocumented.
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
-  expect(warnings.some((t) => t.includes("undocumented-modifier"))).toBe(true);
+  expect(warnings.some((t) => t.includes("undocumented-surface"))).toBe(true);
 });
 
 test("lints an in-template comment through postcss-styled-syntax", async () => {

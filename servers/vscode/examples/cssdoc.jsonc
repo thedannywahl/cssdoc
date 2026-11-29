@@ -58,7 +58,7 @@
   // Per-rule severity overrides: "off" | "warn" | "error". Every rule is listed at its default.
   "rules": {
     "missing-summary": "warn", // a documented component has no @summary
-    "undocumented-modifier": "warn", // a modifier selector in CSS has no @modifier
+    "undocumented-surface": "warn", // a documented CSS surface has no matching description
     "incomplete-example": "warn", // an @example is missing a description or content
     "deprecated-requires-canonical": "warn", // @deprecated modifier without a {@link} replacement
     "name-not-in-css": "warn", // a documented name never appears in the stylesheet
@@ -66,8 +66,6 @@
     "deprecated-modifier": "warn", // a used modifier is marked @deprecated
     "unknown-state": "warn", // a used state pseudo/prefix isn't documented
     "unknown-part": "warn", // a referenced part isn't documented
-    "undocumented-part": "warn", // a part selector in CSS has no @part
-    "undocumented-css-part": "warn", // a ::part() exposed in CSS has no @csspart
     "component-name-case": "warn", // component name violates the `naming.component` case
     "part-name-case": "warn", // part name violates the `naming.part` case
     "structure-unknown-selector": "warn", // an @structure selector isn't defined or ignored

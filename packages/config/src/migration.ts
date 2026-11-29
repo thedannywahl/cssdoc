@@ -546,7 +546,7 @@ function migrateUnversionedConfig(
   if (errors.length === 0 && isRecord(value)) {
     const { render } = value;
     if (isRecord(render)) content = migrateExampleFilters(content, render);
-    content = migrateRestrictionRule(content, value, path, issues);
+    content = migrateRuleSettings(content, value, path, issues);
   }
   content = migrateSectionOrder(content, path, issues);
   validateMigratedConfig(content, path, issues);
@@ -606,6 +606,80 @@ function migrateRestrictionRule(
         );
       }
     }
+  }
+  return content;
+}
+
+/** Legacy authoring rules that now share a generic rule with an explicit authored-tag scope. */
+const SCOPED_RULE_MIGRATIONS = {
+  "undocumented-modifier": { rule: "undocumented-surface", tag: "modifier" },
+  "undocumented-part": { rule: "undocumented-surface", tag: "part" },
+  "undocumented-css-part": { rule: "undocumented-surface", tag: "csspart" },
+  "member-of-unknown-component": { rule: "reference-not-found", tag: "memberOf" },
+  "members-unknown-component": { rule: "reference-not-found", tag: "members" },
+  "affects-unknown-component": { rule: "reference-not-found", tag: "modifier" },
+} as const;
+
+/** Moves one legacy rule setting into its equivalent generic, tag-scoped setting. */
+function migrateScopedRuleMap(
+  source: string,
+  settings: Record<string, unknown>,
+  settingsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const { rules } = settings;
+  if (!isRecord(rules)) return source;
+  let content = source;
+  for (const [legacyRule, target] of Object.entries(SCOPED_RULE_MIGRATIONS)) {
+    if (!Object.hasOwn(rules, legacyRule)) continue;
+    const tagSettings = isRecord(settings.ruleSeveritiesByTag)
+      ? settings.ruleSeveritiesByTag[target.tag]
+      : undefined;
+    const legacySeverity = rules[legacyRule];
+    if (isRecord(tagSettings) && Object.hasOwn(tagSettings, target.rule)) {
+      if (tagSettings[target.rule] !== legacySeverity) {
+        issues.push(
+          migrationIssue(
+            path,
+            "conflicting-declarations",
+            `Both "${legacyRule}" and the scoped "${target.rule}" rule for "${target.tag}" are configured with different severities; resolve the conflict manually.`,
+            sourceRange(content, [...settingsPath, "rules", legacyRule]),
+          ),
+        );
+        continue;
+      }
+      content = removeValue(content, [...settingsPath, "rules", legacyRule]);
+      continue;
+    }
+    content = setValue(
+      content,
+      [...settingsPath, "ruleSeveritiesByTag", target.tag, target.rule],
+      legacySeverity,
+    );
+    content = removeValue(content, [...settingsPath, "rules", legacyRule]);
+  }
+  return content;
+}
+
+/** Migrates rule renames and scoped mappings in global and matching-file settings. */
+function migrateRuleSettings(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  let content = migrateRestrictionRule(source, config, path, issues);
+  const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
+    { value: config, path: [] },
+  ];
+  if (Array.isArray(config.overrides)) {
+    for (const [index, override] of config.overrides.entries()) {
+      if (isRecord(override)) settings.push({ value: override, path: ["overrides", index] });
+    }
+  }
+  for (const { value, path: settingsPath } of settings) {
+    content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
   }
   return content;
 }

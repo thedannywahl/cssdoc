@@ -161,7 +161,7 @@ function applySeverities(
   const configuredSeverities: Readonly<Record<string, RuleSeverity | undefined>> = severities;
   const out: Diagnostic[] = [];
   for (const d of diagnostics) {
-    const tag = tagForDiagnostic?.(d);
+    const tag = d.tag ?? tagForDiagnostic?.(d);
     const severity =
       (tag && tagSeverities?.[tag]?.[d.rule]) ?? configuredSeverities[d.rule] ?? "warn";
     if (severity === "off") continue;

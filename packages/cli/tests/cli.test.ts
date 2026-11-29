@@ -142,14 +142,9 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
   }
 });
 
-test("membership and affects rules honor global and file-override severities", () => {
+test("generic reference rules honor tag-scoped and file-override severities", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
-  const names = [
-    "member-of-unknown-component",
-    "members-unknown-component",
-    "private-member-orphaned",
-    "affects-unknown-component",
-  ];
+  const names = ["memberOf", "members", "private-member-orphaned", "modifier"];
   const css = `
 /**
  * @component tabs
@@ -175,9 +170,22 @@ test("membership and affects rules honor global and file-override severities", (
       join(dir, "cssdoc.json"),
       configJson({
         modifierConvention: "rscss",
-        rules: Object.fromEntries(names.map((name) => [name, "error"])),
+        rules: { "private-member-orphaned": "error" },
+        ruleSeveritiesByTag: Object.fromEntries(
+          names
+            .filter((name) => name !== "private-member-orphaned")
+            .map((tag) => [tag, { "reference-not-found": "error" }]),
+        ),
         overrides: [
-          { files: "docs/*.css", rules: Object.fromEntries(names.map((name) => [name, "off"])) },
+          {
+            files: "docs/*.css",
+            rules: { "private-member-orphaned": "off" },
+            ruleSeveritiesByTag: Object.fromEntries(
+              names
+                .filter((name) => name !== "private-member-orphaned")
+                .map((tag) => [tag, { "reference-not-found": "off" }]),
+            ),
+          },
         ],
       }),
     );
@@ -187,12 +195,22 @@ test("membership and affects rules honor global and file-override severities", (
     const global = results.find((result) => result.file === "a.css");
     const overridden = results.find((result) => result.file === "docs/a.css");
     for (const name of names) {
+      const rule = name === "private-member-orphaned" ? name : "reference-not-found";
       expect(
         global?.violations.some(
-          (violation) => violation.rule === name && violation.severity === "error",
+          (violation) =>
+            violation.rule === rule &&
+            (name === "private-member-orphaned" || violation.tag === name) &&
+            violation.severity === "error",
         ),
       ).toBe(true);
-      expect(overridden?.violations.some((violation) => violation.rule === name)).toBe(false);
+      expect(
+        overridden?.violations.some(
+          (violation) =>
+            violation.rule === rule &&
+            (name === "private-member-orphaned" || violation.tag === name),
+        ),
+      ).toBe(false);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

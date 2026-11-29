@@ -2,6 +2,6 @@
   "configVersion": 1,
   "modifierConvention": "bem",
   "rules": {
-    "undocumented-modifier": "warn",
+    "undocumented-surface": "warn",
   },
 }
