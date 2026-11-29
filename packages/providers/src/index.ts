@@ -22,6 +22,7 @@ import type {
   ReferenceLookup,
 } from "@cssdoc/index";
 import {
+  memberKey,
   normalizeCssPropertyValue,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -1420,6 +1421,7 @@ function scopeSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
 
 /** Validates one targeted alias or deprecation remark. */
 function modifierGuidanceSubjectDiagnostic(
+  index: CssDocIndex,
   recordInfo: CssDocIndex["records"][number],
   remarkKind: "deprecation" | "alias",
   subject: string,
@@ -1436,7 +1438,9 @@ function modifierGuidanceSubjectDiagnostic(
     ];
   }
   const matches = recordInfo.entry.modifiers.filter(
-    (candidate) => candidate.name === subject.slice(1),
+    (candidate) =>
+      candidate.name === subject.slice(1) &&
+      recordInfo.memberSpans.has(memberKey("modifier", candidate.name)),
   );
   if (matches.length === 0) {
     return [
@@ -1475,6 +1479,7 @@ function modifierGuidanceSubjectDiagnostic(
 
 /** Validates one targeted alias or deprecation remark. */
 function modifierGuidanceDiagnostic(
+  index: CssDocIndex,
   recordInfo: CssDocIndex["records"][number],
   tag: AuthoredTag,
 ): Diagnostic[] {
@@ -1492,6 +1497,7 @@ function modifierGuidanceDiagnostic(
   if (invalidRequiredForArgument(tag, target, recordInfo.entry.name)) return [];
   const subject = tag.headerText.slice(target.nameEnd, target.end - (target.closed ? 1 : 0)).trim();
   return modifierGuidanceSubjectDiagnostic(
+    index,
     recordInfo,
     tag.remarkKind,
     subject,
@@ -1503,7 +1509,7 @@ function modifierGuidanceDiagnostic(
 function modifierGuidanceDiagnostics(index: CssDocIndex): Diagnostic[] {
   return index.records.flatMap((recordInfo) =>
     (recordInfo.authoredDocTags ?? []).flatMap((tag) =>
-      modifierGuidanceDiagnostic(recordInfo, tag),
+      modifierGuidanceDiagnostic(index, recordInfo, tag),
     ),
   );
 }

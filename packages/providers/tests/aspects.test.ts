@@ -429,6 +429,20 @@ test("targeted deprecation guidance satisfies the modifier note requirement", ()
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("modifier-guidance-mismatch");
 });
 
+test("targeted modifier guidance requires an AST-backed modifier", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Migrate to the new spacing token.
+ */
+.card {}
+`);
+  const diagnostic = lintModel(index).find(({ message }) =>
+    message.includes("@remarks deprecation targets no CSS modifier"),
+  );
+
+  expect(diagnostic).toMatchObject({ rule: "surface-not-found" });
+});
+
 test("targeted guidance must match an existing modifier relationship", () => {
   const index = createIndex(`/** @component card - Component.
  * @modifier card--old - Old variant.

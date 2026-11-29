@@ -262,8 +262,8 @@ remark when a deprecation or alias needs a separate note:
 ```
 
 `{@for ...}` is valid on `deprecation` and `alias` remark headers. Its selector must identify one
-modifier in the current record, and that modifier must have the corresponding relationship metadata.
-An untargeted `@remarks deprecation` or `@remarks alias` remains record-level.
+CSS-backed modifier in the current record, and that modifier must have the corresponding relationship
+metadata. An untargeted `@remarks deprecation` or `@remarks alias` remains record-level.
 
 ## Multi-line tag descriptions
 
