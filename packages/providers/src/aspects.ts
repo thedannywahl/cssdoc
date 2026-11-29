@@ -171,7 +171,11 @@ const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLAS
 export const selectorDefines = (selectorText: string, selector: string): boolean => {
   if (selector.startsWith(DOT_CHAR)) {
     const name = stripDot(selector); // e.g. `-icon-*` or `-foo`
-    return classSelectorDefines(selectorText, name) || classAttributeDefines(selectorText, name);
+    return (
+      classSelectorDefines(selectorText, name) ||
+      classAttributeDefines(selectorText, name) ||
+      canonicalSelectorDefines(selectorText, selector)
+    );
   }
   return canonicalSelectorDefines(selectorText, selector) || selectorText.includes(selector);
 };
@@ -179,6 +183,7 @@ export const selectorDefines = (selectorText: string, selector: string): boolean
 /** Selector node kinds that can be compared as authored `@part` subjects. */
 const CANONICAL_PART_SELECTOR_TYPES = new Set([
   "AttributeSelector",
+  "ClassSelector",
   "IdSelector",
   "PseudoClassSelector",
 ]);
