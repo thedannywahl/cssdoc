@@ -1817,7 +1817,11 @@ function modifierAffectsDefine(
   return Boolean(
     foundModifier?.affects?.some((affect) => {
       const target = index.records.find((candidate) => candidate.entry.name === affect.component);
-      return target && selectorDefines(target.selectorText, selector);
+      return (
+        target &&
+        (target.memberSpans.has(memberKey("modifier", name)) ||
+          selectorDefines(target.selectorText, selector))
+      );
     }),
   );
 }
@@ -1831,10 +1835,13 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
   );
   const result: Diagnostic[] = [];
   for (const authored of info.authoredModifiers) {
-    if (cssExempt.has(authored)) continue;
-    const selector = index.matcher.selectorFor(authored);
+    const name = index.matcher.normalizeMember(authored);
+    if (cssExempt.has(name)) continue;
+    const modifier = info.entry.modifiers.find((item) => item.name === name);
+    const selector = modifier?.selector ?? index.matcher.selectorFor(name);
+    if (info.memberSpans.has(memberKey("modifier", name))) continue;
     if (selectorDefines(info.selectorText, selector)) continue;
-    if (modifierAffectsDefine(info, authored, selector, index)) continue;
+    if (modifierAffectsDefine(info, name, selector, index)) continue;
     result.push(
       warn({
         aspect: "modifier",

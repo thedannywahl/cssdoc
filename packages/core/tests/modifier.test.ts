@@ -37,6 +37,7 @@ test("recognizes CUBE attribute expressions and normalizes their quotes", () => 
     resolveModifierConvention({ structure: "attribute", separator: "data-" }),
   );
   expect(matcher.normalizeMember("[data-variant='ghost']")).toBe('data-variant="ghost"');
+  expect(matcher.normalizeMember("[data-variant = 'ghost']")).toBe('data-variant="ghost"');
   expect(matcher.selectorFor('data-variant="ghost"')).toBe('[data-variant="ghost"]');
   expect(matcher.usageKind("[data-variant='ghost']", "card")).toBe("modifier");
   expect(matcher.usageKind('[aria-label="card"]', "card")).toBeUndefined();

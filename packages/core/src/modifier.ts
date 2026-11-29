@@ -658,15 +658,15 @@ export class ModifierMatcher {
     return this.looksLikeUsage(token, baseNoDot) ? "modifier" : undefined;
   }
 
-  /** Canonicalize an attribute expression (bracket-inner): normalize quotes to double, trim. */
+  /** Canonicalize an attribute expression (bracket-inner): normalize comparison spacing and quotes. */
   private normalizeAttribute(inner: string): string {
     const trimmed = inner.trim();
     const eq = trimmed.indexOf(EQUALS_CHAR);
     if (eq === -1) return trimmed;
     // Keep any comparison operator char (`~`, `|`, `^`, `$`, `*`) that precedes `=`.
-    const attr = trimmed.slice(0, eq + 1);
+    const attr = trimmed.slice(0, eq).trimEnd();
     const value = unquote(trimmed.slice(eq + 1));
-    return `${attr}${QUOTE_DOUBLE_CHAR}${value}${QUOTE_DOUBLE_CHAR}`;
+    return `${attr}${EQUALS_CHAR}${QUOTE_DOUBLE_CHAR}${value}${QUOTE_DOUBLE_CHAR}`;
   }
 
   /** Does an attribute-expression's name carry one of the convention's required prefixes? */

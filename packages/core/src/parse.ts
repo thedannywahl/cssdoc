@@ -1101,13 +1101,14 @@ function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
 /** Builds a modifier model entry from authored documentation. */
 function createAuthoredModifier(
   name: string,
+  authoredName: string,
   mdoc: DocModifier,
   doc: ParsedDoc,
   matcher: ModifierMatcher,
   documentation: ModifierDocumentation,
 ): CssModifier {
   const { prop, value } = matcher.analyze(name);
-  const selector = doc.modifierSelectors.get(name);
+  const selector = doc.modifierSelectors.get(authoredName);
   return {
     name,
     prop,
@@ -1127,6 +1128,7 @@ function mergeExistingModifier(
   mdoc: DocModifier,
   documentation: ModifierDocumentation,
   inlineMode: InlineCommentMode,
+  selector?: string,
 ): void {
   existing.description = combineDescription(
     inlineMode,
@@ -1140,6 +1142,7 @@ function mergeExistingModifier(
   if (mdoc.interaction) existing.interaction = true;
   if (mdoc.global) existing.global = true;
   if (mdoc.affects) existing.affects = [...(existing.affects ?? []), ...mdoc.affects];
+  if (selector && !existing.selector) existing.selector = selector;
 }
 
 /** Adds authored modifiers and merges them with selector-derived entries. */
@@ -1149,16 +1152,18 @@ function mergeAuthoredModifiers(
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
 ): void {
-  for (const [modName, mdoc] of doc.modifiers) {
+  for (const [authoredName, mdoc] of doc.modifiers) {
+    const modName = matcher.normalizeMember(authoredName);
+    const selector = doc.modifierSelectors.get(authoredName);
     const existing = acc.modifiers.get(modName);
 
     const documentation = modifierDocumentation(mdoc);
     if (existing) {
-      mergeExistingModifier(existing, mdoc, documentation, inlineMode);
+      mergeExistingModifier(existing, mdoc, documentation, inlineMode, selector);
     } else {
       acc.modifiers.set(
         modName,
-        createAuthoredModifier(modName, mdoc, doc, matcher, documentation),
+        createAuthoredModifier(modName, authoredName, mdoc, doc, matcher, documentation),
       );
     }
   }

@@ -1,5 +1,5 @@
 import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
-import { createIndex } from "@cssdoc/index";
+import { createIndex, memberKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -1136,6 +1136,26 @@ test("an @alias-flagged modifier is exempt from surface-not-found", () => {
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
   expect(rules).not.toContain("surface-not-found");
+});
+
+test("attribute modifiers match equivalent CSS spacing and quoting", () => {
+  const indexed = createIndex(
+    `/** @component card
+ * @modifier [data-variant=ghost] - Ghost variant.
+ */
+.card {}
+.card[data-variant = "ghost"] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+  const info = indexed.records[0];
+
+  expect(info?.entry.modifiers).toHaveLength(1);
+  expect(info?.entry.modifiers[0]).toMatchObject({
+    name: 'data-variant="ghost"',
+    description: "Ghost variant.",
+  });
+  expect(info?.memberSpans.has(memberKey("modifier", 'data-variant="ghost"'))).toBe(true);
+  expect(lintModel(indexed).map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
 test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", () => {
