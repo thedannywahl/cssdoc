@@ -422,6 +422,7 @@ export class CssDocConfigFile {
       globalPrecedence = layer.globalPrecedence ?? globalPrecedence;
       for (const g of layer.structureIgnore) structureIgnore.add(g);
     }
+
     this.ruleSeverities = severities;
     this.ruleOverrides = overrides;
     this.naming = naming;
