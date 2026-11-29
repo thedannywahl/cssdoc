@@ -88,3 +88,20 @@ test("the bundle budget leaves server builds untouched", async () => {
     }),
   ).resolves.toBeDefined();
 });
+
+test("the client budget ignores assets when checking chunks", async () => {
+  const asset: Plugin = {
+    name: "test-asset",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "large.svg", source: "x".repeat(500_001) });
+    },
+  };
+  await expect(
+    build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [virtualEntry("export default 1"), asset, docsBundleBudget()],
+      build: { write: false, rolldownOptions: { input: "virtual:entry" } },
+    }),
+  ).resolves.toBeDefined();
+});
