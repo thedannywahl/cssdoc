@@ -312,8 +312,17 @@ SelectorTag :
 SummaryTag :
     `@summary` WhiteSpace Description
 
-ReleaseStage :: one of
-    `alpha` `beta` `experimental` `stable`
+ReleaseStage ::
+    ReleaseStageStart
+    ReleaseStage ReleaseStageCharacter
+    ReleaseStage `-` ReleaseStageCharacter
+
+ReleaseStageStart ::
+    > an ASCII lowercase letter
+
+ReleaseStageCharacter ::
+    ReleaseStageStart
+    Digit
 
 Visibility :: one of
     `public` `internal`

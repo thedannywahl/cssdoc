@@ -8,7 +8,7 @@ test("renders member, declaration, and modifier facets with optional details", (
   entry.since = "1.0";
   entry.group = "Surfaces";
   entry.deprecated = "Use panel.";
-  entry.releaseStage = "beta";
+  entry.releaseStage = "preview";
   entry.modifiers.push(
     { name: "busy", prop: "busy", interaction: true },
     { name: "old", prop: "old", deprecated: { canonical: "new" } },
@@ -33,9 +33,13 @@ test("renders member, declaration, and modifier facets with optional details", (
   entry.compat.push("Modern browsers");
   entry.accessibility = "Add a label.";
   entry.see.push("Card guide");
-  const page = renderEntry(entry, { includePrivate: true });
+  const page = renderEntry(entry, {
+    includePrivate: true,
+    classNames: { stage: { preview: "release-preview" } },
+  });
   for (const text of [
     "Use panel.",
+    '<span class="release-preview">preview</span>',
     "**Since:** 1.0",
     "**Group:** Surfaces",
     "_Interaction_",

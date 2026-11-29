@@ -92,7 +92,7 @@ property. Use `@structure` when the record describes an element composition.
 | `@remarks <text>`                    | Extended description.                                                                                                                                       |
 | `@privateRemarks <text>`             | Internal-only notes (emitters may omit).                                                                                                                    |
 | `@selector <selector>`               | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
-| `@stage <value>`                     | Release maturity: `alpha`, `beta`, `experimental`, or `stable`.                                                                                             |
+| `@stage <value>`                     | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
 | `@visibility <value>`                | Audience: `public` (the default) or `internal`. Internal records are omitted from public emitter output by default.                                         |
 | `@since <version>`                   | Version introduced.                                                                                                                                         |
 | `@group <name>` / `@category <name>` | Documentation grouping.                                                                                                                                     |
@@ -342,9 +342,9 @@ they surface in the editor hover but public emitters omit them, like `@privateRe
 ## Release stage and visibility
 
 Use `@stage alpha`, `@stage beta`, `@stage experimental`, or `@stage stable` to describe release
-maturity. Use `@visibility internal` for records intended for author documentation; collection
-emitters omit them by default and accept `includeInternal: true` to include them. Unmarked records
-are public.
+maturity. [Config](./config-reference.md#stages) can add custom names or remove stages. Use
+`@visibility internal` for records intended for author documentation; collection emitters omit them
+by default and accept `includeInternal: true` to include them. Unmarked records are public.
 
 ## Annotations and refs
 

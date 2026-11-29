@@ -173,13 +173,14 @@ const DEPRECATED_CSS = `
 /**
  * @component box
  * @summary A layout box.
+ * @stage preview
  * @modifier -variant-old — @deprecated {@link -variant-new}
  */
 .box.-variant-new {}
 .box.-variant-old {}
 `;
 
-test("emitCssApi forwards classNames to the renderer so deprecation markers get styleable spans", () => {
+test("emitCssApi forwards classNames for deprecation and custom release-stage markers", () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-td-"));
   const cssPath = join(out, "box.css");
   writeFileSync(cssPath, DEPRECATED_CSS);
@@ -187,11 +188,15 @@ test("emitCssApi forwards classNames to the renderer so deprecation markers get 
   emitCssApi({
     outputDirectory: out,
     css: [cssPath],
-    classNames: { deprecated: "vendor-pill -color-warning" },
+    classNames: {
+      deprecated: "vendor-pill -color-warning",
+      stage: { preview: "vendor-pill -color-info" },
+    },
   });
 
   const page = readFileSync(join(out, "css", "box.md"), "utf8");
   expect(page).toContain('<span class="vendor-pill -color-warning">Deprecated</span> — ');
+  expect(page).toContain('<span class="vendor-pill -color-info">preview</span>');
 });
 
 const GROUP_CSS = `

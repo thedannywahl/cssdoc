@@ -7,6 +7,7 @@
  * @module
  */
 import {
+  type CssDocConfiguration,
   type ExampleFilter,
   type StructureNode,
   literalMarkdownText,
@@ -253,6 +254,7 @@ type StructureRecordRef = { kind?: string; name: string; profile?: string; priva
 /** Holds sibling indexes and lookup data for record diagnostics. */
 interface RecordModelContext {
   siblingIndex: CssDocIndex;
+  releaseStages: ReadonlySet<string>;
   naming?: ResolvedNaming;
   structureIgnore: readonly string[];
   sameKindCounts: Map<string, number>;
@@ -309,6 +311,7 @@ function recordModelContext(
   const ruleOptions = resolveRuleOptions(options);
   return {
     siblingIndex,
+    releaseStages: index.releaseStages,
     naming,
     structureIgnore,
     sameKindCounts,
@@ -442,6 +445,18 @@ function sealedValueDiagnostics(info: RecordInfo, context: RecordModelContext): 
 /** Reports missing summaries and configured component-name violations. */
 function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
+  const stage = info.entry.releaseStage;
+  if (stage !== undefined && !context.releaseStages.has(stage)) {
+    result.push(
+      warn({
+        aspect: "record",
+        rule: "unknown-release-stage",
+        message: `Release stage "${stage}" isn't configured.`,
+        record: info.entry.name,
+        span: info.docCommentSpan ?? info.span,
+      }),
+    );
+  }
   if (!info.entry.summary?.trim()) {
     result.push(
       warn({
@@ -1419,6 +1434,15 @@ export const record = {
     return entry ? index.location(entry.name, "record") : undefined;
   },
 };
+
+/** Suggest the active release-stage vocabulary for an `@stage` value. */
+export function releaseStageCompletions(configuration: CssDocConfiguration): Completion[] {
+  return configuration.releaseStageNames.map((stage) => ({
+    label: stage,
+    kind: "stage",
+    detail: "release stage",
+  }));
+}
 
 /** Reports a modifier without a description or documented family coverage. */
 function undocumentedModifierDiagnostic(

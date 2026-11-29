@@ -53,6 +53,7 @@ import {
   highlightDirectives,
   highlightDocComment,
   lintModel,
+  releaseStageCompletions,
   resolveNaming,
   selectorDefines,
 } from "@cssdoc/providers";
@@ -94,6 +95,8 @@ const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
 /** Captures the typed suffix of a documentation tag name. */
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
+/** Recognizes a release-stage value at the cursor. */
+const RELEASE_STAGE_VALUE = /@stage[ \t]+[\w-]*$/u;
 /** Captures a partially typed custom property inside var(). */
 const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
   LocalCaptureNames["service.COMPLETION_VAR"]
@@ -1062,11 +1065,7 @@ export class CssDocLanguageService {
   ): LspCompletion[] | undefined {
     const before = text.slice(0, offset);
     const open = before.lastIndexOf(DOC_COMMENT_START_TEXT);
-    if (
-      open === -1 ||
-      open <= before.lastIndexOf(COMMENT_END_TEXT) ||
-      !COMPLETION_TAG.test(before)
-    ) {
+    if (open === -1 || open <= before.lastIndexOf(COMMENT_END_TEXT)) {
       return undefined;
     }
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
@@ -1079,11 +1078,24 @@ export class CssDocLanguageService {
         ));
     if (!authoring) return undefined;
     const config = this.scopeForPath(path).configuration ?? new CssDocConfiguration();
+    const stages = this.stageValueCompletions(text, before, open, offset, config);
+    if (stages !== undefined) return stages;
+    return this.blockTagCompletions(text, before, offset, config);
+  }
+
+  /** Complete a partially typed block tag. */
+  private blockTagCompletions(
+    text: string,
+    before: string,
+    offset: number,
+    configuration: CssDocConfiguration,
+  ): LspCompletion[] | undefined {
+    if (!COMPLETION_TAG.test(before)) return undefined;
     const seen = new Set<string>();
     const tagStart = before.lastIndexOf("@");
     const tagEnd = offset + (COMPLETION_TAG_SUFFIX.exec(text.slice(offset))?.[0].length ?? 0);
     const range = rangeOf(text, tagStart, tagEnd);
-    return config.supportedTagDefinitions
+    return configuration.supportedTagDefinitions
       .filter((tag) => {
         if (seen.has(tag.tagName)) return false;
         seen.add(tag.tagName);
@@ -1096,6 +1108,27 @@ export class CssDocLanguageService {
         documentation: tag.description,
         textEdit: { range, newText: tag.tagName },
       }));
+  }
+
+  /** Complete an `@stage` value without offering block-tag completions. */
+  private stageValueCompletions(
+    text: string,
+    before: string,
+    commentStart: number,
+    offset: number,
+    configuration: CssDocConfiguration,
+  ): LspCompletion[] | undefined {
+    if (!RELEASE_STAGE_VALUE.test(before.slice(commentStart))) return undefined;
+    const commentText = before.slice(commentStart);
+    const valueStart =
+      commentStart + Math.max(commentText.lastIndexOf(" "), commentText.lastIndexOf("\t")) + 1;
+    const end = offset + (COMPLETION_TAG_SUFFIX.exec(text.slice(offset))?.[0].length ?? 0);
+    return releaseStageCompletions(configuration).map((completion) => ({
+      label: completion.label,
+      kind: 14,
+      detail: completion.detail,
+      textEdit: { range: rangeOf(text, valueStart, end), newText: completion.label },
+    }));
   }
 
   /** The class tokens of the usage site under `offset` — for completion in `clsx(…)` / `:class` /

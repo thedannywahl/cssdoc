@@ -26,6 +26,9 @@ import {
 /** Matches lowercase, hyphenated remark-kind identifiers. */
 const KIND: RegExp = LOWERCASE_HYPHENATED_NAME;
 
+/** Default release-stage vocabulary. */
+export const DEFAULT_RELEASE_STAGES = ["alpha", "beta", "experimental", "stable"] as const;
+
 /**
  * The syntactic kind of a tag, mirroring TSDoc's Block/Modifier/Inline split, plus cssdoc's own
  * `record` kind for the tags that open a documentation record (`@component`, `@utility`, …).
@@ -193,6 +196,7 @@ export class CssDocConfiguration {
   private readonly tagsByName = new Map<string, CssDocTagDefinition>();
   private readonly defaultSupportedTags = new Set<CssDocTagDefinition>();
   private readonly supportedTags = new Set<CssDocTagDefinition>();
+  private readonly releaseStages = new Set<string>(DEFAULT_RELEASE_STAGES);
   private configuredModifierConvention: ModifierConvention = DEFAULT_MODIFIER_CONVENTION;
   private configuredInlineComments: InlineCommentMode = "append";
   private configuredGlobalPrecedence: "base" | "global" = "base";
@@ -222,6 +226,36 @@ export class CssDocConfiguration {
   /** Set the inline-comment combine mode. */
   setInlineComments(mode: InlineCommentMode): void {
     this.configuredInlineComments = mode;
+  }
+
+  /** Add custom release-stage names. */
+  addReleaseStages(stages: readonly string[]): void {
+    for (const stage of stages) {
+      if (!LOWERCASE_HYPHENATED_NAME.test(stage)) {
+        throw new Error(`Invalid release stage: ${JSON.stringify(stage)}`);
+      }
+      this.releaseStages.add(stage);
+    }
+  }
+
+  /** Remove release-stage names from the effective vocabulary. */
+  removeReleaseStages(stages: readonly string[]): void {
+    for (const stage of stages) {
+      if (!LOWERCASE_HYPHENATED_NAME.test(stage)) {
+        throw new Error(`Invalid release stage: ${JSON.stringify(stage)}`);
+      }
+      this.releaseStages.delete(stage);
+    }
+  }
+
+  /** The active release-stage names, in stable insertion order. */
+  get releaseStageNames(): readonly string[] {
+    return [...this.releaseStages];
+  }
+
+  /** Check whether a release-stage name is in the effective vocabulary. */
+  isReleaseStage(stage: string): boolean {
+    return this.releaseStages.has(stage);
   }
 
   /**

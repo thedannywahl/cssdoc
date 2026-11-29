@@ -61,6 +61,7 @@ export {
   part,
   partUsage,
   record,
+  releaseStageCompletions,
   selectorDefines,
   stateUsage,
 } from "./aspects.ts";

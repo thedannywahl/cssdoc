@@ -174,7 +174,7 @@ const model = scope(
       "summary?": "string",
       "remarks?": "string",
       "privateRemarks?": "string",
-      "releaseStage?": "'alpha' | 'beta' | 'experimental' | 'stable'",
+      "releaseStage?": "string",
       "visibility?": "'public' | 'internal'",
       "since?": "string",
       "group?": "string",

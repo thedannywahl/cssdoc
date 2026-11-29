@@ -129,7 +129,14 @@ export interface Diagnostic {
 }
 
 /** What kind of thing a completion inserts. */
-export type CompletionKind = "component" | "modifier" | "part" | "property" | "function" | "state";
+export type CompletionKind =
+  | "component"
+  | "modifier"
+  | "part"
+  | "property"
+  | "function"
+  | "state"
+  | "stage";
 
 /** One completion item. */
 export interface Completion {

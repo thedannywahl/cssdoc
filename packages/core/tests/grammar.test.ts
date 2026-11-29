@@ -1,6 +1,7 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
+import { CssDocConfiguration } from "../src/configuration.ts";
 import {
   parseCanonicalAndNote,
   parsePlainDocComment,
@@ -198,6 +199,15 @@ test("structure references handle typed profiles, bare references, and invalid m
   ]);
 });
 
+test("preserves authored release stages for configuration-aware diagnostics", () => {
+  const comment = "/** @component card\n * @stage preview\n */";
+  expect(parsePlainDocComment(comment).releaseStage).toBe("preview");
+
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  expect(parsePlainDocComment(comment, configuration).releaseStage).toBe("preview");
+});
+
 test("handles incomplete tags and unannotated members without inventing descriptions", () => {
   const doc = parsePlainDocComment(`/**
  * @component card
@@ -218,7 +228,7 @@ test("handles incomplete tags and unannotated members without inventing descript
  * @modifier .card--other - @alias
  * @part .body
  */`);
-  expect(doc.releaseStage).toBeUndefined();
+  expect(doc.releaseStage).toBe("not-a-stage");
   expect(doc.visibility).toBeUndefined();
   expect(doc.cssProperties).toEqual([
     { name: "--tone", syntax: undefined, description: undefined },

@@ -276,19 +276,6 @@ interface DocDecorators {
   isReadonly: boolean;
 }
 
-/** Lists release-stage values accepted by the grammar. */
-const RELEASE_STAGES = new Set<string>([
-  "alpha",
-  "beta",
-  "experimental",
-  "stable",
-] satisfies CssReleaseStage[]);
-
-/** Checks whether a value is a supported release stage. */
-function isReleaseStage(value: string): value is CssReleaseStage {
-  return RELEASE_STAGES.has(value);
-}
-
 /**
  * The record-opening tags and the {@link CssRecordKind} each selects, as the default boundary map.
  * `@name` is an alias for `@component`. A {@link CssDocConfiguration} may add more record tags.
@@ -719,7 +706,7 @@ export function parsePlainDocComment(
   const blocks = collectDocCommentBlocks(raw, configuration);
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
-  const context: DocBlockContext = { raw, blocks, doc, ownership, parse };
+  const context: DocBlockContext = { raw, blocks, doc, ownership, configuration, parse };
   let privateRecord = false;
   for (const [blockIndex, block] of blocks.entries()) {
     const tag = supportedBlockTag(block, configuration);
@@ -765,6 +752,7 @@ interface DocBlockContext {
   blocks: DocCommentBlock[];
   doc: ParsedDoc;
   ownership: ProseOwnership;
+  configuration: CssDocConfiguration;
   parse?: CssParse;
 }
 
@@ -775,7 +763,7 @@ function applySupportedDocBlock(
   block: DocCommentBlock,
   tag: SupportedBlockTag,
 ): boolean {
-  const { doc, raw, blocks, ownership, parse } = context;
+  const { doc, raw, blocks, ownership, configuration, parse } = context;
   const { definition, rest } = tag;
   const next = blocks[blockIndex + 1]?.start ?? raw.length;
   const body = doc.prose.find(
@@ -796,7 +784,7 @@ function applySupportedDocBlock(
     applyExampleBlock(doc, block, tag, raw);
     return false;
   }
-  applyProseBlock(doc, block, tag, body, ownership, parse);
+  applyProseBlock(doc, block, tag, body, ownership, parse, configuration);
   return false;
 }
 
@@ -992,7 +980,8 @@ function applyPrivateProseBlock(
   tag: SupportedBlockTag,
   body: DocCommentProse,
   ownership: ProseOwnership,
-  parse?: CssParse,
+  parse: CssParse | undefined,
+  configuration: CssDocConfiguration,
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
   if (canonicalName === "remarks" || canonicalName === "privateRemarks") return;
@@ -1005,7 +994,7 @@ function applyPrivateProseBlock(
     const lineEnd = block.text.search(FIRST_LINE_END);
     if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration);
 }
 
 /** Routes prose blocks to ownership handling or tag parsing. */
@@ -1015,11 +1004,12 @@ function applyProseBlock(
   tag: SupportedBlockTag,
   body: DocCommentProse | undefined,
   ownership: ProseOwnership,
-  parse?: CssParse,
+  parse: CssParse | undefined,
+  configuration: CssDocConfiguration,
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
   if (body?.private && canonicalName !== "todo") {
-    applyPrivateProseBlock(doc, block, tag, body, ownership, parse);
+    applyPrivateProseBlock(doc, block, tag, body, ownership, parse, configuration);
     return;
   }
   if (canonicalName === "remarks" || canonicalName === "usage") {
@@ -1029,7 +1019,7 @@ function applyProseBlock(
       return;
     }
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration);
 }
 
 /** Defines the handler signature for recognized block tags. */
@@ -1038,6 +1028,7 @@ type BlockTagHandler = (
   rest: string,
   parse: CssParse | undefined,
   canonical: string,
+  configuration: CssDocConfiguration,
 ) => void;
 
 /** Handles member and memberOf block tags. */
@@ -1142,7 +1133,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
   },
   stage: (doc, rest) => {
-    if (isReleaseStage(rest)) doc.releaseStage = rest;
+    doc.releaseStage = rest.trim();
   },
   visibility: (doc, rest) => {
     if (rest === "internal" || rest === "public") doc.visibility = rest;
@@ -1339,7 +1330,8 @@ function applyBlockTag(
   canonical: string,
   tagName: string,
   rest: string,
-  parse?: CssParse,
+  parse: CssParse | undefined,
+  configuration: CssDocConfiguration,
 ): void {
   if (canonical === "container" || canonical === "supports" || canonical === "media") {
     const { query, description } = splitQuery(rest);
@@ -1347,7 +1339,7 @@ function applyBlockTag(
     return;
   }
   if (Object.hasOwn(BLOCK_TAG_HANDLERS, canonical)) {
-    BLOCK_TAG_HANDLERS[canonical](doc, rest, parse, canonical);
+    BLOCK_TAG_HANDLERS[canonical](doc, rest, parse, canonical, configuration);
     return;
   }
   // A supported custom block tag: capture its content, keyed by tag name.

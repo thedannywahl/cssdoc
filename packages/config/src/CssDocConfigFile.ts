@@ -250,6 +250,12 @@ interface RawTagDefinition {
   aliasFor?: string;
 }
 
+/** Ordered release-stage vocabulary operations authored by one config layer. */
+interface AuthoredStages {
+  add?: readonly string[];
+  remove?: readonly string[];
+}
+
 /** Parsed configuration-file shape before schema and semantic validation. */
 interface RawConfig {
   $schema?: string;
@@ -257,6 +263,7 @@ interface RawConfig {
   noStandardTags?: boolean | null;
   tagDefinitions?: RawTagDefinition[];
   supportForTags?: Record<string, boolean | null> | null;
+  stages?: AuthoredStages;
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
@@ -295,6 +302,7 @@ interface ConfigFileInit {
   noStandardTags?: boolean | null;
   tagDefinitions: CssDocTagDefinition[];
   supportForTags: Map<string, boolean | null> | null;
+  stages?: AuthoredStages;
   extendsFiles: CssDocConfigFile[];
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
@@ -362,6 +370,20 @@ function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefini
   return definitions;
 }
 
+/** Rejects contradictory release-stage operations within one config layer. */
+function readStages(raw: RawConfig, messages: string[]): AuthoredStages | undefined {
+  if (raw.stages === undefined) return undefined;
+  const additions = new Set(raw.stages.add);
+  const conflict = raw.stages.remove?.find((stage) => additions.has(stage));
+  if (conflict !== undefined) {
+    messages.push(
+      `Stage ${JSON.stringify(conflict)} can't be added and removed in the same layer.`,
+    );
+    return undefined;
+  }
+  return raw.stages;
+}
+
 /** Validates prose settings against inherited and local tag definitions. */
 function validatedProse(
   prose: RawConfig["prose"],
@@ -425,6 +447,10 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
   }
   configuration.addTagDefinitions(layer.tagDefinitions, true);
   applyTagSupportLayer(configuration, layer.supportForTags);
+  if (layer.stages !== undefined) {
+    configuration.addReleaseStages(layer.stages.add ?? []);
+    configuration.removeReleaseStages(layer.stages.remove ?? []);
+  }
   if (layer.modifierConvention !== undefined) {
     configuration.setModifierConvention(layer.modifierConvention ?? "bem");
   }
@@ -498,6 +524,8 @@ export class CssDocConfigFile {
   readonly tagDefinitions: readonly CssDocTagDefinition[];
   /** Per-tag support overrides declared by this file. */
   readonly supportForTags: ReadonlyMap<string, boolean | null> | null;
+  /** Release-stage vocabulary operations declared by this file. */
+  readonly stages?: AuthoredStages;
   /** The resolved files this one `extends`, in declaration order. */
   readonly extendsFiles: readonly CssDocConfigFile[];
   /** The modifier convention declared by this file, if any. */
@@ -551,6 +579,7 @@ export class CssDocConfigFile {
     this.noStandardTags = init.noStandardTags;
     this.tagDefinitions = init.tagDefinitions;
     this.supportForTags = init.supportForTags;
+    this.stages = init.stages;
     this.extendsFiles = init.extendsFiles;
     this.modifierConvention = init.modifierConvention;
     this.inlineComments = init.inlineComments;
@@ -724,6 +753,7 @@ export class CssDocConfigFile {
         messages,
       );
       const tagDefinitions = readTagDefinitions(raw, messages);
+      const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
 
       return new CssDocConfigFile({
@@ -734,6 +764,7 @@ export class CssDocConfigFile {
         tagDefinitions,
         supportForTags:
           raw.supportForTags === null ? null : new Map(Object.entries(raw.supportForTags ?? {})),
+        stages,
         extendsFiles,
         modifierConvention: raw.modifierConvention,
         inlineComments: raw.inlineComments,

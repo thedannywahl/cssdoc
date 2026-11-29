@@ -17,6 +17,7 @@ by the schema.
 | [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
 | [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
 | [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.                        |
+| [`stages`](#stages)                         | `object`                                                 | Built-ins  | Add or remove release-stage names across config layers.                                      |
 | [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
 | [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
 | [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
@@ -356,6 +357,24 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 :::
 
 </details>
+
+### `stages`
+
+The default release stages are `alpha`, `beta`, `experimental`, and `stable`. Add custom stages or
+remove inherited and built-in stages with ordered operations:
+
+```jsonc
+{
+  "stages": {
+    "add": ["preview"],
+    "remove": ["experimental"],
+  },
+}
+```
+
+Each stage name must match `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` and is case-sensitive. Config layers
+apply additions and removals in order, so a later layer can restore a removed stage. A layer can't
+add and remove the same name.
 
 ## CSS interpretation
 

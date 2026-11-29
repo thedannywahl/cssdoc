@@ -49,7 +49,11 @@ export type {
 export { literalMarkdownText } from "./prose-text.ts";
 export { inlineCodeRanges } from "./code-boundaries.ts";
 export { safeProseUrl } from "./prose-url.ts";
-export { CssDocConfiguration, CssDocTagDefinition } from "./configuration.ts";
+export {
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  DEFAULT_RELEASE_STAGES,
+} from "./configuration.ts";
 export type {
   CssDocSyntaxKind,
   CssDocTagDefinitionOptions,

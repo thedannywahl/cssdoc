@@ -820,6 +820,35 @@ test("doc-tag completion replaces the complete tag without duplicating @", () =>
   }
 });
 
+test("release-stage completion suggests configured values and replaces a partial value", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+  const service = new CssDocLanguageService(createIndex("", { configuration }));
+  service.setScopes([
+    {
+      dir: "",
+      index: createIndex("", { configuration }),
+      configuration,
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+      ruleOptions: undefined,
+    },
+  ]);
+  const stageText = "/**\n * @stage pre\n */";
+  const stagePosition = { line: 1, character: 13 };
+  const completions = service.completions(stageText, stagePosition, "components.css", "css");
+
+  expect(completions.map((item) => item.label)).toEqual(["alpha", "beta", "stable", "preview"]);
+  expect(completions.find((item) => item.label === "preview")?.textEdit).toEqual({
+    range: {
+      start: { line: 1, character: 10 },
+      end: stagePosition,
+    },
+    newText: "preview",
+  });
+});
+
 test("hover works inside clsx() and inside embedded CSS (css`` template, Markdown fence)", () => {
   const pos = (text: string, needle: string) => {
     const i = text.indexOf(needle) + 1;

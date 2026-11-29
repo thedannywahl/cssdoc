@@ -217,7 +217,7 @@ test("renders declaration, state, and member facets with missing and supplied de
     { name: "alt", prop: "alt", alias: { canonical: "new" } },
     { name: "other", prop: "other", alias: { note: "Same as new" } },
   );
-  entry.releaseStage = "beta";
+  entry.releaseStage = "preview";
   entry.deprecated = "Migrate to new card.";
   entry.since = "1.0";
   entry.group = "Surfaces";
@@ -248,6 +248,7 @@ test("renders declaration, state, and member facets with missing and supplied de
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
   for (const expected of [
     "::part(label)",
+    '<span class="badge">preview</span>',
     "Migrate to new card.",
     "Use new styles",
     "Same as new",

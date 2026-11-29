@@ -4,6 +4,7 @@ export type RuleSeverity = "off" | "warn" | "error";
 /** Existing diagnostic rules, their defaults, and the hosts that can report them. */
 export const RULE_CATALOG = {
   "missing-summary": { severity: "off", applicability: "authoring" },
+  "unknown-release-stage": { severity: "warn", applicability: "authoring" },
   "undocumented-modifier": { severity: "warn", applicability: "authoring" },
   "undocumented-part": { severity: "warn", applicability: "authoring" },
   "undocumented-css-part": { severity: "warn", applicability: "authoring" },

@@ -44,3 +44,19 @@ test("tag support reset restores registration and vocabulary defaults", () => {
   configuration.setNoStandardTags(false);
   expect(configuration.isTagSupported(part)).toBe(true);
 });
+
+test("release-stage vocabulary supports ordered additions and removals", () => {
+  const configuration = new CssDocConfiguration();
+  expect(configuration.isReleaseStage("beta")).toBe(true);
+  expect(configuration.isReleaseStage("preview")).toBe(false);
+
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+  expect(configuration.isReleaseStage("preview")).toBe(true);
+  expect(configuration.isReleaseStage("experimental")).toBe(false);
+  configuration.removeReleaseStages(["preview"]);
+  configuration.addReleaseStages(["experimental"]);
+  expect(configuration.isReleaseStage("preview")).toBe(false);
+  expect(configuration.isReleaseStage("experimental")).toBe(true);
+  expect(() => configuration.addReleaseStages(["Preview"])).toThrow("Invalid release stage");
+});

@@ -85,6 +85,40 @@ test("supportForTags null resets entries or the full inherited map to defaults",
   }
 });
 
+test("stages apply ordered vocabulary operations and reject conflicts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-stages-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", { stages: { add: ["preview"], remove: ["experimental"] } });
+    write("child.json", {
+      extends: ["./base.json"],
+      stages: { add: ["experimental"], remove: ["preview"] },
+    });
+    write("conflict.json", { stages: { add: ["preview"], remove: ["preview"] } });
+    write("invalid.json", { stages: { add: ["Preview"] } });
+
+    const base = CssDocConfigFile.loadFile(join(dir, "base.json"));
+    expect(base.getErrorSummary()).toBe("");
+    const baseConfiguration = base.toConfiguration();
+    expect(baseConfiguration.isReleaseStage("preview")).toBe(true);
+    expect(baseConfiguration.isReleaseStage("experimental")).toBe(false);
+
+    const child = CssDocConfigFile.loadFile(join(dir, "child.json"));
+    expect(child.getErrorSummary()).toBe("");
+    const childConfiguration = child.toConfiguration();
+    expect(childConfiguration.isReleaseStage("preview")).toBe(false);
+    expect(childConfiguration.isReleaseStage("experimental")).toBe(true);
+
+    const conflict = CssDocConfigFile.loadFile(join(dir, "conflict.json"));
+    expect(conflict.getErrorSummary()).toContain('Stage "preview" can\'t be added and removed');
+    const invalid = CssDocConfigFile.loadFile(join(dir, "invalid.json"));
+    expect(invalid.getErrorSummary()).toContain("/stages/add/0");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("cached loading rejects invalid configs without caching the failure", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-loader-"));
   const path = join(dir, "cssdoc.json");

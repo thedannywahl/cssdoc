@@ -247,10 +247,8 @@ export interface CssElementConstraints {
   profiles: Record<string, CssElementProfile>;
 }
 
-/**
- * A release maturity from `@stage`.
- */
-export type CssReleaseStage = "alpha" | "beta" | "experimental" | "stable";
+/** An authored release-stage name from `@stage`, validated by the active configuration. */
+export type CssReleaseStage = string;
 
 /** Whether a record is intended for public API output or internal author documentation. */
 export type CssVisibility = "public" | "internal";

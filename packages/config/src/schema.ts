@@ -6,6 +6,7 @@
  * @module
  */
 import { RULE_CATALOG } from "@cssdoc/core/lite";
+import { LOWERCASE_HYPHENATED_NAME } from "@cssdoc/regex";
 
 /** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
@@ -27,6 +28,9 @@ const exampleFilter: Record<string, unknown> = {
     },
   ],
 };
+
+/** Reuses the canonical release-stage identifier pattern from the regex package. */
+const releaseStagePattern = LOWERCASE_HYPHENATED_NAME.source;
 
 /** JSON Schema fragment enumerating supported lint-rule severity overrides. */
 const ruleSeverities: Record<string, unknown> = Object.fromEntries(
@@ -82,6 +86,23 @@ export const cssDocSchema: Record<string, unknown> = {
         "Enable or disable specific tags by name; null clears inherited support overrides, and null entries reset that tag to its default.",
       type: ["object", "null"],
       additionalProperties: { type: ["boolean", "null"] },
+    },
+    stages: {
+      description: "Add or remove release-stage names in this config layer.",
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        add: {
+          type: "array",
+          uniqueItems: true,
+          items: { type: "string", pattern: releaseStagePattern },
+        },
+        remove: {
+          type: "array",
+          uniqueItems: true,
+          items: { type: "string", pattern: releaseStagePattern },
+        },
+      },
     },
     modifierConvention: {
       description:

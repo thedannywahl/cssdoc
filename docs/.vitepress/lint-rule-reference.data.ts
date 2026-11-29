@@ -98,6 +98,10 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "A parent names an unknown record in `@member` or `@members`.",
   ],
   "missing-summary": ["doc-comments", "A record lacks a `@summary` description."],
+  "unknown-release-stage": [
+    "doc-comments",
+    "An `@stage` value isn't among the configured release stages.",
+  ],
   "name-not-in-css": [
     "selectors-and-class-usage",
     "Documented modifier or part name is not found in any CSS selector.",

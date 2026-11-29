@@ -1,3 +1,4 @@
+import { CssDocConfiguration } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
@@ -8,10 +9,53 @@ import {
   hoverForClass,
   lintModel,
   partUsage,
+  releaseStageCompletions,
   resolveRuleSeverities,
   selectorDefines,
   stateUsage,
 } from "../src/index.ts";
+
+test("reports unknown and removed release stages while accepting configured stages", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+  const configuredIndex = createIndex(
+    "/** @component preview-card\n * @summary Preview.\n * @stage preview\n */\n.preview-card {}",
+    { configuration },
+  );
+  const unknownIndex = createIndex(
+    "/** @component future-card\n * @summary Future.\n * @stage future\n */\n.future-card {}",
+    { configuration },
+  );
+  const removedIndex = createIndex(
+    "/** @component old-card\n * @summary Old.\n * @stage experimental\n */\n.old-card {}",
+    { configuration },
+  );
+
+  expect(
+    lintModel(configuredIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toEqual([]);
+  expect(lintModel(unknownIndex)).toMatchObject([
+    {
+      rule: "unknown-release-stage",
+      message: 'Release stage "future" isn\'t configured.',
+    },
+  ]);
+  expect(lintModel(removedIndex)).toMatchObject([{ rule: "unknown-release-stage" }]);
+});
+
+test("suggests the configured release-stage vocabulary", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+
+  expect(releaseStageCompletions(configuration).map((item) => item.label)).toEqual([
+    "alpha",
+    "beta",
+    "stable",
+    "preview",
+  ]);
+});
 
 test.each([
   ['[class~="button--busy"]', ".button--busy", true],

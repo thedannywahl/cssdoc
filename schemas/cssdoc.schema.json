@@ -75,6 +75,29 @@
         ]
       }
     },
+    "stages": {
+      "description": "Add or remove release-stage names in this config layer.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "add": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        },
+        "remove": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
     "modifierConvention": {
       "description": "How modifier classes are spelled: a preset name (bem, rscss, bare) or a custom convention.",
       "oneOf": [
@@ -281,6 +304,14 @@
       "additionalProperties": false,
       "properties": {
         "missing-summary": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ]
+        },
+        "unknown-release-stage": {
           "enum": [
             "off",
             "warn",
@@ -575,6 +606,14 @@
             "additionalProperties": false,
             "properties": {
               "missing-summary": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unknown-release-stage": {
                 "enum": [
                   "off",
                   "warn",

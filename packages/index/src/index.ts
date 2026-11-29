@@ -23,6 +23,7 @@ import {
   type ModifierConventionInput,
   type StructureNode,
   type StructureVariant,
+  DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   isCssDocComment,
   ModifierMatcher,
@@ -430,6 +431,8 @@ export class CssDocIndex {
   readonly customPropertyValues: ReadonlyMap<string, string>;
   /** The precedence model when multiple records define the same modifier. */
   readonly globalPrecedence: "base" | "global";
+  /** Release-stage names active when the model was parsed. */
+  readonly releaseStages: ReadonlySet<string>;
   private readonly byName = new Map<string, RecordInfo>();
   private readonly byClass = new Map<string, RecordInfo>();
 
@@ -439,12 +442,14 @@ export class CssDocIndex {
     matcher?: ModifierMatcher,
     customPropertyValues: ReadonlyMap<string, string> = new Map(),
     globalPrecedence: "base" | "global" = "base",
+    releaseStages: readonly string[] = DEFAULT_RELEASE_STAGES,
   ) {
     this.records = records;
     this.file = file;
     this.matcher = matcher ?? new ModifierMatcher(DEFAULT_MODIFIER_CONVENTION);
     this.customPropertyValues = customPropertyValues;
     this.globalPrecedence = globalPrecedence;
+    this.releaseStages = new Set(releaseStages);
     for (const record of records) {
       this.byName.set(record.entry.name, record);
       this.byClass.set(stripDot(record.entry.className), record);
@@ -1051,7 +1056,14 @@ export function createIndex(
 
   const globalPrecedence = options.configuration?.globalPrecedence ?? ("base" as const);
 
-  return new CssDocIndex(records, options.file, matcher, customPropertyValues, globalPrecedence);
+  return new CssDocIndex(
+    records,
+    options.file,
+    matcher,
+    customPropertyValues,
+    globalPrecedence,
+    options.configuration?.releaseStageNames,
+  );
 }
 
 /**
