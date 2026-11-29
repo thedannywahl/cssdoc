@@ -70,18 +70,30 @@ test("private example links project to plain legacy-example text", () => {
   expect(markdown).not.toContain("component:card");
 });
 
-test("private-link labels stay literal around HTML, Vue, and code", () => {
-  const css = `/** @component visible
+test.each(["plain", "markdown", "auto"] as const)(
+  "private-link labels stay literal through VitePress and Vue in %s mode",
+  async (mode) => {
+    const css = `/** @component visible
  * @summary Read {@link component:card | <tag>{{secret}}}.
  * @example - \`{@link component:card | code-only}\`
  */ .visible {}
 /** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const markdown = renderEntry(index.entries[0], { lookupFor: () => lookup });
-  expect(markdown).toContain("&#60;tag&#62;");
-  expect(markdown).toContain("&#123;");
-});
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const index = createIndex(css, { configuration });
+    const lookup = { workspace: { complete: true, sources: [{ index }] } };
+    const markdown = renderEntry(index.entries[0], { lookupFor: () => lookup });
+    expect(markdown).toContain("&#60;tag&#62;");
+    expect(markdown).toContain("&#123;");
+    const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
+    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    expect(compiled.errors).toEqual([]);
+    expect(compiled.code).not.toContain("_ctx.secret");
+    expect(html).not.toContain("<tag>");
+    expect(html.includes("<code>{@link component:card | code-only}</code>")).toBe(mode !== "plain");
+    expect(html).not.toContain('href="component:card');
+  },
+);
 
 test("private examples never appear in Markdown output", () => {
   const [entry] = parseCssDocs(`/** @component button
