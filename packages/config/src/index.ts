@@ -17,6 +17,17 @@
 import { CssDocConfigFile } from "./CssDocConfigFile.ts";
 
 export {
+  migrateConfigText,
+  type CssDocConfigMigrationFile,
+  type CssDocConfigMigrationIssue,
+  type CssDocConfigMigrationIssueCode,
+  type CssDocConfigMigrationOptions,
+  type CssDocConfigMigrationRange,
+  type CssDocConfigMigrationReport,
+  type CssDocConfigMigrationResult,
+  type CssDocConfigSourceVersion,
+} from "./migration.ts";
+export {
   CssDocConfigFile,
   CSSDOC_CONFIG_FILENAME,
   CSSDOC_CONFIG_FILENAMES,

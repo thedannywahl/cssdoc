@@ -62,6 +62,14 @@ an inherited setting. Full core records the effective mode on extracted prose; l
 instead of throwing. `createConfigLoader()` returns a folder-scoped loader that caches valid
 configurations and throws with the error summary for an invalid config or inherited layer.
 
+## Migrating a config
+
+`migrateConfigText(source, { sourceVersion: "0.20.x", path })` returns proposed JSONC and a
+versioned report without writing files. It adds `configVersion: 1` and converts legacy
+example-filter `null` values to `"all"`. It marks ambiguous `demo` sections, section names whose 1.0
+renderer conversion isn't available yet, and settings rejected by the 1.0 schema for review; inspect
+the report before writing the proposed content.
+
 ## Provider models
 
 `resolveProviders(configFile)` loads the providers declared in `cssdoc.json`. CSS providers use their
