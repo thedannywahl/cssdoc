@@ -126,6 +126,11 @@ test("Commander rejects missing globs and invalid option values", async () => {
   await runCli(["lint", "a.css", "--max-warnings", "-2"], invalidWarnings.runtime);
   expect(invalidWarnings.err.join("")).toContain("greater than or equal to -1");
   expect(invalidWarnings.exits.at(-1)).toBe(1);
+
+  const nonIntegerWarnings = createHarness();
+  await runCli(["lint", "a.css", "--max-warnings", "1.5"], nonIntegerWarnings.runtime);
+  expect(nonIntegerWarnings.err.join("")).toContain("must be an integer");
+  expect(nonIntegerWarnings.exits.at(-1)).toBe(1);
 });
 
 test("unexpected errors from the lint runner propagate to the caller", async () => {
@@ -192,6 +197,21 @@ test("guided lint cancellation uses exit code 130", async () => {
   expect(harness.lintCalls).toEqual([]);
   expect(harness.promptEvents).toEqual(["intro:cssdoc lint", "cancel:Lint cancelled."]);
   expect(harness.exits.at(-1)).toBe(130);
+});
+
+test.each([
+  [Symbol("cancel fix"), false],
+  [false, Symbol("cancel strict")],
+])("guided lint cancels when a confirmation is cancelled", async (fix, strict) => {
+  const harness = createHarness({
+    stdinIsTTY: true,
+    stdoutIsTTY: true,
+    confirmValues: [fix, strict],
+  });
+  await runCli([], harness.runtime);
+  expect(harness.lintCalls).toEqual([]);
+  expect(harness.promptEvents).toEqual(["intro:cssdoc lint", "cancel:Lint cancelled."]);
+  expect(harness.exits).toEqual([130]);
 });
 
 test("bare cssdoc prints help instead of prompting without a TTY", async () => {
