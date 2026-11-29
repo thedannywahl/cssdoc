@@ -1,0 +1,262 @@
+import { parse as parsePostcss } from "postcss";
+import { expect, test } from "vite-plus/test";
+
+import {
+  parseCanonicalAndNote,
+  parsePlainDocComment,
+  parseStructure,
+  splitModifierArg,
+  splitPartArg,
+} from "../src/grammar.ts";
+
+test("parses modifier status markers and selector aliases", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component card
+ * @modifier .card--old - @deprecated {@link .card--new} Use new.
+ * @modifier .card--alt - @alias .card--new Alternate.
+ * @modifier .card--busy - @interaction Busy.
+ * @modifier .card--global - @global Shared.
+ * @modifier .card--nested - @affects child.expanded - Expands child.
+ * @modifier .card--unknown - @affects free-form note
+ * @part [data-slot="title"] title - Heading.
+ */`);
+  expect(doc.modifiers.get("card--old")).toMatchObject({
+    deprecatedCanonical: "card--new",
+    deprecated: "Use new.",
+  });
+  expect(doc.modifiers.get("card--alt")).toMatchObject({
+    aliasCanonical: "card--new",
+    alias: "Alternate.",
+  });
+  expect(doc.modifiers.get("card--busy")).toMatchObject({
+    interaction: true,
+    description: "Busy.",
+  });
+  expect(doc.modifiers.get("card--global")).toMatchObject({ global: true, description: "Shared." });
+  expect(doc.modifiers.get("card--nested")?.affects).toEqual([
+    { component: "child", target: "expanded", description: "Expands child." },
+  ]);
+  expect(doc.modifiers.get("card--unknown")).toEqual({ description: "free-form note" });
+  expect(doc.partSelectors.get("title")).toBe('[data-slot="title"]');
+  expect(splitModifierArg('[data-size="big"] size - Large')).toMatchObject({
+    name: "size",
+    selector: '[data-size="big"]',
+    description: "Large",
+  });
+  expect(splitPartArg(".card > button - Action")).toMatchObject({
+    selector: ".card > button",
+    name: "button",
+  });
+  expect(parseCanonicalAndNote("guidance only", false)).toEqual({ note: "guidance only" });
+});
+
+test("parses annotation references, state descriptions, examples, and membership", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component card
+ * @stage beta
+ * @visibility internal
+ * @memberOf panel private
+ * @member title private
+ * @cssproperty --gap <length> - Spacing.
+ * @defaultValue 4px
+ * @cssstate [aria-expanded="true"] - Expanded.
+ * @element menu: button
+ * @function --scale - Sizing.
+ * @keyframes fade - Fade.
+ * @layer cards - Layer.
+ * @annotation detail - Extra details.
+ * @ref detail - Extra details.
+ * @ref 3. More details.
+ * @example docs, demo {@private} - Example body.
+ * @see Guide.
+ */`);
+  expect(doc.releaseStage).toBe("beta");
+  expect(doc.visibility).toBe("internal");
+  expect(doc.memberOf).toEqual({ component: "panel", private: true });
+  expect(doc.memberEntries).toEqual([{ name: "title", private: true }]);
+  expect(doc.cssProperties).toEqual([
+    { name: "--gap", syntax: "<length>", description: "Spacing.", defaultValue: "4px" },
+  ]);
+  expect(doc.cssStates.get('[aria-expanded="true"]')).toBe("Expanded.");
+  expect(doc.elements.get("menu")).toEqual(["button"]);
+  expect(doc.functions.get("--scale")).toBe("Sizing.");
+  expect(doc.animations.get("fade")).toBe("Fade.");
+  expect(doc.layers.get("cards")).toBe("Layer.");
+  expect(doc.namedAnnotations.get("detail")).toEqual({ text: "Extra details." });
+  expect(doc.refs).toEqual([3]);
+  expect(doc.annotations.get(3)).toBe("More details.");
+  expect(doc.exampleLabels?.[0]).toEqual(["docs", "demo"]);
+  expect(doc.privateExamples).toEqual([0]);
+  expect(doc.examples[0]).toBe("Example body.");
+  expect(doc.see).toEqual(["Guide."]);
+});
+
+test("parses scoped and nested structure references and skips invalid references", () => {
+  const nodes = parseStructure(
+    `.card {
+      @scope (.card) { .content {} }
+      @component panel:compact { @member title:optional {} }
+      @badge:compact {}
+      @member missing {}
+      @component {}
+    }`,
+    parsePostcss,
+  );
+  expect(nodes[0].children).toMatchObject([
+    { scope: "(.card)", children: [{ selector: ".content" }] },
+    {
+      selector: "@component panel:compact",
+      children: [{ selector: "@component panel.title", cardinality: "optional" }],
+    },
+    { selector: "@badge:compact" },
+  ]);
+  expect(nodes[0].children).toHaveLength(3);
+});
+
+test("parses annotation references, legacy examples, and conditions on private records", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component card {@private}
+ * @annotation detail - Private detail.
+ * @ref detail - More detail.
+ * @ref 2. Numeric detail.
+ * @ref 2. Later detail.
+ * @example labels=[docs, demo]
+ * \`\`\`css
+ * .card {}
+ * \`\`\`
+ * @media (hover: hover) - Hovering.
+ * @supports (display: grid)
+ * @container card (width > 20px) - Wide.
+ */`);
+  expect(doc.visibility).toBe("internal");
+  expect(doc.namedAnnotations.get("detail")).toEqual({ text: "More detail." });
+  expect(doc.annotations.get(2)).toBe("Numeric detail.");
+  expect(doc.exampleLabels?.[0]).toEqual(["docs", "demo"]);
+  expect(doc.examples[0]).toContain(".card {}");
+  expect(doc.conditions).toEqual([
+    { type: "media", query: "(hover: hover)", description: "Hovering." },
+    { type: "supports", query: "(display: grid)", description: undefined },
+    { type: "container", query: "card (width > 20px)", description: "Wide." },
+  ]);
+});
+
+test("structure references handle typed profiles, bare references, and invalid members", () => {
+  const nodes = parseStructure(
+    `.card {
+      @badge {}
+      @badge : compact {}
+      @component panel:wide {}
+      @utility helpers {}
+      @component invalid extra {}
+      @member title {}
+      @scope (.card) { .body {} }
+    }`,
+    parsePostcss,
+    "card",
+  );
+  expect(nodes[0].children).toMatchObject([
+    { selector: "@badge" },
+    { selector: "@badge:compact" },
+    { selector: "@component panel:wide" },
+    { selector: "@utility helpers" },
+    { selector: "@component card.title" },
+    { scope: "(.card)" },
+  ]);
+});
+
+test("handles incomplete tags and unannotated members without inventing descriptions", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component card
+ * @stage not-a-stage
+ * @visibility invalid
+ * @cssproperty not-a-property
+ * @cssproperty --tone
+ * @cssstate [disabled]
+ * @element
+ * @function not-a-function
+ * @keyframes fade
+ * @layer cards
+ * @annotation invalid
+ * @ref 3
+ * @ref 3. Initial text
+ * @ref detail
+ * @modifier .card--deprecated - @deprecated
+ * @modifier .card--other - @alias
+ * @part .body
+ */`);
+  expect(doc.releaseStage).toBeUndefined();
+  expect(doc.visibility).toBeUndefined();
+  expect(doc.cssProperties).toEqual([
+    { name: "--tone", syntax: undefined, description: undefined },
+  ]);
+  expect(doc.cssStates.get("[disabled]")).toBe("");
+  expect(doc.elements.size).toBe(0);
+  expect(doc.functions.size).toBe(0);
+  expect(doc.animations.get("fade")).toBe("");
+  expect(doc.layers.get("cards")).toBe("");
+  expect(doc.annotations.get(3)).toBe("Initial text");
+  expect(doc.namedRefs).toMatchObject([{ ref: "detail" }]);
+  expect(doc.modifiers.get("card--deprecated")).toEqual({ deprecatedFlag: true });
+  expect(doc.modifiers.get("card--other")).toEqual({
+    alias: undefined,
+    aliasCanonical: undefined,
+  });
+  expect(doc.parts.get("body")).toBe("");
+});
+
+test("merges repeated profile entries and keeps empty annotation flags distinct from prose", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component menu.item
+ * @element menu: button
+ * @element menu: a
+ * @cssstate :disabled - Disabled.
+ * @modifier .item--flag
+ * @modifier .item--global - @global
+ * @modifier .item--interaction - @interaction
+ * @modifier .item--affects - @affects child.expanded
+ * @example docs, docs - Example.
+ */`);
+  expect(doc.memberOf).toEqual({ component: "menu", private: false });
+  expect(doc.elements.get("menu")).toEqual(["button", "a"]);
+  expect(doc.cssStates.get(":disabled")).toBe("Disabled.");
+  expect(doc.modifiers.get("item--flag")).toEqual({ description: "" });
+  expect(doc.modifiers.get("item--global")).toEqual({ global: true, description: undefined });
+  expect(doc.modifiers.get("item--interaction")).toEqual({
+    interaction: true,
+    description: undefined,
+  });
+  expect(doc.modifiers.get("item--affects")?.affects).toEqual([
+    { component: "child", target: "expanded", description: undefined },
+  ]);
+  expect(doc.exampleLabels?.[0]).toEqual(["docs"]);
+  expect(parseCanonicalAndNote("", true)).toEqual({ note: undefined });
+  expect(parseCanonicalAndNote(".new", true)).toEqual({ canonical: "new", note: undefined });
+  expect(parseCanonicalAndNote("{@link .new}", false)).toEqual({
+    canonical: "new",
+    note: undefined,
+  });
+  expect(parseCanonicalAndNote("!not-a-reference", true)).toEqual({ note: "!not-a-reference" });
+});
+
+test("records selector metadata, decorators, and description-free declarations", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component widget
+ * @selector :host([open])
+ * @defaultValue ignored
+ * @tokens --theme
+ * @csspart label
+ * @pseudo ::before
+ * @slot
+ * @readonly
+ * @global
+ * @demo example:widget extra
+ */`);
+  expect(doc.fullSelector).toBe(":host([open])");
+  expect(doc.cssProperties).toEqual([]);
+  expect(doc.tokens.get("--theme")).toBe("");
+  expect(doc.cssParts.get("label")).toBe("");
+  expect(doc.pseudoElements.get("before")).toBe("");
+  expect(doc.decorators.isReadonly).toBe(true);
+  expect(doc.global).toBe(true);
+  expect(doc.demo).toBe("example:widget");
+});
