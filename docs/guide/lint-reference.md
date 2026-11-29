@@ -208,7 +208,8 @@ unrelated rules.
 Legacy names for undocumented surfaces, unresolved relationships, and `name-not-in-css` remain
 accepted in directives as scoped aliases. For example, `undocumented-part` suppresses only
 `undocumented-surface` on a `@part`, while `name-not-in-css` covers `surface-not-found` on
-modifiers and parts.
+modifiers and parts. The generic `surface-not-found` rule also checks documented `@pseudo`
+descriptions against CSS selectors.
 
 <style module>
 .rules th,

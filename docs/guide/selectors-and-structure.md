@@ -65,6 +65,7 @@ suffix) count, while `[class^="…"]` does not (it anchors to the base class, no
 
 cssdoc documents a **native pseudo-element** (`::before`, `::after`, `::marker`, `::selection`, and the
 other standard ones) as soon as a selector styles it — `@pseudo ::before — <desc>` only adds prose.
+The documented pseudo-element must match a CSS selector or `surface-not-found` is reported.
 Recognition is a curated allow-list, so vendor/experimental pseudo-elements (`::-webkit-*`) don't
 become API; extend it with `pseudoElements` in the modifier convention. Shadow `::part()` stays its own
 thing (`@csspart`).

@@ -1586,6 +1586,7 @@ export const record = {
         ...propertyValueDiagnostics(info),
         ...sealedValueDiagnostics(info, context),
         ...recordMetadataDiagnostics(info, context),
+        ...authoredPseudoElementDiagnostics(info),
       ];
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
@@ -2132,6 +2133,28 @@ function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
           }),
         ],
   );
+}
+
+/** Reports authored pseudo-element descriptions that have no matching CSS selector. */
+function authoredPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled || !tag.hasDivider) {
+      return [];
+    }
+    const authoredName = tag.argument.trim();
+    const name = authoredName.startsWith("::") ? authoredName.slice(2) : authoredName;
+    if (!name || info.memberSpans.has(memberKey("pseudo-element", name))) return [];
+    return [
+      warn({
+        aspect: "record",
+        rule: "surface-not-found",
+        tag: "pseudo",
+        message: `Documented pseudo-element "${authoredName}" of "${info.entry.name}" has no matching CSS selector.`,
+        record: info.entry.name,
+        span: tag.span ?? info.docCommentSpan ?? info.span,
+      }),
+    ];
+  });
 }
 
 /** Providers for documented shadow parts. */

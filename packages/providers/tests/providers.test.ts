@@ -2169,6 +2169,33 @@ test("surface-not-found flags documented shadow parts absent from CSS", () => {
   expect(diagnostic?.message).toContain("no matching CSS ::part() selector");
 });
 
+test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
+  const missing = createIndex(`/** @component switch - A toggle.
+ * @pseudo ::before - Decoration.
+ */
+.switch {}`);
+  const diagnostic = lintModel(missing).find(({ rule }) => rule === "surface-not-found");
+
+  expect(diagnostic?.tag).toBe("pseudo");
+  expect(diagnostic?.message).toContain("no matching CSS selector");
+  expect(
+    lintModel(
+      createIndex(`/** @component switch - A toggle.
+ * @pseudo ::before - Decoration.
+ */
+.switch::before {}`),
+    ).map(({ rule }) => rule),
+  ).not.toContain("surface-not-found");
+  expect(
+    lintModel(
+      createIndex(`/** @component switch - A toggle.
+ * @pseudo ::before
+ */
+.switch {}`),
+    ).map(({ rule }) => rule),
+  ).not.toContain("surface-not-found");
+});
+
 test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
   const shadowPartIndex = createIndex(`/** @component switch - A toggle.
  * @csspart thumb

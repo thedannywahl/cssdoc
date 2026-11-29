@@ -786,12 +786,14 @@ that diagnostic, and `null` resets an inherited tag-specific setting.
     "modifier": { "undocumented-surface": "error" },
     "part": { "undocumented-surface": "warn" },
     "csspart": { "undocumented-surface": "warn" },
+    "pseudo": { "surface-not-found": "warn" },
   },
 }
 ```
 
 `undocumented-surface` replaces the former modifier, part, and CSS-part documentation rule IDs.
-`surface-not-found` replaces `name-not-in-css` for documented modifiers and parts.
+`surface-not-found` replaces `name-not-in-css` for documented modifiers and parts, and also checks
+that documented pseudo-elements have a matching CSS selector.
 `reference-not-found` covers unresolved `@memberOf`, `@members`, and `@affects` references;
 `@affects` is scoped to its containing `@modifier`. The config migrator preserves these scopes.
 Existing source directives using the former rule IDs remain supported as scoped aliases, so they
