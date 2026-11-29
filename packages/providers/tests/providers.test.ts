@@ -893,6 +893,45 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
   expect(JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed)).toBe(entryBefore);
 });
 
+test("condition descriptions distinguish missing and ambiguous AST surfaces", () => {
+  const source = `/** @component card - Card.
+ * @media (min-width: 40rem) - Wide layout.
+ */
+@media (min-width:40rem) { .card {} }
+@media (min-width: 40rem) { .card { color: red; } }`;
+  const diagnostics = lintModel(createIndex(source)).filter(
+    ({ rule }) => rule === "ambiguous-surface" || rule === "surface-not-found",
+  );
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface"]);
+  const missing = createIndex(`/** @component card - Card.
+ * @media (max-width: 20rem) - Narrow layout.
+ */
+@media (min-width:40rem) { .card {} }`);
+  expect(lintModel(missing).map(({ rule }) => rule)).toContain("surface-not-found");
+  const invalid = createIndex(`/** @component card - Card.
+ * @media ??? - Invalid media condition.
+ */
+@media (min-width:40rem) { .card {} }`);
+  expect(lintModel(invalid).map(({ rule }) => rule)).toContain("invalid-surface-subject");
+  const repeatedContainer = createIndex(`/** @component card - Card.
+ * @container card (min-width: 20rem) - Wide container.
+ */
+@container card (min-width:20rem) { .card {} }
+@container card (min-width: 20rem) { .card { color: red; } }`);
+  expect(lintModel(repeatedContainer).map(({ rule }) => rule)).toContain("ambiguous-surface");
+  const repeatedSupports = createIndex(`/** @component card - Card.
+ * @supports (display: grid) - Grid support.
+ */
+@supports (display:grid) { .card {} }
+@supports (display: grid) { .card { display: grid; } }`);
+  expect(lintModel(repeatedSupports).map(({ rule }) => rule)).toContain("ambiguous-surface");
+  expect(
+    lintModel(createIndex(source), resolveRuleSeverities({ "ambiguous-surface": "off" })).map(
+      ({ rule }) => rule,
+    ),
+  ).not.toContain("ambiguous-surface");
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

@@ -6,7 +6,7 @@
  *
  * @module \@cssdoc/providers
  */
-import type { ExampleFilter } from "@cssdoc/core";
+import type { CssDocReference, ExampleFilter } from "@cssdoc/core";
 import { parseCssDocPropertyName } from "@cssdoc/core/lite";
 import {
   markdownSyntaxRanges,
@@ -19,6 +19,12 @@ import type {
   Location,
   PropertyAssignment,
   PropertyUsage,
+  ReferenceLookup,
+} from "@cssdoc/index";
+import {
+  resolveContainerMemberReference,
+  resolveMediaMemberReference,
+  resolveSupportsMemberReference,
 } from "@cssdoc/index";
 
 import {
@@ -968,6 +974,96 @@ function conflictingTokenDescriptionDiagnostics(
   return diagnostics;
 }
 
+/** Condition tags that annotate AST-derived CSS at-rules. */
+type ConditionTagName = "container" | "media" | "supports";
+
+/** Source-preserved authoring tag for one supported CSS condition. */
+type ConditionTag = AuthoredTag & { canonicalName: ConditionTagName };
+
+/** Whether a block tag documents a CSS condition surface. */
+function isConditionTag(tag: AuthoredTag): tag is ConditionTag {
+  return (
+    tag.canonicalName === "container" ||
+    tag.canonicalName === "media" ||
+    tag.canonicalName === "supports"
+  );
+}
+
+/** Resolves one authored condition subject against the current index. */
+function resolveConditionTag(tag: ConditionTag, recordName: string, lookup: ReferenceLookup) {
+  const reference: CssDocReference = {
+    scope: { kind: "workspace" },
+    name: recordName,
+    member: { kind: tag.canonicalName, subject: tag.argument },
+  };
+  if (tag.canonicalName === "media") return resolveMediaMemberReference(reference, lookup);
+  if (tag.canonicalName === "supports") return resolveSupportsMemberReference(reference, lookup);
+  return resolveContainerMemberReference(reference, lookup);
+}
+
+/** Converts a condition-resolution result into its applicable authoring diagnostic. */
+function conditionResolutionDiagnostic(
+  resolution:
+    | ReturnType<typeof resolveContainerMemberReference>
+    | ReturnType<typeof resolveMediaMemberReference>
+    | ReturnType<typeof resolveSupportsMemberReference>,
+  tag: ConditionTag,
+  recordName: string,
+): Diagnostic | undefined {
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous":
+      return grammarDiagnostic(
+        resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference",
+        resolution.stage === "member"
+          ? `Documented @${tag.canonicalName} condition matches multiple CSS occurrences.`
+          : `Record "${recordName}" is ambiguous in the CSS index.`,
+        recordName,
+        tag.span,
+      );
+    case "invalid-subject":
+      return grammarDiagnostic(
+        "invalid-surface-subject",
+        `Invalid @${tag.canonicalName} condition subject ${JSON.stringify(tag.argument)}.`,
+        recordName,
+        tag.span,
+      );
+    case "missing":
+      return grammarDiagnostic(
+        "surface-not-found",
+        `Documented @${tag.canonicalName} condition has no matching CSS occurrence.`,
+        recordName,
+        tag.span,
+      );
+    default:
+      return undefined;
+  }
+}
+
+/** Resolves authored condition descriptions against the record's AST occurrences. */
+function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
+  const lookup: ReferenceLookup = {
+    workspace: { complete: true, sources: [{ index }] },
+  };
+  return index.records.flatMap((recordInfo) =>
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
+      if (
+        !isConditionTag(tag) ||
+        !tag.known ||
+        !tag.enabled ||
+        malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
+      ) {
+        return [];
+      }
+      const resolution = resolveConditionTag(tag, recordInfo.entry.name, lookup);
+      const diagnostic = conditionResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
+      return diagnostic ? [diagnostic] : [];
+    }),
+  );
+}
+
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
   const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
@@ -998,6 +1094,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
+    ...conditionSurfaceDiagnostics(index),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length
       ? index.records.flatMap((recordInfo) =>
