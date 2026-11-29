@@ -32,6 +32,7 @@ const config: UserConfig = mergeConfig(
         "scripts/sync-zed-version.test.mjs",
         "scripts/update-zed-registry.test.mjs",
         "scripts/update-zed-registry-integration.test.mjs",
+        "scripts/summarize-coverage.test.mjs",
       ],
       exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
       coverage: {
@@ -248,7 +249,7 @@ const config: UserConfig = mergeConfig(
         test: {
           cache: false,
           command:
-            "vp test docs/.vitepress scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs scripts/sync-zed-version.test.mjs scripts/update-zed-registry.test.mjs scripts/update-zed-registry-integration.test.mjs && vp run -r test",
+            "vp test docs/.vitepress scripts/fallow-health.test.mjs scripts/fallow-audit.test.mjs scripts/compare-benchmarks.test.mjs scripts/sync-zed-version.test.mjs scripts/update-zed-registry.test.mjs scripts/update-zed-registry-integration.test.mjs scripts/summarize-coverage.test.mjs && vp run -r test",
         },
         "test:coverage": {
           cache: false,
