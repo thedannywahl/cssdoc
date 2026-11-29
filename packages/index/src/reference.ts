@@ -720,6 +720,14 @@ function selectorKey(input: string, kind: SelectorMemberOccurrence["kind"]): Sel
   }
 }
 
+/** Classifies a selector-backed member subject without resolving it against a source index. */
+export function validateSelectorMemberSubject(
+  subject: string,
+  kind: SelectorMemberOccurrence["kind"],
+): SelectorKey["status"] {
+  return selectorKey(subject, kind).status;
+}
+
 /** Narrows member kinds to selector-backed surfaces. */
 function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMemberOccurrence["kind"] {
   return (

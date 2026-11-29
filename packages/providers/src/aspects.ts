@@ -31,6 +31,7 @@ import {
   projectPublicModel,
   resolveNamedMemberReference,
   resolveSelectorMemberReference,
+  validateSelectorMemberSubject,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
@@ -2052,6 +2053,21 @@ function partNameDiagnostic(
 function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const [name, selector] of info.authoredParts) {
+    const subjectStatus = validateSelectorMemberSubject(selector, "part");
+    if (subjectStatus === "unsupported") continue;
+    if (subjectStatus === "invalid") {
+      result.push(
+        warn({
+          aspect: "part",
+          rule: "invalid-surface-subject",
+          tag: "part",
+          message: `Invalid @part subject ${JSON.stringify(selector)}.`,
+          record: info.entry.name,
+          span: info.authoredPartLines.get(name) ?? info.span,
+        }),
+      );
+      continue;
+    }
     if (selectorDefines(info.selectorText, selector)) continue;
     result.push(
       warn({

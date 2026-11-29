@@ -2191,6 +2191,23 @@ test("surface-not-found flags documented shadow parts absent from CSS", () => {
   expect(shadowPartIndex.records[0].entry.shadowParts).toEqual([]);
 });
 
+test("authored @part selectors reject invalid CSS selector subjects", () => {
+  const invalid = createIndex(`/** @component card - A card.
+ * @part .icon, .label - Invalid selector list.
+ */
+.card {}`);
+  const diagnostics = lintModel(invalid).filter(
+    ({ rule }) => rule === "invalid-surface-subject" || rule === "surface-not-found",
+  );
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({
+    rule: "invalid-surface-subject",
+    tag: "part",
+  });
+  expect(diagnostics[0]?.message).toContain("Invalid @part subject");
+});
+
 test("invalid @csspart subjects use the shared surface diagnostic", () => {
   const invalid = createIndex(`/** @component switch - A toggle.
  * @csspart thumb icon - The shadow part.

@@ -80,6 +80,7 @@ export {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
+  validateSelectorMemberSubject,
 } from "./reference.ts";
 export { projectPrivateLinksInLookup, referenceVisibility } from "./projection.ts";
 export { projectPublicModel } from "./public-model.ts";
