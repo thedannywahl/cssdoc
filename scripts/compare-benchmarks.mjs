@@ -1,7 +1,8 @@
-import { appendFileSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 import { BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mjs";
+import { readBenchmarkResults } from "./benchmark-results.mjs";
 
 const expectedWorkloads = Object.values(BENCHMARK_WORKLOADS);
 const environmentKeys = [
@@ -41,8 +42,7 @@ function readMetadata(directory) {
   return metadata;
 }
 
-function readLatency(directory, filename, workload) {
-  const { latency } = JSON.parse(readFileSync(resolve(directory, filename), "utf8"));
+function readLatency(latency, directory, workload) {
   const valid =
     typeof latency?.mean === "number" &&
     Number.isFinite(latency.mean) &&
@@ -56,13 +56,22 @@ function readLatency(directory, filename, workload) {
 }
 
 function readResults(directory) {
+  if (existsSync(resolve(directory, "vitest.json"))) {
+    return new Map(
+      [...readBenchmarkResults(directory)].map(([name, task]) => [
+        name,
+        readLatency(task.latency, directory, name),
+      ]),
+    );
+  }
   const results = new Map();
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".json") || entry.name === "metadata.json") {
       continue;
     }
     const workload = basename(entry.name, ".json");
-    results.set(workload, readLatency(directory, entry.name, workload));
+    const { latency } = JSON.parse(readFileSync(resolve(directory, entry.name), "utf8"));
+    results.set(workload, readLatency(latency, directory, workload));
   }
   return results;
 }

@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
@@ -27,11 +26,6 @@ import {
   BENCHMARK_SAMPLING,
   BENCHMARK_WORKLOADS as workloads,
 } from "../workloads.mjs";
-
-/* oxlint-disable node/no-process-env -- The benchmark task supplies the isolated run directory. */
-if (!process.env.CSSDOC_BENCH_REPORT_DIR) throw new Error("Missing CSSDOC_BENCH_REPORT_DIR.");
-const reportDirectory = resolve(process.env.CSSDOC_BENCH_REPORT_DIR);
-/* oxlint-enable node/no-process-env */
 
 const plainComment = `/**
  * @component bench-button
@@ -90,12 +84,6 @@ const scaling = [128, 1024, 8192].flatMap((size) =>
   })),
 );
 
-function optionsFor(id) {
-  return {
-    writeResult: resolve(reportDirectory, `${id}.json`),
-  };
-}
-
 function lookupBatch(index, count) {
   let checksum = 0;
   for (let i = 0; i < BENCHMARK_LOOKUPS_PER_BATCH; i++) {
@@ -110,10 +98,10 @@ test("full and lite core parse equivalent plain comments", async ({ bench }) => 
   const lite = parseLiteDocComment(plainComment, plainConfiguration);
   expect(full).toEqual(lite);
 
-  await bench(workloads.corePlainFull, optionsFor(workloads.corePlainFull), () =>
+  await bench(workloads.corePlainFull, () =>
     parseFullDocComment(plainComment, plainConfiguration),
   ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.corePlainLite, optionsFor(workloads.corePlainLite), () =>
+  await bench(workloads.corePlainLite, () =>
     parseLiteDocComment(plainComment, plainConfiguration),
   ).run(BENCHMARK_SAMPLING);
 });
@@ -122,17 +110,15 @@ test("full core parses realistic Markdown comments", async ({ bench }) => {
   const parsed = parseFullDocComment(markdownComment);
   expect(parsed.prose.some((body) => body.mode === "markdown")).toBe(true);
 
-  await bench(workloads.coreMarkdown, optionsFor(workloads.coreMarkdown), () =>
-    parseFullDocComment(markdownComment),
-  ).run(BENCHMARK_SAMPLING);
+  await bench(workloads.coreMarkdown, () => parseFullDocComment(markdownComment)).run(
+    BENCHMARK_SAMPLING,
+  );
 });
 
 test("CSS parsing scales across fixed corpus sizes", async ({ bench }) => {
   /* oxlint-disable eslint/no-await-in-loop -- Keep each benchmark serial to avoid measurement interference. */
   for (const fixture of fixtures) {
-    await bench(`parse-${fixture.name}`, optionsFor(`parse-${fixture.name}`), () =>
-      parseCssDocs(fixture.css),
-    ).run(BENCHMARK_SAMPLING);
+    await bench(`parse-${fixture.name}`, () => parseCssDocs(fixture.css)).run(BENCHMARK_SAMPLING);
   }
   /* oxlint-enable eslint/no-await-in-loop */
 });
@@ -141,14 +127,10 @@ test("index construction is measured separately and with parsing", async ({ benc
   /* oxlint-disable eslint/no-await-in-loop -- Keep each benchmark serial to avoid measurement interference. */
   for (const fixture of fixtures) {
     const indexOnlyId = `index-${fixture.name}`;
-    await bench(indexOnlyId, optionsFor(indexOnlyId), () => indexFromEntries(fixture.entries)).run(
-      BENCHMARK_SAMPLING,
-    );
+    await bench(indexOnlyId, () => indexFromEntries(fixture.entries)).run(BENCHMARK_SAMPLING);
 
     const parseIndexId = `parse-index-${fixture.name}`;
-    await bench(parseIndexId, optionsFor(parseIndexId), () => createIndex(fixture.css)).run(
-      BENCHMARK_SAMPLING,
-    );
+    await bench(parseIndexId, () => createIndex(fixture.css)).run(BENCHMARK_SAMPLING);
   }
   /* oxlint-enable eslint/no-await-in-loop */
 });
@@ -161,12 +143,8 @@ test("queries reuse prebuilt indexes", async ({ bench }) => {
   expect(lookupBatch(typical, 12)).toBe(1386);
   expect(lookupBatch(large, 100)).toBe(1515);
 
-  await bench(workloads.queryTypical, optionsFor(workloads.queryTypical), () =>
-    lookupBatch(typical, 12),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.queryLarge, optionsFor(workloads.queryLarge), () =>
-    lookupBatch(large, 100),
-  ).run(BENCHMARK_SAMPLING);
+  await bench(workloads.queryTypical, () => lookupBatch(typical, 12)).run(BENCHMARK_SAMPLING);
+  await bench(workloads.queryLarge, () => lookupBatch(large, 100)).run(BENCHMARK_SAMPLING);
 });
 
 test("authoring feedback measures linting and highlighting", async ({ bench }) => {
@@ -176,12 +154,10 @@ test("authoring feedback measures linting and highlighting", async ({ bench }) =
   expect(diagnostics).toEqual([]);
   expect(highlights.length).toBeGreaterThan(0);
 
-  await bench(workloads.lintTypical, optionsFor(workloads.lintTypical), () =>
-    lintCssDocs(typical.css),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.highlightComment, optionsFor(workloads.highlightComment), () =>
-    highlightDocComment(plainComment),
-  ).run(BENCHMARK_SAMPLING);
+  await bench(workloads.lintTypical, () => lintCssDocs(typical.css)).run(BENCHMARK_SAMPLING);
+  await bench(workloads.highlightComment, () => highlightDocComment(plainComment)).run(
+    BENCHMARK_SAMPLING,
+  );
 });
 
 test("Markdown and HTML emitters render prebuilt models", async ({ bench }) => {
@@ -195,25 +171,17 @@ test("Markdown and HTML emitters render prebuilt models", async ({ bench }) => {
   expect(htmlPage).toContain("<!doctype html>");
   expect(htmlIndex).toContain("<!doctype html>");
 
-  await bench(workloads.markdownEntry, optionsFor(workloads.markdownEntry), () =>
-    renderEntry(typical[0]),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.markdownIndex, optionsFor(workloads.markdownIndex), () =>
-    renderMarkdownIndex(typical),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.htmlPage, optionsFor(workloads.htmlPage), () =>
-    renderHtmlPage(typical[0]),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.htmlIndex, optionsFor(workloads.htmlIndex), () =>
-    renderHtmlIndex(typical),
-  ).run(BENCHMARK_SAMPLING);
+  await bench(workloads.markdownEntry, () => renderEntry(typical[0])).run(BENCHMARK_SAMPLING);
+  await bench(workloads.markdownIndex, () => renderMarkdownIndex(typical)).run(BENCHMARK_SAMPLING);
+  await bench(workloads.htmlPage, () => renderHtmlPage(typical[0])).run(BENCHMARK_SAMPLING);
+  await bench(workloads.htmlIndex, () => renderHtmlIndex(typical)).run(BENCHMARK_SAMPLING);
 });
 
 test("end-to-end Markdown generation includes parsing", async ({ bench }) => {
   const output = renderMarkdownIndex(parseCssDocs(fixtures[1].css));
   expect(output).toContain("# CSS API reference");
 
-  await bench(workloads.parseMarkdownIndex, optionsFor(workloads.parseMarkdownIndex), () =>
+  await bench(workloads.parseMarkdownIndex, () =>
     renderMarkdownIndex(parseCssDocs(fixtures[1].css)),
   ).run(BENCHMARK_SAMPLING);
 });
@@ -232,15 +200,15 @@ test("representative corpus parsing, indexing, and linting", async ({ bench }) =
   expect(corpus.flatMap((css) => lintCssDocs(css).map((diagnostic) => diagnostic.rule))).toEqual([
     "undocumented-modifier",
   ]);
-  await bench(workloads.corpusParse, optionsFor(workloads.corpusParse), () =>
-    corpus.flatMap((css) => parseCssDocs(css)),
-  ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.corpusParseIndex, optionsFor(workloads.corpusParseIndex), () =>
+  await bench(workloads.corpusParse, () => corpus.flatMap((css) => parseCssDocs(css))).run(
+    BENCHMARK_SAMPLING,
+  );
+  await bench(workloads.corpusParseIndex, () =>
     indexFromEntries(corpus.flatMap((css) => parseCssDocs(css))),
   ).run(BENCHMARK_SAMPLING);
-  await bench(workloads.corpusLint, optionsFor(workloads.corpusLint), () =>
-    corpus.flatMap((css) => lintCssDocs(css)),
-  ).run(BENCHMARK_SAMPLING);
+  await bench(workloads.corpusLint, () => corpus.flatMap((css) => lintCssDocs(css))).run(
+    BENCHMARK_SAMPLING,
+  );
 });
 
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {
@@ -254,15 +222,15 @@ test("representative corpus renderers and parse-through-render pipeline", async 
   );
   expect(html[0]).toContain("<h1>bench-button</h1>");
   expect(html[0]).toContain("&#x3C;button>");
-  await bench(workloads.corpusMarkdown, optionsFor(workloads.corpusMarkdown), () => [
+  await bench(workloads.corpusMarkdown, () => [
     renderMarkdownIndex(corpusEntries, corpusRenderOptions),
     ...corpusEntries.map((entry) => renderEntry(entry, corpusRenderOptions)),
   ]).run(BENCHMARK_SAMPLING);
-  await bench(workloads.corpusHtml, optionsFor(workloads.corpusHtml), () => [
+  await bench(workloads.corpusHtml, () => [
     renderHtmlIndex(corpusEntries, corpusRenderOptions),
     ...corpusEntries.map((entry) => renderHtmlPage(entry, corpusRenderOptions)),
   ]).run(BENCHMARK_SAMPLING);
-  await bench(workloads.corpusParseMarkdown, optionsFor(workloads.corpusParseMarkdown), () => {
+  await bench(workloads.corpusParseMarkdown, () => {
     const entries = corpus.flatMap((css) => parseCssDocs(css));
     const index = indexFromEntries(entries);
     const options = { lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }) };
@@ -279,9 +247,7 @@ test("parser scaling for valid and near-miss tags", async ({ bench }) => {
     const parsed = parseFullDocComment(fixture.comment);
     expect(parsed.component).toBe("bench-scaling");
     expect(parsed.summary).toBe(fixture.kind === "valid" ? "a".repeat(fixture.size) : undefined);
-    await bench(fixture.id, optionsFor(fixture.id), () => parseFullDocComment(fixture.comment)).run(
-      BENCHMARK_SAMPLING,
-    );
+    await bench(fixture.id, () => parseFullDocComment(fixture.comment)).run(BENCHMARK_SAMPLING);
   }
   /* oxlint-enable eslint/no-await-in-loop */
 });

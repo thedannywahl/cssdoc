@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { arch, cpus, platform, release } from "node:os";
 import { resolve } from "node:path";
 
@@ -10,6 +10,7 @@ import {
   BENCHMARK_SAMPLING,
   BENCHMARK_WORKLOADS,
 } from "../benchmarks/workloads.mjs";
+import { readBenchmarkResults, toBencherMetrics } from "./benchmark-results.mjs";
 
 /* oxlint-disable node/no-process-env -- The benchmark task supplies the isolated run directory. */
 if (!process.env.CSSDOC_BENCH_REPORT_DIR) throw new Error("Missing CSSDOC_BENCH_REPORT_DIR.");
@@ -20,47 +21,32 @@ const vitest = JSON.parse(
   readFileSync(resolve("node_modules/@vitest/coverage-v8/package.json"), "utf8"),
 );
 const expectedWorkloads = Object.values(BENCHMARK_WORKLOADS);
-const expectedFiles = new Set(expectedWorkloads.map((id) => `${id}.json`));
-const actualFiles = readdirSync(reportDirectory, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
-  .map((entry) => entry.name)
-  .filter((name) => name !== "metadata.json");
-const missing = [...expectedFiles].filter((name) => !actualFiles.includes(name));
-const unexpected = actualFiles.filter((name) => !expectedFiles.has(name));
-if (missing.length > 0 || unexpected.length > 0) {
-  throw new Error(
-    `Benchmark result set is incomplete. Missing: ${missing.join(", ") || "none"}. ` +
-      `Unexpected: ${unexpected.join(", ") || "none"}.`,
-  );
-}
+const metrics = toBencherMetrics(
+  readBenchmarkResults(reportDirectory),
+  BENCHMARK_LOOKUPS_PER_BATCH,
+);
 
-for (const file of expectedFiles) {
-  const { latency, totalTime } = JSON.parse(readFileSync(resolve(reportDirectory, file), "utf8"));
-  if (
-    !Number.isFinite(latency?.mean) ||
-    latency.mean <= 0 ||
-    !Number.isFinite(latency.rme) ||
-    latency.rme < 0 ||
-    !Number.isInteger(latency.samplesCount) ||
-    latency.samplesCount <= 0 ||
-    !Number.isFinite(totalTime) ||
-    totalTime < BENCHMARK_SAMPLING.time
-  ) {
-    throw new Error(`Invalid benchmark result: ${file}.`);
+/* oxlint-disable node/no-process-env -- Docker supplies checkout identity because the image excludes .git. */
+const dockerCommit = process.env.CSSDOC_BENCH_COMMIT;
+const dockerDirty = process.env.CSSDOC_BENCH_DIRTY;
+let runner = "local";
+if (dockerCommit !== undefined || dockerDirty !== undefined) {
+  if (!/^[a-f0-9]{40}$/u.test(dockerCommit ?? "") || !["true", "false"].includes(dockerDirty)) {
+    throw new Error("Invalid Docker benchmark checkout identity.");
   }
+  runner = "docker";
+} else if (process.env.GITHUB_ACTIONS === "true") {
+  runner = `${process.env.RUNNER_OS ?? "unknown"}/${process.env.RUNNER_ARCH ?? arch()}`;
 }
-
-/* oxlint-disable node/no-process-env -- The report records the runner used for each measurement. */
-const runner =
-  process.env.GITHUB_ACTIONS === "true"
-    ? `${process.env.RUNNER_OS ?? "unknown"}/${process.env.RUNNER_ARCH ?? arch()}`
-    : "local";
 /* oxlint-enable node/no-process-env */
 
 const metadata = {
   schemaVersion: 2,
-  commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-  dirty: execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim().length > 0,
+  commit: dockerCommit ?? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  dirty:
+    runner === "docker"
+      ? dockerDirty === "true"
+      : execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim().length > 0,
   runtime: process.version,
   platform: `${platform()} ${release()}`,
   architecture: arch(),
@@ -76,6 +62,7 @@ const metadata = {
     .update(readFileSync(new URL("../benchmarks/fixtures/panels.css", import.meta.url)))
     .update(readFileSync(new URL("../vite.bench.config.ts", import.meta.url)))
     .update(readFileSync(new URL("../vite.config.ts", import.meta.url)))
+    .update(readFileSync(new URL("../vite.shared.ts", import.meta.url)))
     .digest("hex"),
   sampling: BENCHMARK_SAMPLING,
   lookupsPerBatch: BENCHMARK_LOOKUPS_PER_BATCH,
@@ -84,7 +71,12 @@ const metadata = {
   workloads: [...expectedWorkloads].sort(),
 };
 
+writeFileSync(resolve(reportDirectory, "bencher.json"), `${JSON.stringify(metrics, null, 2)}\n`, {
+  flag: "wx",
+});
 writeFileSync(resolve(reportDirectory, "metadata.json"), `${JSON.stringify(metadata, null, 2)}\n`, {
   flag: "wx",
 });
-process.stdout.write(`Wrote metadata for ${expectedWorkloads.length} benchmark workloads.\n`);
+process.stdout.write(
+  `Wrote metadata for ${expectedWorkloads.length} benchmark workloads in ${reportDirectory}.\n`,
+);
