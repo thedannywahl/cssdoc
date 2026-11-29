@@ -207,6 +207,45 @@ test("diamond inheritance applies shared ancestors once before their descendants
   }
 });
 
+test("membership policies merge by field and reset to their defaults", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-membership-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    write("base.json", {
+      membership: { conflicts: "prefer-child", reciprocity: "require" },
+    });
+    write("inherit.json", { extends: ["./base.json"] });
+    write("field-reset.json", {
+      extends: ["./base.json"],
+      membership: { conflicts: null },
+    });
+    write("full-reset.json", { extends: ["./base.json"], membership: null });
+    write("invalid.json", { membership: { conflicts: "prefer-first" } });
+
+    expect(CssDocConfigFile.loadFile(join(dir, "base.json")).membership).toEqual({
+      conflicts: "prefer-child",
+      reciprocity: "require",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "inherit.json")).membership).toEqual({
+      conflicts: "prefer-child",
+      reciprocity: "require",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "field-reset.json")).membership).toEqual({
+      conflicts: "unresolved",
+      reciprocity: "require",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "full-reset.json")).membership).toEqual({
+      conflicts: "unresolved",
+      reciprocity: "infer",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).getErrorSummary()).toContain(
+      "membership/conflicts",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("later inherited rule layers override earlier file matches", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
   try {

@@ -29,6 +29,43 @@ import { cssDocSchema } from "./schema.ts";
 /** A per-rule severity override, as spelled in `cssdoc.json`. */
 type RuleSeverityOverride = "off" | "warn" | "error";
 
+/** Effective policies for resolving authored membership claims. */
+export interface MembershipConfig {
+  /** How to select a parent when child-side and parent-side claims conflict. */
+  conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
+  /** Whether one-sided membership claims may infer their reciprocal edge. */
+  reciprocity: "infer" | "require";
+}
+
+/** Authored membership policies can reset inherited fields or the whole policy object. */
+type AuthoredMembershipConfig = {
+  conflicts?: MembershipConfig["conflicts"] | null;
+  reciprocity?: MembershipConfig["reciprocity"] | null;
+} | null;
+
+/** Defaults selected by the 1.0 membership contract. */
+const DEFAULT_MEMBERSHIP: MembershipConfig = {
+  conflicts: "unresolved",
+  reciprocity: "infer",
+};
+
+/** Merges membership policy fields, applying explicit null resets to their defaults. */
+function mergeMembership(
+  target: MembershipConfig,
+  next: AuthoredMembershipConfig | undefined,
+): void {
+  if (next === null) {
+    Object.assign(target, DEFAULT_MEMBERSHIP);
+    return;
+  }
+  if (next === undefined) return;
+  const { conflicts, reciprocity } = next;
+  if (conflicts === null) target.conflicts = DEFAULT_MEMBERSHIP.conflicts;
+  else if (conflicts !== undefined) target.conflicts = conflicts;
+  if (reciprocity === null) target.reciprocity = DEFAULT_MEMBERSHIP.reciprocity;
+  else if (reciprocity !== undefined) target.reciprocity = reciprocity;
+}
+
 /** Authored rule settings can clear one or all inherited explicit values. */
 type AuthoredRuleSeverities = Readonly<Record<string, RuleSeverityOverride | null>> | null;
 
@@ -311,6 +348,7 @@ interface RawConfig {
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   remarks?: RemarksSettings | null;
+  membership?: AuthoredMembershipConfig;
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
   overrides?: RuleOverrideBlock[] | null;
@@ -370,6 +408,7 @@ interface ConfigFileInit {
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
   remarks?: RemarksSettings | null;
+  membership?: AuthoredMembershipConfig;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
   overrides: ResolvedRuleOverrideBlock[] | null;
@@ -683,6 +722,8 @@ export class CssDocConfigFile {
   readonly prose?: ProseSettings | null;
   /** Remark-kind policies declared by this file. */
   readonly remarks?: RemarksSettings | null;
+  /** Membership conflict and reciprocity policies, merged across `extends`. */
+  readonly membership: Readonly<MembershipConfig>;
   /**
    * Upstream cssdoc providers this file consumes (this file's own — NOT inherited via `extends`, which
    * carries configuration, not components). Resolve with {@link resolveProviders}.
@@ -735,6 +776,7 @@ export class CssDocConfigFile {
     this.prose = init.prose;
     this.remarks = init.remarks;
     this.providers = init.providers;
+    const membership = { ...DEFAULT_MEMBERSHIP };
     const severities: Record<string, RuleSeverityOverride> = {};
     const naming: NamingOverride = {};
     const ruleOptions: RuleOptionsConfig = {};
@@ -748,6 +790,7 @@ export class CssDocConfigFile {
       if (layer.overrides === null) overrides.length = 0;
       else overrides.push(...layer.overrides);
       mergeNaming(naming, layer.naming);
+      mergeMembership(membership, layer.membership);
       mergeRuleOptions(ruleOptions, layer.ruleOptions);
       mergeRender(render, layer.render);
       if (layer.globalPrecedence !== undefined) {
@@ -757,6 +800,7 @@ export class CssDocConfigFile {
     }
 
     this.ruleSeverities = severities;
+    this.membership = membership;
     this.ruleOverrides = overrides;
     this.naming = naming;
     this.ruleOptions = ruleOptions;
@@ -922,6 +966,7 @@ export class CssDocConfigFile {
         inlineComments: raw.inlineComments,
         prose,
         remarks,
+        membership: raw.membership,
         ...providerAndRenderSettings(raw, filePath),
         ruleOptions: ruleOptions ?? (raw.ruleOptions === null ? null : {}),
       });

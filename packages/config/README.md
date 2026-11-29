@@ -48,6 +48,10 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
       "troubleshooting": { "enabled": true, "visibility": "public" },
     },
   },
+  "membership": {
+    "conflicts": "unresolved",
+    "reciprocity": "infer",
+  },
   "ruleOptions": {
     "propertyNameForm": "either",
     "propertyNamespaces": ["acme"],
@@ -56,15 +60,16 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 }
 ```
 
-| Field            | Meaning                                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `extends`        | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                         |
-| `noStandardTags` | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                      |
-| `tagDefinitions` | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`.      |
-| `supportForTags` | Enable/disable specific tags by name.                                                                                           |
-| `prose`          | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                             |
-| `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                |
-| `ruleOptions`    | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists. |
+| Field            | Meaning                                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extends`        | Paths (local `./…` or package specifiers) to other `cssdoc.json` files to inherit from.                                                                                                                                |
+| `noStandardTags` | Disable every built-in standard tag; only `tagDefinitions` stay supported.                                                                                                                                             |
+| `tagDefinitions` | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`.                                                                                             |
+| `supportForTags` | Enable/disable specific tags by name.                                                                                                                                                                                  |
+| `prose`          | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                                                                                                                    |
+| `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                                                                                                       |
+| `membership`     | Resolve membership claims with `conflicts` (`unresolved`, `prefer-child`, `prefer-unique-parent`) and `reciprocity` (`infer`, `require`). Omitted fields use the documented defaults; `null` resets to those defaults. |
+| `ruleOptions`    | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists.                                                                                        |
 
 `ruleOptions.tagOrder` accepts `remarks`, `remarks.<kind>`, `example`, and
 `example.<label>` entries. A specific kind or label overrides its parent entry; unlisted blocks

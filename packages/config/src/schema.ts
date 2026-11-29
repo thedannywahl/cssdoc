@@ -267,6 +267,25 @@ export const cssDocSchema: Record<string, unknown> = {
         },
       ],
     },
+    membership: {
+      description:
+        "Membership conflict and reciprocity policies; null resets inherited policies or fields to defaults.",
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            conflicts: {
+              enum: ["unresolved", "prefer-child", "prefer-unique-parent", null],
+            },
+            reciprocity: {
+              enum: ["infer", "require", null],
+            },
+          },
+        },
+      ],
+    },
     rules: {
       description: "Per-rule severity overrides (off/warn/error); null clears inherited settings.",
       type: ["object", "null"],
