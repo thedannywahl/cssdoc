@@ -832,6 +832,40 @@ test("unclosed Markdown fences are opt-in and point to the authored prose block"
   ).toEqual([{ line: 2, column: 4 }]);
 });
 
+test("Markdown syntax in plain prose is opt-in and respects the effective prose mode", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setProseSettings({ mode: "plain" });
+  const plainProse = createIndex(
+    `/** @component example - Component.
+ * @remarks - **Formatted** details.
+ */
+.example {}`,
+    { configuration },
+  );
+  expect(lintModel(plainProse).map((diagnostic) => diagnostic.rule)).not.toContain(
+    "markdown-in-plain-prose",
+  );
+  const markdownDiagnostics = lintModel(
+    plainProse,
+    resolveRuleSeverities({ "markdown-in-plain-prose": "error" }),
+  ).filter(({ rule }) => rule === "markdown-in-plain-prose");
+  expect(markdownDiagnostics.map(({ span }) => span?.start)).toEqual([{ line: 2, column: 15 }]);
+  const markdownConfiguration = new CssDocConfiguration();
+  markdownConfiguration.setProseSettings({ mode: "markdown" });
+  expect(
+    lintModel(
+      createIndex(
+        `/** @component example - Component.
+ * @remarks - **Formatted** details.
+ */
+.example {}`,
+        { configuration: markdownConfiguration },
+      ),
+      resolveRuleSeverities({ "markdown-in-plain-prose": "error" }),
+    ).map(({ rule }) => rule),
+  ).not.toContain("markdown-in-plain-prose");
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

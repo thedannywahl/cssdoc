@@ -8,7 +8,11 @@
  */
 import type { ExampleFilter } from "@cssdoc/core";
 import { parseCssDocPropertyName } from "@cssdoc/core/lite";
-import { unclosedMarkdownFenceRange, unsafeMarkdownLinkRanges } from "@cssdoc/core/prose";
+import {
+  markdownSyntaxRanges,
+  unclosedMarkdownFenceRange,
+  unsafeMarkdownLinkRanges,
+} from "@cssdoc/core/prose";
 import type {
   ClassUsage,
   CssDocIndex,
@@ -697,6 +701,7 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
     diagnostics.push(
       ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
       ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+      ...markdownInPlainProseDiagnostics(tag, recordInfo.entry.name),
       ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
       ...unclosedMarkdownFenceDiagnostics(tag, recordInfo.entry.name),
       ...(tag.inlineTagCandidates ?? [])
@@ -744,6 +749,20 @@ function unclosedMarkdownFenceDiagnostics(tag: AuthoredTag, recordName: string):
       tag.span ?? prose.span,
     ),
   ];
+}
+
+/** Reports Markdown formatting in prose configured for plain-text rendering. */
+function markdownInPlainProseDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  const { prose } = tag;
+  if (!tag.known || !tag.enabled || prose?.mode !== "plain") return [];
+  return markdownSyntaxRanges(prose.text).map(({ start, end, kind }) =>
+    grammarDiagnostic(
+      "markdown-in-plain-prose",
+      `Markdown ${kind} syntax appears in prose configured for plain-text rendering.`,
+      recordName,
+      sourceTextRange(prose.text, prose.span?.start, start, end),
+    ),
+  );
 }
 
 /** Resolves a supported remark occurrence's specific or parent order position. */
