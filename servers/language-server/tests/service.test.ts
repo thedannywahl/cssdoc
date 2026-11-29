@@ -93,6 +93,63 @@ test("consumer diagnostics apply file-specific severities from the relevant scop
   ).toBe(2);
 });
 
+test("consumer property hover and definition use source indexes and refresh with the project", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const first = createIndex(
+    '/** @component card */ @property --card-gap { syntax: "<length>"; inherits: false; initial-value: 4px; } .card {}',
+    { file: "/app/card.css" },
+  );
+  service.setIndex(first);
+  const markup = '<div style="gap: var(--card-gap)"></div>';
+  const position = positionAt(markup.indexOf("--card-gap") + 2);
+  expect(service.hover(markup, position)?.contents).toContain("--card-gap");
+  expect(service.definition(markup, position)?.uri).toBe("/app/card.css");
+  service.setIndex(createIndex(""));
+  expect(service.hover(markup, position)).toBeUndefined();
+  expect(service.definition(markup, position)).toBeUndefined();
+});
+
+test("workspace scope selection doesn't expose another workspace's records", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const index = createIndex("/** @component card */ .card {}", { file: "/app/card.css" });
+  service.setScopes([
+    { dir: "/app", workspaceRoot: "/app", index, severities: DEFAULT_RULE_SEVERITIES, naming: {} },
+  ]);
+  const markup = '<div class="card"></div>';
+  const position = positionAt(markup.indexOf("card") + 1);
+  expect(service.hover(markup, position, "/app/page.html", "html")?.contents).toContain("card");
+  expect(service.hover(markup, position, "/other/page.html", "html")).toBeUndefined();
+  expect(service.definition(markup, position, "/other/page.html", "html")).toBeUndefined();
+  service.setScopes([
+    { dir: "/app", workspaceRoot: "/app", index, severities: DEFAULT_RULE_SEVERITIES, naming: {} },
+    { dir: "", index, severities: DEFAULT_RULE_SEVERITIES, naming: {} },
+  ]);
+  expect(service.hover(markup, position, "/other/page.html", "html")?.contents).toContain("card");
+});
+
+test.each([
+  ["javascript", "const styles = css`/** @", "`;"],
+  ["javascriptreact", "const styles = css`/** @", "`;"],
+  ["typescript", "const styles = css`/** @", "`;"],
+  ["markdown", "```css\n/** @", "\n```"],
+  ["mdx", "```css\n/** @", "\n```"],
+])("recognizes %s embedded CSS without a file extension", (languageId, before, after) => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `${before}${after}`;
+  const lines = before.split("\n");
+  const position = { line: lines.length - 1, character: lines.at(-1)!.length };
+  expect(
+    service.completions(text, position, undefined, languageId).map((item) => item.label),
+  ).toContain("@component");
+});
+
+test("malformed authoring CSS returns no hover or definition instead of throwing", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const css = ".card { color:";
+  expect(service.hover(css, positionAt(2), "/app/card.css", "css")).toBeUndefined();
+  expect(service.definition(css, positionAt(2), "/app/card.css", "css")).toBeUndefined();
+});
+
 test("completions in a class attribute suggest the component's modifiers", () => {
   const text = `<button class="button ">x</button>`;
   const labels = sharedService
