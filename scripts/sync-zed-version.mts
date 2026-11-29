@@ -7,9 +7,8 @@ import type { NamedRegExp } from "../packages/regex/src/index.ts";
 import type { CaptureNames } from "./generated/regex-capture-names.ts";
 
 /** Generated named-capture contract shared by the version field patterns. */
-type VersionCaptureName = CaptureNames["sync-zed-version.ZED_EXTENSION_VERSION"];
 /** A version field path and its typed matching pattern. */
-type VersionField = readonly [path: string, pattern: NamedRegExp<VersionCaptureName>];
+type VersionField = readonly [path: string, pattern: NamedRegExp<string>];
 /** A validated version-file update planned by the sync operation. */
 type VersionChange = { file: string; path: string; current: string; content: string };
 
@@ -20,16 +19,24 @@ const LANGUAGE_SERVER_VERSION = RELEASE_VERSION;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture names come from generated regex declarations. */
 /** Matches the extension manifest's version declaration. */
 const ZED_EXTENSION_VERSION =
-  /^(?<prefix>version = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<VersionCaptureName>;
+  /^(?<prefix>version = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<
+    CaptureNames["sync-zed-version.ZED_EXTENSION_VERSION"]
+  >;
 /** Matches the cssdoc-zed Cargo manifest version declaration. */
 const ZED_CARGO_VERSION =
-  /^(?<prefix>\[package\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<VersionCaptureName>;
+  /^(?<prefix>\[package\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<
+    CaptureNames["sync-zed-version.ZED_CARGO_VERSION"]
+  >;
 /** Matches the cssdoc-zed Cargo lockfile version declaration. */
 const ZED_LOCK_VERSION =
-  /^(?<prefix>\[\[package\]\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<VersionCaptureName>;
+  /^(?<prefix>\[\[package\]\]\nname = "cssdoc-zed"\nversion = ")(?<version>[^"]+)(?<suffix>")$/gmu as NamedRegExp<
+    CaptureNames["sync-zed-version.ZED_LOCK_VERSION"]
+  >;
 /** Matches the Zed extension's Rust version constant. */
 const ZED_RUST_VERSION =
-  /^(?<prefix>const VERSION: &str = ")(?<version>[^"]+)(?<suffix>";)$/gmu as NamedRegExp<VersionCaptureName>;
+  /^(?<prefix>const VERSION: &str = ")(?<version>[^"]+)(?<suffix>";)$/gmu as NamedRegExp<
+    CaptureNames["sync-zed-version.ZED_RUST_VERSION"]
+  >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Zed files whose versions must match the language-server package version. */
 const fields: readonly VersionField[] = [

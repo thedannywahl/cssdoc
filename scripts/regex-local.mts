@@ -258,7 +258,7 @@ function localSourcePaths(root: string): string[] {
     [
       "{packages,emitters,generators,plugins,servers,syntaxes}/**/src/**/*.{ts,tsx,mts,cts}",
       "docs/.vitepress/**/*.{ts,tsx}",
-      "scripts/*.{ts,mjs}",
+      "scripts/*.{ts,mts,mjs}",
     ],
     {
       cwd: root,
