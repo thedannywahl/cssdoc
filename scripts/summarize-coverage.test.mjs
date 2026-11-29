@@ -50,7 +50,7 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
   expect(report.packages.scripts.lines).toEqual({ covered: 0, total: 0, pct: null });
   expect(report.packages["syntaxes/cssdoc/tmlanguage"].lines.covered).toBe(1);
   const metadata = JSON.parse(readFileSync(join(dir, "metadata.json"), "utf8"));
-  expect(metadata.testInventory).toContain("seven root script suites");
+  expect(metadata.testInventory).toContain("root script tests");
   expect(metadata.sourceScope).toContain("packages/*/{src,bin}/**/*.{ts,tsx,js,jsx,mjs,cjs}");
 });
 
