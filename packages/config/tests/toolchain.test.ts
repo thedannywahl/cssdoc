@@ -303,6 +303,9 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
   await expect(
     eslint.isPathIgnored(join(root, "servers/zed/target/.rustc_info.json")),
   ).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(join(root, ".coverage-reports/.tmp/coverage.json")),
+  ).resolves.toBe(true);
 });
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {

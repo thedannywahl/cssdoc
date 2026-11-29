@@ -20,6 +20,7 @@ export default defineConfig([
       "**/node_modules/**",
       "**/dist/**",
       "**/coverage/**",
+      "**/.coverage-reports/**",
       "**/.fallow-reports/**",
       "**/.vitest/**",
       "**/.vitepress/cache/**",
