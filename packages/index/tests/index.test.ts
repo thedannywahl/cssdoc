@@ -1137,8 +1137,8 @@ test("allCustomProperties pairs each property with its record", () => {
       syntaxSource: "css",
       inherits: true,
       inheritsSource: "css",
-      defaultValue: "0",
-      defaultValueSource: "css",
+      initialValue: "0",
+      initialValueSource: "css",
     },
     record: "progress",
   });

@@ -2444,8 +2444,8 @@ test("parts come from scoped child selectors; consumed + declared custom propert
       syntaxSource: "css",
       inherits: true,
       inheritsSource: "css",
-      defaultValue: "0",
-      defaultValueSource: "css",
+      initialValue: "0",
+      initialValueSource: "css",
     },
   ]);
 });

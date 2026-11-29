@@ -174,8 +174,9 @@ interface CssDocEntry {
     syntaxSource?: "css" | "authored";
     inherits?: boolean;
     inheritsSource?: "css" | "authored";
+    initialValue?: string;
+    initialValueSource?: "css" | "authored";
     defaultValue?: string;
-    defaultValueSource?: "css" | "authored";
     description?: string;
   }[];
   examples: string[];

@@ -59,8 +59,8 @@ test("merges authored facets with declarations and selector-derived members", ()
     syntaxSource: "css",
     inherits: false,
     inheritsSource: "css",
-    defaultValue: "4px",
-    defaultValueSource: "css",
+    initialValue: "4px",
+    initialValueSource: "css",
     description: "Spacing.",
   });
   expect(entry.functions).toContainEqual({
@@ -169,8 +169,9 @@ test("CSS property descriptors take precedence over conflicting authored descrip
     syntaxSource: "css",
     inherits: false,
     inheritsSource: "css",
-    defaultValue: "4px",
-    defaultValueSource: "css",
+    initialValue: "4px",
+    initialValueSource: "css",
+    defaultValue: "2px",
     description: "A documented value.",
   });
 });
@@ -189,8 +190,9 @@ test("authored property descriptors fill gaps in CSS registrations and retain pr
     syntaxSource: "authored",
     inherits: false,
     inheritsSource: "authored",
+    initialValue: "2px",
+    initialValueSource: "authored",
     defaultValue: "2px",
-    defaultValueSource: "authored",
     description: "A documented value.",
   });
 });

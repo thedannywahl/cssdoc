@@ -297,7 +297,9 @@ export interface DocCssProperty {
   syntax?: string;
   /** Authored inheritance descriptor, when supplied. */
   inherits?: boolean;
-  /** Authored default value, when supplied. */
+  /** Authored initial-value descriptor, when supplied. */
+  initialValue?: string;
+  /** Legacy authored documentation default, when supplied. */
   defaultValue?: string;
   /** Authored descriptive prose, when supplied. */
   description?: string;
@@ -881,7 +883,7 @@ function parsedPropertyMetadata(
 /** Applies one parsed metadata value to the property descriptor accumulator. */
 function applyPropertyMetadata(
   metadata: ParsedPropertyMetadata,
-  values: { syntax?: string; inherits?: boolean; initial?: string },
+  values: { syntax?: string; inherits?: boolean; initialValue?: string },
 ): void {
   if (metadata.tag === "syntax" && metadata.value) {
     const quoted = QUOTED_PROPERTY_SYNTAX.exec(metadata.value);
@@ -889,7 +891,7 @@ function applyPropertyMetadata(
     return;
   }
   if (metadata.tag === "initial" && metadata.value) {
-    values.initial = metadata.value;
+    values.initialValue = metadata.value;
     return;
   }
   if (metadata.tag !== "inherits") return;
@@ -902,10 +904,10 @@ function applyPropertyMetadata(
 function cssPropertyMetadata(
   rest: string,
   configuration: CssDocConfiguration,
-): { header: string; syntax?: string; inherits?: boolean; initial?: string } {
+): { header: string; syntax?: string; inherits?: boolean; initialValue?: string } {
   const firstLineEnd = rest.search(FIRST_LINE_END);
   const header = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-  const values: { syntax?: string; inherits?: boolean; initial?: string } = {};
+  const values: { syntax?: string; inherits?: boolean; initialValue?: string } = {};
   const ranges: Array<{ start: number; end: number }> = [];
   for (const tag of scanInlineMetadata(header, configuration)) {
     const metadata = parsedPropertyMetadata(tag, header);
@@ -1291,7 +1293,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
         name: propertyName.canonicalName,
         syntax: metadata.syntax ?? propMatch.groups.syntax,
         ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
-        ...(metadata.initial === undefined ? {} : { defaultValue: metadata.initial }),
+        ...(metadata.initialValue === undefined ? {} : { initialValue: metadata.initialValue }),
         description: description ? normalizeMultilineDescription(description) : undefined,
       });
     }

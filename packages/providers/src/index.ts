@@ -1104,12 +1104,10 @@ function propertyDescriptorConflictDiagnostics(
 ): Diagnostic[] {
   const tags = recordInfo.authoredDocTags ?? [];
   const diagnostics: Diagnostic[] = [];
-  let latestPropertyName: string | undefined;
   for (const tag of tags) {
     if (!tag.known || !tag.enabled) continue;
     if (tag.canonicalName === "cssproperty") {
       const property = parseCssDocPropertyName(tag.argument);
-      latestPropertyName = property?.canonicalName;
       if (property) {
         diagnostics.push(
           ...cssPropertyTagDescriptorDiagnostics(
@@ -1120,19 +1118,7 @@ function propertyDescriptorConflictDiagnostics(
           ),
         );
       }
-      continue;
     }
-    if (tag.canonicalName !== "defaultValue" || !latestPropertyName) continue;
-    const value = tag.argument.trim();
-    if (!value) continue;
-    const conflict = propertyDescriptorConflictDiagnostic(
-      recordInfo,
-      tag,
-      latestPropertyName,
-      "initial",
-      value,
-    );
-    if (conflict) diagnostics.push(conflict);
   }
   return diagnostics;
 }

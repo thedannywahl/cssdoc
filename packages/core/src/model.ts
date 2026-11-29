@@ -168,10 +168,12 @@ export interface CssPropertyDeclared {
   inherits?: boolean;
   /** Whether `inherits` came from the CSS registration or authored documentation. */
   inheritsSource?: "css" | "authored";
-  /** The default value (`@property` `initial-value`, or an authored `@defaultValue`), when known. */
+  /** The registered CSS `initial-value` or authored `{@initial}` value, when known. */
+  initialValue?: string;
+  /** Whether `initialValue` came from the CSS registration or authored metadata. */
+  initialValueSource?: "css" | "authored";
+  /** An authored documentation default from the legacy `@defaultValue` tag, when present. */
   defaultValue?: string;
-  /** Whether `defaultValue` came from the CSS registration or authored documentation. */
-  defaultValueSource?: "css" | "authored";
   /** Prose from a `@cssproperty` doc tag, when authored. */
   description?: string;
 }

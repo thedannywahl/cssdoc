@@ -9,6 +9,7 @@
 import {
   type CssDocConfiguration,
   type ExampleFilter,
+  type CssPropertyDeclared,
   type StructureNode,
   literalMarkdownText,
   parseStructureRecordRef as parseBaseStructureRecordRef,
@@ -1325,6 +1326,21 @@ function stateHoverRow(
   return `- ${context.styled(name, "variable")}${dash(state.description)}`;
 }
 
+/** Formats one custom-property row with its registered initial and documentation default values. */
+function customPropertyHoverRow(
+  property: RecordHoverEntry["cssPropertiesDeclared"][number],
+  context: RecordHoverContext,
+): string {
+  const syntax = property.syntax ? `: ${linkedSyntax(property.syntax)}` : "";
+  const initialValue =
+    property.initialValue === undefined ? "" : ` (initial ${codeSpan(property.initialValue)})`;
+  const defaultValue =
+    property.defaultValue === undefined || property.defaultValue === property.initialValue
+      ? ""
+      : ` (default ${codeSpan(property.defaultValue)})`;
+  return `- ${context.styled(property.name, "variable")}${syntax}${initialValue}${defaultValue}${dash(property.description)}`;
+}
+
 /** Adds modifier, part, state, and property lists to the hover. */
 function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverContext): void {
   setHoverList(
@@ -1375,13 +1391,7 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "customProperties",
     "symbol-variable",
     "Custom properties",
-    entry.cssPropertiesDeclared.map((property) => {
-      const syntax = property.syntax ? `: ${linkedSyntax(property.syntax)}` : "";
-      const defaultValue = property.defaultValue
-        ? ` (default ${codeSpan(property.defaultValue)})`
-        : "";
-      return `- ${context.styled(property.name, "variable")}${syntax}${defaultValue}${dash(property.description)}`;
-    }),
+    entry.cssPropertiesDeclared.map((property) => customPropertyHoverRow(property, context)),
   );
 }
 
@@ -2171,24 +2181,54 @@ function appendPropertyHoverValue(lines: string[], label: string, value: string 
   if (value) lines.push("", `${label}: ${codeSpan(value)}`);
 }
 
+/** Appends the registered/current value and any distinct authored documentation default. */
+function appendDocumentedPropertyValues(
+  lines: string[],
+  declared: string | undefined,
+  initialValue: string | undefined,
+  defaultValue: string | undefined,
+): void {
+  appendPropertyHoverValue(lines, "Value", declared ?? initialValue ?? defaultValue);
+  if (defaultValue !== undefined && defaultValue !== initialValue) {
+    appendPropertyHoverValue(lines, "Default", defaultValue);
+  }
+}
+
+/** Validates one registered initial value or authored documentation default. */
+function propertyValueDiagnostic(
+  property: CssPropertyDeclared,
+  recordName: string,
+  label: string,
+  value: string,
+  span: Diagnostic["span"],
+): Diagnostic | undefined {
+  if (!property.syntax) return undefined;
+  const match = matchesSyntax(property.syntax, value);
+  if (match.skipped || match.ok) return undefined;
+  return warn({
+    aspect: "custom-property",
+    rule: "invalid-default-value",
+    message: `${label} ${codeSpan(value)} of ${codeSpan(property.name)} doesn't match its syntax ${codeSpan(property.syntax)}.`,
+    record: recordName,
+    span,
+  });
+}
+
 /** Providers for custom property documentation and usage. */
 export const customProperty = {
-  /** Author-side: a registered property's default (`initial-value`/`@defaultValue`) must match its syntax. */
+  /** Author-side: registered initial values and authored defaults must match their syntax. */
   model(index: CssDocIndex): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const { property, record: propertyRecord } of index.allCustomProperties()) {
-      if (!property.syntax || property.defaultValue === undefined) continue;
-      const m = matchesSyntax(property.syntax, property.defaultValue);
-      if (m.skipped || m.ok) continue;
-      out.push(
-        warn({
-          aspect: "custom-property",
-          rule: "invalid-default-value",
-          message: `Default ${codeSpan(property.defaultValue)} of ${codeSpan(property.name)} doesn't match its syntax ${codeSpan(property.syntax)}.`,
-          record: propertyRecord,
-          span: index.location(propertyRecord, memberKey("property", property.name))?.span,
-        }),
-      );
+      const span = index.location(propertyRecord, memberKey("property", property.name))?.span;
+      for (const [label, value] of [
+        ["Initial value", property.initialValue],
+        ["Default", property.defaultValue],
+      ] as const) {
+        if (value === undefined) continue;
+        const diagnostic = propertyValueDiagnostic(property, propertyRecord, label, value, span);
+        if (diagnostic) out.push(diagnostic);
+      }
     }
     return out;
   },
@@ -2269,7 +2309,7 @@ export const customProperty = {
     if (!found && declared === undefined) return undefined;
     const p = found?.record.entry.cssPropertiesDeclared[found.index];
     const lines = [`${codeSpan(name)}${p?.syntax ? ` — ${linkedSyntax(p.syntax)}` : ""}`];
-    appendPropertyHoverValue(lines, "Value", declared ?? p?.defaultValue);
+    appendDocumentedPropertyValues(lines, declared, p?.initialValue, p?.defaultValue);
     // The value it computes to, following `var()` references through the sheet (dev-tools style).
     appendPropertyHoverValue(lines, "Resolves to", resolved);
     if (p?.description) lines.push("", p.description);

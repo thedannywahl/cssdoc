@@ -909,24 +909,48 @@ test("conflicting authored property descriptors are diagnosed without overriding
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "property-descriptor-conflict",
   );
-  expect(diagnostics).toHaveLength(4);
+  expect(diagnostics).toHaveLength(3);
   expect(diagnostics.every(({ span }) => span !== undefined)).toBe(true);
   expect(
     sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(
-      ({ name, syntax, inherits, defaultValue }) => ({ name, syntax, inherits, defaultValue }),
+      ({ name, syntax, inherits, initialValue, defaultValue }) => ({
+        name,
+        syntax,
+        inherits,
+        initialValue,
+        defaultValue,
+      }),
     ),
   ).toEqual([
-    { name: "--default", syntax: "*", inherits: true, defaultValue: "4px" },
-    { name: "--inherits", syntax: "*", inherits: true, defaultValue: undefined },
-    { name: "--initial", syntax: "*", inherits: true, defaultValue: "2px" },
-    { name: "--syntax", syntax: "<color>", inherits: undefined, defaultValue: undefined },
+    { name: "--default", syntax: "*", inherits: true, initialValue: "4px", defaultValue: "2px" },
+    {
+      name: "--inherits",
+      syntax: "*",
+      inherits: true,
+      initialValue: undefined,
+      defaultValue: undefined,
+    },
+    {
+      name: "--initial",
+      syntax: "*",
+      inherits: true,
+      initialValue: "2px",
+      defaultValue: undefined,
+    },
+    {
+      name: "--syntax",
+      syntax: "<color>",
+      inherits: undefined,
+      initialValue: undefined,
+      defaultValue: undefined,
+    },
   ]);
 });
 
 test("matching authored property descriptors don't conflict with CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --value {@syntax '<length>'} {@inherits false} - A value.
- * @defaultValue 4px
+ * @cssproperty --value {@syntax '<length>'} {@inherits false} {@initial 4px} - A value.
+ * @defaultValue 2px
  */
 .example {}
 @property --value { syntax: "<length>"; inherits: false; initial-value: 4px; }`);
@@ -2436,7 +2460,7 @@ test("component hover card: full renders every present facet, compact shows coun
   expect(full).toContain("**$(symbol-field) Parts**");
   // The `<length>` syntax links out to its MDN reference page.
   expect(full).toContain(
-    '- <code style="color:var(--vscode-symbolIcon-variableForeground);">--button-radius</code>: [`<length>`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) (default `4px`) — The corner radius.',
+    '- <code style="color:var(--vscode-symbolIcon-variableForeground);">--button-radius</code>: [`<length>`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) (initial `4px`) — The corner radius.',
   );
   // Accessibility renders; a deprecated modifier gets the themed HTML accent.
   expect(full).toContain("$(accessibility) Give icon-only buttons an aria-label.");

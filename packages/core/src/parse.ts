@@ -481,8 +481,8 @@ function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
     ...(syntax === undefined ? {} : { syntaxSource: "css" as const }),
     inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
     ...(inherits === undefined ? {} : { inheritsSource: "css" as const }),
-    defaultValue: initial === undefined ? undefined : initial.trim(),
-    ...(initial === undefined ? {} : { defaultValueSource: "css" as const }),
+    initialValue: initial === undefined ? undefined : initial.trim(),
+    ...(initial === undefined ? {} : { initialValueSource: "css" as const }),
   });
 }
 
@@ -1263,18 +1263,27 @@ function inheritsDescriptorFields(
   };
 }
 
-/** Merges the initial-value descriptor while preserving its source. */
-function initialDescriptorFields(
+/** Merges the registered initial-value descriptor while preserving its source. */
+function initialValueDescriptorFields(
   existing: CssPropertyDeclared | undefined,
   authored: ParsedDoc["cssProperties"][number],
-): Pick<CssPropertyDeclared, "defaultValue" | "defaultValueSource"> {
-  const defaultValue = existing?.defaultValue ?? authored.defaultValue;
-  if (defaultValue === undefined) return {};
+): Pick<CssPropertyDeclared, "initialValue" | "initialValueSource"> {
+  const initialValue = existing?.initialValue ?? authored.initialValue;
+  if (initialValue === undefined) return {};
   return {
-    defaultValue,
-    defaultValueSource:
-      existing?.defaultValue === undefined ? "authored" : (existing.defaultValueSource ?? "css"),
+    initialValue,
+    initialValueSource:
+      existing?.initialValue === undefined ? "authored" : (existing.initialValueSource ?? "css"),
   };
+}
+
+/** Retains legacy documentation defaults separately from registered initial values. */
+function legacyDefaultValueFields(
+  existing: CssPropertyDeclared | undefined,
+  authored: ParsedDoc["cssProperties"][number],
+): Pick<CssPropertyDeclared, "defaultValue"> {
+  const defaultValue = existing?.defaultValue ?? authored.defaultValue;
+  return defaultValue === undefined ? {} : { defaultValue };
 }
 
 /** Combines authored property prose and descriptor gaps with the current entry. */
@@ -1286,7 +1295,8 @@ function mergePropertyDescription(
     name: prop.name,
     ...syntaxDescriptorFields(existing, prop),
     ...inheritsDescriptorFields(existing, prop),
-    ...initialDescriptorFields(existing, prop),
+    ...initialValueDescriptorFields(existing, prop),
+    ...legacyDefaultValueFields(existing, prop),
     description: prop.description ?? existing?.description,
   };
 }
