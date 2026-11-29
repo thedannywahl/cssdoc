@@ -66,6 +66,10 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 | `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                                |
 | `ruleOptions`    | Set tag-order entries, property-name policy, property namespaces, and accepted `@since` format. Arrays replace inherited lists. |
 
+`ruleOptions.tagOrder` accepts `remarks`, `remarks.<kind>`, `example`, and
+`example.<label>` entries. A specific kind or label overrides its parent entry; unlisted blocks
+don't constrain ordering. Custom `@since` patterns must match the complete identifier.
+
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses
 `plain`. Emitter integration is still in progress.

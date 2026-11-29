@@ -423,6 +423,16 @@ test("1.0 rule options replace arrays, reset fields, and validate since patterns
     const invalid = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(invalid.getErrorSummary()).toContain("Invalid sinceFormat pattern");
     expect(invalid.ruleOptions).toEqual({});
+
+    write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.Usage"] } });
+    const invalidOrder = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(invalidOrder.getErrorSummary()).toContain("must match pattern");
+    expect(invalidOrder.ruleOptions).toEqual({});
+
+    write("cssdoc.json", { ruleOptions: { tagOrder: ["example.docs", "example.docs"] } });
+    const duplicateOrder = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(duplicateOrder.getErrorSummary()).toContain('Duplicate tagOrder entry "example.docs"');
+    expect(duplicateOrder.ruleOptions).toEqual({});
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

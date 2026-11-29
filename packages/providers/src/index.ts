@@ -42,6 +42,12 @@ import {
   type UsageOptions,
 } from "./types.ts";
 
+/** SemVer 2.0.0, including valid prerelease and build identifiers. */
+const SEMVER_VERSION: RegExp =
+  /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+/** Splits a version identifier from any malformed trailing prose. */
+const ARGUMENT_WHITESPACE: RegExp = /\s/u;
+
 export * from "./types.ts";
 export * from "./syntax.ts";
 export {
@@ -90,6 +96,62 @@ function grammarDiagnostic(
   span: Diagnostic["span"],
 ): Diagnostic {
   return { aspect: "grammar", rule, message, record: recordName, span, severity: "warning" };
+}
+
+/** Maps an authored tag-text range to its original source positions. */
+function authoredTagRange(
+  tag: NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number],
+  start: number,
+  end: number,
+): Diagnostic["span"] {
+  const base = tag.span;
+  if (!base) return undefined;
+  const positionAt = (offset: number) => {
+    let { line } = base.start;
+    let { column } = base.start;
+    for (let index = 0; index < offset; index++) {
+      if (tag.text[index] === "\r") {
+        if (tag.text[index + 1] === "\n" && index + 1 < offset) index++;
+        line++;
+        column = 1;
+      } else if (tag.text[index] === "\n") {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+    }
+    return { line, column };
+  };
+  return { start: positionAt(start), end: positionAt(end) };
+}
+
+/** Returns the source range of an argument token, when it occurs in the authored header. */
+function argumentTokenRange(
+  tag: NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number],
+  token: string,
+): Diagnostic["span"] {
+  const start = tag.text.indexOf(token, tag.text.indexOf("@") + tag.name.length + 1);
+  return start === -1 ? tag.span : authoredTagRange(tag, start, start + token.length);
+}
+
+/** Applies the effective `@since` format without changing the authored value. */
+function sinceFormatDiagnostic(
+  tag: NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number],
+  recordName: string,
+  format: RuleOptions["sinceFormat"],
+): Diagnostic | undefined {
+  if (tag.canonicalName !== "since" || format === undefined || format === "any") return undefined;
+  const identifier = tag.argument.split(ARGUMENT_WHITESPACE, 1)[0];
+  if (!identifier) return undefined;
+  const pattern = format === "semver" ? SEMVER_VERSION : new RegExp(`^(?:${format.pattern})$`, "u");
+  if (pattern.test(identifier)) return undefined;
+  return grammarDiagnostic(
+    "since-format",
+    `@since value ${JSON.stringify(identifier)} does not match the configured format.`,
+    recordName,
+    argumentTokenRange(tag, identifier),
+  );
 }
 
 /** Classifies unknown and disabled tags and remark kinds without changing the parsed model. */
@@ -165,9 +227,148 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
   return diagnostics;
 }
 
+/** The source-preserved representation of one authored block tag. */
+type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
+
+/** Resolves a supported remark occurrence's specific or parent order position. */
+function remarkOrderPosition(
+  tag: AuthoredTag,
+  positions: ReadonlyMap<string, number>,
+): number | undefined {
+  if (tag.remarkKind !== undefined && (!tag.remarkKindKnown || tag.remarkKindEnabled === false)) {
+    return undefined;
+  }
+  const specific = tag.remarkKind === undefined ? undefined : `remarks.${tag.remarkKind}`;
+  return (specific === undefined ? undefined : positions.get(specific)) ?? positions.get("remarks");
+}
+
+/** Collects configured positions matched by an example's labels. */
+function exampleOrderMatches(
+  tag: AuthoredTag,
+  positions: ReadonlyMap<string, number>,
+): Array<{ label: string; position: number }> {
+  const labels = tag.exampleLabels ?? [];
+  return labels
+    .map((label) => ({ label, position: positions.get(`example.${label}`) }))
+    .filter((match): match is { label: string; position: number } => match.position !== undefined);
+}
+
+/** Marks an example whose labels resolve to multiple order positions. */
+function ambiguousExampleOrder(
+  tag: AuthoredTag,
+  matches: ReadonlyArray<{ label: string; position: number }>,
+): { ambiguous: readonly string[]; span?: Diagnostic["span"] } {
+  const afterTag = tag.text.indexOf("@") + tag.name.length + 1;
+  const starts = matches.map(({ label }) => tag.text.indexOf(label, afterTag));
+  if (starts.some((start) => start < 0)) {
+    return { ambiguous: matches.map(({ label }) => label), span: tag.span };
+  }
+  const start = Math.min(...starts);
+  const end = Math.max(...matches.map(({ label }, index) => starts[index] + label.length));
+  return {
+    ambiguous: matches.map(({ label }) => label),
+    span: authoredTagRange(tag, start, end),
+  };
+}
+
+/** Resolves a supported example's specific or parent order position. */
+function exampleOrderPosition(
+  tag: AuthoredTag,
+  positions: ReadonlyMap<string, number>,
+): { position?: number; ambiguous?: readonly string[]; span?: Diagnostic["span"] } {
+  const matches = exampleOrderMatches(tag, positions);
+  const distinctPositions = new Set(matches.map(({ position }) => position));
+  if (distinctPositions.size > 1) return ambiguousExampleOrder(tag, matches);
+  return {
+    position: matches[0]?.position ?? positions.get("example"),
+  };
+}
+
+/** Resolves the configured tag-order position for one authored occurrence. */
+function tagOrderPosition(
+  tag: AuthoredTag,
+  positions: ReadonlyMap<string, number>,
+): { position?: number; ambiguous?: readonly string[]; span?: Diagnostic["span"] } {
+  if (!tag.known || !tag.enabled) return {};
+  if (tag.canonicalName === "remarks") {
+    return { position: remarkOrderPosition(tag, positions) };
+  }
+  if (tag.canonicalName === "example") return exampleOrderPosition(tag, positions);
+  return {};
+}
+
+/** Checks ordering across configured remark kinds and example labels. */
+function tagOrderDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+  configuredOrder: readonly string[],
+): Diagnostic[] {
+  const positions = new Map(configuredOrder.map((entry, index) => [entry, index]));
+  const diagnostics: Diagnostic[] = [];
+  let previous: { position: number; description: string } | undefined;
+  for (const tag of recordInfo.authoredDocTags ?? []) {
+    const current = tagOrderPosition(tag, positions);
+    if (current.ambiguous) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "tag-order",
+          `Example labels ${current.ambiguous.map((label) => JSON.stringify(label)).join(", ")} match different configured positions.`,
+          recordInfo.entry.name,
+          current.span,
+        ),
+      );
+      continue;
+    }
+    if (current.position === undefined) continue;
+    const description =
+      tag.canonicalName === "remarks" && tag.remarkKind !== undefined
+        ? `@remarks ${tag.remarkKind}`
+        : tag.canonicalName === "example" && tag.exampleLabels?.length
+          ? `@example ${tag.exampleLabels.join(", ")}`
+          : `@${tag.name}`;
+    if (previous !== undefined && current.position < previous.position) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "tag-order",
+          `Block tag "${description}" is out of the configured order after "${previous.description}".`,
+          recordInfo.entry.name,
+          tag.span,
+        ),
+      );
+    }
+    previous = { position: current.position, description };
+  }
+  return diagnostics;
+}
+
 /** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
-function authoredTagDiagnostics(index: CssDocIndex): Diagnostic[] {
-  return index.records.flatMap(authoredTagDiagnosticsForRecord);
+function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
+  const formatDiagnostics = index.records.flatMap((recordInfo) =>
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
+      if (!tag.known || !tag.enabled) return [];
+      if (
+        tag.canonicalName === "remarks" &&
+        tag.remarkKind !== undefined &&
+        (!tag.remarkKindKnown || tag.remarkKindEnabled === false)
+      ) {
+        return [];
+      }
+      const diagnostic = sinceFormatDiagnostic(
+        tag,
+        recordInfo.entry.name,
+        ruleOptions?.sinceFormat,
+      );
+      return diagnostic ? [diagnostic] : [];
+    }),
+  );
+  return [
+    ...index.records.flatMap(authoredTagDiagnosticsForRecord),
+    ...formatDiagnostics,
+    ...(ruleOptions?.tagOrder?.length
+      ? index.records.flatMap((recordInfo) =>
+          tagOrderDiagnostics(recordInfo, ruleOptions.tagOrder ?? []),
+        )
+      : []),
+  ];
 }
 
 /** The aspect names covered, in a stable order (the extension point for future aspects). */
@@ -208,7 +409,7 @@ export function lintModel(
 ): Diagnostic[] {
   return applySeverities(
     [
-      ...authoredTagDiagnostics(index),
+      ...authoredTagDiagnostics(index, ruleOptions),
       ...record.model(index, naming, structureIgnore, siblingIndex, ruleOptions),
       ...modifier.model(index),
       ...part.model(index, naming),

@@ -336,8 +336,12 @@ export const cssDocSchema: Record<string, unknown> = {
             },
             tagOrder: {
               type: ["array", "null"],
-              description: "Ordered tag/kind/label entries; an empty array selects no entries.",
-              items: { type: "string", minLength: 1 },
+              description:
+                'Ordered entries: "remarks", "remarks.<kind>", "example", or "example.<label>"; an empty array selects no entries.',
+              items: {
+                type: "string",
+                pattern: String.raw`^(?:remarks|example)(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?$`,
+              },
             },
             propertyNameForm: {
               enum: ["either", "prefixed", "bare", null],

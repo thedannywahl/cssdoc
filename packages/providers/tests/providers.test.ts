@@ -140,6 +140,57 @@ test("duplicate singleton tags share canonical identity while repeatable tags re
   });
 });
 
+test("configured tag order and since formats diagnose without changing the model", () => {
+  const source = `/**
+ * @component button - A button.
+ * @remarks - General note.
+ * @remarks usage - First usage note.
+ * @example docs - Documentation example.
+ * @remarks compat - Compatibility note.
+ * @example docs, demo - Matches two configured positions.
+ * @since v1.2 - Introduced with the redesign.
+ * @remarks usage - Out of order usage note.
+ */
+.button {}`;
+  const sourceIndex = createIndex(source);
+  const entryBefore = JSON.stringify(sourceIndex.records[0].entry);
+  const ruleOptions = {
+    tagOrder: ["remarks", "remarks.usage", "example.docs", "remarks.compat", "example.demo"],
+    sinceFormat: "semver" as const,
+  };
+  const diagnostics = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({ "tag-order": "error", "since-format": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    ruleOptions,
+  ).filter(({ rule }) => rule === "tag-order" || rule === "since-format");
+
+  expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line, span?.start.column])).toEqual(
+    [
+      ["since-format", 8, 11],
+      ["tag-order", 7, 13],
+      ["tag-order", 9, 4],
+    ],
+  );
+  expect(diagnostics[1].message).toContain('"docs", "demo"');
+  expect(diagnostics[2].message).toContain('after "@remarks compat"');
+
+  const suppressed = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({ "tag-order": "off", "since-format": "off" }),
+    undefined,
+    undefined,
+    undefined,
+    ruleOptions,
+  );
+  expect(suppressed.some(({ rule }) => rule === "tag-order" || rule === "since-format")).toBe(
+    false,
+  );
+  expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(entryBefore);
+});
+
 test("block highlighting follows scanner ownership and configuration", () => {
   const text = [
     "/**",

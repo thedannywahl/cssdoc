@@ -24,6 +24,7 @@ import {
   type ModifierConventionInput,
   type StructureNode,
   type StructureVariant,
+  type CssDocTagDefinition,
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   isCssDocComment,
@@ -154,6 +155,10 @@ export interface AuthoredDocTag {
   canonicalName?: string;
   /** Full framing-free block content. */
   text: string;
+  /** Header argument before the prose divider, or the complete first-line argument if absent. */
+  argument: string;
+  /** Whether the first line contains a top-level prose divider. */
+  hasDivider: boolean;
   /** Whether the tag is registered in the active configuration. */
   known: boolean;
   /** Whether the registered tag is enabled. */
@@ -162,6 +167,8 @@ export interface AuthoredDocTag {
   allowMultiple?: boolean;
   /** Parsed kind for an `@remarks` block, when present. */
   remarkKind?: string;
+  /** Parsed labels for an `@example` block, when present. */
+  exampleLabels?: readonly string[];
   /** Whether the remark kind is built in or explicitly configured. */
   remarkKindKnown?: boolean;
   /** Whether the parsed remark kind is enabled. */
@@ -412,15 +419,25 @@ function commentPositionAt(text: string, offset: number, base: Position): Positi
   return { line, column };
 }
 
+/** Finds the first line boundary in a tag block. */
+function firstLineEnd(text: string): number {
+  let end = text.length;
+  for (const ending of ["\r", "\n"]) {
+    const offset = text.indexOf(ending);
+    if (offset !== -1 && offset < end) end = offset;
+  }
+  return end;
+}
+
+/** Returns the first-line argument after a tag name, excluding prose after a divider. */
+function authoredTagArgument(block: DocCommentBlock, tagEnd: number): string {
+  const end = firstLineEnd(block.text);
+  return block.text.slice(tagEnd, block.header?.argumentEnd ?? end).trim();
+}
+
 /** Finds the optional first-word kind of an `@remarks` header. */
 function authoredRemarkKind(block: DocCommentBlock, tagEnd: number): string | undefined {
-  let firstLineEnd = block.text.length;
-  for (const ending of ["\r", "\n"]) {
-    const offset = block.text.indexOf(ending);
-    if (offset !== -1 && offset < firstLineEnd) firstLineEnd = offset;
-  }
-  const argumentEnd = block.header?.argumentEnd ?? firstLineEnd;
-  const argument = block.text.slice(tagEnd, argumentEnd).trim();
+  const argument = authoredTagArgument(block, tagEnd);
   let firstWordEnd = argument.length;
   for (let index = 0; index < argument.length; index++) {
     if (argument[index] === " " || argument[index] === "\t") {
@@ -432,34 +449,78 @@ function authoredRemarkKind(block: DocCommentBlock, tagEnd: number): string | un
   return firstWord && !firstWord.startsWith("{@") ? firstWord : undefined;
 }
 
+/** Computes tag support and parsed remark-kind metadata. */
+function authoredTagSupport(
+  definition: CssDocTagDefinition | undefined,
+  configuration: CssDocConfiguration,
+  remarkKind: string | undefined,
+): Pick<
+  AuthoredDocTag,
+  "known" | "enabled" | "allowMultiple" | "remarkKindKnown" | "remarkKindEnabled"
+> {
+  const enabled = definition !== undefined && configuration.isTagSupported(definition);
+  return {
+    known: definition !== undefined,
+    enabled,
+    ...(definition === undefined ? {} : { allowMultiple: definition.allowMultiple }),
+    ...(remarkKind === undefined
+      ? {}
+      : {
+          remarkKindKnown: configuration.isRemarkKindKnown(remarkKind),
+          remarkKindEnabled: configuration.isRemarkKindEnabled(remarkKind),
+        }),
+  };
+}
+
+/** Reads the current example labels and advances only for an enabled example tag. */
+function authoredExampleLabels(
+  canonicalName: string | undefined,
+  enabled: boolean,
+  entry: CssDocEntry,
+  exampleIndex: { value: number },
+): readonly string[] | undefined {
+  if (canonicalName !== "example" || !enabled) return undefined;
+  const labels = entry.exampleLabels?.[exampleIndex.value];
+  exampleIndex.value++;
+  return labels;
+}
+
 /** Collects tag syntax, configured support, and source ranges for author-side diagnostics. */
 function authoredDocTags(
   blocks: readonly DocCommentBlock[],
   raw: string,
   base: Position | undefined,
   configuration: CssDocConfiguration,
+  entry: CssDocEntry,
 ): AuthoredDocTag[] {
+  const exampleIndex = { value: 0 };
   return blocks.map((block) => {
     const { name, tagEnd } = authoredDocTagName(block.text);
     const definition = configuration.tryGetTagDefinition(name);
     const canonicalName = definition?.canonicalName;
     const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
+    const support = authoredTagSupport(definition, configuration, remarkKind);
+    const exampleLabels = authoredExampleLabels(
+      canonicalName,
+      support.enabled,
+      entry,
+      exampleIndex,
+    );
     const start = base ? commentPositionAt(raw, block.start, base) : undefined;
     const end = base ? commentPositionAt(raw, block.end, base) : undefined;
     return {
       name,
       ...(canonicalName === undefined ? {} : { canonicalName }),
       text: block.text,
-      known: definition !== undefined,
-      enabled: definition !== undefined && configuration.isTagSupported(definition),
-      ...(definition === undefined ? {} : { allowMultiple: definition.allowMultiple }),
+      argument: authoredTagArgument(block, tagEnd),
+      hasDivider: block.header !== undefined,
+      ...support,
       ...(remarkKind === undefined
         ? {}
         : {
             remarkKind,
-            remarkKindKnown: configuration.isRemarkKindKnown(remarkKind),
-            remarkKindEnabled: configuration.isRemarkKindEnabled(remarkKind),
           }),
+      ...(exampleLabels === undefined ? {} : { exampleLabels }),
       ...(start === undefined || end === undefined ? {} : { span: { start, end } }),
     };
   });
@@ -1008,7 +1069,7 @@ function createBuild(
     entry,
     span: docSpan,
     docCommentSpan: docSpan,
-    authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration),
+    authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration, entry),
     memberSpans: new Map(),
     scopeOccurrences: [],
     mediaOccurrences: [],

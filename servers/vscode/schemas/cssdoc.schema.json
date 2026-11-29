@@ -1519,10 +1519,10 @@
                 "array",
                 "null"
               ],
-              "description": "Ordered tag/kind/label entries; an empty array selects no entries.",
+              "description": "Ordered entries: \"remarks\", \"remarks.<kind>\", \"example\", or \"example.<label>\"; an empty array selects no entries.",
               "items": {
                 "type": "string",
-                "minLength": 1
+                "pattern": "^(?:remarks|example)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)?$"
               }
             },
             "propertyNameForm": {
