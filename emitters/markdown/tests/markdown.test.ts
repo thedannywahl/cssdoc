@@ -130,9 +130,16 @@ test.each(["plain", "markdown", "auto"] as const)(
     const lite = parseLiteDocComment(comment, configuration);
     expect(full.blocks).toEqual(lite.blocks);
     expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
+    expect(lite.prose.every((body) => body.mode === "plain")).toBe(true);
+    expect(full.prose[0].mode).toBe(mode === "plain" ? "plain" : "markdown");
     expect(lite.examples).toEqual(full.examples);
     expect(lite.exampleLabels).toEqual(full.exampleLabels);
     expect(lite.privateExamples).toEqual(full.privateExamples);
+    expect(lite.exampleSpans).toEqual(full.exampleSpans);
+    const exampleSpan = full.exampleSpans![0];
+    expect(phaseTwoEmbeddedSource.slice(start + exampleSpan.start, start + exampleSpan.end)).toBe(
+      "```css\r\n * @remarks - still example code\r\n * {@link hidden}",
+    );
     expect(
       phaseTwoEmbeddedSource.slice(start + full.blocks[4].start, start + full.blocks[4].end),
     ).toBe("@scope (.card) - 😀 Documents scope.");
