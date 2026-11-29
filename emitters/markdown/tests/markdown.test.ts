@@ -3,11 +3,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
+import {
+  CssDocConfiguration as LiteConfiguration,
+  CssDocTagDefinition as LiteTagDefinition,
+} from "@cssdoc/core/lite";
+import { projectCss } from "@cssdoc/embedded";
 import { createIndex } from "@cssdoc/index";
+import { Window } from "happy-dom";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
+import {
+  CssDocConfiguration as SourceConfiguration,
+  CssDocTagDefinition,
+} from "../../../packages/core/src/configuration.ts";
+import { parseDocComment as parseFullDocComment } from "../../../packages/core/src/full-grammar.ts";
+import { parsePlainDocComment as parseLiteDocComment } from "../../../packages/core/src/grammar.ts";
+import { phaseTwoEmbeddedSource } from "../../../packages/embedded/tests/phase-two-fixture.ts";
+import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
+import { renderPage } from "../../html/src/index.ts";
 import {
   buildCssApi,
   buildSidebar,
@@ -92,6 +107,61 @@ test.each(["plain", "markdown", "auto"] as const)(
     expect(html).not.toContain("<tag>");
     expect(html.includes("<code>{@link component:card | code-only}</code>")).toBe(mode !== "plain");
     expect(html).not.toContain('href="component:card');
+  },
+);
+
+test.each(["plain", "markdown", "auto"] as const)(
+  "embedded parser and actual renderers agree in %s mode",
+  async (mode) => {
+    const configuration = new SourceConfiguration();
+    configuration.addTagDefinition(
+      new CssDocTagDefinition({ tagName: "scope", syntaxKind: "block" }),
+    );
+    configuration.setProseSettings({ mode });
+    const liteConfiguration = new LiteConfiguration();
+    liteConfiguration.addTagDefinition(
+      new LiteTagDefinition({ tagName: "scope", syntaxKind: "block" }),
+    );
+    liteConfiguration.setProseSettings({ mode });
+    const css = projectCss(phaseTwoEmbeddedSource, { host: "html" });
+    const start = css.indexOf("/**");
+    const comment = css.slice(start, css.indexOf("*/", start) + 2);
+    const full = parseFullDocComment(comment, configuration);
+    const lite = parseLiteDocComment(comment, configuration);
+    expect(full.blocks).toEqual(lite.blocks);
+    expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
+    expect(lite.examples).toEqual(full.examples);
+    expect(lite.exampleLabels).toEqual(full.exampleLabels);
+    expect(lite.privateExamples).toEqual(full.privateExamples);
+    expect(
+      phaseTwoEmbeddedSource.slice(start + full.blocks[4].start, start + full.blocks[4].end),
+    ).toBe("@scope (.card) - 😀 Documents scope.");
+    expect(
+      tokenizeComment(comment, liteConfiguration).map((token) =>
+        phaseTwoEmbeddedSource.slice(start + token.from, start + token.to),
+      ),
+    ).toContain("@scope");
+    const index = createIndex(css, { configuration: liteConfiguration });
+    const lookup = { workspace: { complete: true, sources: [{ index }] } };
+    const options = { lookupFor: () => lookup };
+    const { document } = new Window();
+    document.write(renderPage(index.entries[0], options));
+    expect(document.querySelector("table")).not.toBeNull();
+    expect(document.querySelector("img, tag, script, a[href^='javascript:']")).toBeNull();
+    expect(document.body.textContent).toContain("<tag>{{secret}}");
+    expect(document.body.textContent).not.toContain("still example code");
+
+    const markdown = renderEntry(index.entries[0], options);
+    const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
+    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    expect(html).toContain("<table");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<tag>");
+    expect(html).not.toContain('href="javascript:');
+    expect(html).not.toContain("still example code");
+    expect(compiled.errors).toEqual([]);
+    expect(compiled.code).not.toContain("_ctx.danger");
+    expect(compiled.code).not.toContain("_ctx.secret");
   },
 );
 

@@ -4,6 +4,7 @@ import {
 } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
+import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
 import { blockSourceRange, collectDocCommentBlocks } from "../../core/src/blocks.ts";
 import { CssDocConfiguration, CssDocTagDefinition } from "../../core/src/configuration.ts";
 import { parseDocComment as parseFullDocComment } from "../../core/src/full-grammar.ts";
@@ -19,6 +20,7 @@ import {
   resolveModelInput,
   scanClassUsages,
 } from "../src/index.ts";
+import { phaseTwoEmbeddedSource } from "./phase-two-fixture.ts";
 
 test("shared model input preserves source joining, embedded dialects, and entry precedence", () => {
   const css = ["/** @component card */", ".card { color: red; }"];
@@ -151,24 +153,7 @@ test("framed block text ranges map back through an embedded CSS projection", () 
 test.each(["plain", "markdown", "auto"] as const)(
   "embedded source keeps lite/full boundaries and highlighted offsets in %s mode",
   (mode) => {
-    const source = [
-      "<p>😀 outside</p>",
-      "<style>",
-      "/**",
-      " * @component card",
-      " * @structure - Overview.",
-      " * @scope (.card) {",
-      " *   .card { .label {} }",
-      " * }",
-      " * @scope (.card) - 😀 Documents scope.",
-      " * @example docs, demo {@private} -",
-      " * ```css",
-      " * @remarks - still example code",
-      " * {@link hidden}",
-      " */",
-      ".card {}",
-      "</style>",
-    ].join("\r\n");
+    const source = phaseTwoEmbeddedSource;
     const configuration = new CssDocConfiguration();
     configuration.addTagDefinition(
       new CssDocTagDefinition({ tagName: "scope", syntaxKind: "block" }),
@@ -190,12 +175,17 @@ test.each(["plain", "markdown", "auto"] as const)(
     expect(lite.prose.every((body) => body.mode === "plain")).toBe(true);
     expect(full.exampleSpans).toEqual(lite.exampleSpans);
     expect(full.exampleLabels).toEqual({ 0: ["docs", "demo"] });
+    expect(lite.exampleLabels).toEqual(full.exampleLabels);
     expect(full.privateExamples).toEqual([0]);
+    expect(lite.privateExamples).toEqual(full.privateExamples);
     expect(full.examples).toEqual(["```css\r\n@remarks - still example code\r\n{@link hidden}"]);
+    expect(lite.examples).toEqual(full.examples);
     expect(
       full.blocks.map((block) => source.slice(start + block.start, start + block.end)),
     ).toEqual([
       "@component card",
+      "@remarks usage - **Bold** [bad](javascript:alert) <img src=x> {{danger}}",
+      "@part .label - See {@link hidden | <tag>{{secret}}}.",
       "@structure - Overview.\r\n * @scope (.card) {\r\n *   .card { .label {} }\r\n * }",
       "@scope (.card) - 😀 Documents scope.",
       "@example docs, demo {@private} -\r\n * ```css\r\n * @remarks - still example code\r\n * {@link hidden}",
@@ -205,6 +195,8 @@ test.each(["plain", "markdown", "auto"] as const)(
     );
     expect(tags.map((tag) => source.slice(start + tag.start, start + tag.end))).toEqual([
       "@component",
+      "@remarks",
+      "@part",
       "@structure",
       "@scope",
       "@example",
@@ -213,7 +205,23 @@ test.each(["plain", "markdown", "auto"] as const)(
       highlightDocComment(comment, providerConfiguration)
         .filter((token) => token.role === "inlineTag")
         .map((token) => source.slice(start + token.start, start + token.end)),
-    ).toEqual(["@private"]);
+    ).toEqual(["@link", "@private"]);
+
+    expect(
+      tokenizeComment(comment, providerConfiguration)
+        .filter((token) => token.type === "tag")
+        .map((token) => source.slice(start + token.from, start + token.to)),
+    ).toEqual([
+      "@component",
+      "@remarks",
+      "@part",
+      "@link",
+      "@structure",
+      "@scope",
+      "@scope",
+      "@example",
+      "@private",
+    ]);
   },
 );
 
