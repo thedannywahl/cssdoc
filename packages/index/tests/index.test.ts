@@ -7,6 +7,7 @@ import {
   type NamedMemberOccurrence,
   type SelectorMemberOccurrence,
   createIndex,
+  cssValueSites,
   indexFromEntries,
   memberKey,
   projectPublicModel,
@@ -1233,6 +1234,80 @@ test("resolveCustomProperty follows the var() chain to a terminal value, cycle-s
     '@property --p { syntax: "<color>"; inherits: false; initial-value: var(--missing, #fff); }',
   );
   expect(idx2.resolveCustomProperty("--p").resolved).toBe("#fff");
+});
+
+test("collects custom-property assignments and nested references with source locations", () => {
+  const css = `.card {
+  --gap: var(--spacing, var(--default, 1px));
+  margin: var(--gap) var(--missing, );
+  color: var(invalid);
+}`;
+  const { assignments, usages } = cssValueSites(css);
+  expect(assignments).toMatchObject([
+    { name: "--gap", value: "var(--spacing, var(--default, 1px))", loc: { start: { line: 2 } } },
+  ]);
+  expect(usages).toMatchObject([
+    { name: "--spacing", fallback: "var(--default, 1px)", loc: { start: { line: 2 } } },
+    { name: "--default", fallback: "1px", loc: { start: { line: 2 } } },
+    { name: "--gap", fallback: undefined, loc: { start: { line: 3 } } },
+    { name: "--missing", fallback: undefined, loc: { start: { line: 3 } } },
+  ]);
+});
+
+test("indexes nested layer and condition spans alongside reset declarations", () => {
+  const index = createIndex(`/** @component card */
+@layer components, controls {
+  @media (hover: hover) {
+    .card { color: inherit; margin: 0; }
+    .card::part(label) { color: red; }
+  }
+}
+`);
+  const info = index.recordInfo("card");
+  expect(index.location("card", memberKey("layer", "components"))?.span.start.line).toBe(2);
+  expect(index.location("card", memberKey("layer", "controls"))?.span.start.line).toBe(2);
+  expect(
+    index.location("card", memberKey("condition", "media:(hover: hover)"))?.span.start.line,
+  ).toBe(3);
+  expect(index.location("card", memberKey("shadow-part", "label"))?.span.start.line).toBe(5);
+  expect(info?.mediaOccurrences).toMatchObject([{ prelude: "(hover: hover)" }]);
+  expect(info?.resetValueUsages).toMatchObject([{ property: "color", value: "inherit" }]);
+  expect([...info!.propertyValues.get("color")!]).toEqual(["inherit", "red"]);
+});
+
+test("model-only indexes expose members and alias metadata without source locations", () => {
+  const [entry] = createIndex("/** @component card */ .card {}").entries;
+  entry.modifiers.push({ name: "card--old", prop: "old", alias: { canonical: "card--new" } });
+  entry.parts.push({ name: "content" });
+  entry.shadowParts.push({ name: "label" });
+  entry.cssPropertiesDeclared.push({ name: "--color" });
+  entry.functions.push({ name: "--scale", parameters: [] });
+  entry.states.push({ name: "loading", kind: "custom" });
+  entry.conditions.push({ type: "media", query: "(hover: hover)" });
+  entry.animations.push({ name: "fade" });
+  const index = indexFromEntries([entry]);
+  expect(index.aliasOf("card", ".card--old")).toEqual({ canonical: "card--new" });
+  expect(index.aliasOf("card", ".card--missing")).toBeUndefined();
+  expect(index.modifiersFor("card")).toEqual(entry.modifiers);
+  expect(index.partsFor("card")).toEqual(entry.parts);
+  expect(index.shadowPartsFor("card")).toEqual(entry.shadowParts);
+  expect(index.customPropertiesFor("card")).toEqual(entry.cssPropertiesDeclared);
+  expect(index.functionsFor("card")).toEqual(entry.functions);
+  expect(index.statesFor("card")).toEqual(entry.states);
+  expect(index.conditionsFor("card")).toEqual(entry.conditions);
+  expect(index.animationsFor("card")).toEqual(entry.animations);
+  expect(index.allFunctions()).toEqual([{ record: "card", fn: entry.functions[0] }]);
+  expect([
+    index.modifiersFor("missing"),
+    index.partsFor("missing"),
+    index.shadowPartsFor("missing"),
+    index.customPropertiesFor("missing"),
+    index.functionsFor("missing"),
+    index.statesFor("missing"),
+    index.conditionsFor("missing"),
+    index.animationsFor("missing"),
+  ]).toEqual([[], [], [], [], [], [], [], []]);
+  expect(index.location("card")).toBeUndefined();
 });
 
 test("createIndex preserves same-name records across kinds", () => {
