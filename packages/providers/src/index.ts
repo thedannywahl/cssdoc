@@ -82,6 +82,94 @@ function applySeverities(diagnostics: Diagnostic[], severities: RuleSeverities):
   return out;
 }
 
+/** Constructs one grammar diagnostic with the index's authored source location. */
+function grammarDiagnostic(
+  rule: string,
+  message: string,
+  recordName: string,
+  span: Diagnostic["span"],
+): Diagnostic {
+  return { aspect: "grammar", rule, message, record: recordName, span, severity: "warning" };
+}
+
+/** Classifies unknown and disabled tags and remark kinds without changing the parsed model. */
+function authoredTagSupportDiagnostics(
+  tag: NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number],
+  recordName: string,
+): Diagnostic[] {
+  if (!tag.known) {
+    return [
+      grammarDiagnostic(
+        "unknown-block-tag",
+        `Unknown block tag "@${tag.name}".`,
+        recordName,
+        tag.span,
+      ),
+    ];
+  }
+  if (!tag.enabled) {
+    return [
+      grammarDiagnostic(
+        "disabled-block-tag",
+        `Block tag "@${tag.name}" is disabled.`,
+        recordName,
+        tag.span,
+      ),
+    ];
+  }
+  if (tag.canonicalName !== "remarks" || tag.remarkKind === undefined) return [];
+  if (!tag.remarkKindKnown) {
+    return [
+      grammarDiagnostic(
+        "unknown-remark-kind",
+        `Unknown remark kind "${tag.remarkKind}".`,
+        recordName,
+        tag.span,
+      ),
+    ];
+  }
+  if (tag.remarkKindEnabled === false) {
+    return [
+      grammarDiagnostic(
+        "disabled-remark-kind",
+        `Remark kind "${tag.remarkKind}" is disabled.`,
+        recordName,
+        tag.span,
+      ),
+    ];
+  }
+  return [];
+}
+
+/** Checks repeated canonical tags and accumulates support diagnostics for one record. */
+function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][number]): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const singletonTags = new Set<string>();
+  for (const tag of recordInfo.authoredDocTags ?? []) {
+    if (tag.known && tag.enabled && tag.allowMultiple === false && tag.canonicalName) {
+      if (singletonTags.has(tag.canonicalName)) {
+        diagnostics.push(
+          grammarDiagnostic(
+            "duplicate-singleton-tag",
+            `Block tag "@${tag.name}" repeats singleton "@${tag.canonicalName}".`,
+            recordInfo.entry.name,
+            tag.span,
+          ),
+        );
+      } else {
+        singletonTags.add(tag.canonicalName);
+      }
+    }
+    diagnostics.push(...authoredTagSupportDiagnostics(tag, recordInfo.entry.name));
+  }
+  return diagnostics;
+}
+
+/** Collects source-preserving diagnostics for unknown or disabled authored block tags. */
+function authoredTagDiagnostics(index: CssDocIndex): Diagnostic[] {
+  return index.records.flatMap(authoredTagDiagnosticsForRecord);
+}
+
 /** The aspect names covered, in a stable order (the extension point for future aspects). */
 export const ASPECTS = [
   "record",
@@ -120,6 +208,7 @@ export function lintModel(
 ): Diagnostic[] {
   return applySeverities(
     [
+      ...authoredTagDiagnostics(index),
       ...record.model(index, naming, structureIgnore, siblingIndex, ruleOptions),
       ...modifier.model(index),
       ...part.model(index, naming),

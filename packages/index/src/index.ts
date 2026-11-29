@@ -13,7 +13,8 @@
 import {
   type CssAnimation,
   type CssCondition,
-  type CssDocConfiguration,
+  CssDocConfiguration,
+  type DocCommentBlock,
   type CssDocEntry,
   type CssFunction,
   type CssModifier,
@@ -145,6 +146,30 @@ export interface SourceSpan {
   end: Position;
 }
 
+/** A source-preserving block tag and its effective support state at parse time. */
+export interface AuthoredDocTag {
+  /** Authored tag name without `@`. */
+  name: string;
+  /** Canonical name after resolving a configured alias. */
+  canonicalName?: string;
+  /** Full framing-free block content. */
+  text: string;
+  /** Whether the tag is registered in the active configuration. */
+  known: boolean;
+  /** Whether the registered tag is enabled. */
+  enabled: boolean;
+  /** Whether the configured definition allows repeated occurrences. */
+  allowMultiple?: boolean;
+  /** Parsed kind for an `@remarks` block, when present. */
+  remarkKind?: string;
+  /** Whether the remark kind is built in or explicitly configured. */
+  remarkKindKnown?: boolean;
+  /** Whether the parsed remark kind is enabled. */
+  remarkKindEnabled?: boolean;
+  /** Exact source span of the block, when source positions are available. */
+  span?: SourceSpan;
+}
+
 /** A location: a source range, optionally in a named file. */
 export interface Location {
   /** Source filename, when known. */
@@ -260,6 +285,8 @@ export interface RecordInfo {
   span?: SourceSpan;
   /** The doc comment span (for diagnostics and directives). */
   docCommentSpan?: SourceSpan;
+  /** Source-preserving doc-comment blocks, including unknown and disabled tags. */
+  authoredDocTags?: readonly AuthoredDocTag[];
   /** The rule span (for definitions). */
   ruleSpan?: SourceSpan;
   /** Spans keyed by {@link memberKey}, e.g. `modifier:-color-secondary`, `property:--value`. */
@@ -344,6 +371,98 @@ function recordAuthoredTagLine(
   }
   const { name } = splitPartArg(argument.trimStart());
   recordFirstTagLine(partLines, name, span);
+}
+
+/** Reads the first tag token from a scanner-owned block without reinterpreting its boundaries. */
+function authoredDocTagName(text: string): { name: string; tagEnd: number } {
+  let tagEnd = text.startsWith("@") ? 1 : 0;
+  while (tagEnd < text.length) {
+    const code = text.codePointAt(tagEnd);
+    if (code === undefined) break;
+    if (
+      (code >= 65 && code <= 90) ||
+      (code >= 97 && code <= 122) ||
+      (code >= 48 && code <= 57) ||
+      code === 45
+    ) {
+      tagEnd++;
+      continue;
+    }
+    break;
+  }
+  return { name: text.slice(1, tagEnd), tagEnd };
+}
+
+/** Maps a UTF-16 comment offset to a PostCSS-compatible source position. */
+function commentPositionAt(text: string, offset: number, base: Position): Position {
+  let { line } = base;
+  let { column } = base;
+  for (let index = 0; index < offset; index++) {
+    if (text[index] === "\r") {
+      if (text[index + 1] === "\n" && index + 1 < offset) index++;
+      line++;
+      column = 1;
+    } else if (text[index] === "\n") {
+      line++;
+      column = 1;
+    } else {
+      column++;
+    }
+  }
+  return { line, column };
+}
+
+/** Finds the optional first-word kind of an `@remarks` header. */
+function authoredRemarkKind(block: DocCommentBlock, tagEnd: number): string | undefined {
+  let firstLineEnd = block.text.length;
+  for (const ending of ["\r", "\n"]) {
+    const offset = block.text.indexOf(ending);
+    if (offset !== -1 && offset < firstLineEnd) firstLineEnd = offset;
+  }
+  const argumentEnd = block.header?.argumentEnd ?? firstLineEnd;
+  const argument = block.text.slice(tagEnd, argumentEnd).trim();
+  let firstWordEnd = argument.length;
+  for (let index = 0; index < argument.length; index++) {
+    if (argument[index] === " " || argument[index] === "\t") {
+      firstWordEnd = index;
+      break;
+    }
+  }
+  const firstWord = argument.slice(0, firstWordEnd);
+  return firstWord && !firstWord.startsWith("{@") ? firstWord : undefined;
+}
+
+/** Collects tag syntax, configured support, and source ranges for author-side diagnostics. */
+function authoredDocTags(
+  blocks: readonly DocCommentBlock[],
+  raw: string,
+  base: Position | undefined,
+  configuration: CssDocConfiguration,
+): AuthoredDocTag[] {
+  return blocks.map((block) => {
+    const { name, tagEnd } = authoredDocTagName(block.text);
+    const definition = configuration.tryGetTagDefinition(name);
+    const canonicalName = definition?.canonicalName;
+    const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
+    const start = base ? commentPositionAt(raw, block.start, base) : undefined;
+    const end = base ? commentPositionAt(raw, block.end, base) : undefined;
+    return {
+      name,
+      ...(canonicalName === undefined ? {} : { canonicalName }),
+      text: block.text,
+      known: definition !== undefined,
+      enabled: definition !== undefined && configuration.isTagSupported(definition),
+      ...(definition === undefined ? {} : { allowMultiple: definition.allowMultiple }),
+      ...(remarkKind === undefined
+        ? {}
+        : {
+            remarkKind,
+            remarkKindKnown: configuration.isRemarkKindKnown(remarkKind),
+            remarkKindEnabled: configuration.isRemarkKindEnabled(remarkKind),
+          }),
+      ...(start === undefined || end === undefined ? {} : { span: { start, end } }),
+    };
+  });
 }
 
 /**
@@ -876,16 +995,20 @@ function createBuild(
   node: Comment,
   configuration?: CssDocConfiguration,
 ): Build {
-  const doc = parseDocComment(node.toString(), configuration);
+  const raw = node.toString();
+  const activeConfiguration = configuration ?? new CssDocConfiguration();
+  const doc = parseDocComment(raw, activeConfiguration);
   const { modifierLines, partLines } = scanAuthoredTagLines(
     node.text,
     spanOf(node)?.start.line ?? 1,
   );
   const docSpan = spanOf(node);
+  const sourceBase = docSpan?.start;
   return {
     entry,
     span: docSpan,
     docCommentSpan: docSpan,
+    authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration),
     memberSpans: new Map(),
     scopeOccurrences: [],
     mediaOccurrences: [],
@@ -924,6 +1047,7 @@ function sourceSpansFromBuild(build: Build | undefined) {
   return {
     span: build?.span,
     docCommentSpan: build?.docCommentSpan,
+    authoredDocTags: build?.authoredDocTags,
     ruleSpan: build?.ruleSpan,
     memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
   };

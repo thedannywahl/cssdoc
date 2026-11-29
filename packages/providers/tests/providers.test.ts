@@ -75,6 +75,71 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
+test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
+  const source = `/**
+ * @component button - A button.
+ * @usage - A usage note.
+ * @remarks custom - A custom note.
+ * @remarks disabled - A disabled note.
+ * @unknown - An unknown tag.
+ */
+.button {}`;
+  const configuration = new CssDocConfiguration();
+  configuration.setSupportForTag(configuration.tryGetTagDefinition("usage")!, false);
+  configuration.setRemarksSettings({ kinds: { disabled: { enabled: false } } });
+  const sourceIndex = createIndex(source, { configuration });
+  const { entry } = sourceIndex.records[0];
+  expect(entry.remarks).toBeUndefined();
+  expect(entry.prose?.filter(({ tag }) => tag === "remarks")).toHaveLength(2);
+
+  const rules = new Set([
+    "disabled-block-tag",
+    "unknown-remark-kind",
+    "disabled-remark-kind",
+    "unknown-block-tag",
+  ]);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rules.has(rule));
+  expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line, span?.start.column])).toEqual(
+    [
+      ["disabled-block-tag", 3, 4],
+      ["unknown-remark-kind", 4, 4],
+      ["disabled-remark-kind", 5, 4],
+      ["unknown-block-tag", 6, 4],
+    ],
+  );
+  const authored = JSON.stringify(entry);
+  const suppressed = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({
+      "disabled-block-tag": "off",
+      "unknown-remark-kind": "off",
+      "disabled-remark-kind": "off",
+      "unknown-block-tag": "off",
+    }),
+  );
+  expect(suppressed.some(({ rule }) => rules.has(rule))).toBe(false);
+  expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(authored);
+});
+
+test("duplicate singleton tags share canonical identity while repeatable tags remain valid", () => {
+  const indexWithDuplicates = createIndex(`/**
+ * @component button - A button.
+ * @since - 1.0.0
+ * @since - 2.0.0
+ * @remarks usage - First note.
+ * @remarks usage - Second note.
+ */
+.button {}`);
+  const duplicates = lintModel(indexWithDuplicates).filter(
+    ({ rule }) => rule === "duplicate-singleton-tag",
+  );
+  expect(duplicates).toHaveLength(1);
+  expect(duplicates[0]).toMatchObject({
+    message: 'Block tag "@since" repeats singleton "@since".',
+    span: { start: { line: 4, column: 4 } },
+  });
+});
+
 test("block highlighting follows scanner ownership and configuration", () => {
   const text = [
     "/**",
@@ -272,6 +337,7 @@ test("private examples don't appear in hover cards", () => {
 test("hover renders selected plain remarks literally, including their line breaks", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain", remarkKinds: { usage: "markdown" } });
+  configuration.setRemarksSettings({ kinds: { note: { enabled: true } } });
   const idx = createIndex(
     `/** @component button
  * @remarks usage - **Same**
