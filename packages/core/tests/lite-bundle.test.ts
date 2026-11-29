@@ -258,3 +258,33 @@ test("the lite dependency audit recognizes the runtime model validator", async (
   });
   expect(Object.keys(graph.metafile.inputs).some((path) => isModelValidator(path))).toBe(true);
 });
+
+test("regex registry is retained only when a browser bundle imports it", async () => {
+  async function bundle(contents: string): Promise<string> {
+    const result = await build({
+      absWorkingDir: workspaceRoot,
+      stdin: { contents, resolveDir: resolve(workspaceRoot, "packages/core") },
+      bundle: true,
+      platform: "browser",
+      format: "esm",
+      write: false,
+    });
+    return result.outputFiles[0].text;
+  }
+  const patternOnly = await bundle(
+    'import { CSS_NUMBER } from "@cssdoc/regex"; export const matches = CSS_NUMBER.test("42");',
+  );
+  const registry = await bundle(
+    'import { PATTERN_DEFINITIONS } from "@cssdoc/regex"; export const reason = PATTERN_DEFINITIONS.CSS_NUMBER.fixtures.fails.find(f => f.input === "1.").reason;',
+  );
+  expect(patternOnly).not.toContain("missing decimal digits");
+  expect(registry).toContain("missing decimal digits");
+  const patternModule: unknown = await import(
+    `data:text/javascript,${encodeURIComponent(patternOnly)}`
+  );
+  const registryModule: unknown = await import(
+    `data:text/javascript,${encodeURIComponent(registry)}`
+  );
+  expect(patternModule).toMatchObject({ matches: true });
+  expect(registryModule).toMatchObject({ reason: "missing decimal digits" });
+});

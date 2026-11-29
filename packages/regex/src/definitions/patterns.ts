@@ -22,9 +22,10 @@ import { TIER_3_CSSDOC_TOKENS_PATTERNS } from "./tier-3-cssdoc-tokens.ts";
 
 /**
  * Complete unified pattern definitions.
- * Sources and flags come from the canonical native declarations.
+ * Sources and flags come from the canonical native declarations. Construction has no external
+ * effects, so bundles that only use individual patterns can omit the registry and its fixtures.
  */
-export const PATTERN_DEFINITIONS: Record<string, UnifiedPatternDef> = (() => {
+export const PATTERN_DEFINITIONS: Record<string, UnifiedPatternDef> = /* @__PURE__ */ (() => {
   // Keep the public registry's existing iteration order across the split.
   const { FILE_EXTENSION, ...commonPatterns } = TIER_1_COMMON_PATTERNS;
   const definitions: Record<string, PatternDefinition> = {
