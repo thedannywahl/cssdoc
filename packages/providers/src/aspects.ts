@@ -259,6 +259,7 @@ interface RecordModelContext {
   structureIgnore: readonly string[];
   sameKindCounts: Map<string, number>;
   nameKinds: Map<string, Set<string>>;
+  siblingNameCounts: Map<string, number>;
   siblingNameKinds: Map<string, Set<string>>;
   siblingByClassName: Map<string, Set<string>>;
   siblingClasses: Set<string>;
@@ -302,9 +303,11 @@ function recordModelContext(
     sameKindCounts.set(key, (sameKindCounts.get(key) ?? 0) + 1);
     addKind(nameKinds, info.entry.name, info.entry.kind);
   }
+  const siblingNameCounts = new Map<string, number>();
   const siblingNameKinds = new Map<string, Set<string>>();
   const siblingByClassName = new Map<string, Set<string>>();
   for (const info of siblingIndex.records) {
+    siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
     addKind(siblingNameKinds, info.entry.name, info.entry.kind);
     addKind(siblingByClassName, info.entry.className, info.entry.kind);
   }
@@ -316,6 +319,7 @@ function recordModelContext(
     structureIgnore,
     sameKindCounts,
     nameKinds,
+    siblingNameCounts,
     siblingNameKinds,
     siblingByClassName,
     siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
@@ -726,8 +730,8 @@ function structureDiagnostics(
 function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const relation = info.entry.memberOf;
   if (!relation) return [];
-  const parentKinds = context.siblingNameKinds.get(relation.component);
-  if (!parentKinds?.size) {
+  const parentCount = context.siblingNameCounts.get(relation.component) ?? 0;
+  if (parentCount === 0) {
     return [
       structureWarning(
         info,
@@ -738,11 +742,22 @@ function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContex
       ),
     ];
   }
+  if (parentCount > 1) {
+    return [
+      ambiguousRecordReference(
+        info,
+        relation.component,
+        parentCount,
+        "memberOf",
+        `${AT_CHAR}memberOf`,
+      ),
+    ];
+  }
   if (!relation.private) return [];
   const parent = context.siblingIndex.records.find(
     (record) => record.entry.name === relation.component,
   );
-  if (!parent) return [];
+  if (parent === undefined) return [];
   const roots = parent.entry.structureVariants?.length
     ? parent.entry.structureVariants.flatMap((variant) => variant.nodes)
     : (parent.entry.structure ?? []);
@@ -759,24 +774,44 @@ function privateMemberOfDiagnostics(info: RecordInfo, context: RecordModelContex
 }
 
 /** Reports member names that do not resolve to documented records. */
-function unknownMembersDiagnostics(
-  info: RecordInfo,
-  siblingNameKinds: Map<string, Set<string>>,
-): Diagnostic[] {
+function unknownMembersDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const memberName of info.entry.members ?? []) {
-    if (siblingNameKinds.get(memberName)?.size) continue;
-    result.push(
-      structureWarning(
-        info,
-        "reference-not-found",
-        `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
-        undefined,
-        "members",
-      ),
-    );
+    const candidateCount = context.siblingNameCounts.get(memberName) ?? 0;
+    if (candidateCount === 0) {
+      result.push(
+        structureWarning(
+          info,
+          "reference-not-found",
+          `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
+          undefined,
+          "members",
+        ),
+      );
+    } else if (candidateCount > 1) {
+      result.push(
+        ambiguousRecordReference(info, memberName, candidateCount, "members", `${AT_CHAR}members`),
+      );
+    }
   }
   return result;
+}
+
+/** Reports an unqualified record reference that matches multiple indexed records. */
+function ambiguousRecordReference(
+  info: RecordInfo,
+  name: string,
+  count: number,
+  tag: string,
+  reference: string,
+): Diagnostic {
+  return structureWarning(
+    info,
+    "ambiguous-reference",
+    `${reference} references "${name}", but ${count} documented records with that name make the reference ambiguous.`,
+    undefined,
+    tag,
+  );
 }
 
 /** Finds a named component record, preferring component-kind matches. */
@@ -840,16 +875,28 @@ function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diag
   const result: Diagnostic[] = [];
   for (const modifier of info.entry.modifiers) {
     for (const affect of modifier.affects ?? []) {
-      if (context.siblingNameKinds.get(affect.component)?.size) continue;
-      result.push(
-        structureWarning(
-          info,
-          "reference-not-found",
-          `Modifier "${modifier.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${affect.component}", but no documented record with that name was found.`,
-          undefined,
-          "modifier",
-        ),
-      );
+      const candidateCount = context.siblingNameCounts.get(affect.component) ?? 0;
+      if (candidateCount === 0) {
+        result.push(
+          structureWarning(
+            info,
+            "reference-not-found",
+            `Modifier "${modifier.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${affect.component}", but no documented record with that name was found.`,
+            undefined,
+            "modifier",
+          ),
+        );
+      } else if (candidateCount > 1) {
+        result.push(
+          ambiguousRecordReference(
+            info,
+            affect.component,
+            candidateCount,
+            "modifier",
+            `${AT_CHAR}affects`,
+          ),
+        );
+      }
     }
   }
   return result;
@@ -1398,7 +1445,7 @@ export const record = {
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
         ...privateMemberOfDiagnostics(info, context),
-        ...unknownMembersDiagnostics(info, context.siblingNameKinds),
+        ...unknownMembersDiagnostics(info, context),
         ...privateMemberDeclarationDiagnostics(info, context),
         ...affectsDiagnostics(info, context),
       );

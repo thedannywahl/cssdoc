@@ -1160,6 +1160,38 @@ test("reference-not-found doesn't fire when every declared member is documented"
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
+test("ambiguous-reference flags unqualified relationships with duplicate record targets", () => {
+  const css = [
+    "/**",
+    " * @component root",
+    " * @summary Root.",
+    " * @members duplicate",
+    " * @modifier -layout — @affects duplicate.before — Changes layout.",
+    " */",
+    ".root {}",
+    ".root.-layout {}",
+    "/**",
+    " * @component child",
+    " * @summary Child.",
+    " * @memberOf duplicate",
+    " */",
+    ".child {}",
+    "/** @component duplicate - First. */",
+    ".one-duplicate {}",
+    "/** @component duplicate - Second. */",
+    ".two-duplicate {}",
+  ].join("\n");
+  const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" })).filter(
+    ({ rule }) => rule === "ambiguous-reference",
+  );
+  expect(
+    diagnostics
+      .map(({ tag }) => tag)
+      .toSorted((left, right) => (left ?? "").localeCompare(right ?? "")),
+  ).toEqual(["memberOf", "members", "modifier"]);
+  expect(diagnostics.every(({ message }) => message.includes("2 documented records"))).toBe(true);
+});
+
 test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
   const css = [
     "/**",
