@@ -1,5 +1,6 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "modifierConvention": "bem",
   "rules": {
     "unknown-modifier": "error"

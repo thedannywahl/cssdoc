@@ -1,5 +1,6 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "modifierConvention": "rscss",
   "rules": { "unknown-modifier": "off" },
   "ruleOptions": { "values": { "allowInherit": true }, "sealed": { "mode": "compat" } },

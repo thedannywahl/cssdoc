@@ -59,8 +59,11 @@ test.each([
 ])("the rule rejects an %s", async (_name, config, error) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-stylelint-invalid-config-"));
   try {
-    writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
-    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(config));
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({ configVersion: 1, rules: { "unknown-rule": "warn" } }),
+    );
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
     await expect(
       stylelint.lint({
         code: ".card { color: red; }",
@@ -109,7 +112,7 @@ test.each([false, true])(
     try {
       writeFileSync(
         join(dir, "cssdoc.json"),
-        JSON.stringify({ ruleOptions: { values: { allowInherit } } }),
+        JSON.stringify({ configVersion: 1, ruleOptions: { values: { allowInherit } } }),
       );
       const result = await stylelint.lint({
         code: "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }",

@@ -1,5 +1,6 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "modifierConvention": "bare",
   "rules": {
     // Off: avoid lint warnings for every chained class.

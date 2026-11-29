@@ -134,6 +134,7 @@ length. Replacing the fallback `red` with `0.5rem` clears
 
 ```jsonc [cssdoc.jsonc]
 {
+  "configVersion": 1,
   "rules": {
     "invalid-fallback-value": "error",
   },

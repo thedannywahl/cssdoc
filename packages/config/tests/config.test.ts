@@ -7,17 +7,18 @@ import { type CssDocEntry, parseCssDocs, selectExamples } from "@cssdoc/core";
 import { RULE_CATALOG } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
-import { findSchemaDrift } from "../../../scripts/sync-schema.ts";
+import { findSchemaDrift } from "../../../scripts/sync-schema.mts";
 import { CssDocConfigFile, resolveProviders } from "../src/index.ts";
 
 const fixture = (name: string): string =>
   fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const fixturesDir = fileURLToPath(new URL("./fixtures/", import.meta.url));
+const writeConfigFile = (file: string, value: object): void =>
+  writeFileSync(file, JSON.stringify({ configVersion: 1, ...value }));
 
 test("prose settings inherit, reset, and report unknown tags during loading", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prose-"));
-  const write = (file: string, value: object) =>
-    writeFileSync(join(dir, file), JSON.stringify(value));
+  const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
   try {
     write("base.json", {
       prose: { mode: "plain", tags: { "@component": "auto" }, remarkKinds: { usage: "markdown" } },
@@ -43,8 +44,7 @@ test("prose settings inherit, reset, and report unknown tags during loading", ()
 
 test("example filters inherit by surface and select without changing the model", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-example-filters-"));
-  const write = (file: string, value: object) =>
-    writeFileSync(join(dir, file), JSON.stringify(value));
+  const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
   write("base.json", {
     render: {
       exampleFilters: {
@@ -136,12 +136,9 @@ test("an invalid cssdoc.json reports schema errors instead of throwing", () => {
 test("a removed record kind fails configuration validation", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-record-kind-"));
   const file = join(dir, "cssdoc.json");
-  writeFileSync(
-    file,
-    JSON.stringify({
-      tagDefinitions: [{ tagName: "@pattern", syntaxKind: "record", recordKind: "layout" }],
-    }),
-  );
+  writeConfigFile(file, {
+    tagDefinitions: [{ tagName: "@pattern", syntaxKind: "record", recordKind: "layout" }],
+  });
   expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
 });
 
@@ -173,8 +170,7 @@ test("modifierConvention and rules load onto the configuration and config file",
 
 test("globalPrecedence inherits explicit values before applying its default", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-global-precedence-"));
-  const write = (file: string, value: object) =>
-    writeFileSync(join(dir, file), JSON.stringify(value));
+  const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
   try {
     write("global.json", { globalPrecedence: "global" });
     write("unset.json", {});
@@ -206,16 +202,13 @@ test("globalPrecedence inherits explicit values before applying its default", ()
 
 test("rule overrides apply to matching files in declaration order", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-overrides-"));
-  writeFileSync(
-    join(dir, "cssdoc.json"),
-    JSON.stringify({
-      rules: { "missing-summary": "error" },
-      overrides: [
-        { files: "docs/*.css", rules: { "missing-summary": "off" } },
-        { files: ["docs/special.css"], rules: { "missing-summary": "warn" } },
-      ],
-    }),
-  );
+  writeConfigFile(join(dir, "cssdoc.json"), {
+    rules: { "missing-summary": "error" },
+    overrides: [
+      { files: "docs/*.css", rules: { "missing-summary": "off" } },
+      { files: ["docs/special.css"], rules: { "missing-summary": "warn" } },
+    ],
+  });
   const configFile = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
   expect(configFile.hasErrors).toBe(false);
   expect(configFile.ruleSeveritiesForFile(join(dir, "src/a.css"))["missing-summary"]).toBe("error");
@@ -231,20 +224,14 @@ test("all registered rules are accepted globally and in file overrides", () => {
   const rules = Object.fromEntries(Object.keys(RULE_CATALOG).map((name) => [name, "warn"]));
   const overrides = Object.fromEntries(Object.keys(RULE_CATALOG).map((name) => [name, "error"]));
   try {
-    writeFileSync(
-      file,
-      JSON.stringify({ rules, overrides: [{ files: "*.css", rules: overrides }] }),
-    );
+    writeConfigFile(file, { rules, overrides: [{ files: "*.css", rules: overrides }] });
     const config = CssDocConfigFile.loadFile(file);
     expect(config.messages).toEqual([]);
     expect(config.ruleSeverities).toEqual(rules);
     expect(config.ruleSeveritiesForFile(join(dir, "card.css"))).toEqual(overrides);
-    writeFileSync(file, JSON.stringify({ rules: { "not-a-rule": "warn" } }));
+    writeConfigFile(file, { rules: { "not-a-rule": "warn" } });
     expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
-    writeFileSync(
-      file,
-      JSON.stringify({ overrides: [{ files: "*.css", rules: { "not-a-rule": "warn" } }] }),
-    );
+    writeConfigFile(file, { overrides: [{ files: "*.css", rules: { "not-a-rule": "warn" } }] });
     expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -255,21 +242,15 @@ test("inherited rule overrides stay relative to the file that authored them", ()
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-inherited-overrides-"));
   mkdirSync(join(dir, "base"));
   mkdirSync(join(dir, "app"));
-  writeFileSync(
-    join(dir, "base", "cssdoc.json"),
-    JSON.stringify({
-      rules: { "undocumented-part": "warn" },
-      overrides: [{ files: "legacy/*.css", rules: { "undocumented-part": "off" } }],
-    }),
-  );
-  writeFileSync(
-    join(dir, "app", "cssdoc.json"),
-    JSON.stringify({
-      extends: ["../base/cssdoc.json"],
-      rules: { "missing-summary": "error" },
-      overrides: [{ files: "local/*.css", rules: { "missing-summary": "warn" } }],
-    }),
-  );
+  writeConfigFile(join(dir, "base", "cssdoc.json"), {
+    rules: { "undocumented-part": "warn" },
+    overrides: [{ files: "legacy/*.css", rules: { "undocumented-part": "off" } }],
+  });
+  writeConfigFile(join(dir, "app", "cssdoc.json"), {
+    extends: ["../base/cssdoc.json"],
+    rules: { "missing-summary": "error" },
+    overrides: [{ files: "local/*.css", rules: { "missing-summary": "warn" } }],
+  });
   const configFile = CssDocConfigFile.loadFile(join(dir, "app", "cssdoc.json"));
   expect(configFile.hasErrors).toBe(false);
   expect(
@@ -293,10 +274,9 @@ test("unknown rule keys are rejected by schema validation", () => {
 
 test("unknown override rule keys are rejected by schema validation", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-invalid-overrides-"));
-  writeFileSync(
-    join(dir, "cssdoc.json"),
-    JSON.stringify({ overrides: [{ files: "*.css", rules: { nope: "off" } }] }),
-  );
+  writeConfigFile(join(dir, "cssdoc.json"), {
+    overrides: [{ files: "*.css", rules: { nope: "off" } }],
+  });
   const configFile = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
   expect(configFile.hasErrors).toBe(true);
   expect(configFile.getErrorSummary()).toContain(
@@ -311,7 +291,7 @@ test("an invalid modifierConvention value is a collected schema error", () => {
 });
 
 test("every cssdoc.schema.json mirror is byte-identical to the source schema (no drift)", () => {
-  // `cssDocSchema` is the single source of truth; scripts/sync-schema.ts writes it, byte-for-byte, to
+  // `cssDocSchema` is the single source of truth; scripts/sync-schema.mts writes it, byte-for-byte, to
   // four locations (npm tarball, docs site, VS Code extension, repo root). This asserts none has
   // drifted — run `vp run sync:schema` to regenerate them all. Mirrored by `vp run check`.
   expect(findSchemaDrift()).toEqual([]);
@@ -320,8 +300,8 @@ test("every cssdoc.schema.json mirror is byte-identical to the source schema (no
 test("providers is this file's own, not inherited via extends", () => {
   // base declares a provider; the extending file should NOT inherit it (components ≠ config).
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prov-x-"));
-  writeFileSync(join(dir, "base.json"), JSON.stringify({ providers: [{ path: "./x.json" }] }));
-  writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ extends: ["./base.json"] }));
+  writeConfigFile(join(dir, "base.json"), { providers: [{ path: "./x.json" }] });
+  writeConfigFile(join(dir, "cssdoc.json"), { extends: ["./base.json"] });
   const cf = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
   expect(cf.providers).toEqual([]);
 });
@@ -332,7 +312,7 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
   mkdirSync(join(dir, "vendor"));
   writeFileSync(
     join(dir, "vendor", "cssdoc.json"),
-    JSON.stringify({ modifierConvention: "rscss" }),
+    JSON.stringify({ configVersion: 1, modifierConvention: "rscss" }),
   );
   writeFileSync(
     join(dir, "vendor", "vendor.css"),
@@ -344,6 +324,7 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
   writeFileSync(
     join(dir, "cssdoc.json"),
     JSON.stringify({
+      configVersion: 1,
       modifierConvention: "bem",
       providers: [
         { path: "./vendor/vendor.css", baseHref: "/vendor/" },
@@ -401,18 +382,15 @@ test.each([false, true])(
         JSON.stringify(manifest ? { entries: [entry] } : [entry]),
       );
       const configPath = join(dir, "cssdoc.json");
-      writeFileSync(
-        configPath,
-        JSON.stringify({
-          providers: [
-            {
-              path: "./model.json",
-              prefix: { from: "widget", to: "vendor-widget" },
-              baseHref: "/vendor/",
-            },
-          ],
-        }),
-      );
+      writeConfigFile(configPath, {
+        providers: [
+          {
+            path: "./model.json",
+            prefix: { from: "widget", to: "vendor-widget" },
+            baseHref: "/vendor/",
+          },
+        ],
+      });
       const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
       expect(result.messages).toEqual([]);
       expect(result.entries).toEqual([{ ...entry, className: ".vendor-widget" }]);
@@ -456,15 +434,12 @@ test.each([
     );
     writeFileSync(join(dir, "healthy.json"), JSON.stringify(healthy));
     const configPath = join(dir, "cssdoc.json");
-    writeFileSync(
-      configPath,
-      JSON.stringify({
-        providers: [
-          { path: "./invalid.json", baseHref: "/invalid/" },
-          { path: "./healthy.json", baseHref: "/healthy/" },
-        ],
-      }),
-    );
+    writeConfigFile(configPath, {
+      providers: [
+        { path: "./invalid.json", baseHref: "/invalid/" },
+        { path: "./healthy.json", baseHref: "/healthy/" },
+      ],
+    });
     const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
     expect(result.entries).toEqual(healthy);
     expect(result.messages).toHaveLength(1);
@@ -486,7 +461,7 @@ test.each([null, { entries: null }])(
     try {
       writeFileSync(join(dir, "model.json"), JSON.stringify(data));
       const configPath = join(dir, "cssdoc.json");
-      writeFileSync(configPath, JSON.stringify({ providers: [{ path: "./model.json" }] }));
+      writeConfigFile(configPath, { providers: [{ path: "./model.json" }] });
       const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
       expect(result.entries).toEqual([]);
       expect(result.messages).toHaveLength(1);
@@ -502,7 +477,7 @@ test("resolveProviders reports an unresolvable provider without throwing", () =>
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prov-miss-"));
   writeFileSync(
     join(dir, "cssdoc.json"),
-    JSON.stringify({ providers: [{ path: "./missing.json" }] }),
+    JSON.stringify({ configVersion: 1, providers: [{ path: "./missing.json" }] }),
   );
   const { entries, messages } = resolveProviders(
     CssDocConfigFile.loadFile(join(dir, "cssdoc.json")),
@@ -517,11 +492,11 @@ test("resolveProviders reports invalid configuration governing a provider styles
     mkdirSync(join(dir, "provider"));
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({ providers: [{ path: "./provider/components.css" }] }),
+      JSON.stringify({ configVersion: 1, providers: [{ path: "./provider/components.css" }] }),
     );
     writeFileSync(
       join(dir, "provider", "cssdoc.json"),
-      JSON.stringify({ rules: { "unknown-rule": "warn" } }),
+      JSON.stringify({ configVersion: 1, rules: { "unknown-rule": "warn" } }),
     );
     writeFileSync(join(dir, "provider", "components.css"), ".button { color: red; }");
     const result = resolveProviders(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")));
@@ -546,7 +521,10 @@ test("resolveProviders expands stylesheet globs and reports unmatched patterns",
     const configPath = join(dir, "cssdoc.json");
     writeFileSync(
       configPath,
-      JSON.stringify({ providers: [{ path: "./generated/*.css" }, { path: "./missing/*.css" }] }),
+      JSON.stringify({
+        configVersion: 1,
+        providers: [{ path: "./generated/*.css" }, { path: "./missing/*.css" }],
+      }),
     );
     const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
     expect(result.entries.map((entry) => entry.name)).toEqual(["alpha", "beta"]);
@@ -566,7 +544,10 @@ test("resolveProviders' prefix rewrite is verbatim — no separator assumed or a
   const resolve = (prefix?: { from: string; to?: string; isRegExp?: boolean }) => {
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({ providers: [{ path: "./model.json", ...(prefix ? { prefix } : {}) }] }),
+      JSON.stringify({
+        configVersion: 1,
+        providers: [{ path: "./model.json", ...(prefix ? { prefix } : {}) }],
+      }),
     );
     return resolveProviders(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")));
   };

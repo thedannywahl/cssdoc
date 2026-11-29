@@ -20,7 +20,7 @@ function fixture(providers: object[]) {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-resolution-"));
   directories.push(dir);
   const config = join(dir, "cssdoc.json");
-  writeFileSync(config, JSON.stringify({ providers }));
+  writeFileSync(config, JSON.stringify({ configVersion: 1, providers }));
   return { dir, config: CssDocConfigFile.loadFile(config) };
 }
 

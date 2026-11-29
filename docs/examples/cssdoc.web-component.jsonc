@@ -1,5 +1,6 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   // Components target third-party or immutable HTML via selectors, not convention-based classes.
   "modifierConvention": "bare",
   "rules": {

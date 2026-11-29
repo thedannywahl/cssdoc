@@ -2,6 +2,7 @@
   // A fully-enumerated cssdoc config for the demo. Every value below is the built-in default, spelled
   // out for reference — deleting this whole file would behave identically. See the schema for details:
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
 
   // Inherit tag definitions from other cssdoc configs or packages. Default: none.
   "extends": [],

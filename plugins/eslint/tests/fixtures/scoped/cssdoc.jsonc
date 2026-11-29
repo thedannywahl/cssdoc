@@ -1,4 +1,5 @@
 {
+  "configVersion": 1,
   "rules": { "name-not-in-css": "off" },
   "providers": [{ "path": "./_records.css" }],
   "structureIgnore": ["legacy-*"],

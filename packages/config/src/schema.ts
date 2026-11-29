@@ -45,8 +45,14 @@ export const cssDocSchema: Record<string, unknown> = {
   description: "Configuration for cssdoc: custom tags, lint rules, and markdown render options.",
   type: "object",
   additionalProperties: false,
+  required: ["configVersion"],
   properties: {
     $schema: { type: "string" },
+    configVersion: {
+      description: "The cssdoc configuration format version.",
+      type: "integer",
+      const: 1,
+    },
     extends: {
       description:
         "Paths to other cssdoc.json files (or packages) to inherit tag definitions from.",

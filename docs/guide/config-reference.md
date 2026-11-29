@@ -13,6 +13,7 @@ by the schema.
 | Field                                       | Type                                                     | Default    | Purpose                                                                                      |
 | ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
 | [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
+| [`configVersion`](#configversion)           | `1`                                                      | required   | Reject configs from incompatible schema versions.                                            |
 | [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
 | [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
 | [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
@@ -32,12 +33,18 @@ by the schema.
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
 
+### `configVersion`
+
+Every config file must set `"configVersion": 1`. The loader validates each file in an `extends` chain
+independently and rejects missing or unsupported versions instead of treating them as empty settings.
+
 ## Editor validation
 
 Add the published schema to your config to get validation and completion in your editor:
 
 ```jsonc
 {
+  "configVersion": 1,
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
 }
 ```
@@ -51,6 +58,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [Basic setup]
 {
+  "configVersion": 1,
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
   // Require a summary for every documented record
   "rules": { "missing-summary": "warn" },
@@ -59,6 +67,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With custom tags and rules]
 {
+  "configVersion": 1,
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
   // Add a custom @author tag for author information
   "tagDefinitions": [
@@ -77,6 +86,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With providers and naming]
 {
+  "configVersion": 1,
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
   // Consume documentation from vendor stylesheets
   "providers": [
@@ -95,6 +105,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With render defaults]
 {
+  "configVersion": 1,
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
   // Configure output rendering defaults
   "render": {
@@ -134,12 +145,14 @@ You can extend from local config files or published npm packages. When you exten
 
 ```jsonc [base.cssdoc.json]
 {
+  "configVersion": 1,
   "rules": { "missing-summary": "warn", "undocumented-part": "warn" },
 }
 ```
 
 ```jsonc [cssdoc.json]
 {
+  "configVersion": 1,
   "extends": ["./base.cssdoc.json"],
   "rules": { "missing-summary": "error" },
 }
@@ -157,6 +170,7 @@ specifier must point to a JSON config exported by that package.
 
 ```jsonc
 {
+  "configVersion": 1,
   // Create cssdoc.local.json with any additional settings, or {} as a starting point.
   "extends": ["./base.cssdoc.json", "./cssdoc.local.json"],
   "rules": { "unknown-modifier": "error" },
@@ -178,6 +192,7 @@ Omitting either field keeps the inherited setting.
 
 ```jsonc [Rules and render merge]
 {
+  "configVersion": 1,
   // Base config has:
   // "rules": { "unknown-part": "warn", "missing-summary": "off" }
   // "render": { "structureView": "both", "baseHref": "..." }
@@ -211,6 +226,7 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 
 ```jsonc [Structure ignore unioned]
 {
+  "configVersion": 1,
   // Base config has:
   // "structureIgnore": ["bootstrap-*", "vendor-*"]
 
@@ -226,6 +242,7 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 
 ```jsonc [Rule overrides appended]
 {
+  "configVersion": 1,
   // Base config has overrides for "src/**/*.css"
 
   "extends": ["./base.json"],
@@ -273,6 +290,7 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom block tag]
 {
+  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@author",
@@ -284,6 +302,7 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom record tag]
 {
+  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@widget",
@@ -297,6 +316,7 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom inline tag]
 {
+  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@audience",
@@ -309,6 +329,7 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Tag aliasing]
 {
+  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@deprecated-reason",
@@ -336,6 +357,7 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 
 ```jsonc [Disable specific tags]
 {
+  "configVersion": 1,
   "supportForTags": {
     "example": false, // Don't process @example tags
     "see": false, // Don't process @see tags
@@ -345,6 +367,7 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 
 ```jsonc [Re-enable disabled tags]
 {
+  "configVersion": 1,
   "noStandardTags": true, // Disable all standard tags by default
   "supportForTags": {
     "summary": true, // But enable @summary
@@ -365,6 +388,7 @@ remove inherited and built-in stages with ordered operations:
 
 ```jsonc
 {
+  "configVersion": 1,
   "stages": {
     "add": ["preview"],
     "remove": ["experimental"],
@@ -386,6 +410,7 @@ Use `null` to reset an inherited convention to the default BEM preset.
 
 ```jsonc
 {
+  "configVersion": 1,
   "modifierConvention": "bem",
   // Or describe a custom convention:
   // "modifierConvention": {
@@ -423,6 +448,7 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [BEM preset (default)]
 {
+  "configVersion": 1,
   // Block Element Modifier: component__part--modifier
   "modifierConvention": "bem",
 }
@@ -430,6 +456,7 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [RSCSS preset]
 {
+  "configVersion": 1,
   // Reasonable System for CSS Structure: component -child -modifier
   "modifierConvention": "rscss",
 }
@@ -437,6 +464,7 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [Bare preset]
 {
+  "configVersion": 1,
   // .component.modifier
   "modifierConvention": "bare",
 }
@@ -457,6 +485,7 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Chained modifiers]
 {
+  "configVersion": 1,
   "modifierConvention": {
     "structure": "chained", // .component.-featured
     "separator": "-", // Chained modifier separator
@@ -468,6 +497,7 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Suffix structure]
 {
+  "configVersion": 1,
   "modifierConvention": {
     "structure": "suffix", // Modifiers appear as .component--modifier
     "separator": "--", // Suffix separator
@@ -478,6 +508,7 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Property-value modifiers]
 {
+  "configVersion": 1,
   "modifierConvention": {
     "structure": "chained",
     "separator": "-",
@@ -522,6 +553,7 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [append (default)]
 {
+  "configVersion": 1,
   // Result: "Shows on hover. Sets the highlight color."
   "inlineComments": "append",
 }
@@ -529,6 +561,7 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [prepend]
 {
+  "configVersion": 1,
   // Result: "Sets the highlight color. Shows on hover."
   "inlineComments": "prepend",
 }
@@ -536,6 +569,7 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [replace]
 {
+  "configVersion": 1,
   // Result: "Sets the highlight color."
   "inlineComments": "replace",
 }
@@ -543,6 +577,7 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [ignore]
 {
+  "configVersion": 1,
   // Result: "Shows on hover."
   "inlineComments": "ignore",
 }
@@ -587,6 +622,7 @@ Given this CSS with both a global and explicit modifier:
 
 ```jsonc [base (default)]
 {
+  "configVersion": 1,
   // Explicit .button--primary:hover takes precedence over global hover
   "globalPrecedence": "base",
 }
@@ -594,6 +630,7 @@ Given this CSS with both a global and explicit modifier:
 
 ```jsonc [global]
 {
+  "configVersion": 1,
   // Global hover takes precedence; explicit definition flagged as conflict
   "globalPrecedence": "global",
 }
@@ -630,6 +667,7 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Local stylesheet]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "./styles/base.css", // Relative path from config file
@@ -640,6 +678,7 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Package stylesheet]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "@company/ui-kit/styles.css", // npm package path
@@ -651,6 +690,7 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Published model]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "@cssdoc/defaults/model.json", // Precompiled model from package
@@ -674,6 +714,7 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Literal prefix rewrite]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/external.css",
@@ -688,6 +729,7 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Strip prefix]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/theme.css",
@@ -702,6 +744,7 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Regex prefix rewrite]
 {
+  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/icons.css",
@@ -735,6 +778,7 @@ Set a rule to `null` to clear its inherited explicit severity and use its defaul
 
 ```jsonc [Basic severity configuration]
 {
+  "configVersion": 1,
   "rules": {
     "missing-summary": "off", // Allow components without a summary
     "unknown-custom-property": "warn", // Warn about undefined custom properties
@@ -745,6 +789,7 @@ Set a rule to `null` to clear its inherited explicit severity and use its defaul
 
 ```jsonc [Strict mode: treat warnings as errors]
 {
+  "configVersion": 1,
   "rules": {
     "unknown-modifier": "error", // All modifiers must be documented
     "unknown-part": "error", // All parts must be documented
@@ -774,6 +819,7 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Relax rules for vendor code]
 {
+  "configVersion": 1,
   "rules": {
     "missing-summary": "error", // Strict by default
   },
@@ -790,6 +836,7 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Stricter rules for internal components]
 {
+  "configVersion": 1,
   "rules": {
     "undocumented-modifier": "warn", // Default to warning
   },
@@ -807,6 +854,7 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Multiple file patterns with different rules]
 {
+  "configVersion": 1,
   "overrides": [
     {
       "files": ["experimental/**/*.css", "deprecated/**/*.css"], // Less strict for experimental
@@ -847,6 +895,7 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Default: reject inherit in sealed values]
 {
+  "configVersion": 1,
   "ruleOptions": {
     "values": {
       "allowInherit": false, // Reject inherit as a reset value
@@ -857,6 +906,7 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Allow inherit keyword]
 {
+  "configVersion": 1,
   "ruleOptions": {
     "values": {
       "allowInherit": true, // Allow inherit as a reset value
@@ -867,6 +917,7 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Strict sealed-value checking]
 {
+  "configVersion": 1,
   "ruleOptions": {
     "sealed": {
       "mode": "strict", // Check full CSS reset keyword set
@@ -877,6 +928,7 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Lenient sealed-value checking]
 {
+  "configVersion": 1,
   "ruleOptions": {
     "sealed": {
       "mode": "compat", // Check only unset and initial
@@ -909,6 +961,7 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [PascalCase components, camelCase parts]
 {
+  "configVersion": 1,
   "naming": {
     "component": "pascalCase", // e.g., MyButton, AlertDialog
     "part": "camelCase", // e.g., buttonText, dialogTitle
@@ -918,6 +971,7 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [All lowercase]
 {
+  "configVersion": 1,
   "naming": {
     "component": "lowercase", // e.g., mybutton, alertdialog
     "part": "lowercase", // e.g., buttontext, dialogtitle
@@ -927,6 +981,7 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [All camelCase]
 {
+  "configVersion": 1,
   "naming": {
     "component": "camelCase", // e.g., myButton, alertDialog
     "part": "camelCase", // e.g., buttonText, dialogTitle
@@ -949,6 +1004,7 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 ```jsonc [Custom regex for components]
 {
+  "configVersion": 1,
   "naming": {
     // Custom pattern: start with uppercase, followed by alphanumerics
     "component": "^[A-Z][a-zA-Z0-9]*$",
@@ -958,6 +1014,7 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 ```jsonc [Custom regex allowing underscores]
 {
+  "configVersion": 1,
   "naming": {
     // Custom pattern: lowercase words separated by underscores
     "component": "^[a-z]+(_[a-z]+)*$",
@@ -982,6 +1039,7 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Ignore specific external classes]
 {
+  "configVersion": 1,
   "structureIgnore": [
     "external-layout", // Known external component
     "third-party-wrapper", // Known external wrapper
@@ -991,6 +1049,7 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Ignore external vendor classes with glob patterns]
 {
+  "configVersion": 1,
   "structureIgnore": [
     "bootstrap-*", // All Bootstrap utility classes
     "tailwind-*", // All Tailwind utility classes
@@ -1001,6 +1060,7 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Mix literal and glob patterns]
 {
+  "configVersion": 1,
   "structureIgnore": [
     "legacy-component", // Specific legacy class
     "vendor-*", // All vendor-prefixed classes
@@ -1041,6 +1101,7 @@ Control which sections appear in record documentation and how component structur
 
 ```jsonc [Reorder sections]
 {
+  "configVersion": 1,
   "render": {
     "sectionOrder": [
       "demo", // Show live demos first
@@ -1057,6 +1118,7 @@ Control which sections appear in record documentation and how component structur
 
 ```jsonc [Configure structure view]
 {
+  "configVersion": 1,
   "render": {
     "structureView": "diagram", // Show component structure as diagram
     "structureVariantView": "sections", // Show variants as separate subsections
@@ -1081,6 +1143,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 ```jsonc [Filter examples by label for Markdown]
 {
+  "configVersion": 1,
   "render": {
     "exampleFilters": {
       "markdown": {
@@ -1094,6 +1157,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 ```jsonc [Different filters per surface]
 {
+  "configVersion": 1,
   "render": {
     "exampleFilters": {
       "markdown": {
@@ -1125,6 +1189,7 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Basic render defaults]
 {
+  "configVersion": 1,
   "render": {
     "includeInternal": false, // Hide internal-only records
     "baseHref": "https://docs.example.com/", // Base URL for links
@@ -1134,6 +1199,7 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Reorder sidebar groups]
 {
+  "configVersion": 1,
   "render": {
     "groups": [
       "Layouts", // Show first
@@ -1147,6 +1213,7 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Complete example combining multiple options]
 {
+  "configVersion": 1,
   "render": {
     "includeInternal": false, // Hide internal records
     "baseHref": "https://docs.example.com/", // Base URL for links

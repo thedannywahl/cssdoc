@@ -1,3 +1,4 @@
 {
+  "configVersion": 1,
   "extends": ["../base/cssdoc.jsonc"],
 }

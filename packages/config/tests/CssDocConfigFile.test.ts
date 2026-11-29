@@ -6,6 +6,9 @@ import { expect, test } from "vite-plus/test";
 
 import { createConfigLoader, CssDocConfigFile } from "../src/index.ts";
 
+const writeConfigFile = (path: string, value: object): void =>
+  writeFileSync(path, JSON.stringify({ configVersion: 1, ...value }));
+
 test("reports malformed JSON, missing extends packages, and circular config chains", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-errors-"));
   const path = join(dir, "cssdoc.json");
@@ -13,16 +16,16 @@ test("reports malformed JSON, missing extends packages, and circular config chai
     writeFileSync(path, '{"rules":');
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain("Invalid JSON at offset");
 
-    writeFileSync(path, JSON.stringify({ extends: ["cssdoc-nonexistent-test-package"] }));
+    writeConfigFile(path, { extends: ["cssdoc-nonexistent-test-package"] });
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain("Cannot resolve extends");
 
-    writeFileSync(path, JSON.stringify({ extends: ["./missing.json"] }));
+    writeConfigFile(path, { extends: ["./missing.json"] });
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain(
       'Cannot resolve extends "./missing.json": file not found',
     );
 
-    writeFileSync(path, JSON.stringify({ extends: ["./parent.json"] }));
-    writeFileSync(join(dir, "parent.json"), JSON.stringify({ extends: ["./cssdoc.json"] }));
+    writeConfigFile(path, { extends: ["./parent.json"] });
+    writeConfigFile(join(dir, "parent.json"), { extends: ["./cssdoc.json"] });
     const config = CssDocConfigFile.loadFile(path);
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Circular extends reference");
@@ -31,10 +34,35 @@ test("reports malformed JSON, missing extends packages, and circular config chai
   }
 });
 
+test("requires configVersion 1 for every file in an extends chain", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-version-"));
+  try {
+    const missingPath = join(dir, "missing.json");
+    const incompatiblePath = join(dir, "incompatible.json");
+    const parentPath = join(dir, "parent.json");
+    const childPath = join(dir, "child.json");
+    writeFileSync(missingPath, JSON.stringify({ rules: {} }));
+    writeConfigFile(incompatiblePath, { configVersion: 2 });
+    writeConfigFile(parentPath, { configVersion: 0 });
+    writeConfigFile(childPath, { extends: ["./parent.json"] });
+
+    expect(CssDocConfigFile.loadFile(missingPath).getErrorSummary()).toContain(
+      "Missing required configVersion",
+    );
+    expect(CssDocConfigFile.loadFile(incompatiblePath).getErrorSummary()).toContain(
+      "Unsupported configVersion 2",
+    );
+    expect(CssDocConfigFile.loadFile(childPath).getErrorSummary()).toContain(
+      "Unsupported configVersion 0",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("noStandardTags can be disabled or reset in a child config", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-standard-tags-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", { noStandardTags: true });
     write("enabled.json", { extends: ["./base.json"], noStandardTags: false });
@@ -58,8 +86,7 @@ test("noStandardTags can be disabled or reset in a child config", () => {
 
 test("supportForTags null resets entries or the full inherited map to defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", { supportForTags: { part: false, summary: false } });
     write("entry-reset.json", {
@@ -87,8 +114,7 @@ test("supportForTags null resets entries or the full inherited map to defaults",
 
 test("stages apply ordered vocabulary operations and reject conflicts", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-stages-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", { stages: { add: ["preview"], remove: ["experimental"] } });
     write("child.json", {
@@ -124,9 +150,9 @@ test("cached loading rejects invalid configs without caching the failure", () =>
   const path = join(dir, "cssdoc.json");
   try {
     const load = createConfigLoader();
-    writeFileSync(path, JSON.stringify({ rules: { "unknown-rule": "warn" } }));
+    writeConfigFile(path, { rules: { "unknown-rule": "warn" } });
     expect(() => load(dir)).toThrow('additional properties: "unknown-rule"');
-    writeFileSync(path, JSON.stringify({ rules: { "missing-summary": "error" } }));
+    writeConfigFile(path, { rules: { "missing-summary": "error" } });
     const config = load(dir);
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(load(dir)).toBe(config);
@@ -137,8 +163,7 @@ test("cached loading rejects invalid configs without caching the failure", () =>
 
 test("diamond inheritance applies shared ancestors once before their descendants", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-diamond-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       rules: { "missing-summary": "warn" },
@@ -178,24 +203,18 @@ test("diamond inheritance applies shared ancestors once before their descendants
 test("later inherited rule layers override earlier file matches", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
   try {
-    writeFileSync(
-      join(dir, "base.json"),
-      JSON.stringify({
-        rules: { "missing-summary": "warn", "undocumented-part": "warn" },
-        overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
-      }),
-    );
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      JSON.stringify({
-        extends: ["./base.json"],
-        rules: { "missing-summary": "error" },
-        overrides: [
-          { files: "specific.css", rules: { "missing-summary": "warn" } },
-          { files: "specific.css", rules: { "undocumented-part": "off" } },
-        ],
-      }),
-    );
+    writeConfigFile(join(dir, "base.json"), {
+      rules: { "missing-summary": "warn", "undocumented-part": "warn" },
+      overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
+    });
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./base.json"],
+      rules: { "missing-summary": "error" },
+      overrides: [
+        { files: "specific.css", rules: { "missing-summary": "warn" } },
+        { files: "specific.css", rules: { "undocumented-part": "off" } },
+      ],
+    });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
@@ -213,8 +232,7 @@ test("later inherited rule layers override earlier file matches", () => {
 
 test("null clears inherited overrides without clearing global rule settings", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-override-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       rules: { "missing-summary": "warn" },
@@ -256,8 +274,7 @@ test("null clears inherited overrides without clearing global rule settings", ()
 
 test("rule resets clear inherited explicit severities in layer and file order", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       rules: { "missing-summary": "error", "undocumented-part": "off" },
@@ -302,29 +319,23 @@ test("rule resets clear inherited explicit severities in layer and file order", 
 test("empty rule option families preserve inherited policy fields", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-options-"));
   try {
-    writeFileSync(
-      join(dir, "base.json"),
-      JSON.stringify({
-        ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
-      }),
-    );
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      JSON.stringify({ extends: ["./base.json"], ruleOptions: { values: {}, sealed: {} } }),
-    );
+    writeConfigFile(join(dir, "base.json"), {
+      ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
+    });
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./base.json"],
+      ruleOptions: { values: {}, sealed: {} },
+    });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions).toEqual({
       values: { allowInherit: true },
       sealed: { mode: "compat" },
     });
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      JSON.stringify({
-        extends: ["./base.json"],
-        ruleOptions: { values: { allowInherit: false }, sealed: { mode: "strict" } },
-      }),
-    );
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./base.json"],
+      ruleOptions: { values: { allowInherit: false }, sealed: { mode: "strict" } },
+    });
     expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).ruleOptions).toEqual({
       values: { allowInherit: false },
       sealed: { mode: "strict" },
@@ -336,8 +347,7 @@ test("empty rule option families preserve inherited policy fields", () => {
 
 test("ruleOptions null clears inherited families and fields", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-option-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       ruleOptions: {
@@ -376,8 +386,7 @@ test("ruleOptions null clears inherited families and fields", () => {
 
 test("naming null resets inherited conventions by object or field", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", { naming: { component: "lowercase", part: "camelCase" } });
     write("field-reset.json", {
@@ -402,8 +411,7 @@ test("naming null resets inherited conventions by object or field", () => {
 
 test("parser scalar nulls reset inherited settings to built-in defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-parser-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       modifierConvention: "bare",
@@ -435,8 +443,7 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
 
 test("structureIgnore null clears inherited patterns while an empty array preserves them", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-structure-ignore-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", { structureIgnore: ["vendor-*", "utility"] });
     write("reset.json", { extends: ["./base.json"], structureIgnore: null });
@@ -455,8 +462,7 @@ test("structureIgnore null clears inherited patterns while an empty array preser
 
 test("render resets clear inherited options and restore surface defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-reset-"));
-  const write = (name: string, value: object): void =>
-    writeFileSync(join(dir, name), JSON.stringify(value));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
     write("base.json", {
       render: {
@@ -506,15 +512,12 @@ test("render resets clear inherited options and restore surface defaults", () =>
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {
-    writeFileSync(join(dir, "parent.json"), JSON.stringify({ prose: { mode: "plain" } }));
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      JSON.stringify({
-        extends: ["./parent.json"],
-        prose: null,
-        overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
-      }),
-    );
+    writeConfigFile(join(dir, "parent.json"), { prose: { mode: "plain" } });
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./parent.json"],
+      prose: null,
+      overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
+    });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(config.hasErrors).toBe(false);
     expect(config.toConfiguration().proseModeFor("@part")).toBe("markdown");

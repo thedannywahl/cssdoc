@@ -7,13 +7,11 @@ import { expect, test } from "vite-plus/test";
 import { formatResults, lintFiles, resolveFiles, runLint } from "../src/index.ts";
 
 const FIXTURES = resolve(import.meta.dirname, "fixtures");
+const configJson = (value: object): string => JSON.stringify({ configVersion: 1, ...value });
 
 const missingSummaryFixture = (): string => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
-  writeFileSync(
-    join(dir, "cssdoc.jsonc"),
-    JSON.stringify({ rules: { "missing-summary": "warn" } }),
-  );
+  writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
   writeFileSync(join(dir, "a.css"), "/**\n * @component button\n */\n.button {}\n");
   return dir;
 };
@@ -61,13 +59,10 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
 test("lintFiles applies inherited rule resets and matching file overrides", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-reset-"));
   try {
-    writeFileSync(
-      join(dir, "base.json"),
-      JSON.stringify({ rules: { "missing-summary": "error" } }),
-    );
+    writeFileSync(join(dir, "base.json"), configJson({ rules: { "missing-summary": "error" } }));
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({
+      configJson({
         extends: ["./base.json"],
         rules: { "missing-summary": null },
         overrides: [{ files: "strict.css", rules: { "missing-summary": "error" } }],
@@ -98,8 +93,8 @@ test.each([
 ])("lintFiles rejects an %s instead of using partial context", (_name, config, error) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-config-"));
   try {
-    writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
-    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(config));
+    writeFileSync(join(dir, "base.json"), configJson({ rules: { "unknown-rule": "warn" } }));
+    writeFileSync(join(dir, "cssdoc.json"), configJson(config));
     writeFileSync(join(dir, "a.css"), ".button { color: red; }");
     expect(() => lintFiles(["*.css"], dir)).toThrow(error);
   } finally {
@@ -113,7 +108,7 @@ test("lintFiles applies per-glob rule overrides from cssdoc.jsonc", () => {
   mkdirSync(join(dir, "docs"));
   writeFileSync(
     join(dir, "cssdoc.jsonc"),
-    JSON.stringify({
+    configJson({
       rules: { "missing-summary": "error" },
       overrides: [{ files: "docs/*.css", rules: { "missing-summary": "off" } }],
     }),
@@ -131,11 +126,11 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
   try {
     writeFileSync(
       join(dir, "base.json"),
-      JSON.stringify({ overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }] }),
+      configJson({ overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }] }),
     );
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({ extends: ["./base.json"], rules: { "missing-summary": "error" } }),
+      configJson({ extends: ["./base.json"], rules: { "missing-summary": "error" } }),
     );
     writeFileSync(join(dir, "a.css"), "/**\n * @component button\n */\n.button {}\n");
     const { violations } = lintFiles(["*.css"], dir)[0];
@@ -178,7 +173,7 @@ test("membership and affects rules honor global and file-override severities", (
     mkdirSync(join(dir, "docs"));
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({
+      configJson({
         modifierConvention: "rscss",
         rules: Object.fromEntries(names.map((name) => [name, "error"])),
         overrides: [
@@ -210,7 +205,7 @@ test("lintFiles passes configured rule options to authoring checks", () => {
     try {
       writeFileSync(
         join(dir, "cssdoc.json"),
-        JSON.stringify({ ruleOptions: { values: { allowInherit } } }),
+        configJson({ ruleOptions: { values: { allowInherit } } }),
       );
       writeFileSync(
         join(dir, "a.css"),
@@ -230,11 +225,11 @@ test("lintFiles applies ruleOptions resets from inherited config", () => {
   try {
     writeFileSync(
       join(dir, "base.json"),
-      JSON.stringify({ ruleOptions: { values: { allowInherit: true } } }),
+      configJson({ ruleOptions: { values: { allowInherit: true } } }),
     );
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({
+      configJson({
         extends: ["./base.json"],
         ruleOptions: { values: { allowInherit: null } },
       }),
@@ -256,10 +251,10 @@ test("lintFiles applies ruleOptions resets from inherited config", () => {
 test("lintFiles applies naming resets from inherited config", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-naming-reset-"));
   try {
-    writeFileSync(join(dir, "base.json"), JSON.stringify({ naming: { component: "lowercase" } }));
+    writeFileSync(join(dir, "base.json"), configJson({ naming: { component: "lowercase" } }));
     writeFileSync(
       join(dir, "cssdoc.json"),
-      JSON.stringify({
+      configJson({
         extends: ["./base.json"],
         naming: { component: null },
       }),
@@ -293,7 +288,7 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-fix-"));
   writeFileSync(
     join(dir, "cssdoc.jsonc"),
-    JSON.stringify({
+    configJson({
       modifierConvention: "rscss",
       rules: { "missing-summary": "warn" },
     }),

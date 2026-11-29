@@ -57,6 +57,7 @@ To require summaries, add this to `cssdoc.json` beside your stylesheet:
 
 ```json
 {
+  "configVersion": 1,
   "rules": {
     "missing-summary": "error"
   }

@@ -404,6 +404,7 @@ test("the bundled server applies file overrides and reloads them for open docume
     writeFileSync(
       configPath,
       JSON.stringify({
+        configVersion: 1,
         rules: { "missing-summary": "error", "cssdoc-directive": "error" },
         overrides: [
           {
@@ -822,7 +823,7 @@ test("the server discovers nested provider configs without a local stylesheet", 
   );
   writeFileSync(
     join(consumer, "cssdoc.json"),
-    JSON.stringify({ providers: [{ path: "../vendor/*.css" }] }),
+    JSON.stringify({ configVersion: 1, providers: [{ path: "../vendor/*.css" }] }),
   );
   const { server, request } = ipcServer();
   const uri = pathToFileURL(join(consumer, "page.html")).href;
@@ -972,6 +973,7 @@ test("the bundled server uses the nearest config for example filtering in hover"
     writeFileSync(
       join(dir, "cssdoc.json"),
       JSON.stringify({
+        configVersion: 1,
         render: { exampleFilters: { hover: { labels: [label] } } },
       }),
     );

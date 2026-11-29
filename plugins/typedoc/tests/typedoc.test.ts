@@ -77,6 +77,7 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
   writeFileSync(
     configPath,
     JSON.stringify({
+      configVersion: 1,
       render: { exampleFilters: { markdown: { labels: ["docs"] } } },
     }),
   );
@@ -152,7 +153,10 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
     `/** @component public-card */\n.public-card {}\n` +
       `/** @component author-note\n * @visibility internal\n */\n.author-note {}`,
   );
-  writeFileSync(configPath, JSON.stringify({ render: { includeInternal: true } }));
+  writeFileSync(
+    configPath,
+    JSON.stringify({ configVersion: 1, render: { includeInternal: true } }),
+  );
   const options = { outputDirectory: out, css: [cssPath] };
 
   emitCssApi(options);

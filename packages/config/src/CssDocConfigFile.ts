@@ -259,6 +259,7 @@ interface AuthoredStages {
 /** Parsed configuration-file shape before schema and semantic validation. */
 interface RawConfig {
   $schema?: string;
+  configVersion: 1;
   extends?: string[];
   noStandardTags?: boolean | null;
   tagDefinitions?: RawTagDefinition[];
@@ -284,6 +285,24 @@ const validateSchema = ajv.compile<RawConfig>(cssDocSchema);
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
+
+/** Rejects unsupported config versions before interpreting any other fields. */
+function validateConfigVersion(raw: unknown, messages: string[]): boolean {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    messages.push("Config must be a JSON object with configVersion 1.");
+    return false;
+  }
+  if (!Object.hasOwn(raw, "configVersion")) {
+    messages.push("Missing required configVersion; expected 1.");
+    return false;
+  }
+  const configVersion: unknown = Reflect.get(raw, "configVersion");
+  if (configVersion !== 1) {
+    messages.push(`Unsupported configVersion ${JSON.stringify(configVersion)}; expected 1.`);
+    return false;
+  }
+  return true;
+}
 
 /**
  * The conventional file names loaders look for, in preference order. Both are parsed the same way
@@ -335,6 +354,7 @@ function parseConfig(filePath: string, messages: string[]): unknown {
 
 /** Validates the parsed value against the config schema and collects failures. */
 function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
+  if (!validateConfigVersion(raw, messages)) return undefined;
   if (!validateSchema(raw)) {
     for (const err of validateSchema.errors ?? []) {
       const property: unknown = err.params.additionalProperty;

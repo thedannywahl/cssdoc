@@ -28,7 +28,10 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
     );
     writeFileSync(
       config,
-      JSON.stringify({ render: { headingPrefix: "UI: ", sectionOrder: ["examples"] } }),
+      JSON.stringify({
+        configVersion: 1,
+        render: { headingPrefix: "UI: ", sectionOrder: ["examples"] },
+      }),
     );
     writeFileSync(join(out, "typedoc-sidebar.json"), "[]");
     app.options.setValue("cssdocCss", [css]);

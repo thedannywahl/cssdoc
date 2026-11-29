@@ -67,6 +67,7 @@ To use RSCSS convention on these components:
 ```jsonc
 // cssdoc.jsonc
 {
+  "configVersion": 1,
   "modifierConvention": "rscss",
 }
 ```
