@@ -124,6 +124,32 @@ test("the rule preserves cssdoc-configured error severity", async () => {
   expect(result.results[0].warnings.map((w) => w.severity)).toEqual(["error", "warning"]);
 });
 
+test("secondary naming and structure-ignore options reach the shared rules", async () => {
+  const code = `/** @component card
+ * @structure
+ * .card { .external {} }
+ */ .card {}`;
+  const config = {
+    plugins: [plugin],
+    rules: {
+      [ruleName]: [true, { naming: { component: "pascalCase" }, structureIgnore: ["external"] }],
+    },
+  };
+  const result = await stylelint.lint({ code, config });
+  const messages = result.results[0].warnings.map((warning) => warning.text);
+  expect(messages.some((message) => message.includes("component-name-case"))).toBe(true);
+  expect(messages.some((message) => message.includes("structure-unknown-selector"))).toBe(false);
+});
+
+test("invalid secondary options are reported without running cssdoc diagnostics", async () => {
+  const result = await stylelint.lint({
+    code: CSS,
+    config: { plugins: [plugin], rules: { [ruleName]: [true, { naming: "invalid" }] } },
+  });
+  expect(result.results[0].invalidOptionWarnings).toHaveLength(1);
+  expect(result.results[0].warnings).toEqual([]);
+});
+
 test("a fully documented stylesheet produces no warnings", async () => {
   const clean = `
 /**
