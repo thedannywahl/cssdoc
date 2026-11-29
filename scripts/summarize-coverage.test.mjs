@@ -56,9 +56,17 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
 
 test.each([
   [{ total: metrics(0, 0) }, "no source files"],
+  [
+    { total: metrics(0, 0), [resolve("scripts/empty.mjs")]: metrics(0, 0) },
+    "no measurable metrics",
+  ],
   [{ [resolve("packages/core/src/index.ts")]: metrics(0, 1) }, "no source files"],
   [
     { total: metrics(0, 1), [resolve("packages/core/src/index.ts")]: { lines: { covered: 0 } } },
+    "missing valid statements counts",
+  ],
+  [
+    { total: metrics(2, 1), [resolve("scripts/invalid.mjs")]: metrics(2, 1) },
     "missing valid statements counts",
   ],
   [

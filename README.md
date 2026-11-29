@@ -69,7 +69,9 @@ vp run check:publish # check each package with publint and ATTW
 ```sh
 vp run test:coverage          # run the CI test inventory with V8 coverage
 vp run fallow:health:measured # fresh coverage run plus measured Fallow health report
-vp run bench                  # serial Vitest 5 workloads; separate from tests and coverage
+vp run bench                  # serial Vitest 5 workloads on the current machine
+vp run bench:docker           # same workloads in a pinned Linux runner image
+vp run bench:docker:dirty     # allow uncommitted changes in the Linux runner
 ```
 
 Coverage includes authored TypeScript, JavaScript, and Vue under workspace source directories,
@@ -82,27 +84,60 @@ includes the docs site; neither report is a complete measurement of subprocess o
 V8 coverage doesn't measure Rust or shell scripts.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
-`vp run test:coverage` and CI enforce 85% for every applicable metric in each file, plus workspace
-floors of 90% for statements, functions, and lines, and 85% for branches. Metrics with zero total
-items are inapplicable. The checker compares covered and total counts without rounding and rejects
-missing, malformed, or inconsistent reports.
-Each benchmark run writes results and metadata to a new directory under the ignored
-`.bench-reports/` directory. The task builds and imports package artifacts and runs separately from
-coverage and unit tests. Metadata records the commit, dirty state, runtime, CPU, OS, tool versions,
-harness fingerprint, sampling settings, and fixture revision. Query timings in raw results are for
-batches of 256 lookups; the comparison reports milliseconds per lookup.
+`vp run test:coverage` and CI use Vitest's native thresholds to enforce 85% for every applicable
+metric in each file, plus workspace floors of 90% for statements, functions, and lines, and 85%
+for branches. The package summarizer checks that there is measurable coverage and that the file
+counts reconcile with the workspace totals.
+Each benchmark run writes `vitest.json`, `bencher.json`, and a completed-run manifest to a new
+directory under the ignored `.bench-reports/` directory. Vitest times built package artifacts.
+The manifest records the measured commit, dirty state, runtime, CPU, OS, tool versions, harness
+fingerprint, and sampling settings. The local Bencher report stores latency in nanoseconds and throughput in
+operations per second. Query metrics are normalized per lookup from batches of 256.
 
-The designated benchmark machine is the Apple M5 Mac, plugged in to AC power. The corpus contains
+The benchmark corpus contains
 two CSS files, 1,270 bytes, and four records, with one expected `undocumented-modifier` diagnostic.
 Corpus workloads measure parsing, parsing and indexing, linting, Markdown and HTML rendering from a
 prebuilt model, and parsing through Markdown pages and index. Scaling workloads parse valid and
 near-miss tags with 128, 1,024, and 8,192 repeated characters. Synthetic workloads remain for
 isolating costs.
 
-The local release-comparison workflow and representative corpus are still being developed. These
-development results aren't a release baseline. To compare repeated compatible runs manually, pass
-at least two run directories for each side to `node scripts/compare-benchmarks.mjs` using repeated
-`--base <directory>` and `--head <directory>` arguments. Timing changes are advisory.
+Use `vp run bench:docker` for the shared Linux benchmark environment. It builds a local Vite+
+image from the checkout with the locked dependencies, runs the suite, and copies the report back
+under `.bench-reports/docker-*/run-*/`. Docker and Vite+ are the prerequisites for this task.
+The task stops before starting Docker if Git reports staged, unstaged, or untracked changes.
+Use `vp run bench:docker:dirty` to measure work in progress in the same image. The manifest
+records the actual checkout state so only clean runs can serve as commit baselines.
+Use the same host and architecture for comparisons where possible. The image pins the software
+environment, and timings still vary across CPUs and runners. Record each environment under its
+own Bencher testbed. For a local comparison of repeated runs, pass at least two run directories per
+side to `node scripts/compare-benchmarks.mjs` using repeated `--base <directory>` and
+`--head <directory>` arguments.
+
+#### Local Bencher dashboard
+
+Start the self-hosted API and dashboard with Docker Compose. The dashboard listens on
+`http://127.0.0.1:3000` and keeps history in a Docker volume. Container images and report files
+stay outside Git. [Bencher Self-Hosted quickstart](https://bencher.dev/docs/tutorial/self-hosted/)
+
+```sh
+docker compose -f benchmarks/docker/compose.yml up -d
+vp run bench:docker
+```
+
+To record a run in the local dashboard, use the directory printed by the task and the SHA recorded
+in its manifest. Use a clean checkout for commit history. Vitest 5 emits modern JSON, so the existing
+converter supplies Bencher Metric Format to the JSON adapter. The CLI must be on your shell's
+`PATH`.
+
+```sh
+report_dir=.bench-reports/docker-ABC123/run-DEF456
+measured_sha=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).commit' "$report_dir/metadata.json")
+bencher run --host http://127.0.0.1:6610 --project cssdoc-local --branch 1.0-dev \
+  --testbed linux-arm64-local --hash "$measured_sha" --adapter json --file "$report_dir/bencher.json"
+```
+
+Choose a testbed name that identifies your architecture and host. Benchmark runs are opt-in.
+Timing deltas are advisory.
 
 `vp run fallow:audit --base <sha>` compares changes with the actual target commit.
 `vp run fallow:staged` reads the Git index, not unstaged or untracked files.

@@ -73,6 +73,15 @@ test("rejects missing and unexpected benchmark workloads", () => {
   expect(result.stderr).toContain("Unexpected: unexpected.");
 });
 
+test("rejects a failed Vitest run before generating benchmark metadata", () => {
+  const { dir, reports } = fixture();
+  writeFileSync(join(reports, "vitest.json"), JSON.stringify({ success: false }));
+  const result = runMetadata(dir);
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("Vitest benchmark run failed");
+  expect(() => readFileSync(join(reports, "metadata.json"))).toThrow("ENOENT");
+});
+
 test("validates every result and records local and CI runner metadata", () => {
   const { dir, reports } = fixture();
   writeReport(reports, Object.values(BENCHMARK_WORKLOADS));

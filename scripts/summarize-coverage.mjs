@@ -39,11 +39,13 @@ function newMetrics() {
 
 function addMetrics(target, source) {
   for (const name of metricNames) {
-    const metric = source[name];
+    const metric = source?.[name];
     if (
-      metric === undefined ||
-      typeof metric.covered !== "number" ||
-      typeof metric.total !== "number"
+      !Number.isSafeInteger(metric?.covered) ||
+      !Number.isSafeInteger(metric?.total) ||
+      metric.total < 0 ||
+      metric.covered < 0 ||
+      metric.covered > metric.total
     ) {
       throw new Error(`Coverage report is missing valid ${name} counts.`);
     }
@@ -52,6 +54,9 @@ function addMetrics(target, source) {
   }
 }
 
+if (summary === null || typeof summary !== "object" || Array.isArray(summary)) {
+  throw new Error(`Invalid coverage report: ${reportPath}`);
+}
 const fileReports = Object.entries(summary).filter(([file]) => file !== "total");
 if (fileReports.length === 0 || summary.total === undefined) {
   throw new Error(`Coverage report has no source files: ${reportPath}`);
@@ -67,10 +72,13 @@ for (const [file, report] of fileReports) {
 
 const overall = newMetrics();
 for (const metrics of packages.values()) addMetrics(overall, metrics);
+if (metricNames.every((name) => overall[name].total === 0)) {
+  throw new Error(`Coverage report has no measurable metrics: ${reportPath}`);
+}
 for (const name of metricNames) {
   if (
-    overall[name].covered !== summary.total[name].covered ||
-    overall[name].total !== summary.total[name].total
+    overall[name].covered !== summary.total?.[name]?.covered ||
+    overall[name].total !== summary.total?.[name]?.total
   ) {
     throw new Error(`Package coverage totals do not reconcile with the overall ${name} total.`);
   }

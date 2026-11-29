@@ -61,6 +61,13 @@ const config: UserConfig = mergeConfig(
         reporter: ["text", "html", "json", "json-summary"],
         reportsDirectory: ".coverage-reports",
         clean: true,
+        thresholds: {
+          statements: 90,
+          branches: 85,
+          functions: 90,
+          lines: 90,
+          perFile: { statements: 85, branches: 85, functions: 85, lines: 85 },
+        },
       },
     },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
@@ -247,8 +254,7 @@ const config: UserConfig = mergeConfig(
         },
         "test:coverage": {
           cache: false,
-          command:
-            "vp test --run --coverage && node scripts/summarize-coverage.mjs && node scripts/check-coverage-floors.mjs",
+          command: "vp test --run --coverage && node scripts/summarize-coverage.mjs",
         },
         "coverage:ratchet": {
           cache: false,
@@ -262,7 +268,12 @@ const config: UserConfig = mergeConfig(
         bench: {
           cache: false,
           command:
-            'vp run build && export CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mjs)" && vp test bench --run --no-file-parallelism --config vite.bench.config.ts && node scripts/benchmark-metadata.mjs',
+            'vp run build && CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mjs)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mjs',
+        },
+        "bench:docker": { cache: false, command: "sh benchmarks/docker/run.sh" },
+        "bench:docker:dirty": {
+          cache: false,
+          command: "sh benchmarks/docker/run.sh --allow-dirty",
         },
         "check:publish": {
           cache: false,

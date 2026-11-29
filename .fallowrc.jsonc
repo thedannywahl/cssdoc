@@ -68,7 +68,6 @@
     "scripts/fallow-audit.mjs",
     "scripts/check-fallow-health-inputs.mjs",
     "scripts/check-coverage-ratchet.mjs",
-    "scripts/check-coverage-floors.mjs",
     "scripts/summarize-coverage.mjs",
     "scripts/benchmark-metadata.mjs",
     "scripts/prepare-benchmark-results.mjs",
