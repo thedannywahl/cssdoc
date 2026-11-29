@@ -1,0 +1,47 @@
+import { expect, test } from "vite-plus/test";
+
+import {
+  AUTHOR_RULE_NAMES,
+  RULE_CATALOG,
+  RULE_DEFAULT_SEVERITIES,
+  type RuleId,
+  type RuleSeverity,
+} from "../src/lite.ts";
+
+test("registers the planned 1.0 authoring rules with their catalog defaults", () => {
+  const expected: Partial<Record<RuleId, RuleSeverity>> = {
+    "malformed-tag-header": "error",
+    "missing-prose-divider": "error",
+    "unknown-block-tag": "warn",
+    "disabled-remark-kind": "warn",
+    "tag-order": "off",
+    "record-deprecation-requires-replacement": "off",
+    "restricted-member-outside-structure": "warn",
+  };
+  const plannedRules = [
+    "malformed-tag-header",
+    "missing-prose-divider",
+    "unknown-block-tag",
+    "disabled-remark-kind",
+    "tag-order",
+    "record-deprecation-requires-replacement",
+    "restricted-member-outside-structure",
+  ] as const;
+
+  for (const rule of plannedRules) {
+    const severity = expected[rule];
+    expect(RULE_CATALOG[rule]).toMatchObject({ severity, applicability: "authoring" });
+    expect(RULE_DEFAULT_SEVERITIES[rule]).toBe(severity);
+    expect(AUTHOR_RULE_NAMES).toContain(rule);
+  }
+});
+
+test("keeps every catalog default in the resolved severity map", () => {
+  const catalogEntries = Object.entries(RULE_CATALOG)
+    .map(([rule, definition]) => [rule, definition.severity] as const)
+    .toSorted(([first], [second]) => first.localeCompare(second));
+  const severityEntries = Object.entries(RULE_DEFAULT_SEVERITIES).toSorted(([first], [second]) =>
+    first.localeCompare(second),
+  );
+  expect(severityEntries).toEqual(catalogEntries);
+});
