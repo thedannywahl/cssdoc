@@ -376,6 +376,41 @@ test("mode settings resolve aliases and clear inherited overrides", () => {
   );
 });
 
+test("remark-kind configuration controls accepted kinds and effective visibility", () => {
+  const config = new CssDocConfiguration();
+  config.setRemarksSettings({
+    kinds: {
+      todo: { visibility: "public" },
+      troubleshooting: { enabled: true, visibility: "private" },
+      compat: { enabled: false },
+    },
+  });
+
+  const parsed = parseFullDocComment(
+    `/** @component button
+ * @remarks todo - Public follow-up.
+ * @remarks troubleshooting - Private guidance.
+ */`,
+    config,
+  );
+  expect(config.isRemarkKindKnown("usage")).toBe(true);
+  expect(config.isRemarkKindEnabled("usage")).toBe(true);
+  expect(config.isRemarkKindEnabled("compat")).toBe(false);
+  expect(config.isRemarkKindKnown("troubleshooting")).toBe(true);
+  expect(
+    parsed.prose
+      .filter(({ tag }) => tag === "remarks")
+      .map(({ private: isPrivate }) => isPrivate ?? false),
+  ).toEqual([false, true]);
+  expect(config.remarkVisibilityFor("todo")).toBe("public");
+  expect(config.remarkVisibilityFor("troubleshooting")).toBe("private");
+
+  config.setRemarksSettings({ kinds: { todo: { visibility: null } } });
+  expect(config.remarkVisibilityFor("todo")).toBe("private");
+  config.setRemarksSettings({ kinds: null });
+  expect(config.isRemarkKindKnown("troubleshooting")).toBe(false);
+});
+
 test("invalid prose settings do not partially update the configuration", () => {
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "plain" });

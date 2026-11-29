@@ -19,6 +19,7 @@ import type {
   InlineCommentMode,
   ModifierConventionInput,
   ProseSettings,
+  RemarksSettings,
 } from "@cssdoc/core";
 import { Ajv } from "ajv";
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
@@ -268,6 +269,7 @@ interface RawConfig {
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
+  remarks?: RemarksSettings | null;
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
   overrides?: RuleOverrideBlock[] | null;
@@ -326,6 +328,7 @@ interface ConfigFileInit {
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
+  remarks?: RemarksSettings | null;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
   overrides: ResolvedRuleOverrideBlock[] | null;
@@ -424,6 +427,26 @@ function validatedProse(
   }
 }
 
+/** Validates remark-kind policies against inherited configuration. */
+function validatedRemarks(
+  remarks: RawConfig["remarks"],
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+  messages: string[],
+): RawConfig["remarks"] {
+  if (remarks === undefined || remarks === null) return remarks;
+  const configuration = new CssDocConfiguration();
+  applyParserLayers(configuration, configLayers(extendsFiles));
+  configuration.addTagDefinitions(tagDefinitions, true);
+  try {
+    configuration.setRemarksSettings(remarks);
+    return remarks;
+  } catch (error) {
+    messages.push(isErrorInstance(error) ? error.message : String(error));
+    return undefined;
+  }
+}
+
 /** Orders ancestors before descendants and applies each file only once. */
 function configLayers(roots: readonly CssDocConfigFile[]): CssDocConfigFile[] {
   const seen = new Set<string>();
@@ -477,11 +500,26 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
   if (layer.inlineComments !== undefined) {
     configuration.setInlineComments(layer.inlineComments ?? "append");
   }
-  if (layer.prose === null) {
-    configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
-  } else if (layer.prose !== undefined) {
-    configuration.setProseSettings(layer.prose);
-  }
+  applyProseLayer(configuration, layer.prose);
+  applyRemarksLayer(configuration, layer.remarks);
+}
+
+/** Applies prose-mode settings or resets them for one config layer. */
+function applyProseLayer(
+  configuration: CssDocConfiguration,
+  prose: ProseSettings | null | undefined,
+): void {
+  if (prose === null) configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
+  else if (prose !== undefined) configuration.setProseSettings(prose);
+}
+
+/** Applies remark-kind policies or resets them for one config layer. */
+function applyRemarksLayer(
+  configuration: CssDocConfiguration,
+  remarks: RemarksSettings | null | undefined,
+): void {
+  if (remarks === null) configuration.setRemarksSettings({ kinds: null });
+  else if (remarks !== undefined) configuration.setRemarksSettings(remarks);
 }
 
 /** Resolves file-relative overrides and supplies defaults for provider/render settings. */
@@ -554,6 +592,8 @@ export class CssDocConfigFile {
   readonly inlineComments?: InlineCommentMode | null;
   /** Prose overrides declared by this file. */
   readonly prose?: ProseSettings | null;
+  /** Remark-kind policies declared by this file. */
+  readonly remarks?: RemarksSettings | null;
   /**
    * Upstream cssdoc providers this file consumes (this file's own — NOT inherited via `extends`, which
    * carries configuration, not components). Resolve with {@link resolveProviders}.
@@ -604,6 +644,7 @@ export class CssDocConfigFile {
     this.modifierConvention = init.modifierConvention;
     this.inlineComments = init.inlineComments;
     this.prose = init.prose;
+    this.remarks = init.remarks;
     this.providers = init.providers;
     const severities: Record<string, RuleSeverityOverride> = {};
     const naming: NamingOverride = {};
@@ -775,6 +816,7 @@ export class CssDocConfigFile {
       const tagDefinitions = readTagDefinitions(raw, messages);
       const stages = readStages(raw, messages);
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
+      const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
 
       return new CssDocConfigFile({
         filePath,
@@ -789,6 +831,7 @@ export class CssDocConfigFile {
         modifierConvention: raw.modifierConvention,
         inlineComments: raw.inlineComments,
         prose,
+        remarks,
         ...providerAndRenderSettings(raw, filePath),
       });
     } finally {

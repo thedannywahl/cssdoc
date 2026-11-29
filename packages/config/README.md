@@ -42,6 +42,12 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
     "tags": { "@example": "markdown" },
     "remarkKinds": { "usage": "plain" },
   },
+  "remarks": {
+    "kinds": {
+      "todo": { "visibility": "private" },
+      "troubleshooting": { "enabled": true, "visibility": "public" },
+    },
+  },
 }
 ```
 
@@ -52,10 +58,14 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 | `tagDefinitions` | Custom tags: `tagName`, `syntaxKind` (`record`/`block`/`modifier`/`inline`), `allowMultiple?`, `recordKind?`, `aliasFor?`. |
 | `supportForTags` | Enable/disable specific tags by name.                                                                                      |
 | `prose`          | Select `plain`, `markdown` (default), or `auto` interpretation, with tag and remark-kind overrides.                        |
+| `remarks`        | Enable custom remark kinds and set per-kind output visibility; `null` resets inherited settings.                           |
 
 Remark-kind overrides take precedence over tag overrides, then the global mode. Use `null` to clear
 an inherited setting. Full core records the effective mode on extracted prose; lite always uses
 `plain`. Emitter integration is still in progress.
+
+The built-in kinds are `usage`, `compat`, `a11y`, `see`, and `todo`. `todo` remarks are private by
+default; other kinds are public. Custom kinds must be enabled explicitly under `remarks.kinds`.
 
 `loadForFolder` walks up from a folder to the nearest `cssdoc.json`. A missing file yields a
 `fileNotFound` instance (not an error); a malformed one collects messages on `getErrorSummary()`

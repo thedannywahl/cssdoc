@@ -92,7 +92,12 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     description: "Sets output visibility: public or internal.",
   },
-  { name: "remarks", kind: "block", description: "Extended prose beyond the record summary." },
+  {
+    name: "remarks",
+    kind: "block",
+    allowMultiple: true,
+    description: "Repeatable extended prose beyond the record summary.",
+  },
   {
     name: "privateRemarks",
     kind: "block",

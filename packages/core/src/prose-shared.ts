@@ -107,6 +107,7 @@ function proseBody(
   tag: string,
   tagLength: number,
   exampleIndex: number | undefined,
+  configuration: CssDocConfiguration,
 ): DocCommentProse | undefined {
   const parsedHeader = proseHeader(block, tag, tagLength);
   if (!parsedHeader) return undefined;
@@ -118,7 +119,10 @@ function proseBody(
     text: block.text.slice(start, end),
     mode: "plain",
     ...(remarkKind ? { remarkKind } : {}),
-    ...(PRIVATE.test(header) || tag === "privateRemarks" || tag === "todo" || remarkKind === "todo"
+    ...(PRIVATE.test(header) ||
+    tag === "privateRemarks" ||
+    tag === "todo" ||
+    (remarkKind !== undefined && configuration.remarkVisibilityFor(remarkKind) === "private")
       ? { private: true }
       : {}),
     ...(exampleIndex === undefined ? {} : { exampleIndex }),
@@ -153,7 +157,14 @@ export function collectProse(
       continue;
     }
     const exampleIndex = definition.canonicalName === "example" ? examples++ : undefined;
-    const prose = proseBody(raw, block, definition.canonicalName, tagMatch[0].length, exampleIndex);
+    const prose = proseBody(
+      raw,
+      block,
+      definition.canonicalName,
+      tagMatch[0].length,
+      exampleIndex,
+      configuration,
+    );
     if (prose) result.push(prose);
   }
   return result;

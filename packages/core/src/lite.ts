@@ -60,6 +60,9 @@ export type {
   InlineCommentMode,
   ProseMode,
   ProseSettings,
+  RemarkKindSettings,
+  RemarkVisibility,
+  RemarksSettings,
 } from "./configuration.ts";
 export {
   DEFAULT_MODIFIER_CONVENTION,

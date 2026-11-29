@@ -125,6 +125,53 @@ export interface ProseSettings {
   remarkKinds?: Readonly<Record<string, ProseMode | null>> | null;
 }
 
+/** Visibility applied to authored remarks before output projection. */
+export type RemarkVisibility = "public" | "private";
+
+/** Enabled state and visibility for one remark kind. */
+export interface RemarkKindSettings {
+  /** Whether this kind is accepted; null restores its default state. */
+  enabled?: boolean | null;
+  /** Visibility for this kind; null restores its default visibility. */
+  visibility?: RemarkVisibility | null;
+}
+
+/** Configurable remark-kind policies. Null clears inherited kind definitions. */
+export interface RemarksSettings {
+  /** Built-in or custom kinds, keyed by their case-sensitive identifier. */
+  kinds?: Readonly<Record<string, RemarkKindSettings | null>> | null;
+}
+
+/** Built-in remark kinds accepted without explicit configuration. */
+const BUILT_IN_REMARK_KINDS = new Set(["usage", "compat", "a11y", "see", "todo"]);
+
+/** Throws when a remark-kind policy is malformed. */
+function collectRemarkKindSettings(
+  kinds: RemarksSettings["kinds"],
+): Array<[string, RemarkKindSettings | null]> {
+  const entries = Object.entries(kinds ?? {});
+  for (const [kind, settings] of entries) {
+    if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);
+    if (settings === null) continue;
+    if (
+      settings.enabled !== undefined &&
+      settings.enabled !== null &&
+      typeof settings.enabled !== "boolean"
+    ) {
+      throw new Error(`Invalid enabled state for remark kind ${JSON.stringify(kind)}`);
+    }
+    if (
+      settings.visibility !== undefined &&
+      settings.visibility !== null &&
+      settings.visibility !== "public" &&
+      settings.visibility !== "private"
+    ) {
+      throw new Error(`Invalid visibility for remark kind ${JSON.stringify(kind)}`);
+    }
+  }
+  return entries;
+}
+
 /** Throws when a prose-mode value is outside the supported union. */
 function validProseMode(mode: ProseMode | null | undefined): void {
   if (
@@ -203,6 +250,7 @@ export class CssDocConfiguration {
   private configuredProseMode?: ProseMode;
   private readonly proseTagModes = new Map<string, ProseMode>();
   private readonly proseRemarkModes = new Map<string, ProseMode>();
+  private readonly remarkKindSettings = new Map<string, RemarkKindSettings>();
 
   constructor() {
     this.addTagDefinitions(CssDocConfiguration.standardTags(), true);
@@ -286,6 +334,46 @@ export class CssDocConfiguration {
     applyProseModes(this.proseTagModes, tags);
     if (settings.remarkKinds === null) this.proseRemarkModes.clear();
     applyProseModes(this.proseRemarkModes, remarkKinds);
+  }
+
+  /** Apply remark-kind definitions and policy overrides over previously configured values. */
+  setRemarksSettings(settings: RemarksSettings): void {
+    const kinds = collectRemarkKindSettings(settings.kinds);
+    if (settings.kinds === null) this.remarkKindSettings.clear();
+    for (const [kind, next] of kinds) {
+      if (next === null) {
+        this.remarkKindSettings.delete(kind);
+        continue;
+      }
+      const current = this.remarkKindSettings.get(kind) ?? {};
+      const merged = { ...current };
+      if (next.enabled === null) delete merged.enabled;
+      else if (next.enabled !== undefined) merged.enabled = next.enabled;
+      if (next.visibility === null) delete merged.visibility;
+      else if (next.visibility !== undefined) merged.visibility = next.visibility;
+      if (Object.keys(merged).length === 0) this.remarkKindSettings.delete(kind);
+      else this.remarkKindSettings.set(kind, merged);
+    }
+  }
+
+  /** Whether a remark kind is built in or explicitly configured. */
+  isRemarkKindKnown(kind: string): boolean {
+    return (
+      BUILT_IN_REMARK_KINDS.has(kind) || this.remarkKindSettings.get(kind)?.enabled !== undefined
+    );
+  }
+
+  /** Whether a known remark kind is enabled. Unknown and disabled kinds return false. */
+  isRemarkKindEnabled(kind: string): boolean {
+    if (!this.isRemarkKindKnown(kind)) return false;
+    return this.remarkKindSettings.get(kind)?.enabled ?? BUILT_IN_REMARK_KINDS.has(kind);
+  }
+
+  /** Resolve a remark kind's output visibility; unmarked `todo` remarks remain private. */
+  remarkVisibilityFor(kind: string): RemarkVisibility {
+    return (
+      this.remarkKindSettings.get(kind)?.visibility ?? (kind === "todo" ? "private" : "public")
+    );
   }
 
   /**

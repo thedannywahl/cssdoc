@@ -42,6 +42,45 @@ test("prose settings inherit, reset, and report unknown tags during loading", ()
   }
 });
 
+test("remark-kind policies inherit and reset through config layers", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-remarks-"));
+  const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
+  try {
+    write("base.json", {
+      remarks: {
+        kinds: {
+          todo: { visibility: "public" },
+          troubleshooting: { enabled: true, visibility: "private" },
+        },
+      },
+    });
+    write("cssdoc.json", {
+      extends: ["./base.json"],
+      remarks: { kinds: { todo: { visibility: null } } },
+    });
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    const configuration = config.toConfiguration();
+    expect(configuration.remarkVisibilityFor("todo")).toBe("private");
+    expect(configuration.isRemarkKindEnabled("troubleshooting")).toBe(true);
+    expect(configuration.remarkVisibilityFor("troubleshooting")).toBe("private");
+
+    write("cssdoc.json", {
+      extends: ["./base.json"],
+      remarks: { kinds: { troubleshooting: null } },
+    });
+    const resetKind = CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).toConfiguration();
+    expect(resetKind.isRemarkKindKnown("troubleshooting")).toBe(false);
+
+    write("cssdoc.json", { extends: ["./base.json"], remarks: null });
+    const resetAll = CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).toConfiguration();
+    expect(resetAll.remarkVisibilityFor("todo")).toBe("private");
+    expect(resetAll.isRemarkKindKnown("troubleshooting")).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("example filters inherit by surface and select without changing the model", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-example-filters-"));
   const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
