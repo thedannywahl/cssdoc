@@ -68,6 +68,7 @@ vp run check:publish # check each package with publint and ATTW
 
 ```sh
 vp run test:coverage          # run the CI test inventory with V8 coverage
+vp run coverage:staged        # check coverage on staged changes when you choose
 vp run fallow:health:measured # fresh coverage run plus measured Fallow health report
 vp run bench                  # serial Vitest 5 workloads on the current machine
 vp run bench:docker           # same workloads in a pinned Linux runner image
@@ -88,6 +89,14 @@ The branch and line floors for core and emitter packages are advisory while the 
 metric in each file, plus workspace floors of 90% for statements, functions, and lines, and 85%
 for branches. The package summarizer checks that there is measurable coverage and that the file
 counts reconcile with the workspace totals.
+
+PR CI also requires 85% coverage on added or modified executable lines in Vitest's coverage
+scope. It compares the PR against its target and reuses the existing Vitest LCOV report.
+Run `vp run coverage:staged` for the same check against the staged changes. Stage or stash
+remaining changes first so the tests and the diff measure the same snapshot. The local task skips
+the build and tests when there are no staged additions in scope. Otherwise it builds the workspace
+and runs coverage once. It is an on-demand task outside the commit hook.
+
 Each benchmark run writes `vitest.json`, `bencher.json`, and a completed-run manifest to a new
 directory under the ignored `.bench-reports/` directory. Vitest times built package artifacts.
 The manifest records the measured commit, dirty state, runtime, CPU, OS, tool versions, harness

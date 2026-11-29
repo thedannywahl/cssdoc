@@ -58,7 +58,7 @@ const config: UserConfig = mergeConfig(
           "**/vendor/**",
           ...WORKTREE_IGNORE,
         ],
-        reporter: ["text", "html", "json", "json-summary"],
+        reporter: ["text", "html", "json", "json-summary", "lcovonly"],
         reportsDirectory: ".coverage-reports",
         clean: true,
         thresholds: {
@@ -255,6 +255,14 @@ const config: UserConfig = mergeConfig(
         "test:coverage": {
           cache: false,
           command: "vp test --run --coverage && node scripts/summarize-coverage.mjs",
+        },
+        "coverage:staged": {
+          cache: false,
+          command: "node scripts/check-diff-coverage.mjs",
+        },
+        "coverage:pr": {
+          cache: false,
+          command: "node scripts/check-diff-coverage.mjs --base",
         },
         "coverage:ratchet": {
           cache: false,

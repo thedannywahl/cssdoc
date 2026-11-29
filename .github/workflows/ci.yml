@@ -53,6 +53,11 @@ jobs:
       - run: vp run check # required Fallow gates + format + lint + typecheck
       - name: Run coverage and measured Fallow health
         run: vp run fallow:health:measured
+      - name: Check PR changed-line coverage
+        if: github.event_name == 'pull_request'
+        env:
+          COVERAGE_PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: vp run coverage:pr "$COVERAGE_PR_BASE"
       - name: Upload coverage reports
         if: always()
         uses: actions/upload-artifact@v7

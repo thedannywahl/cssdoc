@@ -328,6 +328,9 @@ catalogs:
     css-tree:
       specifier: ^3.2.1
       version: 3.2.1
+    diff-cover-js:
+      specifier: 0.3.1
+      version: 0.3.1
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
@@ -388,6 +391,9 @@ catalogs:
     oxc-parser:
       specifier: ^0.160.0
       version: 0.160.0
+    picomatch:
+      specifier: 4.0.7
+      version: 4.0.7
     postcss:
       specifier: ^8.5.33
       version: 8.5.33
@@ -510,6 +516,9 @@ importers:
       changelogen:
         specifier: 'catalog:'
         version: 0.6.2(magicast@0.5.5)
+      diff-cover-js:
+        specifier: 'catalog:'
+        version: 0.3.1
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(jiti@2.7.0)(supports-color@10.2.2)
@@ -540,6 +549,9 @@ importers:
       oxc-parser:
         specifier: 'catalog:'
         version: 0.160.0
+      picomatch:
+        specifier: 'catalog:'
+        version: 4.0.7
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -5063,6 +5075,11 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
+  diff-cover-js@0.3.1:
+    resolution: {integrity: sha512-K2mtNM8DDkOsplpuhjjWjIg7A5bkwUnQfKh/giuzAtzQ/e+OOvxGGEyi2IoyXhwSuAIyd4nRoc4rUkrftbuGFg==}
+    engines: {node: '>=16.0.0'}
+    hasBin: true
+
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
@@ -6221,6 +6238,9 @@ packages:
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
+
+  parse-diff@0.12.0:
+    resolution: {integrity: sha512-2Xr5mW4Bqd4CqYq2zttfw/RZraK+KcRuJvNkJzbDk3ea67Ap525XeTvBdtDE5tigJMVzIx/DMUzsShAf6+5SCA==}
 
   parse-entities@4.0.2:
     resolution: {integrity: sha512-GG2AQYWoLgL877gQIKeRPGO1xF9+eG1ujIb5soS5gPvLQ1y2o8FL90w2QWNdf9I361Mpp7726c+lj3U0qK1uGw==}
@@ -10278,6 +10298,11 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
+  diff-cover-js@0.3.1:
+    dependencies:
+      commander: 12.1.0
+      parse-diff: 0.12.0
+
   dom-accessibility-api@0.5.16: {}
 
   dom-serializer@2.0.0:
@@ -11818,6 +11843,8 @@ snapshots:
   parent-module@1.0.1:
     dependencies:
       callsites: 3.1.0
+
+  parse-diff@0.12.0: {}
 
   parse-entities@4.0.2:
     dependencies:
