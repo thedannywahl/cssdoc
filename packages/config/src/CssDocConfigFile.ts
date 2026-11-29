@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseReference } from "@cssdoc/core";
 import type {
   CssDocSyntaxKind,
   CssRecordKind,
@@ -120,6 +120,7 @@ function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null
  */
 interface RenderConfig {
   exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all" | null>>;
+  destinations?: Readonly<Record<string, string>>;
   /** Include records marked `@visibility internal` in public-facing Markdown output. */
   includeInternal?: boolean;
   sectionOrder?: readonly string[];
@@ -145,8 +146,50 @@ interface RenderConfig {
 type AuthoredRenderConfig = {
   [K in keyof RenderConfig]?: K extends "exampleFilters"
     ? RenderConfig[K] | null
-    : RenderConfig[K] | null;
+    : K extends "destinations"
+      ? Readonly<Record<string, string | null>> | null
+      : RenderConfig[K] | null;
 };
+
+/** An explicit output slug is a lowercase hyphenated path with no file extension. */
+const DESTINATION_SEGMENT: RegExp = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+/** Windows numbered device names aren't portable output path segments. */
+const NUMBERED_RESERVED_DESTINATION: RegExp = /^(?:com|lpt)[1-9]$/u;
+/** Windows device names aren't portable output path segments. */
+const RESERVED_DESTINATIONS: ReadonlySet<string> = new Set(["con", "nul", "prn", "aux"]);
+
+/** Whether a destination consists only of portable, extensionless path segments. */
+function isValidDestination(value: string): boolean {
+  return value
+    .split("/")
+    .every(
+      (segment) =>
+        DESTINATION_SEGMENT.test(segment) &&
+        !RESERVED_DESTINATIONS.has(segment) &&
+        !NUMBERED_RESERVED_DESTINATION.test(segment),
+    );
+}
+
+/** Reports malformed record references and non-portable explicit output slugs. */
+function validateRenderDestinations(
+  render: AuthoredRenderConfig | null | undefined,
+  messages: string[],
+): void {
+  const destinations = render?.destinations;
+  if (!destinations || typeof destinations !== "object") return;
+  for (const [reference, destination] of Object.entries(destinations)) {
+    if (!parseReference(reference).ok) {
+      messages.push(
+        `Invalid record reference in render.destinations: ${JSON.stringify(reference)}.`,
+      );
+    }
+    if (destination !== null && !isValidDestination(destination)) {
+      messages.push(
+        `Invalid render destination ${JSON.stringify(destination)} for ${JSON.stringify(reference)}; use lowercase, hyphenated, extensionless path segments.`,
+      );
+    }
+  }
+}
 
 /** Applies an optional render setting, removing an inherited value when reset. */
 function mergeRenderSetting<K extends keyof RenderConfig>(
@@ -163,6 +206,7 @@ function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): v
   if (next === null) {
     for (const key of [
       "exampleFilters",
+      "destinations",
       "includeInternal",
       "sectionOrder",
       "headingPrefix",
@@ -175,7 +219,7 @@ function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): v
     }
     return;
   }
-  const { exampleFilters, ...settings } = next;
+  const { destinations, exampleFilters, ...settings } = next;
   for (const key of [
     "includeInternal",
     "sectionOrder",
@@ -190,6 +234,15 @@ function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): v
   if (exampleFilters === null) delete target.exampleFilters;
   else if (exampleFilters !== undefined) {
     target.exampleFilters = { ...target.exampleFilters, ...exampleFilters };
+  }
+  if (destinations === null) delete target.destinations;
+  else if (destinations !== undefined) {
+    const merged = { ...target.destinations };
+    for (const [reference, destination] of Object.entries(destinations)) {
+      if (destination === null) delete merged[reference];
+      else merged[reference] = destination;
+    }
+    target.destinations = merged;
   }
 }
 
@@ -650,8 +703,9 @@ function applyRemarksLayer(
   else if (remarks !== undefined) configuration.setRemarksSettings(remarks);
 }
 
-/** Resolves file-relative overrides and supplies defaults for provider/render settings. */
-function providerAndRenderSettings(raw: RawConfig, filePath: string) {
+/** Resolves overrides, validates explicit destinations, and supplies provider/render defaults. */
+function providerAndRenderSettings(raw: RawConfig, filePath: string, messages: string[]) {
+  validateRenderDestinations(raw.render, messages);
   return {
     providers: raw.providers ?? [],
     rules: raw.rules === undefined ? {} : raw.rules,
@@ -951,7 +1005,6 @@ export class CssDocConfigFile {
       const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
       const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
       const ruleOptions = validatedRuleOptions(raw.ruleOptions, messages);
-
       return new CssDocConfigFile({
         filePath,
         fileNotFound: false,
@@ -967,7 +1020,7 @@ export class CssDocConfigFile {
         prose,
         remarks,
         membership: raw.membership,
-        ...providerAndRenderSettings(raw, filePath),
+        ...providerAndRenderSettings(raw, filePath, messages),
         ruleOptions: ruleOptions ?? (raw.ruleOptions === null ? null : {}),
       });
     } finally {

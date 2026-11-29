@@ -246,6 +246,48 @@ test("membership policies merge by field and reset to their defaults", () => {
   }
 });
 
+test("render destinations merge by reference and validate portable slugs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-destinations-"));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  const button = 'source("src/forms.css")::component:button';
+  const other = 'source("src/icons.css")::component:icon';
+  try {
+    write("base.json", {
+      render: { destinations: { [button]: "forms/button", [other]: "icons/icon" } },
+    });
+    write("child.json", {
+      extends: ["./base.json"],
+      render: {
+        destinations: {
+          [button]: "forms/action-button",
+          [other]: null,
+          'source("src/icons.css")::component:close': "icons/close",
+        },
+      },
+    });
+    write("reset.json", { extends: ["./base.json"], render: { destinations: null } });
+    write("invalid.json", {
+      render: {
+        destinations: {
+          "not a reference": "Forms/Button.md",
+          [button]: "con",
+        },
+      },
+    });
+
+    expect(CssDocConfigFile.loadFile(join(dir, "child.json")).render.destinations).toEqual({
+      [button]: "forms/action-button",
+      'source("src/icons.css")::component:close': "icons/close",
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "reset.json")).render.destinations).toBeUndefined();
+    const invalid = CssDocConfigFile.loadFile(join(dir, "invalid.json"));
+    expect(invalid.getErrorSummary()).toContain("Invalid record reference in render.destinations");
+    expect(invalid.getErrorSummary()).toContain("Invalid render destination");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("later inherited rule layers override earlier file matches", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-layers-"));
   try {

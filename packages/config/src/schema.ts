@@ -420,6 +420,17 @@ export const cssDocSchema: Record<string, unknown> = {
       type: ["object", "null"],
       additionalProperties: false,
       properties: {
+        destinations: {
+          description:
+            "Extensionless output slugs keyed by record reference; null resets inherited mappings or one entry.",
+          anyOf: [
+            { type: "null" },
+            {
+              type: "object",
+              additionalProperties: { type: ["string", "null"] },
+            },
+          ],
+        },
         includeInternal: {
           description: "Include records marked @visibility internal in generated API pages.",
           type: ["boolean", "null"],
