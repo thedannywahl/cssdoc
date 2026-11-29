@@ -8,15 +8,18 @@ const environmentKeys = [
   "runtime",
   "platform",
   "architecture",
+  "cpu",
   "runner",
   "vitePlus",
   "vitest",
   "fixtureRevision",
+  "fingerprint",
+  "units",
 ];
 
 function readMetadata(directory) {
   const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
-  if (metadata.schemaVersion !== 1 || !Array.isArray(metadata.workloads)) {
+  if (metadata.schemaVersion !== 2 || !Array.isArray(metadata.workloads)) {
     throw new Error(`Unsupported benchmark metadata in ${directory}.`);
   }
   const missingMetadata = ["commit", ...environmentKeys].filter(
@@ -26,6 +29,14 @@ function readMetadata(directory) {
     throw new Error(
       `Benchmark metadata in ${directory} is missing: ${missingMetadata.join(", ")}.`,
     );
+  }
+  if (
+    !Number.isInteger(metadata.lookupsPerBatch) ||
+    metadata.lookupsPerBatch <= 0 ||
+    !Number.isFinite(metadata.sampling?.time) ||
+    !Number.isFinite(metadata.sampling?.warmupTime)
+  ) {
+    throw new Error(`Invalid benchmark settings in ${directory}.`);
   }
   return metadata;
 }
@@ -85,6 +96,13 @@ function assertSameEnvironment(allRuns) {
           `${allRuns[0].directory} and ${run.directory}.`,
       );
     }
+    if (
+      run.metadata.lookupsPerBatch !== referenceMetadata.lookupsPerBatch ||
+      run.metadata.sampling.time !== referenceMetadata.sampling.time ||
+      run.metadata.sampling.warmupTime !== referenceMetadata.sampling.warmupTime
+    ) {
+      throw new Error(`Incompatible benchmark settings in ${run.directory}.`);
+    }
   }
 }
 
@@ -115,8 +133,14 @@ function findBaselineChanges(runsBySide) {
 
 function createRows(baseRuns, headRuns) {
   const rows = expectedWorkloads.map((workload) => {
-    const baseValues = baseRuns.map((run) => run.results.get(workload)?.mean);
-    const headValues = headRuns.map((run) => run.results.get(workload)?.mean);
+    const latency = (run) => {
+      const mean = run.results.get(workload)?.mean;
+      return mean === undefined || !workload.startsWith("query-")
+        ? mean
+        : mean / run.metadata.lookupsPerBatch;
+    };
+    const baseValues = baseRuns.map((run) => latency(run));
+    const headValues = headRuns.map((run) => latency(run));
     const baseMedian = baseValues.every((value) => value !== undefined)
       ? median(baseValues)
       : undefined;
@@ -141,7 +165,7 @@ function renderComparison(baseRuns, headRuns, rows, baselineChanges) {
     `Base commit(s): ${baseCommits || "unknown"}`,
     `Head commit(s): ${headCommits || "unknown"}`,
     "",
-    "Latency is the median of each run's Vitest mean latency in milliseconds; positive changes are slower.",
+    "Latency is the median of each run's Vitest mean latency in milliseconds; query values are per lookup. Positive changes are slower.",
     "",
     "| Workload | Base (ms) | Head (ms) | Change |",
     "| --- | ---: | ---: | ---: |",
@@ -172,6 +196,14 @@ export function compareBenchmarkRuns({ baseDirectories, headDirectories }) {
 
   const baseRuns = baseDirectories.map((directory) => readRun(directory));
   const headRuns = headDirectories.map((directory) => readRun(directory));
+  for (const [side, runs] of [
+    ["base", baseRuns],
+    ["head", headRuns],
+  ]) {
+    if (new Set(runs.map((run) => run.metadata.commit)).size !== 1) {
+      throw new Error(`Mixed ${side} commits in benchmark trials.`);
+    }
+  }
   assertSameEnvironment([...baseRuns, ...headRuns]);
   const baselineChanges = findBaselineChanges([
     ["base", baseRuns],

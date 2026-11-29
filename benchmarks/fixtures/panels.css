@@ -1,0 +1,28 @@
+/**
+ * @component bench-panel
+ * @summary A panel containing controls such as {@link bench-button}.
+ * @part .heading — The panel heading.
+ * @cssproperty --panel-padding — Panel spacing.
+ */
+@property --panel-padding {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1rem;
+}
+.bench-panel {
+  padding: var(--panel-padding);
+}
+.bench-panel .heading {
+  font-size: 1.25rem;
+}
+
+/**
+ * @component bench-card
+ * @summary A card with an intentionally undocumented modifier.
+ */
+.bench-card {
+  display: block;
+}
+.bench-card--selected {
+  outline: solid;
+}

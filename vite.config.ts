@@ -262,7 +262,7 @@ const config: UserConfig = mergeConfig(
         bench: {
           cache: false,
           command:
-            "vp run build && node scripts/prepare-benchmark-results.mjs && vp test bench --run --no-file-parallelism --config vite.bench.config.ts && node scripts/benchmark-metadata.mjs",
+            'vp run build && export CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mjs)" && vp test bench --run --no-file-parallelism --config vite.bench.config.ts && node scripts/benchmark-metadata.mjs',
         },
         "check:publish": {
           cache: false,

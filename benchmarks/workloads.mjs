@@ -20,6 +20,21 @@ export const BENCHMARK_WORKLOADS = {
   htmlPage: "html-page",
   htmlIndex: "html-index",
   parseMarkdownIndex: "parse-markdown-index",
+  corpusParse: "corpus-parse",
+  corpusParseIndex: "corpus-parse-index",
+  corpusLint: "corpus-lint",
+  corpusMarkdown: "corpus-markdown",
+  corpusHtml: "corpus-html",
+  corpusParseMarkdown: "corpus-parse-markdown",
+  scalingValid128: "scaling-valid-128",
+  scalingValid1024: "scaling-valid-1024",
+  scalingValid8192: "scaling-valid-8192",
+  scalingNearMiss128: "scaling-near-miss-128",
+  scalingNearMiss1024: "scaling-near-miss-1024",
+  scalingNearMiss8192: "scaling-near-miss-8192",
 };
 
-export const BENCHMARK_FIXTURE_REVISION = "synthetic-css-docs-v1";
+export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v2";
+
+export const BENCHMARK_SAMPLING = { warmupTime: 50, time: 250 };
+export const BENCHMARK_LOOKUPS_PER_BATCH = 256;

@@ -24,15 +24,20 @@ function createRun(commit, mean, { omit = [], runtime = "v26.13.1" } = {}) {
   writeFileSync(
     join(directory, "metadata.json"),
     JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       commit,
       runtime,
       platform: "Linux 1.0",
       architecture: "x64",
+      cpu: "test CPU",
       runner: "Linux/X64",
       vitePlus: "1.8.0",
       vitest: "5.1.1",
       fixtureRevision: "synthetic-css-docs-v1",
+      fingerprint: "test-fingerprint",
+      units: "milliseconds",
+      lookupsPerBatch: 256,
+      sampling: { time: 250, warmupTime: 50 },
       workloads: resultWorkloads,
     }),
   );
@@ -68,7 +73,7 @@ test("reports missing workload IDs and rejects incomparable environments", () =>
   expect(comparison.baselineChanges).toContain("trial 1 head is missing core-plain-lite");
   expect(comparison.text).toContain("### Workload-set changes");
 
-  const incompatible = createRun("other", 1, { runtime: "v27.0.0" });
+  const incompatible = createRun("head", 1, { runtime: "v27.0.0" });
   expect(() =>
     compareBenchmarkRuns({
       baseDirectories: base,
@@ -85,7 +90,7 @@ test("validates metadata and latency before comparing results", () => {
   const metadata = JSON.parse(readFileSync(metadataPath, "utf8"));
   const compare = () => compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
 
-  writeFileSync(metadataPath, JSON.stringify({ ...metadata, schemaVersion: 2 }));
+  writeFileSync(metadataPath, JSON.stringify({ ...metadata, schemaVersion: 1 }));
   expect(compare).toThrow("Unsupported benchmark metadata");
   writeFileSync(metadataPath, JSON.stringify({ ...metadata, commit: "" }));
   expect(compare).toThrow("missing: commit");
@@ -95,6 +100,19 @@ test("validates metadata and latency before comparing results", () => {
   expect(() => compareBenchmarkRuns({ baseDirectories: [], headDirectories: head })).toThrow(
     "at least two base runs",
   );
+});
+
+test("normalizes query batches and rejects mixed commits on a side", () => {
+  const base = [createRun("base", 256), createRun("base", 256)];
+  const head = [createRun("head", 512), createRun("head", 512)];
+  const comparison = compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
+  expect(comparison.rows.find((row) => row.workload === "query-typical")).toMatchObject({
+    baseMedian: 1,
+    headMedian: 2,
+  });
+  expect(() =>
+    compareBenchmarkRuns({ baseDirectories: [base[0], head[0]], headDirectories: head }),
+  ).toThrow("Mixed base commits");
 });
 
 test("reports added workloads, mismatched inventories, and missing median values", () => {

@@ -86,12 +86,23 @@ The branch and line floors for core and emitter packages are advisory while the 
 floors of 90% for statements, functions, and lines, and 85% for branches. Metrics with zero total
 items are inapplicable. The checker compares covered and total counts without rounding and rejects
 missing, malformed, or inconsistent reports.
-The benchmark task writes one JSON result per stable workload plus runner metadata to the ignored
-`.bench-reports/` directory. Dispatch the [benchmark comparison workflow](./.github/workflows/benchmark-comparison.yml)
-with base and head refs to run two trials in alternating order; it writes an advisory summary and
-uploads the raw results without gating pull requests on timing. Benchmarks build and import the
-package artifacts, run separately from coverage and unit tests, and record the Node, Vitest, Vite+,
-OS, architecture, runner, commit, and synthetic-fixture revision.
+Each benchmark run writes results and metadata to a new directory under the ignored
+`.bench-reports/` directory. The task builds and imports package artifacts and runs separately from
+coverage and unit tests. Metadata records the commit, dirty state, runtime, CPU, OS, tool versions,
+harness fingerprint, sampling settings, and fixture revision. Query timings in raw results are for
+batches of 256 lookups; the comparison reports milliseconds per lookup.
+
+The designated benchmark machine is the Apple M5 Mac, plugged in to AC power. The corpus contains
+two CSS files, 1,270 bytes, and four records, with one expected `undocumented-modifier` diagnostic.
+Corpus workloads measure parsing, parsing and indexing, linting, Markdown and HTML rendering from a
+prebuilt model, and parsing through Markdown pages and index. Scaling workloads parse valid and
+near-miss tags with 128, 1,024, and 8,192 repeated characters. Synthetic workloads remain for
+isolating costs.
+
+The local release-comparison workflow and representative corpus are still being developed. These
+development results aren't a release baseline. To compare repeated compatible runs manually, pass
+at least two run directories for each side to `node scripts/compare-benchmarks.mjs` using repeated
+`--base <directory>` and `--head <directory>` arguments. Timing changes are advisory.
 
 `vp run fallow:audit --base <sha>` compares changes with the actual target commit.
 `vp run fallow:staged` reads the Git index, not unstaged or untracked files.
