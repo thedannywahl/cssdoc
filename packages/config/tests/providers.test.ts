@@ -1,0 +1,69 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { parseCssDocs } from "@cssdoc/core";
+import { afterEach, expect, test } from "vite-plus/test";
+
+import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
+import { resolveProviders } from "../src/providers.ts";
+
+const directories: string[] = [];
+
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function fixture(providers: object[]) {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-resolution-"));
+  directories.push(dir);
+  const config = join(dir, "cssdoc.json");
+  writeFileSync(config, JSON.stringify({ providers }));
+  return { dir, config: CssDocConfigFile.loadFile(config) };
+}
+
+test("applies the selected policy when provider paths repeat", () => {
+  const { dir, config } = fixture([{ path: "./button.css" }, { path: "./button.css" }]);
+  writeFileSync(join(dir, "button.css"), "/** @component button */ .button {}");
+  const warning = resolveProviders(config);
+  expect(warning.entries.map((entry) => entry.name)).toEqual(["button", "button"]);
+  expect(warning.messages).toEqual([expect.stringContaining("Circular provider reference")]);
+  for (const mode of ["first", "ignore"] as const) {
+    const result = resolveProviders(config, { circularReferenceMode: mode });
+    expect(result.entries.map((entry) => entry.name)).toEqual(["button"]);
+    expect(result.messages).toEqual([]);
+  }
+  expect(() => resolveProviders(config, { circularReferenceMode: "error" })).toThrow(
+    "Circular provider reference",
+  );
+});
+
+test("reports package resolution failures and leaves globs literal when disabled", () => {
+  const { dir, config } = fixture([
+    { path: "missing-cssdoc-provider-package" },
+    { path: "./generated/*.css" },
+  ]);
+  mkdirSync(join(dir, "generated"));
+  writeFileSync(join(dir, "generated", "button.css"), "/** @component button */ .button {}");
+  const expanded = resolveProviders(config);
+  expect(expanded.entries.map((entry) => entry.name)).toEqual(["button"]);
+  expect(expanded.messages[0]).toContain("Cannot resolve provider");
+  const literal = resolveProviders(config, { expandGlobs: false });
+  expect(literal.entries).toEqual([]);
+  expect(literal.messages).toHaveLength(2);
+  expect(literal.messages[1]).toContain("Cannot load provider");
+});
+
+test("prefix replacement preserves selectors without a matching class prefix", () => {
+  const { dir, config } = fixture([
+    { path: "./model.json", prefix: { from: "vendor-", to: "new-" } },
+  ]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  const model = [entry, { ...entry, name: "host", className: ":host" }];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+  const result = resolveProviders(config);
+  expect(result.messages).toEqual([]);
+  expect(result.entries.map((item) => item.className)).toEqual([".button", ":host"]);
+});
