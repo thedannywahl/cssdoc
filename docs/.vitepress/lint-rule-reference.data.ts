@@ -166,6 +166,132 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "selectors-and-class-usage",
     "Applied or referenced pseudo-class state isn't documented for the component.",
   ],
+  "ambiguous-reference": [
+    "structure-and-record-relationships",
+    "A prose reference resolves to more than one public target.",
+  ],
+  "ambiguous-surface": [
+    "selectors-and-class-usage",
+    "A valid authored surface subject matches more than one AST-derived surface.",
+  ],
+  "conflicting-annotation-definition": [
+    "structure-and-record-relationships",
+    "An annotation name has conflicting definitions in its applicable scope.",
+  ],
+  "conflicting-token-description": [
+    "properties-and-values",
+    "Declarations provide conflicting descriptions for the same custom property.",
+  ],
+  "disabled-block-tag": [
+    "doc-comments",
+    "A recognized block tag is disabled by the effective configuration.",
+  ],
+  "disabled-remark-kind": [
+    "doc-comments",
+    "A recognized `@remarks` kind is disabled by the effective configuration.",
+  ],
+  "duplicate-singleton-metadata": [
+    "doc-comments",
+    "Singleton metadata occurs more than once in its applicable scope.",
+  ],
+  "duplicate-singleton-tag": [
+    "doc-comments",
+    "A tag that allows one occurrence appears more than once, including through an alias.",
+  ],
+  "empty-prose": ["doc-comments", "A prose tag has no description."],
+  "inheritance-cycle": [
+    "structure-and-record-relationships",
+    "An annotation inheritance chain resolves back to an earlier annotation.",
+  ],
+  "invalid-inline-tag": [
+    "doc-comments",
+    "An inline tag has invalid syntax or is missing a required argument.",
+  ],
+  "invalid-surface-subject": [
+    "selectors-and-class-usage",
+    "An AST-backed surface tag has a subject that doesn't match its required syntax.",
+  ],
+  "markdown-in-plain-prose": [
+    "doc-comments",
+    "Markdown syntax appears in prose configured to use plain-text rendering.",
+  ],
+  "markdown-unclosed-fence": [
+    "doc-comments",
+    "A fenced Markdown code block in prose isn't closed.",
+  ],
+  "malformed-tag-header": [
+    "doc-comments",
+    "A block-tag header is malformed or lacks a required argument.",
+  ],
+  "missing-membership-reciprocity": [
+    "structure-and-record-relationships",
+    "A `@memberOf` relationship isn't reflected by the parent's membership tag.",
+  ],
+  "missing-prose-divider": [
+    "doc-comments",
+    "Prose is missing the required divider after a tag subject.",
+  ],
+  "modifier-guidance-mismatch": [
+    "selectors-and-class-usage",
+    "Modifier guidance conflicts with the modifier's documented interaction or scope.",
+  ],
+  "property-descriptor-conflict": [
+    "properties-and-values",
+    "A custom property has conflicting descriptors in its applicable scope.",
+  ],
+  "public-ref-to-private-annotation": [
+    "doc-comments",
+    "A public reference targets an annotation marked private.",
+  ],
+  "record-deprecation-requires-replacement": [
+    "doc-comments",
+    "A deprecated record doesn't identify a replacement.",
+  ],
+  "reference-not-found": [
+    "structure-and-record-relationships",
+    "A prose reference or relationship names a target that can't be resolved.",
+  ],
+  "relationship-conflict": [
+    "structure-and-record-relationships",
+    "Authored relationship tags specify conflicting targets.",
+  ],
+  "restriction-mismatch": [
+    "structure-and-record-relationships",
+    "A member's access restriction conflicts with its parent's structure.",
+  ],
+  "restricted-member-outside-structure": [
+    "structure-and-record-relationships",
+    "A restricted member isn't included in its parent's `@structure`.",
+  ],
+  "since-format": ["doc-comments", "A `@since` value doesn't match the configured version format."],
+  "surface-not-found": [
+    "selectors-and-class-usage",
+    "A valid authored surface subject has no matching AST-derived surface.",
+  ],
+  "tag-order": [
+    "doc-comments",
+    "A tag, remark kind, or example label appears outside the configured order.",
+  ],
+  "undocumented-surface": [
+    "doc-comments",
+    "An AST-derived surface lacks a corresponding documentation tag.",
+  ],
+  "unknown-block-tag": [
+    "doc-comments",
+    "A block tag isn't recognized by the built-in or configured tag vocabulary.",
+  ],
+  "unknown-inline-tag": [
+    "doc-comments",
+    "An inline tag isn't recognized by the built-in or configured tag vocabulary.",
+  ],
+  "unknown-remark-kind": [
+    "doc-comments",
+    "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.",
+  ],
+  "unsafe-prose-link": [
+    "doc-comments",
+    "A prose link uses a URL scheme or form that isn't allowed.",
+  ],
 };
 
 /** A diagnostic and its default severity, listed on the lint reference page. */
