@@ -792,6 +792,29 @@ test("missing-summary is disabled by default", () => {
   expect(rules).not.toContain("missing-summary");
 });
 
+test("record deprecation replacement requirements are opt-in and use the authored argument", () => {
+  const deprecatedRecords = createIndex(`/** @component legacy
+ * @deprecated
+ */
+.legacy {}
+/** @component current
+ * @deprecated current-next - Replaces the old record.
+ */
+.current {}`);
+  expect(lintModel(deprecatedRecords).map((diagnostic) => diagnostic.rule)).not.toContain(
+    "record-deprecation-requires-replacement",
+  );
+  const diagnostics = lintModel(
+    deprecatedRecords,
+    resolveRuleSeverities({ "record-deprecation-requires-replacement": "error" }),
+  );
+  expect(
+    diagnostics
+      .filter((diagnostic) => diagnostic.rule === "record-deprecation-requires-replacement")
+      .map((diagnostic) => diagnostic.record),
+  ).toEqual(["legacy"]);
+});
+
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
   // `-transition-fade-exiting` is AST-extracted as its own concrete modifier, but `-transition-*` (a
   // pattern family) already documents the whole family — the concrete instance shouldn't also need its

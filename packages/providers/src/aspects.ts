@@ -457,6 +457,8 @@ function sealedValueDiagnostics(info: RecordInfo, context: RecordModelContext): 
 /** Reports missing summaries and configured component-name violations. */
 function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const result: Diagnostic[] = [];
+  const deprecationDiagnostic = recordDeprecationDiagnostic(info);
+  if (deprecationDiagnostic) result.push(deprecationDiagnostic);
   const stage = info.entry.releaseStage;
   if (stage !== undefined && !context.releaseStages.has(stage)) {
     result.push(
@@ -499,6 +501,21 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
     );
   }
   return result;
+}
+
+/** Reports a bare record-level deprecation when replacement text is required. */
+function recordDeprecationDiagnostic(info: RecordInfo): Diagnostic | undefined {
+  const tag = info.authoredDocTags?.find(
+    (authoredTag) => authoredTag.canonicalName === "deprecated",
+  );
+  if (!tag?.known || !tag.enabled || tag.argument.trim()) return undefined;
+  return warn({
+    aspect: "record",
+    rule: "record-deprecation-requires-replacement",
+    message: `Deprecated record "${info.entry.name}" doesn't identify a replacement.`,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
 }
 
 /** Returns each structure variant as a validation root group. */
