@@ -192,6 +192,38 @@ test("require-component-docs matches configured component names before selector 
   );
 });
 
+test("require-component-docs honors documentation and utility markers", () => {
+  const report = vi.fn<(descriptor: { message: string }) => void>();
+  const context = {
+    options: [],
+    sourceCode: { text: "", getLocFromIndex: () => ({ line: 1, column: 0 }) },
+    report,
+  };
+  const visitor = plugin.rules["require-component-docs"].create(context).Rule;
+  const body = { type: "Rule", selector: { value: "body" } };
+  const documented = {
+    type: "Rule",
+    selector: { value: ".Card" },
+    raws: { between: "/** documented */" },
+  };
+  const utility = {
+    type: "Rule",
+    selector: { value: ".Utility" },
+    raws: { between: "/* @utility */" },
+  };
+  visitor(body);
+  visitor(documented);
+  visitor(utility);
+  expect(report).not.toHaveBeenCalled();
+
+  const strict = plugin.rules["require-component-docs"].create({
+    ...context,
+    options: [{ skipUtilities: false }],
+  }).Rule;
+  strict(utility);
+  expect(report.mock.calls[0][0].message).toContain(".Utility");
+});
+
 // ── valid-custom-properties ───────────────────────────────────────────────────────────
 
 test("valid-custom-properties rule is registered in plugin", () => {
@@ -252,6 +284,11 @@ test("valid-custom-properties applies each declared syntax on repeated visits", 
   visit("--color", "#fff");
   visit("--length", "1.5rem");
   visit("--count", "42");
+  visit("--length", "var(--gap)");
+  visit("--count", "var(--number)");
+  visit("--unknown", "invalid");
+  visit("color", "invalid");
+  visit("--color", "");
   visit("--color", "invalid");
   expect(messages).toEqual([
     "Custom property --color requires a color value (syntax: <color>), got: invalid",

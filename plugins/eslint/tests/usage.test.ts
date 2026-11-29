@@ -217,3 +217,33 @@ test("JSX attribute (CUBE): an unknown data-attribute value is flagged; a known 
     [],
   );
 });
+
+test("JSX attribute usage ignores dynamic and unrelated attributes and undocumented bases", () => {
+  expect(
+    lintJsxCube(
+      `export const x = <div className="card" title="surface" data-variant={variant} {...props} />;`,
+    ),
+  ).toEqual([]);
+  expect(lintJsxCube(`export const x = <div className="other" data-variant="bogus" />;`)).toEqual(
+    [],
+  );
+  expect(
+    lintJsxCube(`export const x = <UI.Card className="card" data-variant="ghost" />;`),
+  ).toEqual([]);
+});
+
+test("an empty stylesheet list disables usage diagnostics", () => {
+  const messages = new Linter().verify(
+    `export const x = <div className="card -unknown" />;`,
+    [
+      {
+        files: ["**/*.jsx"],
+        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+        plugins: { cssdoc: plugin },
+        rules: { "cssdoc/valid-class-usage": ["warn", { css: [] }] },
+      },
+    ],
+    "test.jsx",
+  );
+  expect(messages).toEqual([]);
+});
