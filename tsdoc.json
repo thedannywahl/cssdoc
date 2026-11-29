@@ -59,6 +59,7 @@
     { "tagName": "@syntax", "syntaxKind": "inline" },
     { "tagName": "@initial", "syntaxKind": "inline" },
     { "tagName": "@inherits", "syntaxKind": "inline" },
-    { "tagName": "@profile", "syntaxKind": "inline" }
+    { "tagName": "@profile", "syntaxKind": "inline" },
+    { "tagName": "@for", "syntaxKind": "inline" }
   ]
 }
