@@ -1,3 +1,4 @@
+/** Stable workload IDs used by the benchmark runner and comparison tools. */
 export const BENCHMARK_WORKLOADS = {
   corePlainFull: "core-plain-full",
   corePlainLite: "core-plain-lite",
@@ -34,7 +35,10 @@ export const BENCHMARK_WORKLOADS = {
   scalingNearMiss8192: "scaling-near-miss-8192",
 };
 
+/** Revision identifier for the synthetic and corpus benchmark fixtures. */
 export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v2";
 
+/** Vitest benchmark warmup and measurement durations, in milliseconds. */
 export const BENCHMARK_SAMPLING = { warmupTime: 50, time: 250 };
+/** Number of logical lookups represented by each query benchmark batch. */
 export const BENCHMARK_LOOKUPS_PER_BATCH = 256;

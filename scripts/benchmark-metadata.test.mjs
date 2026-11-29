@@ -5,10 +5,10 @@ import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
-import { BENCHMARK_FIXTURE_REVISION, BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mjs";
+import { BENCHMARK_FIXTURE_REVISION, BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mts";
 
 const temporary = [];
-const script = resolve("scripts/benchmark-metadata.mjs");
+const script = resolve("scripts/benchmark-metadata.mts");
 const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], {
   encoding: "utf8",
 }).trim();

@@ -9,29 +9,52 @@ import {
   BENCHMARK_LOOKUPS_PER_BATCH,
   BENCHMARK_SAMPLING,
   BENCHMARK_WORKLOADS,
-} from "../benchmarks/workloads.mjs";
-import { readBenchmarkResults, toBencherMetrics } from "./benchmark-results.mjs";
+} from "../benchmarks/workloads.mts";
+import { readBenchmarkResults, toBencherMetrics } from "./benchmark-results.mts";
+
+/** Narrows JSON objects without trusting `JSON.parse`'s return type. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Reads and validates the package version from a package manifest. */
+function readPackageVersion(path: string): string {
+  const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (!isRecord(manifest) || typeof manifest.version !== "string") {
+    throw new TypeError(`Invalid package manifest: ${path}.`);
+  }
+  return manifest.version;
+}
 
 /* oxlint-disable node/no-process-env -- The benchmark task supplies the isolated run directory. */
 if (!process.env.CSSDOC_BENCH_REPORT_DIR) throw new Error("Missing CSSDOC_BENCH_REPORT_DIR.");
+/** Isolated directory receiving this benchmark's result artifacts. */
 const reportDirectory = resolve(process.env.CSSDOC_BENCH_REPORT_DIR);
 /* oxlint-enable node/no-process-env */
-const vitePlus = JSON.parse(readFileSync(resolve("node_modules/vite-plus/package.json"), "utf8"));
-const vitest = JSON.parse(
-  readFileSync(resolve("node_modules/@vitest/coverage-v8/package.json"), "utf8"),
-);
-const expectedWorkloads = Object.values(BENCHMARK_WORKLOADS);
+/** Installed Vite+ package version recorded with the benchmark. */
+const vitePlusVersion = readPackageVersion(resolve("node_modules/vite-plus/package.json"));
+/** Installed Vitest package version recorded with the benchmark. */
+const vitestVersion = readPackageVersion(resolve("node_modules/@vitest/coverage-v8/package.json"));
+/** Stable workload IDs expected in the benchmark result set. */
+const expectedWorkloads: string[] = Object.values(BENCHMARK_WORKLOADS);
+/** Bencher metrics converted from the completed Vitest report. */
 const metrics = toBencherMetrics(
   readBenchmarkResults(reportDirectory),
   BENCHMARK_LOOKUPS_PER_BATCH,
 );
 
 /* oxlint-disable node/no-process-env -- Docker supplies checkout identity because the image excludes .git. */
+/** Docker checkout commit supplied by the isolated runner, when present. */
 const dockerCommit = process.env.CSSDOC_BENCH_COMMIT;
+/** Docker checkout dirty state supplied by the isolated runner, when present. */
 const dockerDirty = process.env.CSSDOC_BENCH_DIRTY;
+/** Label identifying the benchmark execution environment. */
 let runner = "local";
 if (dockerCommit !== undefined || dockerDirty !== undefined) {
-  if (!/^[a-f0-9]{40}$/u.test(dockerCommit ?? "") || !["true", "false"].includes(dockerDirty)) {
+  if (
+    !/^[a-f0-9]{40}$/u.test(dockerCommit ?? "") ||
+    (dockerDirty !== "true" && dockerDirty !== "false")
+  ) {
     throw new Error("Invalid Docker benchmark checkout identity.");
   }
   runner = "docker";
@@ -40,6 +63,7 @@ if (dockerCommit !== undefined || dockerDirty !== undefined) {
 }
 /* oxlint-enable node/no-process-env */
 
+/** Run metadata that accompanies benchmark results and supports comparable-run checks. */
 const metadata = {
   schemaVersion: 2,
   commit: dockerCommit ?? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
@@ -52,11 +76,11 @@ const metadata = {
   architecture: arch(),
   cpu: cpus()[0].model,
   runner,
-  vitePlus: vitePlus.version,
-  vitest: vitest.version,
+  vitePlus: vitePlusVersion,
+  vitest: vitestVersion,
   fixtureRevision: BENCHMARK_FIXTURE_REVISION,
   fingerprint: createHash("sha256")
-    .update(readFileSync(new URL("../benchmarks/workloads.mjs", import.meta.url)))
+    .update(readFileSync(new URL("../benchmarks/workloads.mts", import.meta.url)))
     .update(readFileSync(new URL("../benchmarks/tests/cssdoc.bench.mjs", import.meta.url)))
     .update(readFileSync(new URL("../benchmarks/fixtures/controls.css", import.meta.url)))
     .update(readFileSync(new URL("../benchmarks/fixtures/panels.css", import.meta.url)))

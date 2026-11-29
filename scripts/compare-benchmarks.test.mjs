@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
-import { BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mjs";
-import { compareBenchmarkRuns } from "./compare-benchmarks.mjs";
+import { BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mts";
+import { compareBenchmarkRuns } from "./compare-benchmarks.mts";
 
 const directories = [];
 const workloads = Object.values(BENCHMARK_WORKLOADS);
@@ -145,7 +145,7 @@ test("CLI writes the comparison and optional job summary and rejects bad argumen
   const base = [createRun("base", 1), createRun("base", 1)];
   const head = [createRun("head", 1), createRun("head", 1)];
   const summary = join(base[0], "summary.md");
-  const script = resolve("scripts/compare-benchmarks.mjs");
+  const script = resolve("scripts/compare-benchmarks.mts");
   const args = [
     ...base.flatMap((dir) => ["--base", dir]),
     ...head.flatMap((dir) => ["--head", dir]),

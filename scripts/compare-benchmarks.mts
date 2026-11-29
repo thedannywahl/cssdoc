@@ -1,10 +1,12 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
-import { BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mjs";
-import { readBenchmarkResults } from "./benchmark-results.mjs";
+import { BENCHMARK_WORKLOADS } from "../benchmarks/workloads.mts";
+import { readBenchmarkResults, type BenchmarkMetric } from "./benchmark-results.mts";
 
-const expectedWorkloads = Object.values(BENCHMARK_WORKLOADS);
+/** Stable workload IDs expected in each benchmark run. */
+const expectedWorkloads: string[] = Object.values(BENCHMARK_WORKLOADS);
+/** Environment fields that must match before benchmark runs can be compared. */
 const environmentKeys = [
   "runtime",
   "platform",
@@ -16,11 +18,81 @@ const environmentKeys = [
   "fixtureRevision",
   "fingerprint",
   "units",
-];
+] as const;
 
-function readMetadata(directory) {
-  const metadata = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
-  if (metadata.schemaVersion !== 2 || !Array.isArray(metadata.workloads)) {
+/** Schema-versioned metadata for one benchmark run. */
+interface BenchmarkMetadata {
+  schemaVersion: 2;
+  commit: string;
+  runtime: string;
+  platform: string;
+  architecture: string;
+  cpu: string;
+  runner: string;
+  vitePlus: string;
+  vitest: string;
+  fixtureRevision: string;
+  fingerprint: string;
+  units: string;
+  lookupsPerBatch: number;
+  sampling: { time: number; warmupTime: number };
+  workloads: string[];
+}
+
+/** One validated benchmark run, including its inputs and measured task results. */
+interface BenchmarkRun {
+  directory: string;
+  metadata: BenchmarkMetadata;
+  results: Map<string, BenchmarkMetric>;
+}
+
+/** One row rendered in the benchmark comparison. */
+interface ComparisonRow {
+  workload: string;
+  baseMedian: number | undefined;
+  headMedian: number | undefined;
+  change: number | undefined;
+}
+
+/** Runs belonging to one side of the comparison. */
+type SideRuns = readonly [side: "base" | "head", runs: readonly BenchmarkRun[]];
+
+/** Inputs for a comparison of repeated base and head runs. */
+export interface CompareBenchmarkRunsOptions {
+  baseDirectories: string[];
+  headDirectories: string[];
+}
+
+/** Result of comparing benchmark workloads across commits. */
+export interface BenchmarkComparison {
+  baselineChanges: string[];
+  rows: ComparisonRow[];
+  text: string;
+}
+
+/** Narrows JSON objects without trusting `JSON.parse`'s return type. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Reads a required non-empty string field from benchmark metadata. */
+function requiredString(metadata: Record<string, unknown>, key: string): string {
+  const value = metadata[key];
+  if (typeof value !== "string" || value.length === 0) {
+    throw new TypeError(`Invalid benchmark metadata field ${key}.`);
+  }
+  return value;
+}
+
+/** Reads validated metadata from one benchmark run directory. */
+function readMetadata(directory: string): BenchmarkMetadata {
+  const metadata: unknown = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
+  if (
+    !isRecord(metadata) ||
+    metadata.schemaVersion !== 2 ||
+    !Array.isArray(metadata.workloads) ||
+    !metadata.workloads.every((workload) => typeof workload === "string")
+  ) {
     throw new Error(`Unsupported benchmark metadata in ${directory}.`);
   }
   const missingMetadata = ["commit", ...environmentKeys].filter(
@@ -31,18 +103,44 @@ function readMetadata(directory) {
       `Benchmark metadata in ${directory} is missing: ${missingMetadata.join(", ")}.`,
     );
   }
+  const { sampling } = metadata;
   if (
+    typeof metadata.lookupsPerBatch !== "number" ||
     !Number.isInteger(metadata.lookupsPerBatch) ||
     metadata.lookupsPerBatch <= 0 ||
-    !Number.isFinite(metadata.sampling?.time) ||
-    !Number.isFinite(metadata.sampling?.warmupTime)
+    !isRecord(sampling) ||
+    typeof sampling.time !== "number" ||
+    !Number.isFinite(sampling.time) ||
+    typeof sampling.warmupTime !== "number" ||
+    !Number.isFinite(sampling.warmupTime)
   ) {
     throw new Error(`Invalid benchmark settings in ${directory}.`);
   }
-  return metadata;
+  return {
+    schemaVersion: 2,
+    commit: requiredString(metadata, "commit"),
+    runtime: requiredString(metadata, "runtime"),
+    platform: requiredString(metadata, "platform"),
+    architecture: requiredString(metadata, "architecture"),
+    cpu: requiredString(metadata, "cpu"),
+    runner: requiredString(metadata, "runner"),
+    vitePlus: requiredString(metadata, "vitePlus"),
+    vitest: requiredString(metadata, "vitest"),
+    fixtureRevision: requiredString(metadata, "fixtureRevision"),
+    fingerprint: requiredString(metadata, "fingerprint"),
+    units: requiredString(metadata, "units"),
+    lookupsPerBatch: metadata.lookupsPerBatch,
+    sampling: { time: sampling.time, warmupTime: sampling.warmupTime },
+    workloads: metadata.workloads,
+  };
 }
 
-function readLatency(latency, directory, workload) {
+/** Validates one task's latency metrics for comparison. */
+function readLatency(
+  latency: BenchmarkMetric | undefined,
+  directory: string,
+  workload: string,
+): BenchmarkMetric {
   const valid =
     typeof latency?.mean === "number" &&
     Number.isFinite(latency.mean) &&
@@ -55,7 +153,8 @@ function readLatency(latency, directory, workload) {
   return latency;
 }
 
-function readResults(directory) {
+/** Reads result files from one benchmark run directory. */
+function readResults(directory: string): Map<string, BenchmarkMetric> {
   if (existsSync(resolve(directory, "vitest.json"))) {
     return new Map(
       [...readBenchmarkResults(directory)].map(([name, task]) => [
@@ -64,19 +163,30 @@ function readResults(directory) {
       ]),
     );
   }
-  const results = new Map();
+  const results = new Map<string, BenchmarkMetric>();
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".json") || entry.name === "metadata.json") {
       continue;
     }
     const workload = basename(entry.name, ".json");
-    const { latency } = JSON.parse(readFileSync(resolve(directory, entry.name), "utf8"));
-    results.set(workload, readLatency(latency, directory, workload));
+    const data: unknown = JSON.parse(readFileSync(resolve(directory, entry.name), "utf8"));
+    const latency = isRecord(data) ? data.latency : undefined;
+    const parsedLatency =
+      isRecord(latency) && typeof latency.mean === "number"
+        ? {
+            mean: latency.mean,
+            rme: typeof latency.rme === "number" ? latency.rme : undefined,
+            samplesCount:
+              typeof latency.samplesCount === "number" ? latency.samplesCount : undefined,
+          }
+        : undefined;
+    results.set(workload, readLatency(parsedLatency, directory, workload));
   }
   return results;
 }
 
-function readRun(directory) {
+/** Reads and validates metadata plus results from one benchmark run directory. */
+function readRun(directory: string): BenchmarkRun {
   const resolvedDirectory = resolve(directory);
   return {
     directory: resolvedDirectory,
@@ -85,17 +195,26 @@ function readRun(directory) {
   };
 }
 
-function median(values) {
+/** Calculates the median of a non-empty numeric sample. */
+function median(values: readonly number[]): number {
+  if (values.length === 0) throw new RangeError("Cannot calculate a median from no values.");
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+  const middleValue = sorted[middle];
+  if (middleValue === undefined) throw new Error("Missing middle benchmark sample.");
+  if (sorted.length % 2 !== 0) return middleValue;
+  const previousValue = sorted[middle - 1];
+  if (previousValue === undefined) throw new Error("Missing preceding benchmark sample.");
+  return (previousValue + middleValue) / 2;
 }
 
-function formatLatency(value) {
+/** Formats an optional measured latency for the comparison table. */
+function formatLatency(value: number | undefined): string {
   return value === undefined ? "n/a" : value.toFixed(6);
 }
 
-function assertSameEnvironment(allRuns) {
+/** Rejects benchmark runs that used different machines or runtime settings. */
+function assertSameEnvironment(allRuns: readonly BenchmarkRun[]): void {
   const referenceMetadata = allRuns[0].metadata;
   for (const run of allRuns.slice(1)) {
     const changedKey = environmentKeys.find((key) => run.metadata[key] !== referenceMetadata[key]);
@@ -115,7 +234,8 @@ function assertSameEnvironment(allRuns) {
   }
 }
 
-function workloadSetChanges(run, label) {
+/** Reports missing, unexpected, or inconsistent workloads in one benchmark run. */
+function workloadSetChanges(run: BenchmarkRun, label: string): string[] {
   const actualWorkloads = new Set(run.results.keys());
   const missing = expectedWorkloads
     .filter((workload) => !actualWorkloads.has(workload))
@@ -134,15 +254,20 @@ function workloadSetChanges(run, label) {
   ];
 }
 
-function findBaselineChanges(runsBySide) {
+/** Collects workload-set differences across all base and head trials. */
+function findBaselineChanges(runsBySide: readonly SideRuns[]): string[] {
   return runsBySide.flatMap(([side, runs]) =>
     runs.flatMap((run, index) => workloadSetChanges(run, `trial ${index + 1} ${side}`)),
   );
 }
 
-function createRows(baseRuns, headRuns) {
+/** Calculates per-workload medians and percentage changes. */
+function createRows(
+  baseRuns: readonly BenchmarkRun[],
+  headRuns: readonly BenchmarkRun[],
+): ComparisonRow[] {
   const rows = expectedWorkloads.map((workload) => {
-    const latency = (run) => {
+    const latency = (run: BenchmarkRun): number | undefined => {
       const mean = run.results.get(workload)?.mean;
       return mean === undefined || !workload.startsWith("query-")
         ? mean
@@ -165,7 +290,13 @@ function createRows(baseRuns, headRuns) {
   return rows;
 }
 
-function renderComparison(baseRuns, headRuns, rows, baselineChanges) {
+/** Renders a benchmark comparison and any workload inventory changes as Markdown. */
+function renderComparison(
+  baseRuns: readonly BenchmarkRun[],
+  headRuns: readonly BenchmarkRun[],
+  rows: readonly ComparisonRow[],
+  baselineChanges: readonly string[],
+): string {
   const baseCommits = [...new Set(baseRuns.map((run) => run.metadata.commit))].join(", ");
   const headCommits = [...new Set(headRuns.map((run) => run.metadata.commit))].join(", ");
   const lines = [
@@ -198,7 +329,15 @@ function renderComparison(baseRuns, headRuns, rows, baselineChanges) {
   return lines.join("\n");
 }
 
-export function compareBenchmarkRuns({ baseDirectories, headDirectories }) {
+/**
+ * Compare repeated benchmark trials from base and head commits.
+ *
+ * @param options - Directories containing the base and head benchmark runs.
+ * @returns Markdown output, workload medians, and baseline inventory differences.
+ * @throws If runs are insufficient, malformed, or from incompatible commits/environments.
+ */
+export function compareBenchmarkRuns(options: CompareBenchmarkRunsOptions): BenchmarkComparison {
+  const { baseDirectories, headDirectories } = options;
   if (baseDirectories.length < 2 || headDirectories.length < 2) {
     throw new Error("Provide at least two base runs and two head runs.");
   }
@@ -208,7 +347,7 @@ export function compareBenchmarkRuns({ baseDirectories, headDirectories }) {
   for (const [side, runs] of [
     ["base", baseRuns],
     ["head", headRuns],
-  ]) {
+  ] as const) {
     if (new Set(runs.map((run) => run.metadata.commit)).size !== 1) {
       throw new Error(`Mixed ${side} commits in benchmark trials.`);
     }
@@ -223,9 +362,10 @@ export function compareBenchmarkRuns({ baseDirectories, headDirectories }) {
   return { baselineChanges, rows, text };
 }
 
-function parseArguments(args) {
-  const baseDirectories = [];
-  const headDirectories = [];
+/** Parses repeated base/head directory arguments from the command line. */
+function parseArguments(args: string[]): CompareBenchmarkRunsOptions {
+  const baseDirectories: string[] = [];
+  const headDirectories: string[] = [];
   for (let index = 0; index < args.length; index++) {
     const option = args[index];
     const directory = args[index + 1];
@@ -238,7 +378,8 @@ function parseArguments(args) {
   return { baseDirectories, headDirectories };
 }
 
-function main() {
+/** Runs the comparison CLI and writes its Markdown output. */
+function main(): void {
   const comparison = compareBenchmarkRuns(parseArguments(process.argv.slice(2)));
   process.stdout.write(`${comparison.text}\n`);
   /* oxlint-disable node/no-process-env -- GitHub Actions provides the optional job-summary path. */
