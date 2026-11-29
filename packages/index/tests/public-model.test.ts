@@ -91,3 +91,16 @@ test("retains internal records only when requested, while still removing private
     projectPublicModel(index.entries, { ...options, includeInternal: true })[0].examples,
   ).toEqual([]);
 });
+
+test("redacts private records whose names resemble modifier selectors", () => {
+  const index = createIndex(`/**
+ * @component button
+ * @remarks - See {@link secret--variant | details}.
+ */ .button {}
+/** @component secret--variant {@private} */ .secret--variant {}`);
+  const [entry] = projectPublicModel(index.entries, {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+  });
+  expect(JSON.stringify(entry)).not.toContain("secret--variant");
+  expect(entry.remarks).toBe("See details.");
+});

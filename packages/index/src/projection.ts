@@ -12,11 +12,6 @@ import {
   type ReferenceLookup,
 } from "./reference.ts";
 
-/** Checks whether a member kind resolves through selector-derived member metadata. */
-function selectorMember(kind: NonNullable<CssDocReference["member"]>["kind"]): boolean {
-  return ["modifier", "part", "wrapper", "state", "pseudo-element"].includes(kind);
-}
-
 /** Dispatches member visibility lookups to the resolver for their reference kind. */
 function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLookup) {
   switch (reference.member?.kind) {
@@ -44,7 +39,6 @@ function recordVisibility(
   reference: CssDocReference,
   lookup: ReferenceLookup,
 ): "public" | "private" | "unavailable" {
-  if (reference.name.startsWith("-") || reference.name.includes("--")) return "public";
   const result = resolveRecordReference(reference, lookup);
   if (result.status !== "resolved") return "unavailable";
   return result.candidate.record.entry.visibility === "internal" ? "private" : "public";
@@ -65,16 +59,8 @@ export function referenceVisibility(
 ): "public" | "private" | "unavailable" {
   const { member } = reference;
   if (!member) return recordVisibility(reference, lookup);
-  const record = resolveRecordReference(reference, lookup);
-  if (record.status !== "resolved") return "unavailable";
   const result = resolveVisibilityMember(reference, lookup);
-  if (result.status !== "resolved") {
-    const memberComplete = selectorMember(member.kind)
-      ? record.candidate.selectorMembersComplete
-      : record.candidate.membersComplete;
-    if (memberComplete !== undefined) return "unavailable";
-    return record.candidate.record.entry.visibility === "internal" ? "unavailable" : "public";
-  }
+  if (result.status !== "resolved") return "unavailable";
   return result.candidate.record.record.entry.visibility === "internal" ? "private" : "public";
 }
 
