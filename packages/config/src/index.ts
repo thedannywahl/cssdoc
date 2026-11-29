@@ -14,6 +14,8 @@
  *
  * @module \@cssdoc/config
  */
+import { CssDocConfigFile } from "./CssDocConfigFile.ts";
+
 export {
   CssDocConfigFile,
   CSSDOC_CONFIG_FILENAME,
@@ -29,3 +31,21 @@ export {
   type ResolvedProviders,
 } from "./providers.ts";
 export { cssDocSchema } from "./schema.ts";
+
+/**
+ * Create a folder-scoped config loader that caches valid results and rejects invalid configs.
+ *
+ * @returns A loader for the nearest config to a source folder.
+ */
+export function createConfigLoader(): (folder: string) => CssDocConfigFile {
+  const cache = new Map<string, CssDocConfigFile>();
+  return (folder) => {
+    let config = cache.get(folder);
+    if (!config) {
+      config = CssDocConfigFile.loadForFolder(folder);
+      if (config.hasErrors) throw new Error(config.getErrorSummary());
+      cache.set(folder, config);
+    }
+    return config;
+  };
+}

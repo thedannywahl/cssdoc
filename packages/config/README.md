@@ -58,7 +58,8 @@ an inherited setting. Full core records the effective mode on extracted prose; l
 
 `loadForFolder` walks up from a folder to the nearest `cssdoc.json`. A missing file yields a
 `fileNotFound` instance (not an error); a malformed one collects messages on `getErrorSummary()`
-instead of throwing.
+instead of throwing. `createConfigLoader()` returns a folder-scoped loader that caches valid
+configurations and throws with the error summary for an invalid config or inherited layer.
 
 ## Provider models
 

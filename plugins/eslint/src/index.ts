@@ -37,7 +37,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProviders } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
@@ -130,17 +130,8 @@ function ruleContext(value: unknown): RuleContext {
   return value;
 }
 
-/** Cache loaded `cssdoc.json` per start folder — reused across every linted stylesheet. */
-const docConfigCache = new Map<string, CssDocConfigFile>();
-/** Loads and caches cssdoc configuration by its starting folder. */
-const loadDocConfig = (folder: string): CssDocConfigFile => {
-  let cached = docConfigCache.get(folder);
-  if (!cached) {
-    cached = CssDocConfigFile.loadForFolder(folder);
-    docConfigCache.set(folder, cached);
-  }
-  return cached;
-};
+/** Loads and caches valid configs per source folder. */
+const loadDocConfig = createConfigLoader();
 
 /** Describes the metadata and visitor factory for a plugin rule. */
 interface RuleModule {

@@ -49,6 +49,23 @@ const lintRanged = async (
   }));
 };
 
+test("the rule rejects an invalid inherited config", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-stylelint-invalid-config-"));
+  try {
+    writeFileSync(join(dir, "base.json"), JSON.stringify({ rules: { "unknown-rule": "warn" } }));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ extends: ["./base.json"] }));
+    await expect(
+      stylelint.lint({
+        code: ".card { color: red; }",
+        codeFilename: join(dir, "a.css"),
+        config: { plugins: [plugin], rules: { [ruleName]: true } },
+      }),
+    ).rejects.toThrow('additional properties: "unknown-rule"');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the rule reports doc-hygiene violations from lint-core", async () => {
   const warnings = await lint(CSS);
   const texts = warnings.map((w) => w.text);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
-import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
+import { createConfigLoader, CssDocConfigFile } from "../src/index.ts";
 
 test("reports malformed JSON, missing extends packages, and circular config chains", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-errors-"));
@@ -26,6 +26,22 @@ test("reports malformed JSON, missing extends packages, and circular config chai
     const config = CssDocConfigFile.loadFile(path);
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Circular extends reference");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cached loading rejects invalid configs without caching the failure", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-loader-"));
+  const path = join(dir, "cssdoc.json");
+  try {
+    const load = createConfigLoader();
+    writeFileSync(path, JSON.stringify({ rules: { "unknown-rule": "warn" } }));
+    expect(() => load(dir)).toThrow('additional properties: "unknown-rule"');
+    writeFileSync(path, JSON.stringify({ rules: { "missing-summary": "error" } }));
+    const config = load(dir);
+    expect(config.ruleSeverities["missing-summary"]).toBe("error");
+    expect(load(dir)).toBe(config);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

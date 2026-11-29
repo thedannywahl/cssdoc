@@ -16,7 +16,7 @@
  */
 import { dirname } from "node:path";
 
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProviders } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { type NamingRules, type RuleName, type RuleSeverity, lintCssDocs } from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
@@ -26,17 +26,8 @@ const createPlugin: typeof stylelint.createPlugin = stylelint.createPlugin;
 /** Retains Stylelint's typed utility surface for validation and reporting. */
 const utils: typeof stylelint.utils = stylelint.utils;
 
-/** Cache loaded `cssdoc.json` per start folder — the same file is reused across every linted stylesheet. */
-const configCache = new Map<string, CssDocConfigFile>();
-/** Loads and caches the nearest cssdoc configuration for each lint folder. */
-const loadConfig = (folder: string): CssDocConfigFile => {
-  let cached = configCache.get(folder);
-  if (!cached) {
-    cached = CssDocConfigFile.loadForFolder(folder);
-    configCache.set(folder, cached);
-  }
-  return cached;
-};
+/** Loads and caches valid configs per source folder. */
+const loadConfig = createConfigLoader();
 
 /** The rule name; enable it as `"cssdoc/valid-doc-comments": true` (optionally with rule toggles). */
 export const ruleName = "cssdoc/valid-doc-comments";

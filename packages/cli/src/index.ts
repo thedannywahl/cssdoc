@@ -9,7 +9,7 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
+import { createConfigLoader, resolveProviders } from "@cssdoc/config";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, type LintOptions, type Violation } from "@cssdoc/lint-core";
 
@@ -54,17 +54,8 @@ export interface LintCliResult {
   warningCount: number;
 }
 
-/** Cache loaded `cssdoc.json` per start folder — reused across every linted stylesheet. */
-const configCache = new Map<string, CssDocConfigFile>();
-/** Loads and caches the nearest config file for a source folder. */
-function loadConfig(folder: string): CssDocConfigFile {
-  let cached = configCache.get(folder);
-  if (!cached) {
-    cached = CssDocConfigFile.loadForFolder(folder);
-    configCache.set(folder, cached);
-  }
-  return cached;
-}
+/** Loads and caches valid configs per source folder. */
+const loadConfig = createConfigLoader();
 
 /** Stores one Git ignore glob and whether it negates an earlier match. */
 interface IgnorePattern {
