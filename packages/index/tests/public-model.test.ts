@@ -104,3 +104,18 @@ test("redacts private records whose names resemble modifier selectors", () => {
   expect(JSON.stringify(entry)).not.toContain("secret--variant");
   expect(entry.remarks).toBe("See details.");
 });
+
+test("treats a legacy modifier canonical as a selector, not a record link", () => {
+  const index = createIndex(`/**
+ * @component button
+ * @modifier button--old - @deprecated {@link button--new} See {@link secret | details}.
+ */ .button {}
+.button--old {}
+.button--new {}
+/** @component secret {@private} */ .secret {}`);
+  const [entry] = projectPublicModel(index.entries, {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+  });
+  expect(entry.prose?.[0].text).toBe("@deprecated {@link button--new} See details.");
+  expect(JSON.stringify(entry)).not.toContain("{@link secret");
+});

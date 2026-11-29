@@ -9,6 +9,11 @@ import {
   type StructureVariant,
 } from "@cssdoc/core";
 import { projectPrivateLinks } from "@cssdoc/core/prose";
+import {
+  CSSDOC_ALIAS_ANNOTATION,
+  CSSDOC_DEPRECATED_ANNOTATION,
+  CSSDOC_LEGACY_INLINE_LINK,
+} from "@cssdoc/regex";
 
 import { referenceVisibility } from "./projection.ts";
 import type { ReferenceLookup } from "./reference.ts";
@@ -42,6 +47,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     path: string,
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
+    modifierMetadataLink?: number,
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
@@ -51,8 +57,13 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       projectPrivateLinks(
         text,
         mode,
-        (reference) =>
-          referenceVisibility(reference, options.lookupFor({ entry: original, path: sourcePath })),
+        (reference, start) =>
+          start === modifierMetadataLink
+            ? "public"
+            : referenceVisibility(
+                reference,
+                options.lookupFor({ entry: original, path: sourcePath }),
+              ),
         options.configuration,
       ),
     );
@@ -73,6 +84,16 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       )
       .join("");
   };
+}
+
+/** Locates the legacy modifier canonical, which is not a record link. */
+function modifierMetadataLinkStart(tag: string, text: string): number | undefined {
+  if (tag !== "modifier") return undefined;
+  const annotation = CSSDOC_DEPRECATED_ANNOTATION.exec(text) ?? CSSDOC_ALIAS_ANNOTATION.exec(text);
+  const note = annotation?.groups.note;
+  if (note === undefined) return undefined;
+  const link = CSSDOC_LEGACY_INLINE_LINK.exec(note);
+  return link ? text.length - note.length + link.index : undefined;
 }
 
 /** Builds recursive projectors for prose-bearing member and structure model objects. */
@@ -157,6 +178,7 @@ function projectEntryProse(
               `prose[${i}].text`,
               body.mode,
               `prose[${proseIndices[i]}].text`,
+              modifierMetadataLinkStart(body.tag, body.text),
             )!,
           })),
         }

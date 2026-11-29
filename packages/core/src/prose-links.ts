@@ -43,11 +43,14 @@ type PrivateLinkProjection =
 function projectLink(
   text: string,
   tag: InlineTag,
-  resolveVisibility: (reference: CssDocReference) => "private" | "public" | "unavailable",
+  resolveVisibility: (
+    reference: CssDocReference,
+    start: number,
+  ) => "private" | "public" | "unavailable",
 ): PrivateLinkProjection | undefined {
   const link = referencedLink(text, tag);
   if (!link) return undefined;
-  const visibility = resolveVisibility(link.reference);
+  const visibility = resolveVisibility(link.reference, tag.start);
   if (visibility === "unavailable") return { kind: "unavailable" };
   if (visibility !== "private") return undefined;
   return {
@@ -81,14 +84,17 @@ function appendPrivateLink(
  *
  * @param text - Authored prose.
  * @param mode - Effective prose mode.
- * @param resolveVisibility - Resolve a structured reference in the prose's original scope.
+ * @param resolveVisibility - Resolve a structured reference and its UTF-16 start in the original scope.
  * @param configuration - Active inline-tag vocabulary.
  * @returns Public fragments and whether any visibility lookup was unavailable.
  */
 export function projectPrivateLinks(
   text: string,
   mode: "plain" | "markdown",
-  resolveVisibility: (reference: CssDocReference) => "private" | "public" | "unavailable",
+  resolveVisibility: (
+    reference: CssDocReference,
+    start: number,
+  ) => "private" | "public" | "unavailable",
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): PublicProseProjection {
   const protectedRanges =
