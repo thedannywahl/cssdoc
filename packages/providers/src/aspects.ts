@@ -47,6 +47,7 @@ import {
   CARET_CHAR,
   COLON_CHAR,
   COMMENT_END_TEXT,
+  CSSDOC_SHADOW_PART_SELECTOR,
   DOLLAR_CHAR,
   DOT_CHAR,
   DOT,
@@ -2092,31 +2093,46 @@ export const part = {
 
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
+/** An authored tag retained in a record's source-preserving index metadata. */
+type AuthoredRecordTag = NonNullable<RecordInfo["authoredDocTags"]>[number];
+
+/** Returns the authoring diagnostic for one documented shadow-part subject, when needed. */
+function authoredCssPartDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+): Diagnostic | undefined {
+  const name = tag.argument.trim();
+  if (tag.canonicalName !== "csspart" || !tag.known || !tag.enabled || !tag.hasDivider || !name) {
+    return undefined;
+  }
+  const span = tag.span ?? info.docCommentSpan ?? info.span;
+  const wrappedSelector = `::part(${name})`;
+  if (CSSDOC_SHADOW_PART_SELECTOR.exec(wrappedSelector)?.[0] !== wrappedSelector) {
+    return warn({
+      aspect: "css-part",
+      rule: "invalid-surface-subject",
+      tag: "csspart",
+      message: `Invalid @csspart subject ${JSON.stringify(name)}.`,
+      record: info.entry.name,
+      span,
+    });
+  }
+  if (info.memberSpans.has(memberKey("shadow-part", name))) return undefined;
+  return warn({
+    aspect: "css-part",
+    rule: "surface-not-found",
+    tag: "csspart",
+    message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
+    record: info.entry.name,
+    span,
+  });
+}
+
 /** Providers for documented shadow parts. */
 function authoredCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
   return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const name = tag.argument.trim();
-    const hasCssOccurrence = info.memberSpans.has(memberKey("shadow-part", name));
-    if (
-      tag.canonicalName !== "csspart" ||
-      !tag.known ||
-      !tag.enabled ||
-      !tag.hasDivider ||
-      !name ||
-      hasCssOccurrence
-    ) {
-      return [];
-    }
-    return [
-      warn({
-        aspect: "css-part",
-        rule: "surface-not-found",
-        tag: "csspart",
-        message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
-        record: info.entry.name,
-        span: tag.span ?? info.docCommentSpan ?? info.span,
-      }),
-    ];
+    const diagnostic = authoredCssPartDiagnostic(info, tag);
+    return diagnostic ? [diagnostic] : [];
   });
 }
 
@@ -2203,9 +2219,6 @@ function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
 
 /** A source kind and member-map key for an AST-derived at-rule surface. */
 type AtRuleSurface = "function" | "keyframes" | "layer";
-
-/** An authored tag retained in a record's source-preserving index metadata. */
-type AuthoredRecordTag = NonNullable<RecordInfo["authoredDocTags"]>[number];
 
 /** Returns the index member key for an AST-derived at-rule surface. */
 function atRuleSurfaceMemberKey(surface: AtRuleSurface, name: string): string {

@@ -2191,6 +2191,18 @@ test("surface-not-found flags documented shadow parts absent from CSS", () => {
   expect(shadowPartIndex.records[0].entry.shadowParts).toEqual([]);
 });
 
+test("invalid @csspart subjects use the shared surface diagnostic", () => {
+  const invalid = createIndex(`/** @component switch - A toggle.
+ * @csspart thumb icon - The shadow part.
+ */
+.switch {}`);
+  const diagnostic = lintModel(invalid).find(({ rule }) => rule === "invalid-surface-subject");
+
+  expect(diagnostic).toMatchObject({ tag: "csspart" });
+  expect(diagnostic?.message).toContain("Invalid @csspart subject");
+  expect(lintModel(invalid).map(({ rule }) => rule)).not.toContain("surface-not-found");
+});
+
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
   const missing = createIndex(`/** @component switch - A toggle.
  * @pseudo ::before - Decoration.
