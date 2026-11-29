@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createIndex } from "@cssdoc/index";
+import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { cssCustomData, htmlCustomData, writeVscodeCustomData } from "../src/index.ts";
@@ -41,4 +41,36 @@ test("writeVscodeCustomData writes both files", () => {
   const { cssPath, htmlPath } = writeVscodeCustomData({ index, outDir });
   expect(JSON.parse(readFileSync(cssPath, "utf8"))).toEqual(cssCustomData(index));
   expect(JSON.parse(readFileSync(htmlPath, "utf8"))).toEqual(htmlCustomData(index));
+});
+
+test("formats optional property details, deprecated modifiers, and duplicate class suggestions", () => {
+  const entry = index.entries[0];
+  const varied = indexFromEntries([
+    {
+      ...entry,
+      className: "[data-button]",
+      modifiers: [
+        { name: "primary", prop: "primary" },
+        { name: "-old", prop: "old", description: "Use primary", deprecated: {} },
+        { name: "primary", prop: "primary", description: "Duplicate" },
+      ],
+      cssPropertiesDeclared: [
+        { name: "--plain" },
+        { name: "--described", description: "Size" },
+        { name: "--typed", syntax: "<length>", description: "Length" },
+      ],
+    },
+    { ...entry, name: "other", className: "[data-button]", modifiers: [] },
+  ]);
+  expect(cssCustomData(varied).properties).toEqual([
+    { name: "--plain", description: undefined },
+    { name: "--described", description: "Size" },
+    { name: "--typed", description: "syntax: `<length>` — Length" },
+    { name: "--button-radius", description: "syntax: `<length>`" },
+  ]);
+  expect(htmlCustomData(varied).globalAttributes[0].values).toEqual([
+    { name: "[data-button]", description: "The primary action control." },
+    { name: "-primary", description: undefined },
+    { name: "-old", description: "Use primary (deprecated)" },
+  ]);
 });
