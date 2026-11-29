@@ -50,6 +50,8 @@ const isErrorInstance = (error: unknown): error is Error => error instanceof Err
 export interface ResolvedProviders {
   /** Every component/record the declared providers document. */
   entries: CssDocEntry[];
+  /** Whether every declared provider path was resolved and loaded successfully. */
+  complete: boolean;
   /** The doc-page URL for a class, from the owning provider's `baseHref` (`undefined` if none). */
   href: (className: string) => string | undefined;
   /** Resolution problems (missing file, parse/JSON error), one per provider that failed. */
@@ -114,6 +116,7 @@ function rewriteEntryPrefix(
 interface ProviderCollection {
   entries: CssDocEntry[];
   messages: string[];
+  complete: boolean;
   hrefByClass: Map<string, string>;
 }
 
@@ -123,7 +126,7 @@ function resolveProviderPaths(
   from: string,
   requireFrom: ReturnType<typeof createRequire>,
   expandGlobs: boolean,
-  messages: string[],
+  collection: ProviderCollection,
 ): string[] {
   try {
     const pattern = provider.path.startsWith(".")
@@ -134,12 +137,14 @@ function resolveProviderPaths(
         ? globSync(pattern, { cwd: from }).toSorted()
         : [pattern];
     if (paths.length === 0) {
-      messages.push(`Provider "${provider.path}": glob pattern matched no files`);
+      collection.messages.push(`Provider "${provider.path}": glob pattern matched no files`);
+      collection.complete = false;
     }
     return paths;
   } catch (error) {
     const message = isErrorInstance(error) ? error.message : String(error);
-    messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
+    collection.messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
+    collection.complete = false;
     return [];
   }
 }
@@ -170,6 +175,7 @@ function collectProviderFile(
   } catch (error) {
     const message = isErrorInstance(error) ? error.message : String(error);
     collection.messages.push(`Cannot load provider "${path}": ${message}`);
+    collection.complete = false;
     return;
   }
   const base = provider.baseHref?.replace(HREF_TRAILING_SLASH, "/");
@@ -201,10 +207,10 @@ export function resolveProviders(
   const requireFrom = createRequire(configFile.filePath);
   const from = dirname(configFile.filePath);
   const seen = new Set<string>();
-  const collection: ProviderCollection = { entries, messages, hrefByClass };
+  const collection: ProviderCollection = { entries, messages, complete: true, hrefByClass };
 
   for (const provider of configFile.providers) {
-    const paths = resolveProviderPaths(provider, from, requireFrom, expandGlobs, messages);
+    const paths = resolveProviderPaths(provider, from, requireFrom, expandGlobs, collection);
     for (const path of paths) {
       if (skipRepeatedProvider(path, seen, circularReferenceMode, messages)) continue;
       seen.add(path);
@@ -212,7 +218,12 @@ export function resolveProviders(
     }
   }
 
-  return { entries, messages, href: (className) => hrefByClass.get(stripDot(className)) };
+  return {
+    entries,
+    messages,
+    complete: collection.complete,
+    href: (className) => hrefByClass.get(stripDot(className)),
+  };
 }
 
 /**

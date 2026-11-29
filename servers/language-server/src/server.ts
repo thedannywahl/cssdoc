@@ -220,7 +220,7 @@ class LanguageServer {
       });
     } catch (error) {
       this.connection.console.error(`Cannot resolve providers for ${group.dir}: ${String(error)}`);
-      return { entries: [], messages: [], href: () => undefined };
+      return { entries: [], complete: false, messages: [], href: () => undefined };
     }
   }
 
@@ -273,6 +273,7 @@ class LanguageServer {
       index,
       definitionIndexes: () => this.sourceIndexes(group.files, configuration, cache),
       siblingIndex,
+      providerScopeComplete: !group.configFile.hasErrors && providers.complete,
       providerHref: providers.href,
       severities: resolveRuleSeverities(group.configFile.ruleSeverities),
       severitiesForFile: (path: string) =>

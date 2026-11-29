@@ -75,6 +75,11 @@ const SEMANTIC_TOKENS_LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
+/** Unknown structure references aren't conclusive when a configured provider failed to load. */
+const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
+  "structure-unknown-record",
+  "structure-unknown-selector",
+]);
 /** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {
   const rel = relative(root, path);
@@ -878,6 +883,8 @@ export interface ConfigScope {
    * value graph for `var()` resolution stays on the real, span-carrying scope index.)
    */
   siblingIndex?: CssDocIndex;
+  /** Whether configured provider records are complete enough to report definitive misses. */
+  providerScopeComplete?: boolean;
   /** A provider component's doc-page URL, from its `baseHref` (for cross-links). */
   providerHref?: (className: string) => string | undefined;
   severities: RuleSeverities;
@@ -1591,18 +1598,23 @@ export class CssDocLanguageService {
         : scope.severities;
       const index = createIndex(text, { configuration: scope.configuration, parse });
       const { assignments, usages } = cssValueSites(text, { parse });
+      const modelDiagnostics = lintModel(
+        index,
+        severities,
+        scope.naming,
+        scope.structureIgnore,
+        scope.siblingIndex ?? scope.index,
+        scope.ruleOptions,
+      );
+      const scopedModelDiagnostics =
+        scope.providerScopeComplete === false
+          ? modelDiagnostics.filter(({ rule }) => !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule))
+          : modelDiagnostics;
       const diags = applyDirectives(
         [
           // Pass the project-wide index so `@structure` can reference sibling components from other files.
           // Recognize this scope's own components AND any declared providers' components as siblings.
-          ...lintModel(
-            index,
-            severities,
-            scope.naming,
-            scope.structureIgnore,
-            scope.siblingIndex ?? scope.index,
-            scope.ruleOptions,
-          ),
+          ...scopedModelDiagnostics,
           ...checkPropertyAssignments(assignments, index, severities),
           ...checkPropertyUsage(usages, index, {}, severities),
         ],

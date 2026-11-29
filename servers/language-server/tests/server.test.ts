@@ -420,6 +420,84 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   }
 });
 
+test("the source server treats failed provider lookups as incomplete", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-incomplete-provider-"));
+  const configPath = join(dir, "cssdoc.json");
+  const providerPath = join(dir, "vendor.css");
+  const file = join(dir, "host.css");
+  const uri = pathToFileURL(file).href;
+  writeFileSync(
+    configPath,
+    JSON.stringify({
+      configVersion: 1,
+      rules: { "missing-summary": "off", "structure-unknown-selector": "error" },
+      providers: [{ path: "./vendor.css" }],
+    }),
+  );
+  const source = `/**
+ * @component host
+ * @summary - Host component.
+ * @structure
+ * .host {
+ *   .vendor {}
+ *   .typo {}
+ * }
+ */
+.host {}`;
+  writeFileSync(file, source);
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const messages: string[] = [];
+  let latest: { uri: string; diagnostics: Array<{ code?: string }> } | undefined;
+  client.onNotification("window/logMessage", (params: { message: string }) => {
+    messages.push(params.message);
+  });
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      if (params.uri === uri) latest = params;
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      initializationOptions: { css: [file] },
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text: source },
+    });
+    await vi.waitFor(() => {
+      expect(latest).toBeDefined();
+      expect(messages.some((message) => message.includes("Cannot load provider"))).toBe(true);
+    });
+    expect(latest?.diagnostics.some(({ code }) => code === "structure-unknown-selector")).toBe(
+      false,
+    );
+
+    writeFileSync(providerPath, "/** @component vendor */\n.vendor {}");
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(providerPath).href, type: 1 }],
+    });
+    await vi.waitFor(() => {
+      expect(latest?.diagnostics).toContainEqual(
+        expect.objectContaining({ code: "structure-unknown-selector" }),
+      );
+    });
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
 test("the source server refreshes diagnostics after config changes with a document open", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-refresh-"));
   const configPath = join(dir, "cssdoc.json");

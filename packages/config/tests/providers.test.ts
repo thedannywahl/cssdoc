@@ -30,10 +30,12 @@ test("applies the selected policy when provider paths repeat", () => {
   const warning = resolveProviders(config);
   expect(warning.entries.map((entry) => entry.name)).toEqual(["button", "button"]);
   expect(warning.messages).toEqual([expect.stringContaining("Circular provider reference")]);
+  expect(warning.complete).toBe(true);
   for (const mode of ["first", "ignore"] as const) {
     const result = resolveProviders(config, { circularReferenceMode: mode });
     expect(result.entries.map((entry) => entry.name)).toEqual(["button"]);
     expect(result.messages).toEqual([]);
+    expect(result.complete).toBe(true);
   }
   expect(() => resolveProviders(config, { circularReferenceMode: "error" })).toThrow(
     "Circular provider reference",
@@ -50,10 +52,20 @@ test("reports package resolution failures and leaves globs literal when disabled
   const expanded = resolveProviders(config);
   expect(expanded.entries.map((entry) => entry.name)).toEqual(["button"]);
   expect(expanded.messages[0]).toContain("Cannot resolve provider");
+  expect(expanded.complete).toBe(false);
   const literal = resolveProviders(config, { expandGlobs: false });
   expect(literal.entries).toEqual([]);
   expect(literal.messages).toHaveLength(2);
   expect(literal.messages[1]).toContain("Cannot load provider");
+  expect(literal.complete).toBe(false);
+});
+
+test("reports a provider scope incomplete when a declared glob matches no files", () => {
+  const { config } = fixture([{ path: "./missing/*.css" }]);
+  const result = resolveProviders(config);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual(['Provider "./missing/*.css": glob pattern matched no files']);
+  expect(result.complete).toBe(false);
 });
 
 test("prefix replacement preserves selectors without a matching class prefix", () => {
@@ -65,5 +77,6 @@ test("prefix replacement preserves selectors without a matching class prefix", (
   writeFileSync(join(dir, "model.json"), JSON.stringify(model));
   const result = resolveProviders(config);
   expect(result.messages).toEqual([]);
+  expect(result.complete).toBe(true);
   expect(result.entries.map((item) => item.className)).toEqual([".button", ":host"]);
 });
