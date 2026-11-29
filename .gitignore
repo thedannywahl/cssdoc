@@ -16,6 +16,7 @@ docs/internal/
 coverage/
 .coverage-reports/
 .bench-reports/
+.test-tmp/
 .vitest/
 .fallow-reports/
 .claude/plans/

@@ -41,6 +41,27 @@ vi.setConfig({ testTimeout: 30_000 });
 
 afterAll(() => vi.resetConfig());
 
+function createRootFixture(root: string, prefix: string): string {
+  const directory = join(root, ".test-tmp");
+  mkdirSync(directory, { recursive: true });
+  return mkdtempSync(join(directory, prefix));
+}
+
+test("root lint fixtures use a gitignored temporary directory", () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const directory = createRootFixture(root, "ignore-check-");
+  try {
+    const result = spawnSync("git", ["check-ignore", "--no-index", directory], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(0);
+    expect(dirname(directory)).toBe(join(root, ".test-tmp"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 interface LintDiagnostic {
   code: string;
   severity: string;
@@ -187,7 +208,7 @@ function runE18eLint(root: string, cwd: string, files: string[]) {
 
 test("e18e checks add root/package coverage while preserving semantic exceptions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".e18e-check-"));
+  const directory = createRootFixture(root, "e18e-check-");
   try {
     const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
@@ -310,7 +331,7 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".json-lint-check-"));
+  const directory = createRootFixture(root, "json-lint-check-");
   try {
     const file = join(directory, "unsafe.json");
     const javascript = join(directory, "ignored.mjs");
@@ -713,7 +734,7 @@ test("unassigned CSS imports are allowed while other side-effect imports warn", 
 
 test("style fixes preserve explicit Vitest imports, strict assertions, and catalog order", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".style-check-"));
+  const directory = createRootFixture(root, "style-check-");
   try {
     const file = join(directory, "style.test.ts");
     writeFileSync(
@@ -756,7 +777,7 @@ test("style fixes preserve explicit Vitest imports, strict assertions, and catal
 
 test("style lint allows literal security fixtures but checks production strings", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".style-check-"));
+  const directory = createRootFixture(root, "style-check-");
   try {
     const source = 'const template = "${value}";\nconst url = "javascript:alert(1)";\n';
     const diagnostics = (name: string) => {
@@ -782,7 +803,7 @@ test("style lint allows literal security fixtures but checks production strings"
 
 test("restriction lint preserves repository conventions and checks unsafe forms", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".restriction-check-"));
+  const directory = createRootFixture(root, "restriction-check-");
   try {
     const diagnostics = (name: string, source: string) => {
       const file = join(directory, name);
@@ -860,7 +881,7 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
 
 test("lint prefers native import.meta path properties", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".import-meta-check-"));
+  const directory = createRootFixture(root, "import-meta-check-");
   try {
     const file = join(directory, "paths.mjs");
     writeFileSync(
@@ -892,7 +913,7 @@ test("lint prefers native import.meta path properties", () => {
 
 test("lint prefers flat for flattening arrays", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".array-flat-check-"));
+  const directory = createRootFixture(root, "array-flat-check-");
   try {
     const file = join(directory, "arrays.mjs");
     writeFileSync(
@@ -924,7 +945,7 @@ test("lint prefers flat for flattening arrays", () => {
 
 test("lint prefers sets for repeated membership checks", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".set-has-check-"));
+  const directory = createRootFixture(root, "set-has-check-");
   try {
     const file = join(directory, "membership.mjs");
     writeFileSync(
@@ -956,7 +977,7 @@ test("lint prefers sets for repeated membership checks", () => {
 
 test("lint prefers replaceAll for global replacements", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".replace-all-check-"));
+  const directory = createRootFixture(root, "replace-all-check-");
   try {
     const file = join(directory, "replace.mjs");
     writeFileSync(
@@ -987,7 +1008,7 @@ test("lint prefers replaceAll for global replacements", () => {
 
 test("lint flags callback references that receive extra iterator arguments", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".callback-check-"));
+  const directory = createRootFixture(root, "callback-check-");
   try {
     const file = join(directory, "callbacks.mjs");
     writeFileSync(
@@ -1018,7 +1039,7 @@ test("lint flags callback references that receive extra iterator arguments", () 
 
 test("lint prefers Unicode code point APIs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".code-point-check-"));
+  const directory = createRootFixture(root, "code-point-check-");
   try {
     const file = join(directory, "unicode.mjs");
     writeFileSync(
@@ -1053,7 +1074,7 @@ test("lint prefers Unicode code point APIs", () => {
 
 test("import lint flags anonymous default exports", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".default-export-check-"));
+  const directory = createRootFixture(root, "default-export-check-");
   try {
     const unsafe = join(directory, "unsafe.mjs");
     const safe = join(directory, "safe.mjs");
@@ -1079,7 +1100,7 @@ test("import lint flags anonymous default exports", () => {
 test("promise lint checks rejection handlers and prefers await, including for VS Code", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
-  const directory = mkdtempSync(join(root, ".promise-catch-check-"));
+  const directory = createRootFixture(root, "promise-catch-check-");
   try {
     const file = join(directory, "promises.mjs");
     const extension = join(vscode, "src/index.ts");
@@ -1130,7 +1151,7 @@ test("promise lint checks rejection handlers and prefers await, including for VS
 
 test("Vitest lint flags ambiguous truthiness assertions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".boolean-matchers-check-"));
+  const directory = createRootFixture(root, "boolean-matchers-check-");
   try {
     const file = join(directory, "assertions.test.ts");
     writeFileSync(
@@ -1162,7 +1183,7 @@ test("Vitest lint flags ambiguous truthiness assertions", () => {
 
 test("JSDoc lint requires documented types in JavaScript but not TypeScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".jsdoc-types-check-"));
+  const directory = createRootFixture(root, "jsdoc-types-check-");
   try {
     const javascript = join(directory, "example.mjs");
     const typescript = join(directory, "example.ts");
@@ -1222,7 +1243,7 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
 
 test("Vitest lint prefers resolves for asynchronous assertions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".expect-resolves-check-"));
+  const directory = createRootFixture(root, "expect-resolves-check-");
   try {
     const file = join(directory, "async.test.ts");
     writeFileSync(
@@ -1254,7 +1275,7 @@ test("Vitest lint prefers resolves for asynchronous assertions", () => {
 
 test("Vitest lint consistently uses test inside and outside describe", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".test-name-check-"));
+  const directory = createRootFixture(root, "test-name-check-");
   try {
     const file = join(directory, "names.test.ts");
     writeFileSync(
@@ -1291,7 +1312,7 @@ test("Vitest lint consistently uses test inside and outside describe", () => {
 
 test("import lint uses top-level type imports only when every import is a type", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".type-specifier-check-"));
+  const directory = createRootFixture(root, "type-specifier-check-");
   try {
     writeFileSync(
       join(directory, "dependency.ts"),
@@ -1328,7 +1349,7 @@ test("import lint uses top-level type imports only when every import is a type",
 
 test("promise lint prefers withResolvers over executor constructors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".promise-constructor-check-"));
+  const directory = createRootFixture(root, "promise-constructor-check-");
   try {
     const file = join(directory, "promises.mjs");
     writeFileSync(
@@ -1456,7 +1477,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
 
 test("lint prefers TypeError for a failed type check without changing operational errors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".error-type-check-"));
+  const directory = createRootFixture(root, "error-type-check-");
   try {
     const file = join(directory, "errors.mjs");
     writeFileSync(
@@ -1490,7 +1511,7 @@ test("lint prefers TypeError for a failed type check without changing operationa
 
 test("lint prefers at for end-relative access but leaves ordinary indices alone", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".array-at-check-"));
+  const directory = createRootFixture(root, "array-at-check-");
   try {
     const file = join(directory, "arrays.mjs");
     writeFileSync(
@@ -1520,7 +1541,7 @@ test("lint prefers at for end-relative access but leaves ordinary indices alone"
 
 test("lint prefers structuredClone for copying but permits JSON serialization", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".clone-check-"));
+  const directory = createRootFixture(root, "clone-check-");
   try {
     const file = join(directory, "clone.mjs");
     writeFileSync(
@@ -1552,7 +1573,7 @@ test("lint prefers structuredClone for copying but permits JSON serialization", 
 
 test("lint prefers Number for decimal coercion but permits explicit nondecimal parsing", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".number-coercion-check-"));
+  const directory = createRootFixture(root, "number-coercion-check-");
   try {
     const file = join(directory, "numbers.mjs");
     writeFileSync(
@@ -1582,7 +1603,7 @@ test("lint prefers Number for decimal coercion but permits explicit nondecimal p
 
 test("lint checks search results against the documented minus-one sentinel", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".search-index-check-"));
+  const directory = createRootFixture(root, "search-index-check-");
   try {
     const file = join(directory, "search.mjs");
     writeFileSync(
@@ -1612,7 +1633,7 @@ test("lint checks search results against the documented minus-one sentinel", () 
 
 test("lint hoists independent production functions but preserves closures and test-local helpers", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".function-scope-check-"));
+  const directory = createRootFixture(root, "function-scope-check-");
   try {
     const file = join(directory, "scope.mjs");
     const fixture = join(directory, "scope.test.mjs");
@@ -1796,7 +1817,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
 
 test("lint prefers raw templates for literal backslashes but preserves character escapes", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".raw-string-check-"));
+  const directory = createRootFixture(root, "raw-string-check-");
   try {
     const file = join(directory, "strings.mjs");
     writeFileSync(
@@ -1826,7 +1847,7 @@ test("lint prefers raw templates for literal backslashes but preserves character
 
 test("lint requires explicit collection lengths without rewriting meaningful thresholds", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".collection-length-check-"));
+  const directory = createRootFixture(root, "collection-length-check-");
   try {
     const file = join(directory, "lengths.mjs");
     writeFileSync(
@@ -1863,7 +1884,7 @@ test("lint requires explicit collection lengths without rewriting meaningful thr
 
 test("lint combines lonely guards but preserves blocks with intervening side effects", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".lonely-guard-check-"));
+  const directory = createRootFixture(root, "lonely-guard-check-");
   try {
     const file = join(directory, "guards.mjs");
     writeFileSync(
@@ -1900,7 +1921,7 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
 
 test("lint groups adjacent collection writes but preserves interleaved observations", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".collection-writes-check-"));
+  const directory = createRootFixture(root, "collection-writes-check-");
   try {
     const file = join(directory, "writes.mjs");
     writeFileSync(
@@ -1934,7 +1955,7 @@ test("lint groups adjacent collection writes but preserves interleaved observati
 
 test("lint prefers logical fallbacks without conflating empty values and nullish values", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".logical-fallback-check-"));
+  const directory = createRootFixture(root, "logical-fallback-check-");
   try {
     const file = join(directory, "fallbacks.mjs");
     writeFileSync(
@@ -1968,7 +1989,7 @@ test("lint prefers logical fallbacks without conflating empty values and nullish
 test("lint prefers ESM while preserving the extension CommonJS parser shim", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
-  const directory = mkdtempSync(join(root, ".module-check-"));
+  const directory = createRootFixture(root, "module-check-");
   try {
     const legacy = join(directory, "legacy.mjs");
     const modern = join(directory, "modern.mjs");
@@ -1996,7 +2017,7 @@ test("lint prefers ESM while preserving the extension CommonJS parser shim", () 
 
 test("lint prefers exitCode so command output can drain before termination", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".exit-code-check-"));
+  const directory = createRootFixture(root, "exit-code-check-");
   try {
     const file = join(directory, "exit.mjs");
     writeFileSync(file, "process.exit(1);\nprocess.exitCode = 1;\n");
@@ -2019,7 +2040,7 @@ test("lint prefers exitCode so command output can drain before termination", () 
 
 test("lint spreads iterable copies but preserves mapped and array-like conversions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".iterable-copy-check-"));
+  const directory = createRootFixture(root, "iterable-copy-check-");
   try {
     const file = join(directory, "copies.mjs");
     writeFileSync(
@@ -2051,7 +2072,7 @@ test("lint spreads iterable copies but preserves mapped and array-like conversio
 
 test("lint rejects accidental switch fallthrough", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".fallthrough-check-"));
+  const directory = createRootFixture(root, "fallthrough-check-");
   try {
     const file = join(directory, "switches.mjs");
     writeFileSync(
@@ -2094,7 +2115,7 @@ test("lint rejects accidental switch fallthrough", () => {
 
 test("lint rejects recursive accessors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".accessor-check-"));
+  const directory = createRootFixture(root, "accessor-check-");
   try {
     const file = join(directory, "accessors.mjs");
     writeFileSync(
@@ -2124,7 +2145,7 @@ test("lint rejects recursive accessors", () => {
 
 test("lint rejects filling arrays with shared references", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".array-fill-check-"));
+  const directory = createRootFixture(root, "array-fill-check-");
   try {
     const file = join(directory, "arrays.mjs");
     writeFileSync(
@@ -2155,7 +2176,7 @@ test("lint rejects filling arrays with shared references", () => {
 
 test("selected nursery rules check control flow, imports, and Node ESM globals", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".nursery-check-"));
+  const directory = createRootFixture(root, "nursery-check-");
   try {
     writeFileSync(join(directory, "exports.js"), "export const present = 1;\n");
     const file = join(directory, "sample.mjs");
@@ -2817,7 +2838,7 @@ test("Vue lint runs only for the documentation site in root and package runs", (
 
 test("Node imports use the node: protocol in root and package lint runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".node-protocol-check-"));
+  const directory = createRootFixture(root, "node-protocol-check-");
   try {
     const file = join(directory, "imports.mjs");
     writeFileSync(
@@ -2844,7 +2865,7 @@ test("Node imports use the node: protocol in root and package lint runs", () => 
 
 test("regexp lint detects dangerous native patterns in root and package runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".regexp-check-"));
+  const directory = createRootFixture(root, "regexp-check-");
   try {
     const file = join(directory, "patterns.mjs");
     writeFileSync(
@@ -3776,7 +3797,7 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
 
 test("documentation lint accepts TSDoc return descriptions and rejects empty ones", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".tsdoc-check-"));
+  const directory = createRootFixture(root, "tsdoc-check-");
   try {
     const file = join(directory, "returns.ts");
     const lint = () =>
@@ -3808,7 +3829,7 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
 
 test("documentation lint checks parameter tags without requiring them on every function", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, ".tsdoc-check-"));
+  const directory = createRootFixture(root, "tsdoc-check-");
   try {
     const file = join(directory, "params.ts");
     const lint = (source: string) => {
