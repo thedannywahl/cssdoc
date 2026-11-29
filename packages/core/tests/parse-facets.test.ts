@@ -1,0 +1,293 @@
+import { comment } from "postcss";
+import { expect, test } from "vite-plus/test";
+
+import { CssDocConfiguration } from "../src/configuration.ts";
+import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
+
+test("merges authored facets with declarations and selector-derived members", () => {
+  const [entry] = parseCssDocs(`/**
+ * @component card
+ * @modifier .card--busy - @interaction Busy.
+ * @modifier .card--old - @deprecated {@link .card--new} Use the new variant.
+ * @part .card__title - Heading.
+ * @csspart label - Label text.
+ * @cssstate :disabled - Disabled.
+ * @cssstate [aria-expanded="true"] - Expanded.
+ * @cssproperty --gap <length> - Spacing.
+ * @function --scale - Scale a value.
+ * @keyframes fade - Fade in.
+ * @layer cards - Card layer.
+ * @media (hover: hover) - Hovering.
+ */
+@property --gap { syntax: "<length>"; inherits: false; initial-value: 4px; }
+@function --scale(--value <length>) returns <length> { result: var(--value); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@layer cards {
+  .card { gap: var(--gap); }
+  .card--busy {}
+  .card--old {}
+  .card__title {}
+  .card:disabled[aria-expanded="true"]::part(label) {}
+  @media (hover: hover) { .card {} }
+  @container panel (width > 20px) { .card {} }
+  @supports (display: grid) { .card {} }
+}`);
+  expect(entry.modifiers.find((m) => m.name === "card--busy")).toMatchObject({
+    interaction: true,
+    description: "Busy.",
+  });
+  expect(entry.modifiers.find((m) => m.name === "card--old")?.deprecated).toEqual({
+    canonical: "card--new",
+    note: "Use the new variant.",
+  });
+  expect(entry.parts.find((p) => p.name === "card__title")?.description).toBe("Heading.");
+  expect(entry.shadowParts).toContainEqual({ name: "label", description: "Label text." });
+  expect(entry.states).toContainEqual({
+    name: "disabled",
+    kind: "pseudo-class",
+    description: "Disabled.",
+  });
+  expect(entry.states).toContainEqual({
+    name: "aria-expanded=true",
+    kind: "attribute",
+    selector: '[aria-expanded="true"]',
+    description: "Expanded.",
+  });
+  expect(entry.cssPropertiesDeclared).toContainEqual({
+    name: "--gap",
+    syntax: "<length>",
+    inherits: false,
+    defaultValue: "4px",
+    description: "Spacing.",
+  });
+  expect(entry.functions).toContainEqual({
+    name: "--scale",
+    parameters: ["--value"],
+    result: "<length>",
+    description: "Scale a value.",
+  });
+  expect(entry.animations).toContainEqual({ name: "fade", description: "Fade in." });
+  expect(entry.layers).toContainEqual({ name: "cards", description: "Card layer." });
+  expect(entry.conditions).toContainEqual({
+    type: "media",
+    query: "(hover: hover)",
+    description: "Hovering.",
+  });
+  expect(entry.conditions).toContainEqual({
+    type: "container",
+    containerName: "panel",
+    query: "(width > 20px)",
+  });
+  expect(entry.conditions).toContainEqual({ type: "supports", query: "(display: grid)" });
+});
+
+test("keeps authored-only members and resolves missing descriptor defaults", () => {
+  const [entry] = parseCssDocs(
+    `/**
+   * @component menu
+   * @modifier [data-mode="grid"] grid - Grid mode.
+   * @modifier menu--busy - @interaction Busy.
+   * @modifier menu--global - @global Shared.
+   * @modifier menu--layout - @affects child.expanded - Expands.
+   * @part #label title - Label.
+   * @csspart icon - Icon.
+   * @pseudo ::before - Decoration.
+   * @cssstate pending - Pending.
+   * @cssstate [aria-selected="true"] - Selected.
+   * @cssproperty --tone - Tone.
+   * @function --missing - Authored function.
+   * @keyframes missing - Authored animation.
+   * @layer absent - Authored layer.
+   * @container (width > 5px) - Narrow.
+   * @element any, !<script>
+   * @element links: <a>, !<button>
+   * @members item, panel
+   * @member item private
+   */
+  .menu { color: var(--tone); }
+  @property --tone {}
+  @function --dynamic(--size) { result: calc(var(--size) * 2); }
+  @container (width > 5px) { .menu {} }
+  `,
+    { modifierConvention: "bem" },
+  );
+  expect(entry.modifiers.find((m) => m.name === "grid")).toMatchObject({
+    selector: '[data-mode="grid"]',
+    description: "Grid mode.",
+  });
+  expect(entry.modifiers.find((m) => m.name === "menu--busy")?.interaction).toBe(true);
+  expect(entry.modifiers.find((m) => m.name === "menu--global")?.global).toBe(true);
+  expect(entry.modifiers.find((m) => m.name === "menu--layout")?.affects).toMatchObject([
+    { component: "child", target: "expanded" },
+  ]);
+  expect(entry.parts).toContainEqual({ name: "title", selector: "#label", description: "Label." });
+  expect(entry.shadowParts).toContainEqual({ name: "icon", description: "Icon." });
+  expect(entry.pseudoElements).toContainEqual({ name: "before", description: "Decoration." });
+  expect(entry.states).toContainEqual({ name: "pending", kind: "custom", description: "Pending." });
+  expect(entry.cssPropertiesDeclared).toContainEqual({
+    name: "--tone",
+    syntax: undefined,
+    inherits: undefined,
+    defaultValue: undefined,
+    description: "Tone.",
+  });
+  expect(entry.functions).toContainEqual({
+    name: "--missing",
+    parameters: [],
+    description: "Authored function.",
+  });
+  expect(entry.functions).toContainEqual({
+    name: "--dynamic",
+    parameters: ["--size"],
+    result: "calc(var(--size) * 2)",
+  });
+  expect(entry.elements?.default.any).toBe(true);
+  expect(entry.elements?.default.exclude).toContain("script");
+  expect(entry.elements?.profiles.links.allowed).toContain("a");
+  expect(entry.memberDeclarations).toContainEqual({ name: "item", private: true });
+  expect(entry.conditions).toContainEqual({
+    type: "container",
+    query: "(width > 5px)",
+    description: "Narrow.",
+  });
+});
+
+test.each([
+  ["append", "Authored.\n\nInline."],
+  ["prepend", "Inline.\n\nAuthored."],
+  ["replace", "Inline."],
+  ["ignore", "Authored."],
+] as const)("combines inline and authored modifier prose in %s mode", (mode, expected) => {
+  const configuration = new CssDocConfiguration();
+  configuration.setInlineComments(mode);
+  const [entry] = parseCssDocs(
+    `/** @component card
+   * @modifier card--busy - Authored.
+   */
+  .card {}
+  /* Inline. */
+  .card--busy {}
+  /* @todo Review busy state. */
+  .card--other {}
+  `,
+    { configuration },
+  );
+  expect(entry.modifiers.find((m) => m.name === "card--busy")?.description).toBe(expected);
+  expect(entry.todos).toContain("Review busy state.");
+});
+
+test("collects inline annotation legends and authored references with their prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+   * @annotation detail - Explain the surface.
+   * @ref detail - Further detail.
+   * @ref 3. Focus ring.
+   */
+  .card {}
+  /* @annotations
+   * 1. Contrast
+   *    meets requirements.
+   * 2. Keyboard support.
+   * @ref 4. Local note.
+   */
+  .card--focus {}
+  `);
+  expect(entry.annotations).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ ref: "detail", text: "Further detail." }),
+      expect.objectContaining({ ref: 3, text: "Focus ring." }),
+      expect.objectContaining({ ref: 1, text: "Contrast\nmeets requirements." }),
+      expect.objectContaining({ ref: 4, text: "Local note." }),
+    ]),
+  );
+  expect(entry.refs).toEqual(
+    expect.arrayContaining([3, 4, expect.objectContaining({ ref: "detail" })]),
+  );
+});
+
+test("merges inline replacement and selector descriptions with authored modifier metadata", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier card--old - @alias {@link .card--new} Preferred.
+ * @modifier card--busy - @interaction Busy.
+ * @modifier card--wide - @global Shared.
+ * @modifier card--layout - @affects child.expanded - Expands.
+ * @part .card__title - Heading.
+ * @pseudo ::before - Decoration.
+ */
+.card {}
+/* @deprecated use .card--new */
+.card--old {}
+.card--busy {}
+.card--wide {}
+.card--layout {}
+/* Inline heading. */
+.card__title {}
+/* Inline decoration. */
+.card::before {}
+`);
+  expect(entry.modifiers.find((m) => m.name === "card--old")).toMatchObject({
+    deprecated: { canonical: "card--new" },
+    alias: { canonical: "card--new", note: "Preferred." },
+  });
+  expect(entry.modifiers.find((m) => m.name === "card--busy")?.interaction).toBe(true);
+  expect(entry.modifiers.find((m) => m.name === "card--wide")?.global).toBe(true);
+  expect(entry.modifiers.find((m) => m.name === "card--layout")?.affects).toMatchObject([
+    { component: "child", target: "expanded" },
+  ]);
+  expect(entry.parts.find((p) => p.name === "card__title")?.description).toContain("Heading.");
+  expect(entry.pseudoElements.find((p) => p.name === "before")?.description).toContain(
+    "Decoration.",
+  );
+});
+
+test("preserves examples and explicit groups in assembled entries", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * A short introduction.
+ * @element forms, !<button>
+ * @example docs, demo {@private} - Example.
+ * @readonly
+ * @sealed
+ * @frozen
+ */
+.card {}
+`);
+  expect(entry.elements?.default.groups).toContain("forms");
+  expect(entry.elements?.default.exclude).toContain("button");
+  expect(entry.examples).toContain("Example.");
+  expect(entry.exampleLabels).toBeDefined();
+  expect(entry.privateExamples).toBeDefined();
+  expect(entry.decorators).toEqual(expect.arrayContaining(["readonly", "sealed", "frozen"]));
+});
+
+test("supports custom record boundaries and comments without source offsets", () => {
+  expect(isCssDocComment(comment({ text: "* @component card" }), "")).toBe(true);
+  expect(isCssDocComment(comment({ text: "ordinary comment" }), "")).toBe(false);
+  const entries = parseCssDocs("/** @component card */\n.card {}\n/** ignored */", {
+    isRecordBoundary: (text) => (text.includes("@component card") ? "custom-card" : undefined),
+    fileName: "cards.css",
+  });
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({
+    name: "custom-card",
+    source: { file: "cards.css", line: 1, column: 1 },
+  });
+});
+
+test("merges inline legend rows over references and collects deduplicated conditional rules", () => {
+  const [entry] = parseCssDocs(`/** @component card */
+.card {}
+/* @annotations
+ * 1. Legend text.
+ * @ref 1. Reference text.
+ * @ref 2.
+ */
+.card--active {}
+@media (hover: hover) { .card {} }
+@media (hover: hover) { .card--active {} }
+@function invalid() { result: red; }
+@function --empty { color: red; }
+`);
+  expect(entry.annotations).toContainEqual({ ref: 1, text: "Legend text." });
+  expect(entry.refs).toEqual([1, 2]);
+  expect(entry.conditions.filter((c) => c.type === "media")).toHaveLength(1);
+  expect(entry.functions).toContainEqual({ name: "--empty", parameters: [], result: undefined });
+});
