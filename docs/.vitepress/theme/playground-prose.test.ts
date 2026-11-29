@@ -20,4 +20,6 @@ test("escapes syntax and links CSS value types to MDN", () => {
   expect(rendered).toContain("&amp; custom");
   expect(rendered).toContain('target="_blank" rel="noopener noreferrer"');
   expect(syntaxHtml("<SCRIPT>")).toBe("&lt;SCRIPT&gt;");
+  expect(syntaxHtml("<length><color>").match(/<a href=/gu)).toHaveLength(2);
+  expect(syntaxHtml("&lt;length&gt;")).toBe("&amp;lt;length&amp;gt;");
 });
