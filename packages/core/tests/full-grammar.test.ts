@@ -19,6 +19,16 @@ test("maps Markdown syntax and code without interpreting inline-tag contents", (
   ]);
 });
 
+test("matches multiline inline code within one prose body", () => {
+  const parsed = parseDocComment(
+    "/**\n * @component card\n * @remarks - Read `first\n * second` here.\n */",
+  );
+  const [body] = parsed.prose;
+  expect(
+    markdownCodeRanges(body.text).map(({ start, end }) => body.text.slice(start, end)),
+  ).toEqual(["`first\nsecond`"]);
+});
+
 test("unescapes inline openers outside code in plain and Markdown modes", () => {
   const text = "\\{@link target} and `\\{@link code}`";
   expect(escapedInlineOpenerRanges(text, "markdown")).toEqual([{ start: 0, end: 1 }]);

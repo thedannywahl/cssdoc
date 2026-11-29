@@ -998,19 +998,69 @@ test("closed inline backticks do not swallow later tag-shaped lines", () => {
   expect(recordNameOf(raw)).toBe("card");
 });
 
+test.each(["plain", "markdown", "auto"] as const)(
+  "top-level block tags end prose before inline backticks are paired in %s mode",
+  (mode) => {
+    const raw = [
+      "/**",
+      " * @component card",
+      " * @remarks - 😀 Use `unfinished literal",
+      " * @remarks usage - A `label` here.",
+      " */",
+    ].join("\r\n");
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const full = parseFullDocComment(raw, configuration);
+    const lite = parseLiteDocComment(raw, configuration);
+    expect(full.component).toBe("card");
+    expect(lite.component).toBe("card");
+    expect(full.blocks.map((block) => block.text)).toEqual([
+      "@component card\r",
+      "@remarks - 😀 Use `unfinished literal\r",
+      "@remarks usage - A `label` here.",
+    ]);
+    expect(lite.blocks).toEqual(full.blocks);
+    expect(full.prose.map((body) => body.text)).toEqual([
+      "😀 Use `unfinished literal",
+      "A `label` here.",
+    ]);
+    const usage = raw.indexOf("@remarks usage");
+    expect(blockSourceRange(full.blocks[2], 0, 14)).toEqual({
+      start: usage,
+      end: usage + 14,
+    });
+  },
+);
+
+test("top-level block tags remain tags between multiline inline backticks", () => {
+  const raw = [
+    "/**",
+    " * @component card",
+    " * @remarks - Use `literal",
+    " * @component phantom",
+    " * end` here.",
+    " */",
+  ].join("\n");
+  expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
+    "@component card",
+    "@remarks - Use `literal",
+    "@component phantom\nend` here.",
+  ]);
+});
+
 test("unmatched inline backticks do not own or swallow later tag-shaped lines", () => {
   const raw = [
     "/**",
     " * @component card",
     " * @remarks - Use `unfinished literal",
-    " * @summary Still outside code.",
+    " * @remarks usage - A `label` here.",
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw);
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `unfinished literal",
-    "@summary Still outside code.",
+    "@remarks usage - A `label` here.",
   ]);
   expect(recordNameOf(raw)).toBe("card");
 });
