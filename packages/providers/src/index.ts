@@ -8,6 +8,7 @@
  */
 import type { ExampleFilter } from "@cssdoc/core";
 import { parseCssDocPropertyName } from "@cssdoc/core/lite";
+import { unsafeMarkdownLinkRanges } from "@cssdoc/core/prose";
 import type {
   ClassUsage,
   CssDocIndex,
@@ -214,17 +215,26 @@ function authoredTagRange(
   start: number,
   end: number,
 ): Diagnostic["span"] {
-  const base = tag.span;
+  return sourceTextRange(tag.text, tag.span?.start, start, end);
+}
+
+/** Maps an offset in source-preserved text to its original source positions. */
+function sourceTextRange(
+  text: string,
+  base: NonNullable<Diagnostic["span"]>["start"] | undefined,
+  start: number,
+  end: number,
+): Diagnostic["span"] {
   if (!base) return undefined;
   const positionAt = (offset: number) => {
-    let { line } = base.start;
-    let { column } = base.start;
+    let { line } = base;
+    let { column } = base;
     for (let index = 0; index < offset; index++) {
-      if (tag.text[index] === "\r") {
-        if (tag.text[index + 1] === "\n" && index + 1 < offset) index++;
+      if (text[index] === "\r") {
+        if (text[index + 1] === "\n" && index + 1 < offset) index++;
         line++;
         column = 1;
-      } else if (tag.text[index] === "\n") {
+      } else if (text[index] === "\n") {
         line++;
         column = 1;
       } else {
@@ -687,6 +697,7 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
     diagnostics.push(
       ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
       ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+      ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
       ...(tag.inlineTagCandidates ?? [])
         .filter(({ known }) => !known)
         .map(({ name, start, end }) =>
@@ -704,6 +715,20 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
 
 /** The source-preserved representation of one authored block tag. */
 type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
+
+/** Reports unsafe Markdown destinations in the prose body, never in example code. */
+function unsafeProseLinkDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  const { prose } = tag;
+  if (!tag.known || !tag.enabled || prose?.mode !== "markdown") return [];
+  return unsafeMarkdownLinkRanges(prose.text).map(({ start, end }) =>
+    grammarDiagnostic(
+      "unsafe-prose-link",
+      "Markdown link destination isn't allowed for public output.",
+      recordName,
+      sourceTextRange(prose.text, prose.span?.start, start, end),
+    ),
+  );
+}
 
 /** Resolves a supported remark occurrence's specific or parent order position. */
 function remarkOrderPosition(

@@ -16,6 +16,14 @@ type Node = {
 /** Stores a source replacement for an unsafe Markdown construct. */
 type Edit = { start: number; end: number; text: string };
 
+/** A source range for an unsafe Markdown link, image, or definition. */
+export interface MarkdownLinkRange {
+  /** Inclusive UTF-16 offset in the Markdown source. */
+  start: number;
+  /** Exclusive UTF-16 offset in the Markdown source. */
+  end: number;
+}
+
 /** Checks whether a node represents an image or image reference. */
 function isImage(node: Node): boolean {
   return node.type === "image" || node.type === "imageReference";
@@ -97,6 +105,65 @@ function collectEdits(
     }
   }
   for (const child of node.children ?? []) collectEdits(child, text, definitions, edits);
+}
+
+/** Collects unsafe link ranges recursively while leaving code nodes untouched. */
+function collectUnsafeRanges(
+  node: Node,
+  definitions: Map<string, string>,
+  ranges: MarkdownLinkRange[],
+): void {
+  if (node.type === "code" || node.type === "inlineCode") return;
+  const range = unsafeNodeRange(node, definitions);
+  if (range) {
+    ranges.push(range);
+    return;
+  }
+  for (const child of node.children ?? []) collectUnsafeRanges(child, definitions, ranges);
+}
+
+/** Returns the unsafe link or definition range represented by one Markdown node. */
+function unsafeNodeRange(
+  node: Node,
+  definitions: Map<string, string>,
+): MarkdownLinkRange | undefined {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return undefined;
+  const destination = linkDestination(node, definitions);
+  if (destination !== undefined && !safeProseUrl(destination, isImage(node))) {
+    return { start, end };
+  }
+  if (node.type === "definition" && node.url !== undefined && !safeProseUrl(node.url)) {
+    return { start, end };
+  }
+  return undefined;
+}
+
+/**
+ * Find unsafe CommonMark link destinations without changing protected code.
+ *
+ * @param text - Markdown source.
+ * @returns Unsafe link, image, and reference-definition ranges in source order.
+ */
+export function unsafeMarkdownLinkRanges(text: string): MarkdownLinkRange[] {
+  const tree: Node = fromMarkdown(text);
+  const definitions = new Map<string, string>();
+  const collect = (node: Node): void => {
+    if (
+      node.type === "definition" &&
+      node.identifier !== undefined &&
+      node.url !== undefined &&
+      !definitions.has(node.identifier)
+    ) {
+      definitions.set(node.identifier, node.url);
+    }
+    for (const child of node.children ?? []) collect(child);
+  };
+  collect(tree);
+  const ranges: MarkdownLinkRange[] = [];
+  collectUnsafeRanges(tree, definitions, ranges);
+  return ranges.toSorted((left, right) => left.start - right.start || left.end - right.end);
 }
 
 /**

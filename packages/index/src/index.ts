@@ -50,6 +50,7 @@ import {
   CSSDOC_SHADOW_PART_SELECTOR,
   COMMENT_LINE_PREFIX,
   DOT_CHAR,
+  LINE_ENDING,
 } from "@cssdoc/regex";
 import {
   parse as parsePostcss,
@@ -168,6 +169,15 @@ export interface AuthoredDocTag {
   argument: string;
   /** Prose after the divider, or continuation lines when no divider is present. */
   proseText: string;
+  /** Effective source-mapped prose body, when the block has one. */
+  prose?: {
+    /** Authored prose, excluding example code. */
+    text: string;
+    /** Effective interpretation selected by the active configuration. */
+    mode: "plain" | "markdown";
+    /** Source range of the effective prose body, when source positions are available. */
+    span?: SourceSpan;
+  };
   /** Whether the first line contains a top-level prose divider. */
   hasDivider: boolean;
   /** Whether the tag is registered in the active configuration. */
@@ -535,6 +545,77 @@ function authoredExampleLabels(
   return labels;
 }
 
+/** Adds the matching effective prose body and its source range to one authored tag. */
+function authoredTagProse(
+  block: DocCommentBlock,
+  canonicalName: string | undefined,
+  raw: string,
+  base: Position | undefined,
+  entry: CssDocEntry,
+): AuthoredDocTag["prose"] | undefined {
+  const body = entry.prose?.find(
+    (candidate) =>
+      candidate.tag === canonicalName &&
+      candidate.span.start >= block.start &&
+      candidate.span.start <= block.end,
+  );
+  if (!body) return undefined;
+  const text = canonicalName === "example" ? (body.text.split(LINE_ENDING, 1)[0] ?? "") : body.text;
+  const start = base ? commentPositionAt(raw, body.span.start, base) : undefined;
+  const end = base ? commentPositionAt(raw, body.span.start + text.length, base) : undefined;
+  return {
+    text,
+    mode: body.mode,
+    ...(start === undefined || end === undefined ? {} : { span: { start, end } }),
+  };
+}
+
+/** Collects source-preserving syntax and support state for one authored tag. */
+function authoredDocTag(
+  block: DocCommentBlock,
+  raw: string,
+  base: Position | undefined,
+  configuration: CssDocConfiguration,
+  entry: CssDocEntry,
+  exampleIndex: { value: number },
+): AuthoredDocTag {
+  const { name, tagEnd } = authoredDocTagName(block.text);
+  const definition = configuration.tryGetTagDefinition(name);
+  const canonicalName = definition?.canonicalName;
+  const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
+  const support = authoredTagSupport(definition, configuration, remarkKind);
+  const exampleLabels = authoredExampleLabels(canonicalName, support.enabled, entry, exampleIndex);
+  const headerText = authoredTagHeaderText(block);
+  const start = base ? commentPositionAt(raw, block.start, base) : undefined;
+  const end = base ? commentPositionAt(raw, block.end, base) : undefined;
+  const prose = authoredTagProse(block, canonicalName, raw, base, entry);
+  return {
+    name,
+    ...(canonicalName === undefined ? {} : { canonicalName }),
+    text: block.text,
+    headerText,
+    headerMetadata: scanInlineMetadata(headerText, configuration),
+    argument: authoredTagArgument(block, tagEnd),
+    proseText: authoredTagProseText(block),
+    ...(prose === undefined ? {} : { prose }),
+    hasDivider: block.header !== undefined,
+    inlineTagCandidates: scanInlineTagCandidatesOutsideCode(
+      block.text,
+      protectedAuthoredCodeRanges(block.text),
+      configuration,
+    ).map(({ name: candidateName, start: candidateStart, end: candidateEnd }) => ({
+      name: candidateName,
+      start: candidateStart,
+      end: candidateEnd,
+      known: configuration.tryGetTagDefinition(candidateName) !== undefined,
+    })),
+    ...support,
+    ...(remarkKind === undefined ? {} : { remarkKind }),
+    ...(exampleLabels === undefined ? {} : { exampleLabels }),
+    ...(start === undefined || end === undefined ? {} : { span: { start, end } }),
+  };
+}
+
 /** Collects tag syntax, configured support, and source ranges for author-side diagnostics. */
 function authoredDocTags(
   blocks: readonly DocCommentBlock[],
@@ -544,50 +625,9 @@ function authoredDocTags(
   entry: CssDocEntry,
 ): AuthoredDocTag[] {
   const exampleIndex = { value: 0 };
-  return blocks.map((block) => {
-    const { name, tagEnd } = authoredDocTagName(block.text);
-    const definition = configuration.tryGetTagDefinition(name);
-    const canonicalName = definition?.canonicalName;
-    const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
-    const support = authoredTagSupport(definition, configuration, remarkKind);
-    const exampleLabels = authoredExampleLabels(
-      canonicalName,
-      support.enabled,
-      entry,
-      exampleIndex,
-    );
-    const headerText = authoredTagHeaderText(block);
-    const start = base ? commentPositionAt(raw, block.start, base) : undefined;
-    const end = base ? commentPositionAt(raw, block.end, base) : undefined;
-    return {
-      name,
-      ...(canonicalName === undefined ? {} : { canonicalName }),
-      text: block.text,
-      headerText,
-      headerMetadata: scanInlineMetadata(headerText, configuration),
-      argument: authoredTagArgument(block, tagEnd),
-      proseText: authoredTagProseText(block),
-      hasDivider: block.header !== undefined,
-      inlineTagCandidates: scanInlineTagCandidatesOutsideCode(
-        block.text,
-        protectedAuthoredCodeRanges(block.text),
-        configuration,
-      ).map(({ name: candidateName, start: candidateStart, end: candidateEnd }) => ({
-        name: candidateName,
-        start: candidateStart,
-        end: candidateEnd,
-        known: configuration.tryGetTagDefinition(candidateName) !== undefined,
-      })),
-      ...support,
-      ...(remarkKind === undefined
-        ? {}
-        : {
-            remarkKind,
-          }),
-      ...(exampleLabels === undefined ? {} : { exampleLabels }),
-      ...(start === undefined || end === undefined ? {} : { span: { start, end } }),
-    };
-  });
+  return blocks.map((block) =>
+    authoredDocTag(block, raw, base, configuration, entry, exampleIndex),
+  );
 }
 
 /**

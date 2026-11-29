@@ -341,6 +341,43 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
+test("unsafe prose links are diagnosed with source ranges, excluding code", () => {
+  const source = `/**
+ * @component button - Button.
+ * @remarks - [bad](javascript:alert) [good](https://example.test) \`[code](javascript:alert)\`
+ * @example docs - Description [bad](javascript:alert)
+ *   [example code](javascript:alert)
+ */
+.button {}`;
+  const diagnostics = lintModel(createIndex(source)).filter(
+    ({ rule }) => rule === "unsafe-prose-link",
+  );
+  expect(diagnostics).toHaveLength(2);
+  expect(
+    diagnostics.map(({ span }) => {
+      const line = source.split("\n")[span!.start.line - 1] ?? "";
+      return [span?.start.line, line.slice(span!.start.column - 1, span!.end.column - 1)];
+    }),
+  ).toEqual([
+    [3, "[bad](javascript:alert)"],
+    [4, "[bad](javascript:alert)"],
+  ]);
+});
+
+test("unsafe link diagnostics follow effective prose mode", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setProseSettings({ mode: "plain" });
+  const source = `/**
+ * @component button - [literal](javascript:alert)
+ */
+.button {}`;
+  expect(
+    lintModel(createIndex(source, { configuration })).filter(
+      ({ rule }) => rule === "unsafe-prose-link",
+    ),
+  ).toEqual([]);
+});
+
 test("unknown inline tags exclude registered tags and Markdown code", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
