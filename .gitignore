@@ -18,5 +18,7 @@ coverage/
 .bench-reports/
 .test-tmp/
 .vitest/
+.fallow/
 .fallow-reports/
-.claude/plans/
+.claude/
+.pnpm-store/
