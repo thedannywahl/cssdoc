@@ -26,6 +26,7 @@ const config: UserConfig = mergeConfig(
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",
         "docs/.vitepress/**/*.test.?(c|m)[jt]s?(x)",
+        "docs/scripts/**/*.test.mjs",
         "scripts/**/*.test.mjs",
       ],
       exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
@@ -242,7 +243,7 @@ const config: UserConfig = mergeConfig(
         },
         test: {
           cache: false,
-          command: "vp test docs/.vitepress scripts && vp run -r test",
+          command: "vp test docs/.vitepress docs/scripts scripts && vp run -r test",
         },
         "test:coverage": {
           cache: false,
