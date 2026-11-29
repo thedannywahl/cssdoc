@@ -21,10 +21,11 @@ const config: UserConfig = mergeConfig(
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
     test: {
+      css: true,
       // Match the root runner to `vp run test`, including docs tests outside package test directories.
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",
-        "docs/.vitepress/**/*.test.ts",
+        "docs/.vitepress/**/*.test.?(c|m)[jt]s?(x)",
         "scripts/fallow-health.test.mjs",
         "scripts/fallow-audit.test.mjs",
         "scripts/compare-benchmarks.test.mjs",
