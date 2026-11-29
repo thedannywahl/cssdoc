@@ -133,6 +133,20 @@ test("unused expect-error honors directive severity and rule-scoped suppression"
   ).toHaveLength(0);
 });
 
+test("unknown directive rules report without suppressing unrelated authoring diagnostics", () => {
+  const source = `/* cssdoc-disable-next-line missing-summary, typo */
+/** @component card */
+.card.-undocumented {}`;
+  const diagnostics = lintCssDocs(source, {
+    rules: { "missing-summary": "warn", "cssdoc-directive": "error" },
+  });
+  expect(byRule(diagnostics, "missing-summary")).toEqual([]);
+  expect(byRule(diagnostics, "undocumented-modifier")).toHaveLength(1);
+  expect(byRule(diagnostics, "cssdoc-directive")).toMatchObject([
+    { severity: "error", line: 1, message: 'Unknown cssdoc rule "typo" in directive.' },
+  ]);
+});
+
 test("rule options control sealed value diagnostics", () => {
   const css = "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }";
   expect(byRule(lintCssDocs(css), "sealed-reset-value")).toHaveLength(1);

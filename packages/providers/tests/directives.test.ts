@@ -42,25 +42,25 @@ test("combines global suppression with per-rule enables, disables, and reset", (
   const source = [
     "/* cssdoc-disable */",
     ".a {}",
-    "/* cssdoc-enable alpha */",
+    "/* cssdoc-enable missing-summary */",
     ".b {}",
-    "/* cssdoc-disable alpha */",
+    "/* cssdoc-disable missing-summary */",
     ".c {}",
     "/* cssdoc-enable */",
     ".d {}",
-    "/* cssdoc-disable beta */",
+    "/* cssdoc-disable name-not-in-css */",
     ".e {}",
-    "/* cssdoc-enable beta */",
+    "/* cssdoc-enable name-not-in-css */",
     ".f {}",
   ].join("\n");
   const diagnostics = [
-    diagnostic("alpha", 2),
-    diagnostic("alpha", 4),
-    diagnostic("beta", 4),
-    diagnostic("alpha", 6),
-    diagnostic("alpha", 8),
-    diagnostic("beta", 10),
-    diagnostic("beta", 12),
+    diagnostic("missing-summary", 2),
+    diagnostic("missing-summary", 4),
+    diagnostic("name-not-in-css", 4),
+    diagnostic("missing-summary", 6),
+    diagnostic("missing-summary", 8),
+    diagnostic("name-not-in-css", 10),
+    diagnostic("name-not-in-css", 12),
     diagnostic("unknown"),
   ];
   expect(applyDirectives(diagnostics, source)).toEqual([
@@ -74,18 +74,22 @@ test("combines global suppression with per-rule enables, disables, and reset", (
 test("handles line directives and suppressed or unmatched expectations", () => {
   const source = [
     "/* cssdoc-disable cssdoc-directive */",
-    "/* cssdoc-expect-error alpha */",
+    "/* cssdoc-expect-error missing-summary */",
     ".a {}",
     "/* cssdoc-enable cssdoc-directive */",
-    "/* cssdoc-expect-error alpha */",
+    "/* cssdoc-expect-error missing-summary */",
     ".b {}",
-    "/* cssdoc-expect-error beta */",
+    "/* cssdoc-expect-error name-not-in-css */",
     ".c {}",
-    "/* cssdoc-disable-next-line gamma */",
+    "/* cssdoc-disable-next-line undocumented-part */",
     ".d {}",
-    ".e {} /* cssdoc-disable-line delta */",
+    ".e {} /* cssdoc-disable-line undocumented-modifier */",
   ].join("\n");
-  const diagnostics = [diagnostic("beta", 8), diagnostic("gamma", 10), diagnostic("delta", 11)];
+  const diagnostics = [
+    diagnostic("name-not-in-css", 8),
+    diagnostic("undocumented-part", 10),
+    diagnostic("undocumented-modifier", 11),
+  ];
   expect(applyDirectives(diagnostics, source, "error")).toEqual([
     expect.objectContaining({
       rule: "cssdoc-directive",
@@ -103,8 +107,43 @@ test("handles line directives and suppressed or unmatched expectations", () => {
 test("lets a line directive suppress an unused-expectation diagnostic", () => {
   const source = [
     "/* cssdoc-disable-next-line cssdoc-directive */",
-    "/* cssdoc-expect-error alpha */",
+    "/* cssdoc-expect-error missing-summary */",
     ".a {}",
   ].join("\n");
+  expect(applyDirectives([], source)).toEqual([]);
+});
+
+test("reports invalid directive names without broadening suppression", () => {
+  const source = [
+    "/* cssdoc-disable-next-line missing-summary, typo, unknown-modifier - reason */",
+    ".card {}",
+    "/* cssdoc-disable-next-line typo */",
+    ".other {}",
+    "/* cssdoc-expect-error typo */",
+    ".third {}",
+  ].join("\n");
+  const diagnostics = [
+    diagnostic("missing-summary", 2),
+    diagnostic("undocumented-part", 2),
+    diagnostic("missing-summary", 4),
+  ];
+  const result = applyDirectives(diagnostics, source, "error");
+  expect(result.slice(0, 2)).toEqual([diagnostics[1], diagnostics[2]]);
+  expect(result.slice(2).map((item) => item.message)).toEqual([
+    'Unknown cssdoc rule "typo" in directive.',
+    'Rule "unknown-modifier" doesn\'t apply to CSS authoring directives.',
+    'Unknown cssdoc rule "typo" in directive.',
+    'Unknown cssdoc rule "typo" in directive.',
+  ]);
+  expect(result.slice(2).every((item) => item.severity === "error")).toBe(true);
+  expect(result[2].span).toEqual({
+    start: { line: 1, column: 46 },
+    end: { line: 1, column: 50 },
+  });
+  expect(applyDirectives(diagnostics, source, "off")).toEqual([diagnostics[1], diagnostics[2]]);
+});
+
+test("an expectation can suppress a diagnostic for an invalid directive", () => {
+  const source = "/* cssdoc-expect-error cssdoc-directive */\n/* cssdoc-disable typo */";
   expect(applyDirectives([], source)).toEqual([]);
 });

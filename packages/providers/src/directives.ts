@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { AUTHOR_RULE_NAMES, RULE_CATALOG } from "@cssdoc/core/lite";
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
@@ -48,6 +49,8 @@ const REASON_SEPARATOR = /\s-\s/u;
 const RULE_SEPARATOR = /[\s,]+/u;
 /** Finds individual rule identifiers in directive text. */
 const RULE = /[^\s,]+/gu;
+/** Rule IDs applicable to the CSS authoring hosts that process these directives. */
+const AUTHOR_RULES: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 
 /** Finds recognized directive comments and retains their source offsets. */
 function directiveMatches(source: string): Array<{ start: number; match: RegExpMatchArray }> {
@@ -206,11 +209,11 @@ function lineDirectiveFor(perLine: Directive[], line: number, rule: string): Dir
 
 /**
  * Drop diagnostics suppressed by directive comments in `source`, and add a `cssdoc-directive`
- * diagnostic for any `cssdoc-expect-error` that matched nothing.
+ * diagnostic for invalid rule names and any `cssdoc-expect-error` that matched nothing.
  *
  * @param diagnostics - The diagnostics to filter (author-side, with CSS spans).
  * @param source - The CSS the diagnostics came from (the same text passed to the linter).
- * @param directiveSeverity - The configured severity for unused expectations.
+ * @param directiveSeverity - The configured severity for directive diagnostics.
  * @returns The surviving diagnostics.
  */
 export function applyDirectives(
@@ -218,8 +221,13 @@ export function applyDirectives(
   source: string,
   directiveSeverity: RuleSeverity = DEFAULT_RULE_SEVERITIES["cssdoc-directive"],
 ): Diagnostic[] {
-  const directives = parseDirectives(source);
-  if (directives.length === 0) return diagnostics;
+  const parsed = parseDirectives(source);
+  if (parsed.length === 0) return diagnostics;
+  const directives = parsed.map((directive) => ({
+    ...directive,
+    rules:
+      directive.rules === null ? null : directive.rules.filter((rule) => AUTHOR_RULES.has(rule)),
+  }));
 
   const block = directives
     .filter((d) => d.kind === "disable" || d.kind === "enable")
@@ -227,6 +235,7 @@ export function applyDirectives(
   const perLine = directives.filter((d) => d.kind !== "disable" && d.kind !== "enable");
   const satisfied = new Set<Directive>();
   const kept = survivingDiagnostics(diagnostics, block, perLine, satisfied);
+  kept.push(...invalidRuleDiagnostics(source, perLine, block, satisfied, directiveSeverity));
   const directiveDiagnostics = unusedExpectationDiagnostics(
     perLine,
     block,
@@ -235,6 +244,50 @@ export function applyDirectives(
   );
   kept.push(...directiveDiagnostics.reverse());
   return kept;
+}
+
+/** Reports unregistered and inapplicable names without broadening directive scope. */
+function invalidRuleDiagnostics(
+  source: string,
+  perLine: Directive[],
+  block: Directive[],
+  satisfied: Set<Directive>,
+  severity: RuleSeverity,
+): Diagnostic[] {
+  if (severity === "off") return [];
+  const diagnostics: Diagnostic[] = [];
+  for (const range of highlightDirectives(source)) {
+    if (range.role !== "directiveRule") continue;
+    const rule = source.slice(range.start, range.end);
+    if (AUTHOR_RULES.has(rule)) continue;
+    const line = lineAt(source, range.start);
+    if (suppressDirectiveDiagnostic(line, perLine, block, satisfied)) continue;
+    diagnostics.push(invalidRuleDiagnostic(source, rule, range.start, line, severity));
+  }
+  return diagnostics;
+}
+
+/** Builds the source-located diagnostic for one invalid directive rule. */
+function invalidRuleDiagnostic(
+  source: string,
+  rule: string,
+  start: number,
+  line: number,
+  severity: RuleSeverity,
+): Diagnostic {
+  const column = start - source.lastIndexOf("\n", start - 1);
+  return {
+    aspect: "directive",
+    rule: "cssdoc-directive",
+    message: Object.hasOwn(RULE_CATALOG, rule)
+      ? `Rule "${rule}" doesn't apply to CSS authoring directives.`
+      : `Unknown cssdoc rule "${rule}" in directive.`,
+    severity: severity === "error" ? "error" : "warning",
+    span: {
+      start: { line, column },
+      end: { line, column: column + rule.length },
+    },
+  };
 }
 
 /** Filters suppressed diagnostics and records which expectations matched a diagnostic. */
@@ -271,26 +324,32 @@ function unusedExpectationDiagnostics(
   const diagnostics: Diagnostic[] = [];
   if (severity === "off") return diagnostics;
   for (const directive of perLine.toReversed()) {
-    if (directive.kind !== "expect-error" || satisfied.has(directive)) continue;
-    if (suppressUnusedExpectation(directive, perLine, block, satisfied)) continue;
+    if (
+      directive.kind !== "expect-error" ||
+      directive.rules?.length === 0 ||
+      satisfied.has(directive)
+    ) {
+      continue;
+    }
+    if (suppressDirectiveDiagnostic(directive.startLine, perLine, block, satisfied)) continue;
     diagnostics.push(unusedExpectationDiagnostic(directive, severity));
   }
   return diagnostics;
 }
 
-/** Checks whether an unused-expectation diagnostic would be suppressed by another directive. */
-function suppressUnusedExpectation(
-  directive: Directive,
+/** Checks whether a directive diagnostic is suppressed by another directive. */
+function suppressDirectiveDiagnostic(
+  line: number,
   perLine: Directive[],
   block: Directive[],
   satisfied: Set<Directive>,
 ): boolean {
-  const lineHit = lineDirectiveFor(perLine, directive.startLine, "cssdoc-directive");
+  const lineHit = lineDirectiveFor(perLine, line, "cssdoc-directive");
   if (lineHit) {
     satisfied.add(lineHit);
     return true;
   }
-  return blockDisabled(block, directive.startLine, "cssdoc-directive");
+  return blockDisabled(block, line, "cssdoc-directive");
 }
 
 /** Creates the diagnostic reported for an expectation with no matching problem. */
