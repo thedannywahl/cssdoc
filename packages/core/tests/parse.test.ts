@@ -3465,6 +3465,21 @@ test("CSS scope occurrences are exposed separately from conditions", () => {
   expect(entry.conditions).toEqual([]);
 });
 
+test("@scope tags add prose to one matching AST occurrence", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @scope (.card) — Rules scoped to this card.\n */\n` +
+      `@scope (.card) { .card {} }`,
+  );
+  expect(entry.scopes).toEqual([{ prelude: "(.card)", description: "Rules scoped to this card." }]);
+});
+
+test("@scope tags do not create scope entries without CSS", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @scope (.card) — Rules scoped to this card.\n */\n.card {}`,
+  );
+  expect(entry.scopes).toEqual([]);
+});
+
 test("authored at-rule surface descriptions do not create CSSOM entries", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component spinner\n * @function --missing — Missing function.\n` +

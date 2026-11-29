@@ -883,6 +883,7 @@ function buildEntry(
   mergeDirectDescriptions(doc.animations, acc.animations);
   mergeDirectDescriptions(doc.layers, acc.layers);
   mergeConditionDescriptions(doc, acc);
+  mergeScopeDescriptions(doc, acc);
   return assembleEntry(name, doc, acc, source);
 }
 
@@ -1336,6 +1337,18 @@ function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const cond of doc.conditions) {
     const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
     if (existing) existing.description = cond.description || existing.description;
+  }
+}
+
+/** Merges scope-tag prose only when its subject identifies one AST-derived occurrence. */
+function mergeScopeDescriptions(doc: ParsedDoc, acc: Collected): void {
+  for (const authored of doc.scopes) {
+    const matches = authored.prelude
+      ? acc.scopes.filter((scope) => scope.prelude === authored.prelude)
+      : acc.scopes;
+    if (matches.length === 1 && authored.description?.trim()) {
+      matches[0].description = authored.description;
+    }
   }
 }
 

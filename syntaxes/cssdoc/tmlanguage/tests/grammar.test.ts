@@ -166,6 +166,13 @@ test("member names get semantic scopes: record name, modifier like part, cssstat
   expect(g.repository["block-tag"]?.match).not.toContain("cssstate");
 });
 
+test("@scope is highlighted as a tag rather than falling through to a plain block tag", () => {
+  const g = buildInjectionGrammar();
+  expect(g.repository["scope-tag"]?.match).toContain("scope");
+  expect(g.repository["scope-tag"]?.captures?.["1"]?.name).toBe("storage.type.class.cssdoc");
+  expect(g.repository["block-tag"]?.match).not.toContain("scope");
+});
+
 /* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
 
 test("@selector and @pseudo have value highlighting, but @class is not a tag", () => {

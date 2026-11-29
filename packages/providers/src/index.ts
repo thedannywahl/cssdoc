@@ -25,6 +25,7 @@ import {
   normalizeCssPropertyValue,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
+  resolveScopeMemberReference,
   resolveSupportsMemberReference,
 } from "@cssdoc/index";
 
@@ -1299,6 +1300,124 @@ function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
   );
 }
 
+/** Converts one scope-resolution result into its applicable authoring diagnostic. */
+function scopeDiagnostic(
+  rule: string,
+  message: string,
+  recordName: string,
+  span: Diagnostic["span"],
+): Diagnostic {
+  return { ...grammarDiagnostic(rule, message, recordName, span), tag: "scope" };
+}
+
+/** Resolves a subjectless scope tag only when its record has one occurrence. */
+function subjectlessScopeDiagnostic(
+  index: CssDocIndex,
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+): Diagnostic[] {
+  const sameName = index.records.filter(({ entry }) => entry.name === recordInfo.entry.name);
+  if (sameName.length > 1) {
+    return [
+      scopeDiagnostic(
+        "ambiguous-reference",
+        `Record "${recordInfo.entry.name}" is ambiguous in the CSS index.`,
+        recordInfo.entry.name,
+        tag.span,
+      ),
+    ];
+  }
+  const occurrences = recordInfo.scopeOccurrences;
+  if (!occurrences) return [];
+  if (occurrences.length === 0) {
+    return [
+      scopeDiagnostic(
+        "surface-not-found",
+        "Documented @scope has no matching CSS occurrence.",
+        recordInfo.entry.name,
+        tag.span,
+      ),
+    ];
+  }
+  return occurrences.length > 1
+    ? [
+        scopeDiagnostic(
+          "ambiguous-surface",
+          "Subjectless @scope matches multiple CSS occurrences.",
+          recordInfo.entry.name,
+          tag.span,
+        ),
+      ]
+    : [];
+}
+
+/** Converts one scope-resolution result into its applicable authoring diagnostic. */
+function scopeResolutionDiagnostic(
+  resolution: ReturnType<typeof resolveScopeMemberReference>,
+  tag: AuthoredTag,
+  recordName: string,
+): Diagnostic | undefined {
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous":
+      return scopeDiagnostic(
+        resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference",
+        resolution.stage === "member"
+          ? "Documented @scope matches multiple CSS occurrences."
+          : `Record "${recordName}" is ambiguous in the CSS index.`,
+        recordName,
+        tag.span,
+      );
+    case "invalid-subject":
+      return scopeDiagnostic(
+        "invalid-surface-subject",
+        `Invalid @scope prelude ${JSON.stringify(tag.argument)}.`,
+        recordName,
+        tag.span,
+      );
+    case "missing":
+      return scopeDiagnostic(
+        "surface-not-found",
+        "Documented @scope has no matching CSS occurrence.",
+        recordName,
+        tag.span,
+      );
+    default:
+      return undefined;
+  }
+}
+
+/** Resolves authored scope descriptions against the record's AST occurrences. */
+function scopeSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
+  const lookup: ReferenceLookup = {
+    workspace: { complete: true, sources: [{ index }] },
+  };
+  return index.records.flatMap((recordInfo) =>
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
+      if (
+        tag.canonicalName !== "scope" ||
+        !tag.known ||
+        !tag.enabled ||
+        !tag.hasDivider ||
+        malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
+      ) {
+        return [];
+      }
+      if (!tag.argument.trim()) return subjectlessScopeDiagnostic(index, recordInfo, tag);
+      const reference: CssDocReference = {
+        scope: { kind: "workspace" },
+        name: recordInfo.entry.name,
+        member: { kind: "scope", subject: tag.argument },
+      };
+      const resolution = resolveScopeMemberReference(reference, lookup);
+      const diagnostic = scopeResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
+      return diagnostic ? [diagnostic] : [];
+    }),
+  );
+}
+
 /** Validates one targeted alias or deprecation remark. */
 function modifierGuidanceSubjectDiagnostic(
   recordInfo: CssDocIndex["records"][number],
@@ -1484,6 +1603,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
     ...index.records.flatMap(conflictingAnnotationDefinitionDiagnostics),
     ...conditionSurfaceDiagnostics(index),
+    ...scopeSurfaceDiagnostics(index),
     ...modifierGuidanceDiagnostics(index),
     ...ruleOptionDiagnostics,
     ...(ruleOptions?.tagOrder?.length

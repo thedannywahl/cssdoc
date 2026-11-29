@@ -348,6 +348,14 @@ export interface DocCondition {
   description?: string;
 }
 
+/** An authored description of one CSS scope surface. */
+export interface DocScope {
+  /** The authored CSS scope prelude, or an empty string to resolve a unique occurrence. */
+  prelude: string;
+  /** Authored descriptive prose, when supplied. */
+  description?: string;
+}
+
 /** The structured content extracted from one doc-comment block. */
 export interface ParsedDoc {
   /** Authored tag blocks and their UTF-16 ranges, including unknown and disabled tags. */
@@ -431,6 +439,8 @@ export interface ParsedDoc {
   layers: Map<string, string>;
   /** `@container`/`@supports`/`@media`/`@responsive` authored conditions. */
   conditions: DocCondition[];
+  /** `@scope` descriptions, matched against AST-derived CSS scopes during model assembly. */
+  scopes: DocScope[];
   /** `@example` blocks. */
   examples: string[];
   /** Example labels keyed by zero-based index into {@link examples}. */
@@ -824,6 +834,7 @@ function createParsedDoc(
     animations: new Map(),
     layers: new Map(),
     conditions: [],
+    scopes: [],
     examples: [],
     see: [],
     annotations: new Map(),
@@ -1433,6 +1444,11 @@ function applyBlockTag(
   parse: CssParse | undefined,
   configuration: CssDocConfiguration,
 ): void {
+  if (canonical === "scope") {
+    const { query, description } = splitQuery(` ${rest}`);
+    doc.scopes.push({ prelude: query, description });
+    return;
+  }
   if (canonical === "container" || canonical === "supports" || canonical === "media") {
     const { query, description } = splitQuery(rest);
     doc.conditions.push({ type: canonical, query, description });

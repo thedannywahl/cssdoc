@@ -38,6 +38,7 @@
     { "tagName": "@keyframes", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@animation", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@layer", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@scope", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@container", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@supports", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@media", "syntaxKind": "block", "allowMultiple": true },

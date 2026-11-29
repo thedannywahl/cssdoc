@@ -146,6 +146,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@function --<x> — <desc>`                               | A CSS custom function                                                     | `@function` at-rules   |
 | `@keyframes` / `@animation <x> — <desc>`                 | An exposed animation                                                      | `@keyframes` at-rules  |
 | `@layer <x> — <desc>`                                    | A cascade layer                                                           | `@layer` at-rules      |
+| `@scope [<prelude>] — <desc>`                            | A CSS scope enclosing the component's rules                               | `@scope` at-rules      |
 | `@container` / `@supports` / `@media <query> — <desc>`   | A conditional block                                                       | those at-rules         |
 | `@a11y` / `@accessibility <text>`                        | Accessibility guidance                                                    | authored               |
 | `@structure`                                             | A nested-CSS element tree                                                 | authored               |
@@ -162,8 +163,8 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
-`@csspart`, `@pseudo`, `@function`, `@keyframes`/`@animation`, and `@layer` add prose to surfaces
-found in CSS; they don't create model entries. `@container`, `@supports`, and
+`@csspart`, `@pseudo`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope` add prose to
+surfaces found in CSS; they don't create model entries. `@container`, `@supports`, and
 `@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.

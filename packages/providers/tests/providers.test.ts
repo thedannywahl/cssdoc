@@ -2303,6 +2303,90 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
   ]);
 });
 
+test("@scope tags resolve against owned AST occurrences and scope docs are tag-scoped", () => {
+  const missing = lintModel(
+    createIndex(`/** @component card - A card.
+ * @scope (.missing) - Missing scope.
+ */
+.card {}`),
+  ).find(({ rule }) => rule === "surface-not-found");
+  expect(missing).toMatchObject({ tag: "scope" });
+
+  const invalid = lintModel(
+    createIndex(`/** @component card - A card.
+ * @scope (??) - Invalid scope.
+ */
+.card {}`),
+  ).find(({ rule }) => rule === "invalid-surface-subject");
+  expect(invalid).toMatchObject({ tag: "scope" });
+
+  const ambiguous = lintModel(
+    createIndex(`/** @component card - A card.
+ * @scope (.card) - Ambiguous scope.
+ */
+@scope (.card) { .card {} }
+@scope (.card) { .card { color: red; } }`),
+  ).find(({ rule }) => rule === "ambiguous-surface");
+  expect(ambiguous).toMatchObject({ tag: "scope" });
+
+  const ambiguousSubjectless = lintModel(
+    createIndex(`/** @component card - A card.
+ * @scope - Ambiguous scope.
+ */
+@scope (.card) { .card {} }
+@scope (.card) { .card { color: red; } }`),
+  ).find(({ rule }) => rule === "ambiguous-surface");
+  expect(ambiguousSubjectless).toMatchObject({ tag: "scope" });
+
+  const missingSubjectless = lintModel(
+    createIndex(`/** @component card - A card.
+ * @scope - Missing scope.
+ */
+.card {}`),
+  ).find(({ rule }) => rule === "surface-not-found");
+  expect(missingSubjectless).toMatchObject({ tag: "scope" });
+
+  const explicitUnique = createIndex(`/** @component card - A card.
+ * @scope (.card) to (.end) - The card's bounded scope.
+ */
+@scope (.card) to (.end) { .card {} }
+.end {}`);
+  expect(lintModel(explicitUnique).map(({ rule }) => rule)).not.toContain("surface-not-found");
+  expect(explicitUnique.records[0].entry.scopes[0]?.description).toBe("The card's bounded scope.");
+
+  const unique = createIndex(`/** @component card - A card.
+ * @scope - Unique scope.
+ */
+@scope (.card) { .card {} }`);
+  expect(lintModel(unique).map(({ rule }) => rule)).not.toContain("surface-not-found");
+  expect(unique.records[0].entry.scopes[0]?.description).toBe("Unique scope.");
+
+  expect(
+    lintModel(
+      createIndex(`/** @component card - A card.
+ * @scope (.missing) - Missing scope.
+ */
+.card {}`),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { scope: { "surface-not-found": "off" } },
+    ).map(({ rule }) => rule),
+  ).not.toContain("surface-not-found");
+});
+
+test("scope without a description doesn't diagnose an unmatched occurrence", () => {
+  const scopeIndex = createIndex(`/** @component card - A card.
+ * @scope (.missing)
+ */
+.card {}`);
+  const rules = lintModel(scopeIndex).map(({ rule }) => rule);
+  expect(rules).not.toContain("surface-not-found");
+  expect(rules).not.toContain("invalid-surface-subject");
+});
+
 test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
   const shadowPartIndex = createIndex(`/** @component switch - A toggle.
  * @csspart thumb

@@ -143,6 +143,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
       { include: "#ref-tag" },
       { include: "#member-tag" },
       { include: "#state-tag" },
+      { include: "#scope-tag" },
       { include: "#structure-tag" },
       { include: "#block-tag" },
       { include: "#custom-property" },
@@ -235,6 +236,7 @@ function recordRules(): InjectionGrammar["repository"] {
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function valueRules(): InjectionGrammar["repository"] {
   const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
+  const scopeTags = alt(cssdocTagNamesByArgument("scope-prelude"));
   const propertyTags = alt([
     ...cssdocTagNamesByArgument("custom-property"),
     ...cssdocTagNamesByArgument("custom-property-list"),
@@ -283,6 +285,10 @@ function valueRules(): InjectionGrammar["repository"] {
         "2": { name: "entity.name.type.cssdoc" },
         "3": { name: "storage.modifier.cssdoc" },
       },
+    },
+    "scope-tag": {
+      match: `(${AT.source}(?:${scopeTags}))${WORD_BOUNDARY.source}`,
+      captures: { "1": { name: TAG_SCOPE } },
     },
     "block-tag": {
       match: `(${AT.source}(?:${blockTags}))${WORD_BOUNDARY.source}`,

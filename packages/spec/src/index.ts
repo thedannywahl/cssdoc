@@ -25,7 +25,8 @@ export type CssdocTagArgument =
   | "modifier-name"
   | "part-name"
   | "custom-property"
-  | "custom-property-list";
+  | "custom-property-list"
+  | "scope-prelude";
 
 /** One tag in the canonical vocabulary. */
 export interface CssdocTag {
@@ -293,6 +294,13 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     allowMultiple: true,
     description: "Documents a @layer the component participates in.",
+  },
+  {
+    name: "scope",
+    kind: "block",
+    allowMultiple: true,
+    argument: "scope-prelude",
+    description: "Documents a CSS @scope enclosing the component's rules.",
   },
   {
     name: "container",

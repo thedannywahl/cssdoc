@@ -521,6 +521,15 @@ LayerTag :
     `@layer` WhiteSpace LayerName
     `@layer` WhiteSpace LayerName WhiteSpace Separator WhiteSpace Description
 
+ScopePrelude ::
+    > a CSS scope root selector list, optionally followed by a limit selector list
+
+// A scope tag annotates an AST-derived CSS scope; it may omit the prelude when exactly one matches.
+CssScopeTag :
+    `@scope` WhiteSpace? Separator WhiteSpace Description
+    `@scope` WhiteSpace ScopePrelude
+    `@scope` WhiteSpace ScopePrelude WhiteSpace Separator WhiteSpace Description
+
 // A container-query surface (`@container`), derived from `@container` / `container-name`.
 ContainerTag :
     `@container` WhiteSpace Description
@@ -663,6 +672,7 @@ BlockTag :
     CssFunctionTag
     KeyframesTag
     LayerTag
+    CssScopeTag
     ContainerTag
     SupportsTag
     MediaTag

@@ -38,6 +38,9 @@
       "include": "#state-tag"
     },
     {
+      "include": "#scope-tag"
+    },
+    {
       "include": "#structure-tag"
     },
     {
@@ -184,6 +187,14 @@
         },
         "3": {
           "name": "storage.modifier.cssdoc"
+        }
+      }
+    },
+    "scope-tag": {
+      "match": "(@(?:scope))\\b",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
         }
       }
     },
