@@ -123,6 +123,49 @@ test("later inherited rule layers override earlier file matches", () => {
   }
 });
 
+test("null clears inherited overrides without clearing global rule settings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-override-reset-"));
+  const write = (name: string, value: object): void =>
+    writeFileSync(join(dir, name), JSON.stringify(value));
+  try {
+    write("base.json", {
+      rules: { "missing-summary": "warn" },
+      overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
+    });
+    write("middle.json", {
+      extends: ["./base.json"],
+      rules: { "undocumented-part": "error" },
+      overrides: [{ files: "specific.css", rules: { "undocumented-part": "off" } }],
+    });
+    write("empty.json", { extends: ["./middle.json"], overrides: [] });
+    write("reset.json", { extends: ["./middle.json"], overrides: null });
+    write("cssdoc.json", {
+      extends: ["./reset.json"],
+      overrides: [{ files: "specific.css", rules: { "missing-summary": "error" } }],
+    });
+    const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+    expect(empty.hasErrors).toBe(false);
+    expect(empty.ruleOverrides).toHaveLength(2);
+    expect(empty.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
+      "missing-summary": "off",
+      "undocumented-part": "off",
+    });
+    const reset = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(reset.getErrorSummary()).toBe("");
+    expect(reset.ruleOverrides).toHaveLength(1);
+    expect(reset.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
+      "missing-summary": "warn",
+      "undocumented-part": "error",
+    });
+    expect(reset.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
+      "missing-summary": "error",
+      "undocumented-part": "error",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("empty rule option families preserve inherited policy fields", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-options-"));
   try {

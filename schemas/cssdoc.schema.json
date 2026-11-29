@@ -491,8 +491,11 @@
       }
     },
     "overrides": {
-      "description": "Per-glob rule severity overrides. Globs are relative to this config file.",
-      "type": "array",
+      "description": "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
+      "type": [
+        "array",
+        "null"
+      ],
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -803,7 +806,8 @@
       "description": "Precedence model when multiple records define the same modifier, with at least one marked @global: \"base\" (explicit modifiers override global; default) or \"global\" (global overrides explicit).",
       "enum": [
         "base",
-        "global"
+        "global",
+        null
       ]
     },
     "render": {

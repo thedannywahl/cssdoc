@@ -209,8 +209,9 @@ export const cssDocSchema: Record<string, unknown> = {
       properties: ruleSeverities,
     },
     overrides: {
-      description: "Per-glob rule severity overrides. Globs are relative to this config file.",
-      type: "array",
+      description:
+        "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
+      type: ["array", "null"],
       items: {
         type: "object",
         additionalProperties: false,
@@ -275,7 +276,7 @@ export const cssDocSchema: Record<string, unknown> = {
     globalPrecedence: {
       description:
         'Precedence model when multiple records define the same modifier, with at least one marked @global: "base" (explicit modifiers override global; default) or "global" (global overrides explicit).',
-      enum: ["base", "global"],
+      enum: ["base", "global", null],
     },
     render: {
       description:

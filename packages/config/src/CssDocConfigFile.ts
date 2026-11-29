@@ -152,11 +152,11 @@ interface RawConfig {
   prose?: ProseSettings | null;
   providers?: ProviderRef[];
   rules?: Record<string, RuleSeverityOverride>;
-  overrides?: RuleOverrideBlock[];
+  overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: RuleOptionsConfig;
   naming?: NamingOverride;
   structureIgnore?: string[];
-  globalPrecedence?: "base" | "global";
+  globalPrecedence?: "base" | "global" | null;
   render?: RenderConfig;
 }
 
@@ -191,11 +191,11 @@ interface ConfigFileInit {
   prose?: ProseSettings | null;
   providers: ProviderRef[];
   rules: Record<string, RuleSeverityOverride>;
-  overrides: ResolvedRuleOverrideBlock[];
+  overrides: ResolvedRuleOverrideBlock[] | null;
   ruleOptions: RuleOptionsConfig;
   naming: NamingOverride;
   structureIgnore: string[];
-  globalPrecedence?: "base" | "global";
+  globalPrecedence?: "base" | "global" | null;
   render: RenderConfig;
 }
 
@@ -315,17 +315,30 @@ function providerAndRenderSettings(raw: RawConfig, filePath: string) {
   return {
     providers: raw.providers ?? [],
     rules: raw.rules ?? {},
-    overrides: (raw.overrides ?? []).map((override) => ({
-      files: Array.isArray(override.files) ? override.files : [override.files],
-      rules: override.rules,
-      basePath: dirname(filePath),
-    })),
+    overrides:
+      raw.overrides === null
+        ? null
+        : (raw.overrides ?? []).map((override) => ({
+            files: Array.isArray(override.files) ? override.files : [override.files],
+            rules: override.rules,
+            basePath: dirname(filePath),
+          })),
     ruleOptions: raw.ruleOptions ?? {},
     naming: raw.naming ?? {},
     structureIgnore: raw.structureIgnore ?? [],
     globalPrecedence: raw.globalPrecedence,
     render: raw.render ?? {},
   };
+}
+
+/** Matches a source path against an override relative to the declaring config. */
+function matchesOverride(override: ResolvedRuleOverrideBlock, absoluteFilePath: string): boolean {
+  const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
+  return (
+    relativeFilePath !== ".." &&
+    !relativeFilePath.startsWith("../") &&
+    override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))
+  );
 }
 
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */
@@ -415,11 +428,14 @@ export class CssDocConfigFile {
     const layers = [...configLayers(init.extendsFiles).map((file) => file.authoredSettings), init];
     for (const layer of layers) {
       Object.assign(severities, layer.rules);
-      overrides.push(...layer.overrides);
+      if (layer.overrides === null) overrides.length = 0;
+      else overrides.push(...layer.overrides);
       Object.assign(naming, layer.naming);
       mergeRuleOptions(ruleOptions, layer.ruleOptions);
       mergeRender(layer.render);
-      globalPrecedence = layer.globalPrecedence ?? globalPrecedence;
+      if (layer.globalPrecedence !== undefined) {
+        globalPrecedence = layer.globalPrecedence ?? undefined;
+      }
       for (const g of layer.structureIgnore) structureIgnore.add(g);
     }
 
@@ -476,12 +492,12 @@ export class CssDocConfigFile {
   ruleSeveritiesForFile(filePath: string): Record<string, RuleSeverityOverride> {
     const severities: Record<string, RuleSeverityOverride> = {};
     const absoluteFilePath = resolve(filePath);
+    const activeOverrides = new Set(this.ruleOverrides);
     for (const layer of configLayers([this])) {
       Object.assign(severities, layer.authoredSettings.rules);
-      for (const override of layer.authoredSettings.overrides) {
-        const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
-        if (relativeFilePath.startsWith("../") || relativeFilePath === "..") continue;
-        if (override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))) {
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (!activeOverrides.has(override)) continue;
+        if (matchesOverride(override, absoluteFilePath)) {
           Object.assign(severities, override.rules);
         }
       }

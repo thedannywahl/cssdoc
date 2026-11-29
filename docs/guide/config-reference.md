@@ -19,7 +19,7 @@ by the schema.
 | [`supportForTags`](#supportfortags)         | `object`                                         | —          | Enable or disable individual tags.                                         |
 | [`modifierConvention`](#modifierconvention) | `preset` or `object`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
 | [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore"` | `append`   | Combine a member's CSS comment with its tag prose.                         |
-| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global"`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
+| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                     | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
 | [`providers`](#providers)                   | `object[]`                                       | —          | Consume records from another stylesheet or published model.                |
 | [`rules`](#rules)                           | `object`                                         | Per rule   | Set lint rule severities.                                                  |
 | [`overrides`](#overrides)                   | `object[]`                                       | —          | Set rule severities for matching file globs.                               |
@@ -530,7 +530,8 @@ Choose how to resolve a modifier defined both explicitly and with `@global`:
 - `base` lets the explicit modifier take precedence (default).
 - `global` lets the global modifier take precedence.
 
-An omitted value inherits from extended configs. If none specifies a value, `base` is used.
+An omitted value inherits from extended configs. Set it to `null` to clear an inherited value;
+if no explicit value remains, `base` is used.
 
 <details>
 <summary>Show examples</summary>
@@ -731,6 +732,8 @@ See the [rule index](/guide/lint-reference#rule-index) for each rule's default a
 Each override requires `files` and `rules`. `files` is one glob or an array of globs, all relative to the
 config file where the override is declared. Matching overrides apply in order, and later matches win.
 The `rules` object accepts the same rule names and severities as the top-level `rules` field.
+Inherited override blocks append across config layers. Set `overrides` to `null` to clear inherited
+blocks; an empty array leaves them intact.
 
 <details>
 <summary>Show examples</summary>

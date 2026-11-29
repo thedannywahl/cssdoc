@@ -181,12 +181,18 @@ test("globalPrecedence inherits explicit values before applying its default", ()
     write("inherited.json", { extends: ["./global.json"] });
     write("multiple.json", { extends: ["./inherited.json", "./unset.json"] });
     write("base.json", { extends: ["./multiple.json"], globalPrecedence: "base" });
+    write("reset.json", { extends: ["./multiple.json"], globalPrecedence: null });
+    write("after-reset.json", { extends: ["./reset.json"] });
+    write("restore.json", { extends: ["./reset.json"], globalPrecedence: "global" });
 
     for (const [file, expected] of [
       ["unset.json", "base"],
       ["inherited.json", "global"],
       ["multiple.json", "global"],
       ["base.json", "base"],
+      ["reset.json", "base"],
+      ["after-reset.json", "base"],
+      ["restore.json", "global"],
     ] as const) {
       const config = CssDocConfigFile.loadFile(join(dir, file));
       expect(config.hasErrors).toBe(false);
