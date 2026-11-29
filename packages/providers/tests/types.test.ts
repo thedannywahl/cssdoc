@@ -1,0 +1,40 @@
+import { expect, test } from "vite-plus/test";
+
+import { resolveNaming, resolveRuleOptions, resolveRuleSeverities } from "../src/types.ts";
+
+test("merges severity overrides, including legacy booleans and omitted values", () => {
+  const resolved = resolveRuleSeverities({
+    "missing-summary": true,
+    "unknown-modifier": false,
+    "invalid-default-value": "error",
+    "duplicate-record-id": undefined,
+  });
+  expect(resolved["missing-summary"]).toBe("off");
+  expect(resolved["unknown-modifier"]).toBe("off");
+  expect(resolved["invalid-default-value"]).toBe("error");
+  expect(resolved["duplicate-record-id"]).toBe("error");
+  expect(resolveRuleSeverities()["unknown-modifier"]).toBe("warn");
+});
+
+test("merges rule options without replacing the other family's defaults", () => {
+  expect(resolveRuleOptions({ values: { allowInherit: true } })).toEqual({
+    values: { allowInherit: true },
+    sealed: { mode: "strict" },
+  });
+  expect(resolveRuleOptions({ sealed: { mode: "compat" } })).toEqual({
+    values: { allowInherit: false },
+    sealed: { mode: "compat" },
+  });
+});
+
+test("accepts naming presets and custom patterns but disables blank or malformed patterns", () => {
+  const naming = resolveNaming({ component: "pascalCase", part: "^x-[a-z]+$" });
+  expect(naming.component?.test("Button")).toBe(true);
+  expect(naming.component?.test("button")).toBe(false);
+  expect(naming.part?.test("x-label")).toBe(true);
+  expect(naming.part?.test("label")).toBe(false);
+  expect(resolveNaming({ component: "", part: "[" })).toEqual({
+    component: undefined,
+    part: undefined,
+  });
+});
