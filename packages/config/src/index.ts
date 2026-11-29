@@ -19,9 +19,11 @@ import { CssDocConfigFile } from "./CssDocConfigFile.ts";
 export {
   migrateConfigText,
   parseCssDocConfigMigrationReport,
+  recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationIssueCode,
+  type CssDocConfigMigrationResolution,
   type CssDocConfigMigrationOptions,
   type CssDocConfigMigrationRange,
   type CssDocConfigMigrationReport,

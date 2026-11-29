@@ -103,6 +103,12 @@ changes. If either state file already exists, pass `resume: true`; the runner va
 reconciles file hashes without overwriting edits, finalizes the report, and removes the journal.
 Unresolved files remain in the report for later review.
 
+After manually resolving an issue, call `recordCssDocConfigMigrationResolution(report, resolution)`
+with the edited file contents, resolved issue IDs, and a new range or `null` for every issue that
+remains. Persist the returned report, then run `migrateConfigFiles({ root, sourceVersion: "0.20.x",
+resume: true })`. This updates the file fingerprints while retaining unresolved issues and their
+reviewed locations.
+
 ## Provider models
 
 `resolveProviders(configFile)` loads the providers declared in `cssdoc.json`. CSS providers use their

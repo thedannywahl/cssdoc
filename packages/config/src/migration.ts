@@ -106,6 +106,18 @@ export interface CssDocConfigMigrationOptions {
   previousFile?: CssDocConfigMigrationFile;
 }
 
+/** Author-confirmed edits and updated source locations for one report entry. */
+export interface CssDocConfigMigrationResolution {
+  /** Project-relative path of the reviewed config. */
+  path: string;
+  /** Current file contents after the author applied the reviewed resolution. */
+  content: string;
+  /** Issue IDs explicitly resolved by the author. */
+  resolvedIssueIds: readonly string[];
+  /** New range, or null when no range applies, for every issue that remains unresolved. */
+  issueRanges: Readonly<Record<string, CssDocConfigMigrationRange | null>>;
+}
+
 /** Matches a lowercase SHA-256 digest. */
 const SHA256: RegExp = /^[a-f\d]{64}$/u;
 /** Validates the complete proposed config against the published schema. */
@@ -440,6 +452,74 @@ export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMi
     sourceVersion: "0.20.x",
     targetVersion: "1.0",
     files,
+  };
+}
+
+/**
+ * Records an author's resolution without discarding other unresolved migration issues.
+ *
+ * @param report - Previously validated or generated migration report.
+ * @param resolution - Reviewed file contents, resolved IDs, and updated issue ranges.
+ * @returns A new report with the file fingerprints updated to the reviewed contents.
+ * @throws TypeError If the file, issue IDs, or supplied ranges don't match the report.
+ */
+export function recordCssDocConfigMigrationResolution(
+  report: CssDocConfigMigrationReport,
+  resolution: CssDocConfigMigrationResolution,
+): CssDocConfigMigrationReport {
+  const serialized = JSON.stringify(report);
+  if (serialized === undefined) throw new TypeError("Invalid migration report.");
+  const validatedReport = parseCssDocConfigMigrationReport(serialized);
+  if (!isProjectRelativePath(resolution.path)) {
+    throw new TypeError("Invalid project-relative path.");
+  }
+  const file = validatedReport.files.find(({ path }) => path === resolution.path);
+  if (file === undefined) throw new TypeError(`Migration report has no file ${resolution.path}.`);
+
+  const resolvedIds = new Set(resolution.resolvedIssueIds);
+  if (resolvedIds.size !== resolution.resolvedIssueIds.length) {
+    throw new TypeError("Resolved migration issue IDs must be unique.");
+  }
+  const issueIds = new Set(file.issues.map(({ id }) => id));
+  if ([...resolvedIds].some((id) => !issueIds.has(id))) {
+    throw new TypeError("Cannot resolve an issue that isn't present in the file report.");
+  }
+
+  const remainingIssues = file.issues.filter((issue) => !resolvedIds.has(issue.id));
+  const rangeIds = Object.keys(resolution.issueRanges);
+  if (
+    rangeIds.length !== remainingIssues.length ||
+    rangeIds.some((id) => !remainingIssues.some((issue) => issue.id === id))
+  ) {
+    throw new TypeError("Provide an updated range or null for every unresolved issue.");
+  }
+  const issues = remainingIssues.map((issue) => {
+    const range = resolution.issueRanges[issue.id];
+    if (range === undefined) {
+      throw new TypeError(`Missing updated range for unresolved issue ${issue.id}.`);
+    }
+    if (range === null) {
+      const { range: _previousRange, ...withoutRange } = issue;
+      return withoutRange;
+    }
+    if (!isMigrationRange(range) || range.end > resolution.content.length) {
+      throw new TypeError(`Invalid updated range for unresolved issue ${issue.id}.`);
+    }
+    return { ...issue, range: { start: range.start, end: range.end } };
+  });
+  const contentHash = sha256(resolution.content);
+  const updatedFile: CssDocConfigMigrationFile = {
+    ...file,
+    status: issues.length === 0 ? "unchanged" : "needs-review",
+    beforeSha256: contentHash,
+    afterSha256: contentHash,
+    issues,
+  };
+  return {
+    ...validatedReport,
+    files: validatedReport.files.map((entry) =>
+      entry.path === resolution.path ? updatedFile : entry,
+    ),
   };
 }
 

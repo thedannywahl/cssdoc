@@ -1,7 +1,11 @@
 import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { migrateConfigText, parseCssDocConfigMigrationReport } from "../src/index.ts";
+import {
+  migrateConfigText,
+  parseCssDocConfigMigrationReport,
+  recordCssDocConfigMigrationResolution,
+} from "../src/index.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
@@ -227,4 +231,54 @@ test("doesn't overwrite content changed since the prior migration report", () =>
       previousFile,
     }),
   ).toThrow("Previous migration report path doesn't match");
+});
+
+test("records author resolutions, refreshes remaining ranges, and retains other issues", () => {
+  const first = migrateConfigText(
+    '{ "render": { "sectionOrder": ["demo", "usage"] } }',
+    migrationOptions,
+  );
+  const file = first.report.files[0];
+  const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
+  const usageIssue = file?.issues.find((issue) => issue.reason.includes("renderer is available"));
+  expect(demoIssue).toBeDefined();
+  expect(usageIssue).toBeDefined();
+  if (file === undefined || demoIssue === undefined || usageIssue === undefined) {
+    throw new Error("Missing migration fixture issues.");
+  }
+
+  const reviewedContent = first.content.replace('"demo"', '"examples"');
+  const usageStart = reviewedContent.indexOf('"usage"');
+  const resolved = recordCssDocConfigMigrationResolution(first.report, {
+    path: file.path,
+    content: reviewedContent,
+    resolvedIssueIds: [demoIssue.id],
+    issueRanges: {
+      [usageIssue.id]: { start: usageStart, end: usageStart + '"usage"'.length },
+    },
+  });
+
+  const updatedFile = resolved.files[0];
+  expect(updatedFile?.status).toBe("needs-review");
+  expect(updatedFile?.beforeSha256).toBe(updatedFile?.afterSha256);
+  expect(updatedFile?.beforeSha256).not.toBe(file.beforeSha256);
+  expect(updatedFile?.issues).toEqual([
+    { ...usageIssue, range: { start: usageStart, end: usageStart + 7 } },
+  ]);
+  expect(() =>
+    recordCssDocConfigMigrationResolution(first.report, {
+      path: file.path,
+      content: reviewedContent,
+      resolvedIssueIds: [demoIssue.id],
+      issueRanges: {},
+    }),
+  ).toThrow("every unresolved issue");
+  expect(() =>
+    recordCssDocConfigMigrationResolution(first.report, {
+      path: file.path,
+      content: reviewedContent,
+      resolvedIssueIds: ["unknown-issue"],
+      issueRanges: {},
+    }),
+  ).toThrow("isn't present");
 });

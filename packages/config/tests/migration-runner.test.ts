@@ -8,6 +8,7 @@ import {
   migrateConfigFiles,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
+  recordCssDocConfigMigrationResolution,
 } from "../src/index.ts";
 
 function withProject(run: (root: string) => void): void {
@@ -92,6 +93,52 @@ test("reports edits made after migration without overwriting them", () => {
       status: "needs-review",
       issues: [expect.objectContaining({ code: "file-changed" })],
     });
+  });
+});
+
+test("resumes author-reviewed content without losing unresolved report entries", () => {
+  withProject((root) => {
+    const source = '{ "render": { "sectionOrder": ["demo", "usage"] } }\n';
+    writeFileSync(join(root, "cssdoc.json"), source);
+    const first = migrateConfigFiles({
+      root,
+      files: ["cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+    const file = first.report.files[0];
+    const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
+    const usageIssue = file?.issues.find((issue) => issue.reason.includes("renderer is available"));
+    if (file === undefined || demoIssue === undefined || usageIssue === undefined) {
+      throw new Error("Missing migration fixture issues.");
+    }
+
+    const reviewedContent = readFileSync(join(root, "cssdoc.json"), "utf8").replace(
+      '"demo"',
+      '"examples"',
+    );
+    writeFileSync(join(root, "cssdoc.json"), reviewedContent);
+    const reviewedReport = recordCssDocConfigMigrationResolution(first.report, {
+      path: file.path,
+      content: reviewedContent,
+      resolvedIssueIds: [demoIssue.id],
+      issueRanges: {
+        [usageIssue.id]: {
+          start: reviewedContent.indexOf('"usage"'),
+          end: reviewedContent.indexOf('"usage"') + '"usage"'.length,
+        },
+      },
+    });
+    writeFileSync(
+      join(root, ".cssdoc-migration-report.json"),
+      `${JSON.stringify(reviewedReport, null, 2)}\n`,
+    );
+
+    const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+    expect(resumed.changedFiles).toEqual([]);
+    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(reviewedContent);
+    expect(resumed.report.files[0]?.issues).toEqual([
+      expect.objectContaining({ id: usageIssue.id, code: "unsupported-config-setting" }),
+    ]);
   });
 });
 
