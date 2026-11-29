@@ -128,6 +128,16 @@ test("Commander rejects missing globs and invalid option values", async () => {
   expect(invalidWarnings.exits.at(-1)).toBe(1);
 });
 
+test("unexpected errors from the lint runner propagate to the caller", async () => {
+  const harness = createHarness();
+  const failure = new Error("lint failed");
+  harness.runtime.lint = () => {
+    throw failure;
+  };
+  await expect(runCli(["lint", "a.css"], harness.runtime)).rejects.toBe(failure);
+  expect(harness.exits).toEqual([]);
+});
+
 test("interactive pretty output uses the prompt presenter", async () => {
   const result = runLint({ globs: ["dirty/*.css"], cwd: FIXTURES });
   const harness = createHarness({ stdoutIsTTY: true, result });
