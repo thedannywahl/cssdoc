@@ -4,6 +4,7 @@ export {
   markdownCodeRanges,
   markdownSyntaxRanges,
   parseDocComment,
+  parseDocCommentProse,
   unescapeInlineOpeners,
 } from "./full-grammar.ts";
 export type { MarkdownSyntaxRange } from "./full-grammar.ts";

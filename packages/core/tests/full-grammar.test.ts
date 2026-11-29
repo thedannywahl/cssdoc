@@ -1,11 +1,12 @@
 import { expect, test } from "vite-plus/test";
 
-import { CssDocConfiguration } from "../src/configuration.ts";
+import { CssDocConfiguration, CssDocTagDefinition } from "../src/configuration.ts";
 import {
   escapedInlineOpenerRanges,
   markdownCodeRanges,
   markdownSyntaxRanges,
   parseDocComment,
+  parseDocCommentProse,
   unescapeInlineOpeners,
 } from "../src/full-grammar.ts";
 
@@ -48,3 +49,30 @@ test("auto prose mode recognizes resolved Markdown references but not plain pros
     ["remarks", "markdown"],
   ]);
 });
+
+test.each(["plain", "markdown", "auto"] as const)(
+  "prose-only parsing agrees with full parsing in %s mode",
+  (mode) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode, remarkKinds: { usage: "markdown" } });
+    configuration.addTagDefinition(
+      new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }),
+    );
+    configuration.setSupportForTag(configuration.tryGetTagDefinition("summary")!, false);
+    const source = `/** @component card
+ * @summary - Disabled.
+ * @custom - Custom.
+ * @remarks usage - **Bold** 😀
+ * @example docs {@private} -
+ * \`\`\`css
+ * @remarks - code
+ */`;
+    const full = parseDocComment(source, configuration);
+    const prose = parseDocCommentProse(source, configuration);
+    expect(prose.blocks).toEqual(full.blocks);
+    expect(prose.prose).toEqual(full.prose.map(({ field: _field, ...body }) => body));
+    expect(prose.prose.map((body) => body.tag)).toEqual(["custom", "remarks", "example"]);
+    expect(prose.prose[1].mode).toBe("markdown");
+    expect(prose.prose[2]).toMatchObject({ exampleIndex: 0, private: true });
+  },
+);

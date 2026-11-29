@@ -7,6 +7,7 @@ import {
 } from "@cssdoc/regex";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
+import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration, type ProseMode } from "./configuration.ts";
 import { parsePlainDocComment, type ParsedDoc } from "./grammar.ts";
 import {
@@ -16,6 +17,7 @@ import {
   type InlineTag,
 } from "./inline.ts";
 import type { CssParse } from "./model.ts";
+import { collectProse, type DocCommentProse } from "./prose-shared.ts";
 
 /**
  * Find CommonMark inline and block code ranges in framing-free prose.
@@ -271,6 +273,36 @@ function effectiveMode(
   return markdown || paragraphs > 1 ? "markdown" : "plain";
 }
 
+/** Applies configured prose modes without changing source boundaries. */
+function interpretProse(
+  prose: readonly DocCommentProse[],
+  configuration: CssDocConfiguration,
+): DocCommentProse[] {
+  return prose.map((body) => ({
+    ...body,
+    mode: effectiveMode(
+      body.text,
+      configuration.proseModeFor(body.tag, body.remarkKind),
+      configuration,
+    ),
+  }));
+}
+
+/**
+ * Collect source-mapped blocks and interpreted prose without building a semantic tag model.
+ *
+ * @param raw - A complete doc comment or unframed text.
+ * @param configuration - Active tags and prose settings.
+ * @returns Authored blocks and interpreted prose.
+ */
+export function parseDocCommentProse(
+  raw: string,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): { blocks: readonly DocCommentBlock[]; prose: readonly DocCommentProse[] } {
+  const blocks = collectDocCommentBlocks(raw, configuration);
+  return { blocks, prose: interpretProse(collectProse(raw, blocks, configuration), configuration) };
+}
+
 /**
  * Parse a doc comment with the configured full-core prose interpretation.
  *
@@ -287,13 +319,6 @@ export function parseDocComment(
   const doc = parsePlainDocComment(raw, configuration, parse);
   return {
     ...doc,
-    prose: doc.prose.map((body) => ({
-      ...body,
-      mode: effectiveMode(
-        body.text,
-        configuration.proseModeFor(body.tag, body.remarkKind),
-        configuration,
-      ),
-    })),
+    prose: interpretProse(doc.prose, configuration),
   };
 }

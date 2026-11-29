@@ -288,3 +288,22 @@ test("regex registry is retained only when a browser bundle imports it", async (
   expect(patternModule).toMatchObject({ matches: true });
   expect(registryModule).toMatchObject({ reason: "missing decimal digits" });
 });
+
+test("prose-only parsing does not bundle the semantic tag interpreter", async () => {
+  const result = await build({
+    absWorkingDir: workspaceRoot,
+    stdin: {
+      contents: 'export { parseDocCommentProse } from "./packages/core/src/prose.ts";',
+      resolveDir: workspaceRoot,
+    },
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    outfile: "bundle.js",
+    write: false,
+    metafile: true,
+  });
+  expect(result.metafile.outputs["bundle.js"].inputs).not.toHaveProperty(
+    "packages/core/src/grammar.ts",
+  );
+});

@@ -9,7 +9,7 @@ import {
 import {
   markdownCodeRanges,
   markdownSyntaxRanges,
-  parseDocComment,
+  parseDocCommentProse,
   type MarkdownSyntaxRange,
 } from "@cssdoc/core/prose";
 import {
@@ -283,7 +283,7 @@ export function highlightDocComment(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): DocHighlight[] {
-  const doc = parseDocComment(text, configuration);
+  const doc = parseDocCommentProse(text, configuration);
   const result = doc.blocks.length === 0 ? highlightUnscopedProse(text, configuration) : [];
   for (const [index, block] of doc.blocks.entries()) {
     highlightBlock(result, text, doc, index, block, configuration);
@@ -328,7 +328,7 @@ function sourceLineRanges(
 function highlightBlock(
   result: DocHighlight[],
   text: string,
-  doc: ReturnType<typeof parseDocComment>,
+  doc: ReturnType<typeof parseDocCommentProse>,
   index: number,
   block: DocCommentBlock,
   configuration: CssDocConfiguration,
@@ -390,7 +390,7 @@ function addHeaderHighlights(
   result: DocHighlight[],
   block: DocCommentBlock,
   tagEnd: number,
-  body: ReturnType<typeof parseDocComment>["prose"][number],
+  body: ReturnType<typeof parseDocCommentProse>["prose"][number],
   configuration: CssDocConfiguration,
   tag: string,
 ): void {
@@ -440,7 +440,7 @@ function addBlockProse(
   tagEnd: number,
   proseStart: number,
   structureStart: number,
-  body: ReturnType<typeof parseDocComment>["prose"][number] | undefined,
+  body: ReturnType<typeof parseDocCommentProse>["prose"][number] | undefined,
   configuration: CssDocConfiguration,
   tag: string,
 ): void {
