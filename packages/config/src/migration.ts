@@ -687,8 +687,29 @@ function migrateRuleSettings(
   }
   for (const { value, path: settingsPath } of settings) {
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
+    reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
   }
   return content;
+}
+
+/** Keeps the legacy alias rule but flags its context-dependent 1.0 scope for review. */
+function reportAmbiguousAliasRule(
+  source: string,
+  settings: Record<string, unknown>,
+  settingsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  const { rules } = settings;
+  if (!isRecord(rules) || !Object.hasOwn(rules, "alias-requires-canonical")) return;
+  issues.push(
+    migrationIssue(
+      path,
+      "ambiguous-rule-mapping",
+      `"alias-requires-canonical" needs review: config-only migration cannot determine whether its severity should apply to the 1.0 missing-argument check without also affecting other alias diagnostics.`,
+      sourceRange(source, [...settingsPath, "rules", "alias-requires-canonical"]),
+    ),
+  );
 }
 
 /** Replaces legacy filter resets with the explicit unfiltered mode. */

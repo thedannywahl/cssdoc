@@ -149,6 +149,27 @@ test("reports conflicting scoped legacy rule settings without choosing a severit
   );
 });
 
+test("reports ambiguous alias rule mappings in global and file-scoped settings", () => {
+  const source = `{
+  "rules": { "alias-requires-canonical": "error" },
+  "overrides": [
+    { "files": "*.css", "rules": { "alias-requires-canonical": "warn" } }
+  ]
+}`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    rules: { "alias-requires-canonical": "error" },
+    overrides: [{ rules: { "alias-requires-canonical": "warn" } }],
+  });
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(result.report.files[0]?.issues).toHaveLength(2);
+  expect(
+    result.report.files[0]?.issues.every((issue) => issue.code === "ambiguous-rule-mapping"),
+  ).toBe(true);
+  expect(result.report.files[0]?.issues.every((issue) => issue.range !== undefined)).toBe(true);
+});
+
 test("reports a demo-only section for review without silently enabling all examples", () => {
   const result = migrateConfigText(
     '{ "render": { "sectionOrder": ["demo", "usage"] } }',
