@@ -660,8 +660,7 @@ plugin.configs.recommended = [
 ];
 
 /**
- * Strict config: recommended rules + doc-comment author hygiene at error level.
- * Use for projects with strict documentation standards.
+ * Strict config: default doc-comment author checks reported as ESLint errors.
  */
 plugin.configs.strict = [
   {
@@ -669,20 +668,7 @@ plugin.configs.strict = [
     plugins: { css, cssdoc: plugin },
     language: "css/css",
     rules: {
-      "cssdoc/valid-doc-comments": [
-        "error",
-        {
-          rules: {
-            "unknown-modifier": "error",
-            "unknown-part": "error",
-            "unknown-pseudo": "error",
-            "unknown-state": "error",
-            "unknown-function": "error",
-            "unknown-layer": "error",
-            "unknown-animation": "error",
-          },
-        },
-      ],
+      "cssdoc/valid-doc-comments": "error",
       // Extend @eslint/css recommended rules
       ...cssRecommendedRules,
     },
@@ -690,8 +676,7 @@ plugin.configs.strict = [
 ];
 
 /**
- * Relaxed config: basic doc-comment validation without enforcing all named-entity existence.
- * Use for projects with lenient documentation standards or early-stage development.
+ * Relaxed config: default doc-comment author checks reported as ESLint warnings.
  */
 plugin.configs.relaxed = [
   {
@@ -699,20 +684,7 @@ plugin.configs.relaxed = [
     plugins: { css, cssdoc: plugin },
     language: "css/css",
     rules: {
-      "cssdoc/valid-doc-comments": [
-        "warn",
-        {
-          rules: {
-            "unknown-modifier": "off",
-            "unknown-part": "off",
-            "unknown-pseudo": "off",
-            "unknown-state": "off",
-            "unknown-function": "off",
-            "unknown-layer": "off",
-            "unknown-animation": "off",
-          },
-        },
-      ],
+      "cssdoc/valid-doc-comments": "warn",
       // Extend @eslint/css recommended rules
       ...cssRecommendedRules,
     },

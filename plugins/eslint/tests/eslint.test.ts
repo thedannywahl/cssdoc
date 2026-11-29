@@ -60,6 +60,22 @@ test.each(["recommended", "strict", "relaxed"] as const)(
   },
 );
 
+test("strict and relaxed presets report the same authoring findings at their ESLint severity", () => {
+  const linter = new Linter();
+  const findings = (preset: "strict" | "relaxed") =>
+    linter
+      .verify(CSS, plugin.configs[preset], "test.css")
+      .filter((message) => message.ruleId?.startsWith("cssdoc/"));
+  const strict = findings("strict");
+  const relaxed = findings("relaxed");
+  expect(strict.some((message) => message.message.includes("undocumented-modifier"))).toBe(true);
+  expect(strict.map((message) => message.message)).toEqual(
+    relaxed.map((message) => message.message),
+  );
+  expect(strict.every((message) => message.severity === 2)).toBe(true);
+  expect(relaxed.every((message) => message.severity === 1)).toBe(true);
+});
+
 test("the rule passes configured rule options to authoring checks", () => {
   for (const allowInherit of [false, true]) {
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-rule-options-"));

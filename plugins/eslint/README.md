@@ -49,7 +49,10 @@ export default [
 
 `valid-doc-comments` reports every [`@cssdoc/lint-core`](../../packages/lint-core#rules) violation.
 The `recommended`, `strict`, and `relaxed` presets also include `@eslint/css`'s recommended CSS rules
-at their upstream severities. Use the manual configuration above for cssdoc-only checks.
+at their upstream severities. All three use the configured author-side rule defaults; `strict`
+reports cssdoc findings as ESLint errors, while `recommended` and `relaxed` report warnings. They
+don't enable consumer-side class-usage checks. Use the manual configuration above for cssdoc-only
+checks or per-rule overrides.
 
 ## Checking class usage (JSX + HTML)
 

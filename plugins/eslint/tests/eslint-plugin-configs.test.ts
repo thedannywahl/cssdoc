@@ -1,3 +1,4 @@
+import { AUTHOR_RULE_NAMES } from "@cssdoc/core";
 /**
  * Tests for @eslint/css 2.0:
  * - Preset configurations (recommended, strict, relaxed, classUsage, full)
@@ -71,29 +72,18 @@ test("plugin.configs.strict includes error-level doc-comment rule", () => {
   expect(ruleConfig).toBe("error");
 });
 
-test("plugin.configs.strict includes error-level options with strict rule enforcement", () => {
-  const rules = record(plugin.configs.strict[0].rules);
-  const ruleConfig: unknown = Array.isArray(rules["cssdoc/valid-doc-comments"])
-    ? rules["cssdoc/valid-doc-comments"][1]
-    : null;
-  expect(ruleConfig).toBeDefined();
-  const options = record(record(ruleConfig).rules);
-  expect(options["unknown-modifier"]).toBe("error");
-  expect(options["unknown-part"]).toBe("error");
-});
-
-test("plugin.configs.relaxed includes warn-level with relaxed options", () => {
-  const rules = record(plugin.configs.relaxed[0].rules);
-  expect(rules["cssdoc/valid-doc-comments"]).toBeDefined();
-  const ruleConfig: unknown = Array.isArray(rules["cssdoc/valid-doc-comments"])
-    ? rules["cssdoc/valid-doc-comments"][1]
-    : null;
-  expect(ruleConfig).toBeDefined();
-  const options = record(record(ruleConfig).rules);
-  expect(options["unknown-modifier"]).toBe("off");
-  expect(options["unknown-part"]).toBe("off");
-  expect(options["unknown-pseudo"]).toBe("off");
-});
+test.each(["recommended", "strict", "relaxed"] as const)(
+  "the %s doc-comment preset only configures authoring rules",
+  (preset) => {
+    const config: unknown = plugin.configs[preset][0].rules?.["cssdoc/valid-doc-comments"];
+    if (!Array.isArray(config) || config[1] === undefined) return;
+    const options = record(config[1]);
+    if (options.rules === undefined) return;
+    for (const name of Object.keys(record(options.rules))) {
+      expect(AUTHOR_RULE_NAMES).toContain(name);
+    }
+  },
+);
 
 test("plugin.configs.classUsage() returns config for JS and HTML files", () => {
   const result = plugin.configs.classUsage();
