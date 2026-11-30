@@ -142,6 +142,7 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
       " * @remarks usage",
       " * Use the arrow keys to move between tabs.",
       " * @remarks Roving focus keeps tab navigation efficient.",
+      " * @remarks troubleshooting - Keep this custom kind if it is configured.",
       " * @summary Tabs for switching between panels.",
       " * @a11y Ensure the active tab is announced.",
       " * @remarks compat - Supports horizontal and vertical orientation.",
@@ -175,6 +176,9 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     expect(issueCodes).toContain("ambiguous-legacy-syntax");
     expect(issueCodes).toContain("unsupported-legacy-syntax");
     expect(issueCodes).toContain("manual-integration-update");
+    expect(
+      sourceFile?.issues.some(({ reason }) => reason.includes('remark kind "troubleshooting"')),
+    ).toBe(true);
     const issue = sourceFile?.issues.find(({ code }) => code === "ambiguous-legacy-syntax");
     expect(
       readFileSync(join(root, "tabs.css"), "utf8").slice(issue?.range?.start, issue?.range?.end),

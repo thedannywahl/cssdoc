@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
-import { createIndex } from "@cssdoc/index";
+import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
 import { Ajv, type ErrorObject } from "ajv";
 import {
@@ -1013,7 +1013,24 @@ function sourceRangeForSpan(
   return start === undefined || end === undefined ? undefined : { start, end };
 }
 
-/** Finds undivided remarks whose legacy meaning can't be inferred safely. */
+/** Whether a remarks tag needs author review. */
+function hasAmbiguousLegacyRemark(tag: AuthoredDocTag): boolean {
+  if (tag.canonicalName !== "remarks") return false;
+  const undividedProse = !tag.hasDivider && Boolean(tag.argument.trim() || tag.proseText.trim());
+  const unrecognizedKind = tag.remarkKind !== undefined && tag.remarkKindKnown === false;
+  return undividedProse || unrecognizedKind;
+}
+
+/** Explains why a legacy remark block needs author review. */
+function ambiguousRemarkReason(tag: AuthoredDocTag): string {
+  const kind = tag.remarkKind;
+  if (kind !== undefined && tag.remarkKindKnown === false) {
+    return `The 1.0 parser doesn't recognize remark kind "${kind}"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.`;
+  }
+  return 'An undivided "@remarks" block is ambiguous between legacy prose and a 1.0 remark kind; review whether to use "@remarks - prose" or "@remarks <kind> - prose".';
+}
+
+/** Collects source ranges and issues for ambiguous legacy remarks. */
 function inspectAmbiguousRemarks(
   source: string,
   index: ReturnType<typeof createIndex>,
@@ -1023,21 +1040,13 @@ function inspectAmbiguousRemarks(
 
   for (const record of index.records) {
     for (const tag of record.authoredDocTags ?? []) {
-      if (
-        tag.canonicalName !== "remarks" ||
-        tag.hasDivider ||
-        (!tag.argument.trim() && !tag.proseText.trim()) ||
-        tag.span === undefined
-      ) {
-        continue;
-      }
+      if (!hasAmbiguousLegacyRemark(tag) || tag.span === undefined) continue;
       const range = sourceRangeForSpan(source, tag.span);
       if (range === undefined) continue;
       ranges.push(range);
       issues.push({
         code: "ambiguous-legacy-syntax",
-        reason:
-          'An undivided "@remarks" block is ambiguous between legacy prose and a 1.0 remark kind; review whether to use "@remarks - prose" or "@remarks <kind> - prose".',
+        reason: ambiguousRemarkReason(tag),
         ...range,
       });
     }
