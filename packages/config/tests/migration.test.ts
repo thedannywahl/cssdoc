@@ -98,6 +98,27 @@ test("migrates recognized legacy example labels without changing their meaning o
   expect(rerun.report).toEqual(result.report);
 });
 
+test.each([
+  {
+    line: "@example",
+    expected: "@example -",
+  },
+  {
+    line: "@example Keep this prose as the example body.",
+    expected: "@example - Keep this prose as the example body.",
+  },
+])("adds the required divider to a legacy example tag: $line", ({ line, expected }) => {
+  const source = ["/**", " * @component card", ` * ${line}`, " */", ".card {}"].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toContain(` * ${expected}`);
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(parseCssDocs(result.content)[0]?.examples).toEqual(parseCssDocs(source)[0]?.examples);
+});
+
 test("reports a divider-bearing legacy-looking example header for review", () => {
   const source = "/**\n * @component card\n * @example labels=[docs, demo] - Body.\n */\n.card {}";
   const result = migrateCssDocDirectivesText(source, {

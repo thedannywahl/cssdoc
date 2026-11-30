@@ -119,9 +119,10 @@ legacy prose tags: it adds required dividers and maps `@usage`, `@compat`, `@a11
 `@see`, and `@todo` to their 1.0 remark kinds. It keeps tag-scoped legacy directive IDs and reports
 them, and unknown IDs, for review. It also reports ambiguous legacy `@remarks` blocks, unrecognized
 remark kinds, and any remaining missing prose dividers identified by the 1.0 parser. It leaves those
-comments unchanged for author review, converts `@example labels=[...]` headers to positional labels
-without changing example bodies, and flags invalid example headers, removed `{@label}` tags,
-standalone `@interaction`/`@alias` metadata, and removed `@demo` integrations for manual updates.
+comments unchanged for author review, adds the required divider to safe legacy `@example` tags, and
+converts `@example labels=[...]` headers to positional labels without changing example bodies. It
+flags invalid example headers, removed `{@label}` tags, standalone `@interaction`/`@alias` metadata,
+and removed `@demo` integrations for manual updates.
 It writes a pending
 `.cssdoc-source-migration-journal.json` before editing, then records outcomes in
 `.cssdoc-source-migration-report.json`. Resume interrupted or reviewed runs with:

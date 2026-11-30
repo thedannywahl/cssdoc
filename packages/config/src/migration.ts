@@ -1135,36 +1135,59 @@ function legacyExampleLabelValues(argument: string): string | undefined {
   return labels.trim() ? labels : undefined;
 }
 
-/** Returns a safe example-header edit or a reportable unresolved header. */
-function inspectLegacyExampleLabels(
+/** Returns a safe example-tag edit or a reportable unresolved header. */
+function inspectLegacyExampleTag(
   source: string,
   tag: AuthoredDocTag,
 ): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
-  if (tag.canonicalName !== "example" || !tag.argument.trim().startsWith("labels=")) return {};
+  if (tag.canonicalName !== "example") return {};
   if (tag.span === undefined) return {};
 
   const range = sourceRangeForSpan(source, tag.span);
   if (range === undefined) return {};
-  const labels = legacyExampleLabelValues(tag.argument);
-  const headerEnd = range.start + tag.headerText.length;
-  const isRecognizedLegacyHeader = !tag.hasDivider && tag.exampleLabels !== undefined;
-  const sourceHeaderMatches = source.slice(range.start, headerEnd) === tag.headerText;
-  if (labels === undefined || !isRecognizedLegacyHeader || !sourceHeaderMatches) {
+  const argument = tag.argument.trim();
+  if (argument.startsWith("labels=")) {
+    const labels = legacyExampleLabelValues(tag.argument);
+    const headerEnd = range.start + tag.headerText.length;
+    const isRecognizedLegacyHeader = !tag.hasDivider && tag.exampleLabels !== undefined;
+    const sourceHeaderMatches = source.slice(range.start, headerEnd) === tag.headerText;
+    if (labels === undefined || !isRecognizedLegacyHeader || !sourceHeaderMatches) {
+      return {
+        issue: {
+          code: "unsupported-legacy-syntax",
+          reason: tag.hasDivider
+            ? 'The "@example labels=[…] -" header was not recognized as legacy label metadata; review its current body semantics before converting it.'
+            : 'The legacy "@example labels=[…]" header could not be converted safely; review its labels and header metadata.',
+          ...range,
+        },
+      };
+    }
+    return {
+      edit: {
+        start: range.start,
+        end: headerEnd,
+        text: `@example ${labels} -`,
+      },
+    };
+  }
+  if (tag.hasDivider) return {};
+
+  const nameEnd = range.start + tag.name.length + 1;
+  if (source.slice(range.start, nameEnd) !== `@${tag.name}`) {
     return {
       issue: {
         code: "unsupported-legacy-syntax",
-        reason: tag.hasDivider
-          ? 'The "@example labels=[…] -" header was not recognized as legacy label metadata; review its current body semantics before converting it.'
-          : 'The legacy "@example labels=[…]" header could not be converted safely; review its labels and header metadata.',
+        reason:
+          'The legacy "@example" source range could not be mapped safely; review it manually.',
         ...range,
       },
     };
   }
   return {
     edit: {
-      start: range.start,
-      end: headerEnd,
-      text: `@example ${labels} -`,
+      start: nameEnd,
+      end: nameEnd,
+      text: " -",
     },
   };
 }
@@ -1222,9 +1245,9 @@ function inspectLegacyExampleSyntax(
   const issues: SourceMigrationIssue[] = [];
   for (const record of index.records) {
     for (const tag of record.authoredDocTags ?? []) {
-      const exampleLabels = inspectLegacyExampleLabels(source, tag);
-      if (exampleLabels.edit !== undefined) edits.push(exampleLabels.edit);
-      if (exampleLabels.issue !== undefined) issues.push(exampleLabels.issue);
+      const exampleTag = inspectLegacyExampleTag(source, tag);
+      if (exampleTag.edit !== undefined) edits.push(exampleTag.edit);
+      if (exampleTag.issue !== undefined) issues.push(exampleTag.issue);
       const inlineLabelIssue = inspectRemovedInlineLabelTag(source, tag);
       if (inlineLabelIssue !== undefined) issues.push(inlineLabelIssue);
     }
