@@ -681,7 +681,7 @@ const SCOPED_RULE_MIGRATIONS = {
   "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
   "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
   "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
-  "members-unknown-component": { rule: "reference-not-found", tags: ["members"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
   "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
   "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
   "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
@@ -1635,7 +1635,7 @@ function inspectLegacyModifierMetadata(
   return issues;
 }
 
-/** Expands legacy @members lists into repeatable @member declarations. */
+/** Expands legacy parent-side member lists into repeatable @member declarations. */
 function legacyMembersEdit(
   source: string,
   tag: AuthoredDocTag,
@@ -1669,7 +1669,7 @@ function legacyMembersEdit(
   return { edit: { ...removal.edit, text: `${replacement}${lineEnding}` } };
 }
 
-/** Expands legacy @members lists into repeatable @member declarations. */
+/** Expands legacy parent-side member lists into repeatable @member declarations. */
 function inspectLegacyMembers(
   source: string,
   index: ReturnType<typeof createIndex>,

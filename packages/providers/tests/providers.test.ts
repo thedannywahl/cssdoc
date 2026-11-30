@@ -1416,12 +1416,12 @@ test("reference-not-found flags a @memberOf naming a record that isn't documente
   );
 });
 
-test("reference-not-found flags a @members entry naming a record that isn't documented", () => {
+test("reference-not-found flags a @member list naming a record that isn't documented", () => {
   const css = [
     "/**",
     " * @component tabs",
     " * @summary Tabs.",
-    " * @members tab, ghost-panel",
+    " * @member tab, ghost-panel",
     " */",
     ".tabs {}",
     "/**",
@@ -1432,7 +1432,7 @@ test("reference-not-found flags a @members entry naming a record that isn't docu
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
   const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
-  expect(unknowns.map((d) => d.tag)).toEqual(["members"]);
+  expect(unknowns.map((d) => d.tag)).toEqual(["member"]);
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("ghost-panel");
 });
@@ -1443,7 +1443,7 @@ test("reference-not-found also validates repeatable @member declarations", () =>
     " * @component tabs",
     " * @summary Tabs.",
     " * @member tab",
-    " * @member ghost-panel private",
+    " * @member ghost-panel {@restricted}",
     " */",
     ".tabs {}",
     "/**",
@@ -1454,7 +1454,7 @@ test("reference-not-found also validates repeatable @member declarations", () =>
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
   const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
-  expect(unknowns.map((d) => d.tag)).toEqual(["members"]);
+  expect(unknowns.map((d) => d.tag)).toEqual(["member"]);
   expect(unknowns).toHaveLength(1);
   expect(unknowns[0].message).toContain("ghost-panel");
 });
@@ -1464,7 +1464,7 @@ test("reference-not-found doesn't fire when every declared member is documented"
     "/**",
     " * @component tabs",
     " * @summary Tabs.",
-    " * @members tab, panel",
+    " * @member tab, panel",
     " */",
     ".tabs {}",
     "/**",
@@ -1487,7 +1487,7 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
     "/**",
     " * @component root",
     " * @summary Root.",
-    " * @members duplicate",
+    " * @member duplicate",
     " * @modifier -layout — @affects duplicate.before — Changes layout.",
     " */",
     ".root {}",
@@ -1510,7 +1510,7 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
     diagnostics
       .map(({ tag }) => tag)
       .toSorted((left, right) => (left ?? "").localeCompare(right ?? "")),
-  ).toEqual(["memberOf", "members", "modifier"]);
+  ).toEqual(["member", "memberOf", "modifier"]);
   expect(diagnostics.every(({ message }) => message.includes("2 documented records"))).toBe(true);
 });
 
@@ -1567,7 +1567,7 @@ test("restricted-member-outside-structure flags a restricted member absent from 
     "/**",
     " * @component side-nav-bar-item",
     " * @summary A side nav item.",
-    " * @memberOf side-nav-bar private",
+    " * @memberOf side-nav-bar {@restricted}",
     " */",
     ".side-nav-bar-item {}",
   ].join("\n");
@@ -1589,7 +1589,7 @@ test("restricted-member-outside-structure doesn't fire when the parent's structu
     "/**",
     " * @component side-nav-bar-item",
     " * @summary A side nav item.",
-    " * @memberOf side-nav-bar private",
+    " * @memberOf side-nav-bar {@restricted}",
     " */",
     ".side-nav-bar-item {}",
   ].join("\n");
@@ -1620,7 +1620,7 @@ test("missing-membership-reciprocity flags a parent @member without a child @mem
     "/**",
     " * @component tabs",
     " * @summary Tabs.",
-    " * @member tab private",
+    " * @member tab {@restricted}",
     " * @structure",
     " * .tabs {",
     " *   @component tab {}",
@@ -1653,7 +1653,7 @@ test("restricted-member-outside-structure doesn't fire when both sides agree and
     "/**",
     " * @component tabs",
     " * @summary Tabs.",
-    " * @member tab private",
+    " * @member tab {@restricted}",
     " * @structure",
     " * .tabs {",
     " *   @component tab {}",
@@ -1663,7 +1663,7 @@ test("restricted-member-outside-structure doesn't fire when both sides agree and
     "/**",
     " * @component tab",
     " * @summary Tab.",
-    " * @memberOf tabs private",
+    " * @memberOf tabs {@restricted}",
     " */",
     ".tab {}",
   ].join("\n");
@@ -1702,7 +1702,7 @@ test("restriction-mismatch keeps a one-sided restriction effective", () => {
   const css = [
     "/**",
     " * @component tabs",
-    " * @member tab private",
+    " * @member tab {@restricted}",
     " */",
     ".tabs {}",
     "/**",
@@ -1766,7 +1766,7 @@ test("restricted-member-outside-structure also checks a parent-only restricted c
   const css = [
     "/**",
     " * @component tabs",
-    " * @member tab private",
+    " * @member tab {@restricted}",
     " */",
     ".tabs {}",
     "/**",

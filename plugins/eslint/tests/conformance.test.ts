@@ -173,7 +173,7 @@ const FIXTURES: Fixture[] = [
       "/**",
       " * @component tabs",
       " * @summary - Tabs.",
-      " * @members tab, ghost-panel",
+      " * @member tab, ghost-panel",
       " */",
       ".tabs {}",
       "/**",

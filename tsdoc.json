@@ -52,7 +52,6 @@
     { "tagName": "@compat", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@related", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@memberOf", "syntaxKind": "block" },
-    { "tagName": "@members", "syntaxKind": "block" },
     { "tagName": "@member", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@private", "syntaxKind": "inline" },
     { "tagName": "@as", "syntaxKind": "inline" },

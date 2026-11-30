@@ -301,12 +301,12 @@ test("the model schema rejects the removed record kind", () => {
   expect(new Ajv().compile(cssDocSchema)(snapshot(removedKind))).toBe(false);
 });
 
-test("@members round-trips through JSON and validates against the schema", () => {
+test("@member lists round-trip through JSON and validate against the schema", () => {
   const css = `
 /**
  * @component tabs
  * @summary Tabs.
- * @members tab, panel
+ * @member tab, panel
  */
 .tabs {}
 `;

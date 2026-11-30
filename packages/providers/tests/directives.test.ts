@@ -40,7 +40,7 @@ test("legacy structure directive aliases stay scoped to structure references", (
     diagnostic("reference-not-found", 2, "structure"),
     diagnostic("reference-not-found", 2, "memberOf"),
     diagnostic("ambiguous-reference", 4, "structure"),
-    diagnostic("ambiguous-reference", 4, "members"),
+    diagnostic("ambiguous-reference", 4, "member"),
   ];
   expect(applyDirectives(diagnostics, source)).toEqual([diagnostics[1], diagnostics[3]]);
 });

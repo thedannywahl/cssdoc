@@ -115,8 +115,8 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
    * @container (width > 5px) - Narrow.
    * @element any, !<script>
    * @element links: <a>, !<button>
-   * @members item, panel
-   * @member item private
+   * @member item, panel
+   * @member item {@restricted}
    */
   .menu { color: var(--tone); }
   @property --tone {}

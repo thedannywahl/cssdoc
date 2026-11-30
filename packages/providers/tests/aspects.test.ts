@@ -387,7 +387,7 @@ test("custom hover sections show requested empty fields and omit disabled conten
 
 test("private members resolve through the parent's structure variants", () => {
   const index = createIndex(`/** @component tabs
- * @member tab private
+ * @member tab {@restricted}
  * @structure
  * @variant inline {
  *   .tabs { @component tab {} }
@@ -398,7 +398,7 @@ test("private members resolve through the parent's structure variants", () => {
  */
 .tabs {}
 /** @component tab
- * @memberOf tabs private
+ * @memberOf tabs {@restricted}
  */
 .tab {}
 `);

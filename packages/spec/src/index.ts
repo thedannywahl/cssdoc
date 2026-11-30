@@ -377,13 +377,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description:
       "Declares this record as a member of a parent record, optionally restricted to it.",
   },
-  // The inverse direction of `@memberOf`: a parent declares its members directly, comma-separated —
-  // for members that don't share a dotted name with this record.
-  {
-    name: "members",
-    kind: "block",
-    description: "Declares a parent's members directly, comma-separated.",
-  },
   // A repeatable parent-side member declaration; a list shares one restriction.
   {
     name: "member",

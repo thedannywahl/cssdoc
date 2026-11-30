@@ -103,7 +103,6 @@ const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "responsive",
   "member",
   "memberOf",
-  "members",
   "affects",
   "extends",
   "stage",

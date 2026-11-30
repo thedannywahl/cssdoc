@@ -511,9 +511,9 @@ export interface CssDocEntry {
    * optionally `private` (must only ever appear inside that parent). Absent when not authored.
    */
   memberOf?: CssMemberOf;
-  /** Member record names from `@members` — the inverse direction, declared on the parent. */
+  /** Names from the parent's `@member` declarations. */
   members?: string[];
-  /** Structured parent-side member declarations from repeated `@member` tags. */
+  /** Structured parent-side member declarations from `@member` tags. */
   memberDeclarations?: CssMemberDeclaration[];
   /** Where the record was authored, when position info is available (for source links). */
   source?: CssSource;

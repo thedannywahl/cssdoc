@@ -512,8 +512,6 @@ export interface ParsedDoc {
     /** Whether the relationship is restricted to that parent. */
     private: boolean;
   };
-  /** `@members <name>, <name>, …` — the inverse direction, when authored. */
-  members?: string[];
   /** Repeatable `@member` declarations on the parent record. */
   memberEntries: Array<{
     /** Name of the member record. */
@@ -1429,12 +1427,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     const { head, description } = splitDesc(rest);
 
     doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
-  },
-  members: (doc, rest) => {
-    doc.members = rest
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
   },
   memberOf: MEMBERSHIP_TAG,
   member: MEMBERSHIP_TAG,

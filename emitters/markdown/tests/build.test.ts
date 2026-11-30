@@ -56,7 +56,7 @@ test("does not duplicate a member declared from both sides", () => {
   try {
     buildCssApi({
       css: `/** @component panel
- * @members tab
+ * @member tab
  */ .panel {}
 /** @component tab
  * @memberOf panel

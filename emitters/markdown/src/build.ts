@@ -319,8 +319,8 @@ function memberLookup(entries: CssDocEntry[], baseHref: string) {
   // need to be nested in the parent's own `@structure` tree.
   const membersByParent = new Map<string, MemberLink[]>();
   addMemberOfLinks(membersByParent, entries, baseHref);
-  // `@members` declares the same relationship from the parent's side, for members whose name doesn't
-  // dot off this record — merged in, de-duped by name.
+  // `@member` declares the relationship from the parent's side, including names that don't dot off
+  // this record — merged in, de-duped by name.
   addDeclaredMemberLinks(membersByParent, entries, baseHref);
   return membersByParent;
 }

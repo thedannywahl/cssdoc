@@ -917,14 +917,14 @@ function unknownMembersDiagnostics(info: RecordInfo, context: RecordModelContext
         structureWarning(
           info,
           "reference-not-found",
-          `${AT_CHAR}members references "${memberName}", but no documented record with that name was found.`,
+          `${AT_CHAR}member references "${memberName}", but no documented record with that name was found.`,
           undefined,
-          "members",
+          "member",
         ),
       );
     } else if (candidateCount > 1) {
       result.push(
-        ambiguousRecordReference(info, memberName, candidateCount, "members", `${AT_CHAR}members`),
+        ambiguousRecordReference(info, memberName, candidateCount, "member", `${AT_CHAR}member`),
       );
     }
   }

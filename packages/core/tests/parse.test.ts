@@ -3649,14 +3649,25 @@ test("@memberOf parses the bare and legacy private forms", () => {
   expect(plain.memberOf).toBeUndefined();
 });
 
-test("@members declares a parent's members directly, comma-separated", () => {
+test("@member declares multiple parent-side members in one list", () => {
   const [tabs] = parseCssDocs(
-    `/**\n * @component tabs\n * @members tab, panel, item\n */\n.tabs {}`,
+    `/**\n * @component tabs\n * @member tab, panel, item\n */\n.tabs {}`,
   );
   expect(tabs.members).toEqual(["tab", "panel", "item"]);
+  expect(tabs.memberDeclarations).toEqual([
+    { name: "tab", private: false },
+    { name: "panel", private: false },
+    { name: "item", private: false },
+  ]);
 
   const [plain] = parseCssDocs(`/**\n * @component alert\n */\n.alert {}`);
   expect(plain.members).toBeUndefined();
+});
+
+test("legacy @members input no longer creates membership in the 1.0 parser", () => {
+  const [tabs] = parseCssDocs(`/**\n * @component tabs\n * @members tab, panel\n */\n.tabs {}`);
+  expect(tabs.members).toBeUndefined();
+  expect(tabs.memberDeclarations).toBeUndefined();
 });
 
 test("@member appends repeatable parent-side member declarations with the legacy marker", () => {
@@ -3685,9 +3696,9 @@ test("@member lists and @restricted preserve the membership constraint", () => {
   expect(item.memberOf).toEqual({ component: "tabs", private: true });
 });
 
-test("@members and @member merge in stable order with de-duplication", () => {
+test("repeated @member lists merge in stable order with de-duplication", () => {
   const [tabs] = parseCssDocs(
-    `/**\n * @component tabs\n * @members tab, panel\n * @member panel private\n * @member item\n */\n.tabs {}`,
+    `/**\n * @component tabs\n * @member tab, panel\n * @member panel {@restricted}\n * @member item\n */\n.tabs {}`,
   );
   expect(tabs.members).toEqual(["tab", "panel", "item"]);
   expect(tabs.memberDeclarations).toEqual([

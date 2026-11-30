@@ -459,7 +459,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
  * @component host
  * @summary - Host component.
  * @member vendor
- * @members ghost
+ * @member ghost
  * @structure
  * .host {
  *   .vendor {}

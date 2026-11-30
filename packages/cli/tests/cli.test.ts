@@ -144,18 +144,18 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
 
 test("generic reference rules honor tag-scoped and file-override severities", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
-  const names = ["memberOf", "members", "restricted-member-outside-structure", "modifier"];
+  const names = ["memberOf", "member", "restricted-member-outside-structure", "modifier"];
   const css = `
 /**
  * @component tabs
- * @members ghost-panel
+ * @member ghost-panel
  * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.
  */
 .tabs {}
 .tabs.-layout-stacked {}
 /**
  * @component tab
- * @memberOf tabs private
+ * @memberOf tabs {@restricted}
  */
 .tab {}
 /**
@@ -203,6 +203,7 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
             (name === "restricted-member-outside-structure" || violation.tag === name) &&
             violation.severity === "error",
         ),
+        `expected an error for ${name}; got ${JSON.stringify(global?.violations)}`,
       ).toBe(true);
       expect(
         overridden?.violations.some(

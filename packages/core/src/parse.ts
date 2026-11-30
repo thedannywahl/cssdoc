@@ -1419,11 +1419,6 @@ function applyWrapperDescriptions(doc: ParsedDoc): void {
 /** Combines member names and declarations while preserving private flags. */
 function entryMemberDeclarations(doc: ParsedDoc): NonNullable<CssDocEntry["memberDeclarations"]> {
   const memberDeclsByName = new Map<string, { name: string; private: boolean }>();
-  for (const memberName of doc.members ?? []) {
-    if (!memberDeclsByName.has(memberName)) {
-      memberDeclsByName.set(memberName, { name: memberName, private: false });
-    }
-  }
   for (const member of doc.memberEntries) {
     const existing = memberDeclsByName.get(member.name);
     if (existing) {

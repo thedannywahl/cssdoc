@@ -802,7 +802,7 @@ that diagnostic, and `null` resets an inherited tag-specific setting.
 checks AST-derived shadow parts, CSS states, and pseudo-elements for matching descriptions.
 `surface-not-found` replaces `name-not-in-css` for documented modifiers and parts, and also checks
 that documented pseudo-elements have a matching CSS selector.
-`reference-not-found` covers unresolved `@memberOf`, `@members`, and `@affects` references;
+`reference-not-found` covers unresolved `@memberOf`, `@member`, and `@affects` references;
 `@affects` is scoped to its containing `@modifier`. The config migrator preserves these scopes.
 Existing source directives using the former rule IDs remain supported as scoped aliases, so they
 don't widen suppression to unrelated surfaces or references.

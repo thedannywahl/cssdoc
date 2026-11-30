@@ -807,7 +807,7 @@ test("@memberOf private renders an 'only used within' note on the member's own p
       "/**",
       " * @component side-nav-bar-item",
       " * @summary A side nav item.",
-      " * @memberOf side-nav-bar private",
+      " * @memberOf side-nav-bar {@restricted}",
       " */",
       ".side-nav-bar-item {}",
     ].join("\n"),
@@ -1135,14 +1135,14 @@ test("buildCssApi cross-links @memberOf into the parent's Subcomponents section"
   expect(table).toContain("- [table-cell](/api/table-cell.md)");
 });
 
-test("buildCssApi cross-links @members into the parent's Subcomponents section, without the child declaring @memberOf back", () => {
+test("buildCssApi cross-links @member lists into the parent's Subcomponents section without child reciprocals", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-members-md-"));
   buildCssApi({
     css: [
       "/**",
       " * @component tabs",
       " * @summary Tabs.",
-      " * @members tab, panel",
+      " * @member tab, panel",
       " */",
       ".tabs {}",
       "/**",

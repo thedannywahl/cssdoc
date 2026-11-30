@@ -641,9 +641,6 @@ MemberTag :
     `@member` WhiteSpace MembersBody
     `@member` WhiteSpace MembersBody WhiteSpace InlineOpen `restricted` InlineClose
 
-MembersTag :
-    `@members` WhiteSpace MembersBody
-
 AnnotationsTag :
     `@annotations` WhiteSpace AnnotationBody
 
@@ -707,7 +704,6 @@ BlockTag :
     RelatedTag
     MemberOfTag
     MemberTag
-    MembersTag
     AnnotationsTag
     AnnotationTag
     RefTag

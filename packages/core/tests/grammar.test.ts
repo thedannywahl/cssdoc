@@ -90,8 +90,8 @@ test("parses annotation references, state descriptions, examples, and membership
  * @component card
  * @stage beta
  * @visibility internal
- * @memberOf panel private
- * @member title private
+ * @memberOf panel {@restricted}
+ * @member title {@restricted}
  * @cssproperty --gap <length> - Spacing.
  * @defaultValue 4px
  * @cssstate [aria-expanded="true"] - Expanded.

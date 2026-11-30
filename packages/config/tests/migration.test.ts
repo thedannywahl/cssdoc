@@ -63,7 +63,7 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
 });
 
-test("expands legacy member lists without changing the parsed membership", () => {
+test("expands legacy member lists into the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
     "\r\n",
   );
@@ -71,13 +71,14 @@ test("expands legacy member lists without changing the parsed membership", () =>
     sourceVersion: "0.20.x",
     path: "src/tabs.css",
   });
-  const membership = (content: string) => {
-    const entry = parseCssDocs(content)[0];
-    return { members: entry?.members, memberDeclarations: entry?.memberDeclarations };
-  };
-
   expect(result.content).toContain(" * @member tab\r\n * @member panel");
-  expect(membership(result.content)).toEqual(membership(source));
+  expect(parseCssDocs(result.content)[0]).toMatchObject({
+    members: ["tab", "panel"],
+    memberDeclarations: [
+      { name: "tab", private: false },
+      { name: "panel", private: false },
+    ],
+  });
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
@@ -772,7 +773,7 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
         ruleSeveritiesByTag: {
           part: { "undocumented-surface": "off" },
           csspart: { "undocumented-surface": "warn" },
-          members: { "reference-not-found": "error" },
+          member: { "reference-not-found": "error" },
           modifier: { "reference-not-found": "off" },
         },
       },
