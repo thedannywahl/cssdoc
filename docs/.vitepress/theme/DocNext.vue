@@ -6,6 +6,6 @@ import VersionBanner from "./VersionBanner.vue";
 
 <template>
   <DefaultTheme.Layout>
-    <template #layout-top><VersionBanner kind="next" /></template>
+    <template #layout-bottom><VersionBanner kind="next" /></template>
   </DefaultTheme.Layout>
 </template>
