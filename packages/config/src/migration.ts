@@ -164,11 +164,7 @@ const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
   todo: "todo",
 };
 /** Legacy prose-only tags that only need the 1.0 divider. */
-const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set([
-  "summary",
-  "deprecated",
-  "privateremarks",
-]);
+const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["summary", "deprecated"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 
@@ -1098,6 +1094,9 @@ function legacyProseTagReplacement(tag: AuthoredDocTag): string | undefined {
   const remarkKind = LEGACY_REMARK_TAGS[name];
   if (remarkKind !== undefined) {
     return tag.hasDivider ? `@remarks ${remarkKind}` : `@remarks ${remarkKind} -`;
+  }
+  if (name === "privateremarks") {
+    return tag.hasDivider ? "@remarks {@private}" : "@remarks {@private} -";
   }
   if (!tag.hasDivider && LEGACY_DIVIDER_TAGS.has(tag.canonicalName?.toLowerCase() ?? "")) {
     return `@${tag.name} -`;

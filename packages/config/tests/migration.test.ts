@@ -240,7 +240,7 @@ test.each([
   {
     tag: "@privateRemarks",
     body: "This detail is for maintainers.",
-    expected: "@privateRemarks - This detail is for maintainers.",
+    expected: "@remarks {@private} - This detail is for maintainers.",
   },
 ])("migrates legacy prose tag $tag without changing its body", ({ tag, body, expected }) => {
   const source = `/**\n * @component card\n * ${tag} ${body}\n */\n.card {}`;
@@ -251,6 +251,30 @@ test.each([
 
   expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("migrates private remarks with an existing divider and preserves continuation text", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @privateRemarks - Keep this implementation detail internal.",
+    " *   It applies to the legacy renderer.",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toContain(
+    "@remarks {@private} - Keep this implementation detail internal.\n *   It applies to the legacy renderer.",
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  const [entry] = parseCssDocs(result.content);
+  expect(
+    entry?.prose?.filter(({ tag }) => tag === "remarks").map(({ private: isPrivate }) => isPrivate),
+  ).toEqual([true]);
 });
 
 test.each(["eslint", "stylelint"] as const)(
