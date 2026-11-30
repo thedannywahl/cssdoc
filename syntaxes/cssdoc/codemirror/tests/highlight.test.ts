@@ -128,9 +128,9 @@ test.each(["memberOf", "member"])("highlights @%s names and private keywords", (
   });
 });
 
-test("does not highlight private in prose or treat @members as @member", () => {
+test("does not highlight private in prose or the removed @members tag", () => {
   expect(label("private")).toEqual([]);
-  expect(label("@members tab, panel")).toEqual([{ type: "tag", text: "@members" }]);
+  expect(label("@members tab, panel")).toEqual([]);
 });
 
 test("splits an inline {@link …} into punctuation, tag, and link text", () => {
