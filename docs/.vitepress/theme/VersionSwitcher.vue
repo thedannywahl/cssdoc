@@ -17,14 +17,14 @@ const currentPath = computed(() =>
     <div class="docs-version-switcher-menu">
       <a
         :href="docsVersionPath(currentPath, site.base, '1.0.0')"
-        :aria-current="!route.path.startsWith('/0.20.0/') ? 'page' : undefined"
+        :aria-current="!route.path.startsWith('/0.20/') ? 'page' : undefined"
       >
         <span>{{ CURRENT_DOCS_VERSION }}</span>
         <span class="docs-version-status">current</span>
       </a>
       <a
-        :href="docsVersionPath(currentPath, site.base, '0.20.0')"
-        :aria-current="route.path.startsWith('/0.20.0/') ? 'page' : undefined"
+        :href="docsVersionPath(currentPath, site.base, '0.20')"
+        :aria-current="route.path.startsWith('/0.20/') ? 'page' : undefined"
       >
         <span>{{ LEGACY_DOCS_VERSION }}</span>
       </a>
