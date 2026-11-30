@@ -6,6 +6,7 @@ import { applyDirectives, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
 import {
+  CssDocConfigFile,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -43,6 +44,51 @@ test("migrates selected files and persists a report after writing", () => {
       ),
     ).toEqual(result.report);
     expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
+  });
+});
+
+test("migrates inherited and file-scoped rule settings with equivalent effective severities", () => {
+  withProject((root) => {
+    writeFileSync(
+      join(root, "base.json"),
+      `{
+  "rules": {
+    "name-not-in-css": "warn",
+    "private-member-orphaned": "error"
+  }
+}`,
+    );
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      `{
+  "extends": ["./base.json"],
+  "overrides": [{
+    "files": "src/**/*.css",
+    "rules": { "undocumented-modifier": "error" }
+  }]
+}`,
+    );
+
+    const result = migrateConfigFiles({
+      root,
+      files: ["base.json", "cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
+    expect(result.report.files).toEqual([
+      expect.objectContaining({ path: "base.json", status: "migrated", issues: [] }),
+      expect.objectContaining({ path: "cssdoc.json", status: "migrated", issues: [] }),
+    ]);
+    expect(config.hasErrors).toBe(false);
+    expect(config.ruleSeverities["restricted-member-outside-structure"]).toBe("error");
+    expect(config.ruleSeveritiesByTagForFile(join(root, "src/card.css"))).toMatchObject({
+      modifier: {
+        "surface-not-found": "warn",
+        "undocumented-surface": "error",
+      },
+      part: { "surface-not-found": "warn" },
+    });
   });
 });
 
