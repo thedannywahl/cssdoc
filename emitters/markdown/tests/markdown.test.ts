@@ -1277,6 +1277,23 @@ test("classNames.stage only applies to the record's own stage", () => {
   expect(md).not.toContain("<span class=");
 });
 
+test("targeted remarks render beside their modifier without duplication or private leakage", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Replace old variant.
+ * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
+ */
+.card {}
+.card--old {}`);
+  const md = renderEntry(entry);
+  expect(md).toContain("_Deprecated_ — Replace old variant.");
+  expect(md).not.toContain("Private migration detail.");
+  expect(md.match(/Replace old variant\./gu)).toHaveLength(1);
+
+  const privateMd = renderEntry(entry, { includePrivate: true });
+  expect(privateMd).toContain("Private migration detail.");
+});
+
 test("an @interaction-flagged modifier renders an Interaction marker in the Modifiers table", () => {
   const [circle] = parseCssDocs(
     `/**\n * @component progress-circle\n` +

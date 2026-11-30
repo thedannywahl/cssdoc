@@ -17,8 +17,10 @@ import {
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   projectPublicSnapshot,
+  resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type TargetedModifierRemark,
 } from "@cssdoc/index";
 import {
   AMPERSAND_CHAR,
@@ -139,8 +141,8 @@ function deprecatedSection(entry: CssDocEntry): string[] {
 }
 
 /** Renders record remarks using their configured prose mode. */
-function remarksSection(entry: CssDocEntry): string[] {
-  if (!entry.remarks) return [];
+function remarksSection(entry: CssDocEntry, omitRecordRemarks: boolean): string[] {
+  if (!entry.remarks || omitRecordRemarks) return [];
   const mode = entry.prose?.find((body) => body.field === "remarks")?.mode;
   return [renderProse(entry.remarks, false, mode)];
 }
@@ -155,12 +157,16 @@ function pageMeta(entry: CssDocEntry): string[] {
 }
 
 /** Builds the record page introduction and metadata. */
-function pageIntro(entry: CssDocEntry, indexHref: string | undefined): string[] {
+function pageIntro(
+  entry: CssDocEntry,
+  indexHref: string | undefined,
+  omitRecordRemarks: boolean,
+): string[] {
   return [
     ...pageIndexLink(indexHref),
     pageHeading(entry),
     ...deprecatedSection(entry),
-    ...remarksSection(entry),
+    ...remarksSection(entry, omitRecordRemarks),
     ...pageMeta(entry),
   ];
 }
@@ -195,9 +201,12 @@ export function renderPage(
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
   });
-  const parts = pageIntro(entry, options.indexHref);
+  const targeted = resolveTargetedModifierRemarks(entry, {
+    includePrivate: options.includePrivate,
+  });
+  const parts = pageIntro(entry, options.indexHref, targeted.omitRecordRemarks);
   const section = pageSection(parts);
-  htmlMemberSections(entry, section);
+  htmlMemberSections(entry, section, targeted.byModifier);
   htmlStateSections(entry, section);
   htmlDeclarationSections(entry, section);
   htmlClosingSections(entry, options.exampleFilter, section);
@@ -208,32 +217,50 @@ export function renderPage(
 type HtmlSection = (title: string, html: string) => void;
 
 /** Formats deprecation and alias details for one modifier. */
-function modifierStatusDetails(modifier: CssDocEntry["modifiers"][number]): string[] {
+function modifierStatusDetails(
+  modifier: CssDocEntry["modifiers"][number],
+  targeted: readonly TargetedModifierRemark[],
+): string[] {
   const details: string[] = [];
   if (modifier.deprecated) {
     const via = modifier.deprecated.canonical
       ? `use ${code(`.${modifier.deprecated.canonical}`)}`
       : prose(modifier.deprecated.note);
-    details.push(`<em>Deprecated</em> — ${via}`);
+    const guidance = targeted
+      .filter(({ kind }) => kind === "deprecation")
+      .map(({ text, mode }) => renderProse(text, true, mode));
+    const notes = [via, ...guidance].filter(Boolean);
+    details.push(`<em>Deprecated</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`);
   }
   if (modifier.alias) {
     const via = modifier.alias.canonical
       ? `maps to ${code(`.${modifier.alias.canonical}`)}`
       : prose(modifier.alias.note);
-    details.push(`<em>Alias</em> — ${via}`);
+    const guidance = targeted
+      .filter(({ kind }) => kind === "alias")
+      .map(({ text, mode }) => renderProse(text, true, mode));
+    const notes = [via, ...guidance].filter(Boolean);
+    details.push(`<em>Alias</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`);
   }
   return details;
 }
 
 /** Builds a table row for a modifier and its status or description. */
-function modifierRow(modifier: CssDocEntry["modifiers"][number]): string[] {
-  const details = modifierStatusDetails(modifier);
+function modifierRow(
+  modifier: CssDocEntry["modifiers"][number],
+  targeted: readonly TargetedModifierRemark[],
+): string[] {
+  const details = modifierStatusDetails(modifier, targeted);
   const description = details.length > 0 ? details.join(" ") : prose(modifier.description) || "—";
   return [code(`.${modifier.name}`), description];
 }
 
 /** Renders annotation, modifier, part, and pseudo-element tables. */
-function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
+function htmlMemberSections(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): void {
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
   section(
@@ -255,7 +282,7 @@ function htmlMemberSections(entry: CssDocEntry, section: HtmlSection): void {
     "Modifiers",
     table(
       ["Modifier", "Description"],
-      entry.modifiers.map((modifier) => modifierRow(modifier)),
+      entry.modifiers.map((modifier) => modifierRow(modifier, targeted.get(modifier.name) ?? [])),
     ),
   );
   section(

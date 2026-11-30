@@ -135,6 +135,22 @@ test("summarizes less common component facets and modifier guidance", () => {
   expect(digest).toContain("- Accessibility: Provide a label.");
 });
 
+test("targeted remarks render beside their modifier without private leakage", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Replace old variant.
+ * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
+ */
+.card {}
+.card--old {}`);
+  const digest = renderLlms([entry]);
+  expect(digest).toContain("deprecated Replace old variant.");
+  expect(digest).not.toContain("Private migration detail.");
+
+  const privateDigest = renderLlms([entry], { includePrivate: true });
+  expect(privateDigest).toContain("Private migration detail.");
+});
+
 test("writes a digest to a nested output path from embedded CSS", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-llms-"));
   try {

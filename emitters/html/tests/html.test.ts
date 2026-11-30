@@ -84,6 +84,23 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
   expect(html).not.toContain("<script>");
 });
 
+test("targeted remarks render beside their modifier without duplication or private leakage", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Replace old variant.
+ * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
+ */
+.card {}
+.card--old {}`);
+  const html = renderPage(entry);
+  expect(html).toContain("<em>Deprecated</em> — Replace old variant.");
+  expect(html).not.toContain("Private migration detail.");
+  expect(html.match(/Replace old variant\./gu)).toHaveLength(1);
+
+  const privateHtml = renderPage(entry, { includePrivate: true });
+  expect(privateHtml).toContain("Private migration detail.");
+});
+
 test("repeated identical remarks use the selected occurrence's mode", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain", remarkKinds: { usage: "markdown" } });

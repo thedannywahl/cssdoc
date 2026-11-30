@@ -21,8 +21,10 @@ import {
 } from "@cssdoc/core";
 import {
   projectPublicSnapshot,
+  resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type TargetedModifierRemark,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
@@ -642,6 +644,9 @@ function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] 
 
 /** Adds deprecation, private-membership, and remarks notices. */
 function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
+  const targetedRemarks = resolveTargetedModifierRemarks(entry, {
+    includePrivate: options.includePrivate,
+  });
   if (entry.deprecated) {
     lines.push(
       "> [!WARNING]",
@@ -656,15 +661,19 @@ function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: st
       : `\`${entry.memberOf.component}\``;
     lines.push("> [!NOTE]", `> Only used within ${parentLabel}.`, "");
   }
-  if (entry.remarks) {
-    const prose = entry.prose?.find((body) => body.field === "remarks");
-    lines.push(
-      prose?.mode === "plain"
-        ? plainProse(entry.remarks)
-        : safeMarkdownBlock(prose ? entry.remarks : normalizeProseMarkdown(entry.remarks)),
-      "",
-    );
-  }
+  lines.push(...recordRemarksNotice(entry, targetedRemarks.omitRecordRemarks));
+}
+
+/** Renders record-level remarks unless their effective body was attached to a modifier. */
+function recordRemarksNotice(entry: CssDocEntry, omitRecordRemarks: boolean): string[] {
+  if (!entry.remarks || omitRecordRemarks) return [];
+  const prose = entry.prose?.find((body) => body.field === "remarks");
+  return [
+    prose?.mode === "plain"
+      ? plainProse(entry.remarks)
+      : safeMarkdownBlock(prose ? entry.remarks : normalizeProseMarkdown(entry.remarks)),
+    "",
+  ];
 }
 
 /** Adds release metadata, decorators, and an optional source link. */
@@ -782,20 +791,29 @@ function modifierSections(
   fragments: Fragments,
 ): void {
   if (entry.modifiers.length > 0) {
-    const rows = entry.modifiers.map((m) => modifierRow(m, options));
+    const targeted = resolveTargetedModifierRemarks(entry, {
+      includePrivate: options.includePrivate,
+    });
+    const rows = entry.modifiers.map((m) =>
+      modifierRow(m, options, targeted.byModifier.get(m.name) ?? []),
+    );
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }
 }
 
 /** Renders a modifier row with its status, interaction, or affects marker. */
-function modifierRow(m: CssDocEntry["modifiers"][number], options: RenderEntryOptions): string[] {
+function modifierRow(
+  m: CssDocEntry["modifiers"][number],
+  options: RenderEntryOptions,
+  targeted: readonly TargetedModifierRemark[],
+): string[] {
   const aliasFromDescription: { canonical?: string; note?: string } | undefined =
     !m.alias && m.description?.match(ALIAS_PREFIX)
       ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
       : undefined;
   const alias = m.alias ?? aliasFromDescription;
   if (m.deprecated || alias) {
-    return modifierStatusRow(m, options, alias, Boolean(aliasFromDescription));
+    return modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted);
   }
   if (m.interaction) return interactionModifierRow(m, options);
   if (m.affects?.length) return affectsModifierRow(m, options);
@@ -833,19 +851,22 @@ function affectsModifierRow(
 function deprecatedModifierNote(
   modifier: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
+  targeted: readonly TargetedModifierRemark[],
 ): string | undefined {
   if (!modifier.deprecated) return undefined;
   const via = modifier.deprecated.canonical
     ? `use \`.${modifier.deprecated.canonical}\`.`
     : (modifier.deprecated.note ?? "");
   const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-  return `${marker} — ${escProse(via)}`;
+  const details = modifierNoteDetails(via, "deprecation", targeted);
+  return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
 }
 
 /** Formats an alias marker and its canonical target or note. */
 function aliasModifierNote(
   alias: { canonical?: string; note?: string } | undefined,
   options: RenderEntryOptions,
+  targeted: readonly TargetedModifierRemark[],
 ): string | undefined {
   if (!alias) return undefined;
   const link = alias.note?.match(INLINE_LINK)?.[1];
@@ -854,7 +875,20 @@ function aliasModifierNote(
     ? `maps to \`.${canonicalLink}\`.`
     : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
   const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-  return `${marker} — ${escProse(via)}`;
+  const details = modifierNoteDetails(via, "alias", targeted);
+  return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
+}
+
+/** Escapes the base relationship note and any targeted prose for one status marker. */
+function modifierNoteDetails(
+  via: string,
+  kind: "deprecation" | "alias",
+  targeted: readonly TargetedModifierRemark[],
+): string[] {
+  return [
+    ...(via ? [escProse(via)] : []),
+    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => escProse(text)),
+  ];
 }
 
 /** Combines deprecation, alias, and description text for a modifier row. */
@@ -863,10 +897,11 @@ function modifierStatusRow(
   options: RenderEntryOptions,
   alias: { canonical?: string; note?: string } | undefined,
   aliasFromDescription: boolean,
+  targeted: readonly TargetedModifierRemark[],
 ): string[] {
   const notes = [
-    deprecatedModifierNote(m, options),
-    aliasModifierNote(alias, options),
+    deprecatedModifierNote(m, options, targeted),
+    aliasModifierNote(alias, options, targeted),
     ...(m.description && !aliasFromDescription ? [escProse(m.description)] : []),
   ].filter((note): note is string => note !== undefined);
   return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];

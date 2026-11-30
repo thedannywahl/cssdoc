@@ -1,13 +1,16 @@
-import type {
-  CssAnimation,
-  CssDocReference,
-  CssFunction,
-  CssLayer,
-  CssPart,
-  CssPropertyDeclared,
-  CssSlot,
-  CssTokenConsumed,
-  ReferenceMemberKind,
+import {
+  CssDocConfiguration,
+  scanInlineMetadata,
+  type CssAnimation,
+  type CssDocEntry,
+  type CssDocReference,
+  type CssFunction,
+  type CssLayer,
+  type CssPart,
+  type CssPropertyDeclared,
+  type CssSlot,
+  type CssTokenConsumed,
+  type ReferenceMemberKind,
 } from "@cssdoc/core";
 import {
   generate,
@@ -63,6 +66,105 @@ export interface SelectorMemberOccurrence {
   selector: string;
   /** Source range of the occurrence, when available. */
   span?: SourceSpan;
+}
+
+/** Targeted deprecation or alias guidance preserved from a remarks block. */
+export interface TargetedModifierRemark {
+  /** Relationship that the remark describes. */
+  kind: "deprecation" | "alias";
+  /** Authored prose body. */
+  text: string;
+  /** Effective prose interpretation. */
+  mode: "plain" | "markdown";
+}
+
+/** Targeted modifier remarks resolved for rendering. */
+export interface TargetedModifierRemarks {
+  /** Guidance associated with each model modifier name. */
+  byModifier: ReadonlyMap<string, readonly TargetedModifierRemark[]>;
+  /** True when the effective record remarks were consumed by a valid targeted modifier remark. */
+  omitRecordRemarks: boolean;
+}
+
+/** Extracts a `{@for}` selector from one parsed remarks header. */
+function targetedModifierSubject(
+  header: string,
+  configuration: CssDocConfiguration,
+): string | undefined {
+  const metadata = scanInlineMetadata(header, configuration).find((item) => item.tag === "for");
+  return metadata
+    ? header.slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0)).trim()
+    : undefined;
+}
+
+/** Checks whether one modifier has the relationship described by a targeted remark. */
+function hasModifierRelationship(
+  modifier: CssDocEntry["modifiers"][number],
+  kind: "deprecation" | "alias",
+): boolean {
+  return kind === "deprecation" ? modifier.deprecated !== undefined : modifier.alias !== undefined;
+}
+
+/** Resolves a model selector to an equivalent selector key. */
+function modifierSelectorKey(modifier: CssDocEntry["modifiers"][number]): SelectorKey {
+  return selectorKey(modifier.selector ?? `.${modifier.name}`, "modifier");
+}
+
+/** Returns the modifier uniquely identified by a targeted remark subject. */
+function resolveTargetedRemarkModifier(
+  entry: CssDocEntry,
+  kind: "deprecation" | "alias",
+  subject: string,
+): CssDocEntry["modifiers"][number] | undefined {
+  const subjectKey = selectorKey(subject, "modifier");
+  if (subjectKey.status !== "valid") return undefined;
+  const candidates = entry.modifiers.filter((modifier) => {
+    if (!hasModifierRelationship(modifier, kind)) return false;
+    const key = modifierSelectorKey(modifier);
+    return key.status === "valid" && key.key === subjectKey.key;
+  });
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+/** Narrows one remarks body to public targeted modifier guidance. */
+function targetedRemarkKind(
+  body: NonNullable<CssDocEntry["prose"]>[number],
+  includePrivate: boolean,
+): "deprecation" | "alias" | undefined {
+  if (body.tag !== "remarks" || (body.private === true && !includePrivate)) return undefined;
+  return body.remarkKind === "deprecation" || body.remarkKind === "alias"
+    ? body.remarkKind
+    : undefined;
+}
+
+/**
+ * Resolves valid `@remarks deprecation|alias {@for ...}` blocks to one matching modifier.
+ *
+ * Public-model projection removes private prose before this helper runs. When private output is
+ * explicitly requested, `includePrivate` retains the corresponding targeted guidance.
+ */
+export function resolveTargetedModifierRemarks(
+  entry: CssDocEntry,
+  options: { includePrivate?: boolean; configuration?: CssDocConfiguration } = {},
+): TargetedModifierRemarks {
+  const configuration = options.configuration ?? new CssDocConfiguration();
+  const byModifier = new Map<string, TargetedModifierRemark[]>();
+  let omitRecordRemarks = false;
+
+  for (const body of entry.prose ?? []) {
+    const kind = targetedRemarkKind(body, options.includePrivate === true);
+    if (!kind) continue;
+    const subject = targetedModifierSubject(body.header, configuration);
+    if (!subject) continue;
+    const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
+    if (modifier === undefined) continue;
+    const remarks = byModifier.get(modifier.name) ?? [];
+    remarks.push({ kind, text: body.text, mode: body.mode });
+    byModifier.set(modifier.name, remarks);
+    if (body.field === "remarks" && entry.remarks === body.text) omitRecordRemarks = true;
+  }
+
+  return { byModifier, omitRecordRemarks };
 }
 
 /** One indexed source and its explicitly assigned portable source key, when available. */

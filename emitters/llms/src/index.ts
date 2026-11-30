@@ -12,8 +12,10 @@ import { type CssDocEntry, type CssModifier, literalMarkdownText } from "@cssdoc
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   projectPublicSnapshot,
+  resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type TargetedModifierRemark,
 } from "@cssdoc/index";
 import { WHITESPACE_RUN } from "@cssdoc/regex";
 
@@ -47,25 +49,35 @@ function modifierTag(
   label: string,
   canonical: string | undefined,
   note: string | undefined,
+  targeted: readonly TargetedModifierRemark[],
+  kind: "deprecation" | "alias",
 ): string {
   const via = canonical ? `→ \`-${stripDash(canonical)}\`` : clean(note);
-  return `${label} ${via}`.trim();
+  const details = [
+    via,
+    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => clean(text)),
+  ].filter(Boolean);
+  return `${label}${details.length > 0 ? ` ${details.join("; ")}` : ""}`;
 }
 
 /** Collects deprecation and alias markers for a modifier. */
-function modifierTags(m: CssModifier): string[] {
+function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string[] {
   const tags: string[] = [];
   if (m.deprecated) {
-    tags.push(modifierTag("deprecated", m.deprecated.canonical, m.deprecated.note));
+    tags.push(
+      modifierTag("deprecated", m.deprecated.canonical, m.deprecated.note, targeted, "deprecation"),
+    );
   }
-  if (m.alias) tags.push(modifierTag("alias", m.alias.canonical, m.alias.note));
+  if (m.alias) {
+    tags.push(modifierTag("alias", m.alias.canonical, m.alias.note, targeted, "alias"));
+  }
   return tags;
 }
 
 /** Renders one modifier and its optional relationship or description. */
-function modifier(m: CssModifier): string {
+function modifier(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string {
   const selector = `-${stripDash(m.name)}`;
-  const tags = modifierTags(m);
+  const tags = modifierTags(m, targeted);
   if (tags.length > 0) {
     return `\`${selector}\` (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
@@ -97,33 +109,46 @@ export function renderLlms(
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  for (const entry of sorted) renderDigestEntry(entry, lines);
+  for (const entry of sorted) renderDigestEntry(entry, lines, options.includePrivate === true);
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
 /** Appends one record's non-empty facets to the digest. */
-function renderDigestEntry(e: CssDocEntry, lines: string[]): void {
+function renderDigestEntry(e: CssDocEntry, lines: string[], includePrivate: boolean): void {
   const kind = e.kind === "component" ? "" : ` (${e.kind})`;
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
   if (e.summary) lines.push(clean(e.summary));
   if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
-  appendDigestFacets(e, lines);
+  const targeted = resolveTargetedModifierRemarks(e, { includePrivate }).byModifier;
+  appendDigestFacets(e, lines, targeted);
 }
 
 /** Appends all populated facets for one record. */
-function appendDigestFacets(e: CssDocEntry, lines: string[]): void {
-  appendDigestCommonFacets(e, lines);
+function appendDigestFacets(
+  e: CssDocEntry,
+  lines: string[],
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): void {
+  appendDigestCommonFacets(e, lines, targeted);
   appendDigestCssFacets(e, lines);
   lines.push("");
 }
 
 /** Appends modifier, annotation, reference, and component-member facets. */
-function appendDigestCommonFacets(e: CssDocEntry, lines: string[]): void {
+function appendDigestCommonFacets(
+  e: CssDocEntry,
+  lines: string[],
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): void {
   const annotations = e.annotations ?? [];
   const refs = e.refs ?? [];
-  appendDigestFacet(lines, "Modifiers", e.modifiers.map(modifier));
+  appendDigestFacet(
+    lines,
+    "Modifiers",
+    e.modifiers.map((item) => modifier(item, targeted.get(item.name) ?? [])),
+  );
   appendDigestFacet(
     lines,
     "Annotations",

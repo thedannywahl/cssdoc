@@ -21,6 +21,7 @@ import {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
+  resolveTargetedModifierRemarks,
 } from "../src/index.ts";
 
 const CSS = `
@@ -57,6 +58,44 @@ test("snapshot projection keeps private targets in its lookup and respects expli
       lookupFor: () => ({ workspace: { complete: false, sources: [{ index }] } }),
     }),
   ).toThrow("Cannot establish reference visibility");
+});
+
+test("targeted modifier remarks resolve by CSS selector identity and preserve privacy", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - Replace the old variant.
+ * @remarks deprecation {@for .card--old} {@private} - Internal migration detail.
+ */
+.card {}
+.card--old {}`);
+  const entry = index.entries[0];
+  if (entry === undefined) throw new Error("Expected the card entry.");
+
+  const publicGuidance = resolveTargetedModifierRemarks(entry);
+  expect(publicGuidance.byModifier.get("card--old")).toEqual([
+    { kind: "deprecation", text: "Replace the old variant.", mode: "markdown" },
+  ]);
+  expect(publicGuidance.omitRecordRemarks).toBe(true);
+
+  const privateGuidance = resolveTargetedModifierRemarks(entry, { includePrivate: true });
+  expect(privateGuidance.byModifier.get("card--old")).toHaveLength(2);
+
+  const attributeIndex = createIndex(
+    `/** @component card
+ * @modifier [data-variant=ghost] - @deprecated
+ * @remarks deprecation {@for [data-variant = "ghost"]} - Replace the ghost variant.
+ */
+.card {}
+.card[data-variant = "ghost"] {}`,
+    {
+      modifierConvention: { structure: "attribute", separator: "data-" },
+    },
+  );
+  const attributeEntry = attributeIndex.entries[0];
+  if (attributeEntry === undefined) throw new Error("Expected the attribute card entry.");
+  expect(
+    resolveTargetedModifierRemarks(attributeEntry).byModifier.get('data-variant="ghost"'),
+  ).toEqual([{ kind: "deprecation", text: "Replace the ghost variant.", mode: "markdown" }]);
 });
 
 test("public model projection removes private targets from mirrored prose without mutation", () => {
