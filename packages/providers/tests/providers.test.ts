@@ -418,8 +418,8 @@ test("unknown inline tags exclude registered tags and Markdown code", () => {
   );
   const source = `/**
  * @component button
- * @summary - See {@link button}, {@customInline value}, {@typo value}, and \`{@code}\`.
- * @example labels=[demo] - Code example.
+ * @summary - See {@link button}, {@customInline value}, {@typo value}, {@label demo}, and \`{@code}\`.
+ * @example demo - Code example.
  * \`\`\`ts
  * {@fenced}
  * \`\`\`
@@ -428,16 +428,15 @@ test("unknown inline tags exclude registered tags and Markdown code", () => {
   const diagnostics = lintModel(createIndex(source, { configuration })).filter(
     ({ rule }) => rule === "unknown-inline-tag",
   );
-  expect(diagnostics).toHaveLength(1);
-  expect(diagnostics[0]).toMatchObject({
-    message: 'Unknown inline tag "{@typo}".',
-    span: {
-      start: {
-        line: 3,
-        column: source.split("\n")[2].indexOf("{@typo") + 1,
-      },
-    },
-  });
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.map(({ message }) => message)).toEqual([
+    'Unknown inline tag "{@typo}".',
+    'Unknown inline tag "{@label}".',
+  ]);
+  expect(diagnostics.map(({ span }) => span?.start)).toEqual([
+    { line: 3, column: source.split("\n")[2].indexOf("{@typo") + 1 },
+    { line: 3, column: source.split("\n")[2].indexOf("{@label") + 1 },
+  ]);
 });
 
 test("custom inline metadata enforces configured parent scopes and argument presence", () => {

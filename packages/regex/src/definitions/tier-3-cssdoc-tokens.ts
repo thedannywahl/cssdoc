@@ -536,7 +536,7 @@ export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = 
     fixtures: {
       passes: [
         { input: "{@link https://example.com}", note: "with URL" },
-        { input: "{@label foo}", note: "with label" },
+        { input: "{@customInline value}", note: "with custom tag" },
         { input: "{@link target" },
       ],
       fails: [

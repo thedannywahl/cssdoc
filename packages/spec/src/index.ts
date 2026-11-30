@@ -436,11 +436,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     headerOnly: true,
     description: "Targets modifier guidance in a @remarks header.",
   },
-  {
-    name: "label",
-    kind: "inline",
-    description: "An inline label for a @structure/@example annotation.",
-  },
 ];
 
 /** The names (without `@`) of every standard tag, in canonical order. */

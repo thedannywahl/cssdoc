@@ -34,6 +34,10 @@ test("the removed record tag is absent from the standard vocabulary", () => {
   expect(CSSDOC_TAG_NAMES).not.toContain("layout");
 });
 
+test("the removed inline example-label tag is absent from the standard vocabulary", () => {
+  expect(CSSDOC_TAG_NAMES).not.toContain("label");
+});
+
 test("every alias points at a real canonical tag of the same kind", () => {
   for (const tag of CSSDOC_TAGS) {
     if (!tag.aliasFor) continue;
@@ -56,7 +60,6 @@ test("exposes the groups grammars need", () => {
     "inherits",
     "profile",
     "for",
-    "label",
   ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
   expect(cssdocTagNamesByArgument("part-name")).toEqual(["part", "csspart", "wrapper", "slot"]);

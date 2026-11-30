@@ -28,7 +28,7 @@ template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embe
 | [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                           |
 | [Annotations and refs](#annotations-and-refs)                 | `@annotations`, `@ref`                                                            |
 | [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                           |
-| [Inline tags](#inline-tags)                                   | `{@link}`, `{@inheritDoc}`, `{@label}`                                            |
+| [Inline tags](#inline-tags)                                   | `{@link}`, `{@inheritDoc}`                                                        |
 | [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples            |
 
 ## Record tags
@@ -461,7 +461,7 @@ options.
 
 ## Inline tags
 
-Inside prose: `{@link <ref>}`, `{@inheritDoc <ref>}`, `{@label <id>}`. A reference targets a modifier
-(`-x`), a part (`.x`), or a record name.
+Inside prose: `{@link <ref>}` and `{@inheritDoc <ref>}`. A reference targets a modifier (`-x`), a
+part (`.x`), or a record name.
 
 See [CssReference](/guide/grammar#production-cssreference) for the inline reference grammar.

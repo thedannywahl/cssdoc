@@ -275,9 +275,6 @@ LinkTag :
 InheritDocTag :
     InlineOpen `inheritDoc` WhiteSpace CssReference InlineClose
 
-LabelTag :
-    InlineOpen `label` WhiteSpace Identifier InlineClose
-
 PrivateTag :
     InlineOpen `private` InlineClose
 
@@ -323,7 +320,6 @@ HeaderMetadata :
 InlineTag :
     LinkTag
     InheritDocTag
-    LabelTag
     PrivateTag
 
 DescriptionAtom :
