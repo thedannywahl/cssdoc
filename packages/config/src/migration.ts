@@ -1635,7 +1635,7 @@ function inspectLegacyModifierMetadata(
   return issues;
 }
 
-/** Expands legacy parent-side member lists into repeatable @member declarations. */
+/** Renames a legacy parent-side list to the canonical @member tag. */
 function legacyMembersEdit(
   source: string,
   tag: AuthoredDocTag,
@@ -1663,13 +1663,12 @@ function legacyMembersEdit(
     source.length,
   );
   const lineEnding = source.slice(lineEnd, removal.edit.end);
-  const separator = lineEnding || (source.includes("\r\n") ? "\r\n" : "\n");
   const prefix = source.slice(removal.edit.start, range.start);
-  const replacement = names.map((name) => `${prefix}@member ${name}`).join(separator);
+  const replacement = `${prefix}@member ${names.join(", ")}`;
   return { edit: { ...removal.edit, text: `${replacement}${lineEnding}` } };
 }
 
-/** Expands legacy parent-side member lists into repeatable @member declarations. */
+/** Migrates legacy parent-side member lists to the canonical @member tag. */
 function inspectLegacyMembers(
   source: string,
   index: ReturnType<typeof createIndex>,
@@ -1686,7 +1685,7 @@ function inspectLegacyMembers(
       if (result.reason !== undefined) {
         issues.push({
           code: "unsupported-legacy-syntax",
-          reason: `The legacy "@members" list couldn't be migrated safely. ${result.reason} Rewrite it as repeatable "@member" declarations.`,
+          reason: `The legacy "@members" list couldn't be migrated safely. ${result.reason} Rewrite it as a comma-separated "@member" list.`,
           ...range,
         });
       }

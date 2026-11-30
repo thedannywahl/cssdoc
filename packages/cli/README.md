@@ -119,10 +119,10 @@ legacy prose tags by adding required dividers and mapping `@usage`, `@compat`, `
 `@accessibility`, `@see`, and `@todo` to their 1.0 remark kinds; it maps `@privateRemarks` to a
 private `@remarks` block. Single-line `@summary` tags move to record-header prose. Isolated
 `@visibility internal` and `@visibility public` tags migrate to `{@private}` and an unmarked record,
-respectively. Valid single-line `@members` lists expand to repeatable `@member` tags; malformed or
-multiline lists remain for review. Multiline summaries, explanations, and conflicts also remain
-for review. Positional membership `private` markers move to `{@restricted}` when their header
-placement is unambiguous; a trailing `private` in prose is left for review.
+respectively. Valid single-line `@members` lists migrate to comma-separated `@member` lists;
+malformed or multiline lists remain for review. Multiline summaries, explanations, and conflicts
+also remain for review. Positional membership `private` markers move to `{@restricted}` when their
+header placement is unambiguous; a trailing `private` in prose is left for review.
 Tag-scoped legacy directive IDs remain unchanged and, along with unknown IDs, are reported for
 review. The command also reports ambiguous legacy `@remarks` blocks, unrecognized remark kinds, and
 any remaining missing prose dividers identified by the 1.0 parser, leaving those comments unchanged

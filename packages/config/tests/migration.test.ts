@@ -63,7 +63,7 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
 });
 
-test("expands legacy member lists into the canonical parent-side tag", () => {
+test("migrates legacy member lists to the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
     "\r\n",
   );
@@ -71,7 +71,7 @@ test("expands legacy member lists into the canonical parent-side tag", () => {
     sourceVersion: "0.20.x",
     path: "src/tabs.css",
   });
-  expect(result.content).toContain(" * @member tab\r\n * @member panel");
+  expect(result.content).toContain(" * @member tab, panel\r\n");
   expect(parseCssDocs(result.content)[0]).toMatchObject({
     members: ["tab", "panel"],
     memberDeclarations: [

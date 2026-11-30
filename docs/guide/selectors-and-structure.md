@@ -241,7 +241,7 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented
 record, or linting flags it. `@member` and `@memberOf` both feed the same Subcomponents section; a
 member doesn't need to declare `@memberOf` back. A comma-separated `@member` list shares its
-restriction marker. The source migrator converts valid legacy `@members` lists.
+restriction marker. The source migrator converts valid legacy `@members` lists to `@member` lists.
 
 Use `{@restricted}` when the relationship is only valid inside the parent. This affects usage
 validation, not output visibility.
