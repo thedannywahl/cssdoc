@@ -94,6 +94,66 @@ test("reports malformed legacy member lists without changing their source", () =
   expect(result.report.files[0]?.issues[0]?.reason).toContain('legacy "@members" list');
 });
 
+test("migrates positional membership restrictions to explicit metadata", () => {
+  const source = [
+    "/**",
+    " * @component tabs",
+    " * @member panel private",
+    " */",
+    ".tabs {}",
+    "/**",
+    " * @component panel",
+    " * @memberOf tabs private",
+    " */",
+    ".panel {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+  const membership = (content: string) =>
+    parseCssDocs(content).map(({ memberOf, memberDeclarations }) => ({
+      memberOf,
+      memberDeclarations,
+    }));
+
+  expect(result.content).toBe(
+    [
+      "/**",
+      " * @component tabs",
+      " * @member panel {@restricted}",
+      " */",
+      ".tabs {}",
+      "/**",
+      " * @component panel",
+      " * @memberOf tabs {@restricted}",
+      " */",
+      ".panel {}",
+    ].join("\n"),
+  );
+  expect(membership(result.content)).toEqual(membership(source));
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports prose that could be mistaken for positional membership metadata", () => {
+  const source = [
+    "/**",
+    " * @component tabs",
+    " * @member panel - description private",
+    " */",
+    ".tabs {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(
+    "trailing `private` in membership prose is ambiguous",
+  );
+});
+
 test("migrates recognized legacy example labels without changing their meaning or body", () => {
   const source = [
     "/**",

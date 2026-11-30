@@ -161,8 +161,9 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@usage <text>`                                          | How to include the stylesheet / use the component                         | authored               |
 | `@compat <text>`                                         | A browser-support / feature-compatibility note                            | authored               |
 | `@related <name> — <desc>`                               | A related component cross-reference                                       | authored               |
-| `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
-| `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
+| `@memberOf <name> {@restricted}`                         | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
+| `@member <name>, <name>, …`                              | Declares one or more members from the parent's side                       | authored               |
+| `@members <name>, <name>, …`                             | Legacy spelling; migrate to repeatable `@member` tags                     | migration              |
 
 `@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope`
 add prose to surfaces found in CSS; they don't create model entries. `@cssproperty` adds property
@@ -206,9 +207,11 @@ See [ElementTag](/guide/grammar#production-elementtag) for the formal syntax.
 
 ## Declaring individual members
 
-Use `@member <name> [private]` on a parent to declare one named member per tag. The list from
-`@members` and the repeatable `@member` entries combine. To use `private`, declare the matching
-`@memberOf <parent> private` on the child and include the child in the parent's structure.
+Use repeatable `@member` tags on a parent to declare members. A comma-separated list shares the
+same restriction. `{@restricted}` marks the relationship as usable only inside that
+parent; it doesn't hide the member or its documentation. The source migrator expands valid legacy
+`@members` lists into repeatable `@member` tags. A child can declare the same relationship with
+`@memberOf <parent> {@restricted}`.
 See [family membership](/guide/selectors-and-structure#declaring-family-membership-with-memberof)
 for the relationship rules and [MemberTag](/guide/grammar#production-membertag) for the syntax.
 

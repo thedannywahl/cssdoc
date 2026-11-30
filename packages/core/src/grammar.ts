@@ -184,10 +184,11 @@ const ELEMENT = /^(?<name>[\w-]+)\s*:(?<value>[\s\S]+)$/u as NamedRegExp<
 >;
 /** Reuses the custom-function prefix grammar. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
-/** Parses a member name and optional private marker. */
-const MEMBER = /^(?<name>[\w-]+)(?:\s+(?<private>private))?\s*$/u as NamedRegExp<
-  LocalCaptureNames["grammar.MEMBER"]
->;
+/** Parses one or more member names and their restriction marker. */
+const MEMBER =
+  /^(?<name>[\w-]+(?:\s*,\s*[\w-]+)*)(?:\s+(?<private>private|\{@restricted\}))?\s*$/u as NamedRegExp<
+    LocalCaptureNames["grammar.MEMBER"]
+  >;
 /** Recognizes Markdown structures that require preserved line breaks. */
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
 /** Splits a part selector from a possible trailing alias. */
@@ -504,16 +505,16 @@ export interface ParsedDoc {
   compat: string[];
   /** `@related` component cross-references. */
   related: CssRelated[];
-  /** `@memberOf <component> [private]`, when authored. */
+  /** `@memberOf <component> {@restricted}`, when authored. */
   memberOf?: {
     /** Name of the containing record. */
     component: string;
-    /** Whether the relationship is private. */
+    /** Whether the relationship is restricted to that parent. */
     private: boolean;
   };
   /** `@members <name>, <name>, …` — the inverse direction, when authored. */
   members?: string[];
-  /** Repeatable `@member <name> [private]` declarations on the parent record. */
+  /** Repeatable `@member` declarations on the parent record. */
   memberEntries: Array<{
     /** Name of the member record. */
     name: string;
@@ -1132,16 +1133,20 @@ type BlockTagHandler = (
 const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
   const m = MEMBER.exec(rest);
   if (m) {
+    const names = requiredCapture(m.groups.name)
+      .split(",")
+      .map((name) => name.trim());
     if (canonical === "memberOf") {
+      const [component] = names;
+      if (names.length !== 1 || component === undefined) return;
       doc.memberOf = {
-        component: requiredCapture(m.groups.name),
+        component,
         private: Boolean(m.groups.private),
       };
     } else {
-      doc.memberEntries.push({
-        name: requiredCapture(m.groups.name),
-        private: Boolean(m.groups.private),
-      });
+      for (const name of names) {
+        doc.memberEntries.push({ name, private: Boolean(m.groups.private) });
+      }
     }
   }
 };

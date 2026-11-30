@@ -349,20 +349,15 @@ export interface CssRelated {
 interface CssMemberOf {
   /** The parent record's name, e.g. `table`. */
   component: string;
-  /**
-   * Set by a trailing `private` keyword (`@memberOf side-nav-bar private`): this record must only ever
-   * appear inside `component`, never standalone or under a different parent. Named after TypeScript's
-   * own scoping keyword ("only usable within the declaring scope"), and independent of `@sealed`/
-   * `@noextend` — those constrain a record's own extensibility, this constrains where it may appear.
-   */
+  /** Whether `{@restricted}` limits this record to appearing inside `component`. */
   private: boolean;
 }
 
-/** One parent-side member declaration (`@member <name> [private]`). */
+/** One parent-side member declaration, possibly a name list marked `{@restricted}`. */
 interface CssMemberDeclaration {
   /** The member record's name, e.g. `table-cell`. */
   name: string;
-  /** Whether this declaration marks the member private to the parent. */
+  /** Whether this declaration restricts the member to the parent. */
   private: boolean;
 }
 

@@ -629,17 +629,17 @@ RelatedTag :
 
 // Declared family membership: distinct from `@structure` containment (fixed position) and from
 // `@related` (loose "see also") — feeds the parent's Subcomponents section even when this record
-// isn't nested in the parent's own `@structure`. A trailing `private` keyword (named after
-// TypeScript's own scoping keyword) means this record must only ever appear inside that parent.
+// isn't nested in the parent's own `@structure`. `{@restricted}` means this record must only ever
+// appear inside that parent.
 MemberOfTag :
     `@memberOf` WhiteSpace MemberName
-    `@memberOf` WhiteSpace MemberName WhiteSpace `private`
+    `@memberOf` WhiteSpace MemberName WhiteSpace InlineOpen `restricted` InlineClose
 
-// Parent-side member declaration (repeatable): `@member child` (or `@member child private`).
+// Parent-side member declaration (repeatable); a list shares one restriction.
 // Inside `@structure`, `@member child` is treated as local structure content (not a new block tag).
 MemberTag :
-    `@member` WhiteSpace MemberName
-    `@member` WhiteSpace MemberName WhiteSpace `private`
+    `@member` WhiteSpace MembersBody
+    `@member` WhiteSpace MembersBody WhiteSpace InlineOpen `restricted` InlineClose
 
 MembersTag :
     `@members` WhiteSpace MembersBody

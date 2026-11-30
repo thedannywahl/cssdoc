@@ -3634,7 +3634,7 @@ test("@usage, @compat, and @related populate their fields", () => {
   ]);
 });
 
-test("@memberOf parses the bare and private forms", () => {
+test("@memberOf parses the bare and legacy private forms", () => {
   const [cell] = parseCssDocs(
     `/**\n * @component table-cell\n * @memberOf table\n */\n.table-cell {}`,
   );
@@ -3659,7 +3659,7 @@ test("@members declares a parent's members directly, comma-separated", () => {
   expect(plain.members).toBeUndefined();
 });
 
-test("@member appends repeatable parent-side member declarations", () => {
+test("@member appends repeatable parent-side member declarations with the legacy marker", () => {
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab\n * @member panel private\n */\n.tabs {}`,
   );
@@ -3668,6 +3668,21 @@ test("@member appends repeatable parent-side member declarations", () => {
     { name: "tab", private: false },
     { name: "panel", private: true },
   ]);
+});
+
+test("@member lists and @restricted preserve the membership constraint", () => {
+  const [tabs] = parseCssDocs(
+    `/**\n * @component tabs\n * @member tab, panel {@restricted}\n */\n.tabs {}`,
+  );
+  expect(tabs.memberDeclarations).toEqual([
+    { name: "tab", private: true },
+    { name: "panel", private: true },
+  ]);
+
+  const [item] = parseCssDocs(
+    `/**\n * @component tab\n * @memberOf tabs {@restricted}\n */\n.tab {}`,
+  );
+  expect(item.memberOf).toEqual({ component: "tabs", private: true });
 });
 
 test("@members and @member merge in stable order with de-duplication", () => {

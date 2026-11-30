@@ -1695,6 +1695,69 @@ function inspectLegacyMembers(
   return { edits, issues };
 }
 
+/** Replaces an unambiguous positional membership restriction with its inline marker. */
+function legacyMembershipRestrictionEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; reason?: string } {
+  const argument = tag.argument.trim();
+  if (!argument.endsWith(" private")) return {};
+  const subjects = argument.slice(0, -" private".length);
+  if (tag.hasDivider || tag.proseText.trim() !== "" || !LEGACY_MEMBER_NAMES.test(subjects)) {
+    return { reason: "The positional membership marker is combined with unsupported syntax." };
+  }
+  const argumentStart = source.indexOf(argument, range.start + tag.name.length + 1);
+  const markerStart = argumentStart + argument.lastIndexOf("private");
+  if (
+    argumentStart === -1 ||
+    markerStart < range.start ||
+    source.slice(markerStart, markerStart + "private".length) !== "private"
+  ) {
+    return { reason: "The positional membership marker couldn't be mapped to its source." };
+  }
+  return {
+    edit: {
+      start: markerStart,
+      end: markerStart + "private".length,
+      text: "{@restricted}",
+    },
+  };
+}
+
+/** Migrates positional membership restrictions and reports prose that may contain one. */
+function inspectLegacyMembershipRestrictions(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      if (tag.canonicalName !== "member" && tag.canonicalName !== "memberOf") continue;
+      if (tag.span === undefined) continue;
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      const result = legacyMembershipRestrictionEdit(source, tag, range);
+      if (result.edit !== undefined) edits.push(result.edit);
+      const proseLooksPositional = tag.proseText.trimEnd().endsWith(" private");
+      const reason =
+        result.reason ??
+        (proseLooksPositional
+          ? "A trailing `private` in membership prose is ambiguous between authored text and legacy metadata."
+          : undefined);
+      if (reason !== undefined) {
+        issues.push({
+          code: "ambiguous-legacy-syntax",
+          reason: `${reason} Review the relationship and use "{@restricted}" when it is a usage constraint.`,
+          ...range,
+        });
+      }
+    }
+  }
+  return { edits, issues };
+}
+
 /** Migrates legacy example-label headers and reports removed inline label tags. */
 function inspectLegacyExampleSyntax(
   source: string,
@@ -1751,6 +1814,7 @@ function inspectLegacyTagSyntax(source: string): {
     const summaries = inspectLegacySummaries(source, index);
     const visibility = inspectLegacyVisibility(source, index);
     const members = inspectLegacyMembers(source, index);
+    const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     return {
       edits: [
@@ -1758,6 +1822,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...summaries.edits,
         ...visibility.edits,
         ...members.edits,
+        ...membershipRestrictions.edits,
         ...examples.edits,
       ],
       issues: [
@@ -1767,6 +1832,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...summaries.issues,
         ...visibility.issues,
         ...members.issues,
+        ...membershipRestrictions.issues,
         ...examples.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,

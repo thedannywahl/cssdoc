@@ -198,20 +198,21 @@ declaring scope" — marks the member as **never valid standalone or under a dif
 /**
  * @component side-nav-bar-item
  * @summary One navigation entry in a side nav rail.
- * @memberOf side-nav-bar private
+ * @memberOf side-nav-bar {@restricted}
  */
 .side-nav-bar-item {
 }
 ```
 
-`private` is independent of `@sealed`/`@noextend` — those constrain whether a record's _own_ API surface
-can be extended; `private` constrains _where the record may appear at all_. A record can be both.
+`{@restricted}` is independent of `@sealed`/`@noextend` — those constrain whether a record's _own_
+API surface can be extended; `{@restricted}` constrains _where the record may appear at all_. It
+doesn't make the record private in rendered output.
 
 A dotted `@component` name (`menu.item`) implies `@memberOf` its immediate parent automatically — writing
 `@component menu.item` alone is equivalent to `@component menu.item` + `@memberOf menu`. An explicit
 `@memberOf` still wins if it names a different parent.
 
-### Declaring members from the parent's side with `@members`
+### Declaring members from the parent's side with `@member`
 
 `@memberOf` is authored on the child. When a set of members doesn't share a dotted name with their
 parent (so there's nothing to infer from), the parent can declare them directly instead:
@@ -220,7 +221,7 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 /**
  * @component tabs
  * @summary A tabbed panel.
- * @members tab, panel
+ * @member tab, panel
  */
 .tabs {
   display: grid;
@@ -237,12 +238,13 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 }
 ```
 
-Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented record,
-or linting flags it. `@members` and `@memberOf` both feed the same Subcomponents section; a member
-doesn't need to declare `@memberOf` back for `@members` to pick it up.
+Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented
+record, or linting flags it. `@member` and `@memberOf` both feed the same Subcomponents section; a
+member doesn't need to declare `@memberOf` back. A comma-separated `@member` list shares its
+restriction marker. The source migrator converts valid legacy `@members` lists.
 
-Use the repeatable [`@member` tag](/guide/doc-comment-tags#declaring-individual-members) to declare
-one member per line, including a member marked `private`.
+Use `{@restricted}` when the relationship is only valid inside the parent. This affects usage
+validation, not output visibility.
 
 ## Structure trees
 

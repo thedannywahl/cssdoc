@@ -369,12 +369,13 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "A loosely related record (see-also).",
   },
   // Declared family membership: distinct from `@structure` containment (fixed position) and from
-  // `@related` (loose "see also") — feeds the parent's Subcomponents section. A trailing `private`
-  // keyword means this record must only ever appear inside that parent.
+  // `@related` (loose "see also") — feeds the parent's Subcomponents section. `{@restricted}` means
+  // this record must only ever appear inside that parent.
   {
     name: "memberOf",
     kind: "block",
-    description: "Declares this record as a member of a parent record.",
+    description:
+      "Declares this record as a member of a parent record, optionally restricted to it.",
   },
   // The inverse direction of `@memberOf`: a parent declares its members directly, comma-separated —
   // for members that don't share a dotted name with this record.
@@ -383,12 +384,12 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     description: "Declares a parent's members directly, comma-separated.",
   },
-  // A single parent-side member declaration (`@member child [private]`), repeatable.
+  // A repeatable parent-side member declaration; a list shares one restriction.
   {
     name: "member",
     kind: "block",
     allowMultiple: true,
-    description: "Declares one member record on a parent, optionally private.",
+    description: "Declares one or more member records on a parent, optionally restricted.",
   },
   // Inline tags.
   { name: "link", kind: "inline", description: "An inline link to another record or a URL." },
