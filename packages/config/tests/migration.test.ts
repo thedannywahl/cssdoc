@@ -1,4 +1,4 @@
-import { parse } from "jsonc-parser";
+import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -305,6 +305,34 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
     /"(?:name-not-in-css|undocumented-modifier|undocumented-part|undocumented-css-part|member-of-unknown-component|members-unknown-component|affects-unknown-component|structure-unknown-record|structure-ambiguous-record)"/u,
   );
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("keeps commented JSONC valid when migrating its only trailing-comma rule", () => {
+  const source = `{
+  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  // Components target third-party or immutable HTML via selectors, not convention-based classes.
+  "modifierConvention": "bare",
+  "rules": {
+    // @selector / @part declare selectors explicitly; CSS-drift detection is off.
+    "name-not-in-css": "off",
+  },
+}`;
+  const first = migrateConfigText(source, migrationOptions);
+  const errors: ParseError[] = [];
+  expect(parse(first.content, errors, { allowTrailingComma: true })).toMatchObject({
+    configVersion: 1,
+    modifierConvention: "bare",
+    ruleSeveritiesByTag: {
+      modifier: { "surface-not-found": "off" },
+      part: { "surface-not-found": "off" },
+    },
+  });
+  expect(errors).toEqual([]);
+  expect(first.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+
+  const second = migrateConfigText(first.content, migrationOptions);
+  expect(second.content).toBe(first.content);
+  expect(second.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
 test("reports conflicting scoped legacy rule settings without choosing a severity", () => {

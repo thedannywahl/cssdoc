@@ -5,6 +5,7 @@ import { highlightDirectives } from "@cssdoc/providers";
 import { Ajv, type ErrorObject } from "ajv";
 import {
   applyEdits,
+  createScanner,
   findNodeAtLocation,
   modify,
   parse,
@@ -193,13 +194,53 @@ function setValue(source: string, path: JSONPath, value: unknown): string {
 
 /** Removes one JSONC value while preserving comments and surrounding formatting. */
 function removeValue(source: string, path: JSONPath): string {
+  const withoutTrailingComma = removeTrailingCommaAfterLastProperty(source, path);
   const eol = source.includes("\r\n") ? "\r\n" : "\n";
   return applyEdits(
-    source,
-    modify(source, path, undefined, {
+    withoutTrailingComma,
+    modify(withoutTrailingComma, path, undefined, {
       formattingOptions: { insertSpaces: true, tabSize: 2, eol },
     }),
   );
+}
+
+/** Removes a JSONC object's trailing comma before deleting its last property. */
+function removeTrailingCommaAfterLastProperty(source: string, path: JSONPath): string {
+  const key = path.at(-1);
+  if (typeof key !== "string") return source;
+  const tree = parseTree(source, undefined, { allowTrailingComma: true });
+  if (!tree) return source;
+  const parent = findNodeAtLocation(tree, path.slice(0, -1));
+  const property = parent?.children?.find(
+    (child) => child.type === "property" && child.children?.[0]?.value === key,
+  );
+  if (parent?.type !== "object" || property === undefined || parent.children?.at(-1) !== property) {
+    return source;
+  }
+  const closeOffset = parent.offset + parent.length - 1;
+  const commaOffset = trailingCommaOffset(source, property.offset + property.length, closeOffset);
+  return commaOffset === undefined
+    ? source
+    : `${source.slice(0, commaOffset)}${source.slice(commaOffset + 1)}`;
+}
+
+/** Finds a comma token in an object's trailing trivia. */
+function trailingCommaOffset(
+  source: string,
+  startOffset: number,
+  closeOffset: number,
+): number | undefined {
+  const scanner = createScanner(source);
+  scanner.setPosition(startOffset);
+  let commaOffset: number | undefined;
+  while (scanner.getPosition() < closeOffset) {
+    scanner.scan();
+    const tokenOffset = scanner.getTokenOffset();
+    if (source.slice(tokenOffset, tokenOffset + scanner.getTokenLength()) === ",") {
+      commaOffset = tokenOffset;
+    }
+  }
+  return commaOffset;
 }
 
 /** Extracts a source range from an Ajv instance path and additional-property name. */
