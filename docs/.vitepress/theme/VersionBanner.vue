@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { toRef } from "vue";
 
 const props = defineProps<{
-  kind: "next" | "archive";
+  kind: "next";
 }>();
-const latestLink = computed(() => "/");
+const kind = toRef(props, "kind");
 </script>
 
 <template>
-  <div class="docs-version-banner" :class="`docs-version-banner--${props.kind}`" role="status">
-    <template v-if="props.kind === 'next'">
+  <div class="docs-version-banner" :class="`docs-version-banner--${kind}`" role="status">
+    <template v-if="kind === 'next'">
       <strong>Preview</strong>
       <span> You’re viewing next-release documentation.</span>
-    </template>
-    <template v-else>
-      <strong>Archived</strong>
-      <span> You’re viewing archived documentation.</span>
-      <a :href="latestLink">Latest version</a>
     </template>
   </div>
 </template>

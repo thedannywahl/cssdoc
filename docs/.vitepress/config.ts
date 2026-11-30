@@ -63,7 +63,7 @@ const config: VitepressConfigInterface & {
     latest: string;
     sources: string;
     archive: string;
-    versions: Record<string, { label: string }>;
+    versions: Record<string, { label: string; path?: string }>;
     versionSwitcher: false;
   };
 } = {
@@ -74,12 +74,12 @@ const config: VitepressConfigInterface & {
   },
   rewrites: {},
   versionsConfig: {
-    current: "1.0.0",
+    current: "0.20",
     latest: "0.20",
-    sources: `${versionDocsPrefix}src`,
-    archive: `${versionDocsPrefix}archive`,
+    sources: `${versionDocsPrefix}archive/0.20`,
+    archive: `${versionDocsPrefix}.archive`,
     versions: {
-      "1.0.0": { label: "1.0.0 (next)" },
+      "1.0.0": { label: "1.0.0 (next)", path: `${versionDocsPrefix}src` },
       "0.20": { label: "0.20" },
     },
     versionSwitcher: false,
