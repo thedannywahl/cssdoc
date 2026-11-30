@@ -114,8 +114,8 @@ test("repeated identical remarks use the selected occurrence's mode", () => {
     { configuration },
   );
   const html = renderPage(entry);
-  expect(html).toContain('class="prose-plain">**Same**');
-  expect(html).not.toContain("<strong>Same</strong>");
+  expect(html).toContain("<strong>Same</strong>");
+  expect(html).not.toContain('class="prose-plain">**Same**');
   expect(html).not.toContain("Private");
 });
 
