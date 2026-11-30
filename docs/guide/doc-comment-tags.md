@@ -139,6 +139,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@cssstate <x> — <desc>`                                 | A custom `:state(x)` state                                                | `:state(x)` selectors  |
 | `@cssstate :<x> — <desc>`                                | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
 | `@cssstate [attr="val"] — <desc>`                        | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
+| `@cssstate .<x> — <desc>`                                | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors  |
 | `@slot <x> — <desc>`                                     | A named slot                                                              | authored (CEM)         |
 | `@cssproperty` / `@property [--]<x> [<syntax>] — <desc>` | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
 | `@token [--<x>[, --<y>…]] — <desc>`                      | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
@@ -163,8 +164,11 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
-`@csspart`, `@pseudo`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope` add prose to
-surfaces found in CSS; they don't create model entries. `@container`, `@supports`, and
+`@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope` add
+prose to surfaces found in CSS; they don't create model entries. A `@cssstate` subject must be a
+custom state name, pseudo-class, state-prefixed class, or ARIA/data-state attribute selector that
+matches a selector in the record. Invalid subjects and valid subjects with no match are reported
+separately. `@container`, `@supports`, and
 `@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.
