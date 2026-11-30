@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
+import { highlightDirectives } from "@cssdoc/providers";
 import { Ajv, type ErrorObject } from "ajv";
 import {
   applyEdits,
@@ -106,6 +108,9 @@ export interface CssDocConfigMigrationOptions {
   previousFile?: CssDocConfigMigrationFile;
 }
 
+/** Options for migrating CSS suppression directives. */
+export type CssDocDirectiveMigrationOptions = CssDocConfigMigrationOptions;
+
 /** Author-confirmed edits and updated source locations for one report entry. */
 export interface CssDocConfigMigrationResolution {
   /** Project-relative path of the reviewed config. */
@@ -124,6 +129,24 @@ const SHA256: RegExp = /^[a-f\d]{64}$/u;
 const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
 const INTEGER_PATH: RegExp = /^\d+$/u;
+/** Exact legacy directive renames that preserve rule scope. */
+const DIRECTIVE_RULE_RENAMES: Readonly<Record<string, string>> = {
+  "private-member-orphaned": "restricted-member-outside-structure",
+};
+/** Legacy directives whose 1.0 replacement has a narrower tag scope. */
+const SCOPED_DIRECTIVE_RULES: Readonly<Record<string, string>> = {
+  "name-not-in-css": "surface-not-found",
+  "undocumented-modifier": "undocumented-surface",
+  "undocumented-part": "undocumented-surface",
+  "undocumented-css-part": "undocumented-surface",
+  "member-of-unknown-component": "reference-not-found",
+  "members-unknown-component": "reference-not-found",
+  "affects-unknown-component": "reference-not-found",
+  "structure-unknown-record": "reference-not-found",
+  "structure-ambiguous-record": "ambiguous-reference",
+};
+/** Registered authoring rules used to identify unknown directive names. */
+const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 
 /** Hashes source or proposed content for migration provenance. */
 function sha256(value: string): string {
@@ -806,4 +829,134 @@ export function migrateConfigText(
     issues,
   };
   return migrationResult(content, options.sourceVersion, file);
+}
+
+/** Unresolved issue from a source-directive rule identifier. */
+interface DirectiveMigrationIssue {
+  code: CssDocConfigMigrationIssueCode;
+  reason: string;
+  start: number;
+  end: number;
+}
+
+/** Safe source replacement for a source-directive rule identifier. */
+interface DirectiveMigrationEdit {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Reuses a prior outcome when the source matches a recorded migration fingerprint. */
+function priorDirectiveMigrationResult(
+  source: string,
+  options: CssDocDirectiveMigrationOptions,
+): CssDocConfigMigrationResult | undefined {
+  const { path, sourceVersion, previousFile } = options;
+  if (previousFile === undefined) return undefined;
+  const beforeSha256 = sha256(source);
+  const previous = parseMigrationFile(previousFile);
+  if (previous.path !== path) {
+    throw new TypeError(`Previous migration report path doesn't match ${path}.`);
+  }
+  if (previous.afterSha256 === beforeSha256) {
+    return migrationResult(source, sourceVersion, previous);
+  }
+  if (previous.beforeSha256 !== beforeSha256) {
+    const issue = migrationIssue(
+      path,
+      "file-changed",
+      "The file matches neither the recorded before nor after hash; review it before migrating again.",
+    );
+    return migrationResult(source, sourceVersion, {
+      path,
+      status: "needs-review",
+      beforeSha256,
+      afterSha256: beforeSha256,
+      issues: [...previous.issues, issue],
+    });
+  }
+  return undefined;
+}
+
+/** Collects safe renames and source-mapped review issues from directive rule names. */
+function inspectDirectiveRules(source: string): {
+  edits: DirectiveMigrationEdit[];
+  issues: DirectiveMigrationIssue[];
+} {
+  const edits: DirectiveMigrationEdit[] = [];
+  const issues: DirectiveMigrationIssue[] = [];
+  for (const token of highlightDirectives(source)) {
+    if (token.role !== "directiveRule") continue;
+    const rule = source.slice(token.start, token.end);
+    const replacement = DIRECTIVE_RULE_RENAMES[rule];
+    if (replacement !== undefined) {
+      edits.push({ ...token, text: replacement });
+      continue;
+    }
+    if (Object.hasOwn(SCOPED_DIRECTIVE_RULES, rule)) {
+      const mappedRule = SCOPED_DIRECTIVE_RULES[rule];
+      issues.push({
+        code: "ambiguous-rule-mapping",
+        reason: `Directive rule "${rule}" maps to "${mappedRule}" with a broader generic scope; keeping the legacy name avoids suppressing diagnostics for unrelated tags.`,
+        start: token.start,
+        end: token.end,
+      });
+      continue;
+    }
+    if (!AUTHOR_RULE_NAME_SET.has(rule)) {
+      issues.push({
+        code: "unsupported-legacy-syntax",
+        reason: `Directive rule "${rule}" isn't a registered authoring rule; review it instead of changing its suppression scope.`,
+        start: token.start,
+        end: token.end,
+      });
+    }
+  }
+  return { edits, issues };
+}
+
+/** Applies non-overlapping directive edits and moves unresolved ranges with earlier edits. */
+function applyDirectiveMigration(
+  source: string,
+  edits: readonly DirectiveMigrationEdit[],
+  issues: readonly DirectiveMigrationIssue[],
+  path: string,
+): { content: string; issues: CssDocConfigMigrationIssue[] } {
+  let content = source;
+  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+    content = `${content.slice(0, edit.start)}${edit.text}${content.slice(edit.end)}`;
+  }
+  const fileIssues = issues.map(({ code, reason, start, end }) => {
+    const offset = edits
+      .filter((edit) => edit.end <= start)
+      .reduce((shift, edit) => shift + edit.text.length - (edit.end - edit.start), 0);
+    return migrationIssue(path, code, reason, { start: start + offset, end: end + offset });
+  });
+  return { content, issues: fileIssues };
+}
+
+/** Migrates only source-directive rule IDs whose replacement preserves their suppression scope. */
+export function migrateCssDocDirectivesText(
+  source: string,
+  options: CssDocDirectiveMigrationOptions,
+): CssDocConfigMigrationResult {
+  const previous = priorDirectiveMigrationResult(source, options);
+  if (previous !== undefined) return previous;
+  const { path, sourceVersion } = options;
+  const beforeSha256 = sha256(source);
+  const { edits, issues } = inspectDirectiveRules(source);
+  const migrated = applyDirectiveMigration(source, edits, issues, path);
+  const file: CssDocConfigMigrationFile = {
+    path,
+    status:
+      migrated.issues.length > 0
+        ? "needs-review"
+        : migrated.content === source
+          ? "unchanged"
+          : "migrated",
+    beforeSha256,
+    afterSha256: sha256(migrated.content),
+    issues: migrated.issues,
+  };
+  return migrationResult(migrated.content, sourceVersion, file);
 }

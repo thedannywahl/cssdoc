@@ -17,6 +17,7 @@
 import { CssDocConfigFile } from "./CssDocConfigFile.ts";
 
 export {
+  migrateCssDocDirectivesText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
@@ -29,6 +30,7 @@ export {
   type CssDocConfigMigrationReport,
   type CssDocConfigMigrationResult,
   type CssDocConfigSourceVersion,
+  type CssDocDirectiveMigrationOptions,
 } from "./migration.ts";
 export {
   migrateConfigFiles,

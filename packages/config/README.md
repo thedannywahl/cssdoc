@@ -135,7 +135,11 @@ example-filter `null` values to `"all"`. It also renames `private-member-orphane
 file-scoped rule maps, reporting conflicting old and new severities instead of choosing one. It
 marks ambiguous `demo` sections, section names whose 1.0 renderer conversion isn't available yet,
 and settings rejected by the 1.0 schema for review; inspect the report before writing the proposed
-content. `parseCssDocConfigMigrationReport(json)` validates
+content. `migrateCssDocDirectivesText(source, { sourceVersion: "0.20.x", path })` applies only
+one-to-one source-directive rule renames that preserve suppression scope. It leaves tag-scoped
+legacy names unchanged and reports them, along with unknown rule names, for review. Both text
+migration functions preserve their input format and return source ranges for unresolved issues.
+`parseCssDocConfigMigrationReport(json)` validates
 saved report versions, file paths, hashes, issue codes, and status/hash consistency before accepting
 the data. Pass a parsed file entry back as `previousFile` to preserve unresolved issues on a no-op
 rerun, resume from its before hash, or report `file-changed` if neither recorded hash matches. These

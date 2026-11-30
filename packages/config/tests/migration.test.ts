@@ -2,12 +2,51 @@ import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import {
+  migrateCssDocDirectivesText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
 } from "../src/index.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+test("migrates safe source-directive renames and reports scoped or unknown rule names", () => {
+  const source = [
+    '.x { content: "/* cssdoc-disable private-member-orphaned */"; }',
+    "/* cssdoc-disable-next-line private-member-orphaned, undocumented-modifier, typo - generated */",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/components.css",
+  });
+
+  expect(result.content).toBe(
+    [
+      '.x { content: "/* cssdoc-disable private-member-orphaned */"; }',
+      "/* cssdoc-disable-next-line restricted-member-outside-structure, undocumented-modifier, typo - generated */",
+    ].join("\n"),
+  );
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [
+      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+      expect.objectContaining({ code: "unsupported-legacy-syntax" }),
+    ],
+  });
+  for (const issue of result.report.files[0]?.issues ?? []) {
+    expect(result.content.slice(issue.range?.start, issue.range?.end)).toBe(
+      issue.code === "ambiguous-rule-mapping" ? "undocumented-modifier" : "typo",
+    );
+  }
+
+  const rerun = migrateCssDocDirectivesText(result.content, {
+    sourceVersion: "0.20.x",
+    path: "src/components.css",
+    previousFile: result.report.files[0],
+  });
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+});
 
 test("migrates deterministic legacy settings while preserving JSONC comments", () => {
   const source = `{
