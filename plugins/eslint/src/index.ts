@@ -503,7 +503,7 @@ function customPropertyName(node: JSSyntaxElement): string | undefined {
 function declaredPropertySyntax(source: string, propertyName: string): string | undefined {
   const definitions = new Map<string, string>();
   for (const match of source.matchAll(PROPERTY_SYNTAX)) {
-    const name = match[0].match(CSSDOC_CUSTOM_PROPERTY_TAG_NAME)?.[0];
+    const name = match[0].slice("@property".length).match(CSSDOC_CUSTOM_PROPERTY_TAG_NAME)?.[0];
     const syntax = match.groups?.syntax;
     if (name && syntax) definitions.set(name, syntax);
   }
