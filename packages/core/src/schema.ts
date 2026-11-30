@@ -7,6 +7,7 @@
 
 import { ArkErrors, type JsonSchema, scope, type } from "arktype";
 
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 import type { CssDocEntry, StructureNode } from "./model.ts";
 
 export { ArkErrors } from "arktype";
@@ -205,6 +206,11 @@ const model = scope(
       "customBlocks?": { "[string]": "string[]" },
     },
     CssDocModel: "CssDocEntry[]",
+    CssDocModelSnapshot: {
+      "+": "reject",
+      modelSchemaVersion: `'${CSSDOC_MODEL_SCHEMA_VERSION}'`,
+      entries: "CssDocModel",
+    },
   },
   {
     exactOptionalPropertyTypes: false,
@@ -254,6 +260,16 @@ type CheckedRuntimeEntry =
   Equal<Mutable<CssDocEntry>, RuntimeEntry> extends true ? RuntimeEntry : never;
 /** Compiled validator for complete serialized documentation models. */
 const validateModel = model.CssDocModel;
+/** Compiled validator for versioned serialized documentation snapshots. */
+const validateModelSnapshot = model.CssDocModelSnapshot;
+
+/** A published, versioned snapshot of the documentation model. */
+export interface CssDocModelSnapshot {
+  /** Format version, independent of the package version and JSON Schema draft. */
+  modelSchemaVersion: typeof CSSDOC_MODEL_SCHEMA_VERSION;
+  /** Serialized documentation records. */
+  entries: CssDocEntry[];
+}
 
 /**
  * Validate a model without transforming it. Schema inference must stay compatible with the
@@ -270,6 +286,18 @@ export function validateCssDocModel(value: unknown): CssDocEntry[] | ArkErrors {
 }
 
 /**
+ * Validate a versioned published model snapshot.
+ *
+ * @param value - An untrusted model snapshot.
+ * @returns A validated snapshot or errors with their model paths.
+ */
+export function validateCssDocModelSnapshot(value: unknown): CssDocModelSnapshot | ArkErrors {
+  const result = validateModelSnapshot(value);
+  if (result instanceof ArkErrors) return result;
+  return result;
+}
+
+/**
  * Generate the interchange schemas using this scope's draft-07 export policy.
  *
  * @returns Schemas for a single record and the whole model.
@@ -279,9 +307,10 @@ export function createModelJsonSchemas(): { entry: JsonSchema; model: JsonSchema
   return {
     entry: model.CssDocEntry.toJsonSchema(),
     model: {
-      ...model.CssDocModel.toJsonSchema(),
+      ...model.CssDocModelSnapshot.toJsonSchema(),
       title: "cssdoc model",
-      description: "The @cssdoc/core documentation model: one entry per documented CSS record.",
+      description:
+        "A versioned @cssdoc/core documentation model snapshot: one entry per documented CSS record.",
     },
   };
 }

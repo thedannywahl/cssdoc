@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseCssDocs } from "@cssdoc/core";
+import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs } from "@cssdoc/core";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
@@ -22,6 +22,10 @@ function fixture(providers: object[]) {
   const config = join(dir, "cssdoc.json");
   writeFileSync(config, JSON.stringify({ configVersion: 1, providers }));
   return { dir, config: CssDocConfigFile.loadFile(config) };
+}
+
+function modelSnapshot(entries: ReturnType<typeof parseCssDocs>) {
+  return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
 test("applies the selected policy when provider paths repeat", () => {
@@ -74,7 +78,7 @@ test("prefix replacement preserves selectors without a matching class prefix", (
   ]);
   const [entry] = parseCssDocs("/** @component button */ .button {}");
   const model = [entry, { ...entry, name: "host", className: ":host" }];
-  writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
   const result = resolveProviders(config);
   expect(result.messages).toEqual([]);
   expect(result.complete).toBe(true);

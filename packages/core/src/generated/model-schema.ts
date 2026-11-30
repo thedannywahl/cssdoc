@@ -1120,13 +1120,29 @@ export const cssDocEntrySchema: Readonly<Record<string, unknown>> = {
 export const cssDocSchema: Readonly<Record<string, unknown>> = {
   ...{
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$ref": "#/definitions/intersection406",
+  "$ref": "#/definitions/intersection408",
   "title": "cssdoc model",
-  "description": "The @cssdoc/core documentation model: one entry per documented CSS record.",
+  "description": "A versioned @cssdoc/core documentation model snapshot: one entry per documented CSS record.",
   "$id": "https://cssdoc.dev/model.schema.json"
 },
   definitions: {
     ...{
+  "intersection408": {
+    "type": "object",
+    "properties": {
+      "entries": {
+        "$ref": "#/definitions/intersection406"
+      },
+      "modelSchemaVersion": {
+        "const": "1.0.0-preview.1"
+      }
+    },
+    "required": [
+      "entries",
+      "modelSchemaVersion"
+    ],
+    "additionalProperties": false
+  },
   "intersection406": {
     "type": "array",
     "items": {

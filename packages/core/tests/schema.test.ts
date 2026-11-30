@@ -1,12 +1,28 @@
 import { expect, test } from "vite-plus/test";
 
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
-import { ArkErrors, validateCssDocModel } from "../src/schema.ts";
+import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
 
 test("validates parsed models without changing them", () => {
   const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates versioned model snapshots, including empty models", () => {
+  const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
+  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+  expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
+  expect(
+    validateCssDocModelSnapshot({
+      modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+      entries: [],
+    }),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModelSnapshot({ modelSchemaVersion: "1.0.0-preview.2", entries }),
+  ).toBeInstanceOf(ArkErrors);
 });
 
 test("rejects malformed entries and reports their paths", () => {

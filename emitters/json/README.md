@@ -19,9 +19,12 @@ writeJson({
 });
 ```
 
-`renderJson(entries)` returns the JSON string. `cssDocSchema` and `cssDocEntrySchema` re-export the
-draft-07 schemas generated from `@cssdoc/core/schema`'s ArkType definitions. The static exports are
-also available from `@cssdoc/core/lite` and don't load the runtime validator.
+`renderJson(entries)` returns a versioned snapshot with `modelSchemaVersion` and `entries`, including
+when the model is empty. `cssDocSchema` validates that envelope; per-record files remain individual
+entries. Provider models with missing or unsupported versions must be regenerated for the active
+cssdoc release. `cssDocSchema` and `cssDocEntrySchema` re-export the draft-07 schemas generated from
+`@cssdoc/core/schema`'s ArkType definitions. The static exports are also available from
+`@cssdoc/core/lite` and don't load the runtime validator.
 
 By default, JSON output omits private examples, prose, legacy private remarks, and to-dos.
 For inline links to structured references, provide a complete lookup for each prose field's

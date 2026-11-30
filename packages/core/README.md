@@ -25,18 +25,20 @@ const model = parseCssDocs(readFileSync("dist/components.css", "utf8"));
 writeFileSync("css-docs.json", toJson(model));
 ```
 
-`toJson` omits private examples, prose, legacy private remarks, and to-dos by default. Pass
-`{ includePrivate: true }` to retain them. It doesn't resolve inline references or redact their
-targets; check authored public prose before publishing it.
+`toJson` emits a versioned snapshot with `modelSchemaVersion` and `entries`. It omits private
+examples, prose, legacy private remarks, and to-dos by default. Pass `{ includePrivate: true }` to
+retain them. It doesn't resolve inline references or redact their targets; check authored public
+prose before publishing it.
 
-`cssDocSchema` describes the whole model, and `cssDocEntrySchema` describes one record. Both are
-draft-07 JSON Schema objects, available from `@cssdoc/core` and the parse-free `@cssdoc/core/lite`
-entry. `@cssdoc/json` re-exports them. These static exports don't load ArkType.
+`cssDocSchema` describes the versioned snapshot, and `cssDocEntrySchema` describes one record. Both
+are draft-07 JSON Schema objects, available from `@cssdoc/core` and the parse-free
+`@cssdoc/core/lite` entry. `@cssdoc/json` re-exports them. These static exports don't load ArkType.
 
-The runtime definitions live in `@cssdoc/core/schema`. `validateCssDocModel(value)` returns unchanged
-entries or `ArkErrors`; `@cssdoc/config` uses it for provider snapshots. The inferred schema shape
-must match the documented model interfaces at compile time, accounting for readonly collections and
-JSON's string property keys.
+The runtime definitions live in `@cssdoc/core/schema`. `validateCssDocModel(value)` validates an
+entry array; `validateCssDocModelSnapshot(value)` validates the published envelope.
+`@cssdoc/config` rejects unversioned or unsupported provider snapshots with regeneration guidance.
+The inferred schema shape must match the documented model interfaces at compile time, accounting for
+readonly collections and JSON's string property keys.
 
 Edit `src/schema.ts`, then run `vp run @cssdoc/core#sync:model-schema` to regenerate the static
 schemas. The scope sets ArkType's JSON Schema target to draft-07. Recursive references, closed

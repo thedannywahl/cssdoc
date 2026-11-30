@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type CssDocEntry, parseCssDocs, selectExamples } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocEntry,
+  parseCssDocs,
+  selectExamples,
+} from "@cssdoc/core";
 import { RULE_CATALOG } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
@@ -15,6 +20,10 @@ const fixture = (name: string): string =>
 const fixturesDir = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const writeConfigFile = (file: string, value: object): void =>
   writeFileSync(file, JSON.stringify({ configVersion: 1, ...value }));
+const modelSnapshot = (entries: readonly unknown[]) => ({
+  modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+  entries,
+});
 
 test("prose settings inherit, reset, and report unknown tags during loading", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prose-"));
@@ -359,9 +368,9 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
     join(dir, "vendor", "vendor.css"),
     "/**\n * @component widget\n * @summary A widget.\n */\n.widget {}\n.widget.-size-sm {}",
   );
-  // A published model.json (a CssDocEntry[]) — no source, no convention needed.
+  // A published model.json snapshot — no source, no convention needed.
   const model = parseCssDocs("/**\n * @component chip\n * @summary A chip.\n */\n.chip {}");
-  writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
   writeFileSync(
     join(dir, "cssdoc.json"),
     JSON.stringify({
@@ -388,68 +397,60 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
   expect(href("nope")).toBeUndefined();
 });
 
-test.each([false, true])(
-  "resolveProviders validates complete models before prefix rewriting (manifest=%s)",
-  (manifest) => {
-    const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-model-"));
-    try {
-      const entry: CssDocEntry = {
-        ...parseCssDocs(
-          "/** @component widget\n * @summary - A provider widget.\n */ .widget {}",
-        )[0],
-        global: true,
-        modifiers: [
-          {
-            name: "-busy",
-            prop: "busy",
-            selector: "[data-busy]",
-            interaction: true,
-            global: true,
-            affects: [{ component: "child", target: "icon", description: "Changes the icon." }],
-          },
-        ],
-        parts: [{ name: "icon", selector: '[data-slot="icon"]' }],
-        shadowParts: [
-          {
-            name: "label",
-            selector: "::part(label)",
-            modifiers: [{ name: "-bold", prop: "bold" }],
-          },
-        ],
-        states: [{ name: "selected", kind: "attribute", selector: "[aria-selected]" }],
-      };
-      writeFileSync(
-        join(dir, "model.json"),
-        JSON.stringify(manifest ? { entries: [entry] } : [entry]),
-      );
-      const configPath = join(dir, "cssdoc.json");
-      writeConfigFile(configPath, {
-        providers: [
-          {
-            path: "./model.json",
-            prefix: { from: "widget", to: "vendor-widget" },
-            baseHref: "/vendor/",
-          },
-        ],
-      });
-      const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
-      expect(result.messages).toEqual([]);
-      expect(result.entries).toEqual([{ ...entry, className: ".vendor-widget" }]);
-      expect(result.href("vendor-widget")).toBe("/vendor/widget.md");
-      expect(result.href("widget")).toBeUndefined();
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  },
-);
+test("resolveProviders validates complete models before prefix rewriting", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-model-"));
+  try {
+    const entry: CssDocEntry = {
+      ...parseCssDocs("/** @component widget\n * @summary - A provider widget.\n */ .widget {}")[0],
+      global: true,
+      modifiers: [
+        {
+          name: "-busy",
+          prop: "busy",
+          selector: "[data-busy]",
+          interaction: true,
+          global: true,
+          affects: [{ component: "child", target: "icon", description: "Changes the icon." }],
+        },
+      ],
+      parts: [{ name: "icon", selector: '[data-slot="icon"]' }],
+      shadowParts: [
+        {
+          name: "label",
+          selector: "::part(label)",
+          modifiers: [{ name: "-bold", prop: "bold" }],
+        },
+      ],
+      states: [{ name: "selected", kind: "attribute", selector: "[aria-selected]" }],
+    };
+    writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+    const configPath = join(dir, "cssdoc.json");
+    writeConfigFile(configPath, {
+      providers: [
+        {
+          path: "./model.json",
+          prefix: { from: "widget", to: "vendor-widget" },
+          baseHref: "/vendor/",
+        },
+      ],
+    });
+    const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+    expect(result.messages).toEqual([]);
+    expect(result.entries).toEqual([{ ...entry, className: ".vendor-widget" }]);
+    expect(result.href("vendor-widget")).toBe("/vendor/widget.md");
+    expect(result.href("widget")).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test.each([
-  { title: "null entry", corrupt: () => null, path: "/1" },
-  { title: "missing fields", corrupt: () => ({}), path: "/1" },
+  { title: "null entry", corrupt: () => null, path: "/entries/1" },
+  { title: "missing fields", corrupt: () => ({}), path: "/entries/1" },
   {
     title: "invalid nested modifier",
     corrupt: (entry: CssDocEntry) => ({ ...entry, modifiers: [{ name: "-busy", prop: 1 }] }),
-    path: "/1/modifiers/0/prop",
+    path: "/entries/1/modifiers/0/prop",
   },
   {
     title: "invalid recursive structure",
@@ -457,12 +458,12 @@ test.each([
       ...entry,
       structure: [{ selector: ".unsafe", children: [{ selector: false, children: [] }] }],
     }),
-    path: "/1/structure/0/children/0/selector",
+    path: "/entries/1/structure/0/children/0/selector",
   },
   {
     title: "invalid custom block with escaped path characters",
     corrupt: (entry: CssDocEntry) => ({ ...entry, customBlocks: { "a/b~": [1] } }),
-    path: "/1/customBlocks/a~1b~0/0",
+    path: "/entries/1/customBlocks/a~1b~0/0",
   },
 ])("resolveProviders rejects a $title without partially loading the model", ({ corrupt, path }) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-invalid-"));
@@ -471,9 +472,9 @@ test.each([
     const healthy = parseCssDocs("/** @component healthy */ .healthy {}");
     writeFileSync(
       join(dir, "invalid.json"),
-      JSON.stringify({ entries: [...unsafe, corrupt(unsafe[0])] }),
+      JSON.stringify(modelSnapshot([...unsafe, corrupt(unsafe[0])])),
     );
-    writeFileSync(join(dir, "healthy.json"), JSON.stringify(healthy));
+    writeFileSync(join(dir, "healthy.json"), JSON.stringify(modelSnapshot(healthy)));
     const configPath = join(dir, "cssdoc.json");
     writeConfigFile(configPath, {
       providers: [
@@ -495,7 +496,7 @@ test.each([
   }
 });
 
-test.each([null, { entries: null }])(
+test.each([null, { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries: null }])(
   "resolveProviders reports invalid top-level model data %j",
   (data) => {
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-shape-"));
@@ -513,6 +514,58 @@ test.each([null, { entries: null }])(
     }
   },
 );
+
+test.each([
+  {
+    title: "legacy model array",
+    model: parseCssDocs("/** @component legacy */ .legacy {}"),
+    message: "legacy unversioned model array",
+  },
+  {
+    title: "unversioned entries wrapper",
+    model: { entries: [] },
+    message: "missing modelSchemaVersion",
+  },
+  {
+    title: "unsupported preview revision",
+    model: { modelSchemaVersion: "1.0.0-preview.2", entries: [] },
+    message: "unsupported modelSchemaVersion",
+  },
+])("resolveProviders rejects a $title with regeneration guidance", ({ model, message }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-version-"));
+  try {
+    writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+    const configPath = join(dir, "cssdoc.json");
+    writeConfigFile(configPath, { providers: [{ path: "./model.json" }] });
+    const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+
+    expect(result.entries).toEqual([]);
+    expect(result.complete).toBe(false);
+    expect(result.messages[0]).toContain('Cannot load provider "./model.json"');
+    expect(result.messages[0]).toContain(join(dir, "model.json"));
+    expect(result.messages[0]).toContain(message);
+    expect(result.messages[0]).toMatch(/regenerate/iu);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveProviders accepts an empty versioned model snapshot", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-empty-"));
+  try {
+    writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([])));
+    const configPath = join(dir, "cssdoc.json");
+    writeConfigFile(configPath, { providers: [{ path: "./model.json" }] });
+
+    expect(resolveProviders(CssDocConfigFile.loadFile(configPath))).toMatchObject({
+      entries: [],
+      complete: true,
+      messages: [],
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("resolveProviders reports an unresolvable provider without throwing", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prov-miss-"));
@@ -580,7 +633,7 @@ test("resolveProviders' prefix rewrite is verbatim — no separator assumed or a
   const model = parseCssDocs(
     "/**\n * @component alert\n * @summary An alert.\n * @modifier -color-danger — Danger.\n */\n.vendor-alert { color: var(--vendor-alert-color); }\n.vendor-alert.-color-danger {}",
   );
-  writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
 
   const resolve = (prefix?: { from: string; to?: string; isRegExp?: boolean }) => {
     writeFileSync(

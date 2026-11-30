@@ -12,7 +12,10 @@
  * @module \@cssdoc/core/lite
  */
 import { projectPublicEntry } from "./examples.ts";
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 import type { CssDocEntry } from "./model.ts";
+
+export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 
 export {
   parsePlainDocComment as parseDocComment,
@@ -116,13 +119,13 @@ export type {
 } from "./model.ts";
 
 /**
- * Serialize a documentation model to pretty JSON, omitting private examples by default.
+ * Serialize a versioned documentation model to pretty JSON, omitting private examples by default.
  *
  * @param model - The entries from `parseCssDocs`.
  * @param options - Set `includePrivate` to retain private content.
- * @returns A JSON string.
+ * @returns A versioned model snapshot as JSON.
  */
 export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean } = {}): string {
   const entries = options.includePrivate ? model : model.map((entry) => projectPublicEntry(entry));
-  return `${JSON.stringify(entries, null, 2)}\n`;
+  return `${JSON.stringify({ modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries }, null, 2)}\n`;
 }

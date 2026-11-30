@@ -4,8 +4,8 @@
  * provider's documented components — so the consumer's lint, hover, and docs recognize (and link to)
  * vendor classes it composes, without a `structureIgnore` escape hatch.
  *
- * A provider is consumed via its published model (`model.json`, the JSON emitter's `CssDocEntry[]`
- * output) or a source stylesheet parsed on the spot with the provider's own convention. `extends`
+ * A provider is consumed via its published, versioned model (`model.json`) or a source stylesheet
+ * parsed on the spot with the provider's own convention. `extends`
  * carries configuration; `providers` carries components — the two are orthogonal.
  *
  * @module
@@ -15,8 +15,8 @@ import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 
-import { type CssDocEntry, parseCssDocs } from "@cssdoc/core";
-import { ArkErrors, validateCssDocModel } from "@cssdoc/core/schema";
+import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs } from "@cssdoc/core";
+import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
@@ -58,17 +58,29 @@ export interface ResolvedProviders {
   messages: string[];
 }
 
-/** Read a provider's `model.json` — a `CssDocEntry[]` or a `{ entries }` manifest wrapper. */
+/** Read and validate a versioned provider `model.json` snapshot. */
 function loadModel(file: string): CssDocEntry[] {
   const data: unknown = JSON.parse(readFileSync(file, "utf8"));
-  let entries: unknown;
-  if (Array.isArray(data)) entries = data;
-  else if (data !== null && typeof data === "object" && "entries" in data) {
-    entries = data.entries;
-  } else {
-    throw new TypeError("expected a CssDocEntry[] or a { entries } manifest");
+  if (Array.isArray(data)) {
+    throw new TypeError(
+      `legacy unversioned model array; regenerate with a producer supporting model schema ${CSSDOC_MODEL_SCHEMA_VERSION}`,
+    );
   }
-  const result = validateCssDocModel(entries);
+  if (data === null || typeof data !== "object") {
+    throw new TypeError("expected a versioned model snapshot object");
+  }
+  if (!("modelSchemaVersion" in data)) {
+    throw new TypeError(
+      `missing modelSchemaVersion; regenerate with a producer supporting model schema ${CSSDOC_MODEL_SCHEMA_VERSION}`,
+    );
+  }
+  const version: unknown = data.modelSchemaVersion;
+  if (version !== CSSDOC_MODEL_SCHEMA_VERSION) {
+    throw new TypeError(
+      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
+    );
+  }
+  const result = validateCssDocModelSnapshot(data);
   if (result instanceof ArkErrors) {
     const errors = result.map((error) => {
       const path = error.path
@@ -78,7 +90,7 @@ function loadModel(file: string): CssDocEntry[] {
     });
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }
-  return result;
+  return result.entries;
 }
 
 /** Parse a provider source stylesheet with its own governing `cssdoc.json` convention. */
@@ -174,7 +186,9 @@ function collectProviderFile(
     loaded = path.endsWith(".json") ? loadModel(path) : loadStylesheet(path);
   } catch (error) {
     const message = isErrorInstance(error) ? error.message : String(error);
-    collection.messages.push(`Cannot load provider "${path}": ${message}`);
+    collection.messages.push(
+      `Cannot load provider "${provider.path}" (resolved to "${path}"): ${message}`,
+    );
     collection.complete = false;
     return;
   }

@@ -8,7 +8,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { CssDocConfiguration, CssDocEntry } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocConfiguration,
+  type CssDocEntry,
+} from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   indexFromEntries,
@@ -60,14 +64,18 @@ function projectEntries(
  *
  * @param entries - Records to serialize.
  * @param options - Whether to include internal records or private content.
- * @returns A JSON array followed by a newline.
+ * @returns A versioned model snapshot followed by a newline.
  * @throws If a structured reference's visibility can't be established.
  */
 export function renderJson(
   entries: readonly CssDocEntry[],
   options: JsonProjectionOptions = {},
 ): string {
-  return `${JSON.stringify(projectEntries(entries, options), null, 2)}\n`;
+  return `${JSON.stringify(
+    { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries: projectEntries(entries, options) },
+    null,
+    2,
+  )}\n`;
 }
 
 /** A lightweight index row (name, kind, class, summary) for `index.json`. */

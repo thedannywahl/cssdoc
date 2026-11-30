@@ -2,8 +2,9 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type CssDocEntry, parseCssDocs, toJson } from "@cssdoc/core";
+import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs, toJson } from "@cssdoc/core";
 import { ArkErrors, validateCssDocModel } from "@cssdoc/core/schema";
+import type { CssDocModelSnapshot } from "@cssdoc/core/schema";
 import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
@@ -32,14 +33,18 @@ const CSS = `
 @keyframes spin { to { rotate: 360deg; } }
 `;
 
-const validateModel = new Ajv({ allErrors: true }).compile<CssDocEntry[]>(cssDocSchema);
+const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
 
 function parseModel(json: string): CssDocEntry[] {
   const value: unknown = JSON.parse(json);
   if (!validateModel(value)) {
     throw new Error(`Invalid model JSON: ${JSON.stringify(validateModel.errors)}`);
   }
-  return value;
+  return value.entries;
+}
+
+function snapshot(entries: readonly unknown[]): unknown {
+  return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
 test("public JSON projects private links before aggregate, record, and index output", () => {
@@ -62,12 +67,12 @@ test("public JSON projects private links before aggregate, record, and index out
   expect(visible.examples).toEqual(["[literal](https://example.test)"]);
   expect(JSON.stringify(visible)).not.toContain("{@link secret");
   expect(JSON.stringify(index.entries)).toBe(original);
-  expect(new Ajv().compile(cssDocSchema)(aggregate)).toBe(true);
+  expect(new Ajv().compile(cssDocSchema)(snapshot(aggregate))).toBe(true);
 
   for (const input of [{ entries: index.entries }, { css }]) {
     const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-link-"));
     const output = writeJson({ ...input, ...options, outDir, perRecord: true });
-    expect(JSON.parse(readFileSync(output.modelPath, "utf8"))).toEqual(
+    expect(parseModel(readFileSync(output.modelPath, "utf8"))).toEqual(
       aggregate.toSorted((a, b) => a.name.localeCompare(b.name)),
     );
     const record: unknown = JSON.parse(
@@ -138,6 +143,15 @@ test("renderJson produces valid JSON of the model", () => {
   expect(button.related).toEqual([{ name: "link", description: "A textual action." }]);
 });
 
+test("core and JSON producers version empty model snapshots", () => {
+  const expected = {
+    modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+    entries: [],
+  };
+  expect(JSON.parse(renderJson([]))).toEqual(expected);
+  expect(JSON.parse(toJson([]))).toEqual(expected);
+});
+
 test("JSON output omits internal records by default and includes them on request", () => {
   const entries = parseCssDocs(`
 /** @component public-card */
@@ -173,7 +187,7 @@ test("the shipped JSON Schema validates the model output (schema stays in step w
   const ajv = new Ajv({ allErrors: true });
   const validate = ajv.compile(cssDocSchema);
   const entries = parseCssDocs(CSS);
-  const ok = validate(parseModel(renderJson(entries)));
+  const ok = validate(JSON.parse(renderJson(entries)));
   if (!ok) console.error(validate.errors);
   expect(ok).toBe(true);
 });
@@ -181,10 +195,10 @@ test("the shipped JSON Schema validates the model output (schema stays in step w
 test("model validation preserves parsed models with explicit optional undefined values", () => {
   const entries = parseCssDocs(CSS);
   expect(validateCssDocModel(entries)).toBe(entries);
-  expect(validateModel(entries)).toBe(true);
+  expect(validateModel(snapshot(entries))).toBe(true);
   const invalid = [{ ...entries[0], unrecognizedField: undefined }];
   expect(validateCssDocModel(invalid)).toBeInstanceOf(ArkErrors);
-  expect(validateModel(invalid)).toBe(false);
+  expect(validateModel(snapshot(invalid))).toBe(false);
 });
 
 test("both generated draft-07 schemas validate recursive records independently", () => {
@@ -207,7 +221,7 @@ test("both generated draft-07 schemas validate recursive records independently",
   const validateEntry = new Ajv({ allErrors: true }).compile(cssDocEntrySchema);
   expect(cssDocSchema.$schema).toBe("http://json-schema.org/draft-07/schema#");
   expect(cssDocEntrySchema.$schema).toBe("http://json-schema.org/draft-07/schema#");
-  expect(validateModel([entry])).toBe(true);
+  expect(validateModel(snapshot([entry]))).toBe(true);
   expect(validateEntry(entry)).toBe(true);
   const input = [entry];
   expect(validateCssDocModel(input)).toBe(input);
@@ -216,7 +230,7 @@ test("both generated draft-07 schemas validate recursive records independently",
     structure: [{ selector: ".button", children: [{ selector: false, children: [] }] }],
   };
   expect(validateEntry(invalid)).toBe(false);
-  expect(validateModel([invalid])).toBe(false);
+  expect(validateModel(snapshot([invalid]))).toBe(false);
   expect(validateCssDocModel([invalid])).toBeInstanceOf(ArkErrors);
 });
 
@@ -241,7 +255,7 @@ test.each([
   },
 ])("runtime and generated model schemas agree on $title", ({ patch, valid }) => {
   const input = [{ ...parseModel(renderJson(parseCssDocs(CSS)))[0], ...patch }];
-  expect(validateModel(input)).toBe(valid);
+  expect(validateModel(snapshot(input))).toBe(valid);
   const result = validateCssDocModel(input);
   expect(result instanceof ArkErrors).toBe(!valid);
   expect(result === input).toBe(valid);
@@ -257,7 +271,7 @@ test("effective prose associations survive public JSON projection and schema val
 .button {}`);
   const model = parseModel(renderJson(entries));
   const validate = new Ajv({ allErrors: true }).compile(cssDocSchema);
-  const valid = validate(model);
+  const valid = validate(snapshot(model));
   if (!valid) console.error(validate.errors);
   expect(valid).toBe(true);
   expect(model[0].prose!.map((body) => body.field)).toEqual(["remarks", "usage"]);
@@ -278,13 +292,13 @@ test("supplied private effective prose fields are removed from public JSON", () 
   expect(output.usage).toBeUndefined();
   expect(JSON.stringify(output)).not.toContain("Secret");
   expect(supplied.remarks).toBe("Secret remark.");
-  expect(new Ajv().compile(cssDocSchema)([output])).toBe(true);
+  expect(new Ajv().compile(cssDocSchema)(snapshot([output]))).toBe(true);
 });
 
 test("the model schema rejects the removed record kind", () => {
   const entries = parseCssDocs(CSS);
   const removedKind = entries.map((entry, i) => (i === 0 ? { ...entry, kind: "layout" } : entry));
-  expect(new Ajv().compile(cssDocSchema)(removedKind)).toBe(false);
+  expect(new Ajv().compile(cssDocSchema)(snapshot(removedKind))).toBe(false);
 });
 
 test("@members round-trips through JSON and validates against the schema", () => {
@@ -302,7 +316,7 @@ test("@members round-trips through JSON and validates against the schema", () =>
 
   const ajv = new Ajv({ allErrors: true });
   const validate = ajv.compile(cssDocSchema);
-  const ok = validate(parseModel(renderJson(entries)));
+  const ok = validate(snapshot(parseModel(renderJson(entries))));
   if (!ok) console.error(validate.errors);
   expect(ok).toBe(true);
 });
@@ -321,7 +335,7 @@ test("example labels round-trip without changing the examples string array", () 
     examples: ["Unlabeled.", "### Primary action"],
     exampleLabels: { 1: ["docs", "demo"] },
   });
-  expect(new Ajv().compile(cssDocSchema)(model)).toBe(true);
+  expect(new Ajv().compile(cssDocSchema)(snapshot(model))).toBe(true);
 });
 
 test("public JSON removes private examples and reindexes public labels", () => {
@@ -346,7 +360,7 @@ test("public JSON removes private examples and reindexes public labels", () => {
   expect(toJson(entries)).not.toContain("Sensitive");
   expect(toJson(entries)).not.toContain("Private work item");
   expect(publicModel[0].privateExamples).toBeUndefined();
-  expect(new Ajv().compile(cssDocSchema)(publicModel)).toBe(true);
+  expect(new Ajv().compile(cssDocSchema)(snapshot(publicModel))).toBe(true);
   const privateModel = parseModel(renderJson(entries, { includePrivate: true }));
   expect(privateModel[0].examples[1]).toBe("Sensitive example.");
   expect(privateModel[0].privateExamples).toEqual([1]);
@@ -439,7 +453,7 @@ test("structureVariants (from @variant blocks) round-trips through JSON and vali
 
   const ajv = new Ajv({ allErrors: true });
   const validate = ajv.compile(cssDocSchema);
-  const ok = validate(parseModel(renderJson(entries)));
+  const ok = validate(JSON.parse(renderJson(entries)));
   if (!ok) console.error(validate.errors);
   expect(ok).toBe(true);
 });
@@ -474,7 +488,7 @@ test("bounded max-N cardinality and a nested @variant group round-trip through J
 
   const ajv = new Ajv({ allErrors: true });
   const validate = ajv.compile(cssDocSchema);
-  const ok = validate(parseModel(renderJson(entries)));
+  const ok = validate(JSON.parse(renderJson(entries)));
   if (!ok) console.error(validate.errors);
   expect(ok).toBe(true);
 });
@@ -483,7 +497,7 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-"));
   const result = writeJson({ css: CSS, outDir, perRecord: true, schema: true });
 
-  expect(JSON.parse(readFileSync(result.modelPath, "utf8"))).toHaveLength(1);
+  expect(parseModel(readFileSync(result.modelPath, "utf8"))).toHaveLength(1);
   expect(result.recordPaths).toHaveLength(1);
   const index: unknown = JSON.parse(readFileSync(result.indexPath!, "utf8"));
   expect(index).toEqual([expect.objectContaining({ name: "button", kind: "component" })]);
