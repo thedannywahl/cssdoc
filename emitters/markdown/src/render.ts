@@ -887,7 +887,9 @@ function modifierNoteDetails(
 ): string[] {
   return [
     ...(via ? [escProse(via)] : []),
-    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => escProse(text)),
+    ...targeted
+      .filter((remark) => remark.kind === kind)
+      .map(({ text, mode }) => (mode === "plain" ? plainProse(text) : escProse(text))),
   ];
 }
 

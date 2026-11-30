@@ -1294,6 +1294,23 @@ test("targeted remarks render beside their modifier without duplication or priva
   expect(privateMd).toContain("Private migration detail.");
 });
 
+test("targeted remarks respect plain prose mode in modifier rows", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setProseSettings({ mode: "plain" });
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier card--old - @deprecated
+ * @remarks deprecation {@for .card--old} - **Literal** guidance.
+ */
+.card {}
+.card--old {}`,
+    { configuration },
+  );
+  const md = renderEntry(entry);
+  expect(md).toContain("&#42;&#42;Literal&#42;&#42; guidance&#46;");
+  expect(md).not.toContain("**Literal** guidance.");
+});
+
 test("an @interaction-flagged modifier renders an Interaction marker in the Modifiers table", () => {
   const [circle] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
