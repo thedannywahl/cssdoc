@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+import { parseCssDocs } from "@cssdoc/core";
 import { applyDirectives, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
@@ -23,6 +25,78 @@ function withProject(run: (root: string) => void): void {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+test("the checked-in docs example corpus has a stable migration acceptance result", () => {
+  withProject((root) => {
+    const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
+    const cssFiles = readdirSync(corpus)
+      .filter((name) => name.endsWith(".css"))
+      .toSorted();
+    const configFiles = readdirSync(corpus)
+      .filter((name) => /\.jsonc?$/.test(name))
+      .toSorted();
+    expect(cssFiles).toHaveLength(4);
+    expect(configFiles).toHaveLength(4);
+
+    for (const name of cssFiles) {
+      writeFileSync(join(root, name), readFileSync(join(corpus, name), "utf8"));
+    }
+    for (const name of configFiles) {
+      writeFileSync(join(root, name), readFileSync(join(corpus, name), "utf8"));
+    }
+
+    const sourceBefore = Object.fromEntries(
+      cssFiles.map((name) => [name, parseCssDocs(readFileSync(join(root, name), "utf8"))]),
+    );
+    const sourceResult = migrateCssDocDirectiveFiles({
+      root,
+      files: cssFiles,
+      sourceVersion: "0.20.x",
+    });
+    expect(sourceResult.changedFiles).not.toEqual([]);
+    expect(sourceResult.changedFiles).toEqual([...sourceResult.changedFiles].toSorted());
+    expect(sourceResult.report.files).toHaveLength(4);
+    expect(
+      sourceResult.report.files.every(
+        (file) => file.status === "migrated" || file.status === "unchanged",
+      ),
+    ).toBe(true);
+    expect(sourceResult.report.files.every((file) => file.issues.length === 0)).toBe(true);
+
+    const configResult = migrateConfigFiles({
+      root,
+      files: configFiles,
+      sourceVersion: "0.20.x",
+    });
+    expect(configResult.changedFiles).toEqual([]);
+    expect(configResult.report.files).toHaveLength(4);
+    expect(configResult.report.files.every((file) => file.status === "unchanged")).toBe(true);
+    expect(configResult.report.files.every((file) => file.issues.length === 0)).toBe(true);
+
+    for (const name of cssFiles) {
+      const snapshot = (entries: ReturnType<typeof parseCssDocs>) =>
+        entries.map((entry) => ({
+          name: entry.name,
+          summary: entry.summary,
+          remarks: entry.remarks,
+          examples: entry.examples,
+          exampleLabels: entry.exampleLabels,
+          privateExamples: entry.privateExamples,
+        }));
+      expect(snapshot(parseCssDocs(readFileSync(join(root, name), "utf8")))).toEqual(
+        snapshot(sourceBefore[name]),
+      );
+    }
+
+    const sourceRerun = migrateCssDocDirectiveFiles({
+      root,
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(sourceRerun.changedFiles).toEqual([]);
+    expect(sourceRerun.report).toEqual(sourceResult.report);
+  });
+});
 
 test("migrates selected files and persists a report after writing", () => {
   withProject((root) => {
