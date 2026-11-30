@@ -60,6 +60,8 @@ export interface EmitCssApiOptions extends RenderEntryOptions, RenderIndexOption
   globalPrecedence?: "base" | "global";
   /** Base directory the `css` paths are resolved against (default `process.cwd()`). */
   cwd?: string;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -96,7 +98,16 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
   let sidebarMerged = false;
   if (existsSync(sidebarPath)) {
     const existing = parseSidebar(JSON.parse(readFileSync(sidebarPath, "utf8")));
-    const merged = mergeCssSidebar(existing, label, buildSidebar(result.entries, baseHref, groups));
+    const merged = mergeCssSidebar(
+      existing,
+      label,
+      buildSidebar(
+        result.entries,
+        baseHref,
+        groups,
+        options.destinations ?? options.configFile?.render.destinations,
+      ),
+    );
     writeFileSync(sidebarPath, `${JSON.stringify(merged, null, 2)}\n`);
     sidebarMerged = true;
   }
@@ -131,6 +142,7 @@ function cssBuildOptions(options: EmitCssApiOptions) {
     structureView,
     structureVariantView,
     groups,
+    destinations: options.destinations ?? options.configFile?.render.destinations,
   };
   return { buildOptions, groups, baseHref, label };
 }

@@ -1,10 +1,26 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
 import { buildCssApi } from "../src/build.ts";
+
+test("preflights duplicate Markdown output destinations before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-collision-"));
+  expect(() =>
+    buildCssApi({
+      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      outDir,
+      destinations: {
+        first: "shared",
+        second: "shared",
+      },
+    }),
+  ).toThrow(/output destination collision/u);
+  expect(existsSync(outDir)).toBe(true);
+  expect(readdirSync(outDir)).toEqual([]);
+});
 
 test("builds sorted pages from multiple SCSS sources", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-scss-pages-"));

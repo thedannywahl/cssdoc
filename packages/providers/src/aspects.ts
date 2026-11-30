@@ -307,6 +307,10 @@ type StructureRecordRef = { kind?: string; name: string; profile?: string; priva
 /** Holds sibling indexes and lookup data for record diagnostics. */
 interface RecordModelContext {
   siblingIndex: CssDocIndex;
+  membership: {
+    conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
+    reciprocity: "infer" | "require";
+  };
   releaseStages: ReadonlySet<string>;
   naming?: ResolvedNaming;
   structureIgnore: readonly string[];
@@ -342,6 +346,14 @@ function addKind(map: Map<string, Set<string>>, name: string, kind: string): voi
   map.set(name, kinds);
 }
 
+/** Resolves membership policy values for record model diagnostics. */
+function resolvedMembership(options: RuleOptions | undefined): RecordModelContext["membership"] {
+  return {
+    conflicts: options?.membership?.conflicts ?? "unresolved",
+    reciprocity: options?.membership?.reciprocity ?? "require",
+  };
+}
+
 /** Builds cross-record lookup data for model diagnostics. */
 function recordModelContext(
   index: CssDocIndex,
@@ -374,6 +386,7 @@ function recordModelContext(
   const ruleOptions = resolveRuleOptions(options);
   return {
     siblingIndex,
+    membership: resolvedMembership(options),
     releaseStages: index.releaseStages,
     naming,
     structureIgnore,
@@ -856,11 +869,73 @@ function memberOfParent(
   return parent ? { parent } : { diagnostics: [] };
 }
 
+/** Finds the unique record for a canonical name in an inheritance chain. */
+function findNamedRecord(index: CssDocIndex, name: string): RecordInfo | undefined {
+  return index.records.find((record) => record.entry.name === name);
+}
+
+/** Reports missing, ambiguous, self, or cyclic documentation inheritance targets. */
+function documentationInheritanceDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const target = info.entry.extends?.trim();
+  if (!target) return [];
+  if (target === info.entry.name) {
+    return [
+      structureWarning(
+        info,
+        "inheritance-cycle",
+        `Record "${info.entry.name}" cannot extend itself.`,
+        undefined,
+        "extends",
+      ),
+    ];
+  }
+  const candidates = context.siblingIndex.records.filter((record) => record.entry.name === target);
+  if (candidates.length === 0) {
+    return [
+      structureWarning(
+        info,
+        "reference-not-found",
+        `@extends references "${target}", but no documented record with that name was found.`,
+        undefined,
+        "extends",
+      ),
+    ];
+  }
+  if (candidates.length > 1) {
+    return [ambiguousRecordReference(info, target, candidates.length, "extends", "@extends")];
+  }
+  const visited = new Set<string>([info.entry.name]);
+  let current = candidates[0].entry;
+  while (current.extends) {
+    if (visited.has(current.extends)) {
+      return [
+        structureWarning(
+          info,
+          "inheritance-cycle",
+          `Documentation inheritance for "${info.entry.name}" contains a cycle through "${current.extends}".`,
+          undefined,
+          "extends",
+        ),
+      ];
+    }
+    visited.add(current.extends);
+    const next = findNamedRecord(context.siblingIndex, current.extends);
+    if (!next) break;
+    current = next.entry;
+  }
+  return [];
+}
+
 /** Returns a child-side missing-reciprocity diagnostic when the parent has no matching claim. */
 function memberOfReciprocityDiagnostic(
   info: RecordInfo,
   parent: RecordInfo,
+  context: RecordModelContext,
 ): Diagnostic | undefined {
+  if (context.membership.reciprocity === "infer") return undefined;
   const declarations = parent.entry.memberDeclarations?.filter(
     (declaration) => declaration.name === info.entry.name,
   );
@@ -894,7 +969,7 @@ function memberOfRelationDiagnostics(info: RecordInfo, context: RecordModelConte
   const { parent } = resolution;
   if (hasConflictingParentClaim(info, relation, context)) return [];
   const diagnostics: Diagnostic[] = [];
-  const reciprocity = memberOfReciprocityDiagnostic(info, parent);
+  const reciprocity = memberOfReciprocityDiagnostic(info, parent, context);
   if (reciprocity) diagnostics.push(reciprocity);
   const declarations = parent.entry.memberDeclarations?.filter(
     (declaration) => declaration.name === info.entry.name,
@@ -1007,15 +1082,18 @@ function parentMemberClaimDiagnostics(
     ];
   }
   if (!memberOf) {
-    const diagnostics = [
-      structureWarning(
-        info,
-        "missing-membership-reciprocity",
-        `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
-        undefined,
-        "member",
-      ),
-    ];
+    const diagnostics =
+      context.membership.reciprocity === "require"
+        ? [
+            structureWarning(
+              info,
+              "missing-membership-reciprocity",
+              `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
+              undefined,
+              "member",
+            ),
+          ]
+        : [];
     if (declaration.private && !parentStructureReferences(info, member)) {
       diagnostics.push(
         restrictedMemberOutsideStructure(info, declaration.name, info.entry.name, "member"),
@@ -1642,6 +1720,7 @@ export const record = {
         ...propertyValueDiagnostics(info),
         ...sealedValueDiagnostics(info, context),
         ...recordMetadataDiagnostics(info, context),
+        ...documentationInheritanceDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info, pseudoElementReferenceLookup),
         ...undocumentedPseudoElementDiagnostics(info),
         ...authoredStateDiagnostics(info, stateLookup),

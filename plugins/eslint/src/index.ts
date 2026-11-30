@@ -232,6 +232,7 @@ const validDocComments: RuleModule = {
             options.ruleSeveritiesByTag,
           ),
           ruleOptions: configFile.ruleOptions,
+          membership: configFile.membership,
           modifierConvention:
             options.modifierConvention ?? configFile.modifierConvention ?? undefined,
           naming: { ...configFile.naming, ...options.naming },

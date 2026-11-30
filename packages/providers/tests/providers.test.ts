@@ -121,6 +121,30 @@ test("authored tag diagnostics preserve source and don't alter parsed remarks", 
   expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(authored);
 });
 
+test("documentation inheritance diagnoses missing and cyclic targets", () => {
+  const missing = lintModel(
+    createIndex(`/** @component child
+ * @extends absent
+ */
+.child {}`),
+  ).filter((diagnostic) => diagnostic.tag === "extends");
+  expect(missing.map((diagnostic) => diagnostic.rule)).toContain("reference-not-found");
+
+  const cycle = lintModel(
+    createIndex(`/** @component a
+ * @extends b
+ */
+.a {}
+/** @component b
+ * @extends a
+ */
+.b {}`),
+  ).filter((diagnostic) => diagnostic.tag === "extends");
+  expect(cycle.map((diagnostic) => diagnostic.rule)).toEqual(
+    expect.arrayContaining(["inheritance-cycle", "inheritance-cycle"]),
+  );
+});
+
 test("duplicate singleton tags share canonical identity while repeatable tags remain valid", () => {
   const indexWithDuplicates = createIndex(`/**
  * @component button - A button.
@@ -1750,6 +1774,36 @@ test("restriction-mismatch keeps a one-sided restriction effective", () => {
   expect(diagnostics).toContainEqual(
     expect.objectContaining({ rule: "restricted-member-outside-structure" }),
   );
+});
+
+test("membership reciprocity infer suppresses missing reciprocal diagnostics", () => {
+  const css = `/** @component tabs
+ * @member tab
+ */
+.tabs {}
+/** @component tab */
+.tab {}`;
+  const inferred = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "infer" } },
+  );
+  expect(inferred.map((diagnostic) => diagnostic.rule)).not.toContain(
+    "missing-membership-reciprocity",
+  );
+
+  const required = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "require" } },
+  );
+  expect(required.map((diagnostic) => diagnostic.rule)).toContain("missing-membership-reciprocity");
 });
 
 test("missing-membership-reciprocity reports a child-only claim when enabled", () => {

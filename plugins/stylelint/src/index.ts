@@ -113,6 +113,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
     },
     ruleSeveritiesByTag,
     ruleOptions: configFile.ruleOptions,
+    membership: configFile.membership,
     modifierConvention:
       secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
     naming: { ...configFile.naming, ...secondaryOptions?.naming },

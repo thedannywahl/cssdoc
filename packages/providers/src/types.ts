@@ -52,6 +52,11 @@ export const DEFAULT_RULE_SEVERITIES: RuleSeverities = RULE_DEFAULT_SEVERITIES;
 
 /** Optional lint behavior knobs for rule families with policy choices. */
 export interface RuleOptions {
+  /** Membership relationship resolution policies. */
+  membership?: {
+    conflicts?: "unresolved" | "prefer-child" | "prefer-unique-parent";
+    reciprocity?: "infer" | "require";
+  };
   /** Value-keyword policy used by decorator checks. */
   values?: {
     /** Whether `inherit` is allowed where reset-like keywords are otherwise disallowed. */
@@ -101,6 +106,11 @@ export interface ResolvedRuleOptions {
   propertyNamespaces: readonly string[];
   /** Accepted `@since` format. */
   sinceFormat: SinceFormat;
+  /** Resolved membership relationship policies. */
+  membership: {
+    conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
+    reciprocity: "infer" | "require";
+  };
 }
 
 /** Default rule options used when config omits `ruleOptions`. */
@@ -111,7 +121,18 @@ export const DEFAULT_RULE_OPTIONS: ResolvedRuleOptions = {
   propertyNameForm: "either",
   propertyNamespaces: [],
   sinceFormat: "any",
+  membership: { conflicts: "unresolved", reciprocity: "require" },
 };
+
+/** Resolves membership policy options without widening rule-family merging. */
+function resolveMembershipOptions(
+  options: RuleOptions | undefined,
+): ResolvedRuleOptions["membership"] {
+  return {
+    conflicts: options?.membership?.conflicts ?? DEFAULT_RULE_OPTIONS.membership.conflicts,
+    reciprocity: options?.membership?.reciprocity ?? DEFAULT_RULE_OPTIONS.membership.reciprocity,
+  };
+}
 
 /** Merge user rule options over defaults. */
 export function resolveRuleOptions(options?: RuleOptions): ResolvedRuleOptions {
@@ -120,6 +141,7 @@ export function resolveRuleOptions(options?: RuleOptions): ResolvedRuleOptions {
       allowInherit: options?.values?.allowInherit ?? DEFAULT_RULE_OPTIONS.values.allowInherit,
     },
     sealed: { mode: options?.sealed?.mode ?? DEFAULT_RULE_OPTIONS.sealed.mode },
+    membership: resolveMembershipOptions(options),
     ...resolveAdditionalRuleOptions(options),
   };
 }

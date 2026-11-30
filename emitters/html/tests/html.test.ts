@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -117,6 +117,22 @@ test("repeated identical remarks use the selected occurrence's mode", () => {
   expect(html).toContain("<strong>Same</strong>");
   expect(html).not.toContain('class="prose-plain">**Same**');
   expect(html).not.toContain("Private");
+});
+
+test("preflights duplicate HTML output destinations before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-collision-"));
+  expect(() =>
+    buildHtml({
+      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      outDir,
+      destinations: {
+        first: "shared",
+        second: "shared",
+      },
+    }),
+  ).toThrow(/output destination collision/u);
+  expect(existsSync(outDir)).toBe(true);
+  expect(readdirSync(outDir)).toEqual([]);
 });
 
 test("buildHtml selects examples without filtering the returned model", () => {

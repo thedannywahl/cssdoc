@@ -11,6 +11,7 @@ import {
   type CssDocEntry,
   type ExampleFilter,
   type StructureNode,
+  parseReference,
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
@@ -455,6 +456,7 @@ export function renderIndex(
     includeInternal?: boolean;
     includePrivate?: boolean;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+    destinations?: Readonly<Record<string, string>>;
   } = {},
 ): string {
   const title = options.title ?? "CSS API reference";
@@ -468,7 +470,7 @@ export function renderIndex(
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
   const rows = visibleEntries.map((e) => {
-    const href = `${e.name}.html`;
+    const href = `${htmlDestination(e, options.destinations)}.html`;
     return [
       safeProseUrl(href) ? `<a href="${esc(href)}">${esc(e.name)}</a>` : esc(e.name),
       code(e.className),
@@ -492,6 +494,8 @@ export interface BuildHtmlOptions extends ModelInput {
   includePrivate?: boolean;
   /** Resolve private-link visibility in the original prose source. */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
 }
 
 /** What {@link buildHtml} produced. */
@@ -502,6 +506,49 @@ export interface BuildHtmlResult {
   pages: string[];
   /** Path of the generated index page. */
   indexPath: string;
+}
+
+/** Resolve a record's configured HTML page slug. */
+function htmlDestination(
+  entry: CssDocEntry,
+  destinations: Readonly<Record<string, string>> | undefined,
+): string {
+  for (const [reference, configured] of Object.entries(destinations ?? {})) {
+    const parsed = parseReference(reference);
+    if (
+      parsed.ok &&
+      parsed.reference.name === entry.name &&
+      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
+    ) {
+      return configured;
+    }
+  }
+  return entry.name;
+}
+
+/** Reject duplicate or reserved HTML destinations before writing any output. */
+function preflightHtmlDestinations(
+  entries: readonly CssDocEntry[],
+  outDir: string,
+  destinations: Readonly<Record<string, string>> | undefined,
+): void {
+  const pages = new Map<string, string>();
+  for (const entry of entries) {
+    const destination = htmlDestination(entry, destinations);
+    const page = join(outDir, `${destination}.html`);
+    const previous = pages.get(page);
+    if (previous !== undefined) {
+      throw new TypeError(
+        `CSS output destination collision: "${previous}" and "${entry.name}" both resolve to "${destination}.html".`,
+      );
+    }
+    pages.set(page, entry.name);
+  }
+  if (pages.has(join(outDir, "index.html"))) {
+    throw new TypeError(
+      'CSS output destination collision: "index" conflicts with the HTML index page.',
+    );
+  }
 }
 
 /**
@@ -524,10 +571,11 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
+  preflightHtmlDestinations(entries, options.outDir, options.destinations);
   mkdirSync(options.outDir, { recursive: true });
   const pages: string[] = [];
   for (const entry of entries) {
-    const path = join(options.outDir, `${entry.name}.html`);
+    const path = join(options.outDir, `${htmlDestination(entry, options.destinations)}.html`);
     writeFileSync(
       path,
       renderPage(entry, {
@@ -541,7 +589,12 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const indexPath = join(options.outDir, "index.html");
   writeFileSync(
     indexPath,
-    renderIndex(entries, { title: options.title, includeInternal: true, includePrivate: true }),
+    renderIndex(entries, {
+      title: options.title,
+      includeInternal: true,
+      includePrivate: true,
+      destinations: options.destinations,
+    }),
   );
   return { entries, pages, indexPath };
 }

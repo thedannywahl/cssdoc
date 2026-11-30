@@ -24,6 +24,7 @@ test("merges rule options without replacing the other family's defaults", () => 
     propertyNameForm: "either",
     propertyNamespaces: [],
     sinceFormat: "any",
+    membership: { conflicts: "unresolved", reciprocity: "require" },
   });
   expect(resolveRuleOptions({ sealed: { mode: "compat" } })).toEqual({
     values: { allowInherit: false },
@@ -32,6 +33,7 @@ test("merges rule options without replacing the other family's defaults", () => 
     propertyNameForm: "either",
     propertyNamespaces: [],
     sinceFormat: "any",
+    membership: { conflicts: "unresolved", reciprocity: "require" },
   });
   expect(
     resolveRuleOptions({
@@ -39,6 +41,7 @@ test("merges rule options without replacing the other family's defaults", () => 
       propertyNameForm: "bare",
       propertyNamespaces: ["acme"],
       sinceFormat: { pattern: "^v[0-9]+$" },
+      membership: { conflicts: "unresolved", reciprocity: "require" },
     }),
   ).toEqual({
     values: { allowInherit: false },
@@ -47,6 +50,7 @@ test("merges rule options without replacing the other family's defaults", () => 
     propertyNameForm: "bare",
     propertyNamespaces: ["acme"],
     sinceFormat: { pattern: "^v[0-9]+$" },
+    membership: { conflicts: "unresolved", reciprocity: "require" },
   });
 });
 

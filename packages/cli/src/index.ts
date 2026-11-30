@@ -183,6 +183,7 @@ export function lintFiles(
       rules: configFile.ruleSeveritiesForFile(file),
       ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
       ruleOptions: configFile.ruleOptions,
+      membership: configFile.membership,
       modifierConvention: configFile.modifierConvention ?? undefined,
       naming: configFile.naming,
       structureIgnore: configFile.structureIgnore,

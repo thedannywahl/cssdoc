@@ -896,6 +896,7 @@ export interface ConfigScope {
   /** Tag-scoped rule severities when no document path is available. */
   tagSeverities?: RuleSeveritiesByTag;
   ruleOptions?: RuleOptions;
+  membership?: NonNullable<RuleOptions["membership"]>;
   naming: ResolvedNaming;
   /** Class names exempt from the `structure-unknown-selector` rule. */
   structureIgnore?: readonly string[];

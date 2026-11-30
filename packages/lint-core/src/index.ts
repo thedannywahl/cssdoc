@@ -82,6 +82,8 @@ export interface LintOptions {
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
   /** Rule-specific behavior options. */
   ruleOptions?: RuleOptions;
+  /** Membership claim conflict and reciprocity policies. */
+  membership?: NonNullable<RuleOptions["membership"]>;
   /** Name-case conventions to enforce (`component`/`part`); drives the `*-name-case` rules. */
   naming?: NamingRules;
   /** Class names exempt from the `structure-unknown-selector` rule (literal names or `*` globs). */
@@ -130,7 +132,10 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
               index.matcher,
             )
           : index,
-        options.ruleOptions,
+        {
+          ...options.ruleOptions,
+          ...(options.membership ? { membership: options.membership } : {}),
+        },
         options.ruleSeveritiesByTag,
       ),
       ...checkPropertyAssignments(assignments, index, severities), // invalid-property-value

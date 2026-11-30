@@ -280,6 +280,7 @@ class LanguageServer {
         resolveRuleSeverities(group.configFile.ruleSeveritiesForFile(path)),
       tagSeveritiesForFile: (path: string) => group.configFile.ruleSeveritiesByTagForFile(path),
       ruleOptions: group.configFile.ruleOptions,
+      membership: group.configFile.membership,
       naming: resolveNaming(group.configFile.naming),
       structureIgnore: group.configFile.structureIgnore,
     };

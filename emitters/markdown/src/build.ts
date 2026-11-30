@@ -11,6 +11,7 @@ import { join } from "node:path";
 import {
   literalMarkdownText,
   parseCssDocs,
+  parseReference,
   type CssDocConfiguration,
   type CssDocEntry,
 } from "@cssdoc/core";
@@ -110,6 +111,8 @@ export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptio
   dialect?: CssDialect;
   /** The sidebar file name (defaults to `css-sidebar.json`). */
   sidebarFileName?: string;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
   /**
    * Upstream cssdoc providers this doc set consumes (from `resolveProviders` in `@cssdoc/config`). Their
    * components become cross-link targets, so an `@structure` reference or Subcomponents entry pointing
@@ -143,16 +146,63 @@ export function buildSidebar(
   entries: readonly CssDocEntry[],
   baseHref = "/",
   groups?: readonly string[],
+  destinations?: Readonly<Record<string, string>>,
 ): SidebarItem[] {
   const sidebar: SidebarItem[] = [{ text: "Overview", link: baseHref }];
   for (const group of groupEntries(entries, groups)) {
     sidebar.push({
       text: group.label,
       collapsed: false,
-      items: group.entries.map((e) => ({ text: e.name, link: `${baseHref}${e.name}.md` })),
+      items: group.entries.map((e) => ({
+        text: e.name,
+        link: `${baseHref}${markdownDestination(e, destinations)}.md`,
+      })),
     });
   }
   return sidebar;
+}
+
+/** Resolve an entry's configured Markdown page slug. */
+function markdownDestination(
+  entry: CssDocEntry,
+  destinations: Readonly<Record<string, string>> | undefined,
+): string {
+  for (const [reference, configured] of Object.entries(destinations ?? {})) {
+    const parsed = parseReference(reference);
+    if (
+      parsed.ok &&
+      parsed.reference.name === entry.name &&
+      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
+    ) {
+      return configured;
+    }
+  }
+  return entry.name;
+}
+
+/** Reject duplicate Markdown page destinations before creating or overwriting output files. */
+function preflightMarkdownDestinations(
+  entries: readonly CssDocEntry[],
+  outDir: string,
+  destinations: Readonly<Record<string, string>> | undefined,
+): void {
+  const pages = new Map<string, string>();
+  for (const entry of entries) {
+    const destination = markdownDestination(entry, destinations);
+    const page = join(outDir, `${destination}.md`);
+    const previous = pages.get(page);
+    if (previous !== undefined) {
+      throw new TypeError(
+        `CSS output destination collision: "${previous}" and "${entry.name}" both resolve to "${destination}.md".`,
+      );
+    }
+    pages.set(page, entry.name);
+  }
+  if (pages.has(join(outDir, "index.md"))) {
+    throw new TypeError(
+      'CSS output destination collision: "index" conflicts with the Markdown index page.',
+    );
+  }
 }
 
 /**
@@ -191,6 +241,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
+  preflightMarkdownDestinations(entries, options.outDir, options.destinations);
   const baseHref = options.baseHref ?? "/";
 
   mkdirSync(options.outDir, { recursive: true });
@@ -203,7 +254,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
 
   const pages: string[] = [];
   for (const entry of entries) {
-    const pagePath = join(options.outDir, `${entry.name}.md`);
+    const pagePath = join(options.outDir, `${markdownDestination(entry, options.destinations)}.md`);
     writeFileSync(
       pagePath,
       renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),
@@ -218,7 +269,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   const sidebarPath = join(options.outDir, options.sidebarFileName ?? "css-sidebar.json");
   writeFileSync(
     sidebarPath,
-    `${JSON.stringify(buildSidebar(entries, baseHref, options.groups), null, 2)}\n`,
+    `${JSON.stringify(buildSidebar(entries, baseHref, options.groups, options.destinations), null, 2)}\n`,
   );
 
   return { entries, pages, indexPath, sidebarPath };
