@@ -630,11 +630,9 @@ test("CR-only comment lines retain tag boundaries and exact UTF-16 source mappin
 });
 
 test("CR-only prose and labeled examples parse across lines", () => {
-  const raw = "/**\r * @remarks First\r *   second\r * @example labels=[docs]\r * Example\r */";
+  const raw = "/**\r * @remarks First\r *   second\r * @example docs -\r * Example\r */";
   const parsed = parseDocComment(raw);
-  expect(stripCommentFraming(raw)).toBe(
-    "@remarks First\r  second\r@example labels=[docs]\rExample",
-  );
+  expect(stripCommentFraming(raw)).toBe("@remarks First\r  second\r@example docs -\rExample");
   expect(parsed.remarks).toBe("First second");
   expect(parsed.exampleLabels).toEqual({ 0: ["docs"] });
   expect(parsed.examples).toEqual(["Example"]);
@@ -1216,7 +1214,7 @@ test("the parser preserves tabs and CRLF on framed example lines", () => {
 });
 
 test("the parser reads example labels from CRLF-framed comments", () => {
-  const raw = "/**\r\n * @example labels=[docs]\r\n * Example\r\n */";
+  const raw = "/**\r\n * @example docs -\r\n * Example\r\n */";
   const parsed = parseDocComment(raw);
   expect(parsed.exampleLabels).toEqual({ 0: ["docs"] });
   expect(parsed.examples).toEqual(["Example"]);
@@ -1358,17 +1356,15 @@ test("parses canonical modifier references and annotation punctuation", () => {
 test("example labels are metadata only when explicitly declared on the tag line", () => {
   const doc = parseDocComment(`/**
  * @example [docs](./docs)
- * @example labels=[docs, interactive-demo, docs]
+ * @example docs, interactive-demo -
  * ### Primary action
  * \\\`\\\`\\\`html
  * <button>Continue</button>
  * \\\`\\\`\\\`
- * @example labels=[docs]
+ * @example docs -
  * Another example.
- * @example
+ * @example -
  * labels=[literal]
- * @example labels=[BAD]
- * Kept as authored.
  */`);
   expect(doc.exampleLabels).toEqual({ 1: ["docs", "interactive-demo"], 2: ["docs"] });
   expect(doc.examples).toEqual([
@@ -1376,8 +1372,13 @@ test("example labels are metadata only when explicitly declared on the tag line"
     "### Primary action\n```html\n<button>Continue</button>\n```",
     "Another example.",
     "labels=[literal]",
-    "labels=[BAD]\nKept as authored.",
   ]);
+});
+
+test("legacy labels=[...] example headers are not parsed as 1.0 metadata", () => {
+  const doc = parseDocComment("/**\n * @example labels=[docs]\n * Example.\n */");
+  expect(doc.exampleLabels).toBeUndefined();
+  expect(doc.examples[0]).toContain("labels=[docs]");
 });
 
 // A fixture mirroring the real generated output: authored @component doc comments delimit records; the

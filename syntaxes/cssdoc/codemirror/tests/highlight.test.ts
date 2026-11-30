@@ -198,7 +198,7 @@ test("classifies header arguments that are not simple lexical tokens", () => {
     " * @component menu.item - Menu item.",
     " * @modifier [aria-busy] - Busy.",
     " * @cssproperty --card-gap - Gap.",
-    " * @example labels=[demo, docs] - Example.",
+    " * @example demo, docs - Example.",
     " */",
   ].join("\n");
   const tokens = label(src);
@@ -207,7 +207,7 @@ test("classifies header arguments that are not simple lexical tokens", () => {
     tokens.some((token) => token.type === "modifier" && token.text.includes("[aria-busy]")),
   ).toBe(true);
   expect(tokens).toContainEqual({ type: "property", text: "--card-gap" });
-  expect(tokens.some((token) => token.type === "keyword" && token.text.includes("labels"))).toBe(
+  expect(tokens.some((token) => token.type === "keyword" && token.text.includes("demo"))).toBe(
     true,
   );
 });

@@ -21,7 +21,6 @@ export interface CaptureNames {
   "grammar.GLOBAL": "note";
   "grammar.HEADER": "labels" | "private" | "privateOnly";
   "grammar.INTERACTION": "note";
-  "grammar.LABELS_HEADER": "labels";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";

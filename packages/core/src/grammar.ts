@@ -146,18 +146,13 @@ const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 const WHITESPACE: RegExp = /\s/u;
 /** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
+/** Unescapes Markdown fences authored inside a JS `css` template. */
+const ESCAPED_BACKTICK: RegExp = /\\`/gu;
 /** Parses an example header with labels and privacy metadata. */
 const HEADER =
   /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(?<private>\{@private\}))?|(?<privateOnly>\{@private\}))[ \t]*)?$/u as NamedRegExp<
     LocalCaptureNames["grammar.HEADER"]
   >;
-/** Parses the legacy labels header in an example body. */
-const LABELS_HEADER =
-  /^labels=\[(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)\](?:\r\n|\r|\n|$)/u as NamedRegExp<
-    LocalCaptureNames["grammar.LABELS_HEADER"]
-  >;
-/** Matches horizontal whitespace at a header start. */
-const HEADER_WHITESPACE: RegExp = /^[ \t]+/u;
 /** Matches a complete selector token at an argument start. */
 const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u");
 /** Detects punctuation that begins a selector token. */
@@ -980,7 +975,9 @@ function appendStructuredExample(
     if (ending?.index === 0) bodyStart += Math.min(ending[0].length, bodyEnd - bodyStart);
   }
   (doc.exampleSpans ??= {})[doc.examples.length] = blockSourceRange(block, bodyStart, bodyEnd);
-  doc.examples.push(block.text.slice(bodyStart, bodyEnd));
+  doc.examples.push(
+    block.text.slice(bodyStart, bodyEnd).replaceAll(ESCAPED_BACKTICK, BACKTICK_CHAR),
+  );
 }
 
 /** Parses labels and privacy metadata from an example header. */
@@ -1042,21 +1039,9 @@ function applyExampleBlock(
   appendLegacyExample(doc, tag);
 }
 
-/** Parses the legacy example-header form. */
+/** Preserves an example that doesn't have a structured 1.0 header. */
 function appendLegacyExample(doc: ParsedDoc, tag: SupportedBlockTag): void {
-  const legacyBody = tag.text.replace(HEADER_WHITESPACE, "");
-  const legacyHeader = LABELS_HEADER.exec(legacyBody);
-  if (legacyHeader?.groups.labels !== undefined) {
-    storeExampleLabels(doc, legacyHeader.groups.labels);
-  }
-  // Unescape Markdown fences authored inside a JS `css` template.
-  const ESCAPED_BACKTICK: RegExp = /\\`/gu;
-  doc.examples.push(
-    (legacyHeader ? legacyBody.slice(legacyHeader[0].length).trim() : tag.rest).replaceAll(
-      ESCAPED_BACKTICK,
-      BACKTICK_CHAR,
-    ),
-  );
+  doc.examples.push(tag.rest.replaceAll(ESCAPED_BACKTICK, BACKTICK_CHAR));
 }
 
 /** Applies a private prose block without exposing private fields. */

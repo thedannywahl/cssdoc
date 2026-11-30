@@ -234,13 +234,13 @@ test("hover on a modifier token shows its documentation", () => {
 test("hover filters examples from providers without changing the existing section controls", () => {
   const providerEntries = parseCssDocs(`
 /** @component widget
- * @example labels=[docs, demo]
+ * @example docs, demo -
  * <button>Shared</button>
- * @example labels=[demo]
+ * @example demo -
  * <button>Interactive</button>
- * @example labels=[a11y]
+ * @example a11y -
  * <button>Audit fixture</button>
- * @example
+ * @example -
  * <button>Unlabeled</button>
  */
 .widget {}

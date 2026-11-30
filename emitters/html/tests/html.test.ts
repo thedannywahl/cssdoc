@@ -123,9 +123,9 @@ test("buildHtml selects examples without filtering the returned model", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-examples-"));
   const css = `
 /** @component button
- * @example labels=[docs, demo]
+ * @example docs, demo -
  * <button>Shared</button>
- * @example labels=[a11y]
+ * @example a11y -
  * <button>Audit fixture</button>
  */
 .button {}

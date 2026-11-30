@@ -430,7 +430,7 @@ ExampleTag :
     `@example` WhiteSpace Separator WhiteSpace? ExampleBody
     `@example` WhiteSpace ExampleHeader WhiteSpace Separator WhiteSpace? ExampleBody
 
-// The 0.20.x parser accepts `labels=[…]` for migration compatibility; it is not 1.0 authoring syntax.
+// The source migrator recognizes 0.20.x `labels=[…]` headers; the 1.0 parser does not.
 
 // `@deprecated` on a modifier line: free-text guidance and/or a `{@link -canonical}` replacement.
 InlineDeprecation :

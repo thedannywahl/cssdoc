@@ -506,7 +506,7 @@ test("structured tag bodies aren't mistaken for prose that needs a divider", () 
  * @component card
  * @annotations
  * 1. Keep focus visible.
- * @example labels=[demo]
+ * @example demo -
  * const card = document.querySelector(".card");
  * @ref 1 - Shared interaction guidance.
  */

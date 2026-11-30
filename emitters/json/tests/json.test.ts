@@ -324,8 +324,8 @@ test("@member lists round-trip through JSON and validate against the schema", ()
 test("example labels round-trip without changing the examples string array", () => {
   const entries = parseCssDocs(`
 /** @component button
- * @example Unlabeled.
- * @example labels=[docs, demo]
+ * @example - Unlabeled.
+ * @example docs, demo -
  * ### Primary action
  */
 .button {}

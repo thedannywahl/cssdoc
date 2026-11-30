@@ -242,11 +242,11 @@ test("migrates recognized legacy example labels without changing their meaning o
   expect(result.content).toContain(" * @example docs, demo -");
   expect(result.content).toContain(" * labels=[literal] remains example body text.");
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  const parsedExamples = (content: string) => {
-    const entry = parseCssDocs(content)[0];
-    return { examples: entry?.examples, exampleLabels: entry?.exampleLabels };
-  };
-  expect(parsedExamples(result.content)).toEqual(parsedExamples(source));
+  const migratedEntry = parseCssDocs(result.content)[0];
+  expect(migratedEntry?.exampleLabels).toEqual({ 0: ["docs", "demo"] });
+  expect(migratedEntry?.examples).toEqual([
+    "labels=[literal] remains example body text.\n```html\n<button>Save</button>\n```",
+  ]);
 
   const rerun = migrateCssDocDirectivesText(result.content, {
     sourceVersion: "0.20.x",

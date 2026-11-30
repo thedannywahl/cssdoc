@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
 import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
+import { CSSDOC_EXAMPLE_LABEL } from "@cssdoc/regex";
 import { Ajv, type ErrorObject } from "ajv";
 import {
   applyEdits,
@@ -43,6 +44,12 @@ const MIGRATION_REPORT_ISSUE_CODES = {
   "journal-invalid": true,
   "journal-write-failed": true,
 } as const;
+
+/** Validates the label list carried by a legacy 0.20.x example header. */
+const LEGACY_EXAMPLE_LABEL_LIST = new RegExp(
+  String.raw`^${CSSDOC_EXAMPLE_LABEL.source}(?:[ \t]*,[ \t]*${CSSDOC_EXAMPLE_LABEL.source})*$`,
+  "u",
+);
 
 /** Stable issue codes allowed in persisted migration reports. */
 export type CssDocConfigMigrationIssueCode = keyof typeof MIGRATION_REPORT_ISSUE_CODES;
@@ -1591,7 +1598,7 @@ function legacyExampleLabelValues(argument: string): string | undefined {
   const header = argument.trim();
   if (!header.startsWith("labels=[") || !header.endsWith("]")) return undefined;
   const labels = header.slice("labels=[".length, -1);
-  return labels.trim() ? labels : undefined;
+  return LEGACY_EXAMPLE_LABEL_LIST.test(labels) ? labels : undefined;
 }
 
 /** Returns a safe example-tag edit or a reportable unresolved header. */
@@ -1608,7 +1615,7 @@ function inspectLegacyExampleTag(
   if (argument.startsWith("labels=")) {
     const labels = legacyExampleLabelValues(tag.argument);
     const headerEnd = range.start + tag.headerText.length;
-    const isRecognizedLegacyHeader = !tag.hasDivider && tag.exampleLabels !== undefined;
+    const isRecognizedLegacyHeader = !tag.hasDivider && labels !== undefined;
     const sourceHeaderMatches = source.slice(range.start, headerEnd) === tag.headerText;
     if (labels === undefined || !isRecognizedLegacyHeader || !sourceHeaderMatches) {
       return {

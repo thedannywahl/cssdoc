@@ -155,7 +155,7 @@ test("parses annotation references, legacy examples, and conditions on private r
  * @ref detail - More detail.
  * @ref 2. Numeric detail.
  * @ref 2. Later detail.
- * @example labels=[docs, demo]
+ * @example docs, demo -
  * \`\`\`css
  * .card {}
  * \`\`\`

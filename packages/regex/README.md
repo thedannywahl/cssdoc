@@ -170,7 +170,8 @@ Callers supply any whitespace required around it.
 `CSSDOC_MODIFIER_REFERENCE` matches canonical modifier references, and
 `CSSDOC_MODIFIER_ANNOTATION_PREFIX` matches optional punctuation before modifier annotations.
 `CSSDOC_BLOCK_TAG_NAME` matches the broader block-tag names accepted by the comment parser.
-`CSSDOC_EXAMPLE_LABEL` matches one label in an example's `labels=[...]` header.
+`CSSDOC_EXAMPLE_LABEL` matches one lowercase example label in 1.0 headers and legacy migration
+inputs.
 `CSSDOC_ATTRIBUTE_SELECTOR` and `CSSDOC_SELECTOR_TOKEN` match the parser's
 bracket-aware selector tokens. `CSSDOC_CUSTOM_PROPERTY_TAG_NAME` matches the broader
 custom-property names accepted in doc tags. `CSSDOC_QUALIFIED_REFERENCE` matches the

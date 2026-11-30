@@ -982,11 +982,11 @@ test("the bundled server uses the nearest config for example filtering in hover"
   writeFileSync(
     css,
     `/** @component widget
- * @example labels=[docs, demo]
+ * @example docs, demo -
  * Shared example
- * @example labels=[demo]
+ * @example demo -
  * Interactive example
- * @example labels=[a11y]
+ * @example a11y -
  * Audit fixture
  */
 .widget {}

@@ -64,11 +64,11 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
     cssPath,
     `
 /** @component button
- * @example labels=[docs, demo]
+ * @example docs, demo -
  * <button>Shared</button>
- * @example labels=[a11y]
+ * @example a11y -
  * <button>Audit fixture</button>
- * @example
+ * @example -
  * <button>Unlabeled</button>
  */
 .button {}
@@ -88,8 +88,8 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
   };
   const [page] = emitCssApi(options).pages;
   const markdown = readFileSync(page, "utf8");
-  expect(markdown).toContain("<button>Shared</button>");
-  expect(markdown).toContain("<button>Unlabeled</button>");
+  expect(markdown).toContain("&lt;button>Shared&lt;/button>");
+  expect(markdown).toContain("&lt;button>Unlabeled&lt;/button>");
   expect(markdown).not.toContain("Audit fixture");
   expect(markdown).not.toContain("labels=[");
   writeFileSync(
