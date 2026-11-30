@@ -380,6 +380,30 @@ test("the overrides fixture applies its matching rule off-list", async () => {
   expect(diagnostics.some((d) => d.rule === "missing-summary")).toBe(false);
 });
 
+test.each([
+  {
+    name: "invalid config",
+    config: { rules: { "unknown-rule": "warn" } },
+    expected: "unknown-rule",
+  },
+  {
+    name: "unavailable provider",
+    config: { providers: [{ path: "./missing.css" }] },
+    expected: "missing.css",
+  },
+])("$name is reported by ESLint and Stylelint", async ({ config, expected }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-invalid-host-config-"));
+  try {
+    const filename = join(dir, "a.css");
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
+    const fixture: Fixture = { name: "invalid-host-config", css: ".a {}", filename };
+    expect(() => runEslint(fixture)).toThrow(expected);
+    await expect(runStylelint(fixture)).rejects.toThrow(expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const CROSS_HOST_FILES = [
   {
     path: "src/card.css",
