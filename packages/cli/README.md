@@ -106,6 +106,25 @@ The report is printed as JSON. The command exits non-zero while any file needs r
 state cannot be read or recovered. Paths are relative to the current working directory; pass each
 config path explicitly.
 
+## Migrate source directives
+
+Run the CSS source migration explicitly with the legacy source version:
+
+```sh
+cssdoc migrate-source src/components.css --source-version 0.20.x
+```
+
+The command rewrites only one-to-one rule-ID renames that preserve suppression scope. It keeps
+tag-scoped legacy IDs and reports them, and unknown IDs, for review. It writes a pending
+`.cssdoc-source-migration-journal.json` before editing, then records outcomes in
+`.cssdoc-source-migration-report.json`. Resume interrupted or reviewed runs with:
+
+```sh
+cssdoc migrate-source --source-version 0.20.x --resume
+```
+
+The report is printed as JSON, and the command exits non-zero while any file needs review.
+
 ## License
 
 MIT

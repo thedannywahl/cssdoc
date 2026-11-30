@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test } from "vite-plus/test";
 
 import {
+  migrateCssDocDirectiveFiles,
   migrateConfigFiles,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
@@ -40,6 +41,47 @@ test("migrates selected files and persists a report after writing", () => {
       ),
     ).toEqual(result.report);
     expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
+  });
+});
+
+test("migrates CSS directives atomically and preserves review state on rerun", () => {
+  withProject((root) => {
+    const source = [
+      "/* cssdoc-disable private-member-orphaned, undocumented-modifier - generated */",
+      ".card {}",
+    ].join("\n");
+    writeFileSync(join(root, "card.css"), source);
+
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["card.css"],
+      sourceVersion: "0.20.x",
+    });
+
+    expect(result.changedFiles).toEqual(["card.css"]);
+    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
+      "restricted-member-outside-structure, undocumented-modifier - generated",
+    );
+    expect(result.report.files[0]).toMatchObject({
+      path: "card.css",
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
+    });
+    const reportBeforeRerun = readFileSync(
+      join(root, ".cssdoc-source-migration-report.json"),
+      "utf8",
+    );
+    const rerun = migrateCssDocDirectiveFiles({
+      root,
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(rerun.changedFiles).toEqual([]);
+    expect(rerun.report).toEqual(result.report);
+    expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
+      reportBeforeRerun,
+    );
+    expect(existsSync(join(root, ".cssdoc-source-migration-journal.json"))).toBe(false);
   });
 });
 

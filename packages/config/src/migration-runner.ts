@@ -14,6 +14,7 @@ import {
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import {
+  migrateCssDocDirectivesText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   type CssDocConfigMigrationFile,
@@ -27,8 +28,14 @@ import {
 const DEFAULT_REPORT_PATH = ".cssdoc-migration-report.json";
 /** Default path for the pending migration journal. */
 const DEFAULT_JOURNAL_PATH = ".cssdoc-migration-journal.json";
+/** Default path for the source-directive migration report. */
+const DEFAULT_SOURCE_REPORT_PATH = ".cssdoc-source-migration-report.json";
+/** Default path for the pending source-directive migration journal. */
+const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
 /** Hash used to represent missing file content. */
 const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
+/** Pure text transformation used for one migration run. */
+type MigrationTextTransform = typeof migrateConfigText;
 
 /** Options for migrating config files beneath one project root. */
 export interface MigrateConfigFilesOptions {
@@ -46,6 +53,9 @@ export interface MigrateConfigFilesOptions {
   resume?: boolean;
 }
 
+/** Options for migrating CSS files containing cssdoc suppression directives. */
+export type MigrateCssDocDirectiveFilesOptions = MigrateConfigFilesOptions;
+
 /** Result of applying or recovering a config migration run. */
 export interface MigrateConfigFilesResult {
   /** Finalized report, including unselected prior report entries. */
@@ -54,7 +64,7 @@ export interface MigrateConfigFilesResult {
   changedFiles: readonly string[];
 }
 
-/** Journal state for one planned config file. */
+/** Journal state for one planned migration input. */
 interface JournalFile {
   file: CssDocConfigMigrationFile;
   state: "pending" | "written" | "needs-review";
@@ -319,7 +329,7 @@ function missingFileOutcome(
   const issue = createIssue(
     path,
     "file-missing",
-    "The config file is missing; restore or locate it before resuming.",
+    "The migration input is missing; restore or locate it before resuming.",
   );
   const issues = previous?.issues ?? [];
   return {
@@ -351,7 +361,7 @@ function readJournalInput(
     const issue = createIssue(
       file.path,
       "file-read-failed",
-      `Cannot access config file: ${String(error)}.`,
+      `Cannot access migration input: ${String(error)}.`,
     );
     return migrationOutcome(issueOutcome(file, issue), "needs-review");
   }
@@ -364,15 +374,19 @@ function readJournalInput(
     const issue = createIssue(
       file.path,
       "file-read-failed",
-      `Cannot read config file: ${String(error)}.`,
+      `Cannot read migration input: ${String(error)}.`,
     );
     return migrationOutcome(issueOutcome(file, issue), "needs-review");
   }
 }
 
 /** Reports a changed file without replacing its current contents. */
-function reportChangedFile(source: string, file: CssDocConfigMigrationFile): JournalFile {
-  const changed = migrateConfigText(source, {
+function reportChangedFile(
+  source: string,
+  file: CssDocConfigMigrationFile,
+  migrateText: MigrationTextTransform,
+): JournalFile {
+  const changed = migrateText(source, {
     sourceVersion: "0.20.x",
     path: file.path,
     previousFile: file,
@@ -389,8 +403,9 @@ function applyMigration(
   source: string,
   file: CssDocConfigMigrationFile,
   changedFiles: string[],
+  migrateText: MigrationTextTransform,
 ): JournalFile {
-  const result = migrateConfigText(source, {
+  const result = migrateText(source, {
     sourceVersion: "0.20.x",
     path: file.path,
     previousFile: file,
@@ -416,7 +431,7 @@ function applyMigration(
     const issue = createIssue(
       file.path,
       changed ? "file-changed" : "file-write-failed",
-      changed ? error.message : `Cannot write config file: ${String(error)}.`,
+      changed ? error.message : `Cannot write migration input: ${String(error)}.`,
     );
     return migrationOutcome(issueOutcome(migrated, issue), "needs-review");
   }
@@ -425,7 +440,7 @@ function applyMigration(
     const issue = createIssue(
       file.path,
       "file-changed",
-      "The config file changed while the migration was being written; review it before resuming.",
+      "The migration input changed while the migration was being written; review it before resuming.",
     );
     return migrationOutcome(issueOutcome(migrated, issue), "needs-review");
   }
@@ -438,14 +453,15 @@ function writeMigrationFile(
   root: string,
   journalFile: JournalFile,
   changedFiles: string[],
+  migrateText: MigrationTextTransform,
 ): JournalFile {
   const { file } = journalFile;
   const input = readJournalInput(root, file);
   if ("file" in input) return input;
   const currentHash = hash(input.source);
   if (currentHash === file.afterSha256) return migrationOutcome(file, "written");
-  if (currentHash !== file.beforeSha256) return reportChangedFile(input.source, file);
-  return applyMigration(input.resolved, input.source, file, changedFiles);
+  if (currentHash !== file.beforeSha256) return reportChangedFile(input.source, file, migrateText);
+  return applyMigration(input.resolved, input.source, file, changedFiles, migrateText);
 }
 
 /** Finalizes the report only after every journal file has been reconciled. */
@@ -456,9 +472,10 @@ function runJournal(
   previousReport: CssDocConfigMigrationReport | undefined,
   journal: MigrationJournal,
   changedFiles: string[],
+  migrateText: MigrationTextTransform,
 ): CssDocConfigMigrationReport {
   for (const [index, pending] of journal.files.entries()) {
-    const outcome = writeMigrationFile(root, pending, changedFiles);
+    const outcome = writeMigrationFile(root, pending, changedFiles, migrateText);
     journal.files[index] = outcome;
     persistJournal(journalPath, journal);
   }
@@ -540,6 +557,7 @@ function planMigrationFiles(
   paths: readonly string[],
   sourceVersion: CssDocConfigSourceVersion,
   previousReport: CssDocConfigMigrationReport | undefined,
+  migrateText: MigrationTextTransform,
 ): JournalFile[] {
   const previousFiles = new Map((previousReport?.files ?? []).map((file) => [file.path, file]));
   return paths.map((path): JournalFile => {
@@ -566,14 +584,14 @@ function planMigrationFiles(
           createIssue(
             resolved.relative,
             "file-read-failed",
-            `Cannot read config file: ${String(error)}.`,
+            `Cannot read migration input: ${String(error)}.`,
           ),
         ),
         "needs-review",
       );
     }
 
-    const result = migrateConfigText(source, {
+    const result = migrateText(source, {
       sourceVersion,
       path: resolved.relative,
       ...(previous ? { previousFile: previous } : {}),
@@ -587,32 +605,42 @@ function planMigrationFiles(
 }
 
 /**
- * Migrates project-relative config files with an atomic journal and report.
+ * Migrates project-relative files with an atomic journal and report.
  *
  * A first run requires explicit files and source version. Existing reports or journals are only
  * consumed with `resume: true`; a pending journal is reconciled by comparing each file's hashes.
  */
-export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateConfigFilesResult {
-  const root = realpathSync(options.root);
-  if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
-  const state = loadRunState(options, root);
-  const changedFiles: string[] = [];
-  if (state.hasJournal) {
-    const journal = parseJournal(readFileSync(state.journalPath.absolute, "utf8"));
-    if (journal.sourceVersion !== options.sourceVersion) {
-      throw new TypeError("Migration source version doesn't match the pending journal.");
-    }
-    const report = runJournal(
-      root,
-      state.journalPath,
-      state.reportPath,
-      state.previousReport,
-      journal,
-      changedFiles,
-    );
-    return { report, changedFiles };
+function resumeMigration(
+  root: string,
+  state: MigrationRunState,
+  options: MigrateConfigFilesOptions,
+  changedFiles: string[],
+  migrateText: MigrationTextTransform,
+): MigrateConfigFilesResult {
+  const journal = parseJournal(readFileSync(state.journalPath.absolute, "utf8"));
+  if (journal.sourceVersion !== options.sourceVersion) {
+    throw new TypeError("Migration source version doesn't match the pending journal.");
   }
+  const report = runJournal(
+    root,
+    state.journalPath,
+    state.reportPath,
+    state.previousReport,
+    journal,
+    changedFiles,
+    migrateText,
+  );
+  return { report, changedFiles };
+}
 
+/** Plans files, persists the journal, and applies the planned migration. */
+function planAndRunMigration(
+  root: string,
+  state: MigrationRunState,
+  options: MigrateConfigFilesOptions,
+  changedFiles: string[],
+  migrateText: MigrationTextTransform,
+): MigrateConfigFilesResult {
   const selectedPaths = selectMigrationPaths(options, state.previousReport);
   const canonicalPaths = validateSelectedPaths(
     root,
@@ -625,6 +653,7 @@ export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateC
     canonicalPaths,
     options.sourceVersion,
     state.previousReport,
+    migrateText,
   );
   const journal: MigrationJournal = {
     journalVersion: 1,
@@ -640,6 +669,47 @@ export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateC
     state.previousReport,
     journal,
     changedFiles,
+    migrateText,
   );
   return { report, changedFiles };
+}
+
+/** Shared atomic runner for config and CSS-directive text migrations. */
+function migrateFiles(
+  options: MigrateConfigFilesOptions,
+  migrateText: MigrationTextTransform,
+  defaultReportPath: string,
+  defaultJournalPath: string,
+): MigrateConfigFilesResult {
+  const root = realpathSync(options.root);
+  if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
+  const state = loadRunState(
+    {
+      ...options,
+      reportPath: options.reportPath ?? defaultReportPath,
+      journalPath: options.journalPath ?? defaultJournalPath,
+    },
+    root,
+  );
+  const changedFiles: string[] = [];
+  return state.hasJournal
+    ? resumeMigration(root, state, options, changedFiles, migrateText)
+    : planAndRunMigration(root, state, options, changedFiles, migrateText);
+}
+
+/** Migrates project-relative config files with an atomic journal and report. */
+export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateConfigFilesResult {
+  return migrateFiles(options, migrateConfigText, DEFAULT_REPORT_PATH, DEFAULT_JOURNAL_PATH);
+}
+
+/** Migrates CSS directive files with a separate atomic journal and report. */
+export function migrateCssDocDirectiveFiles(
+  options: MigrateCssDocDirectiveFilesOptions,
+): MigrateConfigFilesResult {
+  return migrateFiles(
+    options,
+    migrateCssDocDirectivesText,
+    DEFAULT_SOURCE_REPORT_PATH,
+    DEFAULT_SOURCE_JOURNAL_PATH,
+  );
 }

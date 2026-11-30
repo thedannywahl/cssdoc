@@ -33,7 +33,9 @@ export {
   type CssDocDirectiveMigrationOptions,
 } from "./migration.ts";
 export {
+  migrateCssDocDirectiveFiles,
   migrateConfigFiles,
+  type MigrateCssDocDirectiveFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
 } from "./migration-runner.ts";

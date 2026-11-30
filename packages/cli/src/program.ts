@@ -4,7 +4,9 @@ import tab from "@bomb.sh/tab/commander";
 import * as clack from "@clack/prompts";
 import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
 import {
+  migrateCssDocDirectiveFiles,
   migrateConfigFiles,
+  type MigrateCssDocDirectiveFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
 } from "@cssdoc/config";
@@ -38,6 +40,7 @@ export interface CliRuntime {
   prompts: PromptAdapter;
   lint: (options: LintCliOptions) => LintCliResult;
   migrateConfig: (options: MigrateConfigFilesOptions) => MigrateConfigFilesResult;
+  migrateSource: (options: MigrateCssDocDirectiveFilesOptions) => MigrateConfigFilesResult;
 }
 
 /** Checks whether a Node stream is attached to a terminal. */
@@ -65,6 +68,7 @@ export const defaultRuntime: CliRuntime = {
   },
   lint: runLint,
   migrateConfig: migrateConfigFiles,
+  migrateSource: migrateCssDocDirectiveFiles,
 };
 
 /** Parses the warning threshold, allowing only integers of at least -1. */
@@ -145,16 +149,19 @@ function runMigrationAction(
     journal?: string;
     resume: boolean;
   },
+  kind: "config" | "source" = "config",
 ): void {
   if (files.length === 0 && !options.resume) {
+    const inputKind = kind === "config" ? "config" : "CSS source";
     runtime.writeErr(
-      "Provide at least one config path, or use --resume with saved migration state.\n",
+      `Provide at least one ${inputKind} path, or use --resume with saved migration state.\n`,
     );
     runtime.setExitCode(1);
     return;
   }
   try {
-    const result = runtime.migrateConfig({
+    const migrate = kind === "config" ? runtime.migrateConfig : runtime.migrateSource;
+    const result = migrate({
       root: process.cwd(),
       ...(files.length > 0 ? { files } : {}),
       sourceVersion: options.sourceVersion,
@@ -269,6 +276,35 @@ function registerMigrationCommand(program: Command, runtime: CliRuntime): void {
     });
 }
 
+/** Registers the source-directive migration command. */
+function registerSourceMigrationCommand(program: Command, runtime: CliRuntime): void {
+  program
+    .command("migrate-source")
+    .description("Migrate CSS suppression directives using a journaled report.")
+    .argument("[files...]", "project-relative CSS file paths")
+    .addOption(
+      new Option("--source-version <version>", "legacy source version to migrate")
+        .choices(["0.20.x"] as const)
+        .makeOptionMandatory(),
+    )
+    .option("--report <path>", "project-relative migration report path")
+    .option("--journal <path>", "project-relative pending journal path")
+    .option("--resume", "resume using an existing report or journal", false)
+    .action((files, options) => {
+      runMigrationAction(
+        runtime,
+        files,
+        {
+          sourceVersion: options.sourceVersion,
+          report: options.report,
+          journal: options.journal,
+          resume: options.resume,
+        },
+        "source",
+      );
+    });
+}
+
 /** Create the command-line program with an optional host runtime. */
 export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
   const program = new Command("cssdoc")
@@ -292,6 +328,7 @@ export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Comma
   });
   registerLintCommand(program, runtime);
   registerMigrationCommand(program, runtime);
+  registerSourceMigrationCommand(program, runtime);
 
   if (!(program instanceof CommanderCommand)) {
     throw new TypeError("Shell completion requires a Commander command");

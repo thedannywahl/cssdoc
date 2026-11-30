@@ -1,6 +1,10 @@
 import { resolve } from "node:path";
 
-import type { MigrateConfigFilesOptions, MigrateConfigFilesResult } from "@cssdoc/config";
+import type {
+  MigrateConfigFilesOptions,
+  MigrateConfigFilesResult,
+  MigrateCssDocDirectiveFilesOptions,
+} from "@cssdoc/config";
 import { expect, test } from "vite-plus/test";
 
 import packageMetadata from "../package.json" with { type: "json" };
@@ -48,6 +52,7 @@ function createHarness(options: HarnessOptions = {}) {
   const exits: number[] = [];
   const lintCalls: LintCliOptions[] = [];
   const migrationCalls: MigrateConfigFilesOptions[] = [];
+  const sourceMigrationCalls: MigrateCssDocDirectiveFilesOptions[] = [];
   const promptEvents: string[] = [];
   const confirmValues = [...(options.confirmValues ?? [false, false])];
   const formatMessage = (message: string | string[] | undefined): string =>
@@ -82,9 +87,22 @@ function createHarness(options: HarnessOptions = {}) {
       migrationCalls.push(migrationOptions);
       return options.migrationResult ?? cleanMigrationResult();
     },
+    migrateSource: (migrationOptions) => {
+      sourceMigrationCalls.push(migrationOptions);
+      return options.migrationResult ?? cleanMigrationResult();
+    },
   };
 
-  return { runtime, out, err, exits, lintCalls, migrationCalls, promptEvents };
+  return {
+    runtime,
+    out,
+    err,
+    exits,
+    lintCalls,
+    migrationCalls,
+    sourceMigrationCalls,
+    promptEvents,
+  };
 }
 
 test("generated root help and version use configured output", async () => {
@@ -150,6 +168,21 @@ test("migrate-config requires and forwards a source version and explicit paths",
     targetVersion: "1.0",
     files: [],
   });
+  expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("migrate-source forwards CSS paths to the journaled directive migrator", async () => {
+  const harness = createHarness();
+  await runCli(["migrate-source", "src/card.css", "--source-version", "0.20.x"], harness.runtime);
+
+  expect(harness.sourceMigrationCalls).toEqual([
+    {
+      root: process.cwd(),
+      files: ["src/card.css"],
+      sourceVersion: "0.20.x",
+      resume: false,
+    },
+  ]);
   expect(harness.exits.at(-1)).toBe(0);
 });
 

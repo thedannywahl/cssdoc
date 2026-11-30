@@ -139,6 +139,9 @@ content. `migrateCssDocDirectivesText(source, { sourceVersion: "0.20.x", path })
 one-to-one source-directive rule renames that preserve suppression scope. It leaves tag-scoped
 legacy names unchanged and reports them, along with unknown rule names, for review. Both text
 migration functions preserve their input format and return source ranges for unresolved issues.
+`migrateCssDocDirectiveFiles({ root, files, sourceVersion })` applies the directive migration
+through its own atomic journal and report, with the same resume and edit-detection behavior as
+config migration.
 `parseCssDocConfigMigrationReport(json)` validates
 saved report versions, file paths, hashes, issue codes, and status/hash consistency before accepting
 the data. Pass a parsed file entry back as `previousFile` to preserve unresolved issues on a no-op
