@@ -18,8 +18,6 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
   # Build-time regex capture and fragment checks
-  "@eslint-community/regexpp": ^4.12.4
-  oxc-parser: ^0.160.0
   # Schema validation (ArkType - TypeScript-first schema validation)
   arktype: ^2.2.10
   # Core
@@ -55,20 +53,9 @@ catalog:
   "@resvg/resvg-js": ^2.6.2
   # Docs site
   # Quality gates
-  fallow: 3.50.0
-  fallow-similar-code: 3.50.0
-  fallow-type-aware: 3.50.0
-  "@fallow-cli/fallow-cov": 0.5.2
-  "@e18e/eslint-plugin": ^0.8.1
-  "@eslint/json": ^2.1.1
-  "@eslint/markdown": ^9.0.0
   "@vitest/coverage-v8": 5.1.1
   publint: ^0.3.25
   # Release
-  changelogen: ^0.6.2
-  bumpp: ^12.3.0
-  "@commitlint/cli": ^21.3.0
-  "@commitlint/config-conventional": ^21.3.0
   postcss-styled-syntax: ^0.7.4
   postcss-html: ^2.0.1
   "@codemirror/language": ^6.13.1
@@ -79,23 +66,36 @@ catalog:
   postcss-less: ^7.1.1
   postcss-scss: ^4.0.9
   vitest: 5.1.1
-  "@arethetypeswrong/cli": ^0.18.5
-  eslint-plugin-regexp: ^3.3.3
-  eslint-plugin-tsdoc: ^0.5.4
-  eslint-plugin-tsdoc-require-2: ^1.2.7
   mdast-util-from-markdown: ^2.1.0
   mdast-util-to-hast: 13.2.1
   hast-util-to-html: 9.0.5
   hast-util-sanitize: ^5.0.2
   shiki: ^4.6.0
-  "@vitejs/plugin-vue": 6.0.9
-  "@vue/test-utils": ^2.6.0
-  happy-dom: ^21.0.4
-  diff-cover-js: 0.3.1
-  picomatch: 4.0.7
-  "@types/picomatch": ^4.0.3
 
 catalogs:
+  root:
+    "@arethetypeswrong/cli": ^0.18.5
+    "@commitlint/cli": ^21.3.0
+    "@commitlint/config-conventional": ^21.3.0
+    "@e18e/eslint-plugin": ^0.8.1
+    "@eslint-community/regexpp": ^4.12.4
+    "@eslint/json": ^2.1.1
+    "@fallow-cli/fallow-cov": 0.5.2
+    "@types/picomatch": ^4.0.3
+    "@vitejs/plugin-vue": 6.0.9
+    "@vue/test-utils": ^2.6.0
+    bumpp: ^12.3.0
+    changelogen: ^0.6.2
+    diff-cover-js: 0.3.1
+    eslint-plugin-regexp: ^3.3.3
+    eslint-plugin-tsdoc: ^0.5.4
+    eslint-plugin-tsdoc-require-2: ^1.2.7
+    fallow: 3.50.0
+    fallow-similar-code: 3.50.0
+    fallow-type-aware: 3.50.0
+    happy-dom: ^21.0.4
+    oxc-parser: ^0.160.0
+    picomatch: 4.0.7
   docs:
     typescript: ^6.0.3
     "@codemirror/lang-css": ^6.3.1

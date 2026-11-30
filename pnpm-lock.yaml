@@ -205,9 +205,6 @@ settings:
 
 catalogs:
   default:
-    '@arethetypeswrong/cli':
-      specifier: ^0.18.5
-      version: 0.18.5
     '@bomb.sh/tab':
       specifier: ^0.0.23
       version: 0.0.23
@@ -223,27 +220,9 @@ catalogs:
     '@commander-js/extra-typings':
       specifier: ^15.1.0
       version: 15.1.0
-    '@commitlint/cli':
-      specifier: ^21.3.0
-      version: 21.3.0
-    '@commitlint/config-conventional':
-      specifier: ^21.3.0
-      version: 21.3.0
-    '@e18e/eslint-plugin':
-      specifier: ^0.8.1
-      version: 0.8.1
-    '@eslint-community/regexpp':
-      specifier: ^4.12.4
-      version: 4.12.4
     '@eslint/css':
       specifier: ^2.0.1
       version: 2.0.1
-    '@eslint/json':
-      specifier: ^2.1.1
-      version: 2.1.1
-    '@fallow-cli/fallow-cov':
-      specifier: 0.5.2
-      version: 0.5.2
     '@html-eslint/parser':
       specifier: ^0.69.0
       version: 0.69.0
@@ -256,36 +235,21 @@ catalogs:
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
-    '@types/picomatch':
-      specifier: ^4.0.3
-      version: 4.0.3
     '@types/vscode':
       specifier: 1.125.0
       version: 1.125.0
-    '@vitejs/plugin-vue':
-      specifier: 6.0.9
-      version: 6.0.9
     '@vitest/coverage-v8':
       specifier: 5.1.1
       version: 5.1.1
     '@vscode/vsce':
       specifier: ^4.1.1
       version: 4.1.1
-    '@vue/test-utils':
-      specifier: ^2.6.0
-      version: 2.6.0
     ajv:
       specifier: ^8.20.0
       version: 8.20.0
     arktype:
       specifier: ^2.2.10
       version: 2.2.10
-    bumpp:
-      specifier: ^12.3.0
-      version: 12.3.0
-    changelogen:
-      specifier: ^0.6.2
-      version: 0.6.2
     clsx:
       specifier: ^2.1.1
       version: 2.1.1
@@ -295,39 +259,15 @@ catalogs:
     css-tree:
       specifier: ^3.2.1
       version: 3.2.1
-    diff-cover-js:
-      specifier: 0.3.1
-      version: 0.3.1
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
     eslint:
       specifier: ^10.16.0
       version: 10.16.0
-    eslint-plugin-regexp:
-      specifier: ^3.3.3
-      version: 3.3.3
-    eslint-plugin-tsdoc:
-      specifier: ^0.5.4
-      version: 0.5.4
-    eslint-plugin-tsdoc-require-2:
-      specifier: ^1.2.7
-      version: 1.2.7
-    fallow:
-      specifier: 3.50.0
-      version: 3.50.0
-    fallow-similar-code:
-      specifier: 3.50.0
-      version: 3.50.0
-    fallow-type-aware:
-      specifier: 3.50.0
-      version: 3.50.0
     grammarkdown:
       specifier: ^3.3.2
       version: 3.3.2
-    happy-dom:
-      specifier: ^21.0.4
-      version: 21.0.4
     hast-util-sanitize:
       specifier: ^5.0.2
       version: 5.0.2
@@ -352,12 +292,6 @@ catalogs:
     ovsx:
       specifier: ^1.4.0
       version: 1.4.0
-    oxc-parser:
-      specifier: ^0.160.0
-      version: 0.160.0
-    picomatch:
-      specifier: 4.0.7
-      version: 4.0.7
     postcss:
       specifier: ^8.5.33
       version: 8.5.33
@@ -497,6 +431,73 @@ catalogs:
     vue:
       specifier: ^3.5.45
       version: 3.5.45
+  root:
+    '@arethetypeswrong/cli':
+      specifier: ^0.18.5
+      version: 0.18.5
+    '@commitlint/cli':
+      specifier: ^21.3.0
+      version: 21.3.0
+    '@commitlint/config-conventional':
+      specifier: ^21.3.0
+      version: 21.3.0
+    '@e18e/eslint-plugin':
+      specifier: ^0.8.1
+      version: 0.8.1
+    '@eslint-community/regexpp':
+      specifier: ^4.12.4
+      version: 4.12.4
+    '@eslint/json':
+      specifier: ^2.1.1
+      version: 2.1.1
+    '@fallow-cli/fallow-cov':
+      specifier: 0.5.2
+      version: 0.5.2
+    '@types/picomatch':
+      specifier: ^4.0.3
+      version: 4.0.3
+    '@vitejs/plugin-vue':
+      specifier: 6.0.9
+      version: 6.0.9
+    '@vue/test-utils':
+      specifier: ^2.6.0
+      version: 2.6.0
+    bumpp:
+      specifier: ^12.3.0
+      version: 12.3.0
+    changelogen:
+      specifier: ^0.6.2
+      version: 0.6.2
+    diff-cover-js:
+      specifier: 0.3.1
+      version: 0.3.1
+    eslint-plugin-regexp:
+      specifier: ^3.3.3
+      version: 3.3.3
+    eslint-plugin-tsdoc:
+      specifier: ^0.5.4
+      version: 0.5.4
+    eslint-plugin-tsdoc-require-2:
+      specifier: ^1.2.7
+      version: 1.2.7
+    fallow:
+      specifier: 3.50.0
+      version: 3.50.0
+    fallow-similar-code:
+      specifier: 3.50.0
+      version: 3.50.0
+    fallow-type-aware:
+      specifier: 3.50.0
+      version: 3.50.0
+    happy-dom:
+      specifier: ^21.0.4
+      version: 21.0.4
+    oxc-parser:
+      specifier: ^0.160.0
+      version: 0.160.0
+    picomatch:
+      specifier: 4.0.7
+      version: 4.0.7
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -513,82 +514,82 @@ importers:
         version: 26.6.11
     devDependencies:
       '@arethetypeswrong/cli':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.18.5
       '@codemirror/language':
         specifier: 'catalog:'
         version: 6.13.1
       '@commitlint/cli':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 21.3.0(conventional-commits-parser@7.1.4)(typescript@7.1.0-beta)
       '@commitlint/config-conventional':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 21.3.0
       '@e18e/eslint-plugin':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.8.1(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(oxlint@1.94.0(vite-plus@1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)))
       '@eslint-community/regexpp':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 4.12.4
       '@eslint/json':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 2.1.1
       '@fallow-cli/fallow-cov':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.5.2
       '@types/picomatch':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 4.0.3
       '@vitejs/plugin-vue':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 6.0.9(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(vue@3.5.45(typescript@7.1.0-beta))
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
       '@vue/test-utils':
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 2.6.0(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@7.1.0-beta))
       bumpp:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 12.3.0
       changelogen:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.6.2(magicast@0.5.5)
       diff-cover-js:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.3.1
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       eslint-plugin-regexp:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 3.3.3(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))
       eslint-plugin-tsdoc:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.5.4(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.0-beta)
       eslint-plugin-tsdoc-require-2:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 1.2.7(@typescript-eslint/parser@8.74.0(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.0-beta))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.0-beta)
       fallow:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 3.50.0
       fallow-similar-code:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 3.50.0
       fallow-type-aware:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 3.50.0
       happy-dom:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 21.0.4
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
       oxc-parser:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 0.160.0
       picomatch:
-        specifier: 'catalog:'
+        specifier: catalog:root
         version: 4.0.7
       publint:
         specifier: 'catalog:'
@@ -1056,7 +1057,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   packages/cssdoc:
     dependencies:
@@ -1090,7 +1091,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   packages/dialects:
     dependencies:
@@ -1278,7 +1279,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   packages/spec:
     devDependencies:
@@ -1305,7 +1306,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   plugins/eslint:
     dependencies:
@@ -1569,7 +1570,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   syntaxes/cssdoc/tmlanguage:
     dependencies:
@@ -1603,7 +1604,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   syntaxes/grammarkdown/codemirror:
     dependencies:
@@ -1640,7 +1641,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
   syntaxes/grammarkdown/tmlanguage:
     devDependencies:
@@ -1667,7 +1668,7 @@ importers:
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
-        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
 packages:
 
@@ -12520,31 +12521,6 @@ snapshots:
       - msw
 
   vitest@5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.4
-      tinyexec: 1.4.0
-      tinyglobby: 0.2.17
-      vite: '@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)'
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 26.6.11
-      '@vitest/browser-preview': 5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(vitest@5.1.1)
-      '@vitest/coverage-v8': 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
-      '@vitest/ui': 5.1.1(vitest@5.1.1)
-      happy-dom: 21.0.4
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))
