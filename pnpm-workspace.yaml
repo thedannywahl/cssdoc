@@ -14,6 +14,7 @@ catalog:
   # Match the upstream TypeScript version used by Vite+'s bundled tsrs.
   typescript: 7.1.0-beta
   "@types/node": ^26.6.11
+  "@types/vscode": 1.125.0
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
   # Build-time regex capture and fragment checks
@@ -51,6 +52,7 @@ catalog:
   esbuild: ^0.28.2
   "@vscode/vsce": ^4.1.1
   clsx: ^2.1.1
+  lit: ^3.3.3
   ovsx: ^1.4.0
   "@resvg/resvg-js": ^2.6.2
   # Docs site
@@ -110,6 +112,16 @@ catalog:
   diff-cover-js: 0.3.1
   picomatch: 4.0.7
   "@types/picomatch": ^4.0.3
+
+catalogs:
+  typescript6:
+    typescript: ^6.0.3
+  peerRanges:
+    "@eslint/css": ">=1"
+    "@html-eslint/parser": ">=0.65"
+    eslint: ">=10"
+    stylelint: ">=17"
+    typedoc: ">=0.28"
 
 overrides:
   vite@*: "catalog:"
