@@ -408,7 +408,9 @@ test("unclosed remarks and index introductions leave generated sections outside 
   const index = renderIndex([entry], { intro: "```css\n.button {}" });
   const pageHtml = await renderer.renderAsync(page);
   const indexHtml = await renderer.renderAsync(index);
-  expect(page).toContain("{{example}}\n~~~~\n\n**Source:**");
+  expect(page).toContain(
+    "**Source:** source\n\n## Remarks\n\nIntroduction\n\n~~~~\n{{example}}\n~~~~",
+  );
   expect(pageHtml).toContain("<strong>Source:</strong>");
   expect(pageHtml).not.toContain('href="javascript:');
   expect(index).toContain(".button {}\n```\n\n## ");
@@ -608,6 +610,41 @@ test("sectionOrder reorders the rendered sections", () => {
   expect(md.indexOf("## Related")).toBeLessThan(md.indexOf("## Usage"));
   // A section dropped from the order does not render.
   expect(md).not.toContain("## Browser support");
+});
+
+test("remark kinds render as selectable sections, with custom kinds after built-ins", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setRemarksSettings({
+    kinds: { troubleshooting: { enabled: true } },
+  });
+  const [entry] = parseCssDocs(
+    `/** @component button
+ * @remarks troubleshooting - Check the connection.
+ * @remarks usage - Press to continue.
+ * @remarks - General guidance.
+ */
+.button {}`,
+    { configuration },
+  );
+  const markdown = renderEntry(entry);
+  expect(markdown.indexOf("## Usage")).toBeLessThan(markdown.indexOf("## Troubleshooting"));
+  expect(markdown).toContain("## Remarks");
+  expect(markdown).toContain("General guidance.");
+
+  const usageOnly = renderEntry(entry, { sectionOrder: ["remarks:usage"] });
+  expect(usageOnly).toContain("## Usage");
+  expect(usageOnly).not.toContain("## Troubleshooting");
+  expect(usageOnly).not.toContain("## Remarks");
+});
+
+test("unknown remark kinds stay out of rendered pages", () => {
+  const [entry] = parseCssDocs(`/** @component button
+ * @remarks troubleshooting - Check the connection.
+ */
+.button {}`);
+  const markdown = renderEntry(entry);
+  expect(markdown).not.toContain("Check the connection.");
+  expect(markdown).not.toContain("## Troubleshooting");
 });
 
 test("@structure renders slot content, cardinality, and a linked Subcomponents section", () => {

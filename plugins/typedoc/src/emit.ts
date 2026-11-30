@@ -14,6 +14,7 @@ import {
   type BuildCssApiResult,
   type RenderEntryOptions,
   type RenderIndexOptions,
+  type SectionKey,
   type SidebarItem,
   DEFAULT_SECTION_ORDER,
   buildCssApi,
@@ -23,6 +24,8 @@ import {
 
 /** The sidebar file `typedoc-plugin-markdown` / `typedoc-vitepress-theme` writes. */
 export const TYPEDOC_SIDEBAR_FILE = "typedoc-sidebar.json";
+/** Matches configured section keys for named remark kinds. */
+const REMARK_SECTION_KEY = /^remarks:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Options for {@link emitCssApi}. */
 export interface EmitCssApiOptions extends RenderEntryOptions, RenderIndexOptions {
@@ -153,9 +156,15 @@ function resolveSectionOrder(
   if (options.sectionOrder) return options.sectionOrder;
   return configuredOrder?.map((name) => {
     const key = DEFAULT_SECTION_ORDER.find((section) => section === name);
-    if (key === undefined) throw new TypeError(`Unknown Markdown section: ${name}`);
-    return key;
+    if (key !== undefined) return key;
+    if (isRemarkSection(name)) return name;
+    throw new TypeError(`Unknown Markdown section: ${name}`);
   });
+}
+
+/** Narrows a configured key for a named remark-kind section. */
+function isRemarkSection(name: string): name is SectionKey {
+  return REMARK_SECTION_KEY.test(name);
 }
 
 /** Resolves structure and grouping defaults from explicit options and config. */

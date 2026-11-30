@@ -82,3 +82,40 @@ test("the render event reports an invalid config instead of emitting pages", asy
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test("the render event accepts configured custom remark sections", async () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-remarks-"));
+  try {
+    const app = await Application.bootstrap({ plugin: [] });
+    load(app);
+    const css = join(out, "input.css");
+    const config = join(out, "cssdoc.json");
+    writeFileSync(
+      css,
+      "/** @component button\n * @remarks troubleshooting - Check the connection.\n */ .button {}",
+    );
+    writeFileSync(
+      config,
+      JSON.stringify({
+        configVersion: 1,
+        remarks: { kinds: { troubleshooting: { enabled: true } } },
+        render: { sectionOrder: ["remarks:troubleshooting"] },
+      }),
+    );
+    app.options.setValue("cssdocCss", [css]);
+    app.options.setValue("cssdocConfig", config);
+    const event = new RendererEvent(
+      out,
+      new ProjectReflection("fixture", new ValidatingFileRegistry()),
+      [],
+    );
+    app.renderer.trigger(RendererEvent.END, event);
+
+    const page = readFileSync(join(out, "css", "button.md"), "utf8");
+    expect(page).toContain("## Troubleshooting");
+    expect(page).toContain("Check the connection.");
+    expect(page).not.toContain("## Examples");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});

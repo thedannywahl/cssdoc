@@ -60,6 +60,33 @@ test("record-header summaries use configured full-core prose modes", () => {
   expect(source.slice(full.prose[0].span.start, full.prose[0].span.end)).toBe(full.summary);
 });
 
+test("remark prose records whether its configured kind is enabled", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setRemarksSettings({
+    kinds: {
+      guide: { enabled: true },
+      usage: { enabled: false },
+    },
+  });
+  const parsed = parseDocComment(
+    `/** @component card
+ * @remarks troubleshooting - Unknown kind.
+ * @remarks usage - Disabled kind.
+ * @remarks guide - Enabled kind.
+ */`,
+    configuration,
+  );
+  expect(
+    parsed.prose
+      .filter((body) => body.tag === "remarks")
+      .map(({ remarkKind, enabled }) => [remarkKind, enabled]),
+  ).toEqual([
+    ["troubleshooting", false],
+    ["usage", false],
+    ["guide", true],
+  ]);
+});
+
 test.each(["plain", "markdown", "auto"] as const)(
   "prose-only parsing agrees with full parsing in %s mode",
   (mode) => {

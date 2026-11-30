@@ -2693,29 +2693,41 @@
             "null"
           ],
           "items": {
-            "enum": [
-              "demo",
-              "examples",
-              "usage",
-              "annotations",
-              "modifiers",
-              "parts",
-              "shadowParts",
-              "pseudoElements",
-              "states",
-              "slots",
-              "structure",
-              "subcomponents",
-              "cssProperties",
-              "functions",
-              "animations",
-              "layers",
-              "conditions",
-              "tokensConsumed",
-              "compat",
-              "accessibility",
-              "related",
-              "see"
+            "anyOf": [
+              {
+                "enum": [
+                  "examples",
+                  "annotations",
+                  "modifiers",
+                  "parts",
+                  "shadowParts",
+                  "pseudoElements",
+                  "states",
+                  "slots",
+                  "structure",
+                  "subcomponents",
+                  "cssProperties",
+                  "functions",
+                  "animations",
+                  "layers",
+                  "conditions",
+                  "scopes",
+                  "tokensConsumed",
+                  "remarks",
+                  "remarks:usage",
+                  "remarks:compat",
+                  "remarks:a11y",
+                  "remarks:see",
+                  "remarks:todo",
+                  "remarks:deprecation",
+                  "remarks:alias",
+                  "related"
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^remarks:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              }
             ]
           }
         },

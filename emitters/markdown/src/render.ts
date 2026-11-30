@@ -87,9 +87,9 @@ export type ResolveSource = (entry: CssDocEntry) =>
   | undefined;
 
 /**
- * The reorderable `##` sections of a record page, in default render order. The page header (title,
- * base-class line, deprecation warning, remarks, and the Since/Group/Source meta line) is fixed above
- * these. Pass {@link RenderEntryOptions.sectionOrder} to reorder or drop sections.
+ * The reorderable `##` sections of a record page. Remark kinds use `remarks:<kind>` keys; the
+ * unkinded `@remarks` block uses `remarks`. Pass {@link RenderEntryOptions.sectionOrder} to reorder
+ * or drop sections.
  */
 export type SectionKey =
   | "demo"
@@ -111,6 +111,8 @@ export type SectionKey =
   | "conditions"
   | "scopes"
   | "tokensConsumed"
+  | "remarks"
+  | `remarks:${string}`
   | "compat"
   | "accessibility"
   | "related"
@@ -137,10 +139,15 @@ export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
   "conditions",
   "scopes",
   "tokensConsumed",
-  "compat",
-  "accessibility",
+  "remarks",
+  "remarks:usage",
+  "remarks:compat",
+  "remarks:a11y",
+  "remarks:see",
+  "remarks:todo",
+  "remarks:deprecation",
+  "remarks:alias",
   "related",
-  "see",
 ];
 
 /** Options controlling how one entry renders. */
@@ -615,7 +622,7 @@ function subcomponentsOf(
 }
 
 /** Stores the rendered lines for each reorderable page section. */
-type Fragments = Record<SectionKey, string[]>;
+type Fragments = Record<string, string[]>;
 
 /** Builds the page title, class line, notices, and metadata. */
 function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] {
@@ -642,11 +649,8 @@ function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] 
   return lines;
 }
 
-/** Adds deprecation, private-membership, and remarks notices. */
+/** Adds deprecation and private-membership notices. */
 function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
-  const targetedRemarks = resolveTargetedModifierRemarks(entry, {
-    includePrivate: options.includePrivate,
-  });
   if (entry.deprecated) {
     lines.push(
       "> [!WARNING]",
@@ -661,19 +665,6 @@ function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: st
       : `\`${entry.memberOf.component}\``;
     lines.push("> [!NOTE]", `> Only used within ${parentLabel}.`, "");
   }
-  lines.push(...recordRemarksNotice(entry, targetedRemarks.omitRecordRemarks));
-}
-
-/** Renders record-level remarks unless their effective body was attached to a modifier. */
-function recordRemarksNotice(entry: CssDocEntry, omitRecordRemarks: boolean): string[] {
-  if (!entry.remarks || omitRecordRemarks) return [];
-  const prose = entry.prose?.find((body) => body.field === "remarks");
-  return [
-    prose?.mode === "plain"
-      ? plainProse(entry.remarks)
-      : safeMarkdownBlock(prose ? entry.remarks : normalizeProseMarkdown(entry.remarks)),
-    "",
-  ];
 }
 
 /** Adds release metadata, decorators, and an optional source link. */
@@ -698,7 +689,7 @@ function introductorySections(
   const spec = options.resolveDemo ? options.resolveDemo(entry) : entry.demo;
   if (spec) fragments.demo.push("## Demo", "", ...fencedBlock("demo", spec), "");
   exampleSection(entry, options, fragments);
-  usageAndAnnotations(entry, options, fragments);
+  annotationSection(entry, options, fragments);
 }
 
 /** Adds the examples section when filtered examples are available. */
@@ -731,30 +722,160 @@ function renderExample(entry: CssDocEntry, index: number, lines: string[]): void
   }
 }
 
-/** Renders usage and optional annotation content. */
-function usageAndAnnotations(
+/** Prose body queued for a rendered remarks section. */
+type RemarkSectionBody = {
+  text: string;
+  mode: "plain" | "markdown";
+  span?: { start: number; end: number };
+  listItem?: boolean;
+};
+
+/** Display labels for built-in remark kinds. */
+const REMARK_SECTION_TITLES: Readonly<Record<string, string>> = {
+  usage: "Usage",
+  compat: "Browser support",
+  a11y: "Accessibility",
+  see: "See also",
+  todo: "To-do",
+  deprecation: "Deprecation",
+  alias: "Alias",
+};
+
+/** Builds the rendered section title for one remark kind. */
+function remarkSectionTitle(kind: string | undefined): string {
+  if (!kind) return "Remarks";
+  return (
+    REMARK_SECTION_TITLES[kind] ??
+    kind
+      .split("-")
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  );
+}
+
+/** Collects record-level remarks while leaving resolved targeted guidance beside its modifier. */
+function collectRemarkSections(
+  entry: CssDocEntry,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): Map<string | undefined, RemarkSectionBody[]> {
+  const sections = new Map<string | undefined, RemarkSectionBody[]>();
+  collectProseRemarks(entry, sections, targetedRemarkSpans(targeted));
+  collectLegacyRemarks(entry, sections);
+  sortRemarkSections(sections);
+  return sections;
+}
+
+/** Lists source spans consumed by modifier-row guidance. */
+function targetedRemarkSpans(
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): ReadonlySet<string> {
+  return new Set(
+    [...targeted.values()].flatMap((remarks) =>
+      remarks.map(({ span }) => `${span.start}:${span.end}`),
+    ),
+  );
+}
+
+/** Adds one body to its remark-kind section. */
+function addRemarkBody(
+  sections: Map<string | undefined, RemarkSectionBody[]>,
+  kind: string | undefined,
+  body: RemarkSectionBody,
+): void {
+  const bodies = sections.get(kind) ?? [];
+  bodies.push(body);
+  sections.set(kind, bodies);
+}
+
+/** Collects source-mapped remarks and the legacy usage field. */
+function collectProseRemarks(
+  entry: CssDocEntry,
+  sections: Map<string | undefined, RemarkSectionBody[]>,
+  targetedSpans: ReadonlySet<string>,
+): void {
+  for (const body of entry.prose ?? []) {
+    if (
+      body.tag === "remarks" &&
+      body.enabled !== false &&
+      !targetedSpans.has(`${body.span.start}:${body.span.end}`)
+    ) {
+      addRemarkBody(sections, body.remarkKind, {
+        text: body.text,
+        mode: body.mode,
+        span: body.span,
+      });
+    }
+    if (body.field === "usage" && entry.usage) {
+      addRemarkBody(sections, "usage", { text: entry.usage, mode: body.mode, span: body.span });
+    }
+  }
+}
+
+/** Adds model-only prose retained from legacy tags or manually constructed entries. */
+function collectLegacyRemarks(
+  entry: CssDocEntry,
+  sections: Map<string | undefined, RemarkSectionBody[]>,
+): void {
+  if (entry.usage && !entry.prose?.some((body) => body.field === "usage")) {
+    addRemarkBody(sections, "usage", { text: entry.usage, mode: "markdown" });
+  }
+  if (entry.remarks && !entry.prose?.some((body) => body.field === "remarks")) {
+    addRemarkBody(sections, undefined, { text: entry.remarks, mode: "markdown" });
+  }
+  for (const text of entry.compat) {
+    addRemarkBody(sections, "compat", { text, mode: "markdown", listItem: true });
+  }
+  if (entry.accessibility) {
+    addRemarkBody(sections, "a11y", { text: entry.accessibility, mode: "markdown" });
+  }
+  for (const text of entry.see) {
+    addRemarkBody(sections, "see", { text, mode: "plain", listItem: true });
+  }
+}
+
+/** Keeps authored bodies within each section in source order. */
+function sortRemarkSections(sections: Map<string | undefined, RemarkSectionBody[]>): void {
+  for (const bodies of sections.values()) {
+    bodies.sort(
+      (a, b) =>
+        (a.span?.start ?? Number.MAX_SAFE_INTEGER) - (b.span?.start ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
+}
+
+/** Renders each populated remark-kind section and retains import-only usage sections. */
+function remarkSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
-): void {
-  usageSection(entry, options, fragments);
-  annotationSection(entry, options, fragments);
-}
-
-/** Renders authored usage prose and an optional import snippet. */
-function usageSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): SectionKey[] {
+  const sections = collectRemarkSections(entry, targeted);
   const importSnippet = options.importSnippet?.(entry);
-  if (!entry.usage && !importSnippet) return;
-  fragments.usage.push("## Usage", "");
-  if (entry.usage) fragments.usage.push(renderUsageProse(entry, entry.usage), "");
-  if (importSnippet) fragments.usage.push(...fencedBlock("css", importSnippet), "");
-}
-
-/** Renders usage text according to its authored prose mode. */
-function renderUsageProse(entry: CssDocEntry, usage: string): string {
-  const prose = entry.prose?.find((body) => body.field === "usage");
-  if (prose?.mode === "plain") return plainProse(usage);
-  return safeMarkdownBlock(prose ? usage : normalizeProseMarkdown(usage));
+  if (importSnippet && !sections.has("usage")) sections.set("usage", []);
+  for (const [kind, bodies] of sections) {
+    const key = kind === undefined ? "remarks" : `remarks:${kind}`;
+    let lines = fragments[key];
+    if (lines === undefined) {
+      lines = [];
+      fragments[key] = lines;
+    }
+    lines.push(`## ${remarkSectionTitle(kind)}`, "");
+    for (const body of bodies) {
+      lines.push(
+        body.listItem
+          ? `- ${escProse(body.text)}`
+          : body.mode === "plain"
+            ? plainProse(body.text)
+            : safeMarkdownBlock(normalizeProseMarkdown(body.text)),
+        "",
+      );
+    }
+    if (kind === "usage" && importSnippet) lines.push(...fencedBlock("css", importSnippet), "");
+  }
+  return [...sections.keys()]
+    .filter((kind): kind is string => kind !== undefined)
+    .map((kind): SectionKey => `remarks:${kind}`);
 }
 
 /** Renders annotation legends and refs when explicitly enabled. */
@@ -789,14 +910,10 @@ function modifierSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
 ): void {
   if (entry.modifiers.length > 0) {
-    const targeted = resolveTargetedModifierRemarks(entry, {
-      includePrivate: options.includePrivate,
-    });
-    const rows = entry.modifiers.map((m) =>
-      modifierRow(m, options, targeted.byModifier.get(m.name) ?? []),
-    );
+    const rows = entry.modifiers.map((m) => modifierRow(m, options, targeted.get(m.name) ?? []));
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }
 }
@@ -1210,6 +1327,22 @@ function trailingSections(
   trailingProseSections(entry, options, fragments);
 }
 
+/** Maps retained 0.x section names to their 1.0 remark-kind keys. */
+function canonicalSectionKey(key: SectionKey): SectionKey {
+  switch (key) {
+    case "usage":
+      return "remarks:usage";
+    case "compat":
+      return "remarks:compat";
+    case "accessibility":
+      return "remarks:a11y";
+    case "see":
+      return "remarks:see";
+    default:
+      return key;
+  }
+}
+
 /** Builds one consumed-token row using the configured token resolver. */
 function resolvedTokenRow(
   token: CssDocEntry["cssPropertiesConsumed"][number],
@@ -1267,33 +1400,13 @@ function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   }
 }
 
-/** Renders browser support, accessibility, related, and see-also content. */
+/** Renders related-record content. */
 function trailingProseSections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
 ): void {
-  if (entry.compat.length > 0) {
-    fragments.compat.push("## Browser support", "");
-    for (const note of entry.compat) fragments.compat.push(`- ${escProse(note)}`);
-    fragments.compat.push("");
-  }
-
-  if (entry.accessibility) {
-    fragments.accessibility.push(
-      "## Accessibility",
-      "",
-      safeMarkdownBlock(normalizeProseMarkdown(entry.accessibility)),
-      "",
-    );
-  }
-
   relatedSection(entry, options, fragments);
-  if (entry.see.length > 0) {
-    fragments.see.push("## See also", "");
-    for (const ref of entry.see) fragments.see.push(`- ${escProse(ref)}`);
-    fragments.see.push("");
-  }
 }
 
 /** Renders links or plain names for related records. */
@@ -1325,6 +1438,9 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => literalMarkdownText(text),
   });
+  const targeted = resolveTargetedModifierRemarks(entry, {
+    includePrivate: options.includePrivate,
+  });
   const lines = entryHeader(entry, options);
   const fragments: Fragments = {
     demo: [],
@@ -1351,14 +1467,25 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     related: [],
     see: [],
   };
+  const dynamicRemarkSections = remarkSections(entry, options, fragments, targeted.byModifier);
   introductorySections(entry, options, fragments);
-  modifierSections(entry, options, fragments);
+  modifierSections(entry, options, fragments, targeted.byModifier);
   memberSections(entry, fragments);
   structureSections(entry, options, fragments);
   declarationSections(entry, fragments);
   trailingSections(entry, options, fragments);
-  const order = options.sectionOrder ?? DEFAULT_SECTION_ORDER;
-  for (const key of order) lines.push(...(fragments[key] ?? []));
+  const defaultSectionKeys = new Set<string>(DEFAULT_SECTION_ORDER);
+  const order = options.sectionOrder ?? [
+    ...DEFAULT_SECTION_ORDER,
+    ...dynamicRemarkSections.filter((key) => !defaultSectionKeys.has(key)),
+  ];
+  const rendered = new Set<SectionKey>();
+  for (const requestedKey of order) {
+    const key = canonicalSectionKey(requestedKey);
+    if (rendered.has(key)) continue;
+    rendered.add(key);
+    lines.push(...(fragments[key] ?? []));
+  }
 
   return sanitizeMarkdownLinks(`${lines.join("\n")}\n`);
 }

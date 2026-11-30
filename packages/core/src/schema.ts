@@ -126,6 +126,7 @@ const model = scope(
       mode: "'plain' | 'markdown'",
       span: "ProseSpan",
       "remarkKind?": "string",
+      "enabled?": "boolean",
       "private?": "boolean",
       "field?": "'summary' | 'remarks' | 'usage'",
       "exampleIndex?": "NonnegativeInteger",

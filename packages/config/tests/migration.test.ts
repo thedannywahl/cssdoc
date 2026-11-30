@@ -187,7 +187,7 @@ test("reports a demo-only section for review without silently enabling all examp
 
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
-    render: { sectionOrder: ["demo", "usage"] },
+    render: { sectionOrder: ["demo", "remarks:usage"] },
   });
   const issues = result.report.files[0]?.issues ?? [];
   const demoIssue = issues.find((issue) => issue.code === "ambiguous-legacy-syntax");
@@ -206,13 +206,27 @@ test("merges demo and example sections once and reports changed relative placeme
 
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
-    render: { sectionOrder: ["usage", "examples"] },
+    render: { sectionOrder: ["remarks:usage", "examples"] },
   });
   expect(
     result.report.files[0]?.issues.some((issue) =>
       issue.reason.includes("relative section placement"),
     ),
   ).toBe(true);
+});
+
+test("migrates legacy remark section keys without changing their order", () => {
+  const result = migrateConfigText(
+    '{ "render": { "sectionOrder": ["usage", "compat", "accessibility", "see", "parts"] } }',
+    migrationOptions,
+  );
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    render: {
+      sectionOrder: ["remarks:usage", "remarks:compat", "remarks:a11y", "remarks:see", "parts"],
+    },
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
 test("reports invalid target settings and malformed input without dropping content", () => {
@@ -377,27 +391,39 @@ test("doesn't overwrite content changed since the prior migration report", () =>
 
 test("records author resolutions, refreshes remaining ranges, and retains other issues", () => {
   const first = migrateConfigText(
-    '{ "render": { "sectionOrder": ["demo", "usage"] } }',
+    '{ "render": { "sectionOrder": ["demo", "usage"] }, "unknownSetting": true }',
     migrationOptions,
   );
   const file = first.report.files[0];
   const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
-  const usageIssue = file?.issues.find((issue) => issue.reason.includes("renderer is available"));
+  const demoSettingIssues =
+    file?.issues.filter((issue) => issue.reason.includes("render.sectionOrder.0")) ?? [];
+  const settingIssue = file?.issues.find((issue) => issue.reason.includes("unknownSetting"));
   expect(demoIssue).toBeDefined();
-  expect(usageIssue).toBeDefined();
-  if (file === undefined || demoIssue === undefined || usageIssue === undefined) {
+  expect(demoSettingIssues.length).toBeGreaterThan(0);
+  expect(settingIssue).toBeDefined();
+  if (file === undefined || demoIssue === undefined || settingIssue === undefined) {
     throw new Error("Missing migration fixture issues.");
   }
 
   const reviewedContent = first.content.replace('"demo"', '"examples"');
-  const usageStart = reviewedContent.indexOf('"usage"');
+  const settingStart = reviewedContent.indexOf('"unknownSetting"');
+  const resolvedIssueIds = [demoIssue.id, ...demoSettingIssues.map((issue) => issue.id)];
+  const issueRanges = Object.fromEntries(
+    file.issues
+      .filter((issue) => !resolvedIssueIds.includes(issue.id))
+      .map((issue) => [
+        issue.id,
+        issue.id === settingIssue.id
+          ? { start: settingStart, end: settingStart + '"unknownSetting"'.length }
+          : null,
+      ]),
+  );
   const resolved = recordCssDocConfigMigrationResolution(first.report, {
     path: file.path,
     content: reviewedContent,
-    resolvedIssueIds: [demoIssue.id],
-    issueRanges: {
-      [usageIssue.id]: { start: usageStart, end: usageStart + '"usage"'.length },
-    },
+    resolvedIssueIds,
+    issueRanges,
   });
 
   const updatedFile = resolved.files[0];
@@ -405,7 +431,10 @@ test("records author resolutions, refreshes remaining ranges, and retains other 
   expect(updatedFile?.beforeSha256).toBe(updatedFile?.afterSha256);
   expect(updatedFile?.beforeSha256).not.toBe(file.beforeSha256);
   expect(updatedFile?.issues).toEqual([
-    { ...usageIssue, range: { start: usageStart, end: usageStart + 7 } },
+    {
+      ...settingIssue,
+      range: { start: settingStart, end: settingStart + '"unknownSetting"'.length },
+    },
   ]);
   expect(() =>
     recordCssDocConfigMigrationResolution(first.report, {

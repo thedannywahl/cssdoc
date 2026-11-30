@@ -72,9 +72,15 @@ test("targeted modifier remarks resolve by CSS selector identity and preserve pr
   if (entry === undefined) throw new Error("Expected the card entry.");
 
   const publicGuidance = resolveTargetedModifierRemarks(entry);
-  expect(publicGuidance.byModifier.get("card--old")).toEqual([
-    { kind: "deprecation", text: "Replace the old variant.", mode: "markdown" },
-  ]);
+  const publicRemarks = publicGuidance.byModifier.get("card--old");
+  expect(publicRemarks).toHaveLength(1);
+  expect(publicRemarks?.[0]).toMatchObject({
+    kind: "deprecation",
+    text: "Replace the old variant.",
+    mode: "markdown",
+  });
+  expect(publicRemarks?.[0]?.span.start).toBeTypeOf("number");
+  expect(publicRemarks?.[0]?.span.end).toBeTypeOf("number");
   expect(publicGuidance.omitRecordRemarks).toBe(true);
 
   const privateGuidance = resolveTargetedModifierRemarks(entry, { includePrivate: true });
@@ -93,9 +99,16 @@ test("targeted modifier remarks resolve by CSS selector identity and preserve pr
   );
   const attributeEntry = attributeIndex.entries[0];
   if (attributeEntry === undefined) throw new Error("Expected the attribute card entry.");
-  expect(
-    resolveTargetedModifierRemarks(attributeEntry).byModifier.get('data-variant="ghost"'),
-  ).toEqual([{ kind: "deprecation", text: "Replace the ghost variant.", mode: "markdown" }]);
+  const attributeRemarks =
+    resolveTargetedModifierRemarks(attributeEntry).byModifier.get('data-variant="ghost"');
+  expect(attributeRemarks).toHaveLength(1);
+  expect(attributeRemarks?.[0]).toMatchObject({
+    kind: "deprecation",
+    text: "Replace the ghost variant.",
+    mode: "markdown",
+  });
+  expect(attributeRemarks?.[0]?.span.start).toBeTypeOf("number");
+  expect(attributeRemarks?.[0]?.span.end).toBeTypeOf("number");
 });
 
 test("public model projection removes private targets from mirrored prose without mutation", () => {

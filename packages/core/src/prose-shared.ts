@@ -36,6 +36,8 @@ export interface DocCommentProse {
   mode: "plain" | "markdown";
   /** Remark kind, if present. */
   remarkKind?: string;
+  /** Whether the configured remark-kind policy enables this occurrence. */
+  enabled?: boolean;
   /** Whether the prose is private. */
   private?: boolean;
   /** Model field populated by this occurrence, when it is the effective value. */
@@ -118,7 +120,7 @@ function proseBody(
     header,
     text: block.text.slice(start, end),
     mode: "plain",
-    ...(remarkKind ? { remarkKind } : {}),
+    ...(remarkKind ? { remarkKind, enabled: configuration.isRemarkKindEnabled(remarkKind) } : {}),
     ...(PRIVATE.test(header) ||
     tag === "privateRemarks" ||
     tag === "todo" ||

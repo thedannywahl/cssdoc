@@ -76,6 +76,8 @@ export interface TargetedModifierRemark {
   text: string;
   /** Effective prose interpretation. */
   mode: "plain" | "markdown";
+  /** Source range used to keep this remark out of record-level sections. */
+  span: { start: number; end: number };
 }
 
 /** Targeted modifier remarks resolved for rendering. */
@@ -131,7 +133,13 @@ function targetedRemarkKind(
   body: NonNullable<CssDocEntry["prose"]>[number],
   includePrivate: boolean,
 ): "deprecation" | "alias" | undefined {
-  if (body.tag !== "remarks" || (body.private === true && !includePrivate)) return undefined;
+  if (
+    body.tag !== "remarks" ||
+    body.enabled === false ||
+    (body.private === true && !includePrivate)
+  ) {
+    return undefined;
+  }
   return body.remarkKind === "deprecation" || body.remarkKind === "alias"
     ? body.remarkKind
     : undefined;
@@ -159,7 +167,7 @@ export function resolveTargetedModifierRemarks(
     const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
     if (modifier === undefined) continue;
     const remarks = byModifier.get(modifier.name) ?? [];
-    remarks.push({ kind, text: body.text, mode: body.mode });
+    remarks.push({ kind, text: body.text, mode: body.mode, span: body.span });
     byModifier.set(modifier.name, remarks);
     if (body.field === "remarks" && entry.remarks === body.text) omitRecordRemarks = true;
   }

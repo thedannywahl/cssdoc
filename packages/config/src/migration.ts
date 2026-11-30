@@ -230,10 +230,23 @@ function migrateSectionOrder(
   const demoIndex = order.indexOf("demo");
   const examplesIndex = order.indexOf("examples");
   reportDemoSectionIssues(content, path, issues, demoIndex, examplesIndex);
-  reportUnmigratedSectionNames(content, path, issues, order);
-  if (demoIndex === -1 || examplesIndex === -1) return content;
-  const migrated = order.filter((section, index) => section !== "demo" || index === examplesIndex);
-  return setValue(content, ["render", "sectionOrder"], migrated);
+  const sections = order.map((section) => migrateSectionName(section));
+  const migrated =
+    demoIndex === -1 || examplesIndex === -1
+      ? sections
+      : sections.filter((_, index) => order[index] !== "demo" || index === examplesIndex);
+  return migrated.some((section, index) => section !== order[index])
+    ? setValue(content, ["render", "sectionOrder"], migrated)
+    : content;
+}
+
+/** Converts retained legacy section names into their 1.0 remark-kind keys. */
+function migrateSectionName(section: unknown): unknown {
+  if (section === "usage") return "remarks:usage";
+  if (section === "compat") return "remarks:compat";
+  if (section === "accessibility") return "remarks:a11y";
+  if (section === "see") return "remarks:see";
+  return section;
 }
 
 /** Reports ambiguous legacy demo ordering. */
@@ -263,28 +276,6 @@ function reportDemoSectionIssues(
         sourceRange(content, ["render", "sectionOrder", demoIndex]),
       ),
     );
-  }
-}
-
-/** Reports section names that still need their matching 1.0 renderer. */
-function reportUnmigratedSectionNames(
-  content: string,
-  path: string,
-  issues: CssDocConfigMigrationIssue[],
-  order: readonly unknown[],
-): void {
-  const legacySections = new Set(["usage", "compat", "accessibility", "see"]);
-  for (const [index, section] of order.entries()) {
-    if (typeof section === "string" && legacySections.has(section)) {
-      issues.push(
-        migrationIssue(
-          path,
-          "unsupported-config-setting",
-          `render.sectionOrder still uses \`${section}\`; migrate it after the 1.0 section renderer is available.`,
-          sourceRange(content, ["render", "sectionOrder", index]),
-        ),
-      );
-    }
   }
 }
 

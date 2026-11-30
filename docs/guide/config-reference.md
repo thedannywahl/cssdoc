@@ -1136,13 +1136,12 @@ Control which sections appear in record documentation and how component structur
   "configVersion": 1,
   "render": {
     "sectionOrder": [
-      "demo", // Show live demos first
-      "examples", // Then code examples
-      "usage", // Then usage patterns
-      "modifiers", // Then modifier reference
-      "states", // Then states
-      "cssProperties", // Then CSS properties
-      "accessibility", // Then accessibility info
+      "examples",
+      "remarks:usage",
+      "modifiers",
+      "states",
+      "cssProperties",
+      "remarks:a11y",
     ],
   },
 }
@@ -1162,7 +1161,14 @@ Control which sections appear in record documentation and how component structur
 
 </details>
 
-**Available `sectionOrder` values:** `demo`, `examples`, `usage`, `annotations`, `modifiers`, `parts`, `shadowParts`, `pseudoElements`, `states`, `slots`, `structure`, `subcomponents`, `cssProperties`, `functions`, `animations`, `layers`, `conditions`, `tokensConsumed`, `compat`, `accessibility`, `related`, and `see`.
+**Available `sectionOrder` values:** `examples`, `annotations`, `modifiers`, `parts`, `shadowParts`,
+`pseudoElements`, `states`, `slots`, `structure`, `subcomponents`, `cssProperties`, `functions`,
+`animations`, `layers`, `conditions`, `scopes`, `tokensConsumed`, `related`, `remarks`, and
+`remarks:<kind>`. Built-in remark kinds include `usage`, `compat`, `a11y`, `see`, `todo`,
+`deprecation`, and `alias`; enabled custom kinds use the same `remarks:<kind>` form. When omitted,
+custom remark sections follow built-in remark sections in their first-occurrence order. The config
+migrator maps legacy `usage`, `compat`, `accessibility`, and `see` section keys to
+`remarks:usage`, `remarks:compat`, `remarks:a11y`, and `remarks:see`.
 
 ### Example filtering
 
