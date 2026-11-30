@@ -129,7 +129,6 @@ catalogs:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
-  "@codemirror/view": "6.43.15"
   # Lezer trees use instanceof checks; mixed copies break CodeMirror's HTML parser.
   "@lezer/common": ^1.5.6
 
