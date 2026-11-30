@@ -164,7 +164,7 @@ const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
   todo: "todo",
 };
 /** Legacy prose-only tags that only need the 1.0 divider. */
-const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["summary", "deprecated"]);
+const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["deprecated"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 /** Built-in tags that open a documented record. */
@@ -1128,6 +1128,202 @@ function inspectSafeLegacyProseTags(
   return { edits, ranges };
 }
 
+/** Removes one source-mapped tag line when the block has no continuation lines. */
+function singleLineTagRemovalEdit(
+  source: string,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; reason?: string } {
+  const lineStart =
+    Math.max(source.lastIndexOf("\n", range.start - 1), source.lastIndexOf("\r", range.start - 1)) +
+    1;
+  let lineEnd = source.length;
+  for (const newline of ["\n", "\r"]) {
+    const next = source.indexOf(newline, range.start);
+    if (next !== -1) lineEnd = Math.min(lineEnd, next);
+  }
+  const prefix = source.slice(lineStart, range.start).trimEnd();
+  if (
+    range.end > lineEnd ||
+    !prefix.endsWith("*") ||
+    prefix.slice(0, -1).trim() !== "" ||
+    source.slice(range.end, lineEnd).trim() !== ""
+  ) {
+    return { reason: "The tag isn't an isolated single-line block; review it manually." };
+  }
+  let end = lineEnd;
+  if (source[end] === "\r" && source[end + 1] === "\n") end += 2;
+  else if (end < source.length) end++;
+  return { edit: { start: lineStart, end, text: "" } };
+}
+
+/** Identifies the legacy record-summary tag through its authored or canonical name. */
+function isLegacySummaryTag(tag: AuthoredDocTag): boolean {
+  return tag.canonicalName?.toLowerCase() === "summary" || tag.name.toLowerCase() === "summary";
+}
+
+/** Whether summary prose is nonempty and can be moved without line-structure changes. */
+function isSingleLineSummary(summary: string | undefined): summary is string {
+  return Boolean(summary?.trim()) && !summary?.includes("\n") && !summary?.includes("\r");
+}
+
+/** Returns the author-review reason when a record contains multiple legacy summaries. */
+function duplicateSummaryReason(tags: readonly AuthoredDocTag[]): string | undefined {
+  return tags.length === 1 ? undefined : 'Multiple "@summary" tags need manual consolidation.';
+}
+
+/** Returns the exact one-line legacy summary body when its source span is clear. */
+function legacySummaryText(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): string | undefined {
+  if (tag.hasDivider) {
+    const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+    if (proseRange === undefined || proseRange.start < range.start || proseRange.end > range.end) {
+      return undefined;
+    }
+    return source.slice(proseRange.start, proseRange.end);
+  }
+  if (tag.proseText.trim()) return undefined;
+  const summary = tag.argument.trim();
+  const start = range.start + tag.name.length + 1;
+  const summaryStart = source.indexOf(summary, start);
+  const summaryEnd = summaryStart + summary.length;
+  return summary && summaryStart >= start && summaryEnd <= range.end
+    ? source.slice(summaryStart, summaryEnd)
+    : undefined;
+}
+
+/** Returns a validated insertion point after the record header's metadata. */
+function summaryInsertionPoint(
+  source: string,
+  tag: AuthoredDocTag,
+): { position?: number; reason?: string } {
+  if (tag.span === undefined || tag.hasDivider) {
+    return { reason: "The record already has a summary or its opener cannot be mapped." };
+  }
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) {
+    return { reason: 'The record opener for "@summary" has no source range.' };
+  }
+  const headerEnd = range.start + tag.headerText.length;
+  if (source.slice(range.start, headerEnd) !== tag.headerText) {
+    return { reason: 'The record opener for "@summary" could not be mapped to its source.' };
+  }
+  const subject = firstHeaderToken(tag.argument);
+  const tagNameEnd = range.start + tag.name.length + 1;
+  const subjectStart = source.indexOf(subject, tagNameEnd);
+  const subjectEnd = subjectStart + subject.length;
+  const headerTail = source.slice(subjectEnd, headerEnd).trim();
+  if (
+    !subject ||
+    subjectStart < tagNameEnd ||
+    subjectEnd > headerEnd ||
+    source.slice(tagNameEnd, subjectStart).trim() !== "" ||
+    (headerTail !== "" && headerTail !== "{@private}")
+  ) {
+    return {
+      reason:
+        "The record opener has additional header content; review the summary placement manually.",
+    };
+  }
+  return { position: headerEnd };
+}
+
+/** Creates an unresolved summary result with its original source range. */
+function summaryMigrationFailure(range: CssDocConfigMigrationRange, reason: string) {
+  return {
+    edits: [],
+    issue: {
+      code: "ambiguous-legacy-syntax" as const,
+      reason,
+      ...range,
+    },
+    range,
+  };
+}
+
+/** Builds safe header and deletion edits for a source-mapped summary. */
+function migrateLegacySummary(
+  source: string,
+  record: ReturnType<typeof createIndex>["records"][number],
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+) {
+  const summary = legacySummaryText(source, tag, range);
+  if (!isSingleLineSummary(summary)) {
+    return summaryMigrationFailure(
+      range,
+      'The "@summary" prose is empty or spans multiple lines; move it into the record header manually.',
+    );
+  }
+  if (tag.inlineTagCandidates.some(({ name }) => name.toLowerCase() === "private")) {
+    return summaryMigrationFailure(
+      range,
+      'The "@summary" prose contains a private marker; review its visibility before moving it into the record header.',
+    );
+  }
+  const recordTag = (record.authoredDocTags ?? []).find((candidate) =>
+    RECORD_TAG_NAME_SET.has(candidate.name.toLowerCase()),
+  );
+  const insertion =
+    recordTag === undefined
+      ? { reason: 'The record opener for "@summary" could not be located.' }
+      : summaryInsertionPoint(source, recordTag);
+  const removal = singleLineTagRemovalEdit(source, range);
+  const reason = insertion.reason ?? removal.reason;
+  if (reason !== undefined || insertion.position === undefined) {
+    return summaryMigrationFailure(range, reason ?? "The record opener is ambiguous.");
+  }
+  const { position } = insertion;
+  return {
+    edits: [{ start: position, end: position, text: ` - ${summary.trim()}` }, removal.edit].filter(
+      (edit): edit is SourceMigrationEdit => edit !== undefined,
+    ),
+    range,
+  };
+}
+
+/** Migrates one record summary or returns a review issue. */
+function inspectLegacySummary(
+  source: string,
+  record: ReturnType<typeof createIndex>["records"][number],
+): {
+  edits: SourceMigrationEdit[];
+  issue?: SourceMigrationIssue;
+  range?: CssDocConfigMigrationRange;
+} {
+  const tags = (record.authoredDocTags ?? []).filter((candidate) => isLegacySummaryTag(candidate));
+  const tag = tags[0];
+  const range = tag?.span === undefined ? undefined : sourceRangeForSpan(source, tag.span);
+  if (tag === undefined || range === undefined) return { edits: [] };
+  const duplicateReason = duplicateSummaryReason(tags);
+  return duplicateReason === undefined
+    ? migrateLegacySummary(source, record, tag, range)
+    : summaryMigrationFailure(range, duplicateReason);
+}
+
+/** Migrates simple record summaries and reports cases that need author placement decisions. */
+function inspectLegacySummaries(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+  ranges: CssDocConfigMigrationRange[];
+} {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  const ranges: CssDocConfigMigrationRange[] = [];
+  for (const record of index.records) {
+    const result = inspectLegacySummary(source, record);
+    edits.push(...result.edits);
+    if (result.issue !== undefined) issues.push(result.issue);
+    if (result.range !== undefined) ranges.push(result.range);
+  }
+  return { edits, issues, ranges };
+}
+
 /** Returns the first record-name token from a legacy record header. */
 function firstHeaderToken(value: string): string {
   const header = value.trimStart();
@@ -1490,19 +1686,22 @@ function inspectLegacyTagSyntax(source: string): {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
     const safeTags = inspectSafeLegacyProseTags(source, index);
+    const summaries = inspectLegacySummaries(source, index);
     const visibility = inspectLegacyVisibility(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     return {
-      edits: [...safeTags.edits, ...visibility.edits, ...examples.edits],
+      edits: [...safeTags.edits, ...summaries.edits, ...visibility.edits, ...examples.edits],
       issues: [
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
         ...inspectLegacyModifierMetadata(source, index),
+        ...summaries.issues,
         ...visibility.issues,
         ...examples.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
           ...safeTags.ranges,
+          ...summaries.ranges,
           ...visibility.ranges,
         ]),
       ],

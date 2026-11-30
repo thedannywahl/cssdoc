@@ -117,8 +117,9 @@ cssdoc migrate-source src/components.css --source-version 0.20.x
 The command rewrites one-to-one rule-ID renames that preserve suppression scope. It safely converts
 legacy prose tags by adding required dividers and mapping `@usage`, `@compat`, `@a11y`,
 `@accessibility`, `@see`, and `@todo` to their 1.0 remark kinds; it maps `@privateRemarks` to a
-private `@remarks` block. Isolated `@visibility internal` and `@visibility public` tags migrate to
-`{@private}` and an unmarked record, respectively; explanations and conflicts remain for review.
+private `@remarks` block. Single-line `@summary` tags move to record-header prose. Isolated
+`@visibility internal` and `@visibility public` tags migrate to `{@private}` and an unmarked record,
+respectively; multiline summaries, explanations, and conflicts remain for review.
 Tag-scoped legacy directive IDs remain unchanged and, along with unknown IDs, are reported for
 review. The command also reports ambiguous legacy `@remarks` blocks, unrecognized remark kinds, and
 any remaining missing prose dividers identified by the 1.0 parser, leaving those comments unchanged

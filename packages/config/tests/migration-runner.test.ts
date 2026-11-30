@@ -216,7 +216,8 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
       "cssdoc-disable restricted-member-outside-structure",
     );
     const migratedCss = readFileSync(join(root, "tabs.css"), "utf8");
-    expect(migratedCss).toContain("@summary - Tabs for switching between panels.");
+    expect(migratedCss).toContain("@component Tabs - Tabs for switching between panels.");
+    expect(migratedCss).not.toContain("@summary");
     expect(migratedCss).toContain("@remarks a11y - Ensure the active tab is announced.");
     expect(migratedCss).toContain(
       "@remarks compat - Supports horizontal and vertical orientation.",

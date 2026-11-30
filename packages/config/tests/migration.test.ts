@@ -228,11 +228,6 @@ test.each([
     expected: "@remarks todo - Verify keyboard behavior.",
   },
   {
-    tag: "@summary",
-    body: "Tabs switch between panels.",
-    expected: "@summary - Tabs switch between panels.",
-  },
-  {
     tag: "@deprecated",
     body: "Avoid this selector.",
     expected: "@deprecated - Avoid this selector.",
@@ -251,6 +246,83 @@ test.each([
 
   expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test.each(["Tabs switch between panels.", "- Tabs switch between panels."])(
+  "moves a single-line legacy summary into the record header: %s",
+  (body) => {
+    const source = ["/**", " * @component card", ` * @summary ${body}`, " */", ".card {}"].join(
+      "\n",
+    );
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "src/card.css",
+    });
+
+    expect(result.content).toContain("@component card - Tabs switch between panels.");
+    expect(result.content).not.toContain("@summary");
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(parseCssDocs(result.content)[0]?.summary).toBe("Tabs switch between panels.");
+  },
+);
+
+test("reports a legacy summary when the record already has a summary", () => {
+  const source = [
+    "/**",
+    " * @component card - Existing header summary.",
+    " * @summary Additional legacy summary.",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  });
+});
+
+test("reports multiline legacy summaries without moving or dropping their prose", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @summary Tabs switch between panels.",
+    " *   The active panel follows the selected tab.",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  });
+  expect(result.report.files[0]?.issues[0]?.reason).toContain("spans multiple lines");
+});
+
+test("reports private summary metadata instead of changing it into record visibility", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @summary Internal detail {@private}",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues[0]?.reason).toContain("contains a private marker");
 });
 
 test("migrates private remarks with an existing divider and preserves continuation text", () => {
