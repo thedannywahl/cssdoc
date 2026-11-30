@@ -789,6 +789,7 @@ that diagnostic, and `null` resets an inherited tag-specific setting.
     "modifier": { "undocumented-surface": "error" },
     "part": { "undocumented-surface": "warn" },
     "csspart": { "undocumented-surface": "warn" },
+    "cssstate": { "undocumented-surface": "warn" },
     "pseudo": {
       "surface-not-found": "warn",
       "undocumented-surface": "warn",
@@ -798,7 +799,7 @@ that diagnostic, and `null` resets an inherited tag-specific setting.
 ```
 
 `undocumented-surface` replaces the former modifier, part, and CSS-part documentation rule IDs and
-also checks AST-derived pseudo-elements for a matching description.
+checks AST-derived shadow parts, CSS states, and pseudo-elements for matching descriptions.
 `surface-not-found` replaces `name-not-in-css` for documented modifiers and parts, and also checks
 that documented pseudo-elements have a matching CSS selector.
 `reference-not-found` covers unresolved `@memberOf`, `@members`, and `@affects` references;
