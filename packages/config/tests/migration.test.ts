@@ -1020,11 +1020,13 @@ test("preserves unsupported legacy example filters and removed rules for review"
   expect(result.report.files[0]).toMatchObject({ status: "needs-review" });
   expect(issues).toHaveLength(2);
   expect(filterIssue?.code).toBe("unsupported-config-setting");
-  expect(result.content.slice(filterIssue?.range?.start, filterIssue?.range?.end)).toContain(
-    '"json"',
+  expect(result.content.slice(filterIssue?.range?.start, filterIssue?.range?.end)).toBe(
+    '"exampleFilters"',
   );
   expect(ruleIssue?.code).toBe("unsupported-config-setting");
-  expect(result.content.slice(ruleIssue?.range?.start, ruleIssue?.range?.end)).toBe('"warn"');
+  expect(result.content.slice(ruleIssue?.range?.start, ruleIssue?.range?.end)).toBe(
+    '"incomplete-example"',
+  );
 });
 
 test("treats a versioned config as an unchanged no-op", () => {

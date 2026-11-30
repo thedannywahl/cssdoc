@@ -307,13 +307,17 @@ function validateMigratedConfig(
   for (const error of validateConfig.errors ?? []) {
     const location = validationPath(error);
     const range = sourceRange(content, location);
+    const additionalProperty =
+      error.keyword === "additionalProperties" &&
+      isRecord(error.params) &&
+      typeof error.params.additionalProperty === "string";
     const setting = location.length > 0 ? location.join(".") : "config";
     issues.push(
       migrationIssue(
         path,
         "unsupported-config-setting",
         `${setting}: ${error.message ?? "is not supported by configVersion 1"}`,
-        range,
+        additionalProperty ? (sourceKeyRange(content, location) ?? range) : range,
       ),
     );
   }
