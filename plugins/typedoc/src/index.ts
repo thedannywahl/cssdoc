@@ -17,9 +17,6 @@
  *   "cssdocBaseHref": "/api/css/"
  * }
  * ```
- *
- * (The generic `@demo` block-tag rewriter is a separate TypeDoc plugin, unrelated to CSS.)
- *
  * @module \@cssdoc/typedoc
  */
 import { CssDocConfigFile } from "@cssdoc/config";

@@ -47,7 +47,6 @@
     { "tagName": "@accessibility", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@structure", "syntaxKind": "block" },
     { "tagName": "@element", "syntaxKind": "block", "allowMultiple": true },
-    { "tagName": "@demo", "syntaxKind": "block" },
     { "tagName": "@usage", "syntaxKind": "block" },
     { "tagName": "@compat", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@related", "syntaxKind": "block", "allowMultiple": true },

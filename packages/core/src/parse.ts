@@ -914,7 +914,6 @@ function entryDocumentationFields(doc: ParsedDoc) {
     structure: doc.structure,
     structureVariants: doc.structureVariants,
     structureDescription: doc.structureDescription,
-    demo: doc.demo,
     deprecated: doc.deprecated,
     see: doc.see,
     usage: doc.usage,

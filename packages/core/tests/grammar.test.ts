@@ -294,7 +294,6 @@ test("records selector metadata, decorators, and description-free declarations",
  * @slot
  * @readonly
  * @global
- * @demo example:widget extra
  */`);
   expect(doc.fullSelector).toBe(":host([open])");
   expect(doc.cssProperties).toEqual([]);
@@ -303,5 +302,4 @@ test("records selector metadata, decorators, and description-free declarations",
   expect(doc.pseudoElements.get("before")).toBe("");
   expect(doc.decorators.isReadonly).toBe(true);
   expect(doc.global).toBe(true);
-  expect(doc.demo).toBe("example:widget");
 });

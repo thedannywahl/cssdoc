@@ -51,9 +51,6 @@ emitCssApi({
 Existing sidebars are validated before merging. Malformed nodes cause a `TypeError`, leaving the
 sidebar file unchanged.
 
-The `@demo` block-tag rewriter is a separate, generic TypeDoc plugin — it has nothing to do with CSS
-and is not part of this package.
-
 ## License
 
 MIT

@@ -203,7 +203,6 @@ const model = scope(
       "structure?": "StructureNode[]",
       "structureVariants?": "StructureVariant[]",
       "structureDescription?": "string",
-      "demo?": "string",
       "deprecated?": "string",
       "usage?": "string",
       "memberOf?": "MemberOf",

@@ -39,7 +39,6 @@ const CSS = `
  * @component button
  * @summary The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
- * @demo self:button
  */
 .button { background: var(--color-bg); }
 .button.-color-secondary { background: var(--color-bg-secondary); }
@@ -498,13 +497,12 @@ test("generated fences keep backticks and Vue-sensitive snippet content inside c
   expect(compiled.code).not.toContain("_ctx.danger");
 });
 
-test("renderEntry renders a title, summary, demo fence, and a modifiers table", () => {
+test("renderEntry renders a title, summary, and a modifiers table", () => {
   const [button] = parseCssDocs(CSS);
   const md = renderEntry(button);
   expect(md).toContain("# button");
   expect(md).toContain("`.button`");
   expect(md).toContain("The primary action control.");
-  expect(md).toContain("```demo\nself:button\n```");
   expect(md).toContain("## Modifiers");
   expect(md).toContain("`.-color-secondary`");
 });

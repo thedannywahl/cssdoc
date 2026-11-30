@@ -1425,7 +1425,6 @@ const FIXTURE = `
  * @component button
  * @summary The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
- * @demo self:button
  */
 .button {
   background: var(--color-background-interactive-action-primary-base);
@@ -1470,7 +1469,6 @@ test("splits records on @component and extracts the base class + summary + demo"
   const button = model.find((e) => e.name === "button")!;
   expect(button.className).toBe(".button");
   expect(button.summary).toBe("The primary action control.");
-  expect(button.demo).toBe("self:button");
 });
 
 test("modifiers are AST-extracted, prop/value split, and annotated with @modifier prose (rscss)", () => {

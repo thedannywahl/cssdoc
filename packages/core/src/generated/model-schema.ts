@@ -83,16 +83,13 @@ const entryDefinitions = {
         "$ref": "#/definitions/union33"
       },
       "customBlocks": {
-        "$ref": "#/definitions/union133"
-      },
-      "demo": {
-        "$ref": "#/definitions/union33"
+        "$ref": "#/definitions/union132"
       },
       "deprecated": {
         "$ref": "#/definitions/union33"
       },
       "elements": {
-        "$ref": "#/definitions/union131"
+        "$ref": "#/definitions/union130"
       },
       "exampleLabels": {
         "$ref": "#/definitions/union120"
@@ -110,13 +107,13 @@ const entryDefinitions = {
         "$ref": "#/definitions/union86"
       },
       "memberDeclarations": {
-        "$ref": "#/definitions/union130"
+        "$ref": "#/definitions/union129"
       },
       "memberOf": {
-        "$ref": "#/definitions/union128"
+        "$ref": "#/definitions/union127"
       },
       "members": {
-        "$ref": "#/definitions/union129"
+        "$ref": "#/definitions/union128"
       },
       "privateExamples": {
         "$ref": "#/definitions/union121"
@@ -137,7 +134,7 @@ const entryDefinitions = {
         "$ref": "#/definitions/union33"
       },
       "source": {
-        "$ref": "#/definitions/union132"
+        "$ref": "#/definitions/union131"
       },
       "structure": {
         "$ref": "#/definitions/union122"
@@ -276,7 +273,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union133": {
+  "union132": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection404"
@@ -286,7 +283,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union131": {
+  "union130": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection306"
@@ -326,7 +323,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union130": {
+  "union129": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection393"
@@ -336,7 +333,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union128": {
+  "union127": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection347"
@@ -346,7 +343,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union129": {
+  "union128": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection289"
@@ -376,7 +373,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union132": {
+  "union131": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection356"

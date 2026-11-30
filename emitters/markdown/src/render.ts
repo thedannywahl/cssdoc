@@ -92,7 +92,6 @@ export type ResolveSource = (entry: CssDocEntry) =>
  * or drop sections.
  */
 export type SectionKey =
-  | "demo"
   | "examples"
   | "usage"
   | "annotations"
@@ -120,7 +119,6 @@ export type SectionKey =
 
 /** The default order of the reorderable `##` sections. */
 export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
-  "demo",
   "examples",
   "usage",
   "annotations",
@@ -160,8 +158,6 @@ export interface RenderEntryOptions {
   exampleFilter?: ExampleFilter | null;
   /** Resolve a consumed token's type/value (adds Type + Value columns to "Tokens consumed"). */
   resolveToken?: ResolveToken;
-  /** Choose the demo spec for an entry (defaults to `entry.demo`). */
-  resolveDemo?: (entry: CssDocEntry) => string | undefined;
   /** Resolve a record to a source link, rendered on the meta line as `**Source:** [label](href)`. */
   resolveSource?: ResolveSource;
   /**
@@ -680,14 +676,12 @@ function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: s
   if (meta.length > 0) lines.push(meta.join(" · "), "");
 }
 
-/** Renders demo, example, usage, and annotation sections. */
+/** Renders example, usage, and annotation sections. */
 function introductorySections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
 ): void {
-  const spec = options.resolveDemo ? options.resolveDemo(entry) : entry.demo;
-  if (spec) fragments.demo.push("## Demo", "", ...fencedBlock("demo", spec), "");
   exampleSection(entry, options, fragments);
   annotationSection(entry, options, fragments);
 }
@@ -1443,7 +1437,6 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
   });
   const lines = entryHeader(entry, options);
   const fragments: Fragments = {
-    demo: [],
     examples: [],
     usage: [],
     annotations: [],

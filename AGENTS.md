@@ -12,7 +12,7 @@ Owner of the model and the doc-comment grammar.
 
 - `@cssdoc/core` — the parser + model. A formal grammar (grammarkdown) plus the tag vocabulary
   (`@component`/`@name`, `@summary`, `@modifier`, `@part`/`@csspart`, `@cssproperty`, `@cssstate`,
-  `@example`, `@deprecated`, `@demo`, `@see`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
+  `@example`, `@deprecated`, `@see`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
 - `@cssdoc/config` — loads `cssdoc.json` (custom tags, `extends`).
 - `@cssdoc/index` — the queryable semantic index, the `Usage` abstraction, and source spans.
 - `@cssdoc/spec`, `@cssdoc/dialects`, `@cssdoc/embedded` — the spec surface, dialects, and the
@@ -37,7 +37,7 @@ Owner of the output adapters over the model.
 ### Expertise
 
 - `@cssdoc/markdown` — Markdown pages + a typedoc-vitepress-compatible sidebar; the page/index/sidebar
-  renderer, with `resolveToken`/`resolveDemo`/`headingPrefix` and a `classNames` hook for status
+  renderer, with `resolveToken`/`headingPrefix` and a `classNames` hook for status
   markers.
 - `@cssdoc/html` — standalone self-contained HTML pages.
 - `@cssdoc/json` — structured JSON + the model's JSON Schema.

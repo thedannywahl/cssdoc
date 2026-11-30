@@ -1136,7 +1136,7 @@ function inspectAmbiguousRemarks(
   return { issues, ranges };
 }
 
-/** Reports removed @demo tags that require consumer integration changes. */
+/** Reports removed legacy demo tags that require consumer integration changes. */
 function inspectLegacyDemoTags(
   source: string,
   index: ReturnType<typeof createIndex>,

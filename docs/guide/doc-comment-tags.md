@@ -156,7 +156,6 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@wrapper #id — <desc>`                                  | Prose for an ID-selector wrapper node                                     | authored               |
 | `@wrapper :host — <desc>`                                | Prose for a `:host` wrapper node                                          | authored               |
 | `@wrapper <sel> <alias> — <desc>`                        | Any selector with an explicit name alias                                  | authored               |
-| `@demo <spec>`                                           | An embeddable demo (`self:button`, `stackblitz:…`, a URL)                 | authored               |
 | `@defaultValue <value>`                                  | The default of the preceding `@cssproperty`                               | authored               |
 | `@usage <text>`                                          | How to include the stylesheet / use the component                         | authored               |
 | `@compat <text>`                                         | A browser-support / feature-compatibility note                            | authored               |

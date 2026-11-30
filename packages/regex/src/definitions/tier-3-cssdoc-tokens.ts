@@ -78,10 +78,6 @@ export const TOKEN_PSEUDO_CLASS_OPTIONAL: RegExp = /(?::?[A-Za-z][\w\-]*(?:\([\w
 export const TOKEN_INLINE_CONTENT: RegExp = /[^}]*/;
 /** Structure tag keyword (\@component, \@variant, etc.) */
 export const CSSDOC_STRUCTURE_TAG: RegExp = /(?:@component|@variant|@modifier|@state|@part)/;
-/** \@demo URL */
-export const CSSDOC_DEMO_URL = /(?<url>https?:\/\/\S+)/ as NamedRegExp<
-  CaptureNames["CSSDOC_DEMO_URL"]
->;
 /** Inline tag tokenizer: \{\@tag content\}. Used for capturing inline doc-comment tags. */
 export const TOKENIZER_INLINE_TAG =
   /(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/ as NamedRegExp<
@@ -501,28 +497,6 @@ export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = 
       fails: [
         { input: "component", reason: "no @" },
         { input: "@unknown", reason: "not a structure tag" },
-      ],
-    },
-  },
-  CSSDOC_DEMO_URL: {
-    name: "CSSDOC_DEMO_URL",
-    grammarRule: "Url",
-    grammarSource: "cssdoc",
-    grammarRelation: "related",
-    tier: 3,
-    regex: CSSDOC_DEMO_URL,
-    captures: { url: "URL" },
-    description: "@demo URL",
-    fixtures: {
-      passes: [
-        { input: "https://example.com" },
-        { input: "http://localhost:3000" },
-        { input: "https://example.com/demo" },
-      ],
-      fails: [
-        { input: "example.com", reason: "missing protocol" },
-        { input: "", reason: "empty" },
-        { input: "ftp://example.com", reason: "unsupported protocol" },
       ],
     },
   },

@@ -131,7 +131,6 @@ function cssBuildOptions(options: EmitCssApiOptions) {
     baseHref,
     configuration,
     resolveToken: options.resolveToken,
-    resolveDemo: options.resolveDemo,
     resolveSource: options.resolveSource,
     importSnippet: options.importSnippet,
     classNames: options.classNames,

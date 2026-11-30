@@ -497,8 +497,6 @@ export interface CssDocEntry {
   structureVariants?: StructureVariant[];
   /** An optional prose description leading the `@structure` body, when authored. */
   structureDescription?: string;
-  /** `@demo <spec>` (e.g. `self:button`), when authored. */
-  demo?: string;
   /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
   deprecated?: string;
   /** `@see <ref>` cross-references. */

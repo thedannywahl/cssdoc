@@ -464,8 +464,6 @@ export interface ParsedDoc {
   structureDescription?: string;
   /** The `<replacement>` argument from a `@deprecated` tag. */
   deprecated?: string;
-  /** `@demo <spec>`. */
-  demo?: string;
   /** `@see <ref>` entries. */
   see: string[];
   /** `@usage` prose — how to include the stylesheet / use the component. */
@@ -1363,9 +1361,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   deprecated: (doc, rest) => {
     doc.deprecated = rest;
-  },
-  demo: (doc, rest) => {
-    doc.demo = rest.split(WHITESPACE)[0];
   },
   see: (doc, rest) => {
     doc.see.push(rest);

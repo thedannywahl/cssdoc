@@ -114,7 +114,6 @@ they exist, so it's standards-aligned:
  * @part .icon — A leading glyph.
  * @cssproperty --ring <color> — The focus-ring colour.
  * @deprecated Use the button utility instead.
- * @demo self:button
  */
 .button {
   /* … */
@@ -138,7 +137,7 @@ they exist, so it's standards-aligned:
 | `@part` / `@csspart .<x> — <desc>`         | Prose for a sub-element part.                                                  |
 | `@cssproperty [--]<x> [<syntax>] — <desc>` | A declared custom property; CSS escapes are decoded for its canonical name.    |
 | `@cssstate <x> — <desc>`                   | A component state.                                                             |
-| `@example`, `@deprecated`, `@demo`, `@see` | As in TSDoc.                                                                   |
+| `@example`, `@deprecated`, `@see`          | As in TSDoc.                                                                   |
 
 Unknown tags don't populate interpreted fields, but remain available in `parseDocComment`'s `blocks`.
 

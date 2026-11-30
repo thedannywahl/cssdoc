@@ -1260,7 +1260,7 @@ Configure display options like internal visibility, base URL, heading prefixes, 
     "includeInternal": false, // Hide internal records
     "baseHref": "https://docs.example.com/", // Base URL for links
     "structureView": "diagram", // Show structures as diagrams
-    "sectionOrder": ["demo", "examples", "modifiers", "states", "cssProperties", "accessibility"],
+    "sectionOrder": ["examples", "modifiers", "states", "cssProperties", "accessibility"],
     "exampleFilters": {
       "markdown": {
         "labels": ["web-component", "react"], // These frameworks only

@@ -596,23 +596,6 @@ StructureTag :
 ElementTag :
     `@element` WhiteSpace ElementBody
 
-Provider ::
-    Identifier
-
-Ref ::
-    > a provider-specific reference token
-
-Url ::
-    > an absolute URL
-
-DemoSpec :
-    Url
-    Provider `:` Ref
-    `self` `:` RecordName
-
-DemoTag :
-    `@demo` WhiteSpace DemoSpec
-
 // How to include the stylesheet / use the component.
 UsageTag :
     `@usage` WhiteSpace Description
@@ -700,7 +683,6 @@ BlockTag :
     StructureTag
     ElementTag
     ExampleTag
-    DemoTag
     UsageTag
     CompatTag
     RelatedTag
