@@ -2261,6 +2261,17 @@ test("@part class selectors match CSS identifiers with equivalent escapes", () =
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
+test("@part host selectors match CSS with equivalent functional spacing", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part :host(.icon) host-icon - The host icon.
+ */
+:host {}
+:host( .icon ) {}`);
+  const diagnostics = lintModel(indexed);
+
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
+});
+
 test("invalid @csspart subjects use the shared surface diagnostic", () => {
   const invalid = createIndex(`/** @component switch - A toggle.
  * @csspart thumb icon - The shadow part.
