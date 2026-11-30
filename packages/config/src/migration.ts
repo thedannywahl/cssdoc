@@ -1187,6 +1187,32 @@ function inspectRemovedInlineLabelTag(
       };
 }
 
+/** Reports legacy standalone modifier metadata that needs a CSS-backed target. */
+function inspectLegacyModifierMetadata(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): SourceMigrationIssue[] {
+  const issues: SourceMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      const name = tag.name.toLowerCase();
+      if (name !== "interaction" && name !== "alias") continue;
+      if (tag.span === undefined) continue;
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      issues.push({
+        code: "ambiguous-legacy-syntax",
+        reason:
+          name === "interaction"
+            ? 'The standalone "@interaction" tag has no CSS-backed modifier target; review and move the hook metadata onto a matching "@modifier" as "{@interaction}".'
+            : 'The standalone "@alias" tag does not establish a CSS-backed modifier relationship; review its endpoints before moving it to "{@alias target}" on a matching "@modifier".',
+        ...range,
+      });
+    }
+  }
+  return issues;
+}
+
 /** Migrates legacy example-label headers and reports removed inline label tags. */
 function inspectLegacyExampleSyntax(
   source: string,
@@ -1246,6 +1272,7 @@ function inspectLegacyTagSyntax(source: string): {
       issues: [
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
+        ...inspectLegacyModifierMetadata(source, index),
         ...examples.issues,
         ...inspectMissingProseDividers(source, index, [...ambiguous.ranges, ...safeTags.ranges]),
       ],

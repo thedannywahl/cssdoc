@@ -133,6 +133,31 @@ test("reports invalid legacy example labels and removed inline label tags", () =
   expect(issue?.reason.includes('"{@label}"')).toBe(true);
 });
 
+test("reports standalone interaction and alias tags for CSS-backed migration", () => {
+  const source = [
+    "/**",
+    " * @component button",
+    " * @interaction Script toggles the busy state.",
+    " * @alias .button--subtle maps to .button--quiet.",
+    " */",
+    ".button {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  const issues = result.report.files[0]?.issues ?? [];
+  expect(issues).toHaveLength(2);
+  expect(issues.map(({ code }) => code)).toEqual([
+    "ambiguous-legacy-syntax",
+    "ambiguous-legacy-syntax",
+  ]);
+  expect(issues[0]?.reason.includes('"{@interaction}"')).toBe(true);
+  expect(issues[1]?.reason.includes('"{@alias target}"')).toBe(true);
+});
+
 test("leaves already-positional example headers unchanged", () => {
   const source = [
     "/**",
