@@ -63,6 +63,37 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
 });
 
+test("expands legacy member lists without changing the parsed membership", () => {
+  const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
+    "\r\n",
+  );
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+  const membership = (content: string) => {
+    const entry = parseCssDocs(content)[0];
+    return { members: entry?.members, memberDeclarations: entry?.memberDeclarations };
+  };
+
+  expect(result.content).toContain(" * @member tab\r\n * @member panel");
+  expect(membership(result.content)).toEqual(membership(source));
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports malformed legacy member lists without changing their source", () => {
+  const source = ["/**", " * @component tabs", " * @members tab,,panel", " */", ".tabs {}"].join(
+    "\n",
+  );
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues[0]?.reason).toContain('legacy "@members" list');
+});
+
 test("migrates recognized legacy example labels without changing their meaning or body", () => {
   const source = [
     "/**",

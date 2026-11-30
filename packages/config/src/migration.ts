@@ -134,6 +134,8 @@ export interface CssDocConfigMigrationResolution {
 const SHA256: RegExp = /^[a-f\d]{64}$/u;
 /** Matches supported static host-config extensions. */
 const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
+/** Matches the legacy comma-separated member-name list. */
+const LEGACY_MEMBER_NAMES: RegExp = /^[\w-]+(?:\s*,\s*[\w-]+)*$/u;
 /** Validates the complete proposed config against the published schema. */
 const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
@@ -1633,6 +1635,66 @@ function inspectLegacyModifierMetadata(
   return issues;
 }
 
+/** Expands legacy @members lists into repeatable @member declarations. */
+function legacyMembersEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; reason?: string } {
+  const names = tag.argument
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const removal = singleLineTagRemovalEdit(source, range);
+  if (
+    tag.hasDivider ||
+    tag.proseText.trim() !== "" ||
+    names.length === 0 ||
+    !LEGACY_MEMBER_NAMES.test(tag.argument.trim())
+  ) {
+    return { reason: "The legacy list is malformed or spans multiple lines." };
+  }
+  if (removal.edit === undefined) return { reason: removal.reason };
+
+  const lineEnd = Math.min(
+    ...["\n", "\r"]
+      .map((newline) => source.indexOf(newline, range.start))
+      .filter((offset) => offset !== -1),
+    source.length,
+  );
+  const lineEnding = source.slice(lineEnd, removal.edit.end);
+  const separator = lineEnding || (source.includes("\r\n") ? "\r\n" : "\n");
+  const prefix = source.slice(removal.edit.start, range.start);
+  const replacement = names.map((name) => `${prefix}@member ${name}`).join(separator);
+  return { edit: { ...removal.edit, text: `${replacement}${lineEnding}` } };
+}
+
+/** Expands legacy @members lists into repeatable @member declarations. */
+function inspectLegacyMembers(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      if (tag.name.toLowerCase() !== "members" || tag.span === undefined) continue;
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      const result = legacyMembersEdit(source, tag, range);
+      if (result.edit !== undefined) edits.push(result.edit);
+      if (result.reason !== undefined) {
+        issues.push({
+          code: "unsupported-legacy-syntax",
+          reason: `The legacy "@members" list couldn't be migrated safely. ${result.reason} Rewrite it as repeatable "@member" declarations.`,
+          ...range,
+        });
+      }
+    }
+  }
+  return { edits, issues };
+}
+
 /** Migrates legacy example-label headers and reports removed inline label tags. */
 function inspectLegacyExampleSyntax(
   source: string,
@@ -1688,15 +1750,23 @@ function inspectLegacyTagSyntax(source: string): {
     const safeTags = inspectSafeLegacyProseTags(source, index);
     const summaries = inspectLegacySummaries(source, index);
     const visibility = inspectLegacyVisibility(source, index);
+    const members = inspectLegacyMembers(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     return {
-      edits: [...safeTags.edits, ...summaries.edits, ...visibility.edits, ...examples.edits],
+      edits: [
+        ...safeTags.edits,
+        ...summaries.edits,
+        ...visibility.edits,
+        ...members.edits,
+        ...examples.edits,
+      ],
       issues: [
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
         ...inspectLegacyModifierMetadata(source, index),
         ...summaries.issues,
         ...visibility.issues,
+        ...members.issues,
         ...examples.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
