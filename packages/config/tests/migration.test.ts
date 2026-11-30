@@ -1,3 +1,4 @@
+import { parseCssDocs } from "@cssdoc/core";
 import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
@@ -60,6 +61,93 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   const file = result.report.files[0];
   expect(file?.status).toBe("needs-review");
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
+});
+
+test("migrates recognized legacy example labels without changing their meaning or body", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @example labels=[docs, demo]",
+    " * labels=[literal] remains example body text.",
+    " * ```html",
+    " * <button>Save</button>",
+    " * ```",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toContain(" * @example docs, demo -");
+  expect(result.content).toContain(" * labels=[literal] remains example body text.");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  const parsedExamples = (content: string) => {
+    const entry = parseCssDocs(content)[0];
+    return { examples: entry?.examples, exampleLabels: entry?.exampleLabels };
+  };
+  expect(parsedExamples(result.content)).toEqual(parsedExamples(source));
+
+  const rerun = migrateCssDocDirectivesText(result.content, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+    previousFile: result.report.files[0],
+  });
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+});
+
+test("reports a divider-bearing legacy-looking example header for review", () => {
+  const source = "/**\n * @component card\n * @example labels=[docs, demo] - Body.\n */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toBe(source);
+  const file = result.report.files[0];
+  expect(file?.status).toBe("needs-review");
+  expect(file?.issues[0]?.code).toBe("unsupported-legacy-syntax");
+  expect(file?.issues[0]?.reason.includes("not recognized as legacy label metadata")).toBe(true);
+});
+
+test("reports invalid legacy example labels and removed inline label tags", () => {
+  const invalidHeader = migrateCssDocDirectivesText(
+    "/**\n * @component card\n * @example labels=[not valid]\n */\n.card {}",
+    { sourceVersion: "0.20.x", path: "src/card.css" },
+  );
+  expect(invalidHeader.content).toContain("@example labels=[not valid]");
+  expect(invalidHeader.report.files[0]?.status).toBe("needs-review");
+  expect(invalidHeader.report.files[0]?.issues).toContainEqual(
+    expect.objectContaining({ code: "unsupported-legacy-syntax" }),
+  );
+
+  const inlineLabel = migrateCssDocDirectivesText(
+    "/**\n * @component card\n * @summary - See {@label demo} for this example.\n */\n.card {}",
+    { sourceVersion: "0.20.x", path: "src/card.css" },
+  );
+  expect(inlineLabel.report.files[0]?.status).toBe("needs-review");
+  const issue = inlineLabel.report.files[0]?.issues[0];
+  expect(issue?.code).toBe("unsupported-legacy-syntax");
+  expect(issue?.reason.includes('"{@label}"')).toBe(true);
+});
+
+test("leaves already-positional example headers unchanged", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @example docs, demo {@private} - Example body.",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
 test.each([

@@ -1127,6 +1127,85 @@ function inspectSafeLegacyProseTags(
   return { edits, ranges };
 }
 
+/** Returns the raw label list from a legacy example header when its shape is exact. */
+function legacyExampleLabelValues(argument: string): string | undefined {
+  const header = argument.trim();
+  if (!header.startsWith("labels=[") || !header.endsWith("]")) return undefined;
+  const labels = header.slice("labels=[".length, -1);
+  return labels.trim() ? labels : undefined;
+}
+
+/** Returns a safe example-header edit or a reportable unresolved header. */
+function inspectLegacyExampleLabels(
+  source: string,
+  tag: AuthoredDocTag,
+): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
+  if (tag.canonicalName !== "example" || !tag.argument.trim().startsWith("labels=")) return {};
+  if (tag.span === undefined) return {};
+
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) return {};
+  const labels = legacyExampleLabelValues(tag.argument);
+  const headerEnd = range.start + tag.headerText.length;
+  const isRecognizedLegacyHeader = !tag.hasDivider && tag.exampleLabels !== undefined;
+  const sourceHeaderMatches = source.slice(range.start, headerEnd) === tag.headerText;
+  if (labels === undefined || !isRecognizedLegacyHeader || !sourceHeaderMatches) {
+    return {
+      issue: {
+        code: "unsupported-legacy-syntax",
+        reason: tag.hasDivider
+          ? 'The "@example labels=[…] -" header was not recognized as legacy label metadata; review its current body semantics before converting it.'
+          : 'The legacy "@example labels=[…]" header could not be converted safely; review its labels and header metadata.',
+        ...range,
+      },
+    };
+  }
+  return {
+    edit: {
+      start: range.start,
+      end: headerEnd,
+      text: `@example ${labels} -`,
+    },
+  };
+}
+
+/** Reports removed inline label tags that need a manual rewrite. */
+function inspectRemovedInlineLabelTag(
+  source: string,
+  tag: AuthoredDocTag,
+): SourceMigrationIssue | undefined {
+  if (!tag.inlineTagCandidates.some(({ name }) => name.toLowerCase() === "label")) return undefined;
+  if (tag.span === undefined) return undefined;
+  const range = sourceRangeForSpan(source, tag.span);
+  return range === undefined
+    ? undefined
+    : {
+        code: "unsupported-legacy-syntax",
+        reason:
+          'The removed "{@label}" inline tag needs manual conversion to positional @example labels.',
+        ...range,
+      };
+}
+
+/** Migrates legacy example-label headers and reports removed inline label tags. */
+function inspectLegacyExampleSyntax(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      const exampleLabels = inspectLegacyExampleLabels(source, tag);
+      if (exampleLabels.edit !== undefined) edits.push(exampleLabels.edit);
+      if (exampleLabels.issue !== undefined) issues.push(exampleLabels.issue);
+      const inlineLabelIssue = inspectRemovedInlineLabelTag(source, tag);
+      if (inlineLabelIssue !== undefined) issues.push(inlineLabelIssue);
+    }
+  }
+  return { edits, issues };
+}
+
 /** Reports 1.0 missing-divider diagnostics that do not belong to an ambiguous remarks block. */
 function inspectMissingProseDividers(
   source: string,
@@ -1161,11 +1240,13 @@ function inspectLegacyTagSyntax(source: string): {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
     const safeTags = inspectSafeLegacyProseTags(source, index);
+    const examples = inspectLegacyExampleSyntax(source, index);
     return {
-      edits: safeTags.edits,
+      edits: [...safeTags.edits, ...examples.edits],
       issues: [
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
+        ...examples.issues,
         ...inspectMissingProseDividers(source, index, [...ambiguous.ranges, ...safeTags.ranges]),
       ],
     };

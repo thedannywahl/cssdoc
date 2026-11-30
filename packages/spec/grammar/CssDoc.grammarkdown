@@ -409,12 +409,32 @@ DeprecatedTag :
 ExampleBody :
     > verbatim example text, which may span multiple lines
 
+ExampleLabelCharacter ::
+    LowercaseLetter
+    Digit
+
+LowercaseLetter ::
+    > an ASCII lowercase letter
+
+ExampleLabel ::
+    ExampleLabelCharacter
+    ExampleLabel ExampleLabelCharacter
+    ExampleLabel `-` ExampleLabelCharacter
+
 ExampleLabels :
-    > labels=[docs, demo] on the tag line; one or more comma-separated lowercase alphanumeric labels, with hyphens allowed between segments
+    ExampleLabel
+    ExampleLabels WhiteSpace? `,` WhiteSpace? ExampleLabel
+
+ExampleHeader :
+    ExampleLabels
+    ExampleLabels WhiteSpace PrivateTag
+    PrivateTag
 
 ExampleTag :
-    `@example` ExampleLabels ExampleBody
-    `@example` ExampleBody
+    `@example` WhiteSpace Separator WhiteSpace? ExampleBody
+    `@example` WhiteSpace ExampleHeader WhiteSpace Separator WhiteSpace? ExampleBody
+
+// The 0.20.x parser accepts `labels=[…]` for migration compatibility; it is not 1.0 authoring syntax.
 
 // `@deprecated` on a modifier line: free-text guidance and/or a `{@link -canonical}` replacement.
 InlineDeprecation :

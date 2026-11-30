@@ -133,6 +133,51 @@ test("migrates CSS directives atomically and preserves review state on rerun", (
   });
 });
 
+test("migrates legacy example labels and preserves the source migration report on rerun", () => {
+  withProject((root) => {
+    const source = [
+      "/**",
+      " * @component card",
+      " * @example labels=[docs, demo]",
+      " * labels=[literal] remains example body text.",
+      " * ```html",
+      " * <button>Save</button>",
+      " * ```",
+      " */",
+      ".card {}",
+    ].join("\n");
+    writeFileSync(join(root, "card.css"), source);
+
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["card.css"],
+      sourceVersion: "0.20.x",
+    });
+
+    expect(result.changedFiles).toEqual(["card.css"]);
+    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
+      "@example docs, demo -\n * labels=[literal] remains example body text.",
+    );
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    const persistedReport = readFileSync(
+      join(root, ".cssdoc-source-migration-report.json"),
+      "utf8",
+    );
+    expect(parseCssDocConfigMigrationReport(persistedReport)).toEqual(result.report);
+
+    const rerun = migrateCssDocDirectiveFiles({
+      root,
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(rerun.changedFiles).toEqual([]);
+    expect(rerun.report).toEqual(result.report);
+    expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
+      persistedReport,
+    );
+  });
+});
+
 test("reports ambiguous legacy remarks while applying safe source and config migrations", () => {
   withProject((root) => {
     const css = [
