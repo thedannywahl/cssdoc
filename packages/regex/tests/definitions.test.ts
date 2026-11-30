@@ -13,6 +13,7 @@ import {
   CSS_CLASS_REFERENCE,
   CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_CUSTOM_STATE_SELECTOR,
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
   CSSDOC_SHORTHAND_REFERENCE,
   CSSDOC_TYPED_REFERENCE,
@@ -314,12 +315,17 @@ test("captures permissive class references, including modifiers and digit prefix
 
 test("preserves selector scanning captures and strips functional pseudo selectors", () => {
   const state = new RegExp(CSSDOC_CUSTOM_STATE_SELECTOR, "gu");
+  const attributeState = new RegExp(CSSDOC_ATTRIBUTE_STATE_SELECTOR, "gu");
   const part = new RegExp(CSSDOC_SHADOW_PART_SELECTOR, "gu");
   const pseudo = /::?[\w-]+(?:\([^)]*\))?/gu;
   const selector = ".card:state( -open )::part(label):not(.hidden):hover";
   expect([...selector.matchAll(state)].map((match) => match[1])).toEqual(["-open"]);
   expect([...selector.matchAll(part)].map((match) => match[1])).toEqual(["label"]);
   expect(selector.replaceAll(pseudo, "")).toBe(".card");
+  expect([...`[aria-expanded="true"][data-state='open']`.matchAll(attributeState)]).toEqual([
+    expect.objectContaining({ groups: { name: "aria-expanded", value: '"true"' } }),
+    expect.objectContaining({ groups: { name: "data-state", value: "'open'" } }),
+  ]);
 });
 
 test("preserves typed and shorthand structure reference captures", () => {

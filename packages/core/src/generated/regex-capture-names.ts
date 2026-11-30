@@ -26,6 +26,7 @@ export interface CaptureNames {
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";
   "grammar.PROPERTY_TAIL": "description" | "syntax";
+  "grammar.QUOTED_PROPERTY_SYNTAX": "value";
   "grammar.SELECTOR_ATTR_KEY": "name";
   "grammar.SHORTHAND": "identifier";
   "grammar.SPLIT_MODIFIER_ARG_ALIAS": "alias" | "description";
@@ -40,8 +41,6 @@ export interface CaptureNames {
   "modifier.PSEUDO_ELEMENT": "name";
   "modifier.PSEUDO_STATE": "name";
   "modifier.QUOTED": "quote" | "value";
-  "parse.ATTRIBUTE_STATE": "name" | "value";
-  "parse.ATTRIBUTE_STATE_TAG": "name" | "value";
   "parse.DEPRECATED": "reference";
   "parse.ELEMENT_TAG": "name";
   "parse.INLINE_REF": "description" | "number";

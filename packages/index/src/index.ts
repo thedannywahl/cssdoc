@@ -44,6 +44,8 @@ import {
 } from "@cssdoc/core";
 import {
   type NamedRegExp,
+  CSSDOC_ATTRIBUTE_SELECTOR,
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
@@ -71,6 +73,9 @@ import {
   resolveSupportsMemberReference,
   type ReferenceLookup,
 } from "./reference.ts";
+
+/** Removes complete attribute selectors before matching chained state classes. */
+const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 
 export {
   resolveContainerMemberReference,
@@ -1102,18 +1107,62 @@ function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierM
     CSSDOC_SCANNED_PSEUDO_SELECTOR,
     "gu",
   ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
+  const attributeState = new RegExp(
+    CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const set = (key: string): void => setMemberSpan(build, key, node);
   const baseNoDot = stripDot(base);
   build.selectorText += ` ${node.selector}`;
   if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
   for (const selector of node.selector.split(",")) {
-    for (const s of selector.matchAll(customState)) set(memberKey("state", s[1]));
-    for (const ps of matcher.pseudoStatesIn(selector)) set(memberKey("state", ps.name));
-    for (const sp of selector.matchAll(shadowPart)) set(memberKey("shadow-part", sp[1]));
-    for (const pe of matcher.pseudoElementsIn(selector)) set(memberKey("pseudo-element", pe.name));
-    scanBareSelector(selector.replaceAll(pseudo, ""), baseNoDot, matcher, set);
+    scanSelectorMembers(selector, baseNoDot, matcher, set, {
+      customState,
+      attributeState,
+      pseudo,
+      shadowPart,
+    });
   }
+}
+
+/** Collects each selector member span from one selector branch. */
+function scanSelectorMembers(
+  selector: string,
+  base: string,
+  matcher: ModifierMatcher,
+  set: (key: string) => void,
+  patterns: {
+    customState: typeof CSSDOC_CUSTOM_STATE_SELECTOR;
+    attributeState: typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
+    pseudo: typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
+    shadowPart: typeof CSSDOC_SHADOW_PART_SELECTOR;
+  },
+): void {
+  for (const state of selector.matchAll(patterns.customState)) {
+    set(memberKey("state", state[1]));
+  }
+  for (const state of selector.matchAll(patterns.attributeState)) {
+    set(memberKey("state", attributeStateName(state)));
+  }
+  for (const state of matcher.pseudoStatesIn(selector)) set(memberKey("state", state.name));
+  for (const part of selector.matchAll(patterns.shadowPart)) {
+    set(memberKey("shadow-part", part[1]));
+  }
+  for (const pseudo of matcher.pseudoElementsIn(selector)) {
+    set(memberKey("pseudo-element", pseudo.name));
+  }
+  scanBareSelector(selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
+}
+
+/** Builds the normalized identity for a matched attribute state. */
+function attributeStateName(match: RegExpMatchArray): string {
+  const name = match.groups?.name;
+  const value = match.groups?.value;
+  if (!name || value === undefined) {
+    throw new Error("Attribute-state selector pattern is missing a capture.");
+  }
+  return `${name}=${value.replaceAll(/^["']|["']$/gu, "")}`;
 }
 
 /** Collects modifier, part, and state spans from a pseudo-stripped selector. */
@@ -1132,7 +1181,9 @@ function scanBareSelector(
     set(memberKey("part", el.name));
     for (const m of el.modifiers) set(memberKey("modifier", m.name));
   }
-  for (const st of matcher.statesIn(bare, base)) set(memberKey("state", st.name));
+  for (const st of matcher.statesIn(bare.replaceAll(ATTRIBUTE_SELECTOR, ""), base)) {
+    set(memberKey("state", st.name));
+  }
   for (const p of bare.matchAll(CLASS_REF)) {
     if (!modNames.has(p[1])) set(memberKey("part", p[1]));
   }

@@ -29,6 +29,11 @@ export const CSS_CLASS_REFERENCE = /\.(?<name>[\w\-]+)/u as NamedRegExp<
 export const CSSDOC_CUSTOM_STATE_SELECTOR = /:state\(\s*(?<name>[\w\-]+)\s*\)/u as NamedRegExp<
   CaptureNames["CSSDOC_CUSTOM_STATE_SELECTOR"]
 >;
+/** ARIA or data-state attribute selector with its name and value captured */
+export const CSSDOC_ATTRIBUTE_STATE_SELECTOR =
+  /\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]/u as NamedRegExp<
+    CaptureNames["CSSDOC_ATTRIBUTE_STATE_SELECTOR"]
+  >;
 /** Shadow part selector with its name captured */
 export const CSSDOC_SHADOW_PART_SELECTOR = /::part\(\s*(?<name>[\w\-]+)\s*\)/u as NamedRegExp<
   CaptureNames["CSSDOC_SHADOW_PART_SELECTOR"]
@@ -177,6 +182,24 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
       fails: [
         { input: ":state()", reason: "missing state name" },
         { input: ":state(open", reason: "missing closing parenthesis" },
+      ],
+    },
+  },
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR: {
+    name: "CSSDOC_ATTRIBUTE_STATE_SELECTOR",
+    tier: 2,
+    regex: CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+
+    description: "ARIA or data-state attribute selector with its name and value captured",
+    fixtures: {
+      passes: [
+        { input: '[aria-expanded="true"]' },
+        { input: "[data-state='open']" },
+        { input: "[aria-hidden=false]" },
+      ],
+      fails: [
+        { input: "[role=button]", reason: "not an ARIA or data-state attribute" },
+        { input: "[aria-expanded]", reason: "missing equality value" },
       ],
     },
   },

@@ -14,6 +14,8 @@ import {
   CSSDOC_ALIAS_ANNOTATION,
   CSSDOC_ANNOTATION_MARKER,
   CSSDOC_BASE_CLASS_REFERENCE,
+  CSSDOC_ATTRIBUTE_SELECTOR,
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
   CSSDOC_DEPRECATED_ANNOTATION,
@@ -109,11 +111,8 @@ const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
 const TRUE: RegExp = /^true$/iu;
 /** Reuses the shared final-compound selector pattern. */
 const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
-/** Parses an authored ARIA or data-state selector. */
-const ATTRIBUTE_STATE_TAG =
-  /^\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]$/u as NamedRegExp<
-    LocalCaptureNames["parse.ATTRIBUTE_STATE_TAG"]
-  >;
+/** Removes complete attribute selectors before matching chained state classes. */
+const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
@@ -601,7 +600,7 @@ function collectPseudoClassStates(
 function collectAttributeStates(
   selector: string,
   acc: Collected,
-  pattern: NamedRegExp<LocalCaptureNames["parse.ATTRIBUTE_STATE"]>,
+  pattern: typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR,
 ): void {
   for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
     const attribute = requiredCapture(match.groups.name);
@@ -643,10 +642,10 @@ function collectSelectorStates(selector: string, acc: Collected, matcher: Modifi
     CSSDOC_CUSTOM_STATE_SELECTOR,
     "gu",
   ) as typeof CSSDOC_CUSTOM_STATE_SELECTOR;
-  const ATTRIBUTE_STATE =
-    /\[\s*(?<name>aria-[\w-]+|data-state)\s*=\s*(?<value>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[\w-]+)\s*\]/gu as NamedRegExp<
-      LocalCaptureNames["parse.ATTRIBUTE_STATE"]
-    >;
+  const ATTRIBUTE_STATE = new RegExp(
+    CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
   const SHADOW_PART = new RegExp(
     CSSDOC_SHADOW_PART_SELECTOR,
     "gu",
@@ -769,7 +768,10 @@ function collectSelector(
   const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
   const modNames = collectSelectorModifiers(matchable, acc, context, pending);
   collectSelectorElements(bare, acc, context, pending.description);
-  for (const state of context.matcher.statesIn(matchable, context.baseNoDot)) {
+  for (const state of context.matcher.statesIn(
+    matchable.replaceAll(ATTRIBUTE_SELECTOR, ""),
+    context.baseNoDot,
+  )) {
     if (!acc.states.has(state.name)) {
       acc.states.set(state.name, { name: state.name, kind: "class" });
     }
@@ -1233,11 +1235,18 @@ function mergePseudoDescriptions(
 /** Normalizes an authored state selector to its model identity. */
 function authoredStateIdentity(rawState: string): Pick<CssState, "name" | "kind" | "selector"> {
   // Attribute keys match AST-derived states; selectors retain the authored quoting.
-  const attrMatch = ATTRIBUTE_STATE_TAG.exec(rawState);
+  const attrMatch = CSSDOC_ATTRIBUTE_STATE_SELECTOR.exec(rawState);
   if (rawState.startsWith(COLON_CHAR)) {
+    const customState = CSSDOC_CUSTOM_STATE_SELECTOR.exec(rawState);
+    if (customState?.[0] === rawState) {
+      return { name: requiredCapture(customState.groups?.name), kind: "custom" };
+    }
     return { name: rawState.slice(1), kind: "pseudo-class" };
   }
-  if (!attrMatch) return { name: rawState, kind: "custom" };
+  if (rawState.startsWith(DOT_CHAR)) {
+    return { name: rawState.slice(1), kind: "class" };
+  }
+  if (attrMatch?.[0] !== rawState) return { name: rawState, kind: "custom" };
   const name = requiredCapture(attrMatch.groups.name);
   const value = requiredCapture(attrMatch.groups.value);
   return {

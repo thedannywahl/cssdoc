@@ -133,6 +133,37 @@ test("undocumented CSS states use the shared surface rule and cssstate scope", (
   ).toBe(false);
 });
 
+test("authored CSS state subjects resolve against selectors and report invalid or missing states", () => {
+  const matched = createIndex(
+    `/** @component button
+ * @cssstate :state(open) - Open.
+ * @cssstate [aria-expanded="true"] - Expanded.
+ * @cssstate .is-busy - Busy.
+ */
+.button:state(open)[aria-expanded="true"].is-busy {}`,
+    {
+      modifierConvention: {
+        structure: "suffix",
+        separator: "--",
+        elementSeparator: "__",
+        statePrefixes: ["is-"],
+      },
+    },
+  );
+  expect(lintModel(matched).filter((diagnostic) => diagnostic.tag === "cssstate")).toEqual([]);
+
+  const unmatched = createIndex(`/** @component button
+ * @cssstate pending - Pending.
+ * @cssstate :state(open) .foo - Invalid.
+ */
+.button {}`);
+  const diagnostics = lintModel(unmatched).filter((diagnostic) => diagnostic.tag === "cssstate");
+  expect(diagnostics.map((diagnostic) => diagnostic.rule)).toEqual([
+    "surface-not-found",
+    "invalid-surface-subject",
+  ]);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old - @deprecated {@link .card--new} Use the new variant.

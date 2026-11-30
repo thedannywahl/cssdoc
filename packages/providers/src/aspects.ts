@@ -1632,6 +1632,7 @@ export const record = {
     const context = recordModelContext(index, naming, structureIgnore, siblingIndex, ruleOptions);
     const atRuleLookup = atRuleSurfaceLookup(index);
     const pseudoElementReferenceLookup = pseudoElementLookup(index);
+    const stateLookup = stateSurfaceLookup(index);
     const out: Diagnostic[] = [];
     for (const info of index.records) {
       const recordDiagnostics = [
@@ -1642,6 +1643,7 @@ export const record = {
         ...recordMetadataDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info, pseudoElementReferenceLookup),
         ...undocumentedPseudoElementDiagnostics(info),
+        ...authoredStateDiagnostics(info, stateLookup),
         ...undocumentedStateDiagnostics(info),
         ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
@@ -2445,6 +2447,120 @@ function undocumentedStateDiagnostics(info: RecordInfo): Diagnostic[] {
             fix: scaffoldDocLine(info.span, `${AT_CHAR}cssstate ${subject} — TODO.`),
           }),
         ];
+  });
+}
+
+/** Builds complete selector occurrences for AST-derived states. */
+function stateSurfaceLookup(index: CssDocIndex): ReferenceLookup {
+  const selectorMemberOccurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
+  for (const info of index.records) {
+    const occurrences: SelectorMemberOccurrence[] = [];
+    for (const state of info.entry.states) {
+      const span = info.memberSpans.get(memberKey("state", state.name));
+      if (!span) continue;
+      const selector =
+        state.selector ??
+        (state.kind === "pseudo-class"
+          ? `:${state.name}`
+          : state.kind === "custom"
+            ? `:state(${state.name})`
+            : `.${state.name}`);
+      occurrences.push({ kind: "state", selector, span });
+    }
+    selectorMemberOccurrences.set(info, occurrences);
+  }
+  return {
+    workspace: {
+      complete: true,
+      sources: [{ index, selectorMembersComplete: true, selectorMemberOccurrences }],
+    },
+  };
+}
+
+/** Reports invalid or unmatched authored state subjects. */
+function authoredStateDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
+): Diagnostic | undefined {
+  if (tag.canonicalName !== "cssstate" || !tag.known || !tag.enabled || !tag.hasDivider) {
+    return undefined;
+  }
+  const authoredSubject = tag.argument.trim();
+  if (!authoredSubject || !info.selectorText.trim()) return undefined;
+  const span = tag.span ?? info.docCommentSpan ?? info.span;
+  const resolution = resolveSelectorMemberReference(
+    {
+      scope: { kind: "workspace" },
+      name: info.entry.name,
+      member: { kind: "state", subject: authoredStateSubject(authoredSubject) },
+    },
+    lookup,
+  );
+  return authoredStateResolutionDiagnostic(info, authoredSubject, span, resolution);
+}
+
+/** Returns the canonical selector spelling for an authored state tag subject. */
+function authoredStateSubject(subject: string): string {
+  return subject.startsWith(COLON_CHAR) ||
+    subject.startsWith(BRACKET_OPEN_CHAR) ||
+    subject.startsWith(DOT_CHAR)
+    ? subject
+    : `:state(${subject})`;
+}
+
+/** Maps authored state subject resolution to its diagnostic, if any. */
+function authoredStateResolutionDiagnostic(
+  info: RecordInfo,
+  authoredSubject: string,
+  span: Diagnostic["span"],
+  resolution: ReturnType<typeof resolveSelectorMemberReference>,
+): Diagnostic | undefined {
+  switch (resolution.status) {
+    case "resolved":
+    case "unavailable":
+      return undefined;
+    case "ambiguous": {
+      const isMemberAmbiguous = resolution.stage === "member";
+      return warn({
+        aspect: "record",
+        rule: isMemberAmbiguous ? "ambiguous-surface" : "ambiguous-reference",
+        tag: "cssstate",
+        message: isMemberAmbiguous
+          ? `Documented CSS state "${authoredSubject}" matches multiple selectors.`
+          : `Record "${info.entry.name}" is ambiguous in the CSS index.`,
+        record: info.entry.name,
+        span,
+      });
+    }
+    case "invalid-subject":
+      return warn({
+        aspect: "record",
+        rule: "invalid-surface-subject",
+        tag: "cssstate",
+        message: `Invalid @cssstate subject ${JSON.stringify(authoredSubject)}.`,
+        record: info.entry.name,
+        span,
+      });
+    case "missing":
+      return warn({
+        aspect: "record",
+        rule: "surface-not-found",
+        tag: "cssstate",
+        message: `Documented CSS state "${authoredSubject}" of "${info.entry.name}" has no matching selector.`,
+        record: info.entry.name,
+        span,
+      });
+    default:
+      return undefined;
+  }
+}
+
+/** Reports invalid or unmatched authored state subjects. */
+function authoredStateDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    const diagnostic = authoredStateDiagnostic(info, tag, lookup);
+    return diagnostic ? [diagnostic] : [];
   });
 }
 

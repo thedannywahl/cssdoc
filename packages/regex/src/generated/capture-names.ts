@@ -4,6 +4,7 @@
 export interface CaptureNames {
   CSSDOC_ALIAS_ANNOTATION: "note";
   CSSDOC_ANNOTATION_MARKER: "number" | "text";
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR: "name" | "value";
   CSSDOC_BASE_CLASS_REFERENCE: "name";
   CSSDOC_CANONICAL_AND_NOTE: "note" | "reference";
   CSSDOC_CARDINALITY: "card" | "kw" | "max" | "oomKw" | "oomMax";

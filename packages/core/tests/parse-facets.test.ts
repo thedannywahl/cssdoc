@@ -84,6 +84,17 @@ test("merges authored facets with declarations and selector-derived members", ()
   expect(entry.conditions).toContainEqual({ type: "supports", query: "(display: grid)" });
 });
 
+test("merges functional custom-state descriptions with their AST-derived identity", () => {
+  const [entry] = parseCssDocs(`/** @component button
+ * @cssstate :state(open) - Open.
+ * @cssstate .is-busy - Busy.
+ */
+.button:state(open).is-busy {}`);
+
+  expect(entry.states).toContainEqual({ name: "open", kind: "custom", description: "Open." });
+  expect(entry.states).toContainEqual({ name: "is-busy", kind: "class", description: "Busy." });
+});
+
 test("keeps authored-only members and resolves missing descriptor defaults", () => {
   const [entry] = parseCssDocs(
     `/**

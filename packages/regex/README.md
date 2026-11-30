@@ -183,7 +183,7 @@ match structure reference bodies and capture their optional profiles and privacy
 with independently optional angle brackets, and captures the name.
 `CSSDOC_BASE_CLASS_NAME` matches the class names used for base and scoped-part inference.
 `CSS_CLASS_REFERENCE` captures permissive class references, including modifier names.
-`CSSDOC_CUSTOM_STATE_SELECTOR`, `CSSDOC_SHADOW_PART_SELECTOR`, and
+`CSSDOC_CUSTOM_STATE_SELECTOR`, `CSSDOC_ATTRIBUTE_STATE_SELECTOR`, `CSSDOC_SHADOW_PART_SELECTOR`, and
 `CSSDOC_SCANNED_PSEUDO_SELECTOR` support parser and index selector scanning.
 `CSSDOC_CARDINALITY` matches the cardinality suffixes supported by `@structure`;
 `CSSDOC_CARDINALITY_KEYWORDS` maps their shorthand and full keywords to canonical values.
