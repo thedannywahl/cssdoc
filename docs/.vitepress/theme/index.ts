@@ -1,14 +1,20 @@
 import { defineClientComponent } from "vitepress";
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
+import { h } from "vue";
 
 import VitePressMermaid from "../plugins/vitepress-mermaid/index.vue";
+import VersionSwitcher from "./VersionSwitcher.vue";
 
 import "./custom.css";
 
 /** Site theme with Mermaid rendering and a client-only playground. */
 const theme: Theme = {
   extends: DefaultTheme,
+  Layout: () =>
+    h(DefaultTheme.Layout, null, {
+      "nav-bar-content-after": () => h(VersionSwitcher),
+    }),
   enhanceApp({ app }): void {
     // Renders ```mermaid fences (rewritten to <vitepress-mermaid> by the markdown-it plugin).
     app.component("vitepress-mermaid", VitePressMermaid);
