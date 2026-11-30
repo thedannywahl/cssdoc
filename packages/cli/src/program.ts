@@ -307,7 +307,9 @@ function registerMigrationCommand(program: Command, runtime: CliRuntime): void {
 function registerSourceMigrationCommand(program: Command, runtime: CliRuntime): void {
   program
     .command("migrate-source")
-    .description("Migrate safe CSS rule IDs and report legacy doc syntax using a journaled report.")
+    .description(
+      "Migrate safe CSS rule IDs and prose tags; report ambiguous syntax in a journaled report.",
+    )
     .argument("[files...]", "project-relative CSS file paths")
     .addOption(
       new Option("--source-version <version>", "legacy source version to migrate")

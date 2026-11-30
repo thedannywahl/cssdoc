@@ -145,7 +145,7 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
       " * @remarks troubleshooting - Keep this custom kind if it is configured.",
       " * @summary Tabs for switching between panels.",
       " * @a11y Ensure the active tab is announced.",
-      " * @remarks compat - Supports horizontal and vertical orientation.",
+      " * @compat - Supports horizontal and vertical orientation.",
       " * @demo - Render this record in the legacy preview.",
       " */",
       ".tabs {}",
@@ -170,12 +170,20 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     expect(readFileSync(join(root, "tabs.css"), "utf8")).toContain(
       "cssdoc-disable restricted-member-outside-structure",
     );
+    const migratedCss = readFileSync(join(root, "tabs.css"), "utf8");
+    expect(migratedCss).toContain("@summary - Tabs for switching between panels.");
+    expect(migratedCss).toContain("@remarks a11y - Ensure the active tab is announced.");
+    expect(migratedCss).toContain(
+      "@remarks compat - Supports horizontal and vertical orientation.",
+    );
+    expect(migratedCss).not.toContain("@a11y");
+    expect(migratedCss).not.toContain("@compat");
     const sourceFile = sourceResult.report.files[0];
     expect(sourceFile?.status).toBe("needs-review");
     const issueCodes = sourceFile?.issues.map(({ code }) => code);
     expect(issueCodes).toContain("ambiguous-legacy-syntax");
-    expect(issueCodes).toContain("unsupported-legacy-syntax");
     expect(issueCodes).toContain("manual-integration-update");
+    expect(issueCodes).not.toContain("unsupported-legacy-syntax");
     expect(
       sourceFile?.issues.some(({ reason }) => reason.includes('remark kind "troubleshooting"')),
     ).toBe(true);
@@ -183,10 +191,6 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     expect(
       readFileSync(join(root, "tabs.css"), "utf8").slice(issue?.range?.start, issue?.range?.end),
     ).toContain("@remarks usage");
-    expect(readFileSync(join(root, "tabs.css"), "utf8")).toContain(
-      "@remarks compat - Supports horizontal and vertical orientation.",
-    );
-
     const reportBeforeRerun = readFileSync(
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",

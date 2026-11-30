@@ -154,6 +154,21 @@ const SCOPED_DIRECTIVE_RULES: Readonly<Record<string, string>> = {
   "structure-unknown-record": "reference-not-found",
   "structure-ambiguous-record": "ambiguous-reference",
 };
+/** Legacy prose tags with direct 1.0 remark-kind replacements. */
+const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
+  usage: "usage",
+  compat: "compat",
+  a11y: "a11y",
+  accessibility: "a11y",
+  see: "see",
+  todo: "todo",
+};
+/** Legacy prose-only tags that only need the 1.0 divider. */
+const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set([
+  "summary",
+  "deprecated",
+  "privateremarks",
+]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 
@@ -880,16 +895,16 @@ export function migrateConfigText(
   return migrationResult(content, options.sourceVersion, file);
 }
 
-/** Unresolved issue from a source-directive rule identifier. */
-interface DirectiveMigrationIssue {
+/** Unresolved issue from a source migration. */
+interface SourceMigrationIssue {
   code: CssDocConfigMigrationIssueCode;
   reason: string;
   start: number;
   end: number;
 }
 
-/** Safe source replacement for a source-directive rule identifier. */
-interface DirectiveMigrationEdit {
+/** Safe source replacement for a directive or legacy doc tag. */
+interface SourceMigrationEdit {
   start: number;
   end: number;
   text: string;
@@ -929,11 +944,11 @@ function priorDirectiveMigrationResult(
 
 /** Collects safe renames and source-mapped review issues from directive rule names. */
 function inspectDirectiveRules(source: string): {
-  edits: DirectiveMigrationEdit[];
-  issues: DirectiveMigrationIssue[];
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
 } {
-  const edits: DirectiveMigrationEdit[] = [];
-  const issues: DirectiveMigrationIssue[] = [];
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
   for (const token of highlightDirectives(source)) {
     if (token.role !== "directiveRule") continue;
     const rule = source.slice(token.start, token.end);
@@ -964,11 +979,11 @@ function inspectDirectiveRules(source: string): {
   return { edits, issues };
 }
 
-/** Applies non-overlapping directive edits and moves unresolved ranges with earlier edits. */
-function applyDirectiveMigration(
+/** Applies non-overlapping source edits and moves unresolved ranges with earlier edits. */
+function applySourceMigration(
   source: string,
-  edits: readonly DirectiveMigrationEdit[],
-  issues: readonly DirectiveMigrationIssue[],
+  edits: readonly SourceMigrationEdit[],
+  issues: readonly SourceMigrationIssue[],
   path: string,
 ): { content: string; issues: CssDocConfigMigrationIssue[] } {
   let content = source;
@@ -1034,8 +1049,8 @@ function ambiguousRemarkReason(tag: AuthoredDocTag): string {
 function inspectAmbiguousRemarks(
   source: string,
   index: ReturnType<typeof createIndex>,
-): { issues: DirectiveMigrationIssue[]; ranges: CssDocConfigMigrationRange[] } {
-  const issues: DirectiveMigrationIssue[] = [];
+): { issues: SourceMigrationIssue[]; ranges: CssDocConfigMigrationRange[] } {
+  const issues: SourceMigrationIssue[] = [];
   const ranges: CssDocConfigMigrationRange[] = [];
 
   for (const record of index.records) {
@@ -1058,8 +1073,8 @@ function inspectAmbiguousRemarks(
 function inspectLegacyDemoTags(
   source: string,
   index: ReturnType<typeof createIndex>,
-): DirectiveMigrationIssue[] {
-  const issues: DirectiveMigrationIssue[] = [];
+): SourceMigrationIssue[] {
+  const issues: SourceMigrationIssue[] = [];
   for (const record of index.records) {
     for (const tag of record.authoredDocTags ?? []) {
       if (tag.name.toLowerCase() !== "demo" || tag.span === undefined) continue;
@@ -1076,18 +1091,56 @@ function inspectLegacyDemoTags(
   return issues;
 }
 
+/** Returns the safe 1.0 header replacement for a legacy prose tag. */
+function legacyProseTagReplacement(tag: AuthoredDocTag): string | undefined {
+  if (!tag.argument.trim() && !tag.proseText.trim()) return undefined;
+  const name = tag.name.toLowerCase();
+  const remarkKind = LEGACY_REMARK_TAGS[name];
+  if (remarkKind !== undefined) {
+    return tag.hasDivider ? `@remarks ${remarkKind}` : `@remarks ${remarkKind} -`;
+  }
+  if (!tag.hasDivider && LEGACY_DIVIDER_TAGS.has(tag.canonicalName?.toLowerCase() ?? "")) {
+    return `@${tag.name} -`;
+  }
+  return undefined;
+}
+
+/** Collects safe, source-preserving edits for legacy prose tags. */
+function inspectSafeLegacyProseTags(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; ranges: CssDocConfigMigrationRange[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const ranges: CssDocConfigMigrationRange[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      const replacement = legacyProseTagReplacement(tag);
+      if (replacement === undefined || tag.span === undefined) continue;
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      const nameEnd = range.start + tag.name.length + 1;
+      if (source.slice(range.start, nameEnd) !== `@${tag.name}`) continue;
+      edits.push({ start: range.start, end: nameEnd, text: replacement });
+      ranges.push(range);
+    }
+  }
+  return { edits, ranges };
+}
+
 /** Reports 1.0 missing-divider diagnostics that do not belong to an ambiguous remarks block. */
 function inspectMissingProseDividers(
   source: string,
   index: ReturnType<typeof createIndex>,
-  ambiguousRemarks: readonly CssDocConfigMigrationRange[],
-): DirectiveMigrationIssue[] {
-  const issues: DirectiveMigrationIssue[] = [];
+  reviewedOrMigratedTags: readonly CssDocConfigMigrationRange[],
+): SourceMigrationIssue[] {
+  const issues: SourceMigrationIssue[] = [];
   for (const diagnostic of lintModel(index)) {
     if (diagnostic.rule !== "missing-prose-divider" || diagnostic.span === undefined) continue;
     const range = sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) continue;
-    if (ambiguousRemarks.some(({ start, end }) => range.start >= start && range.start < end)) {
+    if (
+      reviewedOrMigratedTags.some(({ start, end }) => range.start >= start && range.start < end)
+    ) {
       continue;
     }
     issues.push({
@@ -1100,29 +1153,40 @@ function inspectMissingProseDividers(
 }
 
 /** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
-function inspectLegacyTagSyntax(source: string): DirectiveMigrationIssue[] {
+function inspectLegacyTagSyntax(source: string): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+} {
   try {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
-    return [
-      ...ambiguous.issues,
-      ...inspectLegacyDemoTags(source, index),
-      ...inspectMissingProseDividers(source, index, ambiguous.ranges),
-    ];
+    const safeTags = inspectSafeLegacyProseTags(source, index);
+    return {
+      edits: safeTags.edits,
+      issues: [
+        ...ambiguous.issues,
+        ...inspectLegacyDemoTags(source, index),
+        ...inspectMissingProseDividers(source, index, [...ambiguous.ranges, ...safeTags.ranges]),
+      ],
+    };
   } catch (error) {
     if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
-    return [
-      {
-        code: "unsupported-legacy-syntax",
-        reason: "The CSS source could not be parsed for 1.0 doc-tag migration; review it manually.",
-        start: 0,
-        end: source.length,
-      },
-    ];
+    return {
+      edits: [],
+      issues: [
+        {
+          code: "unsupported-legacy-syntax",
+          reason:
+            "The CSS source could not be parsed for 1.0 doc-tag migration; review it manually.",
+          start: 0,
+          end: source.length,
+        },
+      ],
+    };
   }
 }
 
-/** Migrates safe source-directive renames and reports source grammar requiring author review. */
+/** Migrates safe source edits and reports legacy grammar requiring author review. */
 export function migrateCssDocDirectivesText(
   source: string,
   options: CssDocDirectiveMigrationOptions,
@@ -1131,9 +1195,14 @@ export function migrateCssDocDirectivesText(
   if (previous !== undefined) return previous;
   const { path, sourceVersion } = options;
   const beforeSha256 = sha256(source);
-  const { edits, issues: directiveIssues } = inspectDirectiveRules(source);
-  const issues = [...directiveIssues, ...inspectLegacyTagSyntax(source)];
-  const migrated = applyDirectiveMigration(source, edits, issues, path);
+  const { edits: directiveEdits, issues: directiveIssues } = inspectDirectiveRules(source);
+  const syntax = inspectLegacyTagSyntax(source);
+  const migrated = applySourceMigration(
+    source,
+    [...directiveEdits, ...syntax.edits],
+    [...directiveIssues, ...syntax.issues],
+    path,
+  );
   const file: CssDocConfigMigrationFile = {
     path,
     status:

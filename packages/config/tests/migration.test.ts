@@ -62,6 +62,63 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
 });
 
+test.each([
+  {
+    tag: "@usage",
+    body: "- Use arrow keys to navigate.",
+    expected: "@remarks usage - Use arrow keys to navigate.",
+  },
+  {
+    tag: "@usage",
+    body: "Use arrow keys to navigate.",
+    expected: "@remarks usage - Use arrow keys to navigate.",
+  },
+  {
+    tag: "@accessibility",
+    body: "Announce the selected tab.",
+    expected: "@remarks a11y - Announce the selected tab.",
+  },
+  {
+    tag: "@compat",
+    body: "- Supports vertical orientation.",
+    expected: "@remarks compat - Supports vertical orientation.",
+  },
+  {
+    tag: "@see",
+    body: "- See the related navigation guide.",
+    expected: "@remarks see - See the related navigation guide.",
+  },
+  {
+    tag: "@todo",
+    body: "- Verify keyboard behavior.",
+    expected: "@remarks todo - Verify keyboard behavior.",
+  },
+  {
+    tag: "@summary",
+    body: "Tabs switch between panels.",
+    expected: "@summary - Tabs switch between panels.",
+  },
+  {
+    tag: "@deprecated",
+    body: "Avoid this selector.",
+    expected: "@deprecated - Avoid this selector.",
+  },
+  {
+    tag: "@privateRemarks",
+    body: "This detail is for maintainers.",
+    expected: "@privateRemarks - This detail is for maintainers.",
+  },
+])("migrates legacy prose tag $tag without changing its body", ({ tag, body, expected }) => {
+  const source = `/**\n * @component card\n * ${tag} ${body}\n */\n.card {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+
+  expect(result.content).toContain(expected);
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
 test.each(["eslint", "stylelint"] as const)(
   "migrates static %s rule options and reports unknown settings",
   (host) => {

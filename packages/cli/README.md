@@ -114,11 +114,12 @@ Run the CSS source migration explicitly with the legacy source version:
 cssdoc migrate-source src/components.css --source-version 0.20.x
 ```
 
-The command rewrites only one-to-one rule-ID renames that preserve suppression scope. It keeps
-tag-scoped legacy IDs and reports them, and unknown IDs, for review. It also reports ambiguous
-legacy `@remarks` blocks, unrecognized remark kinds, and missing prose dividers identified by the
-1.0 parser; it leaves those comments unchanged for author review, and flags removed `@demo`
-integrations for manual updates.
+The command rewrites one-to-one rule-ID renames that preserve suppression scope and safely converts
+legacy prose tags: it adds required dividers and maps `@usage`, `@compat`, `@a11y`, `@accessibility`,
+`@see`, and `@todo` to their 1.0 remark kinds. It keeps tag-scoped legacy directive IDs and reports
+them, and unknown IDs, for review. It also reports ambiguous legacy `@remarks` blocks, unrecognized
+remark kinds, and any remaining missing prose dividers identified by the 1.0 parser. It leaves those
+comments unchanged for author review and flags removed `@demo` integrations for manual updates.
 It writes a pending
 `.cssdoc-source-migration-journal.json` before editing, then records outcomes in
 `.cssdoc-source-migration-report.json`. Resume interrupted or reviewed runs with:
