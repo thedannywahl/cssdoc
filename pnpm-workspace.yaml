@@ -129,27 +129,14 @@ minimumReleaseAgeExclude:
   - "@pantoken/*"
   - "@typescript/*"
   - typescript
-  - "@html-eslint/parser@0.69.0"
-  - "@html-eslint/template-syntax-parser@0.69.0"
-  - "@html-eslint/types@0.69.0"
-  - "@eslint-community/regexpp@4.12.4"
-  - "@fallow-cli/darwin-arm64@3.50.0"
-  - "@fallow-cli/darwin-x64@3.50.0"
-  - "@fallow-cli/linux-arm64-gnu@3.50.0"
-  - "@fallow-cli/linux-arm64-musl@3.50.0"
-  - "@fallow-cli/linux-x64-gnu@3.50.0"
-  - "@fallow-cli/linux-x64-musl@3.50.0"
-  - "@fallow-cli/win32-arm64-msvc@3.50.0"
-  - "@fallow-cli/win32-x64-msvc@3.50.0"
-  - fallow@3.50.0
-  - "@fallow-cli/fallow-cov-darwin-arm64@0.5.2"
-  - "@fallow-cli/fallow-cov-darwin-x64@0.5.2"
-  - "@fallow-cli/fallow-cov-linux-arm64-gnu@0.5.2"
-  - "@fallow-cli/fallow-cov-linux-arm64-musl@0.5.2"
-  - "@fallow-cli/fallow-cov-linux-x64-gnu@0.5.2"
-  - "@fallow-cli/fallow-cov-linux-x64-musl@0.5.2"
-  - "@fallow-cli/fallow-cov-win32-x64-msvc@0.5.2"
-  - "@fallow-cli/fallow-cov@0.5.2"
+  - "@html-eslint/*"
+  - "@eslint-community/regexpp"
+  - fallow
+  - "@fallow-cli/*"
+  - fallow-similar-code
+  - fallow-type-aware
+  - vitepress
+  - "@pantoken/*"
 peerDependencyRules:
   allowAny:
     - vitest
