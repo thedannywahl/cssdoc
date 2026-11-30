@@ -145,6 +145,7 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
       " * @summary Tabs for switching between panels.",
       " * @a11y Ensure the active tab is announced.",
       " * @remarks compat - Supports horizontal and vertical orientation.",
+      " * @demo - Render this record in the legacy preview.",
       " */",
       ".tabs {}",
     ].join("\n");
@@ -173,6 +174,7 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     const issueCodes = sourceFile?.issues.map(({ code }) => code);
     expect(issueCodes).toContain("ambiguous-legacy-syntax");
     expect(issueCodes).toContain("unsupported-legacy-syntax");
+    expect(issueCodes).toContain("manual-integration-update");
     const issue = sourceFile?.issues.find(({ code }) => code === "ambiguous-legacy-syntax");
     expect(
       readFileSync(join(root, "tabs.css"), "utf8").slice(issue?.range?.start, issue?.range?.end),

@@ -1045,6 +1045,28 @@ function inspectAmbiguousRemarks(
   return { issues, ranges };
 }
 
+/** Reports removed @demo tags that require consumer integration changes. */
+function inspectLegacyDemoTags(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): DirectiveMigrationIssue[] {
+  const issues: DirectiveMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      if (tag.name.toLowerCase() !== "demo" || tag.span === undefined) continue;
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      issues.push({
+        code: "manual-integration-update",
+        reason:
+          'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.',
+        ...range,
+      });
+    }
+  }
+  return issues;
+}
+
 /** Reports 1.0 missing-divider diagnostics that do not belong to an ambiguous remarks block. */
 function inspectMissingProseDividers(
   source: string,
@@ -1073,7 +1095,11 @@ function inspectLegacyTagSyntax(source: string): DirectiveMigrationIssue[] {
   try {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
-    return [...ambiguous.issues, ...inspectMissingProseDividers(source, index, ambiguous.ranges)];
+    return [
+      ...ambiguous.issues,
+      ...inspectLegacyDemoTags(source, index),
+      ...inspectMissingProseDividers(source, index, ambiguous.ranges),
+    ];
   } catch (error) {
     if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
     return [
