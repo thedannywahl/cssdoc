@@ -1,15 +1,15 @@
 /**
- * @component tabs
- * @summary A tabbed interface — a labelled list of tabs, each revealing a panel.
- * @remarks Roving focus: only the selected tab is in the tab order.
+ * @component tabs - A tabbed interface — a labelled list of tabs, each revealing a panel.
+ * @remarks a11y - Only the selected tab is in the tab order. The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.
  * @since 1.2.0
  * @part .list — The tablist row.
  * @part .tab — A single tab control.
  * @part .panel — The content panel for the selected tab.
  * @slot label — A tab's visible label.
  * @cssproperty --tabs-gap — Space between the tabs.
+ * @cssproperty --tabs-active-color - Foreground colour for the selected tab.
  * @cssstate selected — The active tab (its panel is shown).
- * @a11y The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.
+ * @cssstate disabled - Prevents interaction with a tab.
  * @example
  * ```html
  * <div class="tabs">
@@ -33,7 +33,7 @@
   initial-value: 0.5rem;
 }
 
-/* No @cssproperty tag: cssdoc still registers this from the @property at-rule, syntax and all. */
+/* cssdoc reads property metadata from the @property at-rule. */
 @property --tabs-active-color {
   syntax: "<color>";
   inherits: false;

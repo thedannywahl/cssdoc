@@ -540,7 +540,7 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
   if (
     naming?.component &&
     info.entry.kind === "component" &&
-    info.entry.className &&
+    info.entry.className.startsWith(DOT_CHAR) &&
     !naming.component.test(stripDot(info.entry.className))
   ) {
     result.push(
@@ -601,6 +601,7 @@ function structureKnownClasses(info: RecordInfo, context: RecordModelContext): S
     ...context.siblingClasses,
     ...entry.parts.flatMap((part) => [
       stripDot(part.name),
+      ...(part.selector ? structureClasses(part.selector) : []),
       ...(part.modifiers ?? []).map((modifier) => modifier.name),
     ]),
     ...entry.shadowParts.map((part) => stripDot(part.name)),

@@ -1,6 +1,5 @@
 /**
- * @component x-banner
- * @summary A dismissible announcement banner (shadow DOM web component).
+ * @component x-banner - A dismissible announcement banner (shadow DOM web component).
  * @selector :host
  * @part .content body — The message text area.
  * @part [data-slot="action"] action — Optional call-to-action area; presence indicated by the data attribute.
