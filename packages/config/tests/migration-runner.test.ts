@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { applyDirectives, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -83,6 +84,45 @@ test("migrates CSS directives atomically and preserves review state on rerun", (
       reportBeforeRerun,
     );
     expect(existsSync(join(root, ".cssdoc-source-migration-journal.json"))).toBe(false);
+  });
+});
+
+test("migrated directives preserve suppression scope and reasons", () => {
+  withProject((root) => {
+    const source = [
+      "/* cssdoc-disable-next-line private-member-orphaned - generated legacy fixture */",
+      ".tabs {}",
+    ].join("\n");
+    writeFileSync(join(root, "tabs.css"), source);
+
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["tabs.css"],
+      sourceVersion: "0.20.x",
+    });
+    const migratedSource = readFileSync(join(root, "tabs.css"), "utf8");
+    const restrictedDiagnostic: Diagnostic = {
+      aspect: "test",
+      rule: "restricted-member-outside-structure",
+      message: "Restricted member is missing from its parent structure.",
+      severity: "warning",
+      span: { start: { line: 2, column: 1 }, end: { line: 2, column: 6 } },
+    };
+    const unrelatedDiagnostic: Diagnostic = {
+      aspect: "test",
+      rule: "missing-summary",
+      message: "Missing summary.",
+      severity: "warning",
+      span: { start: { line: 2, column: 1 }, end: { line: 2, column: 6 } },
+    };
+
+    expect(result.report.files[0]?.status).toBe("migrated");
+    expect(migratedSource).toContain(
+      "cssdoc-disable-next-line restricted-member-outside-structure - generated legacy fixture",
+    );
+    expect(applyDirectives([restrictedDiagnostic, unrelatedDiagnostic], migratedSource)).toEqual([
+      unrelatedDiagnostic,
+    ]);
   });
 });
 
