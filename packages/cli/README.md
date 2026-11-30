@@ -125,6 +125,20 @@ cssdoc migrate-source --source-version 0.20.x --resume
 
 The report is printed as JSON, and the command exits non-zero while any file needs review.
 
+## Migrate host configs
+
+Migrate static ESLint or Stylelint JSON/JSONC configs with the appropriate host selection:
+
+```sh
+cssdoc migrate-host-config eslint.config.json --host eslint --source-version 0.20.x
+cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-version 0.20.x
+```
+
+The command rewrites supported `cssdoc/valid-doc-comments` rule options and reports unknown or
+ambiguous settings for review. Dynamic host configs are left unchanged and reported for manual
+migration. Each host has a separate journal and report, such as `.cssdoc-eslint-migration-report.json`;
+use `--resume` with the same `--host` and source version to recover an interrupted run.
+
 ## License
 
 MIT

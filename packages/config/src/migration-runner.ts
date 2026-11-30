@@ -15,6 +15,7 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 
 import {
   migrateCssDocDirectivesText,
+  migrateCssDocHostConfigText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   type CssDocConfigMigrationFile,
@@ -55,6 +56,11 @@ export interface MigrateConfigFilesOptions {
 
 /** Options for migrating CSS files containing cssdoc suppression directives. */
 export type MigrateCssDocDirectiveFilesOptions = MigrateConfigFilesOptions;
+
+/** Options for migrating static or dynamic ESLint and Stylelint host configs. */
+export interface MigrateCssDocHostConfigFilesOptions extends MigrateConfigFilesOptions {
+  host: "eslint" | "stylelint";
+}
 
 /** Result of applying or recovering a config migration run. */
 export interface MigrateConfigFilesResult {
@@ -711,5 +717,19 @@ export function migrateCssDocDirectiveFiles(
     migrateCssDocDirectivesText,
     DEFAULT_SOURCE_REPORT_PATH,
     DEFAULT_SOURCE_JOURNAL_PATH,
+  );
+}
+
+/** Migrates one host's JSON, JSONC, or dynamic config files with an atomic journal and report. */
+export function migrateCssDocHostConfigFiles(
+  options: MigrateCssDocHostConfigFilesOptions,
+): MigrateConfigFilesResult {
+  const migrateHostText: MigrationTextTransform = (source, migrationOptions) =>
+    migrateCssDocHostConfigText(source, { ...migrationOptions, host: options.host });
+  return migrateFiles(
+    options,
+    migrateHostText,
+    `.cssdoc-${options.host}-migration-report.json`,
+    `.cssdoc-${options.host}-migration-journal.json`,
   );
 }

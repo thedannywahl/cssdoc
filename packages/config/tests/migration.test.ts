@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 
 import {
   migrateCssDocDirectivesText,
+  migrateCssDocHostConfigText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
@@ -46,6 +47,69 @@ test("migrates safe source-directive renames and reports scoped or unknown rule 
   });
   expect(rerun.content).toBe(result.content);
   expect(rerun.report).toEqual(result.report);
+});
+
+test.each(["eslint", "stylelint"] as const)(
+  "migrates static %s rule options and reports unknown settings",
+  (host) => {
+    const config =
+      host === "eslint"
+        ? `[
+  {
+    "files": ["**/*.css"],
+    "rules": {
+      "cssdoc/valid-doc-comments": ["warn", {
+        "rules": {
+          "private-member-orphaned": "error",
+          "undocumented-modifier": "warn",
+          "unknown-modifier": "off"
+        }
+      }]
+    }
+  }
+]`
+        : `{
+  "rules": {
+    "cssdoc/valid-doc-comments": [true, {
+      "rules": {
+        "private-member-orphaned": "error",
+        "undocumented-modifier": "warn",
+        "unknown-modifier": "off"
+      }
+    }]
+  }
+}`;
+    const result = migrateCssDocHostConfigText(config, {
+      host,
+      sourceVersion: "0.20.x",
+      path: host === "eslint" ? "eslint.config.jsonc" : ".stylelintrc.json",
+    });
+
+    expect(result.content).toContain('"restricted-member-outside-structure": "error"');
+    expect(result.content).toContain('"undocumented-surface": "warn"');
+    expect(result.content).not.toContain('"private-member-orphaned"');
+    expect(result.content).not.toContain('"undocumented-modifier"');
+    expect(result.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "unsupported-config-setting" })],
+    });
+    const issue = result.report.files[0]?.issues[0];
+    expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe('"unknown-modifier"');
+  },
+);
+
+test("reports dynamic host configs without changing their source", () => {
+  const source = "export default { rules: buildCssDocRules() };";
+  const result = migrateCssDocHostConfigText(source, {
+    host: "eslint",
+    sourceVersion: "0.20.x",
+    path: "eslint.config.js",
+  });
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "dynamic-host-config" })],
+  });
 });
 
 test("migrates deterministic legacy settings while preserving JSONC comments", () => {

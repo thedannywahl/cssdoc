@@ -18,6 +18,7 @@ import { CssDocConfigFile } from "./CssDocConfigFile.ts";
 
 export {
   migrateCssDocDirectivesText,
+  migrateCssDocHostConfigText,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
@@ -31,13 +32,16 @@ export {
   type CssDocConfigMigrationResult,
   type CssDocConfigSourceVersion,
   type CssDocDirectiveMigrationOptions,
+  type CssDocHostConfigMigrationOptions,
 } from "./migration.ts";
 export {
   migrateCssDocDirectiveFiles,
+  migrateCssDocHostConfigFiles,
   migrateConfigFiles,
   type MigrateCssDocDirectiveFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
+  type MigrateCssDocHostConfigFilesOptions,
 } from "./migration-runner.ts";
 export {
   CssDocConfigFile,

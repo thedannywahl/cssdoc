@@ -4,6 +4,7 @@ import type {
   MigrateConfigFilesOptions,
   MigrateConfigFilesResult,
   MigrateCssDocDirectiveFilesOptions,
+  MigrateCssDocHostConfigFilesOptions,
 } from "@cssdoc/config";
 import { expect, test } from "vite-plus/test";
 
@@ -53,6 +54,7 @@ function createHarness(options: HarnessOptions = {}) {
   const lintCalls: LintCliOptions[] = [];
   const migrationCalls: MigrateConfigFilesOptions[] = [];
   const sourceMigrationCalls: MigrateCssDocDirectiveFilesOptions[] = [];
+  const hostConfigMigrationCalls: MigrateCssDocHostConfigFilesOptions[] = [];
   const promptEvents: string[] = [];
   const confirmValues = [...(options.confirmValues ?? [false, false])];
   const formatMessage = (message: string | string[] | undefined): string =>
@@ -91,6 +93,10 @@ function createHarness(options: HarnessOptions = {}) {
       sourceMigrationCalls.push(migrationOptions);
       return options.migrationResult ?? cleanMigrationResult();
     },
+    migrateHostConfig: (migrationOptions) => {
+      hostConfigMigrationCalls.push(migrationOptions);
+      return options.migrationResult ?? cleanMigrationResult();
+    },
   };
 
   return {
@@ -101,6 +107,7 @@ function createHarness(options: HarnessOptions = {}) {
     lintCalls,
     migrationCalls,
     sourceMigrationCalls,
+    hostConfigMigrationCalls,
     promptEvents,
   };
 }
@@ -179,6 +186,25 @@ test("migrate-source forwards CSS paths to the journaled directive migrator", as
     {
       root: process.cwd(),
       files: ["src/card.css"],
+      sourceVersion: "0.20.x",
+      resume: false,
+    },
+  ]);
+  expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("migrate-host-config forwards host and paths to the journaled host migrator", async () => {
+  const harness = createHarness();
+  await runCli(
+    ["migrate-host-config", "eslint.config.json", "--host", "eslint", "--source-version", "0.20.x"],
+    harness.runtime,
+  );
+
+  expect(harness.hostConfigMigrationCalls).toEqual([
+    {
+      root: process.cwd(),
+      files: ["eslint.config.json"],
+      host: "eslint",
       sourceVersion: "0.20.x",
       resume: false,
     },

@@ -96,6 +96,32 @@ test("the rule passes configured rule options to authoring checks", () => {
   }
 });
 
+test("the rule accepts tag-scoped severities in host options", () => {
+  const [recommended] = plugin.configs.recommended;
+  const config: Linter.Config[] = [
+    {
+      ...recommended,
+      rules: {
+        ...recommended.rules,
+        "cssdoc/valid-doc-comments": [
+          "warn",
+          {
+            modifierConvention: "bem",
+            ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
+          },
+        ],
+      },
+    },
+  ];
+  const messages = new Linter().verify(
+    "/**\n * @component card\n * @summary - A card.\n */\n.card {}\n.card--busy {}\n.card::part(label) {}",
+    config,
+    "test.css",
+  );
+  expect(messages.some((message) => message.message.includes(".card--busy"))).toBe(false);
+  expect(messages.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
+});
+
 test.each([
   [
     "invalid inherited config",

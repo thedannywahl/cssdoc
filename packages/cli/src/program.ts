@@ -5,8 +5,10 @@ import * as clack from "@clack/prompts";
 import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
 import {
   migrateCssDocDirectiveFiles,
+  migrateCssDocHostConfigFiles,
   migrateConfigFiles,
   type MigrateCssDocDirectiveFilesOptions,
+  type MigrateCssDocHostConfigFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
 } from "@cssdoc/config";
@@ -41,6 +43,7 @@ export interface CliRuntime {
   lint: (options: LintCliOptions) => LintCliResult;
   migrateConfig: (options: MigrateConfigFilesOptions) => MigrateConfigFilesResult;
   migrateSource: (options: MigrateCssDocDirectiveFilesOptions) => MigrateConfigFilesResult;
+  migrateHostConfig: (options: MigrateCssDocHostConfigFilesOptions) => MigrateConfigFilesResult;
 }
 
 /** Checks whether a Node stream is attached to a terminal. */
@@ -69,6 +72,7 @@ export const defaultRuntime: CliRuntime = {
   lint: runLint,
   migrateConfig: migrateConfigFiles,
   migrateSource: migrateCssDocDirectiveFiles,
+  migrateHostConfig: migrateCssDocHostConfigFiles,
 };
 
 /** Parses the warning threshold, allowing only integers of at least -1. */
@@ -139,7 +143,37 @@ function runLintAction(
   runtime.setExitCode(result.exitCode);
 }
 
-/** Runs the config migration and reports its complete versioned result as JSON. */
+/** Dispatches one migration to its matching journaled runner. */
+function executeMigration(
+  runtime: CliRuntime,
+  files: string[],
+  options: {
+    sourceVersion: MigrateConfigFilesOptions["sourceVersion"];
+    report?: string;
+    journal?: string;
+    resume: boolean;
+    host?: MigrateCssDocHostConfigFilesOptions["host"];
+  },
+  kind: "config" | "source" | "host",
+): MigrateConfigFilesResult {
+  const migrationOptions = {
+    root: process.cwd(),
+    ...(files.length > 0 ? { files } : {}),
+    sourceVersion: options.sourceVersion,
+    ...(options.report ? { reportPath: options.report } : {}),
+    ...(options.journal ? { journalPath: options.journal } : {}),
+    resume: options.resume,
+  };
+  if (kind === "host") {
+    if (options.host === undefined) {
+      throw new TypeError("A host must be selected for host-config migration.");
+    }
+    return runtime.migrateHostConfig({ ...migrationOptions, host: options.host });
+  }
+  return (kind === "config" ? runtime.migrateConfig : runtime.migrateSource)(migrationOptions);
+}
+
+/** Validates the selected migration inputs and reports the versioned result as JSON. */
 function runMigrationAction(
   runtime: CliRuntime,
   files: string[],
@@ -148,11 +182,12 @@ function runMigrationAction(
     report?: string;
     journal?: string;
     resume: boolean;
+    host?: MigrateCssDocHostConfigFilesOptions["host"];
   },
-  kind: "config" | "source" = "config",
+  kind: "config" | "source" | "host" = "config",
 ): void {
   if (files.length === 0 && !options.resume) {
-    const inputKind = kind === "config" ? "config" : "CSS source";
+    const inputKind = kind === "source" ? "CSS source" : kind === "host" ? "host config" : "config";
     runtime.writeErr(
       `Provide at least one ${inputKind} path, or use --resume with saved migration state.\n`,
     );
@@ -160,15 +195,7 @@ function runMigrationAction(
     return;
   }
   try {
-    const migrate = kind === "config" ? runtime.migrateConfig : runtime.migrateSource;
-    const result = migrate({
-      root: process.cwd(),
-      ...(files.length > 0 ? { files } : {}),
-      sourceVersion: options.sourceVersion,
-      ...(options.report ? { reportPath: options.report } : {}),
-      ...(options.journal ? { journalPath: options.journal } : {}),
-      resume: options.resume,
-    });
+    const result = executeMigration(runtime, files, options, kind);
     writeLine((message) => runtime.writeOut(message), JSON.stringify(result.report, null, 2));
     runtime.setExitCode(result.report.files.some((file) => file.status === "needs-review") ? 1 : 0);
   } catch (error) {
@@ -305,6 +332,41 @@ function registerSourceMigrationCommand(program: Command, runtime: CliRuntime): 
     });
 }
 
+/** Registers the ESLint and Stylelint host-config migration command. */
+function registerHostConfigMigrationCommand(program: Command, runtime: CliRuntime): void {
+  program
+    .command("migrate-host-config")
+    .description("Migrate static ESLint or Stylelint cssdoc rule options.")
+    .argument("[files...]", "project-relative host config paths")
+    .addOption(
+      new Option("--host <host>", "host config format")
+        .choices(["eslint", "stylelint"] as const)
+        .makeOptionMandatory(),
+    )
+    .addOption(
+      new Option("--source-version <version>", "legacy host config version to migrate")
+        .choices(["0.20.x"] as const)
+        .makeOptionMandatory(),
+    )
+    .option("--report <path>", "project-relative migration report path")
+    .option("--journal <path>", "project-relative pending journal path")
+    .option("--resume", "resume using an existing report or journal", false)
+    .action((files, options) => {
+      runMigrationAction(
+        runtime,
+        files,
+        {
+          sourceVersion: options.sourceVersion,
+          report: options.report,
+          journal: options.journal,
+          resume: options.resume,
+          host: options.host,
+        },
+        "host",
+      );
+    });
+}
+
 /** Create the command-line program with an optional host runtime. */
 export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
   const program = new Command("cssdoc")
@@ -329,6 +391,7 @@ export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Comma
   registerLintCommand(program, runtime);
   registerMigrationCommand(program, runtime);
   registerSourceMigrationCommand(program, runtime);
+  registerHostConfigMigrationCommand(program, runtime);
 
   if (!(program instanceof CommanderCommand)) {
     throw new TypeError("Shell completion requires a Commander command");

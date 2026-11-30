@@ -111,6 +111,11 @@ export interface CssDocConfigMigrationOptions {
 /** Options for migrating CSS suppression directives. */
 export type CssDocDirectiveMigrationOptions = CssDocConfigMigrationOptions;
 
+/** Host whose static JSON configuration contains cssdoc rule options. */
+export interface CssDocHostConfigMigrationOptions extends CssDocConfigMigrationOptions {
+  host: "eslint" | "stylelint";
+}
+
 /** Author-confirmed edits and updated source locations for one report entry. */
 export interface CssDocConfigMigrationResolution {
   /** Project-relative path of the reviewed config. */
@@ -125,6 +130,8 @@ export interface CssDocConfigMigrationResolution {
 
 /** Matches a lowercase SHA-256 digest. */
 const SHA256: RegExp = /^[a-f\d]{64}$/u;
+/** Matches supported static host-config extensions. */
+const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
 /** Validates the complete proposed config against the published schema. */
 const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
@@ -157,6 +164,19 @@ function sha256(value: string): string {
 function sourceRange(source: string, path: JSONPath): CssDocConfigMigrationRange | undefined {
   const tree = parseTree(source);
   const node = tree ? findNodeAtLocation(tree, path) : undefined;
+  return node ? { start: node.offset, end: node.offset + node.length } : undefined;
+}
+
+/** Returns the source range of an object's key rather than its value. */
+function sourceKeyRange(source: string, path: JSONPath): CssDocConfigMigrationRange | undefined {
+  const key = path.at(-1);
+  if (typeof key !== "string") return undefined;
+  const tree = parseTree(source);
+  const parent = tree ? findNodeAtLocation(tree, path.slice(0, -1)) : undefined;
+  const property = parent?.children?.find(
+    (child) => child.type === "property" && child.children?.[0]?.value === key,
+  );
+  const node = property?.children?.[0];
   return node ? { start: node.offset, end: node.offset + node.length } : undefined;
 }
 
@@ -597,33 +617,6 @@ function migrateRestrictionRuleMap(
   return removeValue(withCurrentRule, [...jsonPath, legacyRule]);
 }
 
-/** Migrates the unambiguous membership-rule rename without losing differing settings. */
-function migrateRestrictionRule(
-  source: string,
-  config: Record<string, unknown>,
-  path: string,
-  issues: CssDocConfigMigrationIssue[],
-): string {
-  let content = source;
-  if (isRecord(config.rules)) {
-    content = migrateRestrictionRuleMap(content, config.rules, ["rules"], path, issues);
-  }
-  if (Array.isArray(config.overrides)) {
-    for (const [index, override] of config.overrides.entries()) {
-      if (isRecord(override) && isRecord(override.rules)) {
-        content = migrateRestrictionRuleMap(
-          content,
-          override.rules,
-          ["overrides", index, "rules"],
-          path,
-          issues,
-        );
-      }
-    }
-  }
-  return content;
-}
-
 /** Legacy authoring rules that now share a generic rule with an explicit authored-tag scope. */
 const SCOPED_RULE_MIGRATIONS = {
   "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
@@ -636,6 +629,11 @@ const SCOPED_RULE_MIGRATIONS = {
   "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
   "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 } as const;
+/** Legacy authoring IDs accepted by the config migration mappings. */
+const LEGACY_CONFIG_RULE_NAME_SET: ReadonlySet<string> = new Set([
+  "private-member-orphaned",
+  ...Object.keys(SCOPED_RULE_MIGRATIONS),
+]);
 
 /** Moves one legacy rule setting into its equivalent generic, tag-scoped setting. */
 function migrateScopedRuleMap(
@@ -692,7 +690,6 @@ function migrateRuleSettings(
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): string {
-  let content = migrateRestrictionRule(source, config, path, issues);
   const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
     { value: config, path: [] },
   ];
@@ -701,7 +698,17 @@ function migrateRuleSettings(
       if (isRecord(override)) settings.push({ value: override, path: ["overrides", index] });
     }
   }
+  let content = source;
   for (const { value, path: settingsPath } of settings) {
+    if (isRecord(value.rules)) {
+      content = migrateRestrictionRuleMap(
+        content,
+        value.rules,
+        [...settingsPath, "rules"],
+        path,
+        issues,
+      );
+    }
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
     reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
   }
@@ -959,4 +966,146 @@ export function migrateCssDocDirectivesText(
     issues: migrated.issues,
   };
   return migrationResult(migrated.content, sourceVersion, file);
+}
+
+/** Location of the cssdoc rule's host-specific option object. */
+interface HostRuleOptionsLocation {
+  options: Record<string, unknown>;
+  path: JSONPath;
+}
+
+/** Finds each statically configured cssdoc authoring rule in a host config tree. */
+function findHostRuleOptions(
+  value: unknown,
+  path: JSONPath = [],
+  found: HostRuleOptionsLocation[] = [],
+): HostRuleOptionsLocation[] {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => findHostRuleOptions(item, [...path, index], found));
+    return found;
+  }
+  if (!isRecord(value)) return found;
+  const { rules } = value;
+  if (isRecord(rules) && Object.hasOwn(rules, "cssdoc/valid-doc-comments")) {
+    const rulePath = [...path, "rules", "cssdoc/valid-doc-comments"];
+    const ruleOptions = rules["cssdoc/valid-doc-comments"];
+    if (Array.isArray(ruleOptions) && isRecord(ruleOptions[1])) {
+      found.push({ options: ruleOptions[1], path: [...rulePath, 1] });
+    } else if (isRecord(ruleOptions)) {
+      found.push({ options: ruleOptions, path: rulePath });
+    }
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (key !== "rules") findHostRuleOptions(child, [...path, key], found);
+  }
+  return found;
+}
+
+/** Migrates one cssdoc rule option block using config-equivalent mappings. */
+function migrateHostRuleOptions(
+  source: string,
+  location: HostRuleOptionsLocation,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const { options, path: optionsPath } = location;
+  if (!isRecord(options.rules)) return source;
+  let content = migrateRestrictionRuleMap(
+    source,
+    options.rules,
+    [...optionsPath, "rules"],
+    path,
+    issues,
+  );
+  content = migrateScopedRuleMap(content, options, optionsPath, path, issues);
+  reportAmbiguousAliasRule(content, options, optionsPath, path, issues);
+  return content;
+}
+
+/** Reports unknown or usage-only names in supported host rule-option maps. */
+function reportUnknownHostRuleOptions(
+  source: string,
+  host: CssDocHostConfigMigrationOptions["host"],
+  locations: readonly HostRuleOptionsLocation[],
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  for (const { options, path: optionsPath } of locations) {
+    if (!isRecord(options.rules)) continue;
+    for (const rule of Object.keys(options.rules)) {
+      if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
+      issues.push(
+        migrationIssue(
+          path,
+          "unsupported-config-setting",
+          `${host} cssdoc rule options contain unrecognized authoring rule "${rule}"; review the mapping.`,
+          sourceKeyRange(source, [...optionsPath, "rules", rule]) ??
+            sourceRange(source, [...optionsPath, "rules", rule]),
+        ),
+      );
+    }
+  }
+}
+
+/** Migrates supported rule options and records invalid JSONC without changing it. */
+function migrateHostConfigContent(
+  source: string,
+  options: CssDocHostConfigMigrationOptions,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const parseErrors: ParseError[] = [];
+  const value: unknown = parse(source, parseErrors, { allowTrailingComma: true });
+  if (
+    parseErrors.length > 0 ||
+    (!isRecord(value) && !(options.host === "eslint" && Array.isArray(value)))
+  ) {
+    reportInvalidConfig(options.path, parseErrors, issues);
+    return source;
+  }
+  let content = source;
+  for (const location of findHostRuleOptions(value)) {
+    content = migrateHostRuleOptions(content, location, options.path, issues);
+  }
+  const finalParseErrors: ParseError[] = [];
+  const migratedValue: unknown = parse(content, finalParseErrors, { allowTrailingComma: true });
+  if (finalParseErrors.length === 0) {
+    reportUnknownHostRuleOptions(
+      content,
+      options.host,
+      findHostRuleOptions(migratedValue),
+      options.path,
+      issues,
+    );
+  }
+  return content;
+}
+
+/** Converts rule options in static ESLint or Stylelint JSON/JSONC files. */
+export function migrateCssDocHostConfigText(
+  source: string,
+  options: CssDocHostConfigMigrationOptions,
+): CssDocConfigMigrationResult {
+  const previous = priorDirectiveMigrationResult(source, options);
+  if (previous !== undefined) return previous;
+  const beforeSha256 = sha256(source);
+  const issues: CssDocConfigMigrationIssue[] = [];
+  const isStaticConfig = HOST_CONFIG_JSON_PATH.test(options.path);
+  const content = isStaticConfig ? migrateHostConfigContent(source, options, issues) : source;
+  if (!isStaticConfig) {
+    issues.push(
+      migrationIssue(
+        options.path,
+        "dynamic-host-config",
+        `${options.host} host configs must be static JSON or JSONC for automated migration; review dynamic configuration manually.`,
+      ),
+    );
+  }
+  const file: CssDocConfigMigrationFile = {
+    path: options.path,
+    status: issues.length > 0 ? "needs-review" : content === source ? "unchanged" : "migrated",
+    beforeSha256,
+    afterSha256: sha256(content),
+    issues,
+  };
+  return migrationResult(content, options.sourceVersion, file);
 }

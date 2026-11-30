@@ -41,7 +41,12 @@ import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
-import { type NamingRules, type RuleName, lintCssDocs } from "@cssdoc/lint-core";
+import {
+  type NamingRules,
+  type RuleName,
+  type RuleSeveritiesByTag,
+  lintCssDocs,
+} from "@cssdoc/lint-core";
 import { type RuleSeverity, checkClassUsage } from "@cssdoc/providers";
 import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
 import css from "@eslint/css";
@@ -168,9 +173,23 @@ interface Plugin {
 /** Holds configuration for author-side doc-comment validation. */
 interface DocCommentsOptions {
   rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
   modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;
   structureIgnore?: string[];
+}
+
+/** Merges inline tag severities over the resolved cssdoc config. */
+function mergeTagSeverities(
+  base: RuleSeveritiesByTag,
+  override?: RuleSeveritiesByTag,
+): RuleSeveritiesByTag {
+  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
+  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
+  for (const [tag, rules] of Object.entries(override ?? {})) {
+    merged[tag] = { ...merged[tag], ...rules };
+  }
+  return merged;
 }
 
 /** Validates CSS documentation comments through the lint-core rules. */
@@ -183,6 +202,7 @@ const validDocComments: RuleModule = {
         type: "object",
         properties: {
           rules: { type: "object" },
+          ruleSeveritiesByTag: { type: "object" },
           modifierConvention: { type: ["string", "object"] },
           naming: { type: "object" },
           structureIgnore: { type: "array", items: { type: "string" } },
@@ -207,7 +227,10 @@ const validDocComments: RuleModule = {
               : configFile.ruleSeverities),
             ...options.rules,
           },
-          ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(context.filename),
+          ruleSeveritiesByTag: mergeTagSeverities(
+            configFile.ruleSeveritiesByTagForFile(context.filename),
+            options.ruleSeveritiesByTag,
+          ),
           ruleOptions: configFile.ruleOptions,
           modifierConvention:
             options.modifierConvention ?? configFile.modifierConvention ?? undefined,

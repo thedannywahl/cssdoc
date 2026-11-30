@@ -6,6 +6,7 @@ import { expect, test } from "vite-plus/test";
 
 import {
   migrateCssDocDirectiveFiles,
+  migrateCssDocHostConfigFiles,
   migrateConfigFiles,
   migrateConfigText,
   parseCssDocConfigMigrationReport,
@@ -82,6 +83,40 @@ test("migrates CSS directives atomically and preserves review state on rerun", (
       reportBeforeRerun,
     );
     expect(existsSync(join(root, ".cssdoc-source-migration-journal.json"))).toBe(false);
+  });
+});
+
+test("migrates static host configs and reports dynamic configs in a host-specific journal", () => {
+  withProject((root) => {
+    writeFileSync(
+      join(root, "eslint.config.json"),
+      `[{ "rules": { "cssdoc/valid-doc-comments": ["warn", { "rules": { "private-member-orphaned": "error" } }] } }]`,
+    );
+    writeFileSync(join(root, "eslint.config.js"), "export default buildConfig();");
+
+    const result = migrateCssDocHostConfigFiles({
+      root,
+      files: ["eslint.config.json", "eslint.config.js"],
+      host: "eslint",
+      sourceVersion: "0.20.x",
+    });
+
+    expect(result.changedFiles).toEqual(["eslint.config.json"]);
+    expect(readFileSync(join(root, "eslint.config.json"), "utf8")).toContain(
+      '"restricted-member-outside-structure"',
+    );
+    expect(result.report.files).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "eslint.config.json", status: "migrated" }),
+        expect.objectContaining({
+          path: "eslint.config.js",
+          status: "needs-review",
+          issues: [expect.objectContaining({ code: "dynamic-host-config" })],
+        }),
+      ]),
+    );
+    expect(existsSync(join(root, ".cssdoc-eslint-migration-report.json"))).toBe(true);
+    expect(existsSync(join(root, ".cssdoc-eslint-migration-journal.json"))).toBe(false);
   });
 });
 
