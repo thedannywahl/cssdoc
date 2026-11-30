@@ -98,7 +98,8 @@ test("reports edits made after migration without overwriting them", () => {
 
 test("resumes author-reviewed content without losing unresolved report entries", () => {
   withProject((root) => {
-    const source = '{ "render": { "sectionOrder": ["demo", "usage"] } }\n';
+    const source =
+      '{ "render": { "sectionOrder": ["demo", "usage", "examples"] }, "unknownSetting": true }\n';
     writeFileSync(join(root, "cssdoc.json"), source);
     const first = migrateConfigFiles({
       root,
@@ -106,25 +107,24 @@ test("resumes author-reviewed content without losing unresolved report entries",
       sourceVersion: "0.20.x",
     });
     const file = first.report.files[0];
-    const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
-    const usageIssue = file?.issues.find((issue) => issue.reason.includes("renderer is available"));
-    if (file === undefined || demoIssue === undefined || usageIssue === undefined) {
+    const demoIssue = file?.issues.find((issue) =>
+      issue.reason.includes("relative section placement"),
+    );
+    const settingIssue = file?.issues.find((issue) => issue.reason.includes("unknownSetting"));
+    if (file === undefined || demoIssue === undefined || settingIssue === undefined) {
       throw new Error("Missing migration fixture issues.");
     }
 
-    const reviewedContent = readFileSync(join(root, "cssdoc.json"), "utf8").replace(
-      '"demo"',
-      '"examples"',
-    );
+    const reviewedContent = readFileSync(join(root, "cssdoc.json"), "utf8");
     writeFileSync(join(root, "cssdoc.json"), reviewedContent);
     const reviewedReport = recordCssDocConfigMigrationResolution(first.report, {
       path: file.path,
       content: reviewedContent,
       resolvedIssueIds: [demoIssue.id],
       issueRanges: {
-        [usageIssue.id]: {
-          start: reviewedContent.indexOf('"usage"'),
-          end: reviewedContent.indexOf('"usage"') + '"usage"'.length,
+        [settingIssue.id]: {
+          start: reviewedContent.indexOf('"unknownSetting"'),
+          end: reviewedContent.indexOf('"unknownSetting"') + '"unknownSetting"'.length,
         },
       },
     });
@@ -137,7 +137,7 @@ test("resumes author-reviewed content without losing unresolved report entries",
     expect(resumed.changedFiles).toEqual([]);
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(reviewedContent);
     expect(resumed.report.files[0]?.issues).toEqual([
-      expect.objectContaining({ id: usageIssue.id, code: "unsupported-config-setting" }),
+      expect.objectContaining({ id: settingIssue.id, code: "unsupported-config-setting" }),
     ]);
   });
 });
