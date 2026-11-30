@@ -21,8 +21,8 @@ const payloadBudgets = [
   {
     name: "local search index",
     matches: (id: string) => id.startsWith("/@localSearchIndex"),
-    bytes: 1_350_000,
-    gzipBytes: 270_000,
+    bytes: 1_500_000,
+    gzipBytes: 300_000,
   },
   {
     name: "pattern reference",
@@ -30,6 +30,15 @@ const payloadBudgets = [
       id.includes("/guide/patterns.md") || id.includes("/.vitepress/pattern-reference.data."),
     bytes: 750_000,
     gzipBytes: 45_000,
+  },
+  {
+    name: "config reference",
+    matches: (id: string) =>
+      id.includes("/guide/config-reference.md") ||
+      id.includes("/.vitepress/theme/CssdocPlayground.vue") ||
+      id.includes("guide_config-reference.md"),
+    bytes: 750_000,
+    gzipBytes: 50_000,
   },
 ];
 

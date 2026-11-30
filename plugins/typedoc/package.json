@@ -40,11 +40,11 @@
     "@types/node": "catalog:",
     "publint": "catalog:",
     "typedoc": "catalog:",
-    "typescript": "catalog:typescript6",
+    "typescript": "catalog:docs",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "typedoc": "catalog:peerRanges"
+    "typedoc": ">=0.28"
   }
 }

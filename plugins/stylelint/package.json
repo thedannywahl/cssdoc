@@ -47,6 +47,6 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "stylelint": "catalog:peerRanges"
+    "stylelint": ">=17"
   }
 }
