@@ -989,6 +989,44 @@ test("reports invalid target settings and malformed input without dropping conte
   });
 });
 
+test("preserves unsupported legacy example filters and removed rules for review", () => {
+  const source = `{
+  "exampleFilters": {
+    "markdown": ["Basic"],
+    "html": ["*"],
+    "json": ["Basic"]
+  },
+  "rules": {
+    "incomplete-example": "warn"
+  }
+}`;
+  const result = migrateConfigText(source, {
+    ...migrationOptions,
+    path: "servers/vscode/examples/cssdoc.jsonc",
+  });
+  const issues = result.report.files[0]?.issues ?? [];
+  const filterIssue = issues.find((issue) => issue.reason.includes("exampleFilters"));
+  const ruleIssue = issues.find((issue) => issue.reason.includes("rules.incomplete-example"));
+
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    exampleFilters: {
+      markdown: ["Basic"],
+      html: ["*"],
+      json: ["Basic"],
+    },
+    rules: { "incomplete-example": "warn" },
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "needs-review" });
+  expect(issues).toHaveLength(2);
+  expect(filterIssue?.code).toBe("unsupported-config-setting");
+  expect(result.content.slice(filterIssue?.range?.start, filterIssue?.range?.end)).toContain(
+    '"json"',
+  );
+  expect(ruleIssue?.code).toBe("unsupported-config-setting");
+  expect(result.content.slice(ruleIssue?.range?.start, ruleIssue?.range?.end)).toBe('"warn"');
+});
+
 test("treats a versioned config as an unchanged no-op", () => {
   const source = '{ "configVersion": 1, "rules": { "missing-summary": "warn" } }';
   const result = migrateConfigText(source, migrationOptions);
