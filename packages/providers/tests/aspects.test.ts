@@ -113,6 +113,26 @@ test("full record hover renders the available CSS facets", () => {
   expect(hover).toContain("To do");
 });
 
+test("undocumented CSS states use the shared surface rule and cssstate scope", () => {
+  const index = createIndex(`/** @component button - A button. */\n.button:disabled {}`);
+  const diagnostics = lintModel(index);
+
+  expect(
+    diagnostics.some(
+      (diagnostic) =>
+        diagnostic.rule === "undocumented-surface" &&
+        diagnostic.tag === "cssstate" &&
+        diagnostic.record === "button" &&
+        diagnostic.message.includes(":disabled"),
+    ),
+  ).toBe(true);
+  expect(
+    lintModel(index, undefined, undefined, undefined, index, undefined, {
+      cssstate: { "undocumented-surface": "off" },
+    }).some((diagnostic) => diagnostic.rule === "undocumented-surface"),
+  ).toBe(false);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old - @deprecated {@link .card--new} Use the new variant.

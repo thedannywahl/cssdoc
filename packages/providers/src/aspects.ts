@@ -1642,6 +1642,7 @@ export const record = {
         ...recordMetadataDiagnostics(info, context),
         ...authoredPseudoElementDiagnostics(info, pseudoElementReferenceLookup),
         ...undocumentedPseudoElementDiagnostics(info),
+        ...undocumentedStateDiagnostics(info),
         ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
       ];
@@ -2419,6 +2420,32 @@ function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
           }),
         ],
   );
+}
+
+/** Reports AST-derived states that have no authored description. */
+function undocumentedStateDiagnostics(info: RecordInfo): Diagnostic[] {
+  return info.entry.states.flatMap((state) => {
+    const subject =
+      state.selector ??
+      (state.kind === "pseudo-class"
+        ? `:${state.name}`
+        : state.kind === "custom"
+          ? state.name
+          : `.${state.name}`);
+    return !info.memberSpans.has(memberKey("state", state.name)) || state.description?.trim()
+      ? []
+      : [
+          warn({
+            aspect: "record",
+            rule: "undocumented-surface",
+            tag: "cssstate",
+            message: `CSS state "${subject}" of "${info.entry.name}" has no @cssstate description.`,
+            record: info.entry.name,
+            span: info.memberSpans.get(memberKey("state", state.name)) ?? info.span,
+            fix: scaffoldDocLine(info.span, `${AT_CHAR}cssstate ${subject} — TODO.`),
+          }),
+        ];
+  });
 }
 
 /** A source kind and member-map key for an AST-derived at-rule surface. */
