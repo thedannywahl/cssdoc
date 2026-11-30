@@ -120,6 +120,53 @@ test("migrates static host configs and reports dynamic configs in a host-specifi
   });
 });
 
+test("resumes host-config migration without losing unresolved settings", () => {
+  withProject((root) => {
+    const source = `{
+  "rules": {
+    "cssdoc/valid-doc-comments": [true, {
+      "rules": {
+        "alias-requires-canonical": "warn",
+        "unknown-author-rule": "error"
+      }
+    }]
+  }
+}`;
+    writeFileSync(join(root, ".stylelintrc.json"), source);
+
+    const first = migrateCssDocHostConfigFiles({
+      root,
+      files: [".stylelintrc.json"],
+      host: "stylelint",
+      sourceVersion: "0.20.x",
+    });
+    const contentAfterMigration = readFileSync(join(root, ".stylelintrc.json"), "utf8");
+    const reportBeforeRerun = readFileSync(
+      join(root, ".cssdoc-stylelint-migration-report.json"),
+      "utf8",
+    );
+
+    expect(first.report.files[0]?.issues).toEqual([
+      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+      expect.objectContaining({ code: "unsupported-config-setting" }),
+    ]);
+
+    const rerun = migrateCssDocHostConfigFiles({
+      root,
+      host: "stylelint",
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+
+    expect(rerun.changedFiles).toEqual([]);
+    expect(rerun.report).toEqual(first.report);
+    expect(readFileSync(join(root, ".stylelintrc.json"), "utf8")).toBe(contentAfterMigration);
+    expect(readFileSync(join(root, ".cssdoc-stylelint-migration-report.json"), "utf8")).toBe(
+      reportBeforeRerun,
+    );
+  });
+});
+
 test("resumes a pending journal and preserves unresolved cases on a no-op rerun", () => {
   withProject((root) => {
     const source = '{ "render": { "sectionOrder": ["demo"] } }\n';
