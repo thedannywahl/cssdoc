@@ -6,6 +6,9 @@ import { createApp } from "vue";
 import theme from "./index.ts";
 
 vi.mock(import("vitepress/theme"), () => ({ default: {} }));
+vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({
+  default: {},
+}));
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
   defineClientComponent: (loader) => ({ loader }),

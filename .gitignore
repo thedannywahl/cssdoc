@@ -5,6 +5,7 @@ dist
 # Anchored patterns match only the repo root, so match the nested docs/.vitepress too.
 **/.vitepress/cache
 **/.vitepress/dist
+**/.vitepress/temp
 docs/reference
 # Published to the docs site at build time from packages/config/cssdoc.schema.json.
 docs/public/cssdoc.schema.json

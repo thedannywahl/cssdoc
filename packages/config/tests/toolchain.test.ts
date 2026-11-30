@@ -380,7 +380,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
   const config: unknown = await new ESLint({
     cwd: docs,
     overrideConfigFile: "eslint.config.mjs",
-  }).calculateConfigForFile(join(docs, "guide/config.md"));
+  }).calculateConfigForFile(join(docs, "src/guide/config.md"));
   if (!isObject(config) || !isObject(config.rules)) throw new Error("Missing Markdown lint rules");
   expect(
     Object.keys(config.rules)
@@ -413,7 +413,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
 test("docs Markdown lint preserves VitePress syntax and validates static content", async () => {
   const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
   const eslint = new ESLint({ cwd: docs, overrideConfigFile: "eslint.config.mjs" });
-  const filePath = join(docs, "guide/config.md");
+  const filePath = join(docs, "src/guide/config.md");
   const valid = [
     "---",
     "title: Guide",
@@ -456,7 +456,12 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     }),
   );
   await Promise.all(
-    ["guide/grammar.md", "guide/lint-reference.md"].map(async (file) => {
+    [
+      "src/guide/grammar.md",
+      "src/guide/lint-reference.md",
+      "archive/0.20/guide/grammar.md",
+      "archive/0.20/guide/lint-reference.md",
+    ].map(async (file) => {
       const [dynamic] = await eslint.lintText("[generated](#runtime-anchor)", {
         filePath: join(docs, file),
       });

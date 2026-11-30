@@ -36,6 +36,7 @@
     "@pantoken/vitepress": "catalog:docs",
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
+    "@viteplus/versions": "catalog:docs",
     "codemirror": "catalog:docs",
     "jsonc-parser": "catalog:",
     "markdown-exit": "catalog:",
@@ -48,7 +49,6 @@
     "typedoc-vitepress-theme": "catalog:docs",
     "typescript": "catalog:docs",
     "vitepress": "catalog:docs",
-    "vitepress-plugin-llms": "catalog:docs",
     "vue": "catalog:"
   }
 }

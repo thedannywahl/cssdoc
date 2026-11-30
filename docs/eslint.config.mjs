@@ -38,7 +38,22 @@ export default defineConfig([
   {
     basePath: import.meta.dirname,
     // These anchors are rendered by the grammar include and Vue rule-reference data.
-    files: ["guide/grammar.md", "guide/lint-reference.md"],
+    files: [
+      "src/guide/grammar.md",
+      "src/guide/lint-reference.md",
+      "archive/0.20/guide/grammar.md",
+      "archive/0.20/guide/lint-reference.md",
+    ],
     rules: { "markdown/no-missing-link-fragments": "off" },
+  },
+  {
+    basePath: import.meta.dirname,
+    files: ["archive/0.20/**/*.md"],
+    rules: { "markdown/fenced-code-language": "off" },
+  },
+  {
+    basePath: import.meta.dirname,
+    files: ["archive/0.20/**/*.md"],
+    rules: { "markdown/fenced-code-language": "off" },
   },
 ]);

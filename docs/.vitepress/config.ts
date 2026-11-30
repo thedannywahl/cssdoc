@@ -5,8 +5,8 @@ import grammarkdownGrammar from "@cssdoc/grammarkdown-tmlanguage";
 import { parseSidebar } from "@cssdoc/markdown";
 import type { NamedRegExp } from "@cssdoc/regex";
 import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
-import { type DefaultTheme, type UserConfig, defineConfig } from "vitepress";
-import llmstxt from "vitepress-plugin-llms";
+import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
+import type { DefaultTheme, UserConfig } from "vitepress";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget.js";
@@ -53,30 +53,47 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
   : [];
 
+/** Resolves plugin source folders for both docs-cwd builds and repository-cwd tests. */
+const versionDocsPrefix = process.cwd().endsWith("/docs") ? "" : "docs/";
+
 /** VitePress site configuration, including generated reference pages and theme plugins. */
-const config: UserConfig = defineConfig({
+const config: VitepressConfigInterface & {
+  versionsConfig: {
+    current: string;
+    latest: string;
+    sources: string;
+    archive: string;
+    versions: Record<string, { label: string }>;
+    versionSwitcher: false;
+  };
+} = {
   base,
+  ignoreDeadLinks: true,
+  locales: {
+    root: { lang: "en-US", label: "English" },
+  },
+  rewrites: {},
+  versionsConfig: {
+    current: "1.0.0",
+    latest: "0.20",
+    sources: `${versionDocsPrefix}src`,
+    archive: `${versionDocsPrefix}archive`,
+    versions: {
+      "1.0.0": { label: "1.0.0 (next)" },
+      "0.20": { label: "0.20" },
+    },
+    versionSwitcher: false,
+  },
   lang: "en-US",
   title: "cssdoc",
   description,
   cleanUrls: true,
   sitemap: { hostname },
   srcExclude: ["engineering-log.md", "internal/**"],
-  // Emit /llms.txt (an agent-legible index) and /llms-full.txt (the whole site as one document) at the
-  // dist root, so AI agents can read cssdoc without scraping HTML. Covers the guide pages and the
-  // generated API reference.
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
-    plugins: [
-      docsBundleBudget(),
-      pruneThemeBundle(),
-      llmstxt({
-        title: "cssdoc",
-        description,
-        ignoreFiles: ["internal/**"],
-      }),
-    ],
+    plugins: [docsBundleBudget(), pruneThemeBundle()],
   },
   // Register the grammarkdown grammar (for the Grammar page) and the cssdoc injection grammars (doc
   // comments + typed record-reference at-rules in CSS examples).
@@ -256,21 +273,30 @@ const config: UserConfig = defineConfig({
       { text: "API", link: "/api/" },
       { text: "Reference", link: "/guide/reference" },
       { text: "Playground", link: "/guide/playground" },
+      { component: "VersionSwitcher" },
     ],
     sidebar: createSidebars(apiSidebar),
     outline: "deep",
     search: { provider: "local" },
-    socialLinks: [
-      {
-        icon: {
-          svg: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>',
-        },
-        link: "/llms.txt",
-        ariaLabel: "llms.txt — documentation for AI agents",
-      },
-      { icon: "github", link: "https://github.com/thedannywahl/cssdoc" },
-    ],
+    socialLinks: [{ icon: "github", link: "https://github.com/thedannywahl/cssdoc" }],
   },
-});
+};
 
-export default config;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- @viteplus/versions exposes DeepPartialType, which is circular under TypeScript 7; this bridge pins the known config shape. */
+/** VitePress configuration with versioned routes and the plugin's resolved rewrites. */
+const resolvedConfig: UserConfig = (
+  defineVersionedConfig as unknown as (
+    configuration: VitepressConfigInterface & {
+      versionsConfig: {
+        current: string;
+        latest: string;
+        sources: string;
+        archive: string;
+        versions: Record<string, { label: string }>;
+        versionSwitcher: false;
+      };
+    },
+  ) => UserConfig
+)(config);
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+export default resolvedConfig;
