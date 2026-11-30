@@ -112,6 +112,72 @@ test("reports dynamic host configs without changing their source", () => {
   });
 });
 
+test.each([
+  {
+    host: "eslint",
+    path: "eslint.config.json",
+    source: `[
+  {
+    "files": ["src/**/*.css"],
+    "rules": {
+      "cssdoc/valid-doc-comments": ["error", {
+        "rules": { "undocumented-modifier": "warn" }
+      }]
+    }
+  }
+]`,
+    expected: {
+      ruleSeveritiesByTag: {
+        modifier: { "undocumented-surface": "warn" },
+      },
+    },
+  },
+  {
+    host: "stylelint",
+    path: ".stylelintrc.json",
+    source: `{
+  "overrides": [{
+    "files": ["src/**/*.css"],
+    "rules": {
+      "cssdoc/valid-doc-comments": [true, {
+        "rules": { "undocumented-part": "error" }
+      }]
+    }
+  }]
+}`,
+    expected: {
+      ruleSeveritiesByTag: {
+        part: { "undocumented-surface": "error" },
+      },
+    },
+  },
+] as const)(
+  "migrates $host host-rule options inside file-scoped config blocks",
+  ({ host, path, source, expected }) => {
+    const result = migrateCssDocHostConfigText(source, {
+      host,
+      sourceVersion: "0.20.x",
+      path,
+    });
+
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(result.content).not.toContain('"undocumented-modifier"');
+    expect(result.content).not.toContain('"undocumented-part"');
+    expect(parse(result.content)).toMatchObject(
+      host === "eslint"
+        ? [{ files: ["src/**/*.css"], rules: { "cssdoc/valid-doc-comments": ["error", expected] } }]
+        : {
+            overrides: [
+              {
+                files: ["src/**/*.css"],
+                rules: { "cssdoc/valid-doc-comments": [true, expected] },
+              },
+            ],
+          },
+    );
+  },
+);
+
 test("migrates deterministic legacy settings while preserving JSONC comments", () => {
   const source = `{
   // Keep the existing project settings.
