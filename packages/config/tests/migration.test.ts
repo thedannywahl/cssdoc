@@ -277,6 +277,92 @@ test("migrates private remarks with an existing divider and preserves continuati
   ).toEqual([true]);
 });
 
+test.each(["internal", "public"] as const)(
+  "migrates explicit %s record visibility",
+  (visibility) => {
+    const source = [
+      "/**",
+      " * @component button - Button summary.",
+      ` * @visibility ${visibility}`,
+      " */",
+      ".button {}",
+    ].join("\n");
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "src/button.css",
+    });
+
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(result.content).not.toContain("@visibility");
+    expect(result.content).toContain(
+      visibility === "internal"
+        ? "@component button {@private} - Button summary."
+        : "@component button - Button summary.",
+    );
+    const [entry] = parseCssDocs(result.content);
+    expect(entry?.visibility).toBe(visibility === "internal" ? "internal" : undefined);
+  },
+);
+
+test("reports visibility explanations without discarding them", () => {
+  const source = [
+    "/**",
+    " * @component button",
+    " * @visibility internal - Only for internal use.",
+    " */",
+    ".button {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  });
+  expect(result.report.files[0]?.issues[0]?.reason).toContain("has an explanation");
+});
+
+test("migrates visibility tags with an empty prose divider", () => {
+  const source = [
+    "/**",
+    " * @component button",
+    " * @visibility internal -",
+    " */",
+    ".button {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).not.toContain("@visibility");
+  expect(result.content).toContain("@component button {@private}");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports conflicting public visibility and a private record marker", () => {
+  const source = [
+    "/**",
+    " * @component button {@private}",
+    " * @visibility public",
+    " */",
+    ".button {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "conflicting-declarations" })],
+  });
+});
+
 test.each(["eslint", "stylelint"] as const)(
   "migrates static %s rule options and reports unknown settings",
   (host) => {

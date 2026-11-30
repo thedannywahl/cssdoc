@@ -114,16 +114,18 @@ Run the CSS source migration explicitly with the legacy source version:
 cssdoc migrate-source src/components.css --source-version 0.20.x
 ```
 
-The command rewrites one-to-one rule-ID renames that preserve suppression scope and safely converts
-legacy prose tags: it adds required dividers and maps `@usage`, `@compat`, `@a11y`, `@accessibility`,
-`@see`, and `@todo` to their 1.0 remark kinds, and maps `@privateRemarks` to a private `@remarks`
-block. It keeps tag-scoped legacy directive IDs and reports them, and unknown IDs, for review. It
-also reports ambiguous legacy `@remarks` blocks, unrecognized
-remark kinds, and any remaining missing prose dividers identified by the 1.0 parser. It leaves those
-comments unchanged for author review, adds the required divider to safe legacy `@example` tags, and
-converts `@example labels=[...]` headers to positional labels without changing example bodies. It
-flags invalid example headers, removed `{@label}` tags, standalone `@interaction`/`@alias` metadata,
-and removed `@demo` integrations for manual updates.
+The command rewrites one-to-one rule-ID renames that preserve suppression scope. It safely converts
+legacy prose tags by adding required dividers and mapping `@usage`, `@compat`, `@a11y`,
+`@accessibility`, `@see`, and `@todo` to their 1.0 remark kinds; it maps `@privateRemarks` to a
+private `@remarks` block. Isolated `@visibility internal` and `@visibility public` tags migrate to
+`{@private}` and an unmarked record, respectively; explanations and conflicts remain for review.
+Tag-scoped legacy directive IDs remain unchanged and, along with unknown IDs, are reported for
+review. The command also reports ambiguous legacy `@remarks` blocks, unrecognized remark kinds, and
+any remaining missing prose dividers identified by the 1.0 parser, leaving those comments unchanged
+for review. It adds the required divider to safe legacy `@example` tags and converts
+`@example labels=[...]` headers to positional labels without changing example bodies. It flags
+invalid example headers, removed `{@label}` tags, standalone `@interaction`/`@alias` metadata, and
+removed `@demo` integrations for manual updates.
 It writes a pending
 `.cssdoc-source-migration-journal.json` before editing, then records outcomes in
 `.cssdoc-source-migration-report.json`. Resume interrupted or reviewed runs with:

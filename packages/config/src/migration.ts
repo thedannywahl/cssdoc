@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
+import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
 import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
 import { Ajv, type ErrorObject } from "ajv";
@@ -167,6 +167,8 @@ const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
 const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["summary", "deprecated"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
+/** Built-in tags that open a documented record. */
+const RECORD_TAG_NAME_SET: ReadonlySet<string> = new Set(Object.keys(RECORD_TAGS));
 
 /** Hashes source or proposed content for migration provenance. */
 function sha256(value: string): string {
@@ -1126,6 +1128,206 @@ function inspectSafeLegacyProseTags(
   return { edits, ranges };
 }
 
+/** Returns the first record-name token from a legacy record header. */
+function firstHeaderToken(value: string): string {
+  const header = value.trimStart();
+  let end = 0;
+  while (end < header.length && header[end] !== " " && header[end] !== "\t") end++;
+  return header.slice(0, end);
+}
+
+/** Locates where a record-header privacy marker can be inserted safely. */
+function privateMarkerEdit(
+  source: string,
+  tag: AuthoredDocTag,
+): { edit?: SourceMigrationEdit; reason?: string } {
+  if (tag.span === undefined) {
+    return { reason: 'The record opener for "@visibility" has no source range.' };
+  }
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) {
+    return { reason: 'The record opener for "@visibility" has no source range.' };
+  }
+  const headerEnd = range.start + tag.headerText.length;
+  if (source.slice(range.start, headerEnd) !== tag.headerText) {
+    return { reason: 'The record opener for "@visibility" could not be mapped to its source.' };
+  }
+  const recordName = firstHeaderToken(tag.argument);
+  const tagNameEnd = range.start + tag.name.length + 1;
+  const nameStart = source.indexOf(recordName, tagNameEnd);
+  const nameEnd = nameStart + recordName.length;
+  if (
+    !recordName ||
+    nameStart < tagNameEnd ||
+    nameEnd > headerEnd ||
+    source.slice(tagNameEnd, nameStart).trim() !== "" ||
+    (nameEnd < headerEnd && source[nameEnd] !== " " && source[nameEnd] !== "\t")
+  ) {
+    return { reason: 'The record name for "@visibility" could not be mapped safely.' };
+  }
+  return tag.headerText.includes("{@private}")
+    ? {}
+    : { edit: { start: nameEnd, end: nameEnd, text: " {@private}" } };
+}
+
+/** Removes a standalone visibility line without touching comment framing or adjacent prose. */
+function visibilityLineEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; reason?: string } {
+  const lineStart =
+    Math.max(source.lastIndexOf("\n", range.start - 1), source.lastIndexOf("\r", range.start - 1)) +
+    1;
+  let lineEnd = source.length;
+  for (const newline of ["\n", "\r"]) {
+    const next = source.indexOf(newline, range.start);
+    if (next !== -1) lineEnd = Math.min(lineEnd, next);
+  }
+  const commentPrefix = source.slice(lineStart, range.start).trimEnd();
+  const afterHeader = source.slice(range.start + tag.headerText.length, lineEnd).trim();
+  const emptyDivider = tag.hasDivider && (afterHeader === "-" || afterHeader === "—");
+  if (
+    !commentPrefix.endsWith("*") ||
+    commentPrefix.slice(0, -1).trim() !== "" ||
+    (afterHeader !== "" && !emptyDivider)
+  ) {
+    return {
+      reason: 'The "@visibility" tag isn\'t an isolated comment line; review it manually.',
+    };
+  }
+  let end = lineEnd;
+  if (source[end] === "\r" && source[end + 1] === "\n") end += 2;
+  else if (end < source.length) end++;
+  return { edit: { start: lineStart, end, text: "" } };
+}
+
+/** Validates one record's legacy visibility value and ensures it has no attached explanation. */
+function validateVisibilityTags(
+  tags: readonly AuthoredDocTag[],
+): { visibility: "public" | "internal" } | { code: SourceMigrationIssue["code"]; reason: string } {
+  const tag = tags[0];
+  if (tags.length !== 1) {
+    return {
+      code: "ambiguous-legacy-syntax",
+      reason: 'Multiple "@visibility" tags conflict; resolve the record visibility manually.',
+    };
+  }
+  if (tag === undefined) {
+    return {
+      code: "unsupported-legacy-syntax",
+      reason: 'The legacy "@visibility" tag could not be read; review it manually.',
+    };
+  }
+  const visibility = tag?.argument.trim();
+  if (visibility !== "public" && visibility !== "internal") {
+    return {
+      code: "unsupported-legacy-syntax",
+      reason: `The legacy "@visibility" value "${visibility ?? ""}" isn't supported; review it manually.`,
+    };
+  }
+  if (tag?.proseText.trim()) {
+    return {
+      code: "ambiguous-legacy-syntax",
+      reason:
+        'The legacy "@visibility" tag has an explanation; preserve or rewrite it separately before removing the tag.',
+    };
+  }
+  return { visibility };
+}
+
+/** Resolves the record opener and privacy-marker edit for one visibility value. */
+function recordVisibilityMarkerEdit(
+  source: string,
+  record: ReturnType<typeof createIndex>["records"][number],
+  visibility: "public" | "internal",
+): { edit?: SourceMigrationEdit; issue?: { code: SourceMigrationIssue["code"]; reason: string } } {
+  const recordTag = (record.authoredDocTags ?? []).find((candidate) =>
+    RECORD_TAG_NAME_SET.has(candidate.name.toLowerCase()),
+  );
+  if (recordTag === undefined) {
+    return {
+      issue: {
+        code: "unsupported-legacy-syntax",
+        reason: 'The record opener for "@visibility" could not be located safely.',
+      },
+    };
+  }
+  if (visibility === "public" && recordTag.headerText.includes("{@private}")) {
+    return {
+      issue: {
+        code: "conflicting-declarations",
+        reason:
+          'The record has both "@visibility public" and "{@private}"; resolve its visibility manually.',
+      },
+    };
+  }
+  if (visibility === "public") return {};
+  const marker = privateMarkerEdit(source, recordTag);
+  return marker.reason === undefined
+    ? { edit: marker.edit }
+    : {
+        issue: { code: "unsupported-legacy-syntax", reason: marker.reason },
+      };
+}
+
+/** Migrates one record's legacy visibility declaration or returns a review issue. */
+function inspectVisibilityRecord(
+  source: string,
+  record: ReturnType<typeof createIndex>["records"][number],
+): {
+  edits: SourceMigrationEdit[];
+  issue?: SourceMigrationIssue;
+  range?: CssDocConfigMigrationRange;
+} {
+  const tags = (record.authoredDocTags ?? []).filter(
+    (tag) =>
+      tag.canonicalName?.toLowerCase() === "visibility" || tag.name.toLowerCase() === "visibility",
+  );
+  const tag = tags[0];
+  if (tag?.span === undefined) return { edits: [] };
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) return { edits: [] };
+  const fail = (code: SourceMigrationIssue["code"], reason: string) => ({
+    edits: [],
+    issue: { code, reason, ...range },
+    range,
+  });
+  const validation = validateVisibilityTags(tags);
+  if ("code" in validation) return fail(validation.code, validation.reason);
+  const marker = recordVisibilityMarkerEdit(source, record, validation.visibility);
+  const removal = visibilityLineEdit(source, tag, range);
+  const reason = marker.issue?.reason ?? removal.reason;
+  if (reason !== undefined) {
+    return fail(marker.issue?.code ?? "ambiguous-legacy-syntax", reason);
+  }
+  const edits = [marker.edit, removal.edit].filter(
+    (edit): edit is SourceMigrationEdit => edit !== undefined,
+  );
+  return { edits, range };
+}
+
+/** Migrates unambiguous record visibility tags to the record-header privacy marker. */
+function inspectLegacyVisibility(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+  ranges: CssDocConfigMigrationRange[];
+} {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  const ranges: CssDocConfigMigrationRange[] = [];
+  for (const record of index.records) {
+    const result = inspectVisibilityRecord(source, record);
+    edits.push(...result.edits);
+    if (result.issue !== undefined) issues.push(result.issue);
+    if (result.range !== undefined) ranges.push(result.range);
+  }
+  return { edits, issues, ranges };
+}
+
 /** Returns the raw label list from a legacy example header when its shape is exact. */
 function legacyExampleLabelValues(argument: string): string | undefined {
   const header = argument.trim();
@@ -1288,15 +1490,21 @@ function inspectLegacyTagSyntax(source: string): {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
     const safeTags = inspectSafeLegacyProseTags(source, index);
+    const visibility = inspectLegacyVisibility(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     return {
-      edits: [...safeTags.edits, ...examples.edits],
+      edits: [...safeTags.edits, ...visibility.edits, ...examples.edits],
       issues: [
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
         ...inspectLegacyModifierMetadata(source, index),
+        ...visibility.issues,
         ...examples.issues,
-        ...inspectMissingProseDividers(source, index, [...ambiguous.ranges, ...safeTags.ranges]),
+        ...inspectMissingProseDividers(source, index, [
+          ...ambiguous.ranges,
+          ...safeTags.ranges,
+          ...visibility.ranges,
+        ]),
       ],
     };
   } catch (error) {
