@@ -101,7 +101,6 @@ catalogs:
     "@codemirror/lang-css": ^6.3.1
     "@codemirror/lang-html": ^6.4.12
     "@codemirror/lang-json": ^6.0.2
-    "@codemirror/state": ^6.7.6
     "@codemirror/theme-one-dark": ^6.1.3
     "@eslint/markdown": ^9.0.0
     "@pantoken/css": ^0.4.9
@@ -110,21 +109,14 @@ catalogs:
     "@pantoken/plugin-simple-icons": ^0.3.18
     "@pantoken/tokens": ^0.8.4
     "@pantoken/vitepress": ^0.3.0
-    "@resvg/resvg-js": ^2.6.2
-    "@types/node": ^26.6.11
     codemirror: ^6.0.2
-    jsonc-parser: ^3.3.1
-    markdown-exit: ^2.1.3
     markdownlint-cli2: ^0.24.2
     mermaid: ^12.3.0
-    postcss: ^8.5.33
     simple-icons: ^16.38.0
-    typedoc: ^0.28.20
     typedoc-plugin-markdown: ^4.14.1
     typedoc-vitepress-theme: ^1.1.4
     vitepress: 2.0.0-alpha.21
     vitepress-plugin-llms: ^1.15.0
-    vue: ^3.5.45
 
 overrides:
   vite@*: "catalog:"
