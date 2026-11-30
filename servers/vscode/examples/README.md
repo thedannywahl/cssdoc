@@ -25,11 +25,11 @@ The original documented source with BEM modifiers, parts, custom properties, and
 
 ### **multi-example.ts** — Multi-Label Examples ✨
 
-Demonstrates the new multi-example feature with labeled examples.
+Demonstrates positional example labels and per-surface filtering.
 
 **What it shows:**
 
-- Using `@example Label: description` syntax to organize multiple use cases
+- Using `@example label - description` syntax to organize multiple use cases
 - Three components: alert, badge, button with varied examples
 - Example filtering via `cssdoc.jsonc` configuration
 - How examples appear differently in different output surfaces
@@ -39,13 +39,13 @@ Demonstrates the new multi-example feature with labeled examples.
 - Hover any component class (`.alert`, `.badge`, `.button`)
   - See all labeled examples in the hover tooltip
   - Each example shows with its label for context
-- Delete an `@example` line
-  - An "incomplete-example" diagnostic appears
+- Add an empty `@example -` tag
+  - An `empty-prose` diagnostic appears
   - Hover the diagnostic to see the problem
 - Delete the `@summary` tag on `.alert`
   - A "missing-summary" diagnostic appears
-- In `cssdoc.jsonc`, modify `exampleFilters.markdown`
-  - Remove an example label (e.g., "With Icon")
+- In `cssdoc.jsonc`, modify `render.exampleFilters.markdown.labels`
+  - Remove an example label (e.g., `with-icon`)
   - Examples are filtered per output surface
 
 ---
@@ -110,8 +110,8 @@ Shows how cssdoc works with CSS-in-JS tagged templates.
 - Add a new `@modifier badge--danger — Dangerous action`
   - Completion suggests the modifier
   - Add `.badge--danger { color: red; }` to match it
-- Delete an `@example` label
-  - Diagnostic flags the incomplete example
+- Add an empty `@example -` tag
+  - An `empty-prose` diagnostic appears
 
 ---
 
@@ -151,11 +151,8 @@ Configuration file controlling parser behavior and output filtering.
 **Key settings:**
 
 - **`modifierConvention`** — How modifiers are spelled ("bem", "rscss", or "bare")
-- **`exampleFilters`** — Which examples appear on each output surface
-  - `markdown` — Examples shown in Markdown API docs
-  - `html` — Examples in standalone HTML output
-  - `json` — Examples in JSON schema export
-  - Use labels to include specific examples, or `"*"` for all
+- **`render.exampleFilters`** — Which examples appear in Markdown, HTML, and editor hovers
+  - Use lowercase kebab-case labels to include specific examples, or `"all"` for every example
 - **`rules`** — Severity of doc-comment diagnostics
 
 ---
@@ -206,7 +203,7 @@ Configuration file controlling parser behavior and output filtering.
 | Remove the `— description` after a `@modifier`, `@part`, or `@csspart` | `undocumented-surface`          |
 | Delete the `{@link …}` from the deprecated `button--ghost`             | `deprecated-requires-canonical` |
 | Point an `@structure` selector at an undefined class                   | `structure-unknown-selector`    |
-| Delete an `@example` label or content                                  | `incomplete-example`            |
+| Add an empty `@example -` tag                                          | `empty-prose`                   |
 
 ---
 
@@ -223,9 +220,9 @@ export const myComponent = css`
    * @summary A brief description of the component.
    * @modifier my-component--variant — What this variant does.
    * @ref 1. An inline note or explanation.
-   * @example Basic: Default usage
+   * @example basic - Default usage
    * <div class="my-component">Content</div>
-   * @example With Variant: Styled variation
+   * @example with-variant - Styled variation
    * <div class="my-component my-component--variant">Content</div>
    */
   .my-component {
@@ -245,9 +242,9 @@ export const myComponent = css`
  * @summary A web component widget.
  * @csspart root — The main container.
  * @cssstate :state(open) — Expanded state.
- * @example Closed: Default state
+ * @example closed - Default state
  * <x-widget></x-widget>
- * @example Open: Expanded state
+ * @example open - Expanded state
  * <x-widget class="open"></x-widget>
  */
 export class Widget extends LitElement {
@@ -262,7 +259,7 @@ export class Widget extends LitElement {
  * @component form-field
  * @modifier form-field.-size-small — Compact field
  * @modifier form-field.-size-large — Spacious field
- * @example Sizes: Small to large
+ * @example sizes - Small to large
  * <input class="form-field -size-small"/>
  * <input class="form-field -size-large"/>
  */
@@ -276,8 +273,7 @@ export class Widget extends LitElement {
   so mentioning a tag like `@component` in a note is harmless.
 - Syntax highlighting and language features work in CSS, SCSS, Less, HTML, Vue, Svelte, Astro, Markdown,
   and JS/TS (both `className` usage and CSS-in-JS authoring).
-- Multi-example support (the `@example Label:` syntax) is a new feature; the parser is backward-compatible
-  with unlabeled examples.
+- Example labels are optional; unlabeled examples remain supported.
 
 ---
 
@@ -292,8 +288,8 @@ export class Widget extends LitElement {
 
 ## Tips & Tricks
 
-1. **Multiple examples** — Use labels to organize: `@example Basic:`, `@example Advanced:`, etc.
-2. **Example filtering** — Configure `exampleFilters` to show different examples per platform
+1. **Multiple examples** — Use lowercase labels: `@example basic -`, `@example advanced -`, etc.
+2. **Example filtering** — Configure `render.exampleFilters` to select examples per surface
 3. **Props in RSCSS** — The `propValueSeparator` lets you split `.form--size-large` into prop=`size`, value=`large`
 4. **States vs modifiers** — Use `@cssstate` for `:state()` and pseudo-classes, `@modifier` for class-based variations
 5. **Refs** — Use `@ref N.` to annotate inline comments: `padding: 1em; /* @ref 1 */` then document with `@ref 1. ...`

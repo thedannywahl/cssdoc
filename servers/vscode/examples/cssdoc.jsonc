@@ -1,6 +1,6 @@
 {
-  // A fully-enumerated cssdoc config for the demo. Every value below is the built-in default, spelled
-  // out for reference — deleting this whole file would behave identically. See the schema for details:
+  // A playground config showing common cssdoc settings. Remove options you don't need; see the schema
+  // for details:
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
   "configVersion": 1,
 
@@ -55,11 +55,11 @@
     "propValueSeparator": "-",
   },
 
-  // Per-rule severity overrides: "off" | "warn" | "error". Every rule is listed at its default.
+  // Per-rule severity overrides: "off" | "warn" | "error".
   "rules": {
-    "missing-summary": "warn", // a documented component has no @summary
+    "missing-summary": "warn", // a documented component has no summary
     "undocumented-surface": "warn", // a documented CSS surface has no matching description
-    "incomplete-example": "warn", // an @example is missing a description or content
+    "empty-prose": "warn", // a prose tag has no description or content
     "deprecated-requires-canonical": "warn", // @deprecated modifier without a {@link} replacement
     "surface-not-found": "warn", // a documented name never appears in the stylesheet
     "unknown-modifier": "warn", // a used modifier isn't documented on the component
@@ -76,37 +76,37 @@
     "cssdoc-directive": "warn", // a `cssdoc-expect-error` directive matched no problem
   },
 
-  // Control which example labels appear on different output surfaces (Markdown, HTML, JSON, etc.).
-  // This feature allows different platforms to show different subsets of examples.
-  // - Use example label names (the text after @example) to include specific examples
-  // - Use "*" to include all examples
-  // - Omitted surfaces get all examples by default
-  // Default: {} (all examples everywhere)
-  "exampleFilters": {
-    // For Markdown output (via @cssdoc/markdown), include these labeled examples
-    "markdown": [
-      "Basic",
-      "Default",
-      "Basic Input",
-      "Basic Select",
-      "Size Small",
-      "Size Large",
-      "Variant Outline",
-      "Variant Filled",
-      "Error State",
-      "Success State",
-      "Disabled State",
-      "Styled Parts",
-      "With Label",
-      "Grouped Toggles",
-      "With Icon",
-      "Off State",
-      "On State",
-    ],
-    // For HTML output (via @cssdoc/html), include everything
-    "html": ["*"],
-    // For JSON schema export (via @cssdoc/json), include the most essential examples
-    "json": ["Basic", "Default", "With Icon", "Off State", "On State", "Styled Parts"],
+  // Filter examples independently for Markdown, HTML, and editor hovers.
+  "render": {
+    "exampleFilters": {
+      "markdown": {
+        "labels": [
+          "basic",
+          "default",
+          "basic-input",
+          "basic-select",
+          "size-small",
+          "size-large",
+          "variant-outline",
+          "variant-filled",
+          "error-state",
+          "success-state",
+          "disabled-state",
+          "styled-parts",
+          "with-label",
+          "grouped-toggles",
+          "with-icon",
+          "off-state",
+          "on-state",
+        ],
+        "includeUnlabeled": false,
+      },
+      "html": "all",
+      "hover": {
+        "labels": ["basic", "default", "with-icon", "off-state", "on-state", "styled-parts"],
+        "includeUnlabeled": false,
+      },
+    },
   },
 
   // Enforce a case on names: a preset ("pascalCase", "camelCase", "lowercase") or a custom regex.

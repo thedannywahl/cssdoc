@@ -6,7 +6,7 @@
 //   - Remove the "— The rail…" text after ..... "undocumented-surface" on the
 //     `@csspart track` ..........................  track part (a part needs a description)
 //   - Hover <x-switch> ......................... See all examples in hover card
-//   - Delete an @example line .................. "incomplete-example" diagnostic appears
+//   - Add a bare `@example -` tag .............. "empty-prose" diagnostic appears
 import { LitElement, css, html } from "lit";
 import type { CSSResult, TemplateResult } from "lit";
 
@@ -18,11 +18,11 @@ import type { CSSResult, TemplateResult } from "lit";
  * @cssstate :state(on) — Set on the host while the switch is on.
  * @cssstate :state(disabled) — Set on the host while the switch is disabled.
  * @sealed
- * @example Off State: Default toggle position
+ * @example off-state - Default toggle position
  * <x-switch></x-switch>
- * @example On State: Toggle activated
+ * @example on-state - Toggle activated
  * <x-switch class="on"></x-switch>
- * @example Styled Parts: Customizing with ::part()
+ * @example styled-parts - Customizing with ::part()
  * ```html
  * <style>
  *   x-switch::part(track) {
@@ -35,14 +35,14 @@ import type { CSSResult, TemplateResult } from "lit";
  * </style>
  * <x-switch class="on"></x-switch>
  * ```
- * @example With Label: Toggle with descriptive label
+ * @example with-label - Toggle with descriptive label
  * <label>
  *   <x-switch></x-switch>
  *   <span>Enable notifications</span>
  * </label>
- * @example Disabled State: Non-interactive toggle
+ * @example disabled-state - Non-interactive toggle
  * <x-switch class="disabled" aria-disabled="true"></x-switch>
- * @example Grouped Toggles: Multiple switches in settings
+ * @example grouped-toggles - Multiple switches in settings
  * <fieldset>
  *   <legend>Preferences</legend>
  *   <div>
@@ -55,7 +55,7 @@ import type { CSSResult, TemplateResult } from "lit";
  *     <label><x-switch></x-switch> Analytics</label>
  *   </div>
  * </fieldset>
- * @example Sizes: Different scale variations
+ * @example sizes - Different scale variations
  * <div class="switch-sizes">
  *   <x-switch style="--scale: 0.75;"></x-switch>
  *   <x-switch class="on"></x-switch>

@@ -9,9 +9,8 @@
  * ========================================================================== */
 
 /**
- * @component button
- * @summary The primary action control.
- * @remarks One button per primary action; secondary actions use `button--secondary`.
+ * @component button - The primary action control.
+ * @remarks usage - Keep one button per primary action; secondary actions use `button--secondary`.
  * @modifier button--secondary — A lower-emphasis action.
  * @modifier button--danger — A destructive action.
  * @modifier button--ghost — @deprecated {@link button--secondary}
@@ -19,7 +18,7 @@
  * @cssstate :disabled — The control can't be activated.
  * @cssproperty --button-radius — The corner radius.
  * @defaultValue 4px
- * @a11y The button is accessible by default, but you can add `aria-label` or `aria-labelledby` to provide a more descriptive label for screen readers.
+ * @remarks a11y - The button is accessible by default, but you can add `aria-label` or `aria-labelledby` to provide a more descriptive label for screen readers.
  * @since 1.0.0
  * @example
  * ```html
@@ -54,7 +53,7 @@
 }
 
 /* TRY these edits to the button doc comment above (the JSDoc block):
- *   - Delete the `@summary` line ............... "missing-summary" on .button
+ *   - Delete the summary from the header ....... "missing-summary" on .button
  *   - Remove the "— A destructive action." .... "undocumented-surface" on
  *     text after `@modifier button--danger` ....  button--danger
  *   - Delete `{@link button--secondary}` from .. "deprecated-requires-canonical"
@@ -72,8 +71,7 @@
 }
 
 /**
- * @component card
- * @summary A content surface that groups related information.
+ * @component card - A content surface that groups related information.
  * @modifier card--featured — A promoted card with extra emphasis.
  * @part .card__title — The heading row.
  * @part .card__body — The main content.
@@ -130,8 +128,7 @@
  */
 
 /**
- * @component nav
- * @summary Horizontal site navigation bar.
+ * @component nav - Horizontal site navigation bar.
  * @part .nav__link — One navigation link.
  * @stage stable
  */
@@ -145,8 +142,7 @@
 }
 
 /**
- * @component page
- * @summary Full-page shell with nav and main content area.
+ * @component page - Full-page shell with nav and main content area.
  * @structure
  * .page {
  *   @component nav

@@ -27,32 +27,32 @@ export const formField: string = css`
    * @modifier form-field.-state-error — Error state with red styling
    * @modifier form-field.-state-success — Success state with green styling
    * @modifier form-field.-state-disabled — Disabled state (non-interactive)
-   * @example Basic Input: Default form field
+   * @example basic-input - Default form field
    * <input class="form-field" type="text" placeholder="Enter text"/>
-   * @example Size Small: Compact spacing
+   * @example size-small - Compact spacing
    * <input class="form-field -size-small" type="text" placeholder="Small"/>
-   * @example Size Large: Prominent field
+   * @example size-large - Prominent field
    * <input class="form-field -size-large" type="text" placeholder="Large"/>
-   * @example Variant Outline: Outlined border
+   * @example variant-outline - Outlined border
    * <input class="form-field -variant-outline" type="text" placeholder="Outlined"/>
-   * @example Variant Filled: Filled background
+   * @example variant-filled - Filled background
    * <input class="form-field -variant-filled" type="text" placeholder="Filled"/>
-   * @example Variant Flat: Minimal styling
+   * @example variant-flat - Minimal styling
    * <input class="form-field -variant-flat" type="text" placeholder="Flat"/>
-   * @example Error State: Validation error styling
+   * @example error-state - Validation error styling
    * <input class="form-field -state-error" type="text" value="Invalid input"/>
-   * @example Success State: Valid input confirmation
+   * @example success-state - Valid input confirmation
    * <input class="form-field -state-success" type="text" value="✓ Valid"/>
-   * @example Disabled State: Non-interactive field
+   * @example disabled-state - Non-interactive field
    * <input class="form-field -state-disabled" type="text" value="Disabled" disabled/>
-   * @example Combined: Multiple modifiers on one element
+   * @example combined - Multiple modifiers on one element
    * <input class="form-field -size-large -variant-outline" type="text" placeholder="Large outlined"/>
-   * @example With Label: Complete form control
+   * @example with-label - Complete form control
    * <div class="form-field-wrapper">
    *   <label for="name">Full Name</label>
    *   <input class="form-field -size-medium -variant-outline" id="name" type="text" placeholder="John Doe"/>
    * </div>
-   * @example Focus State: Interactive demonstration
+   * @example focus-state - Interactive demonstration
    * <input class="form-field -variant-outline" type="text" placeholder="Click to focus" autofocus/>
    */
   .form-field {
@@ -160,21 +160,21 @@ export const selectControl: string = css`
    * @modifier select-control.-search-enabled — Searchable select (with filter input)
    * @modifier select-control.-multi-select — Multiple selection mode
    * @modifier select-control.-open — Expanded dropdown state (via pseudo-class or data attr)
-   * @example Basic Select: Default dropdown
+   * @example basic-select - Default dropdown
    * <select class="select-control">
    *   <option>Option 1</option>
    *   <option>Option 2</option>
    *   <option>Option 3</option>
    * </select>
-   * @example Searchable: With built-in search
+   * @example searchable - With built-in search
    * <input class="select-control -search-enabled" type="text" placeholder="Search options..."/>
-   * @example Multi-Select: Multiple selection
+   * @example multi-select - Multiple selection
    * <select class="select-control -multi-select" multiple>
    *   <option>CSS</option>
    *   <option>JavaScript</option>
    *   <option>HTML</option>
    * </select>
-   * @example Sizes: Small to large variants
+   * @example sizes - Small to large variants
    * <select class="select-control -size-small">
    *   <option>Small</option>
    * </select>
@@ -184,7 +184,7 @@ export const selectControl: string = css`
    * <select class="select-control -size-large">
    *   <option>Large</option>
    * </select>
-   * @example Open State: Expanded dropdown
+   * @example open-state - Expanded dropdown
    * <select class="select-control -open">
    *   <option selected>Expanded</option>
    *   <option>Option A</option>
@@ -244,17 +244,17 @@ export const textareaControl: string = css`
    * @modifier textarea-control.-size-large — Large textarea (10 rows)
    * @modifier textarea-control.-variant-resize-none — Prevent resizing
    * @modifier textarea-control.-variant-resize-vertical — Only vertical resize
-   * @example Default Textarea: Standard multi-line input
+   * @example default-textarea - Standard multi-line input
    * <textarea class="textarea-control" placeholder="Enter text..."></textarea>
-   * @example With Rows: Specified height
+   * @example with-rows - Specified height
    * <textarea class="textarea-control" rows="6" placeholder="Multi-line input..."></textarea>
-   * @example Size Small: Compact variant
+   * @example size-small - Compact variant
    * <textarea class="textarea-control -size-small" placeholder="Small textarea..."></textarea>
-   * @example Size Large: Spacious variant
+   * @example size-large - Spacious variant
    * <textarea class="textarea-control -size-large" placeholder="Large textarea..."></textarea>
-   * @example No Resize: Fixed dimensions
+   * @example no-resize - Fixed dimensions
    * <textarea class="textarea-control -variant-resize-none" placeholder="Cannot resize..."></textarea>
-   * @example Monospace: Code input variant
+   * @example monospace - Code input variant
    * <textarea class="textarea-control" style="font-family: monospace;" placeholder="Enter code..."></textarea>
    */
   .textarea-control {

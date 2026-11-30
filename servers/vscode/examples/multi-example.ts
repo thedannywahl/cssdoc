@@ -1,13 +1,12 @@
 // A comprehensive demonstration of cssdoc's multi-example feature with labeled examples.
-// The @example tag now supports labels (Markdown links: `@example Label: description`)
-// to organize and distinguish between multiple use cases. When configured with exampleFilters,
-// different output surfaces (Markdown, HTML, etc.) can render different subsets of examples.
+// In 1.0, example labels use positional metadata: `@example basic - description`.
+// When configured with render.exampleFilters, output surfaces can render different subsets.
 //
 // FEATURES TO TRY:
 //   - Hover any .alert class ................... See all labeled examples in the tooltip
-//   - Delete an @example line ............. "incomplete-example" diagnostic appears
-//   - Add @example with no label (old style)... Still works; mixed style is supported
-//   - Modify cssdoc.json exampleFilters ....... See which examples render in Markdown vs HTML
+//   - Add a bare `@example -` tag .............. "empty-prose" diagnostic appears
+//   - Add an unlabelled example ................. Labels are optional
+//   - Modify render.exampleFilters .............. See which examples render per surface
 
 /** CSS template tag used by the embedded-CSS example. */
 const css = String.raw;
@@ -21,37 +20,37 @@ export const alertComponent: string = css`
    * @modifier alert--warning — Cautionary message requiring user attention.
    * @modifier alert--error — Error or critical state requiring action.
    * @modifier alert--info — Neutral informational message.
-   * @example Basic: Default informational alert
+   * @example basic - Default informational alert
    * <div class="alert">
    *   <p>This is an informational alert.</p>
    * </div>
-   * @example Success: Positive confirmation
+   * @example success - Positive confirmation
    * <div class="alert alert--success">
    *   <p>✓ Operation completed successfully!</p>
    * </div>
-   * @example Warning: Cautionary state
+   * @example warning - Cautionary state
    * <div class="alert alert--warning">
    *   <p>⚠ This action cannot be undone.</p>
    * </div>
-   * @example Error: Critical state
+   * @example error - Critical state
    * <div class="alert alert--error">
    *   <p>✗ Unable to process your request.</p>
    * </div>
-   * @example With Icon: Alert with leading icon
+   * @example with-icon - Alert with leading icon
    * <div class="alert alert--warning">
    *   <span class="alert__icon">⚠</span>
    *   <p>Warning: Please review before continuing.</p>
    * </div>
-   * @example With Close Button: Dismissable variant
+   * @example with-close-button - Dismissable variant
    * <div class="alert alert--info">
    *   <p>Notification message</p>
    *   <button class="alert__close" aria-label="Close alert">×</button>
    * </div>
-   * @example Compact: Minimal space usage
+   * @example compact - Minimal space usage
    * <div class="alert alert--success" data-compact="true">
    *   <p>Saved!</p>
    * </div>
-   * @example Full Width: Spans entire container
+   * @example full-width - Spans entire container
    * <div class="alert alert--error" style="width: 100%;">
    *   <p>Critical: System error detected.</p>
    * </div>
@@ -126,21 +125,21 @@ export const badgeComponent: string = css`
    * @modifier badge--success — Positive/success state badge.
    * @modifier badge--warning — Warning/caution state badge.
    * @modifier badge--error — Error/critical state badge.
-   * @example Tag: Default neutral badge
+   * @example tag - Default neutral badge
    * <span class="badge">New</span>
-   * @example Primary: Brand-colored badge
+   * @example primary - Brand-colored badge
    * <span class="badge badge--primary">Featured</span>
-   * @example Status: Status indicator badge
+   * @example status - Status indicator badge
    * <span class="badge badge--success">Active</span>
-   * @example With Count: Numerical badge (like notification count)
+   * @example with-count - Numerical badge (like notification count)
    * <span class="badge badge--error">5</span>
-   * @example Category: Multiple badges for categorization
+   * @example category - Multiple badges for categorization
    * <span class="badge badge--primary">CSS</span>
    * <span class="badge badge--primary">Components</span>
    * <span class="badge badge--primary">Docs</span>
-   * @example Outlined: Subtle badge styling
+   * @example outlined - Subtle badge styling
    * <span class="badge badge--secondary">Optional</span>
-   * @example Large: Prominent badge
+   * @example large - Prominent badge
    * <span class="badge badge--warning" data-size="lg">Warning</span>
    */
   .badge {
@@ -191,30 +190,30 @@ export const buttonComponent: string = css`
    * @modifier button--large — Large button for prominence.
    * @modifier button--small — Small button for compact layouts.
    * @modifier button--disabled — Disabled state button.
-   * @example Primary Action: Default primary button
+   * @example primary-action - Default primary button
    * <button class="button button--primary">Click me</button>
-   * @example Secondary Action: Alternative action button
+   * @example secondary-action - Alternative action button
    * <button class="button button--secondary">Learn more</button>
-   * @example Size Variants: Different sizes
+   * @example size-variants - Different sizes
    * <button class="button button--small">Small</button>
    * <button class="button">Regular</button>
    * <button class="button button--large">Large</button>
-   * @example With Icon: Button with leading icon
+   * @example with-icon - Button with leading icon
    * <button class="button button--primary">
    *   <span class="button__icon">→</span>
    *   Next
    * </button>
-   * @example Group: Multiple buttons in context
+   * @example group - Multiple buttons in context
    * <div class="button-group">
    *   <button class="button button--secondary">Cancel</button>
    *   <button class="button button--primary">Submit</button>
    * </div>
-   * @example Loading State: Disabled with spinner
+   * @example loading-state - Disabled with spinner
    * <button class="button button--primary" disabled>
    *   <span class="button__spinner"></span>
    *   Loading...
    * </button>
-   * @example Link Style: Semantic button styled as link
+   * @example link-style - Semantic button styled as link
    * <button class="button button--link">Forgot password?</button>
    */
   .button {
