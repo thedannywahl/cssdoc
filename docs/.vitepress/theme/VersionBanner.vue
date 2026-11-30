@@ -47,10 +47,7 @@ onBeforeUnmount(() => {
 }
 
 .docs-version-banner {
-  z-index: var(--vp-z-index-nav);
-  position: relative;
   display: flex;
-  align-items: center;
   justify-content: center;
   gap: 0.35rem;
   min-height: 2.25rem;
@@ -60,7 +57,6 @@ onBeforeUnmount(() => {
   background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-1);
   font-size: 0.875rem;
-  text-align: center;
 }
 
 .docs-version-banner--next strong {
