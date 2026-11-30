@@ -22,7 +22,7 @@
   "hidePageHeader": true,
   "hideBreadcrumbs": true,
   "useCodeBlocks": true,
-  "validation": { "notDocumented": true },
+  "validation": { "notDocumented": false },
   "packagesRequiringDocumentation": [
     "@cssdoc/core",
     "@cssdoc/index",
