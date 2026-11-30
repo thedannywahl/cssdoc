@@ -119,7 +119,7 @@ export const parseStructureRecordRef = (
       name: string;
       /** Authored profile or cardinality suffix. */
       profile?: string;
-      /** Whether the reference is marked private. */
+      /** Whether the reference is restricted to its parent. */
       private?: boolean;
     }
   | undefined => {
@@ -133,7 +133,7 @@ export const parseStructureRecordRef = (
       kind: typed.groups.kind === "name" ? "component" : typed.groups.kind,
       name: typed.groups.identifier,
       profile: typed.groups.profile,
-      private: Boolean(typed.groups.private),
+      private: Boolean(typed.groups.restricted),
     };
   }
 
@@ -143,7 +143,7 @@ export const parseStructureRecordRef = (
   return {
     name: shorthand.groups.identifier,
     profile: shorthand.groups.profile,
-    private: Boolean(shorthand.groups.private),
+    private: Boolean(shorthand.groups.restricted),
   };
 };
 

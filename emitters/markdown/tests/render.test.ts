@@ -75,7 +75,7 @@ test("renders resolved and unresolved record references with cardinality and nes
       selector: ".card",
       children: [
         { selector: "@badge:optional", children: [] },
-        { selector: "@component panel:many", children: [] },
+        { selector: "@component panel:many restricted", children: [] },
         { selector: ".item", colocated: "#shell", children: [] },
         {
           selector: "",

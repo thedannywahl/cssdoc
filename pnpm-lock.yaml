@@ -963,6 +963,9 @@ importers:
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.33
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

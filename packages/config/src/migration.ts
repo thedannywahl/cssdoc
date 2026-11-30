@@ -15,6 +15,7 @@ import {
   type JSONPath,
   type ParseError,
 } from "jsonc-parser";
+import { parse as parsePostcss, type AtRule } from "postcss";
 
 import { cssDocSchema } from "./schema.ts";
 
@@ -136,6 +137,9 @@ const SHA256: RegExp = /^[a-f\d]{64}$/u;
 const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
 /** Matches the legacy comma-separated member-name list. */
 const LEGACY_MEMBER_NAMES: RegExp = /^[\w-]+(?:\s*,\s*[\w-]+)*$/u;
+/** Matches a supported nested @member prelude with its legacy trailing restriction marker. */
+const LEGACY_STRUCTURE_MEMBER_ARGUMENT: RegExp =
+  /^[\w-]+(?::[\w-]+)?(?::(?:one-or-more|more):max-\d+|:max-\d+|:(?:optional|opt|many|one-or-more|more))?\s+private$/u;
 /** Validates the complete proposed config against the published schema. */
 const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
@@ -1028,6 +1032,58 @@ function sourceRangeForSpan(
   return start === undefined || end === undefined ? undefined : { start, end };
 }
 
+/** Finds the UTF-16 offset at the start of a 1-based line, accepting all CSS line endings. */
+function lineStartOffset(source: string, line: number): number | undefined {
+  if (!Number.isInteger(line) || line < 1) return undefined;
+  let start = 0;
+  for (let current = 1; current < line; current++) {
+    const lf = source.indexOf("\n", start);
+    const cr = source.indexOf("\r", start);
+    const ending = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr);
+    if (ending === -1) return undefined;
+    start = ending + (source[ending] === "\r" && source[ending + 1] === "\n" ? 2 : 1);
+  }
+  return start;
+}
+
+/** Finds the offset of the next CSS line ending or the end of the source. */
+function lineEndOffset(source: string, start: number): number {
+  const lf = source.indexOf("\n", start);
+  const cr = source.indexOf("\r", start);
+  return lf === -1 ? (cr === -1 ? source.length : cr) : cr === -1 ? lf : Math.min(lf, cr);
+}
+
+/** Maps an offset inside an authored tag's text to the original CSS source. */
+function sourceOffsetFromTagText(
+  source: string,
+  tag: AuthoredDocTag,
+  tagTextOffset: number,
+): number | undefined {
+  if (
+    tag.span === undefined ||
+    !Number.isInteger(tagTextOffset) ||
+    tagTextOffset < 0 ||
+    tagTextOffset > tag.text.length
+  ) {
+    return undefined;
+  }
+  const precedingText = tag.text.slice(0, tagTextOffset);
+  const lineIndex = (precedingText.match(/\r\n|\r|\n/gu) ?? []).length;
+  const tagLineStart =
+    Math.max(precedingText.lastIndexOf("\n"), precedingText.lastIndexOf("\r")) + 1;
+  const tagLineEnd = lineEndOffset(tag.text, tagLineStart);
+  const tagLine = tag.text.slice(tagLineStart, tagLineEnd);
+  const sourceLine = tag.span.start.line + lineIndex;
+  const sourceLineStart = lineStartOffset(source, sourceLine);
+  if (sourceLineStart === undefined) return undefined;
+  const sourceLineEnd = lineEndOffset(source, sourceLineStart);
+  const sourceLineText = source.slice(sourceLineStart, sourceLineEnd);
+  const tagColumn = sourceLineText.indexOf(tagLine);
+  if (tagColumn === -1) return undefined;
+  const offset = sourceLineStart + tagColumn + tagTextOffset - tagLineStart;
+  return offset <= sourceLineEnd ? offset : undefined;
+}
+
 /** Whether a remarks tag needs author review. */
 function hasAmbiguousLegacyRemark(tag: AuthoredDocTag): boolean {
   if (tag.canonicalName !== "remarks") return false;
@@ -1757,6 +1813,126 @@ function inspectLegacyMembershipRestrictions(
   return { edits, issues };
 }
 
+/** Creates a source-mapped migration issue for one nested structure restriction. */
+function structureRestrictionIssue(
+  range: CssDocConfigMigrationRange,
+  reason: string,
+): SourceMigrationIssue {
+  return {
+    code: "unsupported-legacy-syntax",
+    reason,
+    start: range.start,
+    end: range.end,
+  };
+}
+
+/** Rewrites a supported legacy marker on one nested structure member reference. */
+function legacyStructureRestrictionEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+  rule: AtRule,
+): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
+  const params = rule.params.trimEnd();
+  if (!params.endsWith(" private")) return {};
+  if (!LEGACY_STRUCTURE_MEMBER_ARGUMENT.test(params)) {
+    return {
+      issue: structureRestrictionIssue(
+        range,
+        "The nested @member restriction uses unsupported syntax; rewrite it with the trailing `restricted` keyword.",
+      ),
+    };
+  }
+  const start = rule.source?.start?.offset;
+  if (start === undefined) {
+    return {
+      issue: structureRestrictionIssue(
+        range,
+        "The nested @member restriction couldn't be mapped to its source.",
+      ),
+    };
+  }
+  const paramsStart = start + 1 + rule.name.length + (rule.raws.afterName?.length ?? 0);
+  const rawParams = tag.text.slice(paramsStart, paramsStart + rule.params.length);
+  const markerStart = params.lastIndexOf("private");
+  if (
+    rawParams !== rule.params ||
+    tag.text.slice(paramsStart + markerStart, paramsStart + markerStart + 7) !== "private"
+  ) {
+    return {
+      issue: structureRestrictionIssue(
+        range,
+        "The nested @member restriction couldn't be mapped to its source.",
+      ),
+    };
+  }
+  const sourceStart = sourceOffsetFromTagText(source, tag, paramsStart + markerStart);
+  if (sourceStart === undefined) {
+    return {
+      issue: structureRestrictionIssue(
+        range,
+        "The nested @member restriction couldn't be mapped to its source.",
+      ),
+    };
+  }
+  return {
+    edit: {
+      start: sourceStart,
+      end: sourceStart + "private".length,
+      text: "restricted",
+    },
+  };
+}
+
+/** Inspects one structure tag for safely migratable nested restriction markers. */
+function inspectLegacyStructureRestrictionTag(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  if (tag.canonicalName !== "structure" || tag.span === undefined) {
+    return { edits: [], issues: [] };
+  }
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) return { edits: [], issues: [] };
+  try {
+    const edits: SourceMigrationEdit[] = [];
+    const issues: SourceMigrationIssue[] = [];
+    parsePostcss(tag.text).walkAtRules((rule) => {
+      if (rule.name.toLowerCase() !== "member") return;
+      const result = legacyStructureRestrictionEdit(source, tag, range, rule);
+      if (result.edit !== undefined) edits.push(result.edit);
+      if (result.issue !== undefined) issues.push(result.issue);
+    });
+    return { edits, issues };
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+    return tag.text.includes("private")
+      ? {
+          edits: [],
+          issues: [
+            structureRestrictionIssue(
+              range,
+              "The @structure body couldn't be parsed to locate a legacy restriction safely.",
+            ),
+          ],
+        }
+      : { edits: [], issues: [] };
+  }
+}
+
+/** Migrates legacy restriction markers on nested @member structure references. */
+function inspectLegacyStructureRestrictions(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const tags = index.records.flatMap((record) => record.authoredDocTags ?? []);
+  const results = tags.map((tag) => inspectLegacyStructureRestrictionTag(source, tag));
+  return {
+    edits: results.flatMap(({ edits }) => edits),
+    issues: results.flatMap(({ issues }) => issues),
+  };
+}
+
 /** Migrates legacy example-label headers and reports removed inline label tags. */
 function inspectLegacyExampleSyntax(
   source: string,
@@ -1814,6 +1990,7 @@ function inspectLegacyTagSyntax(source: string): {
     const visibility = inspectLegacyVisibility(source, index);
     const members = inspectLegacyMembers(source, index);
     const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
+    const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     return {
       edits: [
@@ -1822,6 +1999,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...visibility.edits,
         ...members.edits,
         ...membershipRestrictions.edits,
+        ...structureRestrictions.edits,
         ...examples.edits,
       ],
       issues: [
@@ -1832,6 +2010,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...visibility.issues,
         ...members.issues,
         ...membershipRestrictions.issues,
+        ...structureRestrictions.issues,
         ...examples.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,

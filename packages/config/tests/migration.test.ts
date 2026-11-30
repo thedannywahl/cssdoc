@@ -145,6 +145,64 @@ test("migrates positional membership restrictions to explicit metadata", () => {
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
+test("migrates nested @structure restrictions with source-preserving offsets", () => {
+  const source = [
+    "/**",
+    " * @component tabs",
+    " * @structure",
+    " * .tabs {",
+    " *   @member tab:more:max-4 private {}",
+    " * }",
+    " */",
+    ".tabs {}",
+  ].join("\r\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+
+  expect(result.content).toContain(" *   @member tab:more:max-4 restricted {}");
+  expect(result.content).not.toContain(" @member tab:more:max-4 private");
+  expect(parseCssDocs(result.content)[0]).toMatchObject({
+    structure: [
+      {
+        selector: ".tabs",
+        children: [
+          {
+            selector: "@component tabs.tab restricted",
+            cardinality: "one-or-more-max-4",
+            children: [],
+          },
+        ],
+      },
+    ],
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("reports unsupported nested @structure restriction syntax without rewriting it", () => {
+  const source = [
+    "/**",
+    " * @component tabs",
+    " * @structure",
+    " * .tabs {",
+    " *   @member tab, panel private {}",
+    " * }",
+    " */",
+    ".tabs {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/tabs.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "unsupported-legacy-syntax" })],
+  });
+});
+
 test("reports prose that could be mistaken for positional membership metadata", () => {
   const source = [
     "/**",

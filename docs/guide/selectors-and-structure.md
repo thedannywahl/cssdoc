@@ -180,8 +180,7 @@ outside a table), or when it lives in a different file/sheet than its parent.
 }
 ```
 
-A trailing `private` keyword — named after TypeScript's own scoping keyword, "only usable within the
-declaring scope" — marks the member as **never valid standalone or under a different parent**:
+The `{@restricted}` marker marks the member as **never valid standalone or under a different parent**:
 
 ```css
 /**
@@ -247,6 +246,11 @@ Use `{@restricted}` when the relationship is only valid inside the parent. This 
 validation, not output visibility.
 
 ## Structure trees
+
+Inside `@structure`, mark a nested `@member` reference with the trailing keyword `restricted` when
+that member is only valid under the declared parent (for example, `@member tab restricted {}`). This
+uses the same restriction vocabulary as `@member` and `@memberOf` metadata. The source migrator
+rewrites the legacy trailing `private` keyword to `restricted`.
 
 ```css
 /**

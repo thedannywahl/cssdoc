@@ -176,7 +176,7 @@ bracket-aware selector tokens. `CSSDOC_CUSTOM_PROPERTY_TAG_NAME` matches the bro
 custom-property names accepted in doc tags. `CSSDOC_QUALIFIED_REFERENCE` matches the
 dot-separated reference segments accepted in structure tags.
 `CSSDOC_TYPED_STRUCTURE_REFERENCE` and `CSSDOC_SHORTHAND_STRUCTURE_REFERENCE`
-match structure reference bodies and capture their optional profiles and privacy flags.
+match structure reference bodies and capture their optional profiles and restriction flags.
 `CSS_CLASS_ATTRIBUTE_SELECTOR` matches a class attribute selector and captures its operator and value.
 `CSSDOC_STRUCTURE_SLOT` matches default and named slot selectors in structure nodes.
 `CSSDOC_ELEMENT_TAG` matches a lowercase ASCII element name with letters, digits, and hyphens,

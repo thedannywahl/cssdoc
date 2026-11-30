@@ -429,8 +429,8 @@ const normalizedStructureRefSelector = (ref: {
   name: string;
   private?: boolean;
 }): string => {
-  if (ref.kind) return `@${ref.kind} ${ref.name}${ref.private ? " private" : ""}`;
-  return `@${ref.name}${ref.private ? " private" : ""}`;
+  if (ref.kind) return `@${ref.kind} ${ref.name}${ref.private ? " restricted" : ""}`;
+  return `@${ref.name}${ref.private ? " restricted" : ""}`;
 };
 
 /** Adds cardinality metadata to record refs throughout a structure tree. */

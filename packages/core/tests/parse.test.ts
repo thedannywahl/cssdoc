@@ -3161,20 +3161,23 @@ test.each([
   expect(explicit).toEqual(expected);
 });
 
-test("@structure preserves private member flags after cardinality", () => {
+test("@structure accepts restricted member markers after cardinality", () => {
   expect(
-    parseStructure(".root { @member button:more:max-4 private {} }", parsePostcss, "root"),
+    parseStructure(".root { @member button:more:max-4 restricted {} }", parsePostcss, "root"),
   ).toEqual([
     {
       selector: ".root",
       children: [
         {
-          selector: "@component root.button private",
+          selector: "@component root.button restricted",
           cardinality: "one-or-more-max-4",
           children: [],
         },
       ],
     },
+  ]);
+  expect(parseStructure(".root { @member button private {} }", parsePostcss, "root")).toEqual([
+    { selector: ".root", children: [] },
   ]);
 });
 

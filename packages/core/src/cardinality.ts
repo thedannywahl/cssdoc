@@ -25,9 +25,9 @@ export const STRUCTURE_CARDINALITY =
   /:(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))\s*$/u as NamedRegExp<
     LocalCaptureNames["cardinality.STRUCTURE_CARDINALITY"]
   >;
-/** Matches a trailing cardinality and optional private marker in structure parameters. */
+/** Matches a trailing cardinality and optional restriction marker in structure parameters. */
 const TRAILING_CARDINALITY =
-  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<private>private))?\s*$/u as NamedRegExp<
+  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<restricted>restricted))?\s*$/u as NamedRegExp<
     LocalCaptureNames["cardinality.TRAILING_CARDINALITY"]
   >;
 /** Captures the maximum from a bounded zero-or-more cardinality. */
@@ -58,7 +58,7 @@ export function cardinalityFromMatch(groups: CardinalityGroups): Cardinality | u
   return undefined;
 }
 
-/** Separate a trailing cardinality from structure parameters, retaining any private marker. */
+/** Separate a trailing cardinality from structure parameters, retaining any restriction marker. */
 export function splitTrailingCardinality(raw: string): {
   params: string;
   cardinality?: Cardinality;
@@ -68,7 +68,7 @@ export function splitTrailingCardinality(raw: string): {
   if (!match?.groups || !match.groups.base) return { params: trimmed };
   const card = cardinalityFromMatch(match.groups);
   if (!card) return { params: trimmed };
-  const suffix = match.groups.private ? " private" : "";
+  const suffix = match.groups.restricted ? " restricted" : "";
   return { params: `${match.groups.base.trim()}${suffix}`.trim(), cardinality: card };
 }
 

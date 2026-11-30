@@ -228,18 +228,19 @@ const STRUCTURE_REF_TYPED_CUSTOM_MEDIA =
   >;
 /** Parses a structure member name and optional metadata. */
 const STRUCTURE_MEMBER =
-  /^(?<name>[\w-]+)(?::(?<profile>[\w-]+))?(?:\s+(?<private>private))?$/u as NamedRegExp<
+  /^(?<name>[\w-]+)(?::(?<profile>[\w-]+))?(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
     LocalCaptureNames["grammar.STRUCTURE_MEMBER"]
   >;
 /** Parses the typed form of a structure record reference. */
 const TYPED =
-  /^(?:component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
+  /^(?:component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+restricted)?$/u as NamedRegExp<
     LocalCaptureNames["grammar.TYPED"]
   >;
 /** Parses the shorthand form of a structure record reference. */
-const SHORTHAND = /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+private)?$/u as NamedRegExp<
-  LocalCaptureNames["grammar.SHORTHAND"]
->;
+const SHORTHAND =
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+restricted)?$/u as NamedRegExp<
+    LocalCaptureNames["grammar.SHORTHAND"]
+  >;
 /** Matches the co-location selector marker. */
 const COLOC = /:is\((?<selector>[^,)]+)\)/u as NamedRegExp<LocalCaptureNames["grammar.COLOC"]>;
 
@@ -1810,9 +1811,9 @@ function resolveStructureMemberRef(
   if (!m) return undefined;
   const name = requiredCapture(m.groups.name);
   const { profile } = m.groups;
-  const privateFlag = Boolean(m.groups.private);
+  const restricted = Boolean(m.groups.restricted);
   return {
-    selector: `@component ${currentParent}.${name}${profile ? `:${profile}` : ""}${privateFlag ? " private" : ""}`,
+    selector: `@component ${currentParent}.${name}${profile ? `:${profile}` : ""}${restricted ? " restricted" : ""}`,
     cardinality: cardSplit.cardinality,
   };
 }

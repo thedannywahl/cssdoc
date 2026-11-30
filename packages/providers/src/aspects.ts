@@ -289,12 +289,12 @@ const globMatch = (pattern: string, value: string): boolean => {
 const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 /** Parses a typed structure reference with a custom-media profile. */
 const TYPED_CUSTOM_MEDIA =
-  /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
+  /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
     LocalCaptureNames["aspects.TYPED_CUSTOM_MEDIA"]
   >;
 /** Parses a shorthand structure reference with a custom-media profile. */
 const SHORTHAND_CUSTOM_MEDIA =
-  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<private>private))?$/u as NamedRegExp<
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
     LocalCaptureNames["aspects.SHORTHAND_CUSTOM_MEDIA"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
@@ -1080,7 +1080,7 @@ function parseStructureRecordRef(selector: string): StructureRecordRef | undefin
       kind: typedCustomMedia.groups.kind === "name" ? "component" : typedCustomMedia.groups.kind,
       name: typedCustomMedia.groups.identifier,
       profile: typedCustomMedia.groups.profile,
-      private: Boolean(typedCustomMedia.groups.private),
+      private: Boolean(typedCustomMedia.groups.restricted),
     };
   }
 
@@ -1090,7 +1090,7 @@ function parseStructureRecordRef(selector: string): StructureRecordRef | undefin
     return {
       name: shorthandCustomMedia.groups.identifier,
       profile: shorthandCustomMedia.groups.profile,
-      private: Boolean(shorthandCustomMedia.groups.private),
+      private: Boolean(shorthandCustomMedia.groups.restricted),
     };
   }
 

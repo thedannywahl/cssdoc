@@ -42,14 +42,14 @@ export const CSSDOC_SHADOW_PART_SELECTOR = /::part\(\s*(?<name>[\w\-]+)\s*\)/u a
 export const CSSDOC_SCANNED_PSEUDO_SELECTOR = /::?[\w\-]+(?<arguments>\([^)]*\))?/u as NamedRegExp<
   CaptureNames["CSSDOC_SCANNED_PSEUDO_SELECTOR"]
 >;
-/** Typed structure reference body with kind, name, profile, and privacy captures */
+/** Typed structure reference body with kind, name, profile, and restriction captures */
 export const CSSDOC_TYPED_STRUCTURE_REFERENCE =
-  /(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<private>private))?/u as NamedRegExp<
+  /(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<restricted>restricted))?/u as NamedRegExp<
     CaptureNames["CSSDOC_TYPED_STRUCTURE_REFERENCE"]
   >;
-/** Shorthand structure reference body with name, profile, and privacy captures */
+/** Shorthand structure reference body with name, profile, and restriction captures */
 export const CSSDOC_SHORTHAND_STRUCTURE_REFERENCE =
-  /(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<private>private))?/u as NamedRegExp<
+  /(?<identifier>[\w\-]+(?:\.[\w\-]+)*)(?::(?<profile>[\w\-]+))?(?:\s+(?<restricted>restricted))?/u as NamedRegExp<
     CaptureNames["CSSDOC_SHORTHAND_STRUCTURE_REFERENCE"]
   >;
 /** Class name accepted for base-class and scoped-part inference */
@@ -241,7 +241,8 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
     tier: 2,
     regex: CSSDOC_TYPED_STRUCTURE_REFERENCE,
 
-    description: "Typed structure reference body with kind, name, profile, and privacy captures",
+    description:
+      "Typed structure reference body with kind, name, profile, and restriction captures",
     composedFrom: [
       "STRUCTURE_RECORD_KIND",
       "CSSDOC_QUALIFIED_REFERENCE",
@@ -250,7 +251,7 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
     ],
     fixtures: {
       passes: [
-        { input: "component menu.item:compact private" },
+        { input: "component menu.item:compact restricted" },
         { input: "utility spacing" },
         { input: "declaration tokens:compact" },
       ],
@@ -268,13 +269,13 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
     tier: 2,
     regex: CSSDOC_SHORTHAND_STRUCTURE_REFERENCE,
 
-    description: "Shorthand structure reference body with name, profile, and privacy captures",
+    description: "Shorthand structure reference body with name, profile, and restriction captures",
     composedFrom: ["CSSDOC_QUALIFIED_REFERENCE", "COLON", "ALPHANUMERIC_EXTENDED"],
     fixtures: {
       passes: [
-        { input: "menu.item:compact private" },
+        { input: "menu.item:compact restricted" },
         { input: "spacing" },
-        { input: "menu.item private" },
+        { input: "menu.item restricted" },
       ],
       fails: [
         { input: ".menu", reason: "empty first segment" },

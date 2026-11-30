@@ -6,7 +6,7 @@ export interface CaptureNames {
   "cardinality.BOUNDED_MAX": "max";
   "cardinality.BOUNDED_ONE_OR_MORE_MAX": "max";
   "cardinality.STRUCTURE_CARDINALITY": "card" | "kw" | "max" | "oomKw" | "oomMax";
-  "cardinality.TRAILING_CARDINALITY": "base" | "kw" | "max" | "oomMax" | "private";
+  "cardinality.TRAILING_CARDINALITY": "base" | "kw" | "max" | "oomMax" | "restricted";
   "compile.INLINE_CUSTOM_MEDIA_PARAMS": "name" | "query";
   "customMedia.TYPED_STRUCTURE_MEDIA": "identifier" | "kind" | "profile";
   "customMedia.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
@@ -31,7 +31,7 @@ export interface CaptureNames {
   "grammar.SHORTHAND": "identifier";
   "grammar.SPLIT_MODIFIER_ARG_ALIAS": "alias" | "description";
   "grammar.SPLIT_PART_ARG_ALIAS": "alias" | "selector";
-  "grammar.STRUCTURE_MEMBER": "name" | "private" | "profile";
+  "grammar.STRUCTURE_MEMBER": "name" | "profile" | "restricted";
   "grammar.STRUCTURE_REF_CUSTOM_MEDIA": "profile";
   "grammar.STRUCTURE_REF_PROFILE": "profile";
   "grammar.STRUCTURE_REF_TYPED": "identifier" | "profile";

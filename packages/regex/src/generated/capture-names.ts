@@ -27,14 +27,14 @@ export interface CaptureNames {
   CSSDOC_SCANNED_PSEUDO_SELECTOR: "arguments";
   CSSDOC_SELECTOR: "selector";
   CSSDOC_SHADOW_PART_SELECTOR: "name";
-  CSSDOC_SHORTHAND_REFERENCE: "identifier" | "private" | "profile";
-  CSSDOC_SHORTHAND_STRUCTURE_REFERENCE: "identifier" | "private" | "profile";
+  CSSDOC_SHORTHAND_REFERENCE: "identifier" | "profile" | "restricted";
+  CSSDOC_SHORTHAND_STRUCTURE_REFERENCE: "identifier" | "profile" | "restricted";
   CSSDOC_SLOT_NAME: "name";
   CSSDOC_STRUCTURE_SLOT: "name";
   CSSDOC_STRUCTURE_SLOT_FULL: "name";
   CSSDOC_TAG_NAME: "tag";
-  CSSDOC_TYPED_REFERENCE: "identifier" | "kind" | "private" | "profile";
-  CSSDOC_TYPED_STRUCTURE_REFERENCE: "identifier" | "kind" | "private" | "profile";
+  CSSDOC_TYPED_REFERENCE: "identifier" | "kind" | "profile" | "restricted";
+  CSSDOC_TYPED_STRUCTURE_REFERENCE: "identifier" | "kind" | "profile" | "restricted";
   CSSDOC_VARIANT_NAME: "name";
   CSS_CLASS_ATTRIBUTE_SELECTOR: "bareValue" | "doubleValue" | "operator" | "singleValue";
   CSS_CLASS_REFERENCE: "name";

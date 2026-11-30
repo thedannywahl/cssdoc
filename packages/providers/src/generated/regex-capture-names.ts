@@ -2,8 +2,8 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "aspects.SHORTHAND_CUSTOM_MEDIA": "identifier" | "private" | "profile";
-  "aspects.TYPED_CUSTOM_MEDIA": "identifier" | "kind" | "private" | "profile";
+  "aspects.SHORTHAND_CUSTOM_MEDIA": "identifier" | "profile" | "restricted";
+  "aspects.TYPED_CUSTOM_MEDIA": "identifier" | "kind" | "profile" | "restricted";
   "directives.DIRECTIVE": "kind" | "rules";
   "mdn.VALUE_TYPE": "name";
 }

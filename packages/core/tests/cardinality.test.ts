@@ -18,10 +18,13 @@ test.each([
   expect(cardinalityIsDashed(cardinality)).toBe(dashed);
 });
 
-test("splits only valid trailing cardinalities and preserves private markers", () => {
-  expect(splitTrailingCardinality("  button:opt private  ")).toEqual({
-    params: "button private",
+test("splits only valid trailing cardinalities and preserves restriction markers", () => {
+  expect(splitTrailingCardinality("  button:opt restricted  ")).toEqual({
+    params: "button restricted",
     cardinality: "optional",
+  });
+  expect(splitTrailingCardinality("button:opt private")).toEqual({
+    params: "button:opt private",
   });
   expect(splitTrailingCardinality("button:more:max-02")).toEqual({
     params: "button",

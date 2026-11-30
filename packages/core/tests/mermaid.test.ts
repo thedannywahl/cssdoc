@@ -8,6 +8,11 @@ test("parses typed and shorthand record references and rejects invalid selectors
     name: "card",
     profile: "compact",
   });
+  expect(parseStructureRecordRef("@component card restricted")).toMatchObject({
+    name: "card",
+    private: true,
+  });
+  expect(parseStructureRecordRef("@component card private")).toBeUndefined();
   expect(parseStructureRecordRef("@card")).toMatchObject({ name: "card" });
   expect(parseStructureRecordRef(".card")).toBeUndefined();
   expect(parseStructureRecordRef("@")).toBeUndefined();

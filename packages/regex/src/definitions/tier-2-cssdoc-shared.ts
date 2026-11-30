@@ -10,12 +10,12 @@ import type { NamedRegExp, PatternDefinition } from "../types.ts";
 
 /** Complete typed structure reference. */
 export const CSSDOC_TYPED_REFERENCE =
-  /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?(?:\s+(?<private>private))?$/u as NamedRegExp<
+  /^(?<kind>component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
     CaptureNames["CSSDOC_TYPED_REFERENCE"]
   >;
 /** Complete shorthand structure reference. */
 export const CSSDOC_SHORTHAND_REFERENCE =
-  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?(?:\s+(?<private>private))?$/u as NamedRegExp<
+  /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
     CaptureNames["CSSDOC_SHORTHAND_REFERENCE"]
   >;
 /** Complete default or named structure slot. */
@@ -77,7 +77,7 @@ export const TIER_2_CSSDOC_SHARED_PATTERNS: Record<string, PatternDefinition> = 
       passes: [
         { input: "component a" },
         { input: "name menu.item" },
-        { input: "utility alert:compact private" },
+        { input: "utility alert:compact restricted" },
       ],
       fails: [
         { input: "component", reason: "outside the token grammar" },
@@ -91,7 +91,7 @@ export const TIER_2_CSSDOC_SHARED_PATTERNS: Record<string, PatternDefinition> = 
     regex: CSSDOC_SHORTHAND_REFERENCE,
     description: "Complete shorthand structure reference",
     fixtures: {
-      passes: [{ input: "a" }, { input: "menu.item" }, { input: "alert:compact private" }],
+      passes: [{ input: "a" }, { input: "menu.item" }, { input: "alert:compact restricted" }],
       fails: [
         { input: "?", reason: "outside the token grammar" },
         { input: "a:", reason: "outside the token grammar" },

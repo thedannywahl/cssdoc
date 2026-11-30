@@ -331,17 +331,19 @@ test("preserves selector scanning captures and strips functional pseudo selector
 test("preserves typed and shorthand structure reference captures", () => {
   const typed = CSSDOC_TYPED_REFERENCE;
   const shorthand = CSSDOC_SHORTHAND_REFERENCE;
-  expect(typed.exec("component menu.item:compact private")?.slice(1)).toEqual([
+  expect(typed.exec("component menu.item:compact restricted")?.slice(1)).toEqual([
     "component",
     "menu.item",
     "compact",
-    "private",
+    "restricted",
   ]);
-  expect(shorthand.exec("menu.item:compact private")?.slice(1)).toEqual([
+  expect(shorthand.exec("menu.item:compact restricted")?.slice(1)).toEqual([
     "menu.item",
     "compact",
-    "private",
+    "restricted",
   ]);
+  expect(typed.test("component menu.item:compact private")).toBe(false);
+  expect(shorthand.test("menu.item:compact private")).toBe(false);
 });
 
 describe("Pattern Definitions", () => {

@@ -38,7 +38,8 @@
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
     "ajv": "catalog:",
-    "jsonc-parser": "catalog:"
+    "jsonc-parser": "catalog:",
+    "postcss": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
