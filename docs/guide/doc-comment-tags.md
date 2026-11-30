@@ -164,11 +164,13 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@memberOf <name> [private]`                             | Declares this record a member of `<name>`'s family                        | authored               |
 | `@members <name>, <name>, …`                             | Declares this record's members, from the parent's side                    | authored               |
 
-`@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope` add
-prose to surfaces found in CSS; they don't create model entries. A `@cssstate` subject must be a
-custom state name, pseudo-class, state-prefixed class, or ARIA/data-state attribute selector that
-matches a selector in the record. Invalid subjects and valid subjects with no match are reported
-separately. `@container`, `@supports`, and
+`@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope`
+add prose to surfaces found in CSS; they don't create model entries. `@cssproperty` adds property
+documentation to the record and merges it with matching CSS `@property` registrations. Registered
+`@property` definitions without an authored `@cssproperty` description are reported as undocumented
+surfaces. A `@cssstate` subject must be a custom state name, pseudo-class, state-prefixed class, or
+ARIA/data-state attribute selector that matches a selector in the record. Invalid subjects and valid
+subjects with no match are reported separately. `@container`, `@supports`, and
 `@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.

@@ -133,6 +133,35 @@ test("undocumented CSS states use the shared surface rule and cssstate scope", (
   ).toBe(false);
 });
 
+test("undocumented registered properties use the cssproperty surface scope", () => {
+  const index = createIndex(`/** @component card - A card. */
+.card {}
+@property --card-progress {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}`);
+  const diagnostic = lintModel(index).find(
+    (item) => item.rule === "undocumented-surface" && item.tag === "cssproperty",
+  );
+  expect(diagnostic?.message).toContain("--card-progress");
+  expect(diagnostic?.fix?.edits[0].text).toContain("@cssproperty --card-progress");
+  expect(
+    lintModel(index, undefined, undefined, undefined, index, undefined, {
+      cssproperty: { "undocumented-surface": "off" },
+    }).some((item) => item.rule === "undocumented-surface" && item.tag === "cssproperty"),
+  ).toBe(false);
+  const authoredOnly = createIndex(`/** @component card
+ * @cssproperty --card-color - A card color.
+ */
+.card {}`);
+  expect(
+    lintModel(authoredOnly).some(
+      (item) => item.rule === "undocumented-surface" && item.tag === "cssproperty",
+    ),
+  ).toBe(false);
+});
+
 test("authored CSS state subjects resolve against selectors and report invalid or missing states", () => {
   const matched = createIndex(
     `/** @component button

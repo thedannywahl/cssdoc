@@ -1647,6 +1647,7 @@ export const record = {
         ...undocumentedStateDiagnostics(info),
         ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
+        ...undocumentedCssPropertyDiagnostics(info),
       ];
       structureDiagnostics(info, context, recordDiagnostics);
       recordDiagnostics.push(
@@ -2746,6 +2747,25 @@ function undocumentedAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
           }),
         ],
   );
+}
+
+/** Reports AST-derived registered properties without an authored description. */
+function undocumentedCssPropertyDiagnostics(info: RecordInfo): Diagnostic[] {
+  return info.entry.cssPropertiesDeclared.flatMap(({ name, description }) => {
+    const span = info.memberSpans.get(memberKey("property", name));
+    if (!span || description?.trim()) return [];
+    return [
+      warn({
+        aspect: "custom-property",
+        rule: "undocumented-surface",
+        tag: "cssproperty",
+        message: `Registered custom property "${name}" of "${info.entry.name}" has no @cssproperty description.`,
+        record: info.entry.name,
+        span,
+        fix: scaffoldDocLine(info.span, `@cssproperty ${name} — TODO.`),
+      }),
+    ];
+  });
 }
 
 /** Providers for documented shadow parts. */

@@ -7,24 +7,24 @@ one place.
 
 ## Rules
 
-| Rule                             | Fires when                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `missing-summary`                | A record has no `@summary`.                                                                                  |
-| `undocumented-surface`           | An AST-derived modifier, part, shadow part, state, pseudo-element, or supported at-rule lacks documentation. |
-| `deprecated-requires-canonical`  | A deprecated modifier has no canonical replacement (`{@link -x}`) or note.                                   |
-| `surface-not-found`              | An authored selector or at-rule surface description has no matching CSS surface.                             |
-| `duplicate-record-id`            | A record id appears more than once for the same kind.                                                        |
-| `duplicate-record-id-cross-kind` | A record id is shared across multiple kinds.                                                                 |
-| `structure-unknown-selector`     | `@structure` references an unknown selector/class target.                                                    |
-| `reference-not-found`            | A `@structure` reference, membership, or affects target doesn't resolve to a record.                         |
-| `ambiguous-reference`            | An unqualified reference or relationship matches multiple records.                                           |
-| `unknown-annotation-ref`         | A `@ref` points at no row in the local `@annotations` legend.                                                |
-| `readonly-redefinition`          | A `@readonly` record redefines a declaration in a later rule.                                                |
-| `sealed-reset-value`             | A `@sealed` record uses disallowed reset-like keywords.                                                      |
-| `invalid-default-value`          | A registered property's default value doesn't match its syntax grammar.                                      |
-| `invalid-property-value`         | A custom-property assignment doesn't match the registered syntax grammar.                                    |
-| `invalid-fallback-value`         | A `var(--x, fallback)` fallback doesn't match the registered syntax grammar.                                 |
-| `cssdoc-directive`               | An expectation matched no diagnostic, or a directive names an unknown or inapplicable rule.                  |
+| Rule                             | Fires when                                                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `missing-summary`                | A record has no `@summary`.                                                                                                 |
+| `undocumented-surface`           | An AST-derived modifier, part, state, pseudo-element, registered custom property, or supported at-rule lacks documentation. |
+| `deprecated-requires-canonical`  | A deprecated modifier has no canonical replacement (`{@link -x}`) or note.                                                  |
+| `surface-not-found`              | An authored selector or at-rule surface description has no matching CSS surface.                                            |
+| `duplicate-record-id`            | A record id appears more than once for the same kind.                                                                       |
+| `duplicate-record-id-cross-kind` | A record id is shared across multiple kinds.                                                                                |
+| `structure-unknown-selector`     | `@structure` references an unknown selector/class target.                                                                   |
+| `reference-not-found`            | A `@structure` reference, membership, or affects target doesn't resolve to a record.                                        |
+| `ambiguous-reference`            | An unqualified reference or relationship matches multiple records.                                                          |
+| `unknown-annotation-ref`         | A `@ref` points at no row in the local `@annotations` legend.                                                               |
+| `readonly-redefinition`          | A `@readonly` record redefines a declaration in a later rule.                                                               |
+| `sealed-reset-value`             | A `@sealed` record uses disallowed reset-like keywords.                                                                     |
+| `invalid-default-value`          | A registered property's default value doesn't match its syntax grammar.                                                     |
+| `invalid-property-value`         | A custom-property assignment doesn't match the registered syntax grammar.                                                   |
+| `invalid-fallback-value`         | A `var(--x, fallback)` fallback doesn't match the registered syntax grammar.                                                |
+| `cssdoc-directive`               | An expectation matched no diagnostic, or a directive names an unknown or inapplicable rule.                                 |
 
 ## Usage
 
