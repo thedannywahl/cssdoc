@@ -49,6 +49,19 @@ test("migrates safe source-directive renames and reports scoped or unknown rule 
   expect(rerun.report).toEqual(result.report);
 });
 
+test("reports unparsable CSS for review while preserving safe directive edits", () => {
+  const source = "/* cssdoc-disable private-member-orphaned */\n.x {";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/components.css",
+  });
+
+  expect(result.content).toContain("restricted-member-outside-structure");
+  const file = result.report.files[0];
+  expect(file?.status).toBe("needs-review");
+  expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
+});
+
 test.each(["eslint", "stylelint"] as const)(
   "migrates static %s rule options and reports unknown settings",
   (host) => {

@@ -133,6 +133,71 @@ test("migrates CSS directives atomically and preserves review state on rerun", (
   });
 });
 
+test("reports ambiguous legacy remarks while applying safe source and config migrations", () => {
+  withProject((root) => {
+    const css = [
+      "/* cssdoc-disable private-member-orphaned */",
+      "/**",
+      " * @component Tabs",
+      " * @remarks usage",
+      " * Use the arrow keys to move between tabs.",
+      " * @remarks Roving focus keeps tab navigation efficient.",
+      " * @summary Tabs for switching between panels.",
+      " * @a11y Ensure the active tab is announced.",
+      " * @remarks compat - Supports horizontal and vertical orientation.",
+      " */",
+      ".tabs {}",
+    ].join("\n");
+    writeFileSync(join(root, "cssdoc.json"), '{ "rules": { "missing-summary": "error" } }\n');
+    writeFileSync(join(root, "tabs.css"), css);
+
+    const configResult = migrateConfigFiles({
+      root,
+      files: ["cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+    const sourceResult = migrateCssDocDirectiveFiles({
+      root,
+      files: ["tabs.css"],
+      sourceVersion: "0.20.x",
+    });
+
+    expect(configResult.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toContain('"configVersion": 1');
+    expect(sourceResult.changedFiles).toEqual(["tabs.css"]);
+    expect(readFileSync(join(root, "tabs.css"), "utf8")).toContain(
+      "cssdoc-disable restricted-member-outside-structure",
+    );
+    const sourceFile = sourceResult.report.files[0];
+    expect(sourceFile?.status).toBe("needs-review");
+    const issueCodes = sourceFile?.issues.map(({ code }) => code);
+    expect(issueCodes).toContain("ambiguous-legacy-syntax");
+    expect(issueCodes).toContain("unsupported-legacy-syntax");
+    const issue = sourceFile?.issues.find(({ code }) => code === "ambiguous-legacy-syntax");
+    expect(
+      readFileSync(join(root, "tabs.css"), "utf8").slice(issue?.range?.start, issue?.range?.end),
+    ).toContain("@remarks usage");
+    expect(readFileSync(join(root, "tabs.css"), "utf8")).toContain(
+      "@remarks compat - Supports horizontal and vertical orientation.",
+    );
+
+    const reportBeforeRerun = readFileSync(
+      join(root, ".cssdoc-source-migration-report.json"),
+      "utf8",
+    );
+    const sourceRerun = migrateCssDocDirectiveFiles({
+      root,
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(sourceRerun.changedFiles).toEqual([]);
+    expect(sourceRerun.report).toEqual(sourceResult.report);
+    expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
+      reportBeforeRerun,
+    );
+  });
+});
+
 test("migrated directives preserve suppression scope and reasons", () => {
   withProject((root) => {
     const source = [

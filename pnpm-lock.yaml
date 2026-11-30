@@ -948,6 +948,9 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../core
+      '@cssdoc/index':
+        specifier: workspace:*
+        version: link:../index
       '@cssdoc/providers':
         specifier: workspace:*
         version: link:../providers

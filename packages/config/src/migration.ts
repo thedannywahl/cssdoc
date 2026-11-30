@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
-import { highlightDirectives } from "@cssdoc/providers";
+import { createIndex } from "@cssdoc/index";
+import { highlightDirectives, lintModel } from "@cssdoc/providers";
 import { Ajv, type ErrorObject } from "ajv";
 import {
   applyEdits,
@@ -983,7 +984,110 @@ function applyDirectiveMigration(
   return { content, issues: fileIssues };
 }
 
-/** Migrates only source-directive rule IDs whose replacement preserves their suppression scope. */
+/** Converts a 1-based source position into a UTF-16 offset. */
+function sourceOffset(
+  source: string,
+  position: { line: number; column: number },
+): number | undefined {
+  if (!Number.isInteger(position.line) || !Number.isInteger(position.column)) return undefined;
+  if (position.line < 1 || position.column < 1) return undefined;
+  let lineStart = 0;
+  for (let line = 1; line < position.line; line++) {
+    const lineEnding = source.indexOf("\n", lineStart);
+    if (lineEnding === -1) return undefined;
+    lineStart = lineEnding + 1;
+  }
+  const lineEnding = source.indexOf("\n", lineStart);
+  const lineEnd = lineEnding === -1 ? source.length : lineEnding;
+  const offset = lineStart + position.column - 1;
+  return offset <= lineEnd ? offset : undefined;
+}
+
+/** Maps an index source span into offsets in the original CSS file. */
+function sourceRangeForSpan(
+  source: string,
+  span: { start: { line: number; column: number }; end: { line: number; column: number } },
+): CssDocConfigMigrationRange | undefined {
+  const start = sourceOffset(source, span.start);
+  const end = sourceOffset(source, span.end);
+  return start === undefined || end === undefined ? undefined : { start, end };
+}
+
+/** Finds undivided remarks whose legacy meaning can't be inferred safely. */
+function inspectAmbiguousRemarks(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { issues: DirectiveMigrationIssue[]; ranges: CssDocConfigMigrationRange[] } {
+  const issues: DirectiveMigrationIssue[] = [];
+  const ranges: CssDocConfigMigrationRange[] = [];
+
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      if (
+        tag.canonicalName !== "remarks" ||
+        tag.hasDivider ||
+        (!tag.argument.trim() && !tag.proseText.trim()) ||
+        tag.span === undefined
+      ) {
+        continue;
+      }
+      const range = sourceRangeForSpan(source, tag.span);
+      if (range === undefined) continue;
+      ranges.push(range);
+      issues.push({
+        code: "ambiguous-legacy-syntax",
+        reason:
+          'An undivided "@remarks" block is ambiguous between legacy prose and a 1.0 remark kind; review whether to use "@remarks - prose" or "@remarks <kind> - prose".',
+        ...range,
+      });
+    }
+  }
+  return { issues, ranges };
+}
+
+/** Reports 1.0 missing-divider diagnostics that do not belong to an ambiguous remarks block. */
+function inspectMissingProseDividers(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  ambiguousRemarks: readonly CssDocConfigMigrationRange[],
+): DirectiveMigrationIssue[] {
+  const issues: DirectiveMigrationIssue[] = [];
+  for (const diagnostic of lintModel(index)) {
+    if (diagnostic.rule !== "missing-prose-divider" || diagnostic.span === undefined) continue;
+    const range = sourceRangeForSpan(source, diagnostic.span);
+    if (range === undefined) continue;
+    if (ambiguousRemarks.some(({ start, end }) => range.start >= start && range.start < end)) {
+      continue;
+    }
+    issues.push({
+      code: "unsupported-legacy-syntax",
+      reason: `The 1.0 parser requires an explicit prose divider here: ${diagnostic.message}`,
+      ...range,
+    });
+  }
+  return issues;
+}
+
+/** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
+function inspectLegacyTagSyntax(source: string): DirectiveMigrationIssue[] {
+  try {
+    const index = createIndex(source);
+    const ambiguous = inspectAmbiguousRemarks(source, index);
+    return [...ambiguous.issues, ...inspectMissingProseDividers(source, index, ambiguous.ranges)];
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+    return [
+      {
+        code: "unsupported-legacy-syntax",
+        reason: "The CSS source could not be parsed for 1.0 doc-tag migration; review it manually.",
+        start: 0,
+        end: source.length,
+      },
+    ];
+  }
+}
+
+/** Migrates safe source-directive renames and reports source grammar requiring author review. */
 export function migrateCssDocDirectivesText(
   source: string,
   options: CssDocDirectiveMigrationOptions,
@@ -992,7 +1096,8 @@ export function migrateCssDocDirectivesText(
   if (previous !== undefined) return previous;
   const { path, sourceVersion } = options;
   const beforeSha256 = sha256(source);
-  const { edits, issues } = inspectDirectiveRules(source);
+  const { edits, issues: directiveIssues } = inspectDirectiveRules(source);
+  const issues = [...directiveIssues, ...inspectLegacyTagSyntax(source)];
   const migrated = applyDirectiveMigration(source, edits, issues, path);
   const file: CssDocConfigMigrationFile = {
     path,
