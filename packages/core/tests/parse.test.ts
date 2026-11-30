@@ -3634,14 +3634,14 @@ test("@usage, @compat, and @related populate their fields", () => {
   ]);
 });
 
-test("@memberOf parses the bare and legacy private forms", () => {
+test("@memberOf parses the bare and restricted forms", () => {
   const [cell] = parseCssDocs(
     `/**\n * @component table-cell\n * @memberOf table\n */\n.table-cell {}`,
   );
   expect(cell.memberOf).toEqual({ component: "table", private: false });
 
   const [item] = parseCssDocs(
-    `/**\n * @component side-nav-bar-item\n * @memberOf side-nav-bar private\n */\n.side-nav-bar-item {}`,
+    `/**\n * @component side-nav-bar-item\n * @memberOf side-nav-bar {@restricted}\n */\n.side-nav-bar-item {}`,
   );
   expect(item.memberOf).toEqual({ component: "side-nav-bar", private: true });
 
@@ -3670,9 +3670,17 @@ test("legacy @members input no longer creates membership in the 1.0 parser", () 
   expect(tabs.memberDeclarations).toBeUndefined();
 });
 
-test("@member appends repeatable parent-side member declarations with the legacy marker", () => {
+test("positional private no longer restricts membership in the 1.0 parser", () => {
+  const [tabs, panel] = parseCssDocs(
+    `/**\n * @component tabs\n * @member panel private\n */\n.tabs {}\n/**\n * @component panel\n * @memberOf tabs private\n */\n.panel {}`,
+  );
+  expect(tabs.members).toBeUndefined();
+  expect(panel.memberOf).toBeUndefined();
+});
+
+test("@member appends repeatable parent-side member declarations with explicit restriction metadata", () => {
   const [tabs] = parseCssDocs(
-    `/**\n * @component tabs\n * @member tab\n * @member panel private\n */\n.tabs {}`,
+    `/**\n * @component tabs\n * @member tab\n * @member panel {@restricted}\n */\n.tabs {}`,
   );
   expect(tabs.members).toEqual(["tab", "panel"]);
   expect(tabs.memberDeclarations).toEqual([
@@ -3717,7 +3725,7 @@ test("a dotted @component name implies @memberOf its immediate parent", () => {
 
   // An explicit @memberOf still wins over the inference.
   const [explicit] = parseCssDocs(
-    `/**\n * @component foo.bar\n * @memberOf other private\n */\n.bar {}`,
+    `/**\n * @component foo.bar\n * @memberOf other {@restricted}\n */\n.bar {}`,
   );
   expect(explicit.memberOf).toEqual({ component: "other", private: true });
 });

@@ -140,6 +140,39 @@ test("duplicate singleton tags share canonical identity while repeatable tags re
   });
 });
 
+test("membership tags require the explicit restriction marker", () => {
+  const membershipIndex = createIndex(`/**
+ * @component tabs
+ * @member panel private
+ */
+.tabs {}
+/**
+ * @component panel
+ * @memberOf tabs private
+ */
+.panel {}`);
+  const diagnostics = lintModel(membershipIndex).filter(
+    ({ rule }) => rule === "malformed-tag-header",
+  );
+
+  expect(membershipIndex.records[0]?.entry.members).toBeUndefined();
+  expect(membershipIndex.records[1]?.entry.memberOf).toBeUndefined();
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["member", "memberOf"]);
+  expect(diagnostics.every(({ message }) => message.includes("{@restricted}"))).toBe(true);
+
+  const canonical = createIndex(`/**
+ * @component tabs
+ * @member panel, private
+ */
+.tabs {}`);
+  expect(canonical.records[0]?.entry.members).toEqual(["panel", "private"]);
+  expect(
+    lintModel(canonical).some(
+      ({ rule, tag }) => rule === "malformed-tag-header" && tag === "member",
+    ),
+  ).toBe(false);
+});
+
 test("configured tag order and since formats diagnose without changing the model", () => {
   const source = `/**
  * @component button - A button.

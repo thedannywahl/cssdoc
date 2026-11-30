@@ -186,7 +186,7 @@ const ELEMENT = /^(?<name>[\w-]+)\s*:(?<value>[\s\S]+)$/u as NamedRegExp<
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Parses one or more member names and their restriction marker. */
 const MEMBER =
-  /^(?<name>[\w-]+(?:\s*,\s*[\w-]+)*)(?:\s+(?<private>private|\{@restricted\}))?\s*$/u as NamedRegExp<
+  /^(?<name>[\w-]+(?:\s*,\s*[\w-]+)*)(?:\s+(?<restricted>\{@restricted\}))?\s*$/u as NamedRegExp<
     LocalCaptureNames["grammar.MEMBER"]
   >;
 /** Recognizes Markdown structures that require preserved line breaks. */
@@ -1139,11 +1139,11 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
       if (names.length !== 1 || component === undefined) return;
       doc.memberOf = {
         component,
-        private: Boolean(m.groups.private),
+        private: Boolean(m.groups.restricted),
       };
     } else {
       for (const name of names) {
-        doc.memberEntries.push({ name, private: Boolean(m.groups.private) });
+        doc.memberEntries.push({ name, private: Boolean(m.groups.restricted) });
       }
     }
   }

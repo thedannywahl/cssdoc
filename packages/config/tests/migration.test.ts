@@ -132,7 +132,16 @@ test("migrates positional membership restrictions to explicit metadata", () => {
       ".panel {}",
     ].join("\n"),
   );
-  expect(membership(result.content)).toEqual(membership(source));
+  expect(membership(result.content)).toEqual([
+    {
+      memberOf: undefined,
+      memberDeclarations: [{ name: "panel", private: true }],
+    },
+    {
+      memberOf: { component: "tabs", private: true },
+      memberDeclarations: undefined,
+    },
+  ]);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 

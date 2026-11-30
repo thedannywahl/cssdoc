@@ -224,8 +224,9 @@ function grammarDiagnostic(
   message: string,
   recordName: string,
   span: Diagnostic["span"],
+  tag?: string,
 ): Diagnostic {
-  return { aspect: "grammar", rule, message, record: recordName, span, severity: "warning" };
+  return { aspect: "grammar", rule, message, record: recordName, tag, span, severity: "warning" };
 }
 
 /** Maps an authored tag-text range to its original source positions. */
@@ -400,6 +401,12 @@ function headerArgumentWithoutMetadata(tag: AuthoredTag): string {
   return argument.trim();
 }
 
+/** Detects the removed positional membership restriction marker. */
+function hasPositionalMembershipRestriction(argument: string): boolean {
+  const markerStart = argument.lastIndexOf(" private");
+  return markerStart > 0 && !argument.slice(0, markerStart).trimEnd().endsWith(",");
+}
+
 /** Reports a required structured subject omitted from a recognized tag header. */
 function malformedTagHeaderDiagnostic(
   tag: AuthoredTag,
@@ -412,6 +419,18 @@ function malformedTagHeaderDiagnostic(
       `Inline metadata in "@${tag.name}" must be closed.`,
       recordName,
       authoredTagRange(tag, unclosedMetadata.start, unclosedMetadata.end),
+    );
+  }
+  if (
+    (tag.canonicalName === "member" || tag.canonicalName === "memberOf") &&
+    hasPositionalMembershipRestriction(headerArgumentWithoutMetadata(tag))
+  ) {
+    return grammarDiagnostic(
+      "malformed-tag-header",
+      `Block tag "@${tag.name}" uses "{@restricted}" instead of the positional "private" marker.`,
+      recordName,
+      tag.span,
+      tag.canonicalName,
     );
   }
   if (!tag.canonicalName || !REQUIRED_SUBJECT_TAGS.has(tag.canonicalName)) return undefined;
