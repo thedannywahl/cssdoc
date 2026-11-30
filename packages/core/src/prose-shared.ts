@@ -40,6 +40,13 @@ export interface DocCommentProse {
   enabled?: boolean;
   /** Whether the prose is private. */
   private?: boolean;
+  /** Original record and file when this prose was inherited through `@extends`. */
+  inheritedFrom?: {
+    /** Canonical name of the record that authored this prose. */
+    name: string;
+    /** Optional source file where it was authored. */
+    file?: string;
+  };
   /** Model field populated by this occurrence, when it is the effective value. */
   field?: "summary" | "remarks" | "usage";
   /** Index into the record's examples, for example prose. */

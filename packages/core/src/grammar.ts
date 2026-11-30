@@ -357,6 +357,8 @@ export interface DocScope {
 export interface ParsedDoc {
   /** Authored tag blocks and their UTF-16 ranges, including unknown and disabled tags. */
   blocks: readonly DocCommentBlock[];
+  /** Record name supplied by `@extends`, when authored. */
+  extends?: string;
   /** Framing-free prose and source ranges; lite always uses plain interpretation. */
   prose: readonly DocCommentProse[];
   /** A record-opening tag's canonical name. Marks a record boundary. */
@@ -845,6 +847,7 @@ function createParsedDoc(
     },
     compat: [],
     related: [],
+    extends: undefined,
     memberEntries: [],
     customBlocks: new Map(),
   };
@@ -1413,6 +1416,10 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     const { head, description } = splitDesc(rest);
 
     doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
+  },
+  extends: (doc, rest) => {
+    const source = rest.trim();
+    if (source) doc.extends = source;
   },
   memberOf: MEMBERSHIP_TAG,
   member: MEMBERSHIP_TAG,

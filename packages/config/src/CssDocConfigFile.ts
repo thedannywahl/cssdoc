@@ -1132,6 +1132,7 @@ export class CssDocConfigFile {
    */
   configureParser(configuration: CssDocConfiguration): void {
     applyParserLayers(configuration, configLayers([this]));
+    configuration.setInheritanceSettings(this.inheritance);
     configuration.setGlobalPrecedence(this.globalPrecedence);
   }
 

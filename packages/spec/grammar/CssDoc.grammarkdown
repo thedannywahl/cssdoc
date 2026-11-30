@@ -255,6 +255,9 @@ ElementBody ::
 MembersBody ::
     > comma-separated member names
 
+ExtendsBody ::
+    > one record reference naming the documentation base
+
 StructureParameters ::
     > an at-rule prelude up to its opening brace
 
@@ -627,6 +630,9 @@ RelatedTag :
 // `@related` (loose "see also") — feeds the parent's Subcomponents section even when this record
 // isn't nested in the parent's own `@structure`. `{@restricted}` means this record must only ever
 // appear inside that parent.
+ExtendsTag :
+    `@extends` WhiteSpace MemberName
+
 MemberOfTag :
     `@memberOf` WhiteSpace MemberName
     `@memberOf` WhiteSpace MemberName WhiteSpace InlineOpen `restricted` InlineClose
@@ -698,6 +704,7 @@ BlockTag :
     UsageTag
     CompatTag
     RelatedTag
+    ExtendsTag
     MemberOfTag
     MemberTag
     AnnotationsTag

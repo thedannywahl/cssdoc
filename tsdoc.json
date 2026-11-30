@@ -51,6 +51,7 @@
     { "tagName": "@usage", "syntaxKind": "block" },
     { "tagName": "@compat", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@related", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@extends", "syntaxKind": "block" },
     { "tagName": "@memberOf", "syntaxKind": "block" },
     { "tagName": "@member", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@private", "syntaxKind": "inline" },

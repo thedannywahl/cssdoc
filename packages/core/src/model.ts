@@ -400,6 +400,15 @@ export interface CssSource {
 export interface CssDocEntry {
   /** The canonical record name from a record-opening tag, e.g. `button`. */
   name: string;
+  /** Record name whose documentation this record extends. */
+  extends?: string;
+  /** Original record when this entry's documentation was inherited. */
+  inheritedFrom?: {
+    /** Canonical name of the source record. */
+    name: string;
+    /** Optional source file of the source record. */
+    file?: string;
+  };
   /** Source-preserving prose and its effective full-core interpretation. */
   prose?: readonly DocCommentProse[];
   /** Which kind of CSS surface this documents (defaults to `component`). */

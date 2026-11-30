@@ -119,6 +119,11 @@ const model = scope(
     },
     StructureVariant: { "+": "reject", "name?": "string", nodes: "StructureNode[]" },
     ProseSpan: { "+": "reject", start: "NonnegativeInteger", end: "NonnegativeInteger" },
+    InheritedProseSource: {
+      "+": "reject",
+      name: "string",
+      "file?": "string",
+    },
     Prose: {
       "+": "reject",
       tag: "string",
@@ -129,6 +134,7 @@ const model = scope(
       "remarkKind?": "string",
       "enabled?": "boolean",
       "private?": "boolean",
+      "inheritedFrom?": "InheritedProseSource",
       "field?": "'summary' | 'remarks' | 'usage'",
       "exampleIndex?": "NonnegativeInteger",
     },
@@ -156,6 +162,8 @@ const model = scope(
     CssDocEntry: {
       "+": "reject",
       name: "string",
+      "extends?": "string",
+      "inheritedFrom?": "InheritedProseSource",
       kind: "'component' | 'utility' | 'declaration'",
       className: "string",
       modifiers: "Modifier[]",

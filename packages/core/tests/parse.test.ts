@@ -1201,6 +1201,41 @@ test("the parser preserves list markers in framed and unframed examples", () => 
   expect(parseCssDocs(css)[0]?.examples).toEqual(["* First\n  * Second"]);
 });
 
+test("documentation inheritance fills public base prose and keeps private bases out", () => {
+  const entries = parseCssDocs(
+    `/**
+ * @component base - Base summary.
+ * @remarks - Base details.
+ */
+.base {}
+/**
+ * @component child
+ * @extends base
+ */
+.child {}
+/**
+ * @component secret {@private}
+ * @summary - Secret summary.
+ */
+.secret {}
+/**
+ * @component public-child
+ * @extends secret
+ */
+.public-child {}`,
+    { modifierConvention: "bem" },
+  );
+  expect(entries.find((entry) => entry.name === "child")).toMatchObject({
+    extends: "base",
+    inheritedFrom: { name: "base" },
+    summary: "Base summary.",
+    remarks: "Base details.",
+  });
+  expect(entries.find((entry) => entry.name === "public-child")).not.toHaveProperty(
+    "inheritedFrom",
+  );
+});
+
 test("framing removes only one space after a marker and preserves tabs", () => {
   const raw = "/**\n\t*   spaced\n *\ttabbed\n */";
   const lines = frameCommentLines(raw, "framed");

@@ -161,6 +161,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@usage <text>`                                          | How to include the stylesheet / use the component                         | authored               |
 | `@compat <text>`                                         | A browser-support / feature-compatibility note                            | authored               |
 | `@related <name> — <desc>`                               | A related component cross-reference                                       | authored               |
+| `@extends <name>`                                        | Inherits prose from another record                                        | authored               |
 | `@memberOf <name> {@restricted}`                         | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
 | `@member <name>, <name>, …`                              | Declares one or more members from the parent's side                       | authored               |
 | `@members <name>, <name>, …`                             | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |

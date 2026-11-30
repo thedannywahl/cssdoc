@@ -199,6 +199,17 @@ export interface RemarksSettings {
   kinds?: Readonly<Record<string, RemarkKindSettings | null>> | null;
 }
 
+/** Merge policies for documentation inheritance. */
+export type InheritancePolicy = "fill" | "append" | "prepend" | "local-if-present" | "local-only";
+
+/** Record-level documentation inheritance policies. */
+export interface DocumentationInheritanceSettings {
+  /** Per-field policies, keyed by model field name. */
+  fields?: Readonly<Record<string, InheritancePolicy | null>>;
+  /** Per-remark-kind repeat policies. */
+  remarkKinds?: Readonly<Record<string, Exclude<InheritancePolicy, "fill"> | null>>;
+}
+
 /** Built-in remark kinds accepted without explicit configuration. */
 const BUILT_IN_REMARK_KINDS = new Set([
   "usage",
@@ -316,6 +327,8 @@ export class CssDocConfiguration {
   private readonly proseTagModes = new Map<string, ProseMode>();
   private readonly proseRemarkModes = new Map<string, ProseMode>();
   private readonly remarkKindSettings = new Map<string, RemarkKindSettings>();
+  private readonly inheritanceFields = new Map<string, InheritancePolicy>();
+  private readonly inheritanceRemarkKinds = new Map<string, Exclude<InheritancePolicy, "fill">>();
 
   constructor() {
     this.addTagDefinitions(CssDocConfiguration.standardTags(), true);
@@ -419,6 +432,26 @@ export class CssDocConfiguration {
       if (Object.keys(merged).length === 0) this.remarkKindSettings.delete(kind);
       else this.remarkKindSettings.set(kind, merged);
     }
+  }
+
+  /** Apply record-level documentation inheritance policies. */
+  setInheritanceSettings(settings: DocumentationInheritanceSettings): void {
+    for (const [field, policy] of Object.entries(settings.fields ?? {})) {
+      if (policy === null) this.inheritanceFields.delete(field);
+      else this.inheritanceFields.set(field, policy);
+    }
+    for (const [kind, policy] of Object.entries(settings.remarkKinds ?? {})) {
+      if (policy === null) this.inheritanceRemarkKinds.delete(kind);
+      else this.inheritanceRemarkKinds.set(kind, policy);
+    }
+  }
+
+  /** Resolve the inheritance policy for a prose field or a remark kind. */
+  inheritancePolicy(field: string, repeat: boolean, remarkKind?: string): InheritancePolicy {
+    if (remarkKind) {
+      return this.inheritanceRemarkKinds.get(remarkKind) ?? (repeat ? "append" : "fill");
+    }
+    return this.inheritanceFields.get(field) ?? (repeat ? "append" : "fill");
   }
 
   /** Whether a remark kind is built in or explicitly configured. */

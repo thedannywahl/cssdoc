@@ -892,6 +892,7 @@ function buildEntry(
 /** Selects record header fields from the parsed documentation. */
 function entryHeaderFields(doc: ParsedDoc) {
   return {
+    ...(doc.extends ? { extends: doc.extends } : {}),
     summary: doc.summary,
     remarks: doc.remarks,
     privateRemarks: doc.privateRemarks,
@@ -1510,6 +1511,128 @@ function collectDocRecords(
   return records;
 }
 
+/** Merges repeatable model collections according to an inheritance policy. */
+function mergeInheritedArray<T>(
+  local: readonly T[],
+  inherited: readonly T[],
+  policy: "fill" | "append" | "prepend" | "local-if-present" | "local-only",
+): T[] {
+  if (policy === "local-only") return [...local];
+  if (policy === "local-if-present") return local.length > 0 ? [...local] : [...inherited];
+  if (policy === "prepend") return [...local, ...inherited];
+  if (policy === "append") return [...inherited, ...local];
+  return local.length > 0 ? [...local] : [...inherited];
+}
+
+/** Copies one inherited single-value field only when the local field is absent. */
+function inheritSingleField(
+  copy: CssDocEntry,
+  inherited: CssDocEntry,
+  field: "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+  configuration: CssDocConfiguration,
+): void {
+  if (copy[field] !== undefined) return;
+  if (configuration.inheritancePolicy(field, false) === "local-only") return;
+  copy[field] = inherited[field];
+  if (copy[field] === undefined) return;
+  copy.inheritedFrom = {
+    name: inherited.name,
+    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+  };
+}
+
+/** Applies one inherited record to a local entry according to the resolved inheritance policies. */
+function mergeInheritedEntry(
+  entry: CssDocEntry,
+  inherited: CssDocEntry,
+  configuration: CssDocConfiguration,
+): CssDocEntry {
+  const copy: CssDocEntry = { ...entry };
+  for (const field of [
+    "summary",
+    "remarks",
+    "usage",
+    "accessibility",
+    "deprecated",
+    "structureDescription",
+  ] as const) {
+    inheritSingleField(copy, inherited, field, configuration);
+  }
+  for (const field of ["compat", "see", "tokenProse"] as const) {
+    const policy = configuration.inheritancePolicy(field, true);
+    copy[field] = mergeInheritedArray(copy[field] ?? [], inherited[field] ?? [], policy);
+  }
+  copy.examples = mergeInheritedArray(
+    copy.examples,
+    inherited.examples,
+    configuration.inheritancePolicy("examples", true),
+  );
+  copy.related = mergeInheritedArray(
+    copy.related,
+    inherited.related,
+    configuration.inheritancePolicy("related", true),
+  );
+  if (copy.prose || inherited.prose) {
+    const local = copy.prose ?? [];
+    const inheritedBodies = (inherited.prose ?? [])
+      .filter((body) => body.private !== true)
+      .map((body) => ({
+        ...body,
+        inheritedFrom: {
+          name: inherited.name,
+          ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+        },
+      }));
+    copy.prose = mergeInheritedArray(
+      local,
+      inheritedBodies,
+      configuration.inheritancePolicy("prose", true),
+    );
+  }
+  return copy;
+}
+
+/** Resolves transitive record documentation inheritance without manufacturing CSS surfaces. */
+function resolveDocumentationInheritance(
+  entries: readonly CssDocEntry[],
+  configuration: CssDocConfiguration,
+): CssDocEntry[] {
+  const entriesByName = new Map<string, CssDocEntry[]>();
+  for (const entry of entries) {
+    const matches = entriesByName.get(entry.name) ?? [];
+    matches.push(entry);
+    entriesByName.set(entry.name, matches);
+  }
+  const resolved = new Map<CssDocEntry, CssDocEntry>();
+  const resolving = new Set<CssDocEntry>();
+
+  const resolve = (entry: CssDocEntry): CssDocEntry => {
+    if (resolved.has(entry)) return resolved.get(entry)!;
+    if (resolving.has(entry) || entry.visibility === "internal") return entry;
+    resolving.add(entry);
+    const source = entry.extends?.trim();
+    let inherited: CssDocEntry | undefined;
+    if (source) {
+      const bases = entriesByName.get(source) ?? [];
+      if (bases.length === 1 && bases[0].name !== entry.name) {
+        const base = resolve(bases[0]);
+        if (base.visibility !== "internal") inherited = base;
+      }
+    }
+    resolving.delete(entry);
+    if (!inherited) {
+      resolved.set(entry, entry);
+      return entry;
+    }
+
+    const copy = mergeInheritedEntry(entry, inherited, configuration);
+    resolved.set(entry, copy);
+    return copy;
+  };
+
+  return entries.map((entry) => resolve(entry));
+}
+
 /**
  * Parse a CSS string into a documentation model. Records are delimited by `/**` doc comments carrying a
  * record tag (`@component`/`@name` by default; override via {@link ParseOptions.isRecordBoundary});
@@ -1532,7 +1655,7 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );
-  return collectDocRecords(css, configuration, options).map((record) =>
+  const entries = collectDocRecords(css, configuration, options).map((record) =>
     buildEntry(
       record.name,
       record.doc,
@@ -1542,4 +1665,5 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
       record.source,
     ),
   );
+  return resolveDocumentationInheritance(entries, configuration);
 }

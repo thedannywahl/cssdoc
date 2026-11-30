@@ -372,6 +372,11 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   // `@related` (loose "see also") — feeds the parent's Subcomponents section. `{@restricted}` means
   // this record must only ever appear inside that parent.
   {
+    name: "extends",
+    kind: "block",
+    description: "Inherits documentation prose from one parent record.",
+  },
+  {
     name: "memberOf",
     kind: "block",
     description:

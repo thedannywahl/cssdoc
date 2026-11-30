@@ -24,6 +24,8 @@ export interface PublicProseContext {
   entry: CssDocEntry;
   /** Field path within the record. */
   path: string;
+  /** Source record for inherited prose, when applicable. */
+  inheritedFrom?: string;
 }
 
 /** Options for projecting a public model. */
@@ -48,6 +50,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
     modifierMetadataLink?: number,
+    inheritedFrom?: string,
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
@@ -62,7 +65,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
             ? "public"
             : referenceVisibility(
                 reference,
-                options.lookupFor({ entry: original, path: sourcePath }),
+                options.lookupFor({ entry: original, path: sourcePath, inheritedFrom }),
               ),
         options.configuration,
       ),
@@ -144,6 +147,47 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
   return { described, modifier, part, structure, variant };
 }
 
+/** Projects example bodies while preserving the original example index. */
+function projectExamples(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  exampleIndices: number[],
+  project: ReturnType<typeof proseProjector>,
+): string[] {
+  return entry.examples.map((text, i) => {
+    const originalIndex = exampleIndices[i];
+    const body = original.prose?.find((candidate) => candidate.exampleIndex === originalIndex);
+    return body
+      ? project(text, `examples[${i}]`, body.mode, `examples[${originalIndex}]`)!
+      : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
+  });
+}
+
+/** Projects source-preserving prose bodies and inherited provenance. */
+function projectProseBodies(
+  entry: CssDocEntry,
+  proseIndices: number[],
+  project: ReturnType<typeof proseProjector>,
+) {
+  return entry.prose?.map((body, i) => ({
+    ...body,
+    header: project(
+      body.header,
+      `prose[${i}].header`,
+      "plain",
+      `prose[${proseIndices[i]}].header`,
+    )!,
+    text: project(
+      body.text,
+      `prose[${i}].text`,
+      body.mode,
+      `prose[${proseIndices[i]}].text`,
+      modifierMetadataLinkStart(body.tag, body.text),
+      body.inheritedFrom?.name,
+    )!,
+  }));
+}
+
 /** Projects entry-level prose and nested structure prose into the public snapshot. */
 function projectEntryProse(
   entry: CssDocEntry,
@@ -156,33 +200,8 @@ function projectEntryProse(
   return {
     see: entry.see.map((text, i) => project(text, `see[${i}]`)!),
     compat: entry.compat.map((text, i) => project(text, `compat[${i}]`)!),
-    examples: entry.examples.map((text, i) => {
-      const originalIndex = exampleIndices[i];
-      const body = original.prose?.find((candidate) => candidate.exampleIndex === originalIndex);
-      return body
-        ? project(text, `examples[${i}]`, body.mode, `examples[${originalIndex}]`)!
-        : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
-    }),
-    ...(entry.prose
-      ? {
-          prose: entry.prose.map((body, i) => ({
-            ...body,
-            header: project(
-              body.header,
-              `prose[${i}].header`,
-              "plain",
-              `prose[${proseIndices[i]}].header`,
-            )!,
-            text: project(
-              body.text,
-              `prose[${i}].text`,
-              body.mode,
-              `prose[${proseIndices[i]}].text`,
-              modifierMetadataLinkStart(body.tag, body.text),
-            )!,
-          })),
-        }
-      : {}),
+    examples: projectExamples(entry, original, exampleIndices, project),
+    ...(entry.prose ? { prose: projectProseBodies(entry, proseIndices, project) } : {}),
     ...(entry.structure
       ? { structure: entry.structure.map((item, i) => structure(item, `structure[${i}]`)) }
       : {}),
@@ -263,9 +282,23 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
   const members = memberProjectors(project);
   return {
     ...entry,
-    summary: project(entry.summary, "summary"),
-    remarks: project(entry.remarks, "remarks"),
-    usage: project(entry.usage, "usage"),
+    summary: project(
+      entry.summary,
+      "summary",
+      undefined,
+      "summary",
+      undefined,
+      entry.inheritedFrom?.name,
+    ),
+    remarks: project(
+      entry.remarks,
+      "remarks",
+      undefined,
+      "remarks",
+      undefined,
+      entry.inheritedFrom?.name,
+    ),
+    usage: project(entry.usage, "usage", undefined, "usage", undefined, entry.inheritedFrom?.name),
     tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
     accessibility: project(entry.accessibility, "accessibility"),
     deprecated: project(entry.deprecated, "deprecated"),
