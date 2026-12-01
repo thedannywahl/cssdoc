@@ -1,5 +1,4 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -12,13 +11,11 @@ import { createIndex as index020 } from "@cssdoc/index-020";
 import { lintModel as lintNext } from "@cssdoc/providers";
 import { lintModel as lint018 } from "@cssdoc/providers-018";
 import { lintModel as lint020 } from "@cssdoc/providers-020";
+import { Ajv } from "ajv";
 import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { publishSchemas } from "./copy-schema.mts";
-
-const require = createRequire(new URL("../../packages/config/package.json", import.meta.url));
-const Ajv = require("ajv");
 
 /** Validate the serialized model, which omits undefined properties. */
 const serialized = (value) => {

@@ -47,6 +47,7 @@
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
     "@viteplus/versions": "catalog:docs",
+    "ajv": "catalog:",
     "codemirror": "catalog:docs",
     "jsonc-parser": "catalog:",
     "markdown-exit": "catalog:",
