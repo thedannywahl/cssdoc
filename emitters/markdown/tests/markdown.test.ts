@@ -1275,12 +1275,13 @@ const STATUS_CSS = `
  */
 .legacy-box { display: block; }
 .legacy-box.-variant-old {}
+.legacy-box.-color-secondary {}
 .legacy-box.-size-sm {}
 .legacy-box.-size-small {}
 `;
 
 test("classNames is opt-in: deprecation and stage markers stay pure markdown by default", () => {
-  const [box] = parseCssDocs(STATUS_CSS);
+  const [box] = parseCssDocs(STATUS_CSS, { modifierConvention: "rscss" });
   const md = renderEntry(box);
   expect(md).toContain("> [!WARNING]");
   expect(md).toContain("_Deprecated_");
@@ -1289,7 +1290,7 @@ test("classNames is opt-in: deprecation and stage markers stay pure markdown by 
 });
 
 test("classNames wraps just the marker word, leaving the prose outside the span", () => {
-  const [box] = parseCssDocs(STATUS_CSS);
+  const [box] = parseCssDocs(STATUS_CSS, { modifierConvention: "rscss" });
   const md = renderEntry(box, {
     classNames: {
       deprecated: "-vendor-pill -color-warning",
@@ -1306,7 +1307,7 @@ test("classNames wraps just the marker word, leaving the prose outside the span"
 });
 
 test("classNames.stage only applies to the record's own stage", () => {
-  const [box] = parseCssDocs(STATUS_CSS);
+  const [box] = parseCssDocs(STATUS_CSS, { modifierConvention: "rscss" });
   // The record is @stage experimental; a class registered for a different stage is not applied.
   const md = renderEntry(box, { classNames: { stage: { beta: "-vendor-pill" } } });
   expect(md).toContain(" · `experimental`");
@@ -1391,6 +1392,20 @@ test("modifier effects do not hide the modifier description or interaction marke
   const md = renderEntry(entry);
   expect(md).toContain("_Interaction_ — Busy.");
   expect(md).toContain("_Affects_: `card` — Changes the card.");
+});
+
+test("renders attribute alias targets as selectors", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier [data-variant=old] {@alias [data-variant=quiet]} - Old.
+ */
+.card[data-variant=old] {}
+.card[data-variant=quiet] {}`,
+    {
+      modifierConvention: { structure: "attribute", separator: "data-" },
+    },
+  );
+  expect(renderEntry(entry)).toContain("maps to `[data-variant=quiet]`.");
 });
 
 test("normalizeProseMarkdown inserts a blank line before a list that follows a paragraph", () => {

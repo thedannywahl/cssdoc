@@ -54,6 +54,20 @@ test("renders modifier effects alongside the modifier description", () => {
   );
 });
 
+test("renders attribute alias targets as selectors", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier [data-variant=old] {@alias [data-variant=quiet]} - Old.
+ */
+.card[data-variant=old] {}
+.card[data-variant=quiet] {}`,
+    {
+      modifierConvention: { structure: "attribute", separator: "data-" },
+    },
+  );
+  expect(renderPage(entry)).toContain("maps to <code>[data-variant=quiet]</code>");
+});
+
 test("private example links project to plain legacy-example text", () => {
   const css = `/** @component visible
  * @example - See {@link component:card}.

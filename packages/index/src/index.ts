@@ -1009,17 +1009,7 @@ export class CssDocIndex {
    * @param modifier - Modifier class token or attribute expression.
    * @returns The selected modifier's deprecation information, or `undefined`.
    */
-  deprecationOf(
-    base: string,
-    modifier: string,
-  ):
-    | {
-        /** Replacement modifier, when known. */
-        canonical?: string;
-        /** Authored deprecation guidance, when supplied. */
-        note?: string;
-      }
-    | undefined {
+  deprecationOf(base: string, modifier: string): CssModifier["deprecated"] {
     return this.modifierFor(base, this.matcher.normalizeMember(modifier))?.deprecated;
   }
 
@@ -1031,17 +1021,7 @@ export class CssDocIndex {
    * @param modifier - Modifier class token or attribute expression.
    * @returns The selected modifier's alias mapping, or `undefined`.
    */
-  aliasOf(
-    base: string,
-    modifier: string,
-  ):
-    | {
-        /** Canonical modifier, when known. */
-        canonical?: string;
-        /** Authored alias guidance, when supplied. */
-        note?: string;
-      }
-    | undefined {
+  aliasOf(base: string, modifier: string): CssModifier["alias"] {
     return this.modifierFor(base, this.matcher.normalizeMember(modifier))?.alias;
   }
 

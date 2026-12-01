@@ -12,6 +12,13 @@ import {
 /** Selector-backed member kinds supported by CSS identity normalization. */
 export type SelectorMemberKind = "modifier" | "part" | "wrapper" | "state" | "pseudo-element";
 
+/** Returns a target only when it already carries CSS selector punctuation. */
+export function explicitModifierTarget(target: string | undefined): string | undefined {
+  return target && [".", "[", "#", ":"].some((prefix) => target.startsWith(prefix))
+    ? target
+    : undefined;
+}
+
 /** Returns modifiers whose CSS selector has the supplied canonical identity. */
 export function modifiersMatchingSelector<T extends { name: string; selector?: string }>(
   modifiers: Iterable<T>,

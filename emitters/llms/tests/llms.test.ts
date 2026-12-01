@@ -63,7 +63,10 @@ test("includes modifier effect targets and prose in the digest", () => {
 });
 
 test("renders a compact per-component digest with a title and blockquote", () => {
-  const out = renderLlms(parseCssDocs(CSS), { title: "My CSS", intro: "Class-based styles." });
+  const out = renderLlms(parseCssDocs(CSS, { modifierConvention: "rscss" }), {
+    title: "My CSS",
+    intro: "Class-based styles.",
+  });
   expect(out.startsWith("# My CSS\n")).toBe(true);
   expect(out).toContain("> Class-based styles.");
   expect(out).toContain("## button — `.button`");
@@ -71,16 +74,16 @@ test("renders a compact per-component digest with a title and blockquote", () =>
 });
 
 test("collapses Unicode whitespace in summaries without changing literal modifier prefixes", () => {
-  const entries = parseCssDocs(CSS);
+  const entries = parseCssDocs(CSS, { modifierConvention: "rscss" });
   entries[0].summary = "First\u00A0 \nsecond";
   expect(renderLlms(entries)).toContain("First second");
   expect(renderLlms(entries)).toContain("`-color-secondary`");
 });
 
 test("summarizes each facet on one line and marks the utility kind", () => {
-  const out = renderLlms(parseCssDocs(CSS));
+  const out = renderLlms(parseCssDocs(CSS, { modifierConvention: "rscss" }));
   expect(out).toContain(
-    "- Modifiers: `-color-secondary` (A lower-emphasis action.), `-size-small` (alias → `-size-sm`), `-variant-old` (deprecated → `-color-secondary`)",
+    "- Modifiers: `-color-secondary` (A lower-emphasis action.), `-size-sm`, `-size-small` (alias → `-size-sm`), `-variant-old` (deprecated → `-color-secondary`)",
   );
   expect(out).toContain("- Annotations: `1` (Focus ring remains visible.)");
   expect(out).toContain("- Refs: `1`");

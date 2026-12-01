@@ -1782,7 +1782,7 @@ test("@wrapper with alias matches @structure node via wrapperSelectors", () => {
 test("authored replacement metadata sets the modifier's canonical", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component alert\n * @modifier -variant-error {@deprecated} {@replacement -color-danger}\n */\n` +
-      `.alert.-variant-error { color: red; }`,
+      `.alert.-variant-error { color: red; }\n.alert.-color-danger {}`,
     { modifierConvention: "rscss" },
   );
   const alias = comp.modifiers.find((m) => m.name === "-variant-error")!;
@@ -1799,13 +1799,13 @@ test("authored alias metadata sets the modifier's alias canonical", () => {
   expect(alias.alias?.canonical).toBe("-size-sm");
 });
 
-test("an authored `@alias` also parses under the default convention", () => {
+test("an authored `@alias` cannot promote an unrecognized modifier under the default convention", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
       `.breadcrumb.-size-sm { font-size: 0.875rem; }\n.breadcrumb.-size-small {}`,
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
-  expect(alias.alias?.canonical).toBe("-size-sm");
+  expect(alias.alias).toBeUndefined();
 });
 
 test("an authored interaction marker does not create an unbacked modifier", () => {

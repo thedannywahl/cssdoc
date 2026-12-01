@@ -54,6 +54,14 @@ export interface CssModifier {
   deprecated?: {
     /** Modifier to use instead, when known. */
     canonical?: string;
+    /** Original selector for the effective replacement target. */
+    target?: string;
+    /** Source span of the CSS comment that supplied the effective target. */
+    targetSpan?: CssSourceSpan;
+    /** Origin of the effective canonical target. */
+    canonicalSource?: "css" | "authored";
+    /** Original authored replacement selector when CSS supplies the effective target. */
+    authoredTarget?: string;
     /** Authored replacement guidance, when supplied. */
     note?: string;
   };
@@ -64,6 +72,10 @@ export interface CssModifier {
   alias?: {
     /** Modifier this alias maps to, when known. */
     canonical?: string;
+    /** Original selector for the authored alias target. */
+    target?: string;
+    /** Origin of the canonical alias relationship. */
+    canonicalSource?: "css" | "authored";
     /** Authored alias guidance, when supplied. */
     note?: string;
   };
@@ -397,6 +409,14 @@ export interface CssSource {
   line?: number;
   /** The 1-based column of the record's opening doc comment. */
   column?: number;
+}
+
+/** A 1-based source range for a CSS-authored modifier relationship. */
+export interface CssSourceSpan {
+  /** Inclusive start position. */
+  start: { line: number; column: number };
+  /** End position reported by the CSS parser. */
+  end: { line: number; column: number };
 }
 
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */

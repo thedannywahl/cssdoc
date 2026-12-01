@@ -33,7 +33,7 @@ import {
   PAREN_OPEN_CHAR,
 } from "@cssdoc/regex";
 import { HTML_ELEMENT_GROUPS, HTML_ELEMENT_NAMES } from "@cssdoc/spec";
-import { parse as parsePostcss, type ChildNode } from "postcss";
+import { parse as parsePostcss, type ChildNode, type Comment } from "postcss";
 
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
 import { parseDocComment } from "./full-grammar.ts";
@@ -61,6 +61,7 @@ import type {
   CssPseudoElement,
   CssScope,
   CssSource,
+  CssSourceSpan,
   CssState,
   StructureNode,
   CssTokenConsumed,
@@ -438,22 +439,39 @@ interface CollectionContext {
 /** Holds prose and deprecation data until the next CSS rule consumes it. */
 interface PendingMemberDocumentation {
   canonical?: string;
+  target?: string;
+  targetSpan?: CssSourceSpan;
   description?: string;
+}
+
+/** Captures the source range of an inline CSS comment when available. */
+function commentSourceSpan(node: Comment): CssSourceSpan | undefined {
+  const start = node.source?.start;
+  const end = node.source?.end ?? start;
+  return start && end
+    ? {
+        start: { line: start.line, column: start.column },
+        end: { line: end.line, column: end.column },
+      }
+    : undefined;
 }
 
 /** Collects annotation refs, TODOs, and pending prose from an inline comment. */
 function collectComment(
-  text: string,
+  node: Comment,
   acc: Collected,
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): void {
+  const { text } = node;
   const legend = parseLegendFromInlineComment(text);
   for (const [ref, prose] of legend.annotations) acc.annotations.set(ref, prose);
   for (const ref of legend.refs) acc.refs.push(ref);
   const dep = DEPRECATED.exec(text);
   if (dep) {
-    pending.canonical = context.matcher.normalizeMember(requiredCapture(dep.groups.reference));
+    pending.target = requiredCapture(dep.groups.reference);
+    pending.canonical = context.matcher.normalizeMember(pending.target);
+    pending.targetSpan = commentSourceSpan(node);
   } else if (TODO.test(text)) {
     const todo = stripCommentFraming(text).replace(TODO_PREFIX, "").trim();
     if (todo) acc.todos.push(todo);
@@ -715,11 +733,26 @@ function collectSelectorModifiers(
       value: mod.value,
       ...(mod.pattern ? { pattern: true } : {}),
     };
-    if (pending.canonical) entry.deprecated = { canonical: pending.canonical };
-    if (pending.description && !entry.description) entry.description = pending.description;
+    applyPendingModifierDocumentation(entry, pending);
     acc.modifiers.set(mod.name, entry);
   }
   return new Set(mods.map((mod) => mod.name));
+}
+
+/** Applies the inline CSS comment that immediately precedes a modifier. */
+function applyPendingModifierDocumentation(
+  entry: CssModifier,
+  pending: PendingMemberDocumentation,
+): void {
+  if (pending.canonical) {
+    entry.deprecated = {
+      canonical: pending.canonical,
+      target: pending.target,
+      ...(pending.targetSpan ? { targetSpan: pending.targetSpan } : {}),
+      canonicalSource: "css",
+    };
+  }
+  if (pending.description && !entry.description) entry.description = pending.description;
 }
 
 /** Collects class-based parts and their modifier variants. */
@@ -835,7 +868,7 @@ function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext)
   for (const node of nodes) {
     switch (node.type) {
       case "comment":
-        collectComment(node.text, acc, context, pending);
+        collectComment(node, acc, context, pending);
         break;
       case "decl":
         collectConsumedTokens(node.value, acc);
@@ -847,6 +880,8 @@ function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext)
       case "rule":
         collectRule(node, acc, context, pending);
         pending.canonical = undefined;
+        pending.target = undefined;
+        pending.targetSpan = undefined;
         pending.description = undefined;
         break;
       default:
@@ -904,6 +939,7 @@ function buildEntry(
     ownScopeEligible,
   });
   mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
+  mergeAuthoredRelationships(doc, acc, matcher);
   mergeAuthoredEffects(doc, acc, matcher);
   mergePartDescriptions(doc, acc, inlineMode);
   mergeDirectDescriptions(doc.cssParts, acc.shadowParts);
@@ -1087,21 +1123,79 @@ function createCollected(className: string): Collected {
 type ModifierDocumentation = Pick<CssModifier, "description" | "deprecated" | "alias">;
 
 /** Combines authored modifier status fields. */
-function modifierAnnotation(
-  canonical: string | undefined,
-  flag: boolean | undefined,
-): CssModifier["deprecated"] {
-  // Undefined authored keys mustn't erase AST replacements; a bare marker still yields {}.
-  if (!canonical && !flag) return undefined;
-  return canonical ? { canonical } : {};
-}
-
-/** Selects modifier prose and header relationship metadata. */
+/** Selects modifier prose and deprecation marker. */
 function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
   return {
     description: mdoc.description,
-    deprecated: modifierAnnotation(mdoc.deprecatedCanonical, mdoc.deprecatedFlag),
-    alias: modifierAnnotation(mdoc.aliasCanonical, false),
+    deprecated: mdoc.deprecatedFlag ? {} : undefined,
+  };
+}
+
+/** Returns the unique CSS-backed modifier denoted by an authored selector. */
+function resolveAuthoredModifier(
+  subject: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  const selector = [".", "[", "#", ":"].some((prefix) => subject.startsWith(prefix))
+    ? subject
+    : matcher.selectorFor(subject);
+  const key = selectorKey(selector, "modifier");
+  if (key.status !== "valid") return undefined;
+  const matches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (name) =>
+    matcher.selectorFor(name),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** Resolves authored aliases and replacements only after all CSS-backed surfaces are collected. */
+function mergeAuthoredRelationships(
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  for (const [name, authored] of doc.modifiers) {
+    const source = resolveAuthoredModifier(doc.modifierSelectors.get(name) ?? name, acc, matcher);
+    if (!source) continue;
+    mergeAuthoredReplacement(source, authored, acc, matcher);
+    mergeAuthoredAlias(source, authored, acc, matcher);
+  }
+}
+
+/** Retains authored replacement provenance without overriding CSS. */
+function mergeAuthoredReplacement(
+  source: CssModifier,
+  authored: DocModifier,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  if (!authored.deprecatedTarget || !authored.deprecatedCanonical) return;
+  if (source.deprecated?.canonicalSource === "css") {
+    source.deprecated.authoredTarget = authored.deprecatedTarget;
+  } else if (resolveAuthoredModifier(authored.deprecatedTarget, acc, matcher)) {
+    source.deprecated = {
+      ...source.deprecated,
+      canonical: authored.deprecatedCanonical,
+      target: authored.deprecatedTarget,
+      canonicalSource: "authored",
+    };
+  }
+}
+
+/** Attaches an alias only when its target is a CSS-backed modifier. */
+function mergeAuthoredAlias(
+  source: CssModifier,
+  authored: DocModifier,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  if (!authored.aliasTarget || !authored.aliasCanonical) return;
+  const target = resolveAuthoredModifier(authored.aliasTarget, acc, matcher);
+  if (!target || target === source) return;
+  source.alias = {
+    canonical: authored.aliasCanonical,
+    target: authored.aliasTarget,
+    canonicalSource: "authored",
   };
 }
 

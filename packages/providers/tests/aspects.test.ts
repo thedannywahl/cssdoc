@@ -202,6 +202,7 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
  */
 .card {}
 .card--old {}
+.card--new {}
 .card--alias {}
 .card--active {}
 .card--layout {}

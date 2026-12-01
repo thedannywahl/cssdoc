@@ -19,6 +19,7 @@ import {
   toMermaid,
   toMermaidVariants,
 } from "@cssdoc/core";
+import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import {
   projectPublicSnapshot,
   resolveTargetedModifierRemarks,
@@ -980,7 +981,7 @@ function deprecatedModifierNote(
 ): string | undefined {
   if (!modifier.deprecated) return undefined;
   const via = modifier.deprecated.canonical
-    ? `use \`.${modifier.deprecated.canonical}\`.`
+    ? `use ${code(explicitModifierTarget(modifier.deprecated.target) ?? `.${modifier.deprecated.canonical}`)}.`
     : (modifier.deprecated.note ?? "");
   const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
   const details = modifierNoteDetails(via, "deprecation", targeted);
@@ -989,19 +990,25 @@ function deprecatedModifierNote(
 
 /** Formats an alias marker and its canonical target or note. */
 function aliasModifierNote(
-  alias: { canonical?: string; note?: string } | undefined,
+  alias: { canonical?: string; target?: string; note?: string } | undefined,
   options: RenderEntryOptions,
   targeted: readonly TargetedModifierRemark[],
 ): string | undefined {
   if (!alias) return undefined;
-  const link = alias.note?.match(INLINE_LINK)?.[1];
-  const canonicalLink = alias.canonical || (link?.startsWith(DOT_CHAR) ? link.slice(1) : link);
+  const canonicalLink = aliasCanonicalLink(alias);
   const via = canonicalLink
-    ? `maps to \`.${canonicalLink}\`.`
+    ? `maps to ${code(explicitModifierTarget(alias.target) ?? `.${canonicalLink}`)}.`
     : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
   const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
   const details = modifierNoteDetails(via, "alias", targeted);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
+}
+
+/** Extracts a legacy link target when an alias has no explicit canonical. */
+function aliasCanonicalLink(alias: { canonical?: string; note?: string }): string | undefined {
+  if (alias.canonical) return alias.canonical;
+  const link = alias.note?.match(INLINE_LINK)?.[1];
+  return link?.startsWith(DOT_CHAR) ? link.slice(1) : link;
 }
 
 /** Escapes the base relationship note and any targeted prose for one status marker. */
@@ -1022,7 +1029,7 @@ function modifierNoteDetails(
 function modifierStatusRow(
   m: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
-  alias: { canonical?: string; note?: string } | undefined,
+  alias: { canonical?: string; target?: string; note?: string } | undefined,
   aliasFromDescription: boolean,
   targeted: readonly TargetedModifierRemark[],
 ): string[] {

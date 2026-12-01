@@ -94,9 +94,52 @@ test("keeps a CSS-derived replacement when header metadata conflicts", () => {
 .button--old {}`);
 
   expect(entry.modifiers.find((modifier) => modifier.name === "button--old")).toMatchObject({
-    deprecated: { canonical: "button--new" },
+    deprecated: {
+      canonical: "button--new",
+      canonicalSource: "css",
+      authoredTarget: ".button--alternative",
+      target: ".button--new",
+      targetSpan: { start: { line: 7, column: 1 }, end: { line: 7, column: 34 } },
+    },
     description: "Old.",
   });
+});
+
+test("keeps unresolved authored relationships out of CSS-backed modifier metadata", () => {
+  const [entry] = parseCssDocs(`/** @component button
+ * @modifier .button--old {@deprecated} {@replacement .button--missing} - Old.
+ * @modifier .button--alias {@alias .button--missing} - Alias.
+ * @modifier .button--self {@alias .button--self} - Self.
+ */
+.button {}
+.button--old {}
+.button--alias {}
+.button--self {}`);
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--old")?.deprecated).toEqual(
+    {},
+  );
+  expect(
+    entry.modifiers.find((modifier) => modifier.name === "button--alias")?.alias,
+  ).toBeUndefined();
+  expect(
+    entry.modifiers.find((modifier) => modifier.name === "button--self")?.alias,
+  ).toBeUndefined();
+});
+
+test("preserves attribute selector spelling for resolved aliases", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier [data-variant="old"] {@alias [data-variant="quiet"]} - Old.
+ */
+.card {}
+.card[data-variant="old"] {}
+.card[data-variant="quiet"] {}`,
+    {
+      modifierConvention: { structure: "attribute", separator: "data-" },
+    },
+  );
+  const alias = entry.modifiers.find(({ selector }) => selector === '[data-variant="old"]')?.alias;
+  expect(alias).toMatchObject({ target: '[data-variant="quiet"]', canonicalSource: "authored" });
 });
 
 test("resolves element profiles without treating prose or metadata as element names", () => {
@@ -259,6 +302,7 @@ test("merges authored facets with declarations and selector-derived members", ()
   .card { gap: var(--gap); }
   .card--busy {}
   .card--old {}
+  .card--new {}
   .card__title {}
   .card:disabled[aria-expanded="true"]::part(label) {}
   @media (hover: hover) { .card {} }
@@ -501,6 +545,7 @@ test("merges inline replacement and selector descriptions with authored modifier
 .card {}
 /* @deprecated use .card--new */
 .card--old {}
+.card--new {}
 .card--busy {}
 .card--wide {}
 .card--layout {}

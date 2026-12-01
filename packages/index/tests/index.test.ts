@@ -1302,6 +1302,7 @@ test("globalPrecedence controls which definition wins when a base and a @global 
  */
 .theme {}
 .theme.-color-secondary {}
+.theme.-color-primary {}
 `;
   // Default ("base"): the component's own (non-deprecated) definition wins.
   const base = createIndex(css, { modifierConvention: "rscss" });

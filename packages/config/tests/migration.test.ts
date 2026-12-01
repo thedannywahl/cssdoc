@@ -512,7 +512,11 @@ test.each([
     const modifier = parseCssDocs(result.content)[0].modifiers.find(
       ({ name }) => name === "button--old",
     );
-    expect(modifier?.[field]).toEqual({ canonical: "button--new" });
+    expect(modifier?.[field]).toEqual({
+      canonical: "button--new",
+      target: ".button--new",
+      canonicalSource: "authored",
+    });
     expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
   },
 );

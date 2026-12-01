@@ -15,6 +15,7 @@ import {
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
+import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   projectPublicSnapshot,
@@ -225,26 +226,32 @@ function modifierStatusDetails(
 ): string[] {
   const details: string[] = [];
   if (modifier.deprecated) {
-    const via = modifier.deprecated.canonical
-      ? `use ${code(`.${modifier.deprecated.canonical}`)}`
-      : prose(modifier.deprecated.note);
-    const guidance = targeted
-      .filter(({ kind }) => kind === "deprecation")
-      .map(({ text, mode }) => renderProse(text, true, mode));
-    const notes = [via, ...guidance].filter(Boolean);
-    details.push(`<em>Deprecated</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`);
+    details.push(
+      htmlModifierStatus("Deprecated", "use", modifier.deprecated, targeted, "deprecation"),
+    );
   }
   if (modifier.alias) {
-    const via = modifier.alias.canonical
-      ? `maps to ${code(`.${modifier.alias.canonical}`)}`
-      : prose(modifier.alias.note);
-    const guidance = targeted
-      .filter(({ kind }) => kind === "alias")
-      .map(({ text, mode }) => renderProse(text, true, mode));
-    const notes = [via, ...guidance].filter(Boolean);
-    details.push(`<em>Alias</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`);
+    details.push(htmlModifierStatus("Alias", "maps to", modifier.alias, targeted, "alias"));
   }
   return details;
+}
+
+/** Formats a modifier relationship and its targeted guidance. */
+function htmlModifierStatus(
+  label: string,
+  verb: string,
+  relationship: { canonical?: string; target?: string; note?: string },
+  targeted: readonly TargetedModifierRemark[],
+  kind: "deprecation" | "alias",
+): string {
+  const via = relationship.canonical
+    ? `${verb} ${code(explicitModifierTarget(relationship.target) ?? `.${relationship.canonical}`)}`
+    : prose(relationship.note);
+  const guidance = targeted
+    .filter((remark) => remark.kind === kind)
+    .map(({ text, mode }) => renderProse(text, true, mode));
+  const notes = [via, ...guidance].filter(Boolean);
+  return `<em>${label}</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`;
 }
 
 /** Builds a table row for a modifier and its status or description. */

@@ -296,8 +296,12 @@ export interface DocModifier {
    * The canonical modifier from `{@replacement ...}`, without its leading selector punctuation.
    */
   deprecatedCanonical?: string;
+  /** Original selector supplied in {@replacement}. */
+  deprecatedTarget?: string;
   /** The canonical modifier from `{@alias ...}`, without its leading selector punctuation. */
   aliasCanonical?: string;
+  /** Original selector supplied in alias metadata. */
+  aliasTarget?: string;
   /** Set from `{@interaction}` metadata for a JS-toggled modifier. */
   interaction?: boolean;
   /** Set from `{@global}` metadata when the modifier applies to any record. */
@@ -637,8 +641,10 @@ function modifierMetadata(values: ReadonlyMap<string, string>): DocModifier {
     ...(values.get("interaction") === "" ? { interaction: true } : {}),
     ...(values.get("global") === "" ? { global: true } : {}),
     ...(deprecated ? { deprecatedFlag: true } : {}),
-    ...(deprecated && replacement ? { deprecatedCanonical: normalizeCanonical(replacement) } : {}),
-    ...(alias ? { aliasCanonical: normalizeCanonical(alias) } : {}),
+    ...(deprecated && replacement
+      ? { deprecatedCanonical: normalizeCanonical(replacement), deprecatedTarget: replacement }
+      : {}),
+    ...(alias ? { aliasCanonical: normalizeCanonical(alias), aliasTarget: alias } : {}),
   };
 }
 

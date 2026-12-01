@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { type CssDocEntry, type CssModifier, literalMarkdownText } from "@cssdoc/core";
+import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   projectPublicSnapshot,
@@ -48,11 +49,14 @@ const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1
 function modifierTag(
   label: string,
   canonical: string | undefined,
+  target: string | undefined,
   note: string | undefined,
   targeted: readonly TargetedModifierRemark[],
   kind: "deprecation" | "alias",
 ): string {
-  const via = canonical ? `→ \`-${stripDash(canonical)}\`` : clean(note);
+  const via = canonical
+    ? `→ \`${explicitModifierTarget(target) ?? `-${stripDash(canonical)}`}\``
+    : clean(note);
   const details = [
     via,
     ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => clean(text)),
@@ -65,11 +69,20 @@ function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[
   const tags: string[] = [];
   if (m.deprecated) {
     tags.push(
-      modifierTag("deprecated", m.deprecated.canonical, m.deprecated.note, targeted, "deprecation"),
+      modifierTag(
+        "deprecated",
+        m.deprecated.canonical,
+        m.deprecated.target,
+        m.deprecated.note,
+        targeted,
+        "deprecation",
+      ),
     );
   }
   if (m.alias) {
-    tags.push(modifierTag("alias", m.alias.canonical, m.alias.note, targeted, "alias"));
+    tags.push(
+      modifierTag("alias", m.alias.canonical, m.alias.target, m.alias.note, targeted, "alias"),
+    );
   }
   return tags;
 }

@@ -21,7 +21,7 @@ import {
   splitPartArg,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { modifiersMatchingSelector } from "@cssdoc/core/selectors";
+import { explicitModifierTarget, modifiersMatchingSelector } from "@cssdoc/core/selectors";
 import {
   type ClassUsage,
   type CssDocIndex,
@@ -1304,11 +1304,34 @@ function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diag
 /** Validates CSS-backed endpoints of authored modifier relationships. */
 function modifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
   if (!info.selectorText.trim()) return [];
-  return (info.authoredDocTags ?? []).flatMap((tag) => {
+  const authored = (info.authoredDocTags ?? []).flatMap((tag) => {
     if (tag.canonicalName !== "modifier" || !tag.known || !tag.enabled) return [];
     return tag.headerMetadata.flatMap((metadata) =>
       modifierRelationshipDiagnostic(info, index, tag, metadata),
     );
+  });
+  return [...authored, ...cssModifierRelationshipDiagnostics(info, index)];
+}
+
+/** Validates replacement targets supplied by inline CSS deprecation comments. */
+function cssModifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  return info.entry.modifiers.flatMap((modifier) => {
+    const { deprecated } = modifier;
+    if (deprecated?.canonicalSource !== "css" || !deprecated.target || !deprecated.targetSpan) {
+      return [];
+    }
+    const rule = modifierTargetRule(info, index, deprecated.target);
+    if (!rule) return [];
+    return [
+      warn({
+        aspect: "modifier",
+        rule,
+        tag: "modifier",
+        message: `CSS replacement "${deprecated.target}" cannot be uniquely resolved in this record.`,
+        record: info.entry.name,
+        span: deprecated.targetSpan,
+      }),
+    ];
   });
 }
 
@@ -1322,23 +1345,130 @@ function modifierRelationshipDiagnostic(
   if (!isRelationshipMetadata(tag, metadata)) return [];
   const target = tag.headerText.slice(metadata.nameEnd, metadata.end - 1).trim();
   if (!target) return [];
+  const endpoint = modifierEndpointDiagnostic(info, index, tag, metadata.tag, target);
+  const selfReference =
+    metadata.tag === "alias" ? modifierSelfAliasDiagnostic(info, index, tag, target) : undefined;
+  const conflict =
+    metadata.tag === "replacement"
+      ? modifierReplacementConflict(info, index, tag, target)
+      : undefined;
+  return [endpoint, conflict, selfReference].filter(
+    (diagnostic): diagnostic is Diagnostic => diagnostic !== undefined,
+  );
+}
+
+/** Reports an invalid, missing, or ambiguous authored relationship endpoint. */
+function modifierEndpointDiagnostic(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  kind: string,
+  target: string,
+): Diagnostic | undefined {
   const rule = modifierTargetRule(info, index, target);
-  if (!rule) return [];
+  if (!rule) return undefined;
   const details = {
     "surface-not-found": "not defined in this record",
     "ambiguous-surface": "ambiguous",
     "invalid-surface-subject": "invalid",
   };
-  return [
-    warn({
-      aspect: "modifier",
-      rule,
-      tag: "modifier",
-      message: `Modifier {@${metadata.tag}} target "${target}" is ${details[rule]}.`,
-      record: info.entry.name,
-      span: tag.span ?? info.docCommentSpan ?? info.span,
-    }),
-  ];
+  return warn({
+    aspect: "modifier",
+    rule,
+    tag: "modifier",
+    message: `Modifier {@${kind}} target "${target}" is ${details[rule]}.`,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
+}
+
+/** An alias must name a different modifier from its source. */
+function modifierSelfAliasDiagnostic(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  target: string,
+): Diagnostic | undefined {
+  const source = normalizeSelectorMemberSubject(
+    modifierTargetSelector(index, splitModifierArg(tag.argument).selector),
+    "modifier",
+  );
+  const destination = normalizeSelectorMemberSubject(
+    modifierTargetSelector(index, target),
+    "modifier",
+  );
+  if (
+    source.status !== "valid" ||
+    destination.status !== "valid" ||
+    source.key !== destination.key
+  ) {
+    return undefined;
+  }
+  return warn({
+    aspect: "modifier",
+    rule: "relationship-conflict",
+    tag: "modifier",
+    message: `Modifier alias "${target}" must reference a different modifier.`,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
+}
+
+/** Reports an authored replacement that disagrees with CSS-owned deprecation metadata. */
+function modifierReplacementConflict(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  target: string,
+): Diagnostic | undefined {
+  const replacement = cssReplacementFor(info, index, tag);
+  if (!replacement?.canonical) return undefined;
+  const authoredKey = normalizeSelectorMemberSubject(
+    modifierTargetSelector(index, target),
+    "modifier",
+  );
+  const cssKey = normalizeSelectorMemberSubject(
+    explicitModifierTarget(replacement.target) ?? index.matcher.selectorFor(replacement.canonical),
+    "modifier",
+  );
+  if (
+    authoredKey.status !== "valid" ||
+    cssKey.status !== "valid" ||
+    authoredKey.key === cssKey.key
+  ) {
+    return undefined;
+  }
+  return warn({
+    aspect: "modifier",
+    rule: "relationship-conflict",
+    tag: "modifier",
+    message: `Authored replacement "${target}" conflicts with CSS replacement "${replacement.target ?? replacement.canonical}".`,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
+}
+
+/** Reads the CSS-owned target for the uniquely matched documented modifier. */
+function cssReplacementFor(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+): RecordInfo["entry"]["modifiers"][number]["deprecated"] {
+  const source = splitModifierArg(tag.argument).selector;
+  const key = normalizeSelectorMemberSubject(modifierTargetSelector(index, source), "modifier");
+  if (key.status !== "valid") return undefined;
+  const matches = modifiersMatchingSelector(info.entry.modifiers, key.key, (name) =>
+    index.matcher.selectorFor(name),
+  );
+  const deprecated = matches.length === 1 ? matches[0].deprecated : undefined;
+  return deprecated?.canonicalSource === "css" ? deprecated : undefined;
+}
+
+/** Applies the modifier convention only to bare selector subjects. */
+function modifierTargetSelector(index: CssDocIndex, target: string): string {
+  return [".", "[", "#", ":"].some((prefix) => target.startsWith(prefix))
+    ? target
+    : index.matcher.selectorFor(target);
 }
 
 /** Filters metadata whose own grammar is valid enough to resolve. */
@@ -1361,9 +1491,7 @@ function modifierTargetRule(
   index: CssDocIndex,
   target: string,
 ): "invalid-surface-subject" | "surface-not-found" | "ambiguous-surface" | undefined {
-  const selector = [".", "[", "#", ":"].some((prefix) => target.startsWith(prefix))
-    ? target
-    : index.matcher.selectorFor(target);
+  const selector = modifierTargetSelector(index, target);
   const key = normalizeSelectorMemberSubject(selector, "modifier");
   if (key.status === "unsupported") return undefined;
   if (key.status === "invalid") return "invalid-surface-subject";
@@ -1670,7 +1798,7 @@ function modifierHoverRow(
   const selector = context.styled(context.selectorFor(modifier.name), "field");
   if (!modifier.deprecated) return `- ${selector}${dash(modifier.description)}`;
   const replacement = modifier.deprecated.canonical
-    ? ` → ${context.styled(context.selectorFor(modifier.deprecated.canonical), "field")}`
+    ? ` → ${context.styled(explicitModifierTarget(modifier.deprecated.target) ?? context.selectorFor(modifier.deprecated.canonical), "field")}`
     : dash(modifier.deprecated.note);
   return `- ${selector} — ${context.warnHtml("deprecated")}${replacement}`;
 }
@@ -2260,11 +2388,11 @@ function modifierAffectsHoverLine(
 function modifierStatusHoverLine(
   label: string,
   verb: string,
-  status: { canonical?: string; note?: string },
+  status: { canonical?: string; target?: string; note?: string },
   index: CssDocIndex,
 ): string {
   const advice = status.canonical
-    ? `${verb} ${codeSpan(index.matcher.selectorFor(status.canonical))}`
+    ? `${verb} ${codeSpan(explicitModifierTarget(status.target) ?? index.matcher.selectorFor(status.canonical))}`
     : (status.note ?? "");
   return `${bold(label)} — ${advice}`;
 }
@@ -2329,7 +2457,7 @@ export const modifier = {
     const dep = index.deprecationOf(usage.base, usage.token);
     if (dep) {
       const advice = dep.canonical
-        ? `use "${index.matcher.selectorFor(dep.canonical)}"`
+        ? `use "${explicitModifierTarget(dep.target) ?? index.matcher.selectorFor(dep.canonical)}"`
         : (dep.note ?? "no replacement given");
       return [
         warn({
