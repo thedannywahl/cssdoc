@@ -262,6 +262,7 @@ test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-fa
     '.alert[class*="-icon-"] { background: var(--glyph); }',
   ].join("\n");
   expect(byRule(lintCssDocs(withFamily), "surface-not-found")).toHaveLength(0);
+  expect(byRule(lintCssDocs(withFamily), "invalid-surface-subject")).toHaveLength(0);
 
   // A literal instance of the family also satisfies the wildcard.
   const withInstance = [
@@ -273,6 +274,7 @@ test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-fa
     ".alert.-icon-arrow { background: var(--glyph); }",
   ].join("\n");
   expect(byRule(lintCssDocs(withInstance), "surface-not-found")).toHaveLength(0);
+  expect(byRule(lintCssDocs(withInstance), "invalid-surface-subject")).toHaveLength(0);
 
   // Nothing defines the family → still warns (genuine drift).
   const withoutFamily = [

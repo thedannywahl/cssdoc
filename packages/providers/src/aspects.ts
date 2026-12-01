@@ -2497,6 +2497,16 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
   });
 }
 
+/** Distinguishes a modifier family from an arbitrary malformed selector. */
+function isModifierFamily(name: string, selector: string, index: CssDocIndex): boolean {
+  return (
+    name.includes("*") &&
+    selector.startsWith(".") &&
+    selector === index.matcher.selectorFor(name) &&
+    normalizeSelectorMemberSubject(selector.replaceAll("*", "x"), "modifier").status === "valid"
+  );
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
@@ -2506,7 +2516,8 @@ function authoredModifierDiagnostic(
   const name = index.matcher.normalizeMember(authored.name);
   const selector = modifierTargetSelector(index, authored.selector);
   const key = normalizeSelectorMemberSubject(selector, "modifier");
-  if (key.status === "invalid") {
+  const family = isModifierFamily(name, selector, index);
+  if (key.status === "invalid" && !family) {
     if (!authored.selector.trim() || selector.includes("{@")) return undefined;
     return warn({
       aspect: "modifier",
@@ -2538,6 +2549,12 @@ function modifierSurfaceDefined(
   index: CssDocIndex,
 ): boolean {
   return (
+    (isModifierFamily(name, selector, index) &&
+      info.entry.modifiers.some(
+        (modifier) =>
+          info.memberSpans.has(memberKey("modifier", modifier.name)) &&
+          index.matcher.matchesModifier(name, modifier.name),
+      )) ||
     (selector === index.matcher.selectorFor(name) &&
       info.memberSpans.has(memberKey("modifier", name))) ||
     selectorDefines(info.selectorText, selector)
