@@ -11,7 +11,7 @@ import { join } from "node:path";
 import {
   literalMarkdownText,
   parseCssDocs,
-  parseReference,
+  resolveEntryDestination,
   type CssDocConfiguration,
   type CssDocEntry,
 } from "@cssdoc/core";
@@ -155,29 +155,11 @@ export function buildSidebar(
       collapsed: false,
       items: group.entries.map((e) => ({
         text: e.name,
-        link: `${baseHref}${markdownDestination(e, destinations)}.md`,
+        link: `${baseHref}${resolveEntryDestination(e, destinations)}.md`,
       })),
     });
   }
   return sidebar;
-}
-
-/** Resolve an entry's configured Markdown page slug. */
-function markdownDestination(
-  entry: CssDocEntry,
-  destinations: Readonly<Record<string, string>> | undefined,
-): string {
-  for (const [reference, configured] of Object.entries(destinations ?? {})) {
-    const parsed = parseReference(reference);
-    if (
-      parsed.ok &&
-      parsed.reference.name === entry.name &&
-      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
-    ) {
-      return configured;
-    }
-  }
-  return entry.name;
 }
 
 /** Reject duplicate Markdown page destinations before creating or overwriting output files. */
@@ -188,7 +170,7 @@ function preflightMarkdownDestinations(
 ): void {
   const pages = new Map<string, string>();
   for (const entry of entries) {
-    const destination = markdownDestination(entry, destinations);
+    const destination = resolveEntryDestination(entry, destinations);
     const page = join(outDir, `${destination}.md`);
     const previous = pages.get(page);
     if (previous !== undefined) {
@@ -254,7 +236,10 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
 
   const pages: string[] = [];
   for (const entry of entries) {
-    const pagePath = join(options.outDir, `${markdownDestination(entry, options.destinations)}.md`);
+    const pagePath = join(
+      options.outDir,
+      `${resolveEntryDestination(entry, options.destinations)}.md`,
+    );
     writeFileSync(
       pagePath,
       renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),

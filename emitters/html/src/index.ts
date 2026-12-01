@@ -11,7 +11,7 @@ import {
   type CssDocEntry,
   type ExampleFilter,
   type StructureNode,
-  parseReference,
+  resolveEntryDestination,
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
@@ -470,7 +470,7 @@ export function renderIndex(
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
   const rows = visibleEntries.map((e) => {
-    const href = `${htmlDestination(e, options.destinations)}.html`;
+    const href = `${resolveEntryDestination(e, options.destinations)}.html`;
     return [
       safeProseUrl(href) ? `<a href="${esc(href)}">${esc(e.name)}</a>` : esc(e.name),
       code(e.className),
@@ -508,24 +508,6 @@ export interface BuildHtmlResult {
   indexPath: string;
 }
 
-/** Resolve a record's configured HTML page slug. */
-function htmlDestination(
-  entry: CssDocEntry,
-  destinations: Readonly<Record<string, string>> | undefined,
-): string {
-  for (const [reference, configured] of Object.entries(destinations ?? {})) {
-    const parsed = parseReference(reference);
-    if (
-      parsed.ok &&
-      parsed.reference.name === entry.name &&
-      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
-    ) {
-      return configured;
-    }
-  }
-  return entry.name;
-}
-
 /** Reject duplicate or reserved HTML destinations before writing any output. */
 function preflightHtmlDestinations(
   entries: readonly CssDocEntry[],
@@ -534,7 +516,7 @@ function preflightHtmlDestinations(
 ): void {
   const pages = new Map<string, string>();
   for (const entry of entries) {
-    const destination = htmlDestination(entry, destinations);
+    const destination = resolveEntryDestination(entry, destinations);
     const page = join(outDir, `${destination}.html`);
     const previous = pages.get(page);
     if (previous !== undefined) {
@@ -575,7 +557,10 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   mkdirSync(options.outDir, { recursive: true });
   const pages: string[] = [];
   for (const entry of entries) {
-    const path = join(options.outDir, `${htmlDestination(entry, options.destinations)}.html`);
+    const path = join(
+      options.outDir,
+      `${resolveEntryDestination(entry, options.destinations)}.html`,
+    );
     writeFileSync(
       path,
       renderPage(entry, {

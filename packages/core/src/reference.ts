@@ -93,6 +93,30 @@ export type ReferenceParseResult =
       error: "invalid-reference" | "invalid-source-key" | "invalid-provider-id";
     };
 
+/**
+ * Resolve a record's configured output slug, falling back to its name.
+ *
+ * @param entry - Record identity to match.
+ * @param destinations - Authored reference-to-slug mappings, checked in insertion order.
+ * @returns The first matching destination or the record name.
+ */
+export function resolveEntryDestination(
+  entry: { name: string; kind: CssRecordKind },
+  destinations: Readonly<Record<string, string>> | undefined,
+): string {
+  for (const [reference, configured] of Object.entries(destinations ?? {})) {
+    const parsed = parseReference(reference);
+    if (
+      parsed.ok &&
+      parsed.reference.name === entry.name &&
+      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
+    ) {
+      return configured;
+    }
+  }
+  return entry.name;
+}
+
 /** Matches dotted record names composed of word characters and hyphens. */
 const RECORD_NAME = /^[\w-]+(?:\.[\w-]+)*$/u;
 /** Validates provider identifiers against the shared lowercase hyphenated-name pattern. */
