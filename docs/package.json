@@ -49,6 +49,7 @@
     "typedoc-vitepress-theme": "catalog:docs",
     "typescript": "catalog:docs",
     "vitepress": "catalog:docs",
+    "vitepress-plugin-llms": "catalog:docs",
     "vue": "catalog:"
   }
 }

@@ -2,15 +2,30 @@ import { expect, test } from "vite-plus/test";
 
 import { versionLayoutName } from "./version-layout.ts";
 
-test("selects next layouts from routes and leaves latest routes without a version layout", () => {
-  expect(versionLayoutName("/1.0.0/guide", "guide/index.md", undefined, undefined)).toBe(
+const versioning = {
+  versions: ["preview", "stable", "old"],
+  latestVersion: "stable",
+  labels: { preview: "Upcoming (next)", stable: "Stable", old: "Old" },
+  locales: ["de"],
+};
+
+test("uses plugin labels and latest version to select preview and archive layouts", () => {
+  expect(versionLayoutName("preview/guide/introduction.md", undefined, versioning)).toBe(
     "doc-next",
   );
-  expect(versionLayoutName("/0.20/guide", "guide/index.md", undefined, undefined)).toBeUndefined();
-  expect(versionLayoutName("/1.0.0/", "index.md", undefined, undefined)).toBe("home-next");
-  expect(versionLayoutName("/0.20/", "index.md", undefined, undefined)).toBeUndefined();
+  expect(versionLayoutName("preview/index.md", "home", versioning)).toBe("home-next");
+  expect(versionLayoutName("de/preview/about.md", "page", versioning)).toBe("page-next");
+  expect(versionLayoutName("old/guide/introduction.md", undefined, versioning)).toBe("doc-archive");
+  expect(versionLayoutName("old/index.md", "home", versioning)).toBe("home-archive");
+  expect(versionLayoutName("old/about.md", "page", versioning)).toBe("page-archive");
+  expect(versionLayoutName("stable/index.md", "home", versioning)).toBeUndefined();
+  expect(versionLayoutName("index.md", "home", versioning)).toBeUndefined();
+  expect(
+    versionLayoutName("preview/index.md", "home", { ...versioning, latestVersion: "preview" }),
+  ).toBeUndefined();
 });
 
-test("honors explicit next-page layouts", () => {
-  expect(versionLayoutName("/1.0.0/about", "about.md", "page-next", "page")).toBe("page-next");
+test("honors explicit version layouts", () => {
+  expect(versionLayoutName("stable/about.md", "page-next", versioning)).toBe("page-next");
+  expect(versionLayoutName("stable/about.md", "doc-archive", versioning)).toBe("doc-archive");
 });

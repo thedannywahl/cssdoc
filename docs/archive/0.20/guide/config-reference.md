@@ -1118,4 +1118,4 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 The block below is included from the published schema source, so it stays aligned with editor validation:
 
-<<< @/../schemas/cssdoc.schema.json{json}
+<<< ../../../../schemas/cssdoc.schema.json {json}

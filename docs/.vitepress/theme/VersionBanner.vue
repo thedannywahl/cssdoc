@@ -1,74 +1,107 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, toRef } from "vue";
+import { useVersionSwitcher } from "@viteplus/versions/components/version-switcher.component";
+import { useData } from "vitepress";
+import VPLink from "vitepress/dist/client/theme-default/components/VPLink.vue";
+import { computed, onBeforeUnmount, onMounted, ref, toRef } from "vue";
 
 const props = defineProps<{
-  kind: "next";
+  kind: "next" | "archive";
 }>();
 const kind = toRef(props, "kind");
-const banner = ref<HTMLElement>();
+const bannerWrapper = ref<HTMLElement>();
+const { theme } = useData();
+const { createVersionMenuItem } = useVersionSwitcher({});
+const currentReleaseLink = computed(
+  () => createVersionMenuItem(theme.value.versioning.latestVersion).link,
+);
 
 onMounted(() => {
   const nav = document.querySelector(".VPNav");
   const navBar = nav?.querySelector(".VPNavBar");
-  if (banner.value && navBar) navBar.after(banner.value);
+  if (bannerWrapper.value && navBar) navBar.after(bannerWrapper.value);
 });
 
 onBeforeUnmount(() => {
-  banner.value?.remove();
+  bannerWrapper.value?.remove();
 });
 </script>
 
 <template>
-  <div
-    ref="banner"
-    class="docs-version-banner"
-    :class="`docs-version-banner--${kind}`"
-    role="status"
-  >
-    <template v-if="kind === 'next'">
-      <strong>Preview</strong>
-      <span> You’re viewing next-release documentation.</span>
-      <a href="/">View the current release.</a>
-    </template>
+  <div ref="bannerWrapper" class="docs-version-banner-wrapper">
+    <div class="docs-version-banner" :class="`docs-version-banner--${kind}`" role="status">
+      <template v-if="kind === 'next'">
+        <span class="docs-version-banner__label">Preview</span>
+        <span>: You're viewing next-release documentation.</span>
+        <VPLink :href="currentReleaseLink">View the current release.</VPLink>
+      </template>
+      <template v-else>
+        <span class="docs-version-banner__label">Archived</span>
+        <span>: You're viewing documentation for an older release.</span>
+        <VPLink :href="currentReleaseLink">View the current release.</VPLink>
+      </template>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* Increase navbar height when the version banner is present, used to prevent content overlap */
 :global(.Layout:has(.docs-version-banner)) {
-  --vp-nav-height: 6.375rem;
+  :global(&) {
+    --vp-nav-height: 6.375rem;
+  }
+
+  :global(.VPNavBar) {
+    --vp-nav-height: 4rem;
+  }
+
+  :global(.VPSocialLinks li:has(a[href$="/llms.txt"])) {
+    display: none;
+  }
 }
 
-:global(.VPNavBar) {
-  --vp-nav-height: 4rem;
+@media (min-width: 60rem) {
+  :global(.VPNavBar.has-sidebar + .docs-version-banner-wrapper) {
+    margin-left: calc(var(--vp-sidebar-width) + 2px);
+  }
 }
 
-.has-sidebar + .docs-version-banner {
-  margin-left: calc(var(--vp-sidebar-width) + 2px);
+.docs-version-banner-wrapper {
+  background: var(--vp-nav-bg-color);
 }
 
 .docs-version-banner {
-  display: flex;
-  justify-content: center;
-  gap: 0.35rem;
+  pointer-events: auto;
   min-height: 2.25rem;
   padding-block: 0.5rem;
-  padding-inline: 1.5rem;
+  padding-inline: 1.5rem 0.5rem;
   border-bottom: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-soft);
   color: var(--vp-c-text-1);
   font-size: 0.875rem;
+  text-align: center;
 }
 
-.docs-version-banner--next strong {
-  color: var(--vp-c-important-1);
+.docs-version-banner--next {
+  background: var(--vp-c-important-soft);
+
+  .docs-version-banner__label {
+    color: var(--vp-c-important-1);
+  }
+}
+.docs-version-banner--archive {
+  background: var(--vp-c-warning-soft);
+
+  .docs-version-banner__label {
+    color: var(--vp-c-warning-1);
+  }
 }
 
-.docs-version-banner--archive strong {
-  color: var(--vp-c-warning-1);
+.docs-version-banner__label {
+  font-weight: 700;
 }
 
 .docs-version-banner a {
-  margin-left: 0.35rem;
-  font-weight: 600;
+  margin-left: 0.75rem;
+  font-weight: 700;
 }
 </style>

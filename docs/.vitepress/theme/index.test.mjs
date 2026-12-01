@@ -9,6 +9,9 @@ vi.mock(import("vitepress/theme"), () => ({ default: {} }));
 vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({
   default: {},
 }));
+vi.mock(import("vitepress/dist/client/theme-default/components/VPLink.vue"), () => ({
+  default: {},
+}));
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
   defineClientComponent: (loader) => ({ loader }),

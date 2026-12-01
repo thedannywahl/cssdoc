@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import grammarkdownGrammar from "@cssdoc/grammarkdown-tmlanguage";
@@ -7,6 +8,7 @@ import type { NamedRegExp } from "@cssdoc/regex";
 import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
 import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
 import type { DefaultTheme, UserConfig } from "vitepress";
+import llmstxt from "vitepress-plugin-llms";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget.js";
@@ -56,16 +58,38 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
 /** Resolves plugin source folders for both docs-cwd builds and repository-cwd tests. */
 const versionDocsPrefix = process.cwd().endsWith("/docs") ? "" : "docs/";
 
+/** Version sources and labels used by the site and the LLM documentation generator. */
+const versionsConfig: {
+  current: string;
+  latest: string;
+  sources: string;
+  archive: string;
+  versions: Record<string, { label: string; path?: string }>;
+  versionSwitcher: false;
+} = {
+  current: "0.20",
+  latest: "0.20",
+  sources: `${versionDocsPrefix}archive/0.20`,
+  archive: `${versionDocsPrefix}.archive`,
+  versions: {
+    // The theme identifies preview versions by the "(next)" label suffix.
+    "1.0.0": { label: "1.0.0 (next)", path: `${versionDocsPrefix}src` },
+    "0.20": { label: "0.20" },
+  },
+  versionSwitcher: false,
+};
+
+/** Source directory of the latest stable version. */
+const latestDocsDir = resolve(
+  versionsConfig.latest === versionsConfig.current
+    ? versionsConfig.sources
+    : (versionsConfig.versions[versionsConfig.latest]?.path ??
+        join(versionsConfig.archive, versionsConfig.latest)),
+);
+
 /** VitePress site configuration, including generated reference pages and theme plugins. */
 const config: VitepressConfigInterface & {
-  versionsConfig: {
-    current: string;
-    latest: string;
-    sources: string;
-    archive: string;
-    versions: Record<string, { label: string; path?: string }>;
-    versionSwitcher: false;
-  };
+  versionsConfig: typeof versionsConfig;
 } = {
   base,
   ignoreDeadLinks: true,
@@ -73,17 +97,7 @@ const config: VitepressConfigInterface & {
     root: { lang: "en-US", label: "English" },
   },
   rewrites: {},
-  versionsConfig: {
-    current: "0.20",
-    latest: "0.20",
-    sources: `${versionDocsPrefix}archive/0.20`,
-    archive: `${versionDocsPrefix}.archive`,
-    versions: {
-      "1.0.0": { label: "1.0.0 (next)", path: `${versionDocsPrefix}src` },
-      "0.20": { label: "0.20" },
-    },
-    versionSwitcher: false,
-  },
+  versionsConfig,
   lang: "en-US",
   title: "cssdoc",
   description,
@@ -93,7 +107,16 @@ const config: VitepressConfigInterface & {
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
-    plugins: [docsBundleBudget(), pruneThemeBundle()],
+    plugins: [
+      docsBundleBudget(),
+      pruneThemeBundle(),
+      llmstxt({
+        title: "cssdoc",
+        description,
+        workDir: latestDocsDir,
+        ignoreFiles: ["internal/**"],
+      }),
+    ],
   },
   // Register the grammarkdown grammar (for the Grammar page) and the cssdoc injection grammars (doc
   // comments + typed record-reference at-rules in CSS examples).
@@ -278,7 +301,16 @@ const config: VitepressConfigInterface & {
     sidebar: createSidebars(apiSidebar),
     outline: "deep",
     search: { provider: "local" },
-    socialLinks: [{ icon: "github", link: "https://github.com/thedannywahl/cssdoc" }],
+    socialLinks: [
+      {
+        icon: {
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>',
+        },
+        link: "/llms.txt",
+        ariaLabel: "llms.txt — documentation for AI agents",
+      },
+      { icon: "github", link: "https://github.com/thedannywahl/cssdoc" },
+    ],
   },
 };
 
@@ -299,4 +331,12 @@ const resolvedConfig: UserConfig = (
   ) => UserConfig
 )(config);
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+
+// Version routes are represented as locales, but they aren't separate languages.
+if (Object.keys(config.locales ?? {}).length === 1) {
+  for (const locale of Object.values(resolvedConfig.locales ?? {})) {
+    locale.label = "";
+  }
+}
+
 export default resolvedConfig;

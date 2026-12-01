@@ -1,15 +1,20 @@
+import type { VersioningPluginInterface } from "@viteplus/versions/components/version-switcher.component.ts";
+import { splitRoute } from "@viteplus/versions/fallback";
+
 /** Layout names available for versioned documentation pages. */
-export type VersionLayoutName = "page-next" | "doc-next" | "home-next";
+export type VersionLayoutName =
+  | "page-next"
+  | "doc-next"
+  | "home-next"
+  | "page-archive"
+  | "doc-archive"
+  | "home-archive";
 
-/** Matches archive or current-version route roots. */
-const VERSION_ROOT = /^\/(?:[^/]+\/)?$/u;
-
-/** Selects a version layout from frontmatter or its route and home/document kind. */
+/** Selects a version layout from frontmatter or the plugin's version metadata. */
 export function versionLayoutName(
-  path: string,
   relativePath: string,
   frontmatterLayout: unknown,
-  frontmatterLayoutMode: unknown,
+  versioning: VersioningPluginInterface,
 ): VersionLayoutName | undefined {
   switch (frontmatterLayout) {
     case "page-next":
@@ -18,13 +23,20 @@ export function versionLayoutName(
       return "doc-next";
     case "home-next":
       return "home-next";
+    case "page-archive":
+      return "page-archive";
+    case "doc-archive":
+      return "doc-archive";
+    case "home-archive":
+      return "home-archive";
     default:
       break;
   }
-  const isNext = path.startsWith("/1.0.0/");
-  if (!isNext) return undefined;
-  const isHome = relativePath === "index.md" || VERSION_ROOT.test(path);
-  const isPage = frontmatterLayoutMode === "page";
-  if (isHome) return "home-next";
-  return isPage ? "page-next" : "doc-next";
+  const { version, page } = splitRoute(relativePath, versioning);
+  if (!version || version === versioning.latestVersion) return undefined;
+
+  const label = versioning.labels?.[version] ?? version;
+  const status = label.trim().toLowerCase().endsWith("(next)") ? "next" : "archive";
+  const layout = page === "" ? "home" : frontmatterLayout === "page" ? "page" : "doc";
+  return `${layout}-${status}`;
 }

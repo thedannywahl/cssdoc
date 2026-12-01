@@ -1,13 +1,17 @@
+import type { VersioningPluginInterface } from "@viteplus/versions/components/version-switcher.component.ts";
 import VersionSwitcher from "@viteplus/versions/components/version-switcher.component.vue";
 import { installVersionFallback } from "@viteplus/versions/fallback";
-import { defineClientComponent, useData, useRoute } from "vitepress";
+import { defineClientComponent, useData } from "vitepress";
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { h } from "vue";
 
 import VitePressMermaid from "../plugins/vitepress-mermaid/index.vue";
+import DocArchive from "./DocArchive.vue";
 import DocNext from "./DocNext.vue";
+import HomeArchive from "./HomeArchive.vue";
 import HomeNext from "./HomeNext.vue";
+import PageArchive from "./PageArchive.vue";
 import PageNext from "./PageNext.vue";
 import { versionLayoutName } from "./version-layout.ts";
 
@@ -16,15 +20,16 @@ import "./custom.css";
 /** Selects one of the version-specific layouts from route and frontmatter context. */
 const VersionedLayout = {
   setup() {
-    const route = useRoute();
-    const { page } = useData();
+    const { page, theme } = useData<{ versioning: VersioningPluginInterface }>();
     return () => {
-      const { path } = route;
       const { layout } = page.value.frontmatter;
-      const selected = versionLayoutName(path, page.value.relativePath, layout, layout);
+      const selected = versionLayoutName(page.value.relativePath, layout, theme.value.versioning);
       if (selected === "page-next") return h(PageNext);
       if (selected === "doc-next") return h(DocNext);
       if (selected === "home-next") return h(HomeNext);
+      if (selected === "page-archive") return h(PageArchive);
+      if (selected === "doc-archive") return h(DocArchive);
+      if (selected === "home-archive") return h(HomeArchive);
       return h(DefaultTheme.Layout);
     };
   },
@@ -39,6 +44,9 @@ const theme: Theme = {
     app.component("page-next", PageNext);
     app.component("doc-next", DocNext);
     app.component("home-next", HomeNext);
+    app.component("page-archive", PageArchive);
+    app.component("doc-archive", DocArchive);
+    app.component("home-archive", HomeArchive);
     if (router !== undefined && siteData !== undefined) installVersionFallback(router, siteData);
     // Renders ```mermaid fences (rewritten to <vitepress-mermaid> by the markdown-it plugin).
     app.component("vitepress-mermaid", VitePressMermaid);
