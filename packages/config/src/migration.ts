@@ -7,6 +7,7 @@ import {
   CSSDOC_ALIAS_ANNOTATION,
   CSSDOC_DEPRECATED_ANNOTATION,
   CSSDOC_EXAMPLE_LABEL,
+  CSSDOC_LEGACY_INLINE_LINK,
 } from "@cssdoc/regex";
 import { Ajv, type ErrorObject } from "ajv";
 import {
@@ -1829,8 +1830,6 @@ function inspectLegacyModifierFlag(
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const empty = { edits: [], issues: [] };
-  if (tag.canonicalName !== "modifier" || !tag.hasDivider) return empty;
-  if (tag.headerMetadata.length > 0) return empty;
   const marker = LEGACY_MODIFIER_FLAG.exec(tag.proseText.trimStart())?.[0];
   if (!marker) return empty;
   return migrateLegacyModifierFlag(source, tag, marker);
@@ -1876,20 +1875,57 @@ function legacyModifierFlagIssue(
   };
 }
 
+/** Finds a modifier header and prose range whose source text is unchanged. */
+function modifierRelationshipRange(
+  source: string,
+  tag: AuthoredDocTag,
+  prose: string,
+): CssDocConfigMigrationRange | undefined {
+  const tagRange = tag.span && sourceRangeForSpan(source, tag.span);
+  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  if (
+    !tagRange ||
+    !proseRange ||
+    source.slice(tagRange.start, tagRange.start + tag.headerText.length) !== tag.headerText ||
+    source.slice(proseRange.start, proseRange.end) !== prose
+  ) {
+    return undefined;
+  }
+  return { start: tagRange.start + tag.headerText.trimEnd().length, end: proseRange.end };
+}
+
+/** Converts a relationship consisting solely of a legacy, unlabelled target link. */
+function legacyModifierLinkEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  prose: string,
+): SourceMigrationEdit | undefined {
+  const marker = prose.startsWith("@deprecated ") ? "@deprecated" : "@alias";
+  const remainder = prose.slice(marker.length).trim();
+  const link = CSSDOC_LEGACY_INLINE_LINK.exec(remainder);
+  if (link?.[0] !== remainder || !link.groups.reference) return undefined;
+  const range = modifierRelationshipRange(source, tag, prose);
+  if (!range) return undefined;
+  const metadata =
+    marker === "@deprecated"
+      ? `{@deprecated} {@replacement ${link.groups.reference}}`
+      : `{@alias ${link.groups.reference}}`;
+  return { ...range, text: ` ${metadata}` };
+}
+
 /** Reports legacy relationship prose that needs an explicit 1.0 header and guidance. */
 function inspectLegacyModifierRelationship(
   source: string,
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const empty = { edits: [], issues: [] };
-  if (tag.canonicalName !== "modifier" || !tag.hasDivider || tag.headerMetadata.length > 0) {
-    return empty;
-  }
   const prose = tag.proseText.trim();
   if (!CSSDOC_DEPRECATED_ANNOTATION.test(prose) && !CSSDOC_ALIAS_ANNOTATION.test(prose)) {
     return empty;
   }
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
+  const edit = legacyModifierLinkEdit(source, tag, prose);
+  if (edit) return { edits: [edit], issues: [] };
   const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
     start: 0,
     end: source.length,
@@ -1912,6 +1948,9 @@ function inspectLegacyModifierSyntax(
   source: string,
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  if (tag.canonicalName !== "modifier" || !tag.hasDivider || tag.headerMetadata.length > 0) {
+    return { edits: [], issues: [] };
+  }
   const flag = inspectLegacyModifierFlag(source, tag);
   const relationship = inspectLegacyModifierRelationship(source, tag);
   return {

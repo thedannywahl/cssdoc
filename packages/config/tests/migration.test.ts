@@ -450,6 +450,32 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
 });
 
+test.each([
+  ["deprecated", "{@deprecated} {@replacement .button--new}", "deprecated"],
+  ["alias", "{@alias .button--new}", "alias"],
+] as const)(
+  "migrates a legacy %s relationship with only an unlabelled target link",
+  (marker, metadata, field) => {
+    const source = [
+      "/** @component button - Button.",
+      ` * @modifier .button--old - @${marker} {@link .button--new}`,
+      " */",
+      ".button {}",
+      ".button--old {}",
+      ".button--new {}",
+    ].join("\n");
+    const options = { sourceVersion: "0.20.x" as const, path: "src/button.css" };
+    const result = migrateCssDocDirectivesText(source, options);
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(result.content).toContain(`@modifier .button--old ${metadata}\n`);
+    const modifier = parseCssDocs(result.content)[0].modifiers.find(
+      ({ name }) => name === "button--old",
+    );
+    expect(modifier?.[field]).toEqual({ canonical: "button--new" });
+    expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
+  },
+);
+
 test("reports legacy modifier relationship prose for review", () => {
   const source = [
     "/**",
