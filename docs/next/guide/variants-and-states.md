@@ -9,8 +9,7 @@ Add the quiet modifier and disabled state to your button stylesheet:
 
 ```css
 /**
- * @component button
- * @summary Triggers an action.
+ * @component button - Triggers an action.
  * @modifier button--quiet — Use for secondary actions.
  * @cssstate :disabled — Shown when the action is unavailable.
  */

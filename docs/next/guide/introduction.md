@@ -7,8 +7,8 @@ Use it to explain how someone should use a component and which parts of its CSS 
 
 ## How it reads your CSS
 
-Write a `/** … */` comment above a component's CSS. Use `@component` to name it and an optional `@summary` to
-explain what it does. cssdoc reads the CSS syntax tree to find facts such as which modifiers the
+Write a `/** … */` comment above a component's CSS. Use `@component` to name it and add an optional
+description after `-` to explain what it does. cssdoc reads the CSS syntax tree to find facts such as which modifiers the
 component defines and which custom properties it uses. Your comments explain when to use those
 modifiers or what changing those properties will do.
 

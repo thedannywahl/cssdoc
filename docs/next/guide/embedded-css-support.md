@@ -41,8 +41,7 @@ In `Card.vue`, put the doc comment inside the SCSS block:
 $card-padding: 1rem;
 
 /**
- * @component card
- * @summary Groups account details.
+ * @component card - Groups account details.
  */
 .card {
   // Keep the card padding in one place.
@@ -104,8 +103,7 @@ import styled from "styled-components";
 
 export const Notice = styled.aside`
   /**
-   * @component notice
-   * @summary Highlights a short message.
+   * @component notice - Highlights a short message.
    */
   padding: 1rem;
 `;
@@ -115,8 +113,7 @@ export const Notice = styled.aside`
 import styled from "styled-components";
 
 /**
- * @component notice
- * @summary Highlights a short message.
+ * @component notice - Highlights a short message.
  */
 export const Notice = styled.aside`
   padding: 1rem;

@@ -14,8 +14,7 @@ Save this as `Button.vue`:
 
 <style scoped>
 /**
- * @component button
- * @summary Saves the current changes.
+ * @component button - Saves the current changes.
  */
 .button {
   padding: 0.5rem 1rem;

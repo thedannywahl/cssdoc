@@ -9,19 +9,17 @@ Save this as `shell.css`:
 
 ```css
 /**
- * @component site-header
- * @summary Contains the site name and navigation.
+ * @component site-header - Contains the site name and navigation.
  */
 .site-header {
   padding: 1rem;
 }
 
 /**
- * @component app-shell
- * @summary Places a site header above the main content.
+ * @component app-shell - Places a site header above the main content.
  * @structure
  * .app-shell {
- *   .site-header {}
+ *   @component site-header {}
  *   main {}
  * }
  */
@@ -31,8 +29,8 @@ Save this as `shell.css`:
 }
 ```
 
-Inside `@structure`, nested rules represent parent and child elements. `.site-header` refers to the
-documented component by its base class. `main` names the element that holds the page content.
+Inside `@structure`, nested rules represent parent and child elements. `@component site-header` refers to the
+documented component by kind and name. `main` names the element that holds the page content.
 
 ## Write markup that follows the structure
 

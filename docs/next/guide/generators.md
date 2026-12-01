@@ -14,9 +14,8 @@ For example, put this in `toggle.css` to document a shadow part that consumers c
 
 ```css
 /**
- * @component x-toggle
+ * @component x-toggle - Switches a setting on or off.
  * @selector x-toggle
- * @summary Switches a setting on or off.
  * @csspart label — The text beside the switch.
  */
 x-toggle {

@@ -11,8 +11,7 @@ or a shadow-DOM host — use `@selector` to tell cssdoc what the root element lo
 
 ```css
 /**
- * @component x-banner
- * @summary A dismissible announcement banner (shadow DOM web component).
+ * @component x-banner - A dismissible announcement banner (shadow DOM web component).
  * @selector :host
  */
 :host {
@@ -39,27 +38,27 @@ the record name with a leading dot. An explicit `@selector` skips inference.
 Parts can reference any CSS selector, not only `.class` names. The derived name (used as the part's
 key in the model) follows these rules:
 
-| Authored tag                                 | Stored name | Stored selector                |
-| -------------------------------------------- | ----------- | ------------------------------ |
-| `@part .item — <desc>`                       | `item`      | _(class; selector is `.item`)_ |
-| `@part [data-slot="action"] — <desc>`        | `data-slot` | `[data-slot="action"]`         |
-| `@part #dismiss — <desc>`                    | `dismiss`   | `#dismiss`                     |
-| `@part :host — <desc>`                       | `host`      | `:host`                        |
-| `@part [data-slot="action"] action — <desc>` | `action`    | `[data-slot="action"]`         |
+| Authored tag                                       | Stored name | Stored selector                |
+| -------------------------------------------------- | ----------- | ------------------------------ |
+| `@part .item — <desc>`                             | `item`      | _(class; selector is `.item`)_ |
+| `@part [data-slot="action"] — <desc>`              | `data-slot` | `[data-slot="action"]`         |
+| `@part #dismiss — <desc>`                          | `dismiss`   | `#dismiss`                     |
+| `@part :host — <desc>`                             | `host`      | `:host`                        |
+| `@part [data-slot="action"] {@as action} — <desc>` | `action`    | `[data-slot="action"]`         |
 
-The last form lets you supply an **alias** (a word after the selector, before `—`) to override the
-derived name. Pseudos that already have dedicated tags (`@pseudo`, `@cssstate`, `@csspart`) are
+The last form uses `{@as action}` to override the documentation name without changing the selector.
+Pseudos that already have dedicated tags (`@pseudo`, `@cssstate`, `@csspart`) are
 excluded; `:host` and `:host-context(…)` are the only pseudo-class forms `@part` accepts.
 
 The `surface-not-found` lint rule checks the stored selector (not the derived name) against the
-stylesheet, so `@part [data-slot="action"]` is satisfied when the string
-`[data-slot="action"]` appears anywhere in the record's CSS selectors.
+stylesheet, so `@part [data-slot="action"]` needs a matching selector in the record's CSS.
+Matching uses CSS syntax rather than raw string equality.
 
-To document a **family** of modifiers, use a `*` wildcard in the name — `@modifier -icon-* — <desc>`
-(`*` matches any run of `[\w-]`). A family is a first-class modifier: it shows in the model and hover, a
-concrete usage (`-icon-arrow`) resolves to it (so it isn't flagged unknown), and `surface-not-found`
-accepts it. cssdoc also **derives** a family straight from a `class` attribute selector on the base — a
-`.base[class*="-icon-"]` painter yields the `-icon-*` family even before you author it, using the
+To document a CSS-derived **family** of modifiers, use a `*` wildcard in the name —
+`@modifier -icon-* — <desc>` (`*` matches any run of `[\w-]`). A family appears in the model and
+hover, and a concrete usage such as `-icon-arrow` can resolve to it. cssdoc derives a family from a
+`class` attribute selector on the base: `.base[class*="-icon-"]` yields the `-icon-*` family,
+using the
 operator's real semantics: `[class*="…"]` (contains) and `[class~="…"]`/`[class$="…"]` (exact word /
 suffix) count, while `[class^="…"]` does not (it anchors to the base class, not a chained modifier).
 
@@ -72,12 +71,12 @@ thing (`@csspart`).
 
 ## Deprecating a modifier
 
-Mark a modifier deprecated inline and point at its replacement with `{@link}`:
+Mark a modifier deprecated in its header and point at its replacement with `{@replacement ...}`:
 
 ```css
 /**
  * @component alert
- * @modifier alert--error — @deprecated {@link alert--danger}
+ * @modifier .alert--error {@deprecated} {@replacement .alert--danger} - Use the new variant.
  * @modifier alert--danger — Destructive or irreversible actions.
  */
 .alert {
@@ -96,21 +95,25 @@ editor's replace-with-canonical quick-fix.
 
 ## Documenting a JS-interaction hook
 
-Some classes are toggled by script and never carry declarations of their own (an animation trigger, a
-loading flag). Mark one inline with `@interaction` — it's still validated as a documented modifier
-against consumer usage, but exempt from the "isn't defined by any selector" check, so it doesn't need
-an empty `{}` rule to satisfy the linter:
+Some classes are toggled by script, such as an animation trigger or loading flag. Mark a CSS-backed
+modifier with `{@interaction}` in its header:
 
 ```css
 /**
  * @component progress-circle
- * @modifier progress-circle--animate — @interaction Toggled by JS while the ring's
+ * @modifier .progress-circle--animate {@interaction} - Toggled by JS while the ring's
  *   growth animation runs.
  */
 .progress-circle {
   display: inline-block;
 }
+.progress-circle--animate {
+  animation: grow 1s;
+}
 ```
+
+The marker doesn't create a modifier or exempt it from CSS backing. An unmatched annotation stays
+available for diagnostics and migration but isn't added to the resolved CSS surface.
 
 ## Documenting a modifier's effect on a descendant record
 
@@ -118,14 +121,13 @@ A modifier sometimes changes how a _different, already-documented_ record render
 `table--stacked` modifier can change how `table-cell` renders (adding a generated label via
 `::before`), through a rule that lives in `table-cell`'s own stylesheet
 (`.table--stacked .table-cell::before {…}`). Nothing on `table`'s side would otherwise point a
-reader at that effect. Mark it inline with `@affects <component>.<target> — <desc>`, the same pattern as
-`@interaction`/`@global`:
+reader at that effect. Use a separate `@affects` block with a source modifier and typed target:
 
 ```css
 /**
  * @component table
- * @modifier table--stacked — @affects table-cell.before —
- *   Adds a generated label via ::before.
+ * @modifier .table--stacked - Stacks the table.
+ * @affects modifier(.table--stacked) -> component:table-cell#pseudo-element(::before) - Adds a generated label.
  */
 .table {
   display: grid;
@@ -146,14 +148,10 @@ reader at that effect. Mark it inline with `@affects <component>.<target> — <d
 }
 ```
 
-`<target>` names a part, pseudo-element, or state on `<component>` — it isn't validated against that
-record's own members (only that `<component>` itself is a documented record), so it works for a target
-declared with any tag. Emitters render an "Affects" note on the modifier row, cross-linking to
-`<component>`'s page when resolvable.
-
-`surface-not-found` also accepts the modifier's selector being defined in `<component>`'s own CSS instead
-of this record's — so a modifier that has _no_ rule of its own (its whole effect is a descendant rule
-like `.table-row.-hover:hover {…}` in `table-row`'s stylesheet) isn't flagged as drift.
+The source modifier must resolve in the current record. The target record and typed surface are
+checked when their source evidence is available. You can list targets separated by top-level commas;
+they share the description. Repeat the block for different descriptions. An effect is authored
+documentation and doesn't require a CSS selector connecting its endpoints.
 
 ## Declaring family membership with `@memberOf`
 
@@ -172,8 +170,7 @@ outside a table), or when it lives in a different file/sheet than its parent.
 }
 
 /**
- * @component table-cell
- * @summary A table data cell.
+ * @component table-cell - A table data cell.
  * @memberOf table
  */
 .table-cell {
@@ -195,8 +192,7 @@ The `{@restricted}` marker marks the member as **never valid standalone or under
 }
 
 /**
- * @component side-nav-bar-item
- * @summary One navigation entry in a side nav rail.
+ * @component side-nav-bar-item - One navigation entry in a side nav rail.
  * @memberOf side-nav-bar {@restricted}
  */
 .side-nav-bar-item {
@@ -218,8 +214,7 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 
 ```css
 /**
- * @component tabs
- * @summary A tabbed panel.
+ * @component tabs - A tabbed panel.
  * @member tab, panel
  */
 .tabs {
@@ -254,9 +249,8 @@ rewrites the legacy trailing `private` keyword to `restricted`.
 
 ```css
 /**
- * @component tabs
- * @summary A tabbed panel.
- * @remarks Roving-tabindex keyboard nav; one panel visible at a time.
+ * @component tabs - A tabbed panel.
+ * @remarks - Roving-tabindex keyboard nav; one panel visible at a time.
  * @modifier tabs--quiet — Lower-emphasis controls.
  * @part .list — Holds the tab buttons.
  * @part .tab — A single tab.
@@ -269,7 +263,7 @@ rewrites the legacy trailing `private` keyword to `restricted`.
  *   }
  *   .panel {}
  * }
- * @a11y Tabs use roving tabindex; panels are labelled by their tab.
+ * @remarks a11y - Tabs use roving tabindex; panels are labelled by their tab.
  * @stage beta
  */
 .tabs {
@@ -303,15 +297,15 @@ the generated Structure section shows this tree:
 ```
 
 [`@structure`](/guide/grammar#production-structuretag) uses nested CSS. Each rule's selector
-is an element, and the rules nested inside it are its children. Selectors can express
-relationships between parts with `:has()`, `:is()`, selector lists, and `:not()`. For example,
-replace the tabs record's `@structure` block with the one below to require a tab in the list.
+is an element, and the rules nested inside it are its children. Keep selectors focused on shape:
+document modifiers, states, icons, and utilities in their respective surfaces instead.
+For example, the following tree requires a tab in the list:
 
 ```css
 /**
  * @structure
  * .tabs {
- *   .list:has(.tab) {}
+ *   .list { .tab {} }
  *   .panel {}
  * }
  */
@@ -322,7 +316,7 @@ the first rule is the description, and everything from the first selector on is 
 
 ```css
 /**
- * @structure How the parts nest in the DOM.
+ * @structure - How the parts nest in the DOM.
  * .tabs {
  *   .list { .tab {} }
  * }
@@ -339,9 +333,8 @@ Three more things a node can express:
   lives inside a doc comment where CSS comments can't nest.
 - **Content** — a `slot` node (or `slot[name="x"]`) marks where light-DOM content goes; it resolves to
   the component's default (or named) `@slot` and renders as ‹content› rather than a literal element.
-- **Subcomponents** — reference another documented component by its class (`.close-button`); it's a
-  valid child (no `structureIgnore` needed), is cross-linked, and populates a derived **Subcomponents**
-  list. Keep such references bare — that component's own modifiers/parts live in its own docs.
+- **Subcomponents** — reference another documented component with a typed reference such as
+  `@component close-button {}`. Its own modifiers and parts live in its own docs.
 - **Scope boundary** — a `@scope (…) { … }` at-rule wraps its children in a named scope group. The
   scope prelude is used as a label in both the Mermaid diagram (a subgraph) and the text tree.
 
@@ -351,7 +344,7 @@ Three more things a node can express:
  * @structure
  * .alert {
  *   slot {}
- *   .close-button:optional {}
+ *   @component close-button:optional {}
  * }
  */
 ```
@@ -400,8 +393,9 @@ progress {
 }
 ```
 
-Each variant is validated independently against the component's own known classes (parts, modifiers,
-slots, sibling components) — an unknown class in one variant is flagged even if the others are clean.
+Each variant is validated independently against the record's base class and documented members.
+The lint rule doesn't resolve sibling records by bare class, so use typed record references where
+appropriate.
 By default the rendered Structure section shows one combined diagram with a labelled subgraph per
 variant; set `render.structureVariantView: "sections"` in `cssdoc.json` for separate `### Variant: <name>`
 subsections instead.
@@ -449,8 +443,8 @@ two. Nested `@variant` renders the same way top-level `@variant` does — a labe
 alternative in the diagram, a grouped sub-list in the text tree — just local to that position instead of
 wrapping the whole diagram.
 
-Every remaining class named in an `@structure` selector should resolve to the component class, a
-documented member, or another documented component; otherwise `structure-unknown-selector` warns.
+Every bare class named in an `@structure` selector should be the component's base class or a
+documented member; otherwise `structure-unknown-selector` warns. This rule doesn't resolve siblings.
 Exempt other externals (utilities) with `structureIgnore` in `cssdoc.json`.
 
 ### Optional-ancestor wrappers
@@ -461,7 +455,7 @@ recognizes the wrapper as a valid ancestor (no `structureIgnore`), and the diagr
 the root. `@wrapper` adds prose to a wrapper node the same way `@modifier` annotates a modifier.
 
 `@wrapper` accepts the same selector forms as `@part` and `@modifier` — class, attribute, ID, and
-`:host` — with an optional alias:
+`:host` — with an optional `{@as name}` documentation-name override:
 
 ```css
 /**
@@ -489,15 +483,14 @@ When the wrapper node isn't a plain class, use the appropriate selector form:
  */
 ```
 
-An alias (`@wrapper <sel> <alias> — <desc>`) overrides the derived name while the original selector
+An override (`@wrapper <sel> {@as name} — <desc>`) changes the derived name while the original selector
 is used for matching against the structure node.
 
 ## Composition
 
 Use `@component` and `@structure` for a page shell or other composition. See
-[Document composition](/guide/layouts) for a complete example. In a `@structure`, a bare component class such as `.site-header`
-can refer to a documented record. To select by record kind and ID, use a typed reference such as
-`@component site-header {}`. Keep node selectors focused on the elements and components in the
+[Document composition](/guide/layouts) for a complete example. Use a typed reference such as
+`@component site-header {}` to select another record by kind and ID. Keep node selectors focused on the elements and components in the
 layout. Document their variants and states in the corresponding records.
 
 Use a single-selector `:is()` to show that the same element carries two classes. For example,

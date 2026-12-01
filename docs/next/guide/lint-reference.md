@@ -55,8 +55,7 @@ and flags `button--loud`.
 
 ```css [button.css]
 /**
- * @component button
- * @summary Triggers an action.
+ * @component button - Triggers an action.
  * @modifier button--quiet — Use for secondary actions next to a
  *   primary button.
  * @token --button-radius — Adjusts the rounding of the corners.

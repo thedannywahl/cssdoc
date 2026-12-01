@@ -26,8 +26,7 @@ unless you want to make the default explicit:
 
 ```css [button.css]
 /**
- * @component button
- * @summary A button for user actions.
+ * @component button - A button for user actions.
  */
 .button {
   padding: 0.5rem 1rem;
@@ -60,8 +59,7 @@ RSCSS uses a separate class prefixed with `-`, chained to the component's base c
 
 ```css [button.css]
 /**
- * @component button
- * @summary A button for user actions.
+ * @component button - A button for user actions.
  */
 .button {
   padding: 0.5rem 1rem;
@@ -92,8 +90,7 @@ The bare preset treats any class chained to the base as a modifier, without a re
 
 ```css [button.css]
 /**
- * @component button
- * @summary A button for user actions.
+ * @component button - A button for user actions.
  */
 .button {
   padding: 0.5rem 1rem;
@@ -140,8 +137,7 @@ on a block:
 
 ```css [button.css]
 /**
- * @component button
- * @summary A button for user actions.
+ * @component button - A button for user actions.
  */
 .button {
   padding: 0.5rem 1rem;

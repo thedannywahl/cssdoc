@@ -360,7 +360,7 @@ resets every tag. Omitting the field or using an empty object preserves inherite
   "configVersion": 1,
   "supportForTags": {
     "example": false, // Don't process @example tags
-    "see": false, // Don't process @see tags
+    "remarks": false, // Don't process @remarks tags
   },
 }
 ```
@@ -370,7 +370,7 @@ resets every tag. Omitting the field or using an empty object preserves inherite
   "configVersion": 1,
   "noStandardTags": true, // Disable all standard tags by default
   "supportForTags": {
-    "summary": true, // But enable @summary
+    "component": true, // But enable component records
     "modifier": true, // And @modifier
     "csspart": true, // And @csspart
   },
@@ -803,7 +803,8 @@ checks AST-derived shadow parts, CSS states, and pseudo-elements for matching de
 `surface-not-found` replaces `name-not-in-css` for documented modifiers and parts, and also checks
 that documented pseudo-elements have a matching CSS selector.
 `reference-not-found` covers unresolved `@memberOf`, `@member`, and `@affects` references;
-`@affects` is scoped to its containing `@modifier`. The config migrator preserves these scopes.
+`@affects` is a separate block with an explicitly named source modifier. The config migrator preserves
+the corresponding rule scopes.
 Existing source directives using the former rule IDs remain supported as scoped aliases, so they
 don't widen suppression to unrelated surfaces or references.
 

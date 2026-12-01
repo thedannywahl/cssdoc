@@ -15,8 +15,7 @@ Create `button.css` in your project:
 
 ```css
 /**
- * @component button
- * @summary Triggers an action.
+ * @component button - Triggers an action.
  */
 .button {
   padding: 0.5rem 1rem;

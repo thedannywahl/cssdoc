@@ -64,6 +64,6 @@ To require summaries, add this to `cssdoc.json` beside your stylesheet:
 }
 ```
 
-Remove `@summary` from the button example and rerun your linter to see the error.
+Remove the description after `@component button` and rerun your linter to see the error.
 See [lint settings](/guide/config-reference#lint-rules) for per-file overrides and
 [lint checks](/guide/lint-reference) for rules and suppression directives.

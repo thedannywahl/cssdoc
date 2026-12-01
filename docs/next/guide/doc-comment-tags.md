@@ -6,8 +6,9 @@ A cssdoc comment is a `/** … */` block above a record's CSS. The vocabulary is
 Block / Modifier / Inline kinds, plus a **record** kind that opens a documented record. It adopts the
 Custom Elements Manifest names (`@cssproperty`, `@csspart`, `@cssstate`) where they exist.
 
-The parser ignores unknown tags. See the [formal grammar](/guide/grammar) for the productions
-that define doc-comment syntax.
+Unknown and disabled tags are retained for authoring diagnostics without being interpreted as
+standard tags. See the [formal grammar](/guide/grammar) for the productions that define
+doc-comment syntax.
 
 You can write these comments in a plain `.css` file or in CSS embedded in a host file — a tagged
 template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embedded-css).
@@ -17,18 +18,18 @@ template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embe
 | Look up                                                       | Tags and topics                                                                   |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                                 |
-| [Prose tags](#prose-tags)                                     | `@summary`, `@remarks`, `@example`, `@see`, and other record metadata             |
+| [Prose tags](#prose-tags)                                     | Record-header descriptions, `@remarks`, `@example`, and record metadata           |
 | [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@cssproperty`, `@token`, and more |
 | [Example labels](#example-labels)                             | `@example docs, demo - …`                                                         |
 | [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                        |
 | [Declaring individual members](#declaring-individual-members) | `@member`                                                                         |
-| [Modifier annotations](#modifier-annotations)                 | `@alias`, `@deprecated`, `@interaction`, `@global`, `@affects`                    |
+| [Modifier annotations](#modifier-annotations)                 | Scoped modifier metadata and `@affects`                                           |
 | [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                          |
 | [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                   |
 | [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                           |
-| [Annotations and refs](#annotations-and-refs)                 | `@annotations`, `@ref`                                                            |
+| [Annotations and refs](#annotations-and-refs)                 | `@annotation`, `@ref`                                                             |
 | [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                           |
-| [Inline tags](#inline-tags)                                   | `{@link}`, `{@inheritDoc}`                                                        |
+| [Inline tags](#inline-tags)                                   | `{@link}`, scoped metadata                                                        |
 | [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples            |
 
 ## Record tags
@@ -45,7 +46,7 @@ declares a non-class base selector when inference is insufficient. `@name` is an
 | `@declaration <id>`              | `declaration` |
 
 Record kinds label the documented surface; they don't change the CSS or limit the record-level
-vocabulary. Prose tags such as `@todo` can be used on any record. Surface tags such as `@part` and
+vocabulary. Remarks such as `@remarks todo` can be used on any record. Surface tags such as `@part` and
 `@modifier` describe matching selectors, while `@cssproperty` annotates a declared or consumed custom
 property. Use `@structure` when the record describes an element composition.
 
@@ -59,7 +60,7 @@ property. Use `@structure` when the record describes an element composition.
 }
 
 /** @utility visually-hidden
- * @todo Confirm the clipping values against the design system.
+ * @remarks todo - Confirm the clipping values against the design system.
  */
 .visually-hidden {
 }
@@ -86,20 +87,27 @@ property. Use `@structure` when the record describes an element composition.
 
 ## Prose tags
 
-| Tag                                  | Meaning                                                                                                                                                     |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@summary <text>`                    | Recommended one-line intro; optional.                                                                                                                       |
-| `@remarks <text>`                    | Extended description.                                                                                                                                       |
-| `@privateRemarks <text>`             | Internal-only notes (emitters may omit).                                                                                                                    |
-| `@selector <selector>`               | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
-| `@stage <value>`                     | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
-| `@visibility <value>`                | Audience: `public` (the default) or `internal`. Internal records are omitted from public emitter output by default.                                         |
-| `@since <version>`                   | Version introduced.                                                                                                                                         |
-| `@group <name>` / `@category <name>` | Documentation grouping.                                                                                                                                     |
-| `@example <markdown>`                | An example: Markdown prose plus fenced code (bare code is auto-fenced).                                                                                     |
-| `@see <ref>`                         | A cross-reference.                                                                                                                                          |
-| `@deprecated <text>`                 | Marks the record deprecated, with replacement guidance.                                                                                                     |
-| `@todo <text>`                       | An internal to-do note (also read from `/* @todo … */` comments).                                                                                           |
+| Tag                                   | Meaning                                                                                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@component <id> - <text>`            | Optional record introduction; also applies to the other record tags.                                                                                        |
+| `@remarks [kind] - <text>`            | Repeatable extended description; optional kinds include `usage`, `compat`, `a11y`, and `todo`.                                                              |
+| `@remarks [kind] {@private} - <text>` | Private prose omitted from public output.                                                                                                                   |
+| `@selector <selector>`                | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
+| `@stage <value>`                      | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
+| `@visibility <value>`                 | Audience: `public` (the default) or `internal`. Internal records are omitted from public emitter output by default.                                         |
+| `@since <version>`                    | Version introduced.                                                                                                                                         |
+| `@group <name>` / `@category <name>`  | Documentation grouping.                                                                                                                                     |
+| `@example [labels] - <markdown>`      | An example with optional comma-separated labels and authored Markdown.                                                                                      |
+| `@remarks see - <text>`               | Cross-reference guidance; use `{@link …}` to link a target.                                                                                                 |
+| `@deprecated - <text>`                | Marks the record deprecated, with replacement guidance.                                                                                                     |
+| `@remarks todo - <text>`              | A private to-do by default; `/* @todo … */` is also recognized.                                                                                             |
+
+Use `-` or `—` before prose, even when the tag has no subject. Metadata belongs before the
+divider; text after it is prose. The migrator recognizes older `@summary`, `@usage`, and related
+forms and reports ambiguous conversions for review.
+
+Full core interprets prose as Markdown by default. Configure `plain` or `auto` when needed; the
+lite parser always uses plain prose. Backticked code protects literal inline syntax.
 
 ### Example labels
 
@@ -123,47 +131,47 @@ at-rules; you don't have to list what's already there.
 The `@modifier` example below uses the default **BEM** convention (`.base--x`). cssdoc supports other
 modifier conventions — see [modifier and state conventions](/guide/config-reference#modifierconvention).
 
-| Tag                                                      | Documents                                                                 | Derived from           |
-| -------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------- |
-| `@modifier <x> — <desc>`                                 | A modifier on the base class (class / bare name)                          | modifier selectors     |
-| `@modifier [attr="val"] — <desc>`                        | An attribute-selector modifier; key is the inner attribute expression     | modifier selectors     |
-| `@modifier #id — <desc>`                                 | An ID-selector modifier; name derived by stripping `#`                    | authored               |
-| `@modifier <sel> <alias> — <desc>`                       | Any selector with an explicit name alias; overrides the derived name      | authored               |
-| `@part .<x> — <desc>`                                    | A class-based sub-element part                                            | scoped child selectors |
-| `@part [attr="val"] — <desc>`                            | An attribute-selector part; name derived as the first attribute key       | authored               |
-| `@part #id — <desc>`                                     | An ID-selector part; name derived by stripping `#`                        | authored               |
-| `@part :host — <desc>`                                   | The shadow host itself as a documented part                               | authored               |
-| `@part <sel> <alias> — <desc>`                           | Any selector with an explicit name alias; overrides the derived name      | authored               |
-| `@csspart <x> — <desc>`                                  | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` selectors  |
-| `@pseudo ::<x> — <desc>`                                 | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors        |
-| `@cssstate <x> — <desc>`                                 | A custom `:state(x)` state                                                | `:state(x)` selectors  |
-| `@cssstate :<x> — <desc>`                                | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
-| `@cssstate [attr="val"] — <desc>`                        | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
-| `@cssstate .<x> — <desc>`                                | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors  |
-| `@slot <x> — <desc>`                                     | A named slot                                                              | authored (CEM)         |
-| `@cssproperty` / `@property [--]<x> [<syntax>] — <desc>` | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
-| `@token [--<x>[, --<y>…]] — <desc>`                      | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
-| `@token — <desc>`                                        | General token guidance                                                    | authored               |
-| `@function --<x> — <desc>`                               | A CSS custom function                                                     | `@function` at-rules   |
-| `@keyframes` / `@animation <x> — <desc>`                 | An exposed animation                                                      | `@keyframes` at-rules  |
-| `@layer <x> — <desc>`                                    | A cascade layer                                                           | `@layer` at-rules      |
-| `@scope [<prelude>] — <desc>`                            | A CSS scope enclosing the component's rules                               | `@scope` at-rules      |
-| `@container` / `@supports` / `@media <query> — <desc>`   | A conditional block                                                       | those at-rules         |
-| `@a11y` / `@accessibility <text>`                        | Accessibility guidance                                                    | authored               |
-| `@structure`                                             | A nested-CSS element tree                                                 | authored               |
-| `@wrapper .<x> — <desc>`                                 | Prose for a class-selector wrapper node in `@structure`                   | authored               |
-| `@wrapper [attr="val"] — <desc>`                         | Prose for an attribute-selector wrapper node; name is the attr key        | authored               |
-| `@wrapper #id — <desc>`                                  | Prose for an ID-selector wrapper node                                     | authored               |
-| `@wrapper :host — <desc>`                                | Prose for a `:host` wrapper node                                          | authored               |
-| `@wrapper <sel> <alias> — <desc>`                        | Any selector with an explicit name alias                                  | authored               |
-| `@defaultValue <value>`                                  | The default of the preceding `@cssproperty`                               | authored               |
-| `@usage <text>`                                          | How to include the stylesheet / use the component                         | authored               |
-| `@compat <text>`                                         | A browser-support / feature-compatibility note                            | authored               |
-| `@related <name> — <desc>`                               | A related component cross-reference                                       | authored               |
-| `@extends <name>`                                        | Inherits prose from another record                                        | authored               |
-| `@memberOf <name> {@restricted}`                         | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
-| `@member <name>, <name>, …`                              | Declares one or more members from the parent's side                       | authored               |
-| `@members <name>, <name>, …`                             | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |
+| Tag                                                    | Documents                                                                 | Derived from           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |
+| `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                          | modifier selectors     |
+| `@modifier [attr="val"] — <desc>`                      | An attribute-selector modifier; key is the inner attribute expression     | modifier selectors     |
+| `@modifier #id — <desc>`                               | An ID-selector modifier; name derived by stripping `#`                    | CSS selectors          |
+| `@modifier <sel> {@as name} — <desc>`                  | Override the documentation name of an existing modifier                   | modifier selectors     |
+| `@part .<x> — <desc>`                                  | A class-based sub-element part                                            | scoped child selectors |
+| `@part [attr="val"] — <desc>`                          | An attribute-selector part; name derived as the first attribute key       | CSS selectors          |
+| `@part #id — <desc>`                                   | An ID-selector part; name derived by stripping `#`                        | CSS selectors          |
+| `@part :host — <desc>`                                 | The shadow host itself as a documented part                               | CSS selectors          |
+| `@part <sel> {@as name} — <desc>`                      | Override the documentation name of an existing part                       | CSS selectors          |
+| `@csspart <x> — <desc>`                                | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` selectors  |
+| `@pseudo ::<x> — <desc>`                               | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors        |
+| `@cssstate <x> — <desc>`                               | A custom `:state(x)` state                                                | `:state(x)` selectors  |
+| `@cssstate :<x> — <desc>`                              | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
+| `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
+| `@cssstate .<x> — <desc>`                              | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors  |
+| `@slot <x> — <desc>`                                   | A named slot                                                              | authored (CEM)         |
+| `@cssproperty [--]<x> [{@syntax <syntax>}] — <desc>`   | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
+| `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
+| `@token — <desc>`                                      | General token guidance                                                    | authored               |
+| `@function --<x> — <desc>`                             | A CSS custom function                                                     | `@function` at-rules   |
+| `@keyframes` / `@animation <x> — <desc>`               | An exposed animation                                                      | `@keyframes` at-rules  |
+| `@layer <x> — <desc>`                                  | A cascade layer                                                           | `@layer` at-rules      |
+| `@scope [<prelude>] — <desc>`                          | A CSS scope enclosing the component's rules                               | `@scope` at-rules      |
+| `@container` / `@supports` / `@media <query> — <desc>` | A conditional block                                                       | those at-rules         |
+| `@remarks a11y - <text>`                               | Accessibility guidance                                                    | authored               |
+| `@structure`                                           | A nested-CSS element tree                                                 | authored               |
+| `@wrapper .<x> — <desc>`                               | Prose for a class-selector wrapper node in `@structure`                   | authored               |
+| `@wrapper [attr="val"] — <desc>`                       | Prose for an attribute-selector wrapper node; name is the attr key        | authored               |
+| `@wrapper #id — <desc>`                                | Prose for an ID-selector wrapper node                                     | authored               |
+| `@wrapper :host — <desc>`                              | Prose for a `:host` wrapper node                                          | authored               |
+| `@wrapper <sel> {@as name} — <desc>`                   | Override the documentation name of a wrapper node                         | structure and CSS      |
+| `@cssproperty --x {@initial value} — <desc>`           | Annotate a registration's initial value                                   | `@property` at-rules   |
+| `@remarks usage - <text>`                              | How to include the stylesheet / use the component                         | authored               |
+| `@remarks compat - <text>`                             | A browser-support / feature-compatibility note                            | authored               |
+| `@related <name> — <desc>`                             | A related component cross-reference                                       | authored               |
+| `@extends <name>`                                      | Inherits prose from another record                                        | authored               |
+| `@memberOf <name> {@restricted}`                       | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
+| `@member <name>, <name>, …`                            | Declares one or more members from the parent's side                       | authored               |
+| `@members <name>, <name>, …`                           | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |
 
 `@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope`
 add prose to surfaces found in CSS; they don't create model entries. `@cssproperty` adds property
@@ -175,6 +183,9 @@ subjects with no match are reported separately. `@container`, `@supports`, and
 `@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.
+
+Property metadata uses `{@syntax "<length>"}`, `{@inherits false}`, and `{@initial 0px}` before
+the divider. CSS `@property` descriptors take precedence when they disagree with authored metadata.
 
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
 `var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-
@@ -190,8 +201,7 @@ Use `@element` to declare which HTML elements may carry a component's class. For
 
 ```css
 /**
- * @component notice-dismiss
- * @summary Dismisses a notice.
+ * @component notice-dismiss - Dismisses a notice.
  * @element button
  */
 .notice-dismiss {
@@ -201,8 +211,8 @@ Use `@element` to declare which HTML elements may carry a component's class. For
 
 A class usage check reports [`disallowed-element`](/guide/lint-reference#disallowed-element) for a
 `<div class="notice-dismiss">`. List several elements with commas, or use `any` to allow all
-known HTML elements. Prefix an element or group with `!` to exclude it. A named profile starts
-with its name and a colon, as in `@element compact: button, a`.
+known HTML elements. Prefix an element or group with `!` to exclude it. Attach a named profile with
+`{@profile compact}`, as in `@element button, a {@profile compact} - Compact controls.`
 See [ElementTag](/guide/grammar#production-elementtag) for the formal syntax.
 
 ## Declaring individual members
@@ -217,8 +227,7 @@ for the relationship rules and [MemberTag](/guide/grammar#production-membertag) 
 
 ```css
 /**
- * @component tabs
- * @summary A tabbed panel.
+ * @component tabs - A tabbed panel.
  * @member tab
  */
 .tabs {
@@ -233,15 +242,14 @@ for the relationship rules and [MemberTag](/guide/grammar#production-membertag) 
 
 ## Modifier annotations
 
-Add annotations after the separator in an `@modifier` description. Use `@alias` for a rename
-and include its canonical target in an inline reference:
+Add scoped metadata before the prose divider. Use `{@alias ...}` for a semantic relationship
+between two CSS-backed modifiers:
 
 ```css
 /**
- * @component button
- * @summary Triggers an action.
+ * @component button - Triggers an action.
  * @modifier button--quiet — Use for secondary actions.
- * @modifier button--subtle — @alias {@link button--quiet}
+ * @modifier .button--subtle {@alias .button--quiet} - Alternative spelling.
  */
 .button {
   padding: 0.5rem;
@@ -249,15 +257,19 @@ and include its canonical target in an inline reference:
 .button--quiet {
   background: transparent;
 }
+.button--subtle {
+  background: transparent;
+}
 ```
 
 cssdoc records `button--subtle` as an alias of `button--quiet`. Use
-[`@deprecated`](/guide/selectors-and-structure#deprecating-a-modifier) to mark a deprecated
-modifier, [`@interaction`](/guide/selectors-and-structure#documenting-a-js-interaction-hook)
+[`{@deprecated}`](/guide/selectors-and-structure#deprecating-a-modifier) to mark a deprecated
+modifier, [`{@interaction}`](/guide/selectors-and-structure#documenting-a-js-interaction-hook)
 for a script-toggled hook, and
 [`@affects`](/guide/selectors-and-structure#documenting-a-modifier-s-effect-on-a-descendant-record)
-to describe an effect on another record. `@global` marks a modifier for use across records.
-See [ModifierAnnotationTag](/guide/grammar#production-modifierannotationtag) for the grammar and
+to describe an effect on another record. `{@global}` marks a modifier for use across records.
+`{@as name}` changes a documentation name instead of creating an alias relationship.
+See [ModifierTag](/guide/grammar#production-modifiertag) for the grammar and
 [global precedence](/guide/config-reference#globalprecedence) for conflicts with local modifiers.
 
 Keep the modifier's general description on `@modifier`. Add repeatable, targeted guidance as a
@@ -265,7 +277,7 @@ remark when a deprecation or alias needs a separate note:
 
 ```css
 /**
- * @modifier button--old - @deprecated
+ * @modifier .button--old {@deprecated}
  * @remarks deprecation {@for .button--old} - Update spacing tokens before switching.
  */
 ```
@@ -292,12 +304,13 @@ or similar structures:
 
 ```css
 /**
- * @modifier -should-animate — @interaction Toggled by JS
+ * @modifier .button--busy {@interaction} — Toggled by JS
  *   while the ring's growth animation runs.
  */
 ```
 
-Parses as: `"Toggled by JS while the ring's growth animation runs."` (with `@interaction` marker extracted).
+The description is `"Toggled by JS while the ring's growth animation runs."`; `{@interaction}`
+is header metadata.
 
 ### Preserving Markdown structure
 
@@ -306,7 +319,7 @@ preserved:
 
 ```css
 /**
- * @remarks
+ * @remarks -
  * ✅ Use when:
  * - Building a full product page
  * - The page includes GlobalNav
@@ -334,14 +347,14 @@ The blank line is preserved as a paragraph break, and each list item stays on it
 ### Allowed continuation patterns
 
 Continuation works on any tag that accepts a description: `@modifier`, `@part`, `@cssstate`, `@csspart`,
-`@cssproperty`, `@remarks`, `@accessibility`, `@a11y`, and others. It also works on tags describing
+`@cssproperty`, `@remarks`, and others. It also works on tags describing
 conditions (`@container`, `@supports`, `@media`) and other constructs.
 
 Just indent continuation lines — the existing comment format (with `*`) handles the formatting:
 
 ```css
 /**
- * @cssproperty --banner-bg <color> — Background color
+ * @cssproperty --banner-bg {@syntax "<color>"} — Background color
  *   for the banner. Accepts any valid CSS color value.
  * @modifier [data-size="compact"] — Compressed layout for
  *   space-constrained containers.
@@ -368,9 +381,8 @@ above the base rule or a non-member rule is ignored. When a member has **both** 
 authored tag description, the `inlineComments` setting in `cssdoc.json` decides how they combine —
 `append` (tag then comment, the default), `prepend`, `replace`, or `ignore`.
 
-A `/* @todo … */` comment is captured as a to-do, not a description — the natural home for a
-note-to-self that shouldn't read as prose. `@todo` also works as a block tag. To-dos are internal:
-they surface in the editor hover but public emitters omit them, like `@privateRemarks`.
+A `/* @todo … */` comment is captured as a to-do, not a description. For a doc-comment, use
+`@remarks todo - …`. To-do remarks are private by default.
 
 ## Release stage and visibility
 
@@ -381,52 +393,32 @@ by default and accept `includeInternal: true` to include them. Unmarked records 
 
 ## Annotations and refs
 
-`@annotations` defines a numbered legend for a record — prose rows that describe specific CSS choices
-by number. `@ref` cites one of those entries on the record itself.
-
-Prose can live inline on each `@ref`, or collected up front in an `@annotations` block — both work:
-
-::: code-group
-
-```css [@annotations]
-/**
- * @component card
- * @summary A surface container.
- * @annotations
- * 1. Prevent shrinking when used in a flex row.
- * 2. Focus ring must remain visible over all backgrounds.
- */
-.card {
-  flex-shrink: 0; /* @ref 1 */
-  outline-offset: 2px; /* @ref 2 */
-}
-```
-
-```css [@ref]
-/**
- * @component card
- * @summary A surface container.
- * @ref 1. Prevent shrinking when used in a flex row.
- * @ref 2. Focus ring must remain visible over all backgrounds.
- */
-.card {
-  flex-shrink: 0; /* @ref 1 */
-  outline-offset: 2px; /* @ref 2 */
-}
-```
-
-:::
-
-A `/* @ref N */` comment on any member rule cites the annotation inline — the legend text shows in
-hover for that specific rule:
+Use repeatable `@annotation` blocks to define named or numbered explanations. `@ref` cites one on
+the record, and a prose-bearing `@ref` also defines it:
 
 ```css
-/* @ref 3. Legacy reset path. */
+/**
+ * @component card - A surface container.
+ * @annotation focus-ring - Keep the focus ring visible.
+ * @ref flex-shrink - Prevent shrinking in a flex row.
+ */
+.card {
+  flex-shrink: 0; /* @ref flex-shrink */
+  outline-offset: 2px; /* @ref focus-ring */
+}
+```
+
+A `/* @ref ID */` comment on a member rule cites the annotation at that location. An inline
+reference can also define its explanation:
+
+```css
+/* @ref legacy - Legacy reset path. */
 .card.-legacy { … }
 ```
 
-Annotations are internal guidance — they surface in editor hover and the JSON model. Public emitters
-omit them by default; opt in with `includeAnnotations: true` on the emitter options.
+Annotations and references are public unless marked `{@private}`. A public reference to a private
+definition retains its authored ID without revealing the private definition. Markdown and HTML
+emitters omit annotations unless `includeAnnotations` is enabled.
 
 ## Object-model decorators
 
@@ -442,8 +434,7 @@ These flag tags constrain how downstream code can use or extend a record. They a
 
 ```css
 /**
- * @component close-button
- * @summary A dismiss control with a fixed appearance.
+ * @component close-button - A dismiss control with a fixed appearance.
  * @sealed
  */
 .close-button {
@@ -461,7 +452,15 @@ options.
 
 ## Inline tags
 
-Inside prose: `{@link <ref>}` and `{@inheritDoc <ref>}`. A reference targets a modifier (`-x`), a
-part (`.x`), or a record name.
+Inside prose, use `{@link <reference>}` or `{@link <reference> | Label}`. Links can target records,
+typed members, or a JSON-quoted external URL such as `{@link url("https://example.com") | Guide}`.
+Use `@extends <reference>` for record-level prose inheritance.
+
+Shared references can qualify a record by kind, source, or provider:
+`component:button`, `source("src/button.css")::component:button`, and
+`provider(ui, "src/button.css")::component:button`. Typed members append a selector, for example
+`component:button#modifier(.button--quiet)`. Bare names must resolve uniquely; unavailable lookup
+scope isn't treated as a confirmed missing target. A public link to a private target becomes its
+authored label, or `reference` when it has no label.
 
 See [CssReference](/guide/grammar#production-cssreference) for the inline reference grammar.
