@@ -91,3 +91,120 @@ test("rejects unprepared channels, tag mismatches, and unsafe npm channels befor
   expect(() => publishRelease(valid)).toThrow("No prepared publication channel");
   expect(execFileSync).not.toHaveBeenCalled();
 });
+
+function mockRegistry(version, initialNext) {
+  const tags = new Map([
+    ["@cssdoc/core", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
+    ["@cssdoc/index", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
+  ]);
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    if (args[1] === "list") {
+      return JSON.stringify([
+        { name: "private", version, private: true },
+        ...[...tags.keys()].map((name) => ({ name, version, private: false })),
+      ]);
+    }
+    if (args[1] === "view") return JSON.stringify(tags.get(args[2]));
+    if (args[1] === "dist-tag" && args[2] === "add") {
+      const separator = args[3].lastIndexOf("@");
+      tags.get(args[3].slice(0, separator)).next = args[3].slice(separator + 1);
+    }
+    if (args[1] === "dist-tag" && args[2] === "rm") delete tags.get(args[3]).next;
+    return "";
+  });
+  return tags;
+}
+
+test("publishes prereleases under their channel and moves next for each public package", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  const tags = mockRegistry("1.0.0-beta.2", "1.0.0-beta.1");
+  publishRelease(root);
+  expect([...tags.values()].map(({ next }) => next)).toEqual(["1.0.0-beta.2", "1.0.0-beta.2"]);
+  expect(execFileSync).toHaveBeenCalledWith(
+    "vp",
+    expect.arrayContaining(["publish", "--tag", "beta"]),
+    { cwd: root, stdio: "inherit" },
+  );
+  vi.mocked(execFileSync).mockClear();
+  publishRelease(root, "--sync-tags");
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("dist-tag"))).toBe(false);
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});
+
+test("removes next on stable promotion and refuses to replace a newer preview", () => {
+  const root = fixture("1.0.0", "latest");
+  const tags = mockRegistry("1.0.0", "1.0.0-rc.1");
+  publishRelease(root);
+  expect([...tags.values()].map(({ next }) => next)).toEqual([undefined, undefined]);
+  mockRegistry("1.0.0", "1.1.0-beta.1");
+  vi.mocked(execFileSync).mockClear();
+  expect(() => publishRelease(root)).toThrow("newer next");
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});
+
+test("fails if a post-publication next tag doesn't match", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  mockRegistry("1.0.0-beta.2", "1.0.0-beta.1");
+  const registry = vi.mocked(execFileSync).getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "dist-tag") return "";
+    return registry(command, args, options);
+  });
+  expect(() => publishRelease(root)).toThrow("expected 1.0.0-beta.2");
+});
+
+test("retries a partially synchronized release without republishing", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  const tags = mockRegistry("1.0.0-beta.2", "1.0.0-beta.1");
+  const registry = vi.mocked(execFileSync).getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "dist-tag" && args[3].startsWith("@cssdoc/index@")) {
+      throw new Error("tag write failed");
+    }
+    return registry(command, args, options);
+  });
+  expect(() => publishRelease(root)).toThrow("tag write failed");
+  expect(tags.get("@cssdoc/core").next).toBe("1.0.0-beta.2");
+  vi.mocked(execFileSync).mockImplementation(registry);
+  vi.mocked(execFileSync).mockClear();
+  publishRelease(root, "--sync-tags");
+  expect(tags.get("@cssdoc/index").next).toBe("1.0.0-beta.2");
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});
+
+test("accepts a registry 404 only before publication, not during retry or verification", () => {
+  const root = fixture("1.0.0", "latest");
+  mockRegistry("1.0.0");
+  const registry = vi.mocked(execFileSync).getMockImplementation();
+  let published = false;
+  const missing = Object.assign(new Error("not found"), {
+    stdout: JSON.stringify({ error: { code: "ERR_PNPM_FETCH_404" } }),
+  });
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") published = true;
+    if (args[1] === "view" && args[2] === "@cssdoc/core") throw missing;
+    return registry(command, args, options);
+  });
+  expect(() => publishRelease(root)).toThrow("not found");
+  expect(published).toBe(true);
+  published = false;
+  expect(() => publishRelease(root, "--sync-tags")).toThrow("not found");
+  expect(published).toBe(false);
+});
+
+test("rejects other registry failures before publication", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  mockRegistry("1.0.0-beta.2");
+  const registry = vi.mocked(execFileSync).getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "view") {
+      throw Object.assign(new Error("registry unavailable"), {
+        stdout: JSON.stringify({ error: { code: "ECONNREFUSED" } }),
+      });
+    }
+    return registry(command, args, options);
+  });
+  expect(() => publishRelease(root)).toThrow("registry unavailable");
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});

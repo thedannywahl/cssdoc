@@ -58,15 +58,20 @@ Its leading comment marks it as release-managed and is retained on every update:
 - **Stable patch:** update the current line without adding another switcher entry.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
   first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and
-  `1.0.0-rc.1` to `rc`. A numeric first identifier uses `next`. Prereleases can't publish to `latest`.
+  `1.0.0-rc.1` to `rc`. CI also moves npm's `next` tag to that release on every public package.
+  A numeric first identifier uses `next` directly. Prereleases can't publish to `latest`.
 - **Promotion:** a stable version on next's major/minor line replaces its preview entry, becomes
-  current, and removes `next`. A patch preview can coexist with its current stable line.
+  current, and removes `next` from the registry and npm. A patch preview can coexist with its
+  current stable line.
 
 The registry records the exact npm channel, so CI doesn't infer it again or accidentally publish a
 beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
 argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
 Releases must move forward from both current and next; cut backports from their release branch,
 not from a checkout containing a newer preview.
+If publication succeeds but tag synchronization fails, rerun
+`node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
+newer `next` versions before making changes and verifies each package afterward.
 
 `docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
 Stable releases also retain their guides, generated API, navigation, and a self-contained playground
@@ -102,8 +107,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 
 - **npm trusted publishing (OIDC)** — configure each `@cssdoc/*` package as a trusted publisher on npm:
   its page → Settings → Trusted Publisher → GitHub Actions, org `thedannywahl`, repo `cssdoc`, workflow
-  `release.yml` (leave environment blank). CI then publishes over OIDC with provenance and no stored
-  token. A package must already exist before it can be configured, so `0.1.0` was published once with a
+  `release.yml` (leave environment blank), and enable **Allow npm dist-tag**. CI then publishes and
+  updates tags over OIDC with provenance and no stored token. A package must already exist before it can be configured, so `0.1.0` was published once with a
   temporary `NPM_TOKEN` (an npm automation token, since the registry can't prompt for a 2FA OTP in CI);
   that token and secret were removed once the trusted publishers were in place.
 - **First `@cssdoc/regex` release** — bootstrap the package on npm and configure its trusted publisher

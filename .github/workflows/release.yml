@@ -9,6 +9,10 @@ permissions:
   contents: write # create the GitHub Release
   id-token: write # OIDC for npm provenance / trusted publishing
 
+concurrency:
+  group: cssdoc-release
+  queue: max
+
 jobs:
   publish:
     runs-on: ubuntu-latest
