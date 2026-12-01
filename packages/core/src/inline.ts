@@ -13,7 +13,7 @@ import {
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 
-import { scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
+import { fenceContinues, scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
 import {
   CssDocConfiguration,
   type CssDocTagDefinition,
@@ -115,8 +115,9 @@ export function fencedProseRanges(text: string): Array<{
   let start = 0;
   for (const ending of [...text.matchAll(ENDING), undefined]) {
     const end = ending?.index ?? text.length;
-    const wasFenced = state.fence !== undefined;
-    scanCodeBoundaryLine(text.slice(start, end), state);
+    const line = text.slice(start, end);
+    const wasFenced = fenceContinues(line, state);
+    scanCodeBoundaryLine(line, state);
     if ((wasFenced || state.fence) && end > start) ranges.push({ start, end });
     start = end + (ending?.[0].length ?? 0);
   }
@@ -133,10 +134,9 @@ export function unclosedMarkdownFenceRange(
   let start = 0;
   for (const ending of [...text.matchAll(ENDING), undefined]) {
     const end = ending?.index ?? text.length;
-    const wasFenced = state.fence !== undefined;
+    const previousFence = state.fence;
     scanCodeBoundaryLine(text.slice(start, end), state);
-    if (!wasFenced && state.fence) opener = { start, end };
-    else if (wasFenced && !state.fence) opener = undefined;
+    if (previousFence !== state.fence) opener = state.fence ? { start, end } : undefined;
     start = end + (ending?.[0].length ?? 0);
   }
   return state.fence ? opener : undefined;

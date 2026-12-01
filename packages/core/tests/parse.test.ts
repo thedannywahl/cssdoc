@@ -994,7 +994,7 @@ test("runtime entry schema generation agrees with the published static schema", 
   expect(createModelJsonSchemas().entry).toEqual(cssDocEntrySchema);
 });
 
-test("unclosed nested fences protect all remaining tag-shaped lines", () => {
+test("an unclosed nested fence ends when its container ends", () => {
   const raw = [
     "/**",
     " * @example -",
@@ -1005,9 +1005,9 @@ test("unclosed nested fences protect all remaining tag-shaped lines", () => {
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
-  expect(blocks).toHaveLength(1);
-  expect(blocks[0]?.text).toContain("@component not-a-record");
-  expect(recordNameOf(raw)).toBeUndefined();
+  expect(blocks).toHaveLength(2);
+  expect(blocks[0]?.text).toContain("@remarks - Code.");
+  expect(recordNameOf(raw)).toBe("not-a-record");
 });
 
 test("nested fenced and indented code retain their boundaries", () => {

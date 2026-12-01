@@ -8,6 +8,7 @@ import {
 } from "@cssdoc/regex";
 
 import {
+  fenceContinues,
   normalizedCodeBoundaryText,
   scanCodeBoundaryLine,
   type CodeBoundaryState,
@@ -116,9 +117,11 @@ function appendFenceLineRange(
   const end = ending?.index ?? block.text.length;
   const line = block.text.slice(start, end);
   const proseStart = state.first ? docProseStart(line) : 0;
-  const before = Boolean(state.code.fence);
+  let before = false;
   if (proseStart !== undefined) {
-    scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state.code);
+    const text = normalizedCodeBoundaryText(line.slice(proseStart));
+    before = fenceContinues(text, state.code);
+    scanCodeBoundaryLine(text, state.code);
   }
   if ((before || state.code.fence) && end > start) {
     ranges.push(blockSourceRange(block, start + (state.first ? (proseStart ?? 0) : 0), end));

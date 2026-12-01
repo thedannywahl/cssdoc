@@ -312,14 +312,24 @@ function validSetextUnderline(line: string, marker: string): boolean {
   return true;
 }
 
+/** Tests whether a line remains inside the active fence's containers. */
+export function fenceContinues(line: string, state: CodeBoundaryState): boolean {
+  return state.fence !== undefined && containerPrefix(line, state.fence.containers, false).matched;
+}
+
 /** Closes an active fence when a matching container-aligned marker appears. */
 function scanFencedLine(
   line: string,
   state: CodeBoundaryState,
   open: NonNullable<CodeBoundaryState["fence"]>,
-): boolean {
+): boolean | undefined {
   const prefix = containerPrefix(line, open.containers, false);
-  const fence = prefix.matched ? fenceAt(line, prefix.cursor) : undefined;
+  if (!prefix.matched) {
+    state.fence = undefined;
+    state.paragraph = false;
+    return undefined;
+  }
+  const fence = fenceAt(line, prefix.cursor);
   if (fence && fence.marker === open.marker && fence.length >= open.length && isBlank(fence.rest)) {
     state.fence = undefined;
     state.paragraph = false;
@@ -398,7 +408,10 @@ function scanParagraphLine(
  * @returns Whether this line belongs to a fenced or indented code block.
  */
 export function scanCodeBoundaryLine(line: string, state: CodeBoundaryState): boolean {
-  if (state.fence) return scanFencedLine(line, state, state.fence);
+  if (state.fence) {
+    const fenced = scanFencedLine(line, state, state.fence);
+    if (fenced !== undefined) return fenced;
+  }
   const prefix = resolveContainerPrefix(line, state);
   return prefix === undefined ? false : scanContentLine(line, prefix, state);
 }
