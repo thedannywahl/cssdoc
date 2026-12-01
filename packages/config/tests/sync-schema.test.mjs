@@ -2,10 +2,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
 
 import { findSchemaDrift } from "../../../scripts/sync-schema.mts";
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
@@ -16,8 +19,8 @@ test("detects both missing and modified schema mirrors", () => {
   const original = vi.mocked(readFileSync).getMockImplementation();
   if (!original) throw new Error("Missing file reader");
   vi.mocked(readFileSync).mockImplementation((path, ...args) => {
-    if (path === resolve("schemas/cssdoc.schema.json")) throw new Error("missing mirror");
-    if (path === resolve("servers/vscode/schemas/cssdoc.schema.json")) return "stale";
+    if (path === resolve(root, "schemas/cssdoc.schema.json")) throw new Error("missing mirror");
+    if (path === resolve(root, "servers/vscode/schemas/cssdoc.schema.json")) return "stale";
     return original(path, ...args);
   });
   try {
@@ -32,7 +35,7 @@ test("detects both missing and modified schema mirrors", () => {
 
 test("schema check command succeeds without modifying the mirrors", () => {
   const result = spawnSync(process.execPath, ["scripts/sync-schema.mts", "--check"], {
-    cwd: resolve("."),
+    cwd: root,
     encoding: "utf8",
   });
   expect(result.status).toBe(0);
@@ -43,7 +46,7 @@ test("the schema command reports drift and regenerates all mirrors", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-schema-command-"));
   const preload = join(dir, "preload.cjs");
   const recorded = join(dir, "writes.json");
-  const stale = resolve("schemas/cssdoc.schema.json");
+  const stale = resolve(root, "schemas/cssdoc.schema.json");
   try {
     writeFileSync(
       preload,
@@ -63,7 +66,7 @@ syncBuiltinESMExports();
     );
     const invoke = (...args) =>
       spawnSync(process.execPath, ["--require", preload, "scripts/sync-schema.mts", ...args], {
-        cwd: resolve("."),
+        cwd: root,
         encoding: "utf8",
       });
     const check = invoke("--check");
@@ -75,8 +78,8 @@ syncBuiltinESMExports();
     expect(update.status).toBe(0);
     const writes = JSON.parse(readFileSync(recorded, "utf8"));
     expect(writes.map(([path]) => path)).toEqual([
-      resolve("packages/config/cssdoc.schema.json"),
-      resolve("servers/vscode/schemas/cssdoc.schema.json"),
+      resolve(root, "packages/config/cssdoc.schema.json"),
+      resolve(root, "servers/vscode/schemas/cssdoc.schema.json"),
       stale,
     ]);
     expect(writes.every(([, contents]) => contents === readFileSync(stale, "utf8"))).toBe(true);
