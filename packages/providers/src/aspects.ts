@@ -1140,6 +1140,17 @@ function missingChildMembershipDiagnostics(
   return diagnostics;
 }
 
+/** Collects structure nodes whose selectors are backed by the record's CSS. */
+function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] {
+  const sources = info.selectorSources;
+  if (!sources) return [];
+  return structureSelectorOccurrences(structureGroups(info).flat()).flatMap(({ selector }) =>
+    matchSelectorSubject(selector, sources, "wrapper") === "found"
+      ? [{ kind: "wrapper" as const, selector }]
+      : [],
+  );
+}
+
 /** Builds source-backed selector occurrences for effect target resolution. */
 function effectLookup(index: CssDocIndex): ReferenceLookup {
   const occurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
@@ -1155,6 +1166,7 @@ function effectLookup(index: CssDocIndex): ReferenceLookup {
         kind: "part" as const,
         selector: item.selector ?? `.${item.name}`,
       })),
+      ...wrapperEffectOccurrences(info),
       ...info.entry.states
         .filter((item) => info.memberSpans.has(memberKey("state", item.name)))
         .map((item) => ({ kind: "state" as const, selector: stateSelector(item) })),
@@ -1189,6 +1201,46 @@ function effectLookup(index: CssDocIndex): ReferenceLookup {
   };
 }
 
+/** Checks whether an otherwise matching structure node has indeterminate CSS backing. */
+function wrapperBackingUnavailable(
+  nodes: StructureNode[],
+  sources: readonly string[],
+  subjectKey: string,
+): boolean {
+  return structureSelectorOccurrences(nodes).some(({ selector }) => {
+    const key = normalizeSelectorMemberSubject(selector, "wrapper");
+    return (
+      key.status === "valid" &&
+      key.key === subjectKey &&
+      matchSelectorSubject(selector, sources, "wrapper") === "unavailable"
+    );
+  });
+}
+
+/** Resolves a wrapper only when its structure and CSS evidence are sufficient. */
+function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLookup) {
+  const resolution = resolveSelectorMemberReference(reference, lookup);
+  if (resolution.status === "invalid-subject" || resolution.status === "unavailable") {
+    return resolution;
+  }
+  const record = resolveRecordReference(reference, lookup);
+  if (record.status !== "resolved") return resolution;
+  const info = record.candidate.record;
+  const nodes = structureGroups(info).flat();
+  if (nodes.length === 0 || !info.selectorSources || !reference.member) {
+    return { status: "unavailable" as const };
+  }
+  const subject = normalizeSelectorMemberSubject(reference.member.subject, "wrapper");
+  if (subject.status !== "valid") return { status: "unavailable" as const };
+  if (
+    resolution.status !== "ambiguous" &&
+    wrapperBackingUnavailable(nodes, info.selectorSources, subject.key)
+  ) {
+    return { status: "unavailable" as const };
+  }
+  return resolution;
+}
+
 /** Resolves a record or its typed target through the shared reference resolver. */
 function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup) {
   switch (reference.member?.kind) {
@@ -1200,7 +1252,7 @@ function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup
     case "pseudo-element":
       return resolveSelectorMemberReference(reference, lookup);
     case "wrapper":
-      return { status: "unavailable" as const };
+      return resolveWrapperEffect(reference, lookup);
     case "scope":
       return resolveScopeMemberReference(reference, lookup);
     case "media":

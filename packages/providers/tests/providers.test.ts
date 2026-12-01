@@ -2092,6 +2092,55 @@ test("@affects validates each authored target and retains its source line", () =
   expect(diagnostics.some(({ message }) => message.includes("provider(remote)"))).toBe(false);
 });
 
+test("@affects resolves CSS-backed wrapper targets and reports missing ones", () => {
+  const css = `/** @component card
+ * @affects modifier(.card--wide) -> card#wrapper([data-slot=body]), card#wrapper(.missing) - Changes layout.
+ * @wrapper [data-slot="body"] {@as content} - Body.
+ * @structure
+ * .card { [data-slot=body] {} }
+ */
+.card {}
+.card--wide {}
+.card [data-slot=body] {}`;
+  const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["reference-not-found"]);
+  expect(diagnostics[0].message).toContain("wrapper(.missing)");
+});
+
+test("@affects validates wrapper subjects, reports ambiguity, and defers unavailable structures", () => {
+  const css = `/** @component card
+ * @affects modifier(.card--wide) -> card#wrapper(.body), other#wrapper(.missing), other#wrapper(.a, .b) - Changes layout.
+ * @structure
+ * .card { .body {} .body {} }
+ */
+.card {}
+.card--wide {}
+.card .body {}
+/** @component other */
+.other {}`;
+  const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual([
+    "ambiguous-surface",
+    "invalid-surface-subject",
+  ]);
+  expect(diagnostics[0].message).toContain("wrapper(.body)");
+});
+
+test("@affects defers wrapper lookup when CSS selector evidence is unavailable", () => {
+  const css = `/** @component card
+ * @affects modifier(.card--wide) -> card#wrapper(.body) - Changes layout.
+ * @structure
+ * .card { .body {} }
+ */
+.card {}
+.card--wide {}
+.card .body {}`;
+  const localIndex = createIndex(css);
+  localIndex.records[0].selectorSources = [".card :is("];
+  const diagnostics = lintModel(localIndex).filter((item) => item.tag === "affects");
+  expect(diagnostics).toEqual([]);
+});
+
 test("modifier relationship targets must resolve to CSS-backed modifiers", () => {
   const css = `/** @component card
  * @modifier .card--old {@deprecated} {@replacement .card--new} - Old.
