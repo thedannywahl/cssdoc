@@ -144,6 +144,8 @@ const SHA256: RegExp = /^[a-f\d]{64}$/u;
 const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
 /** Matches the legacy comma-separated member-name list. */
 const LEGACY_MEMBER_NAMES: RegExp = /^[\w-]+(?:\s*,\s*[\w-]+)*$/u;
+/** Identifies modifier flags that the legacy parser recognized at the start of prose. */
+const LEGACY_MODIFIER_FLAG: RegExp = /^@(?:interaction|global)\b/u;
 /** Matches a supported nested @member prelude with its legacy trailing restriction marker. */
 const LEGACY_STRUCTURE_MEMBER_ARGUMENT: RegExp =
   /^[\w-]+(?::[\w-]+)?(?::(?:one-or-more|more):max-\d+|:max-\d+|:(?:optional|opt|many|one-or-more|more))?\s+private$/u;
@@ -1817,6 +1819,86 @@ function legacyModifierMetadataIssue(
   };
 }
 
+/** Migrates unambiguous legacy modifier flags while preserving the original prose. */
+function inspectLegacyModifierFlag(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const empty = { edits: [], issues: [] };
+  if (tag.canonicalName !== "modifier" || !tag.hasDivider) return empty;
+  if (tag.headerMetadata.length > 0) return empty;
+  const marker = LEGACY_MODIFIER_FLAG.exec(tag.proseText.trimStart())?.[0];
+  if (!marker) return empty;
+  return migrateLegacyModifierFlag(source, tag, marker);
+}
+
+/** Maps a modifier flag and its header to source edits. */
+function migrateLegacyModifierFlag(
+  source: string,
+  tag: AuthoredDocTag,
+  marker: string,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  if (!range || !proseRange) {
+    return legacyModifierFlagIssue(marker, range ?? { start: 0, end: source.length });
+  }
+  const headerEnd = range.start + tag.headerText.length;
+  const insertion = range.start + tag.headerText.trimEnd().length;
+  const markerEnd = proseRange.start + marker.length;
+  if (
+    source.slice(range.start, headerEnd) !== tag.headerText ||
+    source.slice(proseRange.start, markerEnd) !== marker
+  ) {
+    return legacyModifierFlagIssue(marker, range);
+  }
+  return modifierFlagEdits(source, tag, marker, insertion, proseRange.start);
+}
+
+/** Reports a modifier flag whose source cannot be mapped safely. */
+function legacyModifierFlagIssue(
+  marker: string,
+  range: CssDocConfigMigrationRange,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason: `The legacy ${marker} modifier marker could not be migrated safely.`,
+        ...range,
+      },
+    ],
+  };
+}
+
+/** Builds source-preserving edits for a verified modifier flag. */
+function modifierFlagEdits(
+  source: string,
+  tag: AuthoredDocTag,
+  marker: string,
+  insertion: number,
+  proseStart: number,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const markerEnd = proseStart + marker.length;
+  const after = source[markerEnd];
+  const end = after === " " || after === "\t" ? markerEnd + 1 : markerEnd;
+  const markerOnly = tag.proseText.trim() === marker;
+  if (markerOnly) {
+    return {
+      edits: [{ start: insertion, end, text: ` {${marker}}` }],
+      issues: [],
+    };
+  }
+  return {
+    edits: [
+      { start: insertion, end: insertion, text: ` {${marker}}` },
+      { start: proseStart, end, text: "" },
+    ],
+    issues: [],
+  };
+}
+
 /** Renames a legacy parent-side list to the canonical @member tag. */
 function legacyMembersEdit(
   source: string,
@@ -2130,6 +2212,7 @@ function inspectLegacyTagSyntax(source: string): {
     const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
+    const modifierFlags = collectAuthoredTagMigrations(source, index, inspectLegacyModifierFlag);
     return {
       edits: [
         ...safeTags.edits,
@@ -2139,6 +2222,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...membershipRestrictions.edits,
         ...structureRestrictions.edits,
         ...examples.edits,
+        ...modifierFlags.edits,
       ],
       issues: [
         ...ambiguous.issues,
@@ -2150,6 +2234,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...membershipRestrictions.issues,
         ...structureRestrictions.issues,
         ...examples.issues,
+        ...modifierFlags.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
           ...safeTags.ranges,

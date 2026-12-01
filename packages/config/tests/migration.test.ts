@@ -338,6 +338,101 @@ test("reports standalone interaction and alias tags for CSS-backed migration", (
   expect(issues[1]?.reason.includes('"{@alias target}"')).toBe(true);
 });
 
+test.each(["interaction", "global"])(
+  "migrates a legacy modifier %s marker to header metadata",
+  (marker) => {
+    const source = [
+      "/**",
+      " * @component button - Button.",
+      ` * @modifier .button--busy - @${marker} Toggled by JavaScript.`,
+      " */",
+      ".button {}",
+      ".button--busy {}",
+    ].join("\n");
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "src/button.css",
+    });
+
+    expect(result.content).toContain(
+      `@modifier .button--busy {@${marker}} - Toggled by JavaScript.`,
+    );
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    const before = parseCssDocs(source)[0]?.modifiers.find(({ name }) => name === "button--busy");
+    const after = parseCssDocs(result.content)[0]?.modifiers.find(
+      ({ name }) => name === "button--busy",
+    );
+    expect(after).toEqual(before);
+    const rerun = migrateCssDocDirectivesText(result.content, {
+      sourceVersion: "0.20.x",
+      path: "src/button.css",
+    });
+    expect(rerun.content).toBe(result.content);
+  },
+);
+
+test("migrates a modifier flag with no prose without leaving an empty divider", () => {
+  const source =
+    "/** @component button - Button.\n * @modifier .button--busy - @interaction\n */\n.button--busy {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toContain("@modifier .button--busy {@interaction}\n");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(parseCssDocs(result.content)[0]?.modifiers).toEqual(parseCssDocs(source)[0]?.modifiers);
+});
+
+test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
+  const source =
+    "/** @component button - Button.\n * @modifier .button--busy {@global} - @interaction is prose.\n */\n.button--busy {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
+});
+
+test("migrates a modifier flag whose description starts on the next line", () => {
+  const source = [
+    "/**",
+    " * @component button - Button.",
+    " * @modifier .button--busy - @interaction",
+    " *   Toggled by JavaScript.",
+    " */",
+    ".button--busy {}",
+  ].join("\r\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toContain(
+    "@modifier .button--busy {@interaction} - \r\n *   Toggled by JavaScript.",
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  const before = parseCssDocs(source)[0]?.modifiers.find(({ name }) => name === "button--busy");
+  const after = parseCssDocs(result.content)[0]?.modifiers.find(
+    ({ name }) => name === "button--busy",
+  );
+  expect(after).toEqual(before);
+});
+
+test("migrates a legacy modifier flag followed directly by punctuation", () => {
+  const source =
+    "/** @component button - Button.\n * @modifier .button--busy - @interaction: toggled.\n */\n.button--busy {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toContain("@modifier .button--busy {@interaction} - : toggled.");
+  expect(parseCssDocs(result.content)[0]?.modifiers).toEqual(parseCssDocs(source)[0]?.modifiers);
+});
+
 test("leaves already-positional example headers unchanged", () => {
   const source = [
     "/**",
