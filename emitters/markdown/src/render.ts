@@ -844,6 +844,20 @@ function renderRemarkBody(body: RemarkSectionBody): string {
   return safeMarkdownBlock(normalizeProseMarkdown(body.text));
 }
 
+/** Appends one section's authored bodies and optional usage import without replacing fragments. */
+function appendRemarkSection(
+  lines: string[],
+  kind: string | undefined,
+  bodies: readonly RemarkSectionBody[],
+  importSnippet: string | undefined,
+): void {
+  lines.push(`## ${remarkSectionTitle(kind)}`, "");
+  for (const body of bodies) {
+    lines.push(renderRemarkBody(body), "");
+  }
+  if (kind === "usage" && importSnippet) lines.push(...fencedBlock("css", importSnippet), "");
+}
+
 /** Renders each populated remark-kind section and retains import-only usage sections. */
 function remarkSections(
   entry: CssDocEntry,
@@ -858,11 +872,7 @@ function remarkSections(
     const key = kind === undefined ? "remarks" : `remarks:${kind}`;
     const lines = fragments[key] ?? [];
     fragments[key] = lines;
-    lines.push(`## ${remarkSectionTitle(kind)}`, "");
-    for (const body of bodies) {
-      lines.push(renderRemarkBody(body), "");
-    }
-    if (kind === "usage" && importSnippet) lines.push(...fencedBlock("css", importSnippet), "");
+    appendRemarkSection(lines, kind, bodies, importSnippet);
   }
   return [...sections.keys()]
     .filter((kind): kind is string => kind !== undefined)
