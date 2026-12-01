@@ -568,6 +568,30 @@ test("tag-scoped severities resolve aliases and apply with layer and file preced
   }
 });
 
+test("file overrides can configure only tag-scoped severities", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-only-"));
+  try {
+    const path = join(dir, "cssdoc.json");
+    writeConfigFile(path, {
+      rules: { "empty-prose": "warn" },
+      overrides: [
+        { files: "special.css", ruleSeveritiesByTag: { remarks: { "empty-prose": "off" } } },
+      ],
+    });
+    const config = CssDocConfigFile.loadFile(path);
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeveritiesByTagForFile(join(dir, "special.css"))).toEqual({
+      remarks: { "empty-prose": "off" },
+    });
+    expect(config.ruleSeveritiesByTagForFile(join(dir, "ordinary.css"))).toEqual({});
+    expect(config.ruleSeveritiesForFile(join(dir, "special.css"))).toEqual({
+      "empty-prose": "warn",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("tag-scoped severity maps validate canonical keys and preserve explicit resets", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rule-resets-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);

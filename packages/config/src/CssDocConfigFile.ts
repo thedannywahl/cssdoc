@@ -168,7 +168,7 @@ export interface RuleOverrideBlock {
   /** File globs matched relative to the config file. */
   files: string | readonly string[];
   /** General per-rule severities or resets applied to matching files. */
-  rules: AuthoredRuleSeverities;
+  rules?: AuthoredRuleSeverities;
   /** Per-tag rule severities or resets applied to matching files. */
   ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
 }
@@ -930,7 +930,7 @@ function providerAndRenderSettings(
         ? null
         : (raw.overrides ?? []).map((override) => ({
             files: Array.isArray(override.files) ? override.files : [override.files],
-            rules: override.rules,
+            rules: override.rules === undefined ? {} : override.rules,
             ...(override.ruleSeveritiesByTag === undefined
               ? {}
               : {

@@ -842,7 +842,7 @@ don't widen suppression to unrelated surfaces or references.
 
 ### `overrides`
 
-Each override requires `files` and `rules`. `files` is one glob or an array of globs, all relative to the
+Each override requires `files`; `rules` and `ruleSeveritiesByTag` are optional. `files` is one glob or an array of globs, all relative to the
 config file where the override is declared. Matching overrides apply in order, and later matches win.
 The `rules` object accepts the same rule names and severities as the top-level `rules` field.
 Its `null` resets apply only to matching files, after earlier settings in layer order.

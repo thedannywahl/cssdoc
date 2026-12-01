@@ -1423,8 +1423,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "files",
-          "rules"
+          "files"
         ],
         "properties": {
           "files": {

@@ -370,7 +370,7 @@ export const cssDocSchema: Record<string, unknown> = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["files", "rules"],
+        required: ["files"],
         properties: {
           files: {
             description: "One or more glob patterns relative to this config file.",
