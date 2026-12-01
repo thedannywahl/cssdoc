@@ -4,7 +4,7 @@ editLink: false
 title: Playground
 ---
 
-# Playground <Badge type="warning" text="beta" />
+# Playground
 
 ::: tip
 This is a lightweight implementation of the parser and linter that cssdoc provides. For a robust demo try the [VS Code examples](https://github.com/thedannywahl/cssdoc/tree/main/servers/vscode/examples).
