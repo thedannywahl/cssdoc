@@ -1482,6 +1482,8 @@ export function createIndex(
     modifierConvention?: ModifierConventionInput;
     /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
     parse?: (css: string) => ReturnType<typeof parsePostcss>;
+    /** Leave documentation inheritance unresolved for a project-wide pass. */
+    deferInheritance?: boolean;
   } = {},
 ): CssDocIndex {
   const matcher = new ModifierMatcher(
@@ -1494,6 +1496,7 @@ export function createIndex(
     modifierConvention: options.modifierConvention,
     parse: options.parse,
     fileName: options.file,
+    deferInheritance: options.deferInheritance,
   });
   const root = (options.parse ?? parsePostcss)(css);
   const builds = collectBuilds(root, css, entries, matcher, options.configuration);

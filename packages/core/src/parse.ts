@@ -2060,5 +2060,7 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
       record.source,
     ),
   );
-  return resolveDocumentationInheritance(entries, configuration);
+  return options.deferInheritance
+    ? entries
+    : resolveDocumentationInheritance(entries, configuration);
 }

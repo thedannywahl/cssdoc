@@ -42,6 +42,21 @@ const CSS = `
 
 let sharedIndex: CssDocIndex;
 
+test("an index can retain local documentation for project-wide inheritance resolution", () => {
+  const css = `/**
+ * @component base - Base summary.
+ */
+.base {}
+/** @component child
+ * @extends base
+ */
+.child {}`;
+  expect(createIndex(css).recordInfo("child")?.entry.summary).toBe("Base summary.");
+  const child = createIndex(css, { deferInheritance: true }).recordInfo("child")?.entry;
+  expect(child?.extends).toBe("base");
+  expect(child?.summary).toBeUndefined();
+});
+
 test("snapshot projection keeps private targets in its lookup and respects explicit incompleteness", () => {
   const index = createIndex(`/** @component public
  * @summary See {@link secret | hidden label}.

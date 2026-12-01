@@ -587,4 +587,6 @@ export interface ParseOptions {
    * always records line/column; supply this to also record the file.
    */
   fileName?: string;
+  /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
+  deferInheritance?: boolean;
 }

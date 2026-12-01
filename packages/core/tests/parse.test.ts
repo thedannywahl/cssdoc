@@ -1283,6 +1283,22 @@ test("unresolved inheritance chains and cycles retain only local documentation",
   for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
 });
 
+test("parsing can defer inheritance for project-wide resolution", () => {
+  const css = `/**
+ * @component base - Base summary.
+ */
+.base {}
+/** @component child
+ * @extends base
+ */
+.child {}`;
+  expect(parseCssDocs(css)[1].summary).toBe("Base summary.");
+  const child = parseCssDocs(css, { deferInheritance: true })[1];
+  expect(child.extends).toBe("base");
+  expect(child.summary).toBeUndefined();
+  expect(child.inheritedFrom).toBeUndefined();
+});
+
 test.each(["append", "prepend"] as const)(
   "inheritance keeps example privacy and labels attached with %s ordering",
   (policy) => {
