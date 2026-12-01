@@ -64,6 +64,26 @@ test("records provider stylesheet provenance relative to its governing config", 
   expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
 });
 
+test("keeps provider identity and availability separate", () => {
+  const { dir, config } = fixture([
+    { id: "first", path: "./button.css" },
+    { id: "second", path: "./button.css" },
+    { id: "missing", path: "./missing/*.css" },
+  ]);
+  writeFileSync(join(dir, "button.css"), "/** @component button */ .button {}");
+  const result = resolveProviders(config);
+  expect(result.complete).toBe(false);
+  expect(result.byId.get("first")?.entries.map((entry) => entry.name)).toEqual(["button"]);
+  expect(result.byId.get("second")?.entries.map((entry) => entry.name)).toEqual(["button"]);
+  expect(result.byId.get("first")?.complete).toBe(true);
+  expect(result.byId.get("second")?.complete).toBe(true);
+  expect(result.byId.get("missing")).toMatchObject({
+    entries: [],
+    complete: false,
+    messages: [expect.stringContaining("matched no files")],
+  });
+});
+
 test("reports package resolution failures and leaves globs literal when disabled", () => {
   const { dir, config } = fixture([
     { path: "missing-cssdoc-provider-package" },

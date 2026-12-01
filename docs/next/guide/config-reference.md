@@ -666,8 +666,8 @@ wrappers, and unsupported revisions with a regeneration message.
 | `baseHref` | string | URL prefix for links to the provider's rendered pages.              |
 | `prefix`   | object | Rewrite the provider's base-class prefix before records are merged. |
 
-Provider IDs are validated when supplied. Provider-qualified reference resolution isn't wired to
-these IDs yet.
+Provider IDs are validated when supplied. `resolveProviders` exposes records and availability by ID
+through `byId`; provider-qualified reference resolution isn't wired to these IDs yet.
 
 `prefix` requires `from` and accepts `to` and `isRegExp`. `from` is a literal prefix unless
 `isRegExp` is `true`, in which case it is a regular-expression source anchored at the start of the class

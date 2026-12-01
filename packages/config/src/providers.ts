@@ -56,6 +56,18 @@ export interface ResolvedProviders {
   href: (className: string) => string | undefined;
   /** Resolution problems (missing file, parse/JSON error), one per provider that failed. */
   messages: string[];
+  /** Resolved entries and availability for each explicitly named provider. */
+  byId: ReadonlyMap<string, ResolvedProvider>;
+}
+
+/** One provider's resolved records and availability. */
+export interface ResolvedProvider {
+  /** Records loaded from this provider. */
+  entries: readonly CssDocEntry[];
+  /** Whether all configured inputs were loaded. */
+  complete: boolean;
+  /** Resolution failures specific to this provider. */
+  messages: readonly string[];
 }
 
 /** Read and validate a versioned provider `model.json` snapshot. */
@@ -203,6 +215,49 @@ function collectProviderFile(
   }
 }
 
+/** Inputs shared while resolving each provider declaration. */
+interface ProviderResolutionContext {
+  from: string;
+  requireFrom: ReturnType<typeof createRequire>;
+  expandGlobs: boolean;
+  circularReferenceMode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>;
+  seen: Map<string, Set<string>>;
+  hrefByClass: Map<string, string>;
+}
+
+/** Resolves one provider's files while retaining its independent availability. */
+function collectProvider(
+  provider: ProviderRef,
+  context: ProviderResolutionContext,
+): { collection: ProviderCollection; skipped: boolean } {
+  const collection: ProviderCollection = {
+    entries: [],
+    messages: [],
+    complete: true,
+    hrefByClass: context.hrefByClass,
+  };
+  const seenKey = provider.id ?? "";
+  const seenPaths = context.seen.get(seenKey) ?? new Set<string>();
+  context.seen.set(seenKey, seenPaths);
+  let skipped = false;
+  const paths = resolveProviderPaths(
+    provider,
+    context.from,
+    context.requireFrom,
+    context.expandGlobs,
+    collection,
+  );
+  for (const path of paths) {
+    if (skipRepeatedProvider(path, seenPaths, context.circularReferenceMode, collection.messages)) {
+      skipped = true;
+      continue;
+    }
+    seenPaths.add(path);
+    collectProviderFile(path, provider, collection);
+  }
+  return { collection, skipped };
+}
+
 /**
  * Resolve every provider a config declares. `.json` paths load a published model; other paths are
  * parsed as stylesheets. Paths starting with `.` resolve relative to the config file; the rest go
@@ -214,29 +269,42 @@ export function resolveProviders(
   configFile: CssDocConfigFile,
   options?: ResolveProvidersOptions,
 ): ResolvedProviders {
-  const expandGlobs = options?.expandGlobs !== false;
-  const circularReferenceMode = options?.circularReferenceMode ?? "warn";
   const entries: CssDocEntry[] = [];
   const messages: string[] = [];
   const hrefByClass = new Map<string, string>();
-  const requireFrom = createRequire(configFile.filePath);
-  const from = dirname(configFile.filePath);
-  const seen = new Set<string>();
-  const collection: ProviderCollection = { entries, messages, complete: true, hrefByClass };
+  const context: ProviderResolutionContext = {
+    expandGlobs: options?.expandGlobs !== false,
+    circularReferenceMode: options?.circularReferenceMode ?? "warn",
+    requireFrom: createRequire(configFile.filePath),
+    from: dirname(configFile.filePath),
+    seen: new Map(),
+    hrefByClass,
+  };
+  const byId = new Map<string, ResolvedProvider>();
+  let complete = true;
 
   for (const provider of configFile.providers) {
-    const paths = resolveProviderPaths(provider, from, requireFrom, expandGlobs, collection);
-    for (const path of paths) {
-      if (skipRepeatedProvider(path, seen, circularReferenceMode, messages)) continue;
-      seen.add(path);
-      collectProviderFile(path, provider, collection);
+    if (provider.id && byId.has(provider.id)) {
+      throw new TypeError(`Duplicate provider ID "${provider.id}".`);
     }
+    const { collection, skipped } = collectProvider(provider, context);
+    entries.push(...collection.entries);
+    messages.push(...collection.messages);
+    if (provider.id) {
+      byId.set(provider.id, {
+        entries: collection.entries,
+        complete: collection.complete && !skipped,
+        messages: collection.messages,
+      });
+    }
+    if (!collection.complete) complete = false;
   }
 
   return {
     entries,
     messages,
-    complete: collection.complete,
+    complete,
+    byId,
     href: (className) => hrefByClass.get(stripDot(className)),
   };
 }

@@ -66,6 +66,7 @@ export {
   resolveProvidersOrThrow,
   type ResolveProvidersOptions,
   type ResolvedProviders,
+  type ResolvedProvider,
 } from "./providers.ts";
 export { cssDocSchema } from "./schema.ts";
 export { discoverProjectSources } from "./project-sources.ts";
