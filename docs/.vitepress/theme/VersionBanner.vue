@@ -108,6 +108,14 @@ onBeforeUnmount(() => {
   }
 }
 
+.docs-version-banner--current-home {
+  background: var(--vp-c-brand-soft);
+
+  .docs-version-banner__label {
+    color: var(--vp-c-brand-1);
+  }
+}
+
 .docs-version-banner__label {
   font-weight: 700;
 }
