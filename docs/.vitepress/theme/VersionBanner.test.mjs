@@ -88,3 +88,32 @@ test("archive banners link to the current release", () => {
   expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
   wrapper.unmount();
 });
+
+test("the current home banner displays the configured announcement and link", () => {
+  vitepress.router = { route: reactive({ data: { relativePath: "0.20/index.md" } }) };
+  vitepress.data = {
+    theme: ref({
+      versioning: { latestVersion: "0.20", versions: ["0.20"], routes: {} },
+      currentHomeBanner: {
+        label: "News",
+        text: "A new release is coming.",
+        link: "/release-news",
+        linkText: "Read more",
+      },
+    }),
+    site: ref({ locales: {} }),
+  };
+  globalThis.document.body.innerHTML =
+    '<header class="VPNav"><div class="VPNavBar"></div></header>';
+  const wrapper = mount(VersionBanner, {
+    props: { kind: "current-home" },
+    attachTo: globalThis.document.body,
+  });
+  const banner = globalThis.document.querySelector(".docs-version-banner");
+
+  expect(banner?.querySelector(".docs-version-banner__label")?.textContent).toBe("News");
+  expect(banner?.textContent).toContain("A new release is coming.");
+  expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/release-news");
+  expect(banner?.querySelector("a")?.textContent).toBe("Read more");
+  wrapper.unmount();
+});

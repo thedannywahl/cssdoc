@@ -5,11 +5,14 @@ import VPLink from "vitepress/dist/client/theme-default/components/VPLink.vue";
 import { computed, onBeforeUnmount, onMounted, ref, toRef } from "vue";
 
 const props = defineProps<{
-  kind: "next" | "archive";
+  kind: "next" | "archive" | "current-home";
 }>();
 const kind = toRef(props, "kind");
 const bannerWrapper = ref<HTMLElement>();
-const { theme } = useData();
+const { theme } = useData<{
+  versioning: { latestVersion: string };
+  currentHomeBanner: { label: string; text: string; link: string; linkText: string };
+}>();
 const { createVersionMenuItem } = useVersionSwitcher({});
 const currentReleaseLink = computed(
   () => createVersionMenuItem(theme.value.versioning.latestVersion).link,
@@ -34,10 +37,15 @@ onBeforeUnmount(() => {
         <span>: You're viewing next-release documentation.</span>
         <VPLink :href="currentReleaseLink">View the current release.</VPLink>
       </template>
-      <template v-else>
+      <template v-else-if="kind === 'archive'">
         <span class="docs-version-banner__label">Archived</span>
         <span>: You're viewing documentation for an older release.</span>
         <VPLink :href="currentReleaseLink">View the current release.</VPLink>
+      </template>
+      <template v-else>
+        <span class="docs-version-banner__label">{{ theme.currentHomeBanner.label }}</span>
+        <span>{{ ": " + theme.currentHomeBanner.text + " " }}</span>
+        <VPLink :href="theme.currentHomeBanner.link">{{ theme.currentHomeBanner.linkText }}</VPLink>
       </template>
     </div>
   </div>
@@ -53,10 +61,14 @@ onBeforeUnmount(() => {
   :global(.VPNavBar) {
     --vp-nav-height: 4rem;
   }
+}
 
-  :global(.VPSocialLinks li:has(a[href$="/llms.txt"])) {
-    display: none;
-  }
+:global(
+  .Layout:has(.docs-version-banner--next, .docs-version-banner--archive)
+    .VPSocialLinks
+    li:has(a[href$="/llms.txt"])
+) {
+  display: none;
 }
 
 @media (min-width: 60rem) {

@@ -16,6 +16,33 @@ const headFor = (page) =>
     siteData: { title: "Site", description: "Site description" },
   });
 
+test("the 0.18 archive has its own routes and navigation", () => {
+  expect(config.themeConfig.versioning.routes["0.18"]).toContain(
+    "0.18/guide/modifier-conventions.md",
+  );
+  expect(config.themeConfig.versioning.routes["0.18"]).toContain(
+    "0.18/reference/@cssdoc/core/functions/parseCssDocs.md",
+  );
+  expect(config.locales["0.18"].themeConfig.nav).toContainEqual({
+    text: "Packages",
+    link: "/0.18/guide/packages",
+  });
+  expect(config.locales["0.18"].themeConfig.nav).toContainEqual({
+    text: "API reference",
+    link: "/0.18/reference/",
+  });
+  expect(Object.values(config.locales["0.18"].themeConfig.sidebar).flat()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        items: expect.arrayContaining([
+          expect.objectContaining({ link: "/guide/modifier-conventions" }),
+        ]),
+      }),
+    ]),
+  );
+  expect(config.themeConfig.versioning.latestVersion).toBe("0.20");
+});
+
 test("per-page metadata uses canonical clean URLs and page-specific content", () => {
   expect(headFor({})).toContainEqual([
     "link",

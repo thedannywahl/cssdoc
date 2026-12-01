@@ -29,3 +29,14 @@ test("honors explicit version layouts", () => {
   expect(versionLayoutName("stable/about.md", "page-next", versioning)).toBe("page-next");
   expect(versionLayoutName("stable/about.md", "doc-archive", versioning)).toBe("doc-archive");
 });
+
+test("shows the announcement only on the latest home when enabled", () => {
+  expect(versionLayoutName("stable/index.md", "home", versioning, true)).toBe("home-current");
+  expect(versionLayoutName("index.md", "home", versioning, true)).toBe("home-current");
+  expect(versionLayoutName("stable/index.md", "home", versioning, false)).toBeUndefined();
+  expect(
+    versionLayoutName("stable/guide/introduction.md", undefined, versioning, true),
+  ).toBeUndefined();
+  expect(versionLayoutName("preview/index.md", "home", versioning, true)).toBe("home-next");
+  expect(versionLayoutName("old/index.md", "home", versioning, true)).toBe("home-archive");
+});

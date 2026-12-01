@@ -55,6 +55,16 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
   : [];
 
+/** TypeDoc sidebar generated from the v0.18.1 release. */
+const archiveApiSidebar = parseSidebar(
+  JSON.parse(
+    readFileSync(
+      new URL("../archive/0.18/reference/typedoc-sidebar.json", import.meta.url),
+      "utf8",
+    ),
+  ),
+);
+
 /** Resolves plugin source folders for both docs-cwd builds and repository-cwd tests. */
 const versionDocsPrefix = process.cwd().endsWith("/docs") ? "" : "docs/";
 
@@ -75,6 +85,7 @@ const versionsConfig: {
     // The theme identifies preview versions by the "(next)" label suffix.
     "1.0.0": { label: "1.0.0 (next)", path: `${versionDocsPrefix}src` },
     "0.20": { label: "0.20" },
+    "0.18": { label: "0.18", path: `${versionDocsPrefix}archive/0.18` },
   },
   versionSwitcher: false,
 };
@@ -90,6 +101,15 @@ const latestDocsDir = resolve(
 /** VitePress site configuration, including generated reference pages and theme plugins. */
 const config: VitepressConfigInterface & {
   versionsConfig: typeof versionsConfig;
+  themeConfig: DefaultTheme.Config & {
+    currentHomeBanner: {
+      enabled: boolean;
+      label: string;
+      text: string;
+      link: string;
+      linkText: string;
+    };
+  };
 } = {
   base,
   ignoreDeadLinks: true,
@@ -286,6 +306,14 @@ const config: VitepressConfigInterface & {
     ];
   },
   themeConfig: {
+    // Enable this announcement when there's release news to share on the current home page.
+    currentHomeBanner: {
+      enabled: false,
+      label: "Announcement",
+      text: "1.0.0 is coming soon.",
+      link: "/1.0.0/",
+      linkText: "Read more",
+    },
     footer: {
       message: "Released under the MIT License",
       copyright: "Copyright © 2026-present <a href='https://iywahl.com' target='_blank'>iyWahl</a>",
@@ -298,7 +326,38 @@ const config: VitepressConfigInterface & {
       { text: "Playground", link: "/guide/playground" },
       { component: "VersionSwitcher" },
     ],
-    sidebar: createSidebars(apiSidebar),
+    sidebar: {
+      ...createSidebars(apiSidebar),
+      "/0.18/reference/": archiveApiSidebar,
+      "/0.18/": [
+        {
+          text: "Guide",
+          items: [
+            { text: "Introduction", link: "/guide/introduction" },
+            { text: "Getting started", link: "/guide/getting-started" },
+            { text: "Authoring doc comments", link: "/guide/authoring" },
+            { text: "Layouts", link: "/guide/layouts" },
+            { text: "Modifier conventions", link: "/guide/modifier-conventions" },
+            { text: "Configuration", link: "/guide/config" },
+            { text: "Embedded CSS", link: "/guide/embedded-css" },
+            { text: "Emitting docs", link: "/guide/emitters" },
+            { text: "Standard formats", link: "/guide/generators" },
+            { text: "Linting", link: "/guide/linting" },
+            { text: "Editor support", link: "/guide/editor" },
+          ],
+        },
+        {
+          text: "Reference",
+          items: [
+            { text: "Playground", link: "/guide/playground" },
+            { text: "Packages", link: "/guide/packages" },
+            { text: "Grammar", link: "/guide/grammar" },
+            { text: "Config reference", link: "/guide/config-reference" },
+            { text: "API reference", link: "/reference/" },
+          ],
+        },
+      ],
+    },
     outline: "deep",
     search: { provider: "local" },
     socialLinks: [
@@ -316,7 +375,7 @@ const config: VitepressConfigInterface & {
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- @viteplus/versions exposes DeepPartialType, which is circular under TypeScript 7; this bridge pins the known config shape. */
 /** VitePress configuration with versioned routes and the plugin's resolved rewrites. */
-const resolvedConfig: UserConfig = (
+const resolvedConfig: UserConfig<DefaultTheme.Config> = (
   defineVersionedConfig as unknown as (
     configuration: VitepressConfigInterface & {
       versionsConfig: {
@@ -328,9 +387,24 @@ const resolvedConfig: UserConfig = (
         versionSwitcher: false;
       };
     },
-  ) => UserConfig
+  ) => UserConfig<DefaultTheme.Config>
 )(config);
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+
+// The plugin's root locale doesn't retain version-specific nav entries.
+/** Plugin-generated locale for the 0.18 archive. */
+const archiveLocale = resolvedConfig.locales?.["0.18"];
+if (!archiveLocale) throw new Error("Missing 0.18 documentation locale");
+archiveLocale.themeConfig = {
+  ...archiveLocale.themeConfig,
+  nav: [
+    { text: "Guides", link: "/0.18/guide/introduction" },
+    { text: "Packages", link: "/0.18/guide/packages" },
+    { text: "API reference", link: "/0.18/reference/" },
+    { text: "Playground", link: "/0.18/guide/playground" },
+    { component: "VersionSwitcher" },
+  ],
+};
 
 // Version routes are represented as locales, but they aren't separate languages.
 if (Object.keys(config.locales ?? {}).length === 1) {

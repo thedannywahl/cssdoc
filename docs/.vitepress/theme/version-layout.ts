@@ -6,15 +6,26 @@ export type VersionLayoutName =
   | "page-next"
   | "doc-next"
   | "home-next"
+  | "home-current"
   | "page-archive"
   | "doc-archive"
   | "home-archive";
+
+/** Selects the current home layout only for an enabled announcement on the home page. */
+function currentHomeLayout(
+  page: string,
+  frontmatterLayout: unknown,
+  enabled: boolean,
+): VersionLayoutName | undefined {
+  return enabled && page === "" && frontmatterLayout === "home" ? "home-current" : undefined;
+}
 
 /** Selects a version layout from frontmatter or the plugin's version metadata. */
 export function versionLayoutName(
   relativePath: string,
   frontmatterLayout: unknown,
   versioning: VersioningPluginInterface,
+  currentHomeBannerEnabled = false,
 ): VersionLayoutName | undefined {
   switch (frontmatterLayout) {
     case "page-next":
@@ -33,7 +44,9 @@ export function versionLayoutName(
       break;
   }
   const { version, page } = splitRoute(relativePath, versioning);
-  if (!version || version === versioning.latestVersion) return undefined;
+  if (!version || version === versioning.latestVersion) {
+    return currentHomeLayout(page, frontmatterLayout, currentHomeBannerEnabled);
+  }
 
   const label = versioning.labels?.[version] ?? version;
   const status = label.trim().toLowerCase().endsWith("(next)") ? "next" : "archive";

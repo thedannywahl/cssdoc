@@ -80,6 +80,7 @@ const config: UserConfig = mergeConfig(
     fmt: {
       ignorePatterns: [
         "CHANGELOG.md",
+        "docs/archive/0.18/reference/**",
         "**/cssdoc.schema.json",
         "packages/core/src/generated/model-schema.ts",
         "plugins/stylelint/src/index.d.ts",

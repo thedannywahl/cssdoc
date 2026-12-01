@@ -10,6 +10,7 @@ import VitePressMermaid from "../plugins/vitepress-mermaid/index.vue";
 import DocArchive from "./DocArchive.vue";
 import DocNext from "./DocNext.vue";
 import HomeArchive from "./HomeArchive.vue";
+import HomeCurrent from "./HomeCurrent.vue";
 import HomeNext from "./HomeNext.vue";
 import PageArchive from "./PageArchive.vue";
 import PageNext from "./PageNext.vue";
@@ -20,13 +21,22 @@ import "./custom.css";
 /** Selects one of the version-specific layouts from route and frontmatter context. */
 const VersionedLayout = {
   setup() {
-    const { page, theme } = useData<{ versioning: VersioningPluginInterface }>();
+    const { page, theme } = useData<{
+      versioning: VersioningPluginInterface;
+      currentHomeBanner: { enabled: boolean };
+    }>();
     return () => {
       const { layout } = page.value.frontmatter;
-      const selected = versionLayoutName(page.value.relativePath, layout, theme.value.versioning);
+      const selected = versionLayoutName(
+        page.value.relativePath,
+        layout,
+        theme.value.versioning,
+        theme.value.currentHomeBanner.enabled,
+      );
       if (selected === "page-next") return h(PageNext);
       if (selected === "doc-next") return h(DocNext);
       if (selected === "home-next") return h(HomeNext);
+      if (selected === "home-current") return h(HomeCurrent);
       if (selected === "page-archive") return h(PageArchive);
       if (selected === "doc-archive") return h(DocArchive);
       if (selected === "home-archive") return h(HomeArchive);
