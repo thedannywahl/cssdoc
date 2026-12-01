@@ -44,6 +44,7 @@ import {
   recordNameOf,
   splitModifierArg,
   splitPartArg,
+  structureSelectorOccurrences,
   stripCommentFraming,
   type DocModifier,
   type DocSurfaceDeclaration,
@@ -1006,13 +1007,38 @@ function surfaceDeclarationSelector(item: DocSurfaceDeclaration, matcher: Modifi
     : item.selector;
 }
 
+/** Checks a wrapper name against CSS-backed structure nodes. */
+function conflictsWithStructure(
+  first: DocSurfaceDeclaration,
+  identities: ReadonlySet<string>,
+  doc: ParsedDoc,
+  acc: Collected,
+): boolean {
+  const roots = [
+    ...(doc.structure ?? []),
+    ...(doc.structureVariants ?? []).flatMap((variant) => variant.nodes),
+  ];
+  return structureSelectorOccurrences(roots).some(({ name, selector }) => {
+    if (
+      name !== first.name ||
+      matchSelectorSubject(selector, acc.selectors, "wrapper") !== "found"
+    ) {
+      return false;
+    }
+    const key = selectorKey(selector, "wrapper");
+    return key.status === "valid" && [...identities].some((identity) => identity !== key.key);
+  });
+}
+
 /** Checks a claimed name against an existing CSS-derived surface. */
 function conflictsWithNamedSurface(
   first: DocSurfaceDeclaration,
   identities: ReadonlySet<string>,
+  doc: ParsedDoc,
   acc: Collected,
   matcher: ModifierMatcher,
 ): boolean {
+  if (first.kind === "wrapper") return conflictsWithStructure(first, identities, doc, acc);
   const existing =
     first.kind === "modifier"
       ? acc.modifiers.get(matcher.normalizeMember(first.name))
@@ -1048,7 +1074,10 @@ function selectSurfaceGroup(
       return key.status === "valid" ? [key.key] : [];
     }),
   );
-  if (identities.size > 1 || conflictsWithNamedSurface(group[0], identities, acc, matcher)) {
+  if (
+    identities.size > 1 ||
+    conflictsWithNamedSurface(group[0], identities, selected, acc, matcher)
+  ) {
     for (const item of group) removeSurfaceDeclaration(selected, item);
   } else if (group.length > 1 && backed.at(-1)) {
     for (const item of group) removeSurfaceDeclaration(selected, item);

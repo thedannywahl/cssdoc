@@ -527,6 +527,22 @@ export function deriveSelectorName(sel: string): string {
   return sel.replace(LEADING_NON_WORD, "") || sel;
 }
 
+/** Returns the names and selectors of nodes in a structure tree and its variants. */
+export function structureSelectorOccurrences(nodes: readonly StructureNode[]): Array<{
+  /** Documentation or derived name. */
+  name: string;
+  /** Original structure selector. */
+  selector: string;
+}> {
+  return nodes.flatMap((node) => [
+    ...(node.selector
+      ? [{ name: node.name ?? deriveSelectorName(node.selector), selector: node.selector }]
+      : []),
+    ...structureSelectorOccurrences(node.children),
+    ...(node.variants ?? []).flatMap((variant) => structureSelectorOccurrences(variant.nodes)),
+  ]);
+}
+
 /**
  * Derive the modifier key from a CSS selector token — the form that matches AST-extracted modifier names.
  * Class and bare names strip the leading dot; attribute selectors strip outer brackets (inner content

@@ -329,6 +329,21 @@ test("does not rename wrappers when different CSS-backed selectors share a name"
   expect(children.every(({ name, description }) => !name && !description)).toBe(true);
 });
 
+test("does not rename a wrapper to another structure node's derived name", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card.
+ * @wrapper .body {@as footer} - Body.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}`);
+  const children = entry.structure?.[0].children ?? [];
+  expect(children[0]).toMatchObject({ selector: ".body" });
+  expect(children[0].name).toBeUndefined();
+  expect(children[0].description).toBeUndefined();
+});
+
 test("does not apply an element declaration with invalid profile metadata to the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact mode} - Invalid profile.

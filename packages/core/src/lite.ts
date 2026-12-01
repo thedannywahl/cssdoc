@@ -25,6 +25,7 @@ export {
   RECORD_TAGS,
   splitModifierArg,
   splitPartArg,
+  structureSelectorOccurrences,
   stripCommentFraming,
 } from "./grammar.ts";
 export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition, DocScope } from "./grammar.ts";

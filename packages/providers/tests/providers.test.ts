@@ -1353,6 +1353,21 @@ test("reports wrapper name collisions but coalesces equivalent selector spelling
   expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
 });
 
+test("reports a wrapper rename that conflicts with a structure node's derived name", () => {
+  const indexed = createIndex(`/** @component card - Card.
+ * @wrapper .body {@as footer} - Body.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}`);
+  const collisions = lintModel(indexed).filter(
+    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
+  );
+  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2]);
+});
+
 test("a same-named class does not satisfy an authored attribute modifier", () => {
   const indexed = createIndex(`/** @component card
  * @modifier [data-mode] card--grid - Grid mode.

@@ -19,6 +19,7 @@ import {
   selectExampleIndices,
   splitModifierArg,
   splitPartArg,
+  structureSelectorOccurrences,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
 import {
@@ -1363,9 +1364,16 @@ function surfaceNameCollisionDiagnostics(info: RecordInfo, index: CssDocIndex): 
               name: item.name,
               selector: item.selector ?? `.${item.name}`,
             }))
-          : [];
+          : structureSelectorOccurrences(structureGroups(info).flat());
     const otherSurface = surfaces.some((surface) => {
       if (surface.name !== claim.name) return false;
+      if (
+        claim.kind === "wrapper" &&
+        (!info.selectorSources ||
+          matchSelectorSubject(surface.selector, info.selectorSources, "wrapper") !== "found")
+      ) {
+        return false;
+      }
       const key = normalizeSelectorMemberSubject(surface.selector, claim.kind);
       return key.status === "valid" && key.key !== claim.key;
     });
