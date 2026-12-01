@@ -105,6 +105,38 @@ function docsVersionKey(
   return candidate.prerelease ? "next" : state.latest;
 }
 
+/** Validates the stored Marketplace allocation before incrementing it. */
+function storedPreviewPatch(
+  previous: DocsReleaseState["versions"][string],
+  stableLine: string,
+): number {
+  if (!previous.vscode || previous.vscode.serverVersion !== previous.release) {
+    throw new Error("Missing stored VS Code preview version for next release");
+  }
+  const components = previous.vscode.version.split(".");
+  if (components.length !== 3 || `${components[0]}.${components[1]}` !== stableLine) {
+    throw new Error("Stored VS Code preview version doesn't match the current stable line");
+  }
+  const patch = Number(components[2]);
+  if (!NUMERIC_IDENTIFIER.test(components[2]) || !Number.isSafeInteger(patch) || patch < 1000) {
+    throw new Error("Invalid stored VS Code preview version");
+  }
+  return patch;
+}
+
+/** Allocates the next Marketplace preview version from the previously stored allocation. */
+function previewEditorVersion(
+  state: DocsReleaseState,
+  candidate: ReturnType<typeof releaseChannel>,
+): { version: string; serverVersion: string } {
+  const stable = releaseChannel(state.versions[state.latest].release);
+  const previous = state.next ? state.versions[state.next] : undefined;
+  const priorPatch = previous ? storedPreviewPatch(previous, stable.line) : 999;
+  const patch = previous?.release === candidate.version ? priorPatch : priorPatch + 1;
+  if (!Number.isSafeInteger(patch)) throw new TypeError("VS Code preview version exhausted");
+  return { version: `${stable.line}.${patch}`, serverVersion: candidate.version };
+}
+
 /** Applies a release to the registry while retaining the existing stable and archive sources. */
 export function advanceDocsVersion(
   state: DocsReleaseState,
@@ -126,6 +158,7 @@ export function advanceDocsVersion(
       ? "workspace"
       : `releases/${version}/playground/dist/playground.js`,
     npmTag: candidate.npmTag,
+    ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };
   if (state.next && state.next !== key) delete versions[state.next];
   if (candidate.prerelease) {

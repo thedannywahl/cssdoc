@@ -12,6 +12,7 @@ const docsVersionsDefinition = {
       label: "string",
       runtime: "string",
       "npmTag?": "string",
+      "vscode?": { version: "string", serverVersion: "string" },
     },
   },
 } as const;

@@ -22,6 +22,16 @@ test("prereleases advance next without replacing current or archived versions", 
     npmTag: "preview",
     path: "next",
     runtime: "workspace",
+    vscode: { version: "0.20.1001", serverVersion: "1.0.0-beta.1" },
+  });
+  expect(alpha.versions["1.0.0"].vscode).toEqual({
+    version: "0.20.1000",
+    serverVersion: "1.0.0-alpha.1",
+  });
+  const rc = advanceDocsVersion(beta, "1.0.0-rc.1");
+  expect(rc.versions["1.0.0"].vscode).toEqual({
+    version: "0.20.1002",
+    serverVersion: "1.0.0-rc.1",
   });
   expect(current.versions["1.0.0"]).toBeUndefined();
   expect(advanceDocsVersion(beta, "1.0.0-beta.1", "preview")).toEqual(beta);
@@ -44,6 +54,30 @@ test("stable promotion removes next, retains old current, and freezes the promot
     path: "archive/0.20",
   });
   expect(current.versions["0.20"].path).toBe("src");
+  const nextCycle = advanceDocsVersion(stable, "1.1.0-beta.1");
+  expect(nextCycle.versions["1.1.0"].vscode).toEqual({
+    version: "1.0.1000",
+    serverVersion: "1.1.0-beta.1",
+  });
+});
+
+test("refuses to infer a missing stored preview allocation", () => {
+  const preview = advanceDocsVersion(current, "1.0.0-beta.1");
+  delete preview.versions["1.0.0"].vscode;
+  expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow(
+    "Missing stored VS Code preview version",
+  );
+});
+
+test.each([
+  ["0.19.1000", "doesn't match"],
+  ["0.20.999", "Invalid stored"],
+  ["0.20.1e3", "Invalid stored"],
+  ["0.20.9007199254740991", "exhausted"],
+])("rejects invalid stored VS Code preview allocation %s", (version, error) => {
+  const preview = advanceDocsVersion(current, "1.0.0-beta.1");
+  preview.versions["1.0.0"].vscode.version = version;
+  expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow(error);
 });
 
 test("stable patches update one line, and direct minors and majors rotate current", () => {
