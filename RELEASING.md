@@ -12,6 +12,18 @@ the full gate (`build`, `check`, `test`, `publint`, and Are the Types Wrong?).
 The type-package check uses pnpm-packed tarballs and ATTW's ESM-only profile, matching the published
 packages' module format.
 
+CI also runs `vp run smoke:consumer`. It builds the umbrella, CLI, and Stylelint runtime dependency
+closure, packs each candidate with `vp pm pack`, and installs the tarballs outside the checkout.
+Installed resolution must stay inside that installation and use the same candidates for transitive
+cssdoc imports. The check covers runtime and lite parsing, declarations, clean and dirty lint output,
+and a required-file removal control. Reports include archive checksums and per-surface results;
+CI uploads them even when a check fails.
+
+The tag workflow repeats this smoke before publishing. **Publication still repacks** the workspace:
+the smoke uses the same package build tasks and pnpm pack inputs, but doesn't promote the verified
+tarballs byte-for-byte. Changing that release mechanism and testing installed `.vsix` activation
+remain separate work.
+
 ## Cutting a release
 
 ```sh

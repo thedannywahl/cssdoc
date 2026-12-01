@@ -29,6 +29,7 @@
     "@vitejs/plugin-vue": "catalog:root",
     "@vitest/coverage-v8": "catalog:",
     "@vue/test-utils": "catalog:root",
+    "arktype": "catalog:",
     "bumpp": "catalog:root",
     "changelogen": "catalog:root",
     "diff-cover-js": "catalog:root",

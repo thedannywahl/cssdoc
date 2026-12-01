@@ -507,6 +507,9 @@ importers:
       '@vue/test-utils':
         specifier: catalog:root
         version: 2.6.0(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@7.1.0-beta))
+      arktype:
+        specifier: 'catalog:'
+        version: 2.2.10
       bumpp:
         specifier: catalog:root
         version: 12.3.0

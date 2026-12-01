@@ -101,6 +101,7 @@ const config: UserConfig = mergeConfig(
       ignorePatterns: [
         "plugins/stylelint/src/index.d.ts",
         "packages/core/src/generated/model-schema.ts",
+        "fixtures/consumers/**",
         ...WORKTREE_IGNORE,
       ],
       jsPlugins: [
@@ -289,6 +290,7 @@ const config: UserConfig = mergeConfig(
           cache: false,
           command: "vp run -r publint && vp run --no-cache -r attw",
         },
+        "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
         ready: {
           cache: false,
           command:

@@ -1,0 +1,11 @@
+/**
+ * @component button - Triggers an action.
+ * @modifier .button--quiet - Use for secondary actions.
+ */
+.button {
+  padding: 0.5rem 1rem;
+}
+
+.button--quiet {
+  background: transparent;
+}

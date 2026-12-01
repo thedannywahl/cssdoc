@@ -20,6 +20,7 @@ docs/--*
 coverage/
 .coverage-reports/
 .bench-reports/
+.consumer-smoke-reports/
 .test-tmp/
 .vitest/
 .fallow/

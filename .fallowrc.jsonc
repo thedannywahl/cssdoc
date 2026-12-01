@@ -80,6 +80,7 @@
     "scripts/release-changelog.mts",
     "scripts/update-zed-registry.mts",
     "scripts/check-package-types.mts",
+    "scripts/smoke-consumer.mts",
     "vite.bench.config.ts",
     "docs/scripts/copy-schema.mts",
     "docs/scripts/gen-og.mts",
@@ -94,6 +95,7 @@
     "**/.claude/worktrees/**",
     "scripts/sync-schema.d.ts",
     "plugins/stylelint/src/index.d.ts",
+    "fixtures/consumers/**",
   ],
   "duplicates": {
     "mode": "mild",

@@ -21,6 +21,16 @@ jobs:
           cache: true
       - name: Gate
         run: vp run ready
+      - name: Smoke-test installed candidate packages
+        run: vp run smoke:consumer
+      - name: Upload consumer smoke reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: consumer-smoke-reports
+          path: .consumer-smoke-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
       # Tokenless OIDC trusted publishing (no NODE_AUTH_TOKEN). Requires a trusted publisher configured
       # on npm for each @cssdoc/* package (repo thedannywahl/cssdoc, workflow release.yml). The `id-token`
       # permission lets vp exchange the OIDC token for a short-lived publish token against the default

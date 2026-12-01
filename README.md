@@ -62,7 +62,17 @@ vp run docs:lint  # authored docs Markdown syntax and link-text checks
 vp run type-check # run tsc across every workspace project
 vp run test       # health/lint/audit policy probes + every package's tests
 vp run check:publish # check each package with publint and ATTW
+vp run smoke:consumer # build, pack, and test an isolated consumer installation
 ```
+
+The [basic consumer fixture](fixtures/consumers/basic) exercises the installed umbrella parser,
+`@cssdoc/core/lite`, public TypeScript declarations, CLI, and Stylelint adapter. `smoke:consumer`
+rebuilds its package dependency closure without task caching, packs with `vp pm pack`, and installs
+the candidate tarballs outside the checkout. It checks clean and dirty diagnostics and proves that
+removing a required file from a tarball breaks the consumer. It needs registry access for third-party
+dependencies, never publishes, and removes its temporary installations on success or failure.
+Tarballs, checksums, logs, and a versioned result remain under `.consumer-smoke-reports/run-*/`.
+CI uploads that directory on success or failure. This doesn't test packaged VS Code activation.
 
 ### Coverage and benchmarks
 

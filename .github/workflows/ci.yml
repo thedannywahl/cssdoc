@@ -66,6 +66,16 @@ jobs:
           path: .coverage-reports/
           if-no-files-found: warn
       - run: vp run check:publish # publint + ATTW
+      - name: Smoke-test installed candidate packages
+        run: vp run smoke:consumer
+      - name: Upload consumer smoke reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: consumer-smoke-reports
+          path: .consumer-smoke-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
 
   commitlint:
     if: github.event_name == 'pull_request'
