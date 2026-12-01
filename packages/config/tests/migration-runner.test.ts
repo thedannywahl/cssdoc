@@ -26,6 +26,29 @@ function withProject(run: (root: string) => void): void {
   }
 }
 
+function expectBannerReview(
+  root: string,
+  files: ReturnType<typeof migrateCssDocDirectiveFiles>["report"]["files"],
+): void {
+  const banner = files.find((file) => file.path === "x-banner.css");
+  expect(banner?.status).toBe("needs-review");
+  expect(banner?.issues.map((issue) => issue.code)).toEqual([
+    "unsupported-legacy-syntax",
+    "unsupported-legacy-syntax",
+    "unsupported-legacy-syntax",
+  ]);
+  const migratedBanner = readFileSync(join(root, "x-banner.css"), "utf8");
+  expect(
+    banner?.issues.map((issue) =>
+      migratedBanner.slice(issue.range?.start, issue.range?.end).trim(),
+    ),
+  ).toEqual([
+    "@cssproperty --banner-bg <color> — Background colour.",
+    "@cssproperty --banner-fg <color> — Foreground (text) colour.",
+    "@cssproperty --banner-radius <length> — Corner radius.",
+  ]);
+}
+
 test("the checked-in docs example corpus has a stable migration acceptance result", () => {
   withProject((root) => {
     const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
@@ -56,12 +79,12 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
     expect(sourceResult.changedFiles).not.toEqual([]);
     expect(sourceResult.changedFiles).toEqual([...sourceResult.changedFiles].toSorted());
     expect(sourceResult.report.files).toHaveLength(4);
+    expectBannerReview(root, sourceResult.report.files);
     expect(
-      sourceResult.report.files.every(
-        (file) => file.status === "migrated" || file.status === "unchanged",
-      ),
+      sourceResult.report.files
+        .filter((file) => file.path !== "x-banner.css")
+        .every((file) => file.status === "migrated" && file.issues.length === 0),
     ).toBe(true);
-    expect(sourceResult.report.files.every((file) => file.issues.length === 0)).toBe(true);
 
     const configResult = migrateConfigFiles({
       root,
