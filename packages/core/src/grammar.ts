@@ -14,7 +14,7 @@
  * - `@selector` — explicitly declares the component's base CSS selector when it isn't a plain class
  *   (attribute, ID, compound, `:host`).
  * - `@part` — accepts class, attribute, ID, and `:host`/`:host-context()` selectors, with an optional
- *   alias between the selector and the ` — ` description separator.
+ *   `{@as name}` documentation name before the description separator.
  * - `@modifier` — accepts the same selector forms as `@part`; the stored key matches the AST-extracted
  *   modifier name (attribute inner content for attribute selectors), with an optional alias.
  * - `@wrapper` — accepts the same selector forms as `@part`; the stored key is derived the same way
@@ -29,7 +29,7 @@
  *  * @summary A dismissible announcement banner.
  *  * @selector :host
  *  * @modifier [data-size="compact"] — Compressed layout.
- *  * @part [data-slot="action"] cta — Optional call-to-action area.
+ *  * @part [data-slot="action"] {@as cta} — Optional call-to-action area.
  *  * @part #dismiss — The dismiss button.
  *  * @cssproperty --banner-bg <color> — Background colour.
  *  *\/
@@ -164,12 +164,6 @@ const MEMBER =
   >;
 /** Recognizes Markdown structures that require preserved line breaks. */
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
-/** Splits a part selector from a possible trailing alias. */
-const SPLIT_PART_ARG_ALIAS = /^(?<selector>[\s\S]*\S)\s+(?<alias>[\w-]+)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.SPLIT_PART_ARG_ALIAS"]
->;
-/** Detects a selector ending in a combinator. */
-const TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
 /** Parses a modifier alias followed by its description. */
 const SPLIT_MODIFIER_ARG_ALIAS =
   /^(?<alias>[\w-]+)\s+(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
@@ -1621,10 +1615,10 @@ function selectorDocumentationName(
  * descendant chains (`A > B > C`), and an optional author alias. For chained selectors the
  * derived name comes from the final compound.
  *
- * @example `@part [data-layout="x"] container — Desc` → `{ selector: "[data-layout=\"x\"]", name: "container", description: "Desc" }`
+ * @example `@part [data-layout="x"] {@as container} — Desc` → `{ selector: "[data-layout=\"x\"]", name: "container", description: "Desc" }`
  * @example `@part [data-layout="x"] — Desc`            → `{ selector: "[data-layout=\"x\"]", name: "data-layout", description: "Desc" }`
  * @example `@part .item — Desc`                         → `{ selector: ".item", name: "item", description: "Desc" }`
- * @example `@part A > B > C alias — Desc`               → `{ selector: "A > B > C", name: "alias", description: "Desc" }`
+ * @example `@part A > B > C {@as alias} — Desc`         → `{ selector: "A > B > C", name: "alias", description: "Desc" }`
  * @example `@part A > B > C — Desc`                     → `{ selector: "A > B > C", name: "<derived from C>", description: "Desc" }`
  */
 export function splitPartArg(
@@ -1638,30 +1632,12 @@ export function splitPartArg(
   /** Description after the separator, when supplied. */
   description?: string;
 } {
-  // Split on the description separator to isolate selector+alias from description.
-
   const named = selectorDocumentationName(rest, configuration);
-  const { query: selectorPlusAlias, description: parsedDescription } = splitQuery(named.text);
+  const { query: selector, description: parsedDescription } = splitQuery(named.text);
   const description = parsedDescription || undefined;
-
-  // Greedy-match the last bare [\w-]+ token as a potential alias. A CSS selector segment always
-  // starts with . # [ : — if the candidate selector ends with a combinator (>, ~, +) the last
-  // token is the next selector segment, not an alias.
-
-  const aliasM = SPLIT_PART_ARG_ALIAS.exec(selectorPlusAlias);
-  if (aliasM && TRAILING_COMBINATOR.exec(requiredCapture(aliasM.groups.selector)) === null) {
-    return {
-      selector: requiredCapture(aliasM.groups.selector).trim(),
-      name: named.name ?? requiredCapture(aliasM.groups.alias),
-      description,
-    };
-  }
-
-  // No alias — derive the name from the final compound of the (possibly chained) selector.
-
-  const finalSeg = finalSelectorCompound(selectorPlusAlias) || selectorPlusAlias;
+  const finalSeg = finalSelectorCompound(selector) || selector;
   return {
-    selector: selectorPlusAlias,
+    selector,
     name: named.name ?? deriveSelectorName(finalSeg),
     description,
   };

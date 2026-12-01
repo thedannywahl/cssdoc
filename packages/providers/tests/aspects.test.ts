@@ -438,7 +438,7 @@ test("record hygiene checks naming, duplicate identifiers, and missing annotatio
 test("structure recognizes aliased part selectors and skips name checks for non-class selectors", () => {
   const index = createIndex(`/** @component x-banner
  * @selector :host
- * @part .content body - The message text area.
+ * @part .content {@as body} - The message text area.
  * @structure
  * @scope (:host) {
  *   .content {}

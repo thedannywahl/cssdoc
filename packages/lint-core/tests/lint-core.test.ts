@@ -219,7 +219,7 @@ test("undocumented-surface: authored chain @part suppresses the warning for its 
     "/**",
     " * @component menu",
     " * @summary A menu.",
-    ' * @part [class$="-group"] > .item item-label — The item label.',
+    ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
     " */",
     ".menu {}",
     "@scope (.menu) {",

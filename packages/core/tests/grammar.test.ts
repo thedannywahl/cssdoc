@@ -92,6 +92,21 @@ test("reads documentation names without changing tag-shaped CSS string content",
   expect(splitPartArg(".item - {@as literal} text.").description).toBe("{@as literal} text.");
 });
 
+test("keeps descendant type selectors instead of guessing positional aliases", () => {
+  for (const selector of [".card span", ".a:is(.b, .c) label"]) {
+    expect(splitPartArg(`${selector} - The label.`)).toEqual({
+      selector,
+      name: selector.endsWith("span") ? "span" : "label",
+      description: "The label.",
+    });
+  }
+  expect(splitPartArg(".card span {@as text} - The label.")).toEqual({
+    selector: ".card span",
+    name: "text",
+    description: "The label.",
+  });
+});
+
 test("parses modifier status markers and selector aliases", () => {
   const doc = parsePlainDocComment(`/**
  * @component card
@@ -101,7 +116,7 @@ test("parses modifier status markers and selector aliases", () => {
  * @modifier .card--global {@global} - Shared.
  * @modifier .card--nested - @affects child.expanded - Expands child.
  * @modifier .card--unknown - @affects free-form note
- * @part [data-slot="title"] title - Heading.
+ * @part [data-slot="title"] {@as title} - Heading.
  */`);
   expect(doc.modifiers.get("card--old")).toMatchObject({
     deprecatedCanonical: "card--new",

@@ -1693,7 +1693,7 @@ test("@part with descendant chain: full selector stored, alias or final-compound
     [
       "/**",
       " * @component x-banner",
-      ' * @part [class$="-section"] > ._inner > .label poll-label — The poll label.',
+      ' * @part [class$="-section"] > ._inner > .label {@as poll-label} — The poll label.',
       ' * @part [class$="-section"] > ._inner — No alias; name from final compound.',
       " */",
       ".x-banner {}",
@@ -1722,7 +1722,7 @@ test.each([">", "~", "+"])(
   (combinator) => {
     const selector = `.parent ${combinator} button`;
     expect(splitPartArg(selector)).toEqual({ selector, name: "button", description: undefined });
-    expect(splitPartArg(`${selector} alias_2-x — Description`)).toEqual({
+    expect(splitPartArg(`${selector} {@as alias_2-x} — Description`)).toEqual({
       selector,
       name: "alias_2-x",
       description: "Description",
@@ -1834,7 +1834,7 @@ test("@wrapper with alias matches @structure node via wrapperSelectors", () => {
     [
       "/**",
       " * @component x-banner",
-      " * @wrapper #dismiss close-area — Aliased dismiss wrapper.",
+      " * @wrapper #dismiss {@as close-area} — Aliased dismiss wrapper.",
       " * @structure",
       " * :host {}",
       " * #dismiss:optional {}",

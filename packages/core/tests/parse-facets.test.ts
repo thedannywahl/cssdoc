@@ -194,7 +194,7 @@ test("keeps unmatched modifier and part annotations out of CSS surfaces", () => 
 test("does not apply attribute documentation to a different same-named class", () => {
   const [entry] = parseCssDocs(
     `/** @component menu - Menu.
- * @part [data-slot="title"] data-slot - Attribute description.
+ * @part [data-slot="title"] {@as data-slot} - Attribute description.
  * @modifier [data-mode="grid"] menu--grid - Attribute modifier.
  */
 .menu {}
@@ -474,7 +474,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
    * @modifier menu--busy {@interaction} - Busy.
    * @modifier menu--global {@global} - Shared.
    * @modifier menu--layout - @affects child.expanded - Expands.
-   * @part #label title - Label.
+   * @part #label {@as title} - Label.
    * @csspart icon - Icon.
    * @pseudo ::before - Decoration.
    * @cssstate pending - Pending.

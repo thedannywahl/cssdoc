@@ -1209,7 +1209,7 @@ test("authored modifier/part tag lines point at their own doc-comment line, not 
   const css = `
 /**
  * @component card
- * @part [data-layout="x"] container — The wrapping element.
+ * @part [data-layout="x"] {@as container} — The wrapping element.
  */
 .card { display: block; }
 `;

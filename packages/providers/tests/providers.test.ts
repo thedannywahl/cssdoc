@@ -2641,7 +2641,7 @@ test("authored @part selectors reject invalid CSS selector subjects", () => {
 
 test("@part attribute selectors match CSS with equivalent spacing and quoting", () => {
   const indexed = createIndex(`/** @component card - A card.
- * @part [data-layout="x"] container - The layout container.
+ * @part [data-layout="x"] {@as container} - The layout container.
  */
 .card {}
 .card[data-layout = 'x'] {}`);
@@ -2652,7 +2652,7 @@ test("@part attribute selectors match CSS with equivalent spacing and quoting", 
 
 test("@part ID selectors match CSS identifiers with equivalent escapes", () => {
   const indexed = createIndex(`/** @component card - A card.
- * @part #\\66 oo icon - The icon.
+ * @part #\\66 oo {@as icon} - The icon.
  */
 .card {}
 .card #foo {}`);
@@ -2663,7 +2663,7 @@ test("@part ID selectors match CSS identifiers with equivalent escapes", () => {
 
 test("@part class selectors match CSS identifiers with equivalent escapes", () => {
   const indexed = createIndex(`/** @component card - A card.
- * @part .\\69 con icon - The icon.
+ * @part .\\69 con {@as icon} - The icon.
  */
 .card {}
 .card .icon {}`);
@@ -2674,7 +2674,7 @@ test("@part class selectors match CSS identifiers with equivalent escapes", () =
 
 test("@part host selectors match CSS with equivalent functional spacing", () => {
   const indexed = createIndex(`/** @component card - A card.
- * @part :host(.icon) host-icon - The host icon.
+ * @part :host(.icon) {@as host-icon} - The host icon.
  */
 :host {}
 :host( .icon ) {}`);
