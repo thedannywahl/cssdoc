@@ -121,7 +121,7 @@ export const DEFAULT_RULE_OPTIONS: ResolvedRuleOptions = {
   propertyNameForm: "either",
   propertyNamespaces: [],
   sinceFormat: "any",
-  membership: { conflicts: "unresolved", reciprocity: "require" },
+  membership: { conflicts: "unresolved", reciprocity: "infer" },
 };
 
 /** Resolves membership policy options without widening rule-family merging. */

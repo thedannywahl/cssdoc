@@ -380,10 +380,7 @@ function addKind(map: Map<string, Set<string>>, name: string, kind: string): voi
 
 /** Resolves membership policy values for record model diagnostics. */
 function resolvedMembership(options: RuleOptions | undefined): RecordModelContext["membership"] {
-  return {
-    conflicts: options?.membership?.conflicts ?? "unresolved",
-    reciprocity: options?.membership?.reciprocity ?? "require",
-  };
+  return resolveRuleOptions(options).membership;
 }
 
 /** Builds cross-record lookup data for model diagnostics. */

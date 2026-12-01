@@ -439,12 +439,11 @@ test("the source server reports invalid config and stylesheet indexing errors", 
 
 test("the source server treats failed provider lookups as incomplete", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-incomplete-provider-"));
-  const configPath = join(dir, "cssdoc.json");
   const providerPath = join(dir, "vendor.css");
   const file = join(dir, "host.css");
   const uri = pathToFileURL(file).href;
   writeFileSync(
-    configPath,
+    join(dir, "cssdoc.json"),
     JSON.stringify({
       configVersion: 1,
       rules: {
@@ -452,6 +451,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
         "structure-unknown-selector": "error",
         "missing-membership-reciprocity": "error",
       },
+      membership: { reciprocity: "require" },
       providers: [{ path: "./vendor.css" }],
     }),
   );

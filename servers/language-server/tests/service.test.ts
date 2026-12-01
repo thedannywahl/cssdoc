@@ -69,6 +69,33 @@ test("CSS diagnostics honor the configured unused-expectation severity", () => {
   }
 });
 
+test("CSS diagnostics apply the scope's membership reciprocity policy", () => {
+  const source = `/** @component tabs
+ * @member tab
+ */
+.tabs {}
+/** @component tab */
+.tab {}`;
+  const index = createIndex(source);
+  const service = new CssDocLanguageService(index);
+  for (const reciprocity of ["infer", "require"] as const) {
+    service.setScopes([
+      {
+        dir: "/app",
+        index,
+        severities: resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+        naming: {},
+        membership: { reciprocity },
+      },
+    ]);
+    expect(
+      service
+        .diagnostics(source, "css", "/app/test.css")
+        .some((diagnostic) => diagnostic.code === "missing-membership-reciprocity"),
+    ).toBe(reciprocity === "require");
+  }
+});
+
 test("consumer diagnostics apply file-specific severities from the relevant scope", () => {
   const svc = new CssDocLanguageService(createIndex(""));
   const index = createIndex(CSS, { modifierConvention: "rscss" });

@@ -1614,9 +1614,7 @@ export class CssDocLanguageService {
   ): LspDiagnostic[] {
     try {
       const scope = this.scopeForPath(path);
-      const severities = path
-        ? (scope.severitiesForFile?.(path) ?? scope.severities)
-        : scope.severities;
+      const severities = severitiesForPath(scope, path);
       const index = createIndex(text, { configuration: scope.configuration, parse });
       const { assignments, usages } = cssValueSites(text, { parse });
       const modelDiagnostics = lintModel(
@@ -1625,7 +1623,7 @@ export class CssDocLanguageService {
         scope.naming,
         scope.structureIgnore,
         scope.siblingIndex ?? scope.index,
-        scope.ruleOptions,
+        { ...scope.ruleOptions, ...(scope.membership ? { membership: scope.membership } : {}) },
         tagSeveritiesForPath(scope, path),
       );
       const scopedModelDiagnostics =

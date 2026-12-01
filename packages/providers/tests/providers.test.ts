@@ -1907,6 +1907,10 @@ test("missing-membership-reciprocity flags a parent @member without a child @mem
   const diagnostics = lintModel(
     createIndex(css),
     resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "require" } },
   );
   expect(diagnostics.map((d) => d.rule)).toContain("missing-membership-reciprocity");
   expect(
@@ -2003,7 +2007,7 @@ test("membership reciprocity infer suppresses missing reciprocal diagnostics", (
     undefined,
     undefined,
     undefined,
-    { membership: { reciprocity: "infer" } },
+    undefined,
   );
   expect(inferred.map((diagnostic) => diagnostic.rule)).not.toContain(
     "missing-membership-reciprocity",
@@ -2035,6 +2039,10 @@ test("missing-membership-reciprocity reports a child-only claim when enabled", (
   const diagnostics = lintModel(
     createIndex(css),
     resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "require" } },
   );
   expect(diagnostics).toContainEqual(
     expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "memberOf" }),
@@ -2056,6 +2064,10 @@ test("missing-membership-reciprocity reports a parent-only claim when enabled", 
   const diagnostics = lintModel(
     createIndex(css),
     resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "require" } },
   );
   expect(diagnostics).toContainEqual(
     expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "member" }),

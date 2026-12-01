@@ -24,7 +24,7 @@ test("merges rule options without replacing the other family's defaults", () => 
     propertyNameForm: "either",
     propertyNamespaces: [],
     sinceFormat: "any",
-    membership: { conflicts: "unresolved", reciprocity: "require" },
+    membership: { conflicts: "unresolved", reciprocity: "infer" },
   });
   expect(resolveRuleOptions({ sealed: { mode: "compat" } })).toEqual({
     values: { allowInherit: false },
@@ -33,7 +33,7 @@ test("merges rule options without replacing the other family's defaults", () => 
     propertyNameForm: "either",
     propertyNamespaces: [],
     sinceFormat: "any",
-    membership: { conflicts: "unresolved", reciprocity: "require" },
+    membership: { conflicts: "unresolved", reciprocity: "infer" },
   });
   expect(
     resolveRuleOptions({
