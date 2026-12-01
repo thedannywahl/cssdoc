@@ -320,3 +320,65 @@ export function parseReference(input: string): ReferenceParseResult {
     },
   };
 }
+
+/** Source modifier and target references from an `@affects` header. */
+export interface AffectsHeader {
+  /** CSS selector subject of a modifier on the current record. */
+  source: string;
+  /** Authored record or member references in source order. */
+  targets: string[];
+}
+
+/** Splits references only at commas outside CSS strings and nested delimiters. */
+function splitReferenceTargets(text: string): string[] | undefined {
+  const targets: string[] = [];
+  const stack: string[] = [];
+  const state: CssLexicalState = { comment: false, escaped: false };
+  let start = 0;
+  for (let index = 0; index < text.length; index++) {
+    const consumed =
+      consumeCssLexical(text, index, state) || startCssQuoteOrComment(text, index, state);
+    if (consumed) {
+      index += consumed - 1;
+      continue;
+    }
+    const char = text[index];
+    if (char === "," && stack.length === 0) {
+      targets.push(text.slice(start, index).trim());
+      start = index + 1;
+    } else if (updateMemberDelimiters(char, stack) === "mismatch") {
+      return undefined;
+    }
+  }
+  targets.push(text.slice(start).trim());
+  if (
+    stack.length > 0 ||
+    state.comment ||
+    state.quote ||
+    state.escaped ||
+    targets.some((target) => !target)
+  ) {
+    return undefined;
+  }
+  return targets;
+}
+
+/**
+ * Parse an effects header without resolving its source or targets.
+ *
+ * @param input - Text after `@affects`, excluding the prose divider.
+ * @returns The authored source and targets, or `undefined` for malformed framing.
+ */
+export function parseAffectsHeader(input: string): AffectsHeader | undefined {
+  const text = input.trim();
+  const prefix = "modifier(";
+  if (!text.startsWith(prefix)) return undefined;
+  const open = prefix.length - 1;
+  const close = memberClosingParen(text, open);
+  if (close === undefined) return undefined;
+  const source = text.slice(open + 1, close).trim();
+  const tail = text.slice(close + 1).trimStart();
+  if (!source || !tail.startsWith("->")) return undefined;
+  const targets = splitReferenceTargets(tail.slice(2).trim());
+  return targets ? { source, targets } : undefined;
+}

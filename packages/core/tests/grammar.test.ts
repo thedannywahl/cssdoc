@@ -10,6 +10,29 @@ import {
   splitPartArg,
 } from "../src/grammar.ts";
 import { scanSelectorHeaderMetadata } from "../src/inline.ts";
+import { parseAffectsHeader } from "../src/reference.ts";
+
+test("parses effect sources and top-level reference lists without splitting CSS or source keys", () => {
+  expect(
+    parseAffectsHeader(
+      'modifier([data-mode="a,b"]) -> provider(ui, "src/a,b.css")::component:table#part(:is(.a, .b)), component:table.cell#pseudo-element(::before)',
+    ),
+  ).toEqual({
+    source: '[data-mode="a,b"]',
+    targets: [
+      'provider(ui, "src/a,b.css")::component:table#part(:is(.a, .b))',
+      "component:table.cell#pseudo-element(::before)",
+    ],
+  });
+  for (const header of [
+    "modifier(.x) component:card",
+    "modifier() -> card",
+    "modifier(.x) -> card,",
+    "modifier(.x) -> card#part(:is(.a, .b)",
+  ]) {
+    expect(parseAffectsHeader(header)).toBeUndefined();
+  }
+});
 
 test("recognizes selector metadata only outside CSS strings and nested functions", () => {
   const header =
