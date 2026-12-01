@@ -62,7 +62,7 @@ test("snapshot projection keeps private targets in its lookup and respects expli
 
 test("targeted modifier remarks resolve by CSS selector identity and preserve privacy", () => {
   const index = createIndex(`/** @component card
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Replace the old variant.
  * @remarks deprecation {@for .card--old} {@private} - Internal migration detail.
  */
@@ -88,7 +88,7 @@ test("targeted modifier remarks resolve by CSS selector identity and preserve pr
 
   const attributeIndex = createIndex(
     `/** @component card
- * @modifier [data-variant=ghost] - @deprecated
+ * @modifier [data-variant=ghost] {@deprecated}
  * @remarks deprecation {@for [data-variant = "ghost"]} - Replace the ghost variant.
  */
 .card {}
@@ -1285,7 +1285,7 @@ test("globalPrecedence controls which definition wins when a base and a @global 
 /**
  * @utility theme
  * @global
- * @modifier -color-secondary — @deprecated {@link -color-primary}
+ * @modifier -color-secondary {@deprecated} {@replacement -color-primary}
  */
 .theme {}
 .theme.-color-secondary {}

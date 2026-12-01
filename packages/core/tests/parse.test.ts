@@ -1368,22 +1368,22 @@ test("part parsing handles a long compound ending in a combinator without rescan
 
 test("parses canonical modifier references and annotation punctuation", () => {
   const doc = parseDocComment(`/**
- * @modifier -old — @deprecated {@link .replacement} Use instead.
- * @modifier -legacy — @alias [aria-selected=true] Preferred.
- * @modifier -marked — - @alias .active Alias note.
+ * @modifier -old {@deprecated} {@replacement .replacement} — Use instead.
+ * @modifier -legacy {@alias [aria-selected=true]} — Preferred.
+ * @modifier -marked {@alias .active} — Alias note.
  * @modifier -global {@global} — Shared.
  */`);
-  expect(doc.modifiers.get("-old")).toEqual({
+  expect(doc.modifiers.get("-old")).toMatchObject({
     deprecatedCanonical: "replacement",
-    deprecated: "Use instead.",
+    description: "Use instead.",
   });
-  expect(doc.modifiers.get("-legacy")).toEqual({
+  expect(doc.modifiers.get("-legacy")).toMatchObject({
     aliasCanonical: "aria-selected=true",
-    alias: "Preferred.",
+    description: "Preferred.",
   });
-  expect(doc.modifiers.get("-marked")).toEqual({
+  expect(doc.modifiers.get("-marked")).toMatchObject({
     aliasCanonical: "active",
-    alias: "Alias note.",
+    description: "Alias note.",
   });
   expect(doc.modifiers.get("-global")).toMatchObject({ global: true, description: "Shared." });
 });
@@ -1770,9 +1770,9 @@ test("@wrapper with alias matches @structure node via wrapperSelectors", () => {
   expect(dismissNode?.description).toBe("Aliased dismiss wrapper.");
 });
 
-test("an authored `@deprecated {@link -x}` sets the modifier's canonical", () => {
+test("authored replacement metadata sets the modifier's canonical", () => {
   const [comp] = parseCssDocs(
-    `/**\n * @component alert\n * @modifier -variant-error — @deprecated {@link -color-danger}\n */\n` +
+    `/**\n * @component alert\n * @modifier -variant-error {@deprecated} {@replacement -color-danger}\n */\n` +
       `.alert.-variant-error { color: red; }`,
     { modifierConvention: "rscss" },
   );
@@ -1780,9 +1780,9 @@ test("an authored `@deprecated {@link -x}` sets the modifier's canonical", () =>
   expect(alias.deprecated?.canonical).toBe("-color-danger");
 });
 
-test("an authored `@alias {@link -x}` sets the modifier's alias canonical", () => {
+test("authored alias metadata sets the modifier's alias canonical", () => {
   const [comp] = parseCssDocs(
-    `/**\n * @component breadcrumb\n * @modifier -size-small — @alias {@link -size-sm}\n */\n` +
+    `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
       `.breadcrumb.-size-sm { font-size: 0.875rem; }`,
     { modifierConvention: "rscss" },
   );
@@ -1792,7 +1792,7 @@ test("an authored `@alias {@link -x}` sets the modifier's alias canonical", () =
 
 test("an authored `@alias` also parses under the default convention", () => {
   const [comp] = parseCssDocs(
-    `/**\n * @component breadcrumb\n * @modifier -size-small — @alias {@link -size-sm}\n */\n` +
+    `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
       `.breadcrumb.-size-sm { font-size: 0.875rem; }`,
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
@@ -2447,10 +2447,10 @@ test("statePrefixes route chained classes to states, excluding them from modifie
   expect(card.modifiers.map((m) => m.name)).toContain("featured");
 });
 
-test("BEM: authored @modifier merges, and {@link} canonical needs no dash", () => {
+test("BEM: authored @modifier merges, and replacement metadata needs no dash", () => {
   const [card] = parseCssDocs(
     `/**\n * @component card\n * @modifier card--featured — A promoted card.\n` +
-      ` * @modifier card--old — @deprecated {@link card--featured}\n */\n` +
+      ` * @modifier card--old {@deprecated} {@replacement card--featured}\n */\n` +
       `.card { color: red; }\n.card--featured { color: blue; }\n.card--old { color: green; }`,
   );
   const featured = card.modifiers.find((m) => m.name === "card--featured")!;
@@ -2489,18 +2489,19 @@ test("parseDocComment reads the grammar, ignoring unknown tags and comment frami
  * @component alert
  * @summary An inline message.
  * @modifier -color-info — Informational.
- * @modifier -render-icon — @deprecated Use the \`-icon-<name>\` glyph form.
- * @modifier -size-small — @alias {@link -size-sm}
+ * @modifier -render-icon {@deprecated} — Use the \`-icon-<name>\` glyph form.
+ * @modifier -size-small {@alias -size-sm}
  * @cssproperty --alert-icon-bg <color> — The glyph fill.
  * @bogus this tag is ignored
  */`);
   expect(doc.component).toBe("alert");
   expect(doc.summary).toBe("An inline message.");
   expect(doc.modifiers.get("-color-info")).toEqual({ description: "Informational." });
-  expect(doc.modifiers.get("-render-icon")).toEqual({
-    deprecated: "Use the `-icon-<name>` glyph form.",
+  expect(doc.modifiers.get("-render-icon")).toMatchObject({
+    deprecatedFlag: true,
+    description: "Use the `-icon-<name>` glyph form.",
   });
-  expect(doc.modifiers.get("-size-small")).toEqual({
+  expect(doc.modifiers.get("-size-small")).toMatchObject({
     aliasCanonical: "-size-sm",
   });
   expect(doc.cssProperties[0]).toEqual({

@@ -86,7 +86,7 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
 
 test("targeted remarks render beside their modifier without duplication or private leakage", () => {
   const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Replace old variant.
  * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
  */

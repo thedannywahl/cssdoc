@@ -11,14 +11,12 @@
  */
 import {
   type NamedRegExp,
-  CSSDOC_ALIAS_ANNOTATION,
   CSSDOC_ANNOTATION_MARKER,
   CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
-  CSSDOC_DEPRECATED_ANNOTATION,
   CSSDOC_FINAL_COMPOUND,
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
@@ -42,7 +40,6 @@ import { parseDocComment } from "./full-grammar.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   deriveSelectorName,
-  parseCanonicalAndNote,
   recordNameOf,
   stripCommentFraming,
   type DocModifier,
@@ -116,10 +113,6 @@ const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-/** Matches inline syntax that marks an authored modifier deprecated. */
-const DEPRECATED_INLINE: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
-/** Matches inline syntax that marks an authored modifier as an alias. */
-const ALIAS_INLINE: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
 
 /** Matches whitespace runs when normalizing inline comment prose. */
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
@@ -1078,51 +1071,22 @@ function createCollected(className: string): Collected {
 /** Selects authored description, deprecation, and alias fields for a modifier. */
 type ModifierDocumentation = Pick<CssModifier, "description" | "deprecated" | "alias">;
 
-/** Combines authored modifier status fields with inline status syntax. */
+/** Combines authored modifier status fields. */
 function modifierAnnotation(
-  note: string | undefined,
   canonical: string | undefined,
   flag: boolean | undefined,
-  inline: string | undefined,
-  allowBareCanonical: boolean,
 ): CssModifier["deprecated"] {
   // Undefined authored keys mustn't erase AST replacements; a bare marker still yields {}.
-  if (!note && !canonical && !flag && inline === undefined) return undefined;
-  const parsed =
-    inline === undefined ? undefined : parseCanonicalAndNote(inline, allowBareCanonical);
-  return {
-    ...(note ? { note } : {}),
-    ...(canonical ? { canonical } : {}),
-    ...(parsed?.note ? { note: parsed.note } : {}),
-    ...(parsed?.canonical ? { canonical: parsed.canonical } : {}),
-  };
+  if (!canonical && !flag) return undefined;
+  return canonical ? { canonical } : {};
 }
 
-/** Separates modifier prose from inline alias and deprecation annotations. */
+/** Selects modifier prose and header relationship metadata. */
 function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
-  const { description } = mdoc;
-  const depInline =
-    description === undefined || mdoc.headerMetadata
-      ? undefined
-      : DEPRECATED_INLINE.exec(description);
-  const aliasInline =
-    description === undefined || mdoc.headerMetadata ? undefined : ALIAS_INLINE.exec(description);
   return {
-    description: depInline || aliasInline ? undefined : description,
-    deprecated: modifierAnnotation(
-      mdoc.deprecated,
-      mdoc.deprecatedCanonical,
-      mdoc.deprecatedFlag,
-      depInline ? requiredCapture(depInline.groups.note) : undefined,
-      false,
-    ),
-    alias: modifierAnnotation(
-      mdoc.alias,
-      mdoc.aliasCanonical,
-      false,
-      aliasInline ? requiredCapture(aliasInline.groups.note) : undefined,
-      true,
-    ),
+    description: mdoc.description,
+    deprecated: modifierAnnotation(mdoc.deprecatedCanonical, mdoc.deprecatedFlag),
+    alias: modifierAnnotation(mdoc.aliasCanonical, false),
   };
 }
 

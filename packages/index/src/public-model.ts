@@ -9,11 +9,6 @@ import {
   type StructureVariant,
 } from "@cssdoc/core";
 import { projectPrivateLinks } from "@cssdoc/core/prose";
-import {
-  CSSDOC_ALIAS_ANNOTATION,
-  CSSDOC_DEPRECATED_ANNOTATION,
-  CSSDOC_LEGACY_INLINE_LINK,
-} from "@cssdoc/regex";
 
 import { referenceVisibility } from "./projection.ts";
 import type { ReferenceLookup } from "./reference.ts";
@@ -49,7 +44,6 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     path: string,
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
-    modifierMetadataLink?: number,
     inheritedFrom?: string,
   ): string | undefined => {
     if (text === undefined) return undefined;
@@ -60,13 +54,11 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       projectPrivateLinks(
         text,
         mode,
-        (reference, start) =>
-          start === modifierMetadataLink
-            ? "public"
-            : referenceVisibility(
-                reference,
-                options.lookupFor({ entry: original, path: sourcePath, inheritedFrom }),
-              ),
+        (reference) =>
+          referenceVisibility(
+            reference,
+            options.lookupFor({ entry: original, path: sourcePath, inheritedFrom }),
+          ),
         options.configuration,
       ),
     );
@@ -87,16 +79,6 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       )
       .join("");
   };
-}
-
-/** Locates the legacy modifier canonical, which is not a record link. */
-function modifierMetadataLinkStart(tag: string, text: string): number | undefined {
-  if (tag !== "modifier") return undefined;
-  const annotation = CSSDOC_DEPRECATED_ANNOTATION.exec(text) ?? CSSDOC_ALIAS_ANNOTATION.exec(text);
-  const note = annotation?.groups.note;
-  if (note === undefined) return undefined;
-  const link = CSSDOC_LEGACY_INLINE_LINK.exec(note);
-  return link ? text.length - note.length + link.index : undefined;
 }
 
 /** Builds recursive projectors for prose-bearing member and structure model objects. */
@@ -182,7 +164,6 @@ function projectProseBodies(
       `prose[${i}].text`,
       body.mode,
       `prose[${proseIndices[i]}].text`,
-      modifierMetadataLinkStart(body.tag, body.text),
       body.inheritedFrom?.name,
     )!,
   }));
@@ -282,23 +263,9 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
   const members = memberProjectors(project);
   return {
     ...entry,
-    summary: project(
-      entry.summary,
-      "summary",
-      undefined,
-      "summary",
-      undefined,
-      entry.inheritedFrom?.name,
-    ),
-    remarks: project(
-      entry.remarks,
-      "remarks",
-      undefined,
-      "remarks",
-      undefined,
-      entry.inheritedFrom?.name,
-    ),
-    usage: project(entry.usage, "usage", undefined, "usage", undefined, entry.inheritedFrom?.name),
+    summary: project(entry.summary, "summary", undefined, "summary", entry.inheritedFrom?.name),
+    remarks: project(entry.remarks, "remarks", undefined, "remarks", entry.inheritedFrom?.name),
+    usage: project(entry.usage, "usage", undefined, "usage", entry.inheritedFrom?.name),
     tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
     accessibility: project(entry.accessibility, "accessibility"),
     deprecated: project(entry.deprecated, "deprecated"),

@@ -195,8 +195,8 @@ test("authored CSS state subjects resolve against selectors and report invalid o
 
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
- * @modifier card--old - @deprecated {@link .card--new} Use the new variant.
- * @modifier card--alias - @alias {@link .card--new} Alias.
+ * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.
+ * @modifier card--alias {@alias .card--new} - Alias.
  * @modifier card--active {@interaction} - Activated.
  * @modifier card--layout - @affects child.expanded - Expands.
  */
@@ -505,8 +505,9 @@ test("compact and full hovers preserve internal release and deprecation details"
 
 test("deprecated modifiers need a replacement or note", () => {
   const index = createIndex(`/** @component card
- * @modifier card--old - @deprecated
- * @modifier card--noted - @deprecated Use another option.
+ * @modifier card--old {@deprecated}
+ * @modifier card--noted {@deprecated} - Use another option.
+ * @remarks deprecation {@for .card--noted} - Use another option.
  */
 .card {}
 .card--old {}
@@ -524,7 +525,7 @@ test("deprecated modifiers need a replacement or note", () => {
 
 test("targeted deprecation guidance satisfies the modifier note requirement", () => {
   const index = createIndex(`/** @component card - Component.
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Migrate to the new spacing token.
  */
 .card {}
@@ -539,7 +540,7 @@ test("targeted deprecation guidance satisfies the modifier note requirement", ()
 test("targeted guidance resolves CSS-equivalent attribute modifier selectors", () => {
   const index = createIndex(
     `/** @component card - Component.
- * @modifier [data-variant=ghost] - @deprecated
+ * @modifier [data-variant=ghost] {@deprecated}
  * @remarks deprecation {@for [data-variant = "ghost"]} - Migrate to the new variant.
  */
 .card {}
@@ -555,7 +556,7 @@ test("targeted guidance resolves CSS-equivalent attribute modifier selectors", (
 
 test("targeted modifier guidance requires an AST-backed modifier", () => {
   const index = createIndex(`/** @component card - Component.
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Migrate to the new spacing token.
  */
 .card {}

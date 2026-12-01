@@ -16,8 +16,8 @@ const CSS = `
  * 1. Focus ring remains visible.
  * @ref 1
  * @modifier -color-secondary — A lower-emphasis action.
- * @modifier -variant-old — @deprecated {@link -color-secondary}
- * @modifier -size-small — @alias {@link -size-sm}
+ * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
+ * @modifier -size-small {@alias -size-sm}
  * @part .icon — A leading glyph.
  * @cssstate loading — Awaiting a response.
  */
@@ -137,7 +137,7 @@ test("summarizes less common component facets and modifier guidance", () => {
 
 test("targeted remarks render beside their modifier without private leakage", () => {
   const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Replace old variant.
  * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
  */

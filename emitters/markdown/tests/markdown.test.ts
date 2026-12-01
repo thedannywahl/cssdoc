@@ -1270,8 +1270,8 @@ const STATUS_CSS = `
  * @summary Old container.
  * @stage experimental
  * @deprecated Use \`.card\` instead.
- * @modifier -variant-old — @deprecated {@link -color-secondary}
- * @modifier -size-small — @alias {@link -size-sm}
+ * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
+ * @modifier -size-small {@alias -size-sm}
  */
 .legacy-box { display: block; }
 .legacy-box.-variant-old {}
@@ -1314,7 +1314,7 @@ test("classNames.stage only applies to the record's own stage", () => {
 
 test("targeted remarks render beside their modifier without duplication or private leakage", () => {
   const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - Replace old variant.
  * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
  */
@@ -1334,7 +1334,7 @@ test("targeted remarks respect plain prose mode in modifier rows", () => {
   configuration.setProseSettings({ mode: "plain" });
   const [entry] = parseCssDocs(
     `/** @component card
- * @modifier card--old - @deprecated
+ * @modifier card--old {@deprecated}
  * @remarks deprecation {@for .card--old} - **Literal** guidance.
  */
 .card {}

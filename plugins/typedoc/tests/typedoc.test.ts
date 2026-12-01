@@ -190,7 +190,7 @@ const DEPRECATED_CSS = `
  * @component box
  * @summary A layout box.
  * @stage preview
- * @modifier -variant-old — @deprecated {@link -variant-new}
+ * @modifier -variant-old {@deprecated} {@replacement -variant-new}
  */
 .box.-variant-new {}
 .box.-variant-old {}

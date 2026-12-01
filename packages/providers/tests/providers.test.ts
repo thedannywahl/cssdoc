@@ -24,7 +24,7 @@ const CSS = `
  * @component button
  * @summary The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
- * @modifier -variant-old — @deprecated {@link -color-secondary}
+ * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  */
 .button { color: red; }
 .button.-color-secondary { color: blue; }
@@ -1208,7 +1208,7 @@ test("an @alias-flagged modifier is exempt from surface-not-found", () => {
 /**
  * @component breadcrumb
  * @summary Breadcrumb navigation.
- * @modifier -size-small — @alias {@link -size-sm}
+ * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
 .breadcrumb.-size-sm {}
@@ -2659,7 +2659,7 @@ test("checkClassUsage does not flag aliased modifiers as deprecated", () => {
 /**
  * @component breadcrumb
  * @summary Breadcrumb navigation.
- * @modifier -size-small — @alias {@link -size-sm}
+ * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
 .breadcrumb.-size-sm {}
@@ -2678,7 +2678,7 @@ test("a concrete usage resolves to a `*` family modifier (AST-derived from a [cl
     "/**",
     " * @component alert",
     " * @summary An alert.",
-    " * @modifier -legacy-icon-* — @deprecated {@link -icon-*}",
+    " * @modifier -legacy-icon-* {@deprecated} {@replacement -icon-*}",
     " */",
     ".alert {}",
     '.alert[class*="-icon-"] { background: var(--g); }',
@@ -2803,7 +2803,7 @@ test("completions: a same-named global modifier is deduped, resolved per globalP
 /**
  * @utility theme
  * @global
- * @modifier -color-secondary — @deprecated {@link -color-primary}
+ * @modifier -color-secondary {@deprecated} {@replacement -color-primary}
  */
 .theme {}
 .theme.-color-secondary {}
@@ -2909,7 +2909,7 @@ test("component hover card: full renders every present facet, compact shows coun
     " * @summary The primary action control.",
     " * @a11y Give icon-only buttons an aria-label.",
     " * @modifier button--secondary — A lower-emphasis action.",
-    " * @modifier button--ghost — @deprecated {@link button--secondary}",
+    " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
     " * @part .button__icon — A leading glyph.",
     " * @cssproperty --button-radius — The corner radius.",
     " * @defaultValue 4px",

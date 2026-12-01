@@ -24,7 +24,7 @@ const CSS = `
  * @component button
  * @modifier -color-secondary — A lower-emphasis action.
  * @part .ghost — A part no selector defines.
- * @modifier -variant-old — @deprecated
+ * @modifier -variant-old {@deprecated}
  */
 .button { color: red; }
 .button.-color-secondary { color: blue; }
@@ -243,7 +243,7 @@ test("surface-not-found: a deprecated alias with no selector is exempt", () => {
     " * @component alert",
     " * @summary An alert.",
     " * @modifier -without-shadow — No shadow.",
-    " * @modifier -has-shadow-false — @deprecated {@link -without-shadow}",
+    " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
     " */",
     ".alert { color: red; }",
     ".alert.-without-shadow { box-shadow: none; }",

@@ -13,8 +13,8 @@ import {
 test("parses modifier status markers and selector aliases", () => {
   const doc = parsePlainDocComment(`/**
  * @component card
- * @modifier .card--old - @deprecated {@link .card--new} Use new.
- * @modifier .card--alt - @alias .card--new Alternate.
+ * @modifier .card--old {@deprecated} {@replacement .card--new} - Use new.
+ * @modifier .card--alt {@alias .card--new} - Alternate.
  * @modifier .card--busy {@interaction} - Busy.
  * @modifier .card--global {@global} - Shared.
  * @modifier .card--nested - @affects child.expanded - Expands child.
@@ -23,11 +23,11 @@ test("parses modifier status markers and selector aliases", () => {
  */`);
   expect(doc.modifiers.get("card--old")).toMatchObject({
     deprecatedCanonical: "card--new",
-    deprecated: "Use new.",
+    description: "Use new.",
   });
   expect(doc.modifiers.get("card--alt")).toMatchObject({
     aliasCanonical: "card--new",
-    alias: "Alternate.",
+    description: "Alternate.",
   });
   expect(doc.modifiers.get("card--busy")).toMatchObject({
     interaction: true,
@@ -224,8 +224,8 @@ test("handles incomplete tags and unannotated members without inventing descript
  * @ref 3
  * @ref 3. Initial text
  * @ref detail
- * @modifier .card--deprecated - @deprecated
- * @modifier .card--other - @alias
+ * @modifier .card--deprecated {@deprecated}
+ * @modifier .card--other {@alias}
  * @part .body
  */`);
   expect(doc.releaseStage).toBe("not-a-stage");
@@ -241,11 +241,8 @@ test("handles incomplete tags and unannotated members without inventing descript
   expect(doc.layers.get("cards")).toBe("");
   expect(doc.annotations.get(3)).toBe("Initial text");
   expect(doc.namedRefs).toMatchObject([{ ref: "detail" }]);
-  expect(doc.modifiers.get("card--deprecated")).toEqual({ deprecatedFlag: true });
-  expect(doc.modifiers.get("card--other")).toEqual({
-    alias: undefined,
-    aliasCanonical: undefined,
-  });
+  expect(doc.modifiers.get("card--deprecated")).toMatchObject({ deprecatedFlag: true });
+  expect(doc.modifiers.get("card--other")?.aliasCanonical).toBeUndefined();
   expect(doc.parts.get("body")).toBe("");
 });
 

@@ -107,10 +107,10 @@ test("redacts private records whose names resemble modifier selectors", () => {
   expect(entry.remarks).toBe("See details.");
 });
 
-test("treats a legacy modifier canonical as a selector, not a record link", () => {
+test("redacts private links even when modifier prose resembles a legacy relationship", () => {
   const index = createIndex(`/**
  * @component button
- * @modifier button--old - @deprecated {@link button--new} See {@link secret | details}.
+ * @modifier button--old - @deprecated {@link secret | details}.
  */ .button {}
 .button--old {}
 .button--new {}
@@ -118,6 +118,9 @@ test("treats a legacy modifier canonical as a selector, not a record link", () =
   const [entry] = projectPublicModel(index.entries, {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
   });
-  expect(entry.prose?.[0].text).toBe("@deprecated {@link button--new} See details.");
+  expect(entry.prose?.[0].text).toBe("@deprecated details.");
+  expect(entry.modifiers.find(({ name }) => name === "button--old")?.description).toBe(
+    "@deprecated details.",
+  );
   expect(JSON.stringify(entry)).not.toContain("{@link secret");
 });

@@ -13,7 +13,7 @@ const CSS = `
  * @component button
  * @summary The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
- * @modifier -variant-old — @deprecated {@link -color-secondary}
+ * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  */
 .button { color: red; }
 .button.-color-secondary { color: blue; }

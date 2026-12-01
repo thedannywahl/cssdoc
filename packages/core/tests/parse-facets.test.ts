@@ -65,6 +65,24 @@ test("treats modifier flag names in prose as prose, not header metadata", () => 
   expect(wide?.global).toBeUndefined();
 });
 
+test("does not turn legacy-looking prose links into modifier relationships", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @modifier .button--old - @deprecated {@link .button--new} is prose.
+ * @modifier .button--alt - @alias {@link .button--new} is prose.
+ */
+.button {}
+.button--old {}
+.button--alt {}
+.button--new {}`);
+
+  const old = entry.modifiers.find(({ name }) => name === "button--old");
+  const alt = entry.modifiers.find(({ name }) => name === "button--alt");
+  expect(old?.description).toBe("@deprecated {@link .button--new} is prose.");
+  expect(old?.deprecated).toBeUndefined();
+  expect(alt?.description).toBe("@alias {@link .button--new} is prose.");
+  expect(alt?.alias).toBeUndefined();
+});
+
 test("keeps a CSS-derived replacement when header metadata conflicts", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @modifier .button--old {@deprecated} {@replacement .button--alternative} - Old.
@@ -140,7 +158,7 @@ test("merges authored facets with declarations and selector-derived members", ()
   const [entry] = parseCssDocs(`/**
  * @component card
  * @modifier .card--busy {@interaction} - Busy.
- * @modifier .card--old - @deprecated {@link .card--new} Use the new variant.
+ * @modifier .card--old {@deprecated} {@replacement .card--new} - Use the new variant.
  * @part .card__title - Heading.
  * @csspart label - Label text.
  * @cssstate :disabled - Disabled.
@@ -168,9 +186,9 @@ test("merges authored facets with declarations and selector-derived members", ()
     interaction: true,
     description: "Busy.",
   });
-  expect(entry.modifiers.find((m) => m.name === "card--old")?.deprecated).toEqual({
-    canonical: "card--new",
-    note: "Use the new variant.",
+  expect(entry.modifiers.find((m) => m.name === "card--old")).toMatchObject({
+    deprecated: { canonical: "card--new" },
+    description: "Use the new variant.",
   });
   expect(entry.parts.find((p) => p.name === "card__title")?.description).toBe("Heading.");
   expect(entry.shadowParts).toContainEqual({ name: "label", description: "Label text." });
@@ -398,7 +416,7 @@ test("collects inline annotation legends and authored references with their pros
 
 test("merges inline replacement and selector descriptions with authored modifier metadata", () => {
   const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old - @alias {@link .card--new} Preferred.
+ * @modifier card--old {@alias .card--new} - Preferred.
  * @modifier card--busy {@interaction} - Busy.
  * @modifier card--wide {@global} - Shared.
  * @modifier card--layout - @affects child.expanded - Expands.
@@ -418,7 +436,8 @@ test("merges inline replacement and selector descriptions with authored modifier
 `);
   expect(entry.modifiers.find((m) => m.name === "card--old")).toMatchObject({
     deprecated: { canonical: "card--new" },
-    alias: { canonical: "card--new", note: "Preferred." },
+    alias: { canonical: "card--new" },
+    description: "Preferred.",
   });
   expect(entry.modifiers.find((m) => m.name === "card--busy")?.interaction).toBe(true);
   expect(entry.modifiers.find((m) => m.name === "card--wide")?.global).toBe(true);

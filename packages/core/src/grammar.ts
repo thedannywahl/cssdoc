@@ -42,11 +42,9 @@ import {
   CSS_IDENTIFIER,
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
-  CSSDOC_ALIAS_ANNOTATION,
   CSSDOC_ANNOTATION_MARKER,
   CSSDOC_CANONICAL_AND_NOTE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  CSSDOC_DEPRECATED_ANNOTATION,
   CSSDOC_INLINE_LINK_CONTENT,
   CSSDOC_LEGACY_INLINE_LINK,
   CSSDOC_PRIVATE_INLINE,
@@ -118,10 +116,6 @@ const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
 const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
 /** Reuses the bare canonical-reference grammar. */
 const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
-/** Reuses the deprecated-modifier annotation grammar. */
-const DEPRECATED: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
-/** Reuses the modifier-alias annotation grammar. */
-const ALIAS: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
 /** Captures the note following an affects marker. */
 const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.AFFECTS_TAG"]
@@ -297,29 +291,23 @@ export interface DocCssProperty {
   description?: string;
 }
 
-/** The prose a `@modifier` tag contributes: a description and/or an inline deprecation replacement note. */
+/** The prose and scoped metadata contributed by a `@modifier` tag. */
 export interface DocModifier {
   /** Authored descriptive prose, when supplied. */
   description?: string;
-  /** Whether relationship metadata came from a structured header. */
+  /** Whether metadata came from a structured header. */
   headerMetadata?: boolean;
-  /** Set when the modifier carries a bare `@deprecated` (no note and no canonical link). */
+  /** Set when the modifier carries `{@deprecated}`. */
   deprecatedFlag?: boolean;
-  /** Free-text replacement guidance from an inline `deprecated` tag on the modifier line. */
-  deprecated?: string;
   /**
-   * The canonical modifier this one deprecates, from a `{@link -canonical}` in the deprecation note
-   * (e.g. `@deprecated {@link -color-danger}`). Stored without its leading dot, matching the AST-derived
-   * `deprecated.canonical`, so an authored alias and a generated one resolve to the same reference.
+   * The canonical modifier from `{@replacement ...}`, without its leading selector punctuation.
    */
   deprecatedCanonical?: string;
-  /** Free-text alias guidance from an inline `@alias` tag on the modifier line. */
-  alias?: string;
-  /** The canonical modifier this alias maps to, from `@alias {@link -canonical}` or `@alias -canonical`. */
+  /** The canonical modifier from `{@alias ...}`, without its leading selector punctuation. */
   aliasCanonical?: string;
-  /** Set from an inline `@interaction` marker — a JS-toggled class with no CSS of its own. */
+  /** Set from `{@interaction}` metadata for a JS-toggled modifier. */
   interaction?: boolean;
-  /** Set from an inline `@global` marker — this modifier applies to any record (not just its parent). */
+  /** Set from `{@global}` metadata when the modifier applies to any record. */
   global?: boolean;
   /** Set from an inline `@affects <component>.<target>` marker — a descendant record this modifier changes the rendering of. */
   affects?: Array<{
@@ -639,23 +627,6 @@ export function parseCanonicalAndNote(
   return { note: trimmed || undefined };
 }
 
-/** A deprecated modifier may link to the modifier that replaces it. */
-function parseDeprecatedModifier(description: string): DocModifier | undefined {
-  const dep = DEPRECATED.exec(description);
-  if (!dep) return undefined;
-  const parsed = parseCanonicalAndNote(requiredCapture(dep.groups.note), false);
-  if (!parsed.note && !parsed.canonical) return { deprecatedFlag: true };
-  return { deprecated: parsed.note, deprecatedCanonical: parsed.canonical };
-}
-
-/** An alias keeps both the authored and canonical modifier names valid. */
-function parseAliasModifier(description: string): DocModifier | undefined {
-  const alias = ALIAS.exec(description);
-  if (!alias) return undefined;
-  const parsed = parseCanonicalAndNote(requiredCapture(alias.groups.note), true);
-  return { alias: parsed.note, aliasCanonical: parsed.canonical };
-}
-
 /** An affects marker can point readers to the descendant record changed by a modifier. */
 function parseAffectsModifier(description: string): DocModifier | undefined {
   const aff = AFFECTS_TAG.exec(description);
@@ -677,11 +648,7 @@ function parseAffectsModifier(description: string): DocModifier | undefined {
 /** Parse the inner body of a `@modifier` line's argument into a {@link DocModifier}. */
 function parseModifierBody(description: string | undefined): DocModifier {
   if (description === undefined) return { description: "" };
-  return (
-    parseDeprecatedModifier(description) ??
-    parseAliasModifier(description) ??
-    parseAffectsModifier(description) ?? { description }
-  );
+  return parseAffectsModifier(description) ?? { description };
 }
 
 /** Recognizes standalone modifier metadata after a selector. */

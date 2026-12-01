@@ -49,8 +49,7 @@ export interface CssModifier {
   selector?: string;
   /**
    * Set when the modifier is deprecated. `canonical` (from an AST alias marker) is the modifier class
-   * to use instead; `note` (from an authored inline deprecation tag on the `@modifier` line) is
-   * free-text replacement guidance for cases where the replacement isn't itself a modifier.
+   * to use instead; `note` is optional free-text replacement guidance.
    */
   deprecated?: {
     /** Modifier to use instead, when known. */
@@ -60,7 +59,7 @@ export interface CssModifier {
   };
   /**
    * Set when the modifier is an alias of another modifier. `canonical` names the canonical modifier;
-   * `note` carries optional authored guidance from an inline `@alias` tag.
+   * `note` carries optional authored guidance.
    */
   alias?: {
     /** Modifier this alias maps to, when known. */
