@@ -121,7 +121,7 @@ export function advanceDocsVersion(
   versions[key] = {
     release: version,
     path: candidate.prerelease ? "next" : "src",
-    label: candidate.prerelease ? `${candidate.key} (next)` : key,
+    label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
     runtime: candidate.prerelease
       ? "workspace"
       : `releases/${version}/playground/dist/playground.js`,

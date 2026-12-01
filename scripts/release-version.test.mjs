@@ -86,6 +86,7 @@ test("rejects regressions while allowing patch previews beside current", () => {
   expect(() => advanceDocsVersion(current, "0.19.1")).toThrow("older than current");
   const patchPreview = advanceDocsVersion(current, "0.20.2-beta.1");
   expect(patchPreview.next).toBe("next");
+  expect(patchPreview.versions.next.label).toBe("0.20.2 (next)");
   expect(patchPreview.versions["0.20"]).toEqual(current.versions["0.20"]);
   const patchStable = advanceDocsVersion(patchPreview, "0.20.2");
   expect(patchStable.latest).toBe("0.20");
