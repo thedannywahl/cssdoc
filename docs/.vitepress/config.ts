@@ -52,7 +52,9 @@ const description =
 // present so `vitepress dev` still loads before the first generation; `docs:dev`/`docs:build` run
 // typedoc first, so it's there for real builds.
 /** Absolute path to the generated TypeDoc sidebar, when available. */
-const apiSidebarPath = fileURLToPath(new URL("../reference/typedoc-sidebar.json", import.meta.url));
+const apiSidebarPath = fileURLToPath(
+  new URL("../next/reference/typedoc-sidebar.json", import.meta.url),
+);
 /** Parsed API sidebar, empty until the TypeDoc generation has run. */
 const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
@@ -113,7 +115,7 @@ const FrozenSidebar = scope({
 function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
   const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
   for (const [key, version] of Object.entries(docsVersions.versions)) {
-    if (!version.path.startsWith("releases/")) continue;
+    if (version.runtime === "workspace" || version.runtime === "0.18") continue;
     const file = new URL(`../${version.path}/snapshot/sidebar.json`, import.meta.url);
     const source: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (source === null || typeof source !== "object" || Array.isArray(source)) {
@@ -153,7 +155,13 @@ const config: VitepressConfigInterface & {
   description,
   cleanUrls: true,
   sitemap: { hostname },
-  srcExclude: ["engineering-log.md", "internal/**"],
+  srcExclude: [
+    "engineering-log.md",
+    "internal/**",
+    "releases/**",
+    "reference/**",
+    ...(docsVersions.next ? [] : ["next/**"]),
+  ],
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },

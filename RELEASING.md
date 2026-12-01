@@ -48,6 +48,10 @@ The command then runs `git push --follow-tags` to ship the release.
 The release hook updates `docs/.vitepress/versions.jsonc`; don't rotate versions by hand.
 Its leading comment marks it as release-managed and is retained on every update:
 
+- **Source layout:** edit `docs/next/`. The published current release lives in `docs/src/`;
+  superseded current releases move to `docs/archive/<version>/`. The authoring tree remains in
+  `docs/next/` after promotion, but it isn't published as a preview until the registry has `next`.
+  TypeDoc generates the workspace API into `docs/next/reference/`.
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Existing archives keep their original sources and runtimes.
 - **Stable patch:** update the current line without adding another switcher entry.
@@ -69,6 +73,9 @@ under `docs/releases/<release>/`. The playground bundles the candidate before pu
 depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
 These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
 Re-running the hook won't overwrite an existing schema with different content.
+Promotion copies the frozen release docs into `docs/src/` and archives the previous current tree.
+Stable patches replace `docs/src/` without adding another archive entry. The current and archive
+trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
 
 The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer
 have a switcher entry. While `next` exists, `/schemas/next/` exposes the working-tree schemas; promotion

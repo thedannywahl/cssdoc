@@ -40,17 +40,15 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
         );
         expect(schema.$id).toBe(`https://cssdoc.dev/schemas/${version}/${name}.schema.json`);
       }
-      for (const [version, archive] of [
-        ["0.18.1", "0.18"],
-        ["0.20.1", "0.20"],
+      for (const [version, source] of [
+        ["0.18.1", "archive/0.18"],
+        ["0.20.1", "releases/0.20.1"],
       ]) {
         const schema = JSON.parse(
           readFileSync(join(dir, "schemas", version, `${name}.schema.json`)),
         );
         const snapshot = JSON.parse(
-          readFileSync(
-            new URL(`../archive/${archive}/snapshot/${name}.schema.json`, import.meta.url),
-          ),
+          readFileSync(new URL(`../${source}/snapshot/${name}.schema.json`, import.meta.url)),
         );
         schema.$id = snapshot.$id;
         expect(schema).toEqual(snapshot);
@@ -120,7 +118,7 @@ test("release snapshots and preview schemas validate their own models and config
 
     for (const [version, root, parse, index, lint] of [
       ["0.18.1", "../archive/0.18/examples/", parse018, index018, lint018],
-      ["0.20.1", "../archive/0.20/examples/", parse020, index020, lint020],
+      ["0.20.1", "../releases/0.20.1/examples/", parse020, index020, lint020],
       ...(docsVersions.next ? [["next", "../examples/", parseNext, indexNext, lintNext]] : []),
     ]) {
       const readExample = (name) =>

@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -7,12 +16,22 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 
+vi.mock(import("node:fs"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    writeFileSync: vi.fn(original.writeFileSync),
+    renameSync: vi.fn(original.renameSync),
+  };
+});
+
 vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
   snapshotRelease: vi.fn((_root, target) => {
     mkdirSync(join(target, "playground/dist"), { recursive: true });
     writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
     mkdirSync(join(target, "docs/reference"), { recursive: true });
     writeFileSync(join(target, "docs/reference/index.md"), "# Frozen API\n");
+    writeFileSync(join(target, "docs/index.md"), "# Frozen current\n");
     return Promise.resolve();
   }),
 }));
@@ -32,6 +51,10 @@ function fixture() {
   const schema = join(root, "packages/config/cssdoc.schema.json");
   mkdirSync(dirname(registry), { recursive: true });
   mkdirSync(dirname(schema), { recursive: true });
+  mkdirSync(join(root, "docs/src"));
+  mkdirSync(join(root, "docs/next"));
+  writeFileSync(join(root, "docs/src/index.md"), "# Existing current\n");
+  writeFileSync(join(root, "docs/next/index.md"), "# Working preview\n");
   writeFileSync(schema, '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}\n');
   writeFileSync(
     registry,
@@ -39,7 +62,7 @@ function fixture() {
       JSON.stringify({
         latest: "0.20",
         versions: {
-          "0.20": { release: "0.20.1", path: "archive/0.20", label: "0.20", runtime: "0.20" },
+          "0.20": { release: "0.20.1", path: "src", label: "0.20", runtime: "0.20" },
         },
       }),
   );
@@ -49,6 +72,8 @@ function fixture() {
 test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
   const { root, registry, schema } = fixture();
   await syncDocsVersion(root, "1.0.0-beta.1");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).versions["1.0.0"].path).toBe("next");
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Existing current\n");
   const first = readFileSync(
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
     "utf8",
@@ -62,6 +87,12 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   expect(state.latest).toBe("1.0.0");
   expect(state.next).toBeUndefined();
   expect(state.versions["0.20"].path).toBe("archive/0.20");
+  expect(state.versions["1.0.0"].path).toBe("src");
+  expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
+    "# Existing current\n",
+  );
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
   expect(
     readFileSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"), "utf8"),
   ).toBe(first);
@@ -98,4 +129,78 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("snapshot build failed");
   expect(readFileSync(registry, "utf8")).toBe(before);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Existing current\n");
+});
+
+test("stable patches replace current without archiving its line or changing preview sources", async () => {
+  const { root, registry } = fixture();
+  await syncDocsVersion(root, "0.20.2");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).versions["0.20"].path).toBe("src");
+  expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+});
+
+test("promotion refuses to overwrite an existing archive", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  mkdirSync(join(root, "docs/archive/0.20"), { recursive: true });
+  writeFileSync(join(root, "docs/archive/0.20/index.md"), "# Retained archive\n");
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Refusing to overwrite archive");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Existing current\n");
+  expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
+    "# Retained archive\n",
+  );
+});
+
+test("a registry write failure restores the previous current tree and removes the new archive", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  const original = vi.mocked(writeFileSync).getMockImplementation();
+  if (!original) throw new Error("Missing file writer");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
+    original(path, ...args);
+  });
+
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry write failed");
+    expect(readFileSync(registry, "utf8")).toBe(before);
+    expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Existing current\n");
+    expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+  } finally {
+    vi.mocked(writeFileSync).mockImplementation(original);
+  }
+});
+
+test("keeps a recoverable current backup if rollback itself fails", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  const write = vi.mocked(writeFileSync).getMockImplementation();
+  const rename = vi.mocked(renameSync).getMockImplementation();
+  if (!write || !rename) throw new Error("Missing filesystem operations");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
+    write(path, ...args);
+  });
+  vi.mocked(renameSync).mockImplementation((from, to) => {
+    if (String(from).endsWith("/previous")) throw new Error("restore failed");
+    rename(from, to);
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("restore failed");
+    const retained = readdirSync(join(root, "docs")).filter((name) =>
+      name.startsWith(".promotion-"),
+    );
+    expect(retained).toHaveLength(1);
+    expect(readFileSync(join(root, "docs", retained[0], "previous/index.md"), "utf8")).toBe(
+      "# Existing current\n",
+    );
+    expect(readFileSync(registry, "utf8")).toBe(before);
+  } finally {
+    vi.mocked(writeFileSync).mockImplementation(write);
+    vi.mocked(renameSync).mockImplementation(rename);
+  }
 });

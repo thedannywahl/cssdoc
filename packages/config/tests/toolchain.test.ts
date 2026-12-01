@@ -380,7 +380,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
   const config: unknown = await new ESLint({
     cwd: docs,
     overrideConfigFile: "eslint.config.mjs",
-  }).calculateConfigForFile(join(docs, "src/guide/config.md"));
+  }).calculateConfigForFile(join(docs, "next/guide/config.md"));
   if (!isObject(config) || !isObject(config.rules)) throw new Error("Missing Markdown lint rules");
   expect(
     Object.keys(config.rules)
@@ -413,7 +413,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
 test("docs Markdown lint preserves VitePress syntax and validates static content", async () => {
   const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
   const eslint = new ESLint({ cwd: docs, overrideConfigFile: "eslint.config.mjs" });
-  const filePath = join(docs, "src/guide/config.md");
+  const filePath = join(docs, "next/guide/config.md");
   const valid = [
     "---",
     "title: Guide",
@@ -456,12 +456,7 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     }),
   );
   await Promise.all(
-    [
-      "src/guide/grammar.md",
-      "src/guide/lint-reference.md",
-      "archive/0.20/guide/grammar.md",
-      "archive/0.20/guide/lint-reference.md",
-    ].map(async (file) => {
+    ["next/guide/grammar.md", "next/guide/lint-reference.md"].map(async (file) => {
       const [dynamic] = await eslint.lintText("[generated](#runtime-anchor)", {
         filePath: join(docs, file),
       });
@@ -471,12 +466,26 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
   await expect(eslint.isPathIgnored(join(docs, "reference/classes/Generated.md"))).resolves.toBe(
     true,
   );
+  await expect(eslint.isPathIgnored(join(docs, "src/guide/config.md"))).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(docs, "archive/0.20/guide/config.md"))).resolves.toBe(
+    true,
+  );
   await expect(eslint.isPathIgnored(join(docs, "scripts/copy-schema.mts"))).resolves.toBe(true);
   const root = dirname(docs);
   const fromRoot = new ESLint({
     cwd: root,
     overrideConfigFile: join(docs, "eslint.config.mjs"),
   });
+  await Promise.all(
+    [
+      "src/guide/config.md",
+      "archive/0.20/guide/config.md",
+      "releases/0.20.1/docs/guide/config.md",
+      "next/reference/classes/Generated.md",
+    ].map(async (file) => {
+      await expect(fromRoot.isPathIgnored(join(docs, file))).resolves.toBe(true);
+    }),
+  );
   await expect(fromRoot.isPathIgnored(join(root, "README.md"))).resolves.toBe(true);
   const [rootResult] = await fromRoot.lintText("[missing][undefined]", { filePath });
   expect(rootResult?.messages.map((message) => message.ruleId)).toEqual([

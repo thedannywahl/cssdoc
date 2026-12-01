@@ -28,4 +28,4 @@ or approximate them.
 
 ## Productions
 
-<<< ../../../../packages/spec/grammar/CssDoc.grammarkdown {grammarkdown}
+<<< @/../packages/spec/grammar/CssDoc.grammarkdown{grammarkdown}

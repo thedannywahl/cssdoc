@@ -51,13 +51,13 @@ The last form lets you supply an **alias** (a word after the selector, before `�
 derived name. Pseudos that already have dedicated tags (`@pseudo`, `@cssstate`, `@csspart`) are
 excluded; `:host` and `:host-context(…)` are the only pseudo-class forms `@part` accepts.
 
-The `name-not-in-css` lint rule checks the stored selector (not the derived name) against the
+The `surface-not-found` lint rule checks the stored selector (not the derived name) against the
 stylesheet, so `@part [data-slot="action"]` is satisfied when the string
 `[data-slot="action"]` appears anywhere in the record's CSS selectors.
 
 To document a **family** of modifiers, use a `*` wildcard in the name — `@modifier -icon-* — <desc>`
 (`*` matches any run of `[\w-]`). A family is a first-class modifier: it shows in the model and hover, a
-concrete usage (`-icon-arrow`) resolves to it (so it isn't flagged unknown), and `name-not-in-css`
+concrete usage (`-icon-arrow`) resolves to it (so it isn't flagged unknown), and `surface-not-found`
 accepts it. cssdoc also **derives** a family straight from a `class` attribute selector on the base — a
 `.base[class*="-icon-"]` painter yields the `-icon-*` family even before you author it, using the
 operator's real semantics: `[class*="…"]` (contains) and `[class~="…"]`/`[class$="…"]` (exact word /
@@ -65,6 +65,7 @@ suffix) count, while `[class^="…"]` does not (it anchors to the base class, no
 
 cssdoc documents a **native pseudo-element** (`::before`, `::after`, `::marker`, `::selection`, and the
 other standard ones) as soon as a selector styles it — `@pseudo ::before — <desc>` only adds prose.
+The documented pseudo-element must match a CSS selector or `surface-not-found` is reported.
 Recognition is a curated allow-list, so vendor/experimental pseudo-elements (`::-webkit-*`) don't
 become API; extend it with `pseudoElements` in the modifier convention. Shadow `::part()` stays its own
 thing (`@csspart`).
@@ -150,7 +151,7 @@ record's own members (only that `<component>` itself is a documented record), so
 declared with any tag. Emitters render an "Affects" note on the modifier row, cross-linking to
 `<component>`'s page when resolvable.
 
-`name-not-in-css` also accepts the modifier's selector being defined in `<component>`'s own CSS instead
+`surface-not-found` also accepts the modifier's selector being defined in `<component>`'s own CSS instead
 of this record's — so a modifier that has _no_ rule of its own (its whole effect is a descendant rule
 like `.table-row.-hover:hover {…}` in `table-row`'s stylesheet) isn't flagged as drift.
 
@@ -179,8 +180,7 @@ outside a table), or when it lives in a different file/sheet than its parent.
 }
 ```
 
-A trailing `private` keyword — named after TypeScript's own scoping keyword, "only usable within the
-declaring scope" — marks the member as **never valid standalone or under a different parent**:
+The `{@restricted}` marker marks the member as **never valid standalone or under a different parent**:
 
 ```css
 /**
@@ -197,20 +197,21 @@ declaring scope" — marks the member as **never valid standalone or under a dif
 /**
  * @component side-nav-bar-item
  * @summary One navigation entry in a side nav rail.
- * @memberOf side-nav-bar private
+ * @memberOf side-nav-bar {@restricted}
  */
 .side-nav-bar-item {
 }
 ```
 
-`private` is independent of `@sealed`/`@noextend` — those constrain whether a record's _own_ API surface
-can be extended; `private` constrains _where the record may appear at all_. A record can be both.
+`{@restricted}` is independent of `@sealed`/`@noextend` — those constrain whether a record's _own_
+API surface can be extended; `{@restricted}` constrains _where the record may appear at all_. It
+doesn't make the record private in rendered output.
 
 A dotted `@component` name (`menu.item`) implies `@memberOf` its immediate parent automatically — writing
 `@component menu.item` alone is equivalent to `@component menu.item` + `@memberOf menu`. An explicit
 `@memberOf` still wins if it names a different parent.
 
-### Declaring members from the parent's side with `@members`
+### Declaring members from the parent's side with `@member`
 
 `@memberOf` is authored on the child. When a set of members doesn't share a dotted name with their
 parent (so there's nothing to infer from), the parent can declare them directly instead:
@@ -219,7 +220,7 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 /**
  * @component tabs
  * @summary A tabbed panel.
- * @members tab, panel
+ * @member tab, panel
  */
 .tabs {
   display: grid;
@@ -236,14 +237,20 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 }
 ```
 
-Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented record,
-or linting flags it. `@members` and `@memberOf` both feed the same Subcomponents section; a member
-doesn't need to declare `@memberOf` back for `@members` to pick it up.
+Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented
+record, or linting flags it. `@member` and `@memberOf` both feed the same Subcomponents section; a
+member doesn't need to declare `@memberOf` back. A comma-separated `@member` list shares its
+restriction marker. The source migrator converts valid legacy `@members` lists to `@member` lists.
 
-Use the repeatable [`@member` tag](/guide/doc-comment-tags#declaring-individual-members) to declare
-one member per line, including a member marked `private`.
+Use `{@restricted}` when the relationship is only valid inside the parent. This affects usage
+validation, not output visibility.
 
 ## Structure trees
+
+Inside `@structure`, mark a nested `@member` reference with the trailing keyword `restricted` when
+that member is only valid under the declared parent (for example, `@member tab restricted {}`). This
+uses the same restriction vocabulary as `@member` and `@memberOf` metadata. The source migrator
+rewrites the legacy trailing `private` keyword to `restricted`.
 
 ```css
 /**
@@ -363,6 +370,10 @@ Using `@scope` inside `@structure`:
 
 CSS at-rules whose names are not cssdoc tags (`@scope`, `@media`, `@layer`, etc.) are treated as CSS
 content within `@structure` and are never mis-read as new doc-comment tag blocks.
+
+CSS `@scope` blocks enclosing a record's rules are also exposed separately from `@structure` in the
+record's `scopes` model field and rendered under **CSS scopes**. Nested scope occurrences remain
+separate; source spans are available through the semantic index.
 
 ### Alternative structures (`@variant`)
 

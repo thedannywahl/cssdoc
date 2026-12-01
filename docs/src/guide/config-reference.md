@@ -10,33 +10,26 @@ by the schema.
 
 ## Field index
 
-| Field                                       | Type                                                     | Default    | Purpose                                                                                      |
-| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
-| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
-| [`configVersion`](#configversion)           | `1`                                                      | required   | Reject configs from incompatible schema versions.                                            |
-| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
-| [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
-| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
-| [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.                        |
-| [`stages`](#stages)                         | `object`                                                 | Built-ins  | Add or remove release-stage names across config layers.                                      |
-| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
-| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
-| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
-| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                                  |
-| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                                    |
-| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set rule severities for matching file globs.                                                 |
-| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                                          |
-| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                                   |
-| [`structureIgnore`](#structureignore)       | `string[] \| null`                                       | —          | Exempt external classes from `structure-unknown-selector`; `null` clears inherited patterns. |
-| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                                          |
+| Field                                       | Type                                             | Default    | Purpose                                                                    |
+| ------------------------------------------- | ------------------------------------------------ | ---------- | -------------------------------------------------------------------------- |
+| [`$schema`](#editor-validation)             | `string`                                         | —          | Schema URL for editor validation and completion.                           |
+| [`extends`](#inheritance)                   | `string[]`                                       | —          | Inherit settings from files or package exports.                            |
+| [`noStandardTags`](#nostandardtags)         | `boolean`                                        | `false`    | Start without the standard tag vocabulary.                                 |
+| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                       | —          | Add custom tags.                                                           |
+| [`supportForTags`](#supportfortags)         | `object`                                         | —          | Enable or disable individual tags.                                         |
+| [`modifierConvention`](#modifierconvention) | `preset` or `object`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
+| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore"` | `append`   | Combine a member's CSS comment with its tag prose.                         |
+| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global"`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
+| [`providers`](#providers)                   | `object[]`                                       | —          | Consume records from another stylesheet or published model.                |
+| [`rules`](#rules)                           | `object`                                         | Per rule   | Set lint rule severities.                                                  |
+| [`overrides`](#overrides)                   | `object[]`                                       | —          | Set rule severities for matching file globs.                               |
+| [`ruleOptions`](#ruleoptions)               | `object`                                         | Per option | Tune behavior shared by lint rules.                                        |
+| [`naming`](#naming)                         | `object`                                         | —          | Enforce naming conventions for component and part classes.                 |
+| [`structureIgnore`](#structureignore)       | `string[]`                                       | —          | Exempt external classes from `structure-unknown-selector`.                 |
+| [`render`](#render-options)                 | `object`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
-
-### `configVersion`
-
-Every config file must set `"configVersion": 1`. The loader validates each file in an `extends` chain
-independently and rejects missing or unsupported versions instead of treating them as empty settings.
 
 ## Editor validation
 
@@ -44,8 +37,7 @@ Add the published schema to your config to get validation and completion in your
 
 ```jsonc
 {
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
 }
 ```
 
@@ -58,8 +50,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [Basic setup]
 {
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   // Require a summary for every documented record
   "rules": { "missing-summary": "warn" },
 }
@@ -67,8 +58,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With custom tags and rules]
 {
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   // Add a custom @author tag for author information
   "tagDefinitions": [
     {
@@ -86,8 +76,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With providers and naming]
 {
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   // Consume documentation from vendor stylesheets
   "providers": [
     {
@@ -105,8 +94,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With render defaults]
 {
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   // Configure output rendering defaults
   "render": {
     "includeInternal": false, // Hide internally-marked records
@@ -126,13 +114,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 Extended configs apply first; fields in the current file override them. Rule severities, naming,
 `ruleOptions`, and render settings merge with the current file taking precedence. Structure-ignore
 patterns are unioned, while rule overrides are appended and evaluated in order. `providers` belong to
-the current config and aren't inherited. A shared ancestor in an inheritance diamond applies once,
-before its descendants. Missing extended files and circular references produce configuration errors.
-For each layer, matching file overrides apply after that layer's general rules; later layers then
-take precedence, even over matching overrides from earlier layers. Rule option families merge by
-field, so an empty family object doesn't clear inherited settings. The CLI and linter plugins stop
-on invalid configurations or unavailable providers instead of linting with partial context; the
-language server reports configuration and provider errors in its log.
+the current config and aren't inherited.
 
 ### Basic extends
 
@@ -145,14 +127,12 @@ You can extend from local config files or published npm packages. When you exten
 
 ```jsonc [base.cssdoc.json]
 {
-  "configVersion": 1,
-  "rules": { "missing-summary": "warn", "undocumented-surface": "warn" },
+  "rules": { "missing-summary": "warn", "undocumented-part": "warn" },
 }
 ```
 
 ```jsonc [cssdoc.json]
 {
-  "configVersion": 1,
   "extends": ["./base.cssdoc.json"],
   "rules": { "missing-summary": "error" },
 }
@@ -170,7 +150,6 @@ specifier must point to a JSON config exported by that package.
 
 ```jsonc
 {
-  "configVersion": 1,
   // Create cssdoc.local.json with any additional settings, or {} as a starting point.
   "extends": ["./base.cssdoc.json", "./cssdoc.local.json"],
   "rules": { "unknown-modifier": "error" },
@@ -181,10 +160,6 @@ specifier must point to a JSON config exported by that package.
 
 Most config fields merge with inherited values rather than replace them completely. When you specify a field, it overrides the inherited value for that specific key, but other keys from the base config are preserved. This applies to `rules`, `naming`, `ruleOptions`, and `render`.
 
-For optional scalar settings, `null` clears the inherited value and restores the built-in default.
-For example, `modifierConvention: null` restores BEM and `inlineComments: null` restores `append`.
-Omitting either field keeps the inherited setting.
-
 <details>
 <summary>Show examples</summary>
 
@@ -192,7 +167,6 @@ Omitting either field keeps the inherited setting.
 
 ```jsonc [Rules and render merge]
 {
-  "configVersion": 1,
   // Base config has:
   // "rules": { "unknown-part": "warn", "missing-summary": "off" }
   // "render": { "structureView": "both", "baseHref": "..." }
@@ -217,7 +191,7 @@ Omitting either field keeps the inherited setting.
 
 ### Special merge behaviors
 
-Some fields have unique merging semantics. `structureIgnore` patterns are combined into a single array; `null` clears inherited patterns, while an empty array adds none. `overrides` are appended in order and evaluated last-match-wins. These behaviors allow you to layer rules without replacing base configurations.
+Some fields have unique merging semantics. `structureIgnore` patterns are combined into a single array, while `overrides` are appended in order and evaluated last-match-wins. These behaviors allow you to layer rules without replacing base configurations.
 
 <details>
 <summary>Show examples</summary>
@@ -226,7 +200,6 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 
 ```jsonc [Structure ignore unioned]
 {
-  "configVersion": 1,
   // Base config has:
   // "structureIgnore": ["bootstrap-*", "vendor-*"]
 
@@ -242,7 +215,6 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 
 ```jsonc [Rule overrides appended]
 {
-  "configVersion": 1,
   // Base config has overrides for "src/**/*.css"
 
   "extends": ["./base.json"],
@@ -267,9 +239,8 @@ Some fields have unique merging semantics. `structureIgnore` patterns are combin
 ### `noStandardTags`
 
 The standard vocabulary is enabled by default. Set `noStandardTags` to `true` to start with
-custom definitions only. Use `false` to re-enable standard tags inherited as disabled, or `null` to
-reset to the default. Use [`supportForTags`](#supportfortags) to enable individual standard tags in
-that configuration.
+custom definitions only. Use [`supportForTags`](#supportfortags) to enable individual standard
+tags in that configuration.
 
 ### `tagDefinitions`
 
@@ -290,7 +261,6 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom block tag]
 {
-  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@author",
@@ -302,7 +272,6 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom record tag]
 {
-  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@widget",
@@ -316,7 +285,6 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Custom inline tag]
 {
-  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@audience",
@@ -329,7 +297,6 @@ Each definition requires `tagName` and `syntaxKind`.
 
 ```jsonc [Tag aliasing]
 {
-  "configVersion": 1,
   "tagDefinitions": [
     {
       "tagName": "@deprecated-reason",
@@ -347,8 +314,7 @@ Each definition requires `tagName` and `syntaxKind`.
 ### `supportForTags`
 
 Use tag names as keys and booleans as values. Set a standard tag to `false` to disable it or `true` to
-enable it. A `null` value resets that tag to its default support state, and `supportForTags: null`
-resets every tag. Omitting the field or using an empty object preserves inherited overrides.
+enable it. This is useful when keeping the standard vocabulary but changing support for selected tags.
 
 <details>
 <summary>Show examples</summary>
@@ -357,7 +323,6 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 
 ```jsonc [Disable specific tags]
 {
-  "configVersion": 1,
   "supportForTags": {
     "example": false, // Don't process @example tags
     "see": false, // Don't process @see tags
@@ -367,7 +332,6 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 
 ```jsonc [Re-enable disabled tags]
 {
-  "configVersion": 1,
   "noStandardTags": true, // Disable all standard tags by default
   "supportForTags": {
     "summary": true, // But enable @summary
@@ -381,36 +345,14 @@ resets every tag. Omitting the field or using an empty object preserves inherite
 
 </details>
 
-### `stages`
-
-The default release stages are `alpha`, `beta`, `experimental`, and `stable`. Add custom stages or
-remove inherited and built-in stages with ordered operations:
-
-```jsonc
-{
-  "configVersion": 1,
-  "stages": {
-    "add": ["preview"],
-    "remove": ["experimental"],
-  },
-}
-```
-
-Each stage name must match `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$` and is case-sensitive. Config layers
-apply additions and removals in order, so a later layer can restore a removed stage. A layer can't
-add and remove the same name.
-
 ## CSS interpretation
 
 ### `modifierConvention`
 
 Choose a preset or supply a custom convention:
 
-Use `null` to reset an inherited convention to the default BEM preset.
-
 ```jsonc
 {
-  "configVersion": 1,
   "modifierConvention": "bem",
   // Or describe a custom convention:
   // "modifierConvention": {
@@ -448,7 +390,6 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [BEM preset (default)]
 {
-  "configVersion": 1,
   // Block Element Modifier: component__part--modifier
   "modifierConvention": "bem",
 }
@@ -456,7 +397,6 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [RSCSS preset]
 {
-  "configVersion": 1,
   // Reasonable System for CSS Structure: component -child -modifier
   "modifierConvention": "rscss",
 }
@@ -464,7 +404,6 @@ Use a built-in preset for conventions matching popular CSS naming systems:
 
 ```jsonc [Bare preset]
 {
-  "configVersion": 1,
   // .component.modifier
   "modifierConvention": "bare",
 }
@@ -485,7 +424,6 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Chained modifiers]
 {
-  "configVersion": 1,
   "modifierConvention": {
     "structure": "chained", // .component.-featured
     "separator": "-", // Chained modifier separator
@@ -497,7 +435,6 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Suffix structure]
 {
-  "configVersion": 1,
   "modifierConvention": {
     "structure": "suffix", // Modifiers appear as .component--modifier
     "separator": "--", // Suffix separator
@@ -508,7 +445,6 @@ Define custom naming conventions by specifying structure, separators, and prefix
 
 ```jsonc [Property-value modifiers]
 {
-  "configVersion": 1,
   "modifierConvention": {
     "structure": "chained",
     "separator": "-",
@@ -523,8 +459,6 @@ Define custom naming conventions by specifying structure, separators, and prefix
 </details>
 
 ### `inlineComments`
-
-Use `null` to reset an inherited setting to `append`.
 
 Choose how an ordinary CSS comment on a member rule combines with prose from its doc tag:
 
@@ -553,7 +487,6 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [append (default)]
 {
-  "configVersion": 1,
   // Result: "Shows on hover. Sets the highlight color."
   "inlineComments": "append",
 }
@@ -561,7 +494,6 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [prepend]
 {
-  "configVersion": 1,
   // Result: "Sets the highlight color. Shows on hover."
   "inlineComments": "prepend",
 }
@@ -569,7 +501,6 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [replace]
 {
-  "configVersion": 1,
   // Result: "Sets the highlight color."
   "inlineComments": "replace",
 }
@@ -577,7 +508,6 @@ Given this CSS with both a tag and a member comment:
 
 ```jsonc [ignore]
 {
-  "configVersion": 1,
   // Result: "Shows on hover."
   "inlineComments": "ignore",
 }
@@ -593,9 +523,6 @@ Choose how to resolve a modifier defined both explicitly and with `@global`:
 
 - `base` lets the explicit modifier take precedence (default).
 - `global` lets the global modifier take precedence.
-
-An omitted value inherits from extended configs. Set it to `null` to clear an inherited value;
-if no explicit value remains, `base` is used.
 
 <details>
 <summary>Show examples</summary>
@@ -622,7 +549,6 @@ Given this CSS with both a global and explicit modifier:
 
 ```jsonc [base (default)]
 {
-  "configVersion": 1,
   // Explicit .button--primary:hover takes precedence over global hover
   "globalPrecedence": "base",
 }
@@ -630,7 +556,6 @@ Given this CSS with both a global and explicit modifier:
 
 ```jsonc [global]
 {
-  "configVersion": 1,
   // Global hover takes precedence; explicit definition flagged as conflict
   "globalPrecedence": "global",
 }
@@ -644,9 +569,6 @@ Given this CSS with both a global and explicit modifier:
 
 Each `providers` entry requires `path`. It may point to a source stylesheet or a published `model.json`.
 Relative paths beginning with `.` resolve from the config file; package specifiers use Node resolution.
-Published models must be versioned snapshots. This prerelease accepts
-`modelSchemaVersion: "1.0.0-preview.1"` and rejects legacy arrays, unversioned `{ "entries": ... }`
-wrappers, and unsupported revisions with a regeneration message.
 
 | Property   | Type   | Purpose                                                             |
 | ---------- | ------ | ------------------------------------------------------------------- |
@@ -670,7 +592,6 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Local stylesheet]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "./styles/base.css", // Relative path from config file
@@ -681,7 +602,6 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Package stylesheet]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "@company/ui-kit/styles.css", // npm package path
@@ -693,7 +613,6 @@ Load documentation from stylesheets or precompiled models in your project or fro
 
 ```jsonc [Published model]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "@cssdoc/defaults/model.json", // Precompiled model from package
@@ -717,7 +636,6 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Literal prefix rewrite]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/external.css",
@@ -732,7 +650,6 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Strip prefix]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/theme.css",
@@ -747,7 +664,6 @@ Transform class name prefixes before merging documentation from providers:
 
 ```jsonc [Regex prefix rewrite]
 {
-  "configVersion": 1,
   "providers": [
     {
       "path": "./vendor/icons.css",
@@ -771,41 +687,6 @@ Transform class name prefixes before merging documentation from providers:
 
 Set any supported rule to `off`, `warn`, or `error`. Unspecified rules use their defaults.
 See the [rule index](/guide/lint-reference#rule-index) for each rule's default and what triggers it.
-Set a rule to `null` to clear its inherited explicit severity and use its default. Set `rules` to
-`null` to clear all earlier explicit severities.
-
-### `ruleSeveritiesByTag`
-
-Apply a rule severity only to diagnostics associated with one authored tag. Keys are canonical tag
-names without `@`; aliases resolve before merging. These settings follow config inheritance and file
-override order like `rules`. A tag-scoped severity takes precedence over the general severity for
-that diagnostic, and `null` resets an inherited tag-specific setting.
-
-```jsonc
-{
-  "configVersion": 1,
-  "rules": { "undocumented-surface": "off" },
-  "ruleSeveritiesByTag": {
-    "modifier": { "undocumented-surface": "error" },
-    "part": { "undocumented-surface": "warn" },
-    "csspart": { "undocumented-surface": "warn" },
-    "cssstate": { "undocumented-surface": "warn" },
-    "pseudo": {
-      "surface-not-found": "warn",
-      "undocumented-surface": "warn",
-    },
-  },
-}
-```
-
-`undocumented-surface` replaces the former modifier, part, and CSS-part documentation rule IDs and
-checks AST-derived shadow parts, CSS states, and pseudo-elements for matching descriptions.
-`surface-not-found` replaces `name-not-in-css` for documented modifiers and parts, and also checks
-that documented pseudo-elements have a matching CSS selector.
-`reference-not-found` covers unresolved `@memberOf`, `@member`, and `@affects` references;
-`@affects` is scoped to its containing `@modifier`. The config migrator preserves these scopes.
-Existing source directives using the former rule IDs remain supported as scoped aliases, so they
-don't widen suppression to unrelated surfaces or references.
 
 <details>
 <summary>Show examples</summary>
@@ -814,7 +695,6 @@ don't widen suppression to unrelated surfaces or references.
 
 ```jsonc [Basic severity configuration]
 {
-  "configVersion": 1,
   "rules": {
     "missing-summary": "off", // Allow components without a summary
     "unknown-custom-property": "warn", // Warn about undefined custom properties
@@ -825,12 +705,11 @@ don't widen suppression to unrelated surfaces or references.
 
 ```jsonc [Strict mode: treat warnings as errors]
 {
-  "configVersion": 1,
   "rules": {
     "unknown-modifier": "error", // All modifiers must be documented
     "unknown-part": "error", // All parts must be documented
     "structure-unknown-selector": "error", // All structure references must exist
-    "undocumented-surface": "error", // All documented surfaces must have descriptions
+    "undocumented-modifier": "error", // All modifiers must have prose
   },
 }
 ```
@@ -844,9 +723,6 @@ don't widen suppression to unrelated surfaces or references.
 Each override requires `files` and `rules`. `files` is one glob or an array of globs, all relative to the
 config file where the override is declared. Matching overrides apply in order, and later matches win.
 The `rules` object accepts the same rule names and severities as the top-level `rules` field.
-Its `null` resets apply only to matching files, after earlier settings in layer order.
-Inherited override blocks append across config layers. Set `overrides` to `null` to clear inherited
-blocks; an empty array leaves them intact.
 
 <details>
 <summary>Show examples</summary>
@@ -855,7 +731,6 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Relax rules for vendor code]
 {
-  "configVersion": 1,
   "rules": {
     "missing-summary": "error", // Strict by default
   },
@@ -872,15 +747,14 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Stricter rules for internal components]
 {
-  "configVersion": 1,
   "rules": {
-    "undocumented-surface": "warn", // Default to warning
+    "undocumented-modifier": "warn", // Default to warning
   },
   "overrides": [
     {
       "files": "src/components/**/*.css", // But require docs for internal code
       "rules": {
-        "undocumented-surface": "error", // All documented surfaces must have descriptions
+        "undocumented-modifier": "error", // All modifiers must have prose
         "missing-summary": "error", // All components must have a summary
       },
     },
@@ -890,7 +764,6 @@ blocks; an empty array leaves them intact.
 
 ```jsonc [Multiple file patterns with different rules]
 {
-  "configVersion": 1,
   "overrides": [
     {
       "files": ["experimental/**/*.css", "deprecated/**/*.css"], // Less strict for experimental
@@ -914,15 +787,10 @@ blocks; an empty array leaves them intact.
 
 ### `ruleOptions`
 
-The CLI, language server, Stylelint, and ESLint use these options for authoring checks.
-
-| Property              | Type                           | Purpose                                                                                                       |
-| --------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `values.allowInherit` | `boolean \| null`              | Allow `inherit` in sealed/frozen value checks; `null` uses the default (`false`).                             |
-| `sealed.mode`         | `"strict" \| "compat" \| null` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`; `null` uses `strict`. |
-
-Set `ruleOptions` to `null` to clear all inherited options. Set `values` or `sealed` to `null` to
-clear that inherited policy family, or an individual option to `null` to use its default.
+| Property              | Type                   | Purpose                                                                                 |
+| --------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `values.allowInherit` | boolean                | Allow `inherit` in sealed/frozen value checks (default `false`).                        |
+| `sealed.mode`         | `"strict" \| "compat"` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`. |
 
 <details>
 <summary>Show examples</summary>
@@ -931,7 +799,6 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Default: reject inherit in sealed values]
 {
-  "configVersion": 1,
   "ruleOptions": {
     "values": {
       "allowInherit": false, // Reject inherit as a reset value
@@ -942,7 +809,6 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Allow inherit keyword]
 {
-  "configVersion": 1,
   "ruleOptions": {
     "values": {
       "allowInherit": true, // Allow inherit as a reset value
@@ -953,7 +819,6 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Strict sealed-value checking]
 {
-  "configVersion": 1,
   "ruleOptions": {
     "sealed": {
       "mode": "strict", // Check full CSS reset keyword set
@@ -964,7 +829,6 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 ```jsonc [Lenient sealed-value checking]
 {
-  "configVersion": 1,
   "ruleOptions": {
     "sealed": {
       "mode": "compat", // Check only unset and initial
@@ -983,8 +847,6 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 Set `component` and/or `part` to a naming preset (`pascalCase`, `camelCase`, or `lowercase`) or a custom
 regular-expression source. The corresponding name-case rule checks each configured class kind.
-Set a field to `null` to clear that inherited convention and use its default. Set `naming` to
-`null` to clear all inherited naming conventions.
 
 #### Naming presets
 
@@ -997,7 +859,6 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [PascalCase components, camelCase parts]
 {
-  "configVersion": 1,
   "naming": {
     "component": "pascalCase", // e.g., MyButton, AlertDialog
     "part": "camelCase", // e.g., buttonText, dialogTitle
@@ -1007,7 +868,6 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [All lowercase]
 {
-  "configVersion": 1,
   "naming": {
     "component": "lowercase", // e.g., mybutton, alertdialog
     "part": "lowercase", // e.g., buttontext, dialogtitle
@@ -1017,7 +877,6 @@ Use built-in conventions to enforce consistent component and part naming across 
 
 ```jsonc [All camelCase]
 {
-  "configVersion": 1,
   "naming": {
     "component": "camelCase", // e.g., myButton, alertDialog
     "part": "camelCase", // e.g., buttonText, dialogTitle
@@ -1040,7 +899,6 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 ```jsonc [Custom regex for components]
 {
-  "configVersion": 1,
   "naming": {
     // Custom pattern: start with uppercase, followed by alphanumerics
     "component": "^[A-Z][a-zA-Z0-9]*$",
@@ -1050,7 +908,6 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 ```jsonc [Custom regex allowing underscores]
 {
-  "configVersion": 1,
   "naming": {
     // Custom pattern: lowercase words separated by underscores
     "component": "^[a-z]+(_[a-z]+)*$",
@@ -1066,7 +923,6 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 List external class names that are valid in `@structure` but aren't documented in the current scope.
 Entries can be literal names or simple globs, where `*` matches any run of characters.
-Use `null` to clear patterns inherited from extended configs; an empty array leaves them unchanged.
 
 <details>
 <summary>Show examples</summary>
@@ -1075,7 +931,6 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Ignore specific external classes]
 {
-  "configVersion": 1,
   "structureIgnore": [
     "external-layout", // Known external component
     "third-party-wrapper", // Known external wrapper
@@ -1085,7 +940,6 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Ignore external vendor classes with glob patterns]
 {
-  "configVersion": 1,
   "structureIgnore": [
     "bootstrap-*", // All Bootstrap utility classes
     "tailwind-*", // All Tailwind utility classes
@@ -1096,7 +950,6 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ```jsonc [Mix literal and glob patterns]
 {
-  "configVersion": 1,
   "structureIgnore": [
     "legacy-component", // Specific legacy class
     "vendor-*", // All vendor-prefixed classes
@@ -1111,20 +964,18 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 
 ## Render options
 
-The `render` object supplies defaults to consumers. Explicit emitter options override them. Set
-`render` to `null` to clear all inherited options, or an individual option to `null` to use its
-consumer default.
+The `render` object supplies defaults to consumers. Explicit emitter options override them.
 
-| Property               | Type                                    | Purpose                                                                                                       |
-| ---------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `includeInternal`      | `boolean \| null`                       | Include records marked `@visibility internal`; `null` resets to `false`.                                      |
-| `sectionOrder`         | `string[] \| null`                      | Order and include record-page sections; `null` restores the consumer default.                                 |
-| `headingPrefix`        | `string \| null`                        | Prefix each record-page title; `null` removes an inherited prefix.                                            |
-| `baseHref`             | `string \| null`                        | Base URL for `@related` links and index/sidebar links; `null` removes an inherited base URL.                  |
-| `structureView`        | `"text" \| "diagram" \| "both" \| null` | Choose the structure tree, flowchart, or both; `null` restores `both`.                                        |
-| `structureVariantView` | `"diagram" \| "sections" \| null`       | Render structure variants as one combined diagram or separate variant subsections; `null` restores `diagram`. |
-| `groups`               | `string[] \| null`                      | Put named sidebar/index groups first in the listed order; `null` restores the consumer default.               |
-| `exampleFilters`       | `object \| null`                        | Filter examples independently for Markdown, HTML, and hover; `null` clears all inherited filters.             |
+| Property               | Type                            | Purpose                                                                                                   |
+| ---------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `includeInternal`      | boolean                         | Include records marked `@visibility internal`; defaults to `false`.                                       |
+| `sectionOrder`         | string[]                        | Order and include record-page sections. Omitted section keys are dropped.                                 |
+| `headingPrefix`        | string                          | Prefix each record-page title.                                                                            |
+| `baseHref`             | string                          | Base URL for `@related` links and index/sidebar links.                                                    |
+| `structureView`        | `"text" \| "diagram" \| "both"` | Choose the structure tree, flowchart, or both; defaults to `both`.                                        |
+| `structureVariantView` | `"diagram" \| "sections"`       | Render structure variants as one combined diagram or separate variant subsections; defaults to `diagram`. |
+| `groups`               | string[]                        | Put named sidebar/index groups first in the listed order; unlisted groups follow the default order.       |
+| `exampleFilters`       | object                          | Filter examples independently for Markdown, HTML, and hover.                                              |
 
 ### Sections and structure views
 
@@ -1137,15 +988,15 @@ Control which sections appear in record documentation and how component structur
 
 ```jsonc [Reorder sections]
 {
-  "configVersion": 1,
   "render": {
     "sectionOrder": [
-      "examples",
-      "remarks:usage",
-      "modifiers",
-      "states",
-      "cssProperties",
-      "remarks:a11y",
+      "demo", // Show live demos first
+      "examples", // Then code examples
+      "usage", // Then usage patterns
+      "modifiers", // Then modifier reference
+      "states", // Then states
+      "cssProperties", // Then CSS properties
+      "accessibility", // Then accessibility info
     ],
   },
 }
@@ -1153,7 +1004,6 @@ Control which sections appear in record documentation and how component structur
 
 ```jsonc [Configure structure view]
 {
-  "configVersion": 1,
   "render": {
     "structureView": "diagram", // Show component structure as diagram
     "structureVariantView": "sections", // Show variants as separate subsections
@@ -1165,14 +1015,7 @@ Control which sections appear in record documentation and how component structur
 
 </details>
 
-**Available `sectionOrder` values:** `examples`, `annotations`, `modifiers`, `parts`, `shadowParts`,
-`pseudoElements`, `states`, `slots`, `structure`, `subcomponents`, `cssProperties`, `functions`,
-`animations`, `layers`, `conditions`, `scopes`, `tokensConsumed`, `related`, `remarks`, and
-`remarks:<kind>`. Built-in remark kinds include `usage`, `compat`, `a11y`, `see`, `todo`,
-`deprecation`, and `alias`; enabled custom kinds use the same `remarks:<kind>` form. When omitted,
-custom remark sections follow built-in remark sections in their first-occurrence order. The config
-migrator maps legacy `usage`, `compat`, `accessibility`, and `see` section keys to
-`remarks:usage`, `remarks:compat`, `remarks:a11y`, and `remarks:see`.
+**Available `sectionOrder` values:** `demo`, `examples`, `usage`, `annotations`, `modifiers`, `parts`, `shadowParts`, `pseudoElements`, `states`, `slots`, `structure`, `subcomponents`, `cssProperties`, `functions`, `animations`, `layers`, `conditions`, `tokensConsumed`, `compat`, `accessibility`, `related`, and `see`.
 
 ### Example filtering
 
@@ -1185,7 +1028,6 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 ```jsonc [Filter examples by label for Markdown]
 {
-  "configVersion": 1,
   "render": {
     "exampleFilters": {
       "markdown": {
@@ -1199,7 +1041,6 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 ```jsonc [Different filters per surface]
 {
-  "configVersion": 1,
   "render": {
     "exampleFilters": {
       "markdown": {
@@ -1208,7 +1049,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
       "html": {
         "labels": ["web-component"], // Show only web-component examples in HTML output
       },
-      "hover": "all", // Explicitly disable label filtering for hover
+      "hover": null, // No filter for hover; show all examples
     },
   },
 }
@@ -1218,7 +1059,7 @@ Filter examples independently for different output formats (Markdown, HTML, and 
 
 </details>
 
-**Example filter structure:** `exampleFilters` may set `markdown`, `html`, and `hover`. Each surface accepts `"all"`, `null`, or an object with a required `labels` array and optional `includeUnlabeled` boolean. `"all"` explicitly disables label filtering. Labels are unique lowercase kebab-case strings. An example is included when any label matches; unlabeled examples are included by default. Set a surface to `null` to clear an inherited filter and fall back to that surface's default. An omitted surface inherits any configured filter.
+**Example filter structure:** `exampleFilters` may set `markdown`, `html`, and `hover`. Each surface accepts either `null` or an object with a required `labels` array and optional `includeUnlabeled` boolean. Labels are unique lowercase kebab-case strings. An example is included when any label matches; unlabeled examples are included by default. Set a surface to `null` to clear an inherited filter for that surface. An omitted surface doesn't add a filter.
 
 ### General render configuration
 
@@ -1231,7 +1072,6 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Basic render defaults]
 {
-  "configVersion": 1,
   "render": {
     "includeInternal": false, // Hide internal-only records
     "baseHref": "https://docs.example.com/", // Base URL for links
@@ -1241,7 +1081,6 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Reorder sidebar groups]
 {
-  "configVersion": 1,
   "render": {
     "groups": [
       "Layouts", // Show first
@@ -1255,12 +1094,11 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 ```jsonc [Complete example combining multiple options]
 {
-  "configVersion": 1,
   "render": {
     "includeInternal": false, // Hide internal records
     "baseHref": "https://docs.example.com/", // Base URL for links
     "structureView": "diagram", // Show structures as diagrams
-    "sectionOrder": ["examples", "modifiers", "states", "cssProperties", "accessibility"],
+    "sectionOrder": ["demo", "examples", "modifiers", "states", "cssProperties", "accessibility"],
     "exampleFilters": {
       "markdown": {
         "labels": ["web-component", "react"], // These frameworks only
@@ -1280,4 +1118,4 @@ Configure display options like internal visibility, base URL, heading prefixes, 
 
 The block below is included from the published schema source, so it stays aligned with editor validation:
 
-<<< @/../schemas/cssdoc.schema.json{json}
+<<< ../snapshot/cssdoc.schema.json {json}

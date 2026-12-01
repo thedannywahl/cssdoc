@@ -20,8 +20,7 @@ export async function snapshotRelease(
   const docs = join(root, "docs");
   execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
   const output = join(target, "docs");
-  cpSync(join(docs, "src"), output, { recursive: true });
-  cpSync(join(docs, "reference"), join(output, "reference"), { recursive: true });
+  cpSync(join(docs, "next"), output, { recursive: true });
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
   writeFileSync(
@@ -29,7 +28,7 @@ export async function snapshotRelease(
     `${JSON.stringify(
       createSidebars(
         parseSidebar(
-          JSON.parse(readFileSync(join(docs, "reference/typedoc-sidebar.json"), "utf8")),
+          JSON.parse(readFileSync(join(docs, "next/reference/typedoc-sidebar.json"), "utf8")),
         ),
       ),
       null,

@@ -5,7 +5,10 @@ import jsonConfig from "../eslint.shared.mjs";
 
 export default defineConfig([
   ...jsonConfig,
-  { ignores: ["releases/**"] },
+  {
+    basePath: import.meta.dirname,
+    ignores: ["releases/**", "src/**", "archive/**", "next/reference/**"],
+  },
   {
     basePath: import.meta.dirname,
     files: ["**/*.md"],
@@ -39,22 +42,7 @@ export default defineConfig([
   {
     basePath: import.meta.dirname,
     // These anchors are rendered by the grammar include and Vue rule-reference data.
-    files: [
-      "src/guide/grammar.md",
-      "src/guide/lint-reference.md",
-      "archive/0.20/guide/grammar.md",
-      "archive/0.20/guide/lint-reference.md",
-    ],
+    files: ["next/guide/grammar.md", "next/guide/lint-reference.md"],
     rules: { "markdown/no-missing-link-fragments": "off" },
-  },
-  {
-    basePath: import.meta.dirname,
-    files: ["archive/0.20/**/*.md"],
-    rules: { "markdown/fenced-code-language": "off" },
-  },
-  {
-    basePath: import.meta.dirname,
-    files: ["archive/0.20/**/*.md"],
-    rules: { "markdown/fenced-code-language": "off" },
   },
 ]);

@@ -1,5 +1,5 @@
 <script setup>
-import { data } from "../../.vitepress/lint-rule-reference.data";
+import { data } from "../snapshot/lint-rule-reference";
 
 const severityBadge = { off: "info", warn: "warning", error: "danger" };
 </script>
@@ -59,7 +59,7 @@ and flags `button--loud`.
  * @summary Triggers an action.
  * @modifier button--quiet — Use for secondary actions next to a
  *   primary button.
- * @token --button-radius — Adjusts the rounding of the corners.
+ * @tokens --button-radius — Adjusts the rounding of the corners.
  */
 .button {
   padding: 0.5rem 1rem;
@@ -84,7 +84,7 @@ modifier of "button". <!-- [!code warning] -->
 ### Resolve an ambiguous structure reference
 
 If a component and a utility share the ID `badge`, cssdoc reports
-[`ambiguous-reference`](#ambiguous-reference) for the untyped `@badge` reference:
+[`structure-ambiguous-record`](#structure-ambiguous-record) for the untyped `@badge` reference:
 
 <!-- prettier-ignore -->
 ```css diagnostic-warning="@badge"
@@ -134,7 +134,6 @@ length. Replacing the fallback `red` with `0.5rem` clears
 
 ```jsonc [cssdoc.jsonc]
 {
-  "configVersion": 1,
   "rules": {
     "invalid-fallback-value": "error",
   },
@@ -179,7 +178,7 @@ directive with the suppressed example:
 }
 
 .button--quiet { /* [!code warning] */
-  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */ /* [!code warning] */
+  /* Warning: undocumented-modifier - Modifier ".button--quiet" of "button" */ /* [!code warning] */
   /* has no @modifier description. */ /* [!code warning] */
   background: transparent;
 }
@@ -191,7 +190,7 @@ directive with the suppressed example:
   padding: 0.5rem;
 }
 
-/* cssdoc-disable-next-line undocumented-surface - documented by the upstream package */
+/* cssdoc-disable-next-line undocumented-modifier - documented by the upstream package */
 .button--quiet {
   background: transparent;
 }
@@ -201,15 +200,6 @@ directive with the suppressed example:
 
 Use `cssdoc-expect-error` to require and suppress a matching diagnostic on the next line. If none
 matches, cssdoc reports [`cssdoc-directive`](#cssdoc-directive).
-Its configured severity controls that report, and directives can suppress it by rule ID.
-Unknown rule names and rules that don't apply to CSS authoring also produce `cssdoc-directive`
-diagnostics. Valid names in the same directive keep their scope; invalid names never suppress
-unrelated rules.
-Legacy names for undocumented surfaces, unresolved relationships, and `name-not-in-css` remain
-accepted in directives as scoped aliases. For example, `undocumented-part` suppresses only
-`undocumented-surface` on a `@part`, while `name-not-in-css` covers `surface-not-found` on
-modifiers and parts. The generic `surface-not-found` rule also checks documented `@pseudo`
-descriptions against CSS selectors.
 
 <style module>
 .rules th,

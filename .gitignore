@@ -9,6 +9,7 @@ dist
 **/.vitepress/dist
 **/.vitepress/temp
 docs/reference
+docs/next/reference
 # Published to the docs site at build time from packages/config/cssdoc.schema.json.
 docs/public/cssdoc.schema.json
 docs/public/model.schema.json

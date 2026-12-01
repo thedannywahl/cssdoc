@@ -8,8 +8,11 @@
     "**/.worktrees/**",
     "**/.claude/worktrees/**",
     "reference/**",
+    "next/reference/**",
     "archive/0.18/reference/**",
     "releases/**",
+    "src/**",
+    "archive/**",
     "internal/**"
   ],
   "config": {

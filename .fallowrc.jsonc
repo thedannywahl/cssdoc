@@ -61,7 +61,7 @@
     "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/*.data.ts",
     "docs/examples/x-banner.css",
-    "docs/archive/*/examples/x-banner.css",
+    "docs/{src,archive/*}/examples/*.css",
   ],
   "supportEntry": [
     "packages/regex/vite.mutation.config.ts",
@@ -102,6 +102,10 @@
     "fixtures/consumers/**",
     // Generated, immutable release artifacts; analyze their authored sources instead.
     "docs/releases/**",
+    "docs/src/snapshot/**",
+    "docs/src/reference/**",
+    "docs/archive/*/snapshot/**",
+    "docs/archive/*/reference/**",
   ],
   "duplicates": {
     "mode": "mild",
@@ -395,6 +399,7 @@
         "patterns": [
           "docs/.vitepress/**",
           "docs/examples/**",
+          "docs/src/examples/**",
           "docs/archive/*/examples/**",
           "docs/env.d.ts",
         ],

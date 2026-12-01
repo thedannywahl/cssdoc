@@ -38,9 +38,16 @@ Use a dedicated output folder so the build can remove generated pages for delete
 | Add CSS pages to an existing TypeDoc site                  | [Publish alongside TypeDoc](/guide/publish-with-typedoc) |
 | Feed another tool a standard file format                   | [Export to other tools](/guide/generators)               |
 
+HTML navigation links accept relative URLs, HTTP(S), and `mailto:`. Unsafe destinations render as
+unlinked text.
+
+Standalone HTML renders CommonMark prose and examples. Raw HTML is escaped; prose links accept
+relative URLs, HTTP(S), and `mailto:`, while images accept relative URLs and HTTP(S). Unsafe links
+and image sources are omitted.
+
 ## Select examples for your docs
 
-If a stylesheet uses `@example labels=[docs]` to mark examples for publication, set
+If a stylesheet uses `@example docs -` to mark examples for publication, set
 `render.exampleFilters.markdown` to `{ "labels": ["docs"], "includeUnlabeled": false }` in
 `cssdoc.json` for TypeDoc. When calling `buildCssApi` directly, pass the same filter as
 `exampleFilter`. See [example filtering](/guide/config-reference#example-filtering) for the

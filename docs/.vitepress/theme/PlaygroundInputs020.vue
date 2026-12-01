@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component } from "vue";
 
-import defaultSchema from "../../archive/0.20/snapshot/cssdoc.schema.json?raw";
+import defaultSchema from "../../releases/0.20.1/snapshot/cssdoc.schema.json?raw";
 import type { Preset } from "./presets.ts";
 import { presets as defaultPresets } from "./presets020.ts";
 

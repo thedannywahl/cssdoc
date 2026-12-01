@@ -11,13 +11,13 @@
     },
     "0.20": {
       "release": "0.20.1",
-      "path": "archive/0.20",
+      "path": "src",
       "label": "0.20",
       "runtime": "0.20",
     },
     "1.0.0": {
       "release": "1.0.0-beta.1",
-      "path": "src",
+      "path": "next",
       "label": "1.0.0 (next)",
       "runtime": "workspace",
       "npmTag": "beta",

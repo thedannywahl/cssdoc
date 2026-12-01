@@ -1,0 +1,924 @@
+{
+  "/api/": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "text": "API",
+      "items": [
+        {
+          "text": "Overview",
+          "link": "/api/"
+        },
+        {
+          "text": "Packages",
+          "link": "/guide/packages"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    }
+  ],
+  "/reference/": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "text": "API",
+      "items": [
+        {
+          "text": "Overview",
+          "link": "/api/"
+        },
+        {
+          "text": "Packages",
+          "link": "/guide/packages"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    }
+  ],
+  "/guide/reference": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/packages": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "text": "API",
+      "items": [
+        {
+          "text": "Overview",
+          "link": "/api/"
+        },
+        {
+          "text": "Packages",
+          "link": "/guide/packages"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    }
+  ],
+  "/guide/doc-comment-tags": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/selectors-and-structure": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/config-reference": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/lint-reference": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/language-server-reference": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/embedded-css-support": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/grammar": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/patterns": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/introduction"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/guide/doc-comment-tags"
+        },
+        {
+          "text": "Selectors and structure",
+          "link": "/guide/selectors-and-structure"
+        }
+      ]
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "Lint rules and diagnostics",
+          "link": "/guide/lint-reference"
+        },
+        {
+          "text": "Language server",
+          "link": "/guide/language-server-reference"
+        },
+        {
+          "text": "Embedded CSS support",
+          "link": "/guide/embedded-css-support"
+        }
+      ]
+    },
+    {
+      "text": "Specification",
+      "items": [
+        {
+          "text": "Formal grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Regex patterns",
+          "link": "/guide/patterns"
+        }
+      ]
+    }
+  ],
+  "/guide/": [
+    {
+      "text": "Overview",
+      "items": [
+        {
+          "text": "What is cssdoc?",
+          "link": "/guide/introduction"
+        },
+        {
+          "text": "Getting started",
+          "link": "/guide/getting-started"
+        }
+      ]
+    },
+    {
+      "text": "Write CSS docs",
+      "items": [
+        {
+          "text": "Document a component",
+          "link": "/guide/authoring"
+        },
+        {
+          "text": "Describe variants and states",
+          "link": "/guide/variants-and-states"
+        },
+        {
+          "text": "Document composition",
+          "link": "/guide/layouts"
+        },
+        {
+          "text": "Document embedded CSS",
+          "link": "/guide/embedded-css"
+        }
+      ]
+    },
+    {
+      "text": "Publish and export",
+      "items": [
+        {
+          "text": "Generate documentation",
+          "link": "/guide/emitters"
+        },
+        {
+          "text": "Publish alongside TypeDoc",
+          "link": "/guide/publish-with-typedoc"
+        },
+        {
+          "text": "Export to other tools",
+          "link": "/guide/generators"
+        }
+      ]
+    },
+    {
+      "text": "Set up your project",
+      "items": [
+        {
+          "text": "Configure cssdoc",
+          "link": "/guide/config"
+        },
+        {
+          "text": "Set up linting",
+          "link": "/guide/linting"
+        },
+        {
+          "text": "Set up your editor",
+          "link": "/guide/editor"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    }
+  ],
+  "/": [
+    {
+      "text": "Overview",
+      "items": [
+        {
+          "text": "What is cssdoc?",
+          "link": "/guide/introduction"
+        },
+        {
+          "text": "Getting started",
+          "link": "/guide/getting-started"
+        }
+      ]
+    },
+    {
+      "text": "Write CSS docs",
+      "items": [
+        {
+          "text": "Document a component",
+          "link": "/guide/authoring"
+        },
+        {
+          "text": "Describe variants and states",
+          "link": "/guide/variants-and-states"
+        },
+        {
+          "text": "Document composition",
+          "link": "/guide/layouts"
+        },
+        {
+          "text": "Document embedded CSS",
+          "link": "/guide/embedded-css"
+        }
+      ]
+    },
+    {
+      "text": "Publish and export",
+      "items": [
+        {
+          "text": "Generate documentation",
+          "link": "/guide/emitters"
+        },
+        {
+          "text": "Publish alongside TypeDoc",
+          "link": "/guide/publish-with-typedoc"
+        },
+        {
+          "text": "Export to other tools",
+          "link": "/guide/generators"
+        }
+      ]
+    },
+    {
+      "text": "Set up your project",
+      "items": [
+        {
+          "text": "Configure cssdoc",
+          "link": "/guide/config"
+        },
+        {
+          "text": "Set up linting",
+          "link": "/guide/linting"
+        },
+        {
+          "text": "Set up your editor",
+          "link": "/guide/editor"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "API",
+          "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/guide/reference"
+        }
+      ]
+    }
+  ]
+}

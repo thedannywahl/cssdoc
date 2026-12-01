@@ -1,4 +1,11 @@
 {
   "extends": "./tsconfig.base.json",
-  "exclude": ["**/node_modules", "servers/vscode/examples", "fixtures/consumers", "docs/releases"]
+  "exclude": [
+    "**/node_modules",
+    "servers/vscode/examples",
+    "fixtures/consumers",
+    "docs/releases",
+    "docs/src",
+    "docs/archive"
+  ]
 }

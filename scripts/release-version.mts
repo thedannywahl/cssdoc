@@ -115,9 +115,12 @@ export function advanceDocsVersion(
   assertReleaseProgress(state, candidate);
   const versions = structuredClone(state.versions);
   const key = docsVersionKey(state, candidate);
+  if (!candidate.prerelease && key !== state.latest) {
+    versions[state.latest].path = `archive/${state.latest}`;
+  }
   versions[key] = {
     release: version,
-    path: candidate.prerelease ? "src" : `releases/${version}/docs`,
+    path: candidate.prerelease ? "next" : "src",
     label: candidate.prerelease ? `${candidate.key} (next)` : key,
     runtime: candidate.prerelease
       ? "workspace"

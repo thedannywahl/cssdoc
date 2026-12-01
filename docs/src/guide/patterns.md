@@ -3,7 +3,7 @@ outline: 2
 ---
 
 <script setup lang="ts">
-import { data } from "../../.vitepress/pattern-reference.data";
+import { data } from "../snapshot/pattern-reference";
 
 function formatInput(input: string): string {
   return JSON.stringify(input).replace(/[^\S ]/gu, (character) => {

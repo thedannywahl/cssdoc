@@ -20,6 +20,13 @@ test("the site disables live announcements for version banners", () => {
   expect(config.themeConfig.banner.role).toBe(false);
 });
 
+test("current and preview docs use their own trees and workspace API routes", () => {
+  expect(config.rewrites("docs/src/guide/playground.md")).toBe("0.20/guide/playground.md");
+  expect(config.rewrites("docs/next/guide/playground.md")).toBe("1.0.0/guide/playground.md");
+  expect(config.rewrites("docs/next/reference/index.md")).toBe("1.0.0/reference/index.md");
+  expect(config.srcExclude).toContain("releases/**");
+});
+
 test("the 0.18 archive has its own routes and navigation", () => {
   expect(config.themeConfig.versioning.routes["0.18"]).toContain(
     "0.18/guide/modifier-conventions.md",
@@ -98,8 +105,12 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     docsVersions: {
       latest: "1.0.0",
       versions: {
-        0.18: { label: "0.18", path: "archive/0.18" },
-        "1.0.0": { label: "1.0.0", path: "releases/1.0.0-beta.1" },
+        0.18: { label: "0.18", path: "archive/0.18", runtime: "0.18" },
+        "1.0.0": {
+          label: "1.0.0",
+          path: "src",
+          runtime: "releases/1.0.0/playground/dist/playground.js",
+        },
       },
     },
   }));
@@ -108,7 +119,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     return {
       ...original,
       readFileSync(path, ...args) {
-        return String(path).endsWith("/releases/1.0.0-beta.1/snapshot/sidebar.json")
+        return String(path).endsWith("/src/snapshot/sidebar.json")
           ? JSON.stringify({
               "/": [{ text: "Frozen guides", items: [{ link: "/guide/introduction" }] }],
             })
@@ -121,6 +132,8 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
     expect(group.base).toBe("/1.0.0/");
     expect(group.items[0].link).toBe("/guide/introduction");
+    expect(frozen.srcExclude).toContain("next/**");
+    expect(frozen.srcExclude).toContain("reference/**");
   } finally {
     vi.doUnmock("./versions-node.ts");
     vi.doUnmock("node:fs");

@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -7,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
@@ -56,7 +57,70 @@ export async function syncDocsVersion(
       rmSync(staging, { recursive: true, force: true });
     }
   }
-  writeFileSync(registry, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
+  const writeRegistry = () => {
+    const temporary = mkdtempSync(join(dirname(registry), ".registry-"));
+    try {
+      const file = join(temporary, "versions.jsonc");
+      writeFileSync(file, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
+      renameSync(file, registry);
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+    }
+  };
+  const archiveKey = state.latest === next.latest ? undefined : state.latest;
+  if (stable) {
+    promoteDocs(root, target, archiveKey, writeRegistry);
+  } else {
+    writeRegistry();
+  }
+}
+
+/** Publishes a frozen current tree, restoring both source locations if promotion fails. */
+function promoteDocs(
+  root: string,
+  snapshot: string,
+  archiveKey: string | undefined,
+  writeRegistry: () => void,
+): void {
+  const docs = join(root, "docs");
+  const current = join(docs, "src");
+  const archive = archiveKey ? join(docs, "archive", archiveKey) : undefined;
+  if (archive && existsSync(archive)) throw new Error(`Refusing to overwrite archive ${archive}`);
+  const staging = mkdtempSync(join(docs, ".promotion-"));
+  const replacement = join(staging, "replacement");
+  const previous = join(staging, "previous");
+  let committed = false;
+  try {
+    cpSync(join(snapshot, "docs"), replacement, { recursive: true });
+    renameSync(current, previous);
+    try {
+      renameSync(replacement, current);
+      if (archive) {
+        mkdirSync(dirname(archive), { recursive: true });
+        renameSync(previous, archive);
+      }
+      writeRegistry();
+      committed = true;
+    } catch (error) {
+      restoreDocs(current, previous, replacement, archive);
+      throw error;
+    }
+  } finally {
+    // Keep the backup if rollback itself fails.
+    if (committed || !existsSync(previous)) rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+/** Restores the prior source locations after a failed promotion. */
+function restoreDocs(
+  current: string,
+  previous: string,
+  replacement: string,
+  archive: string | undefined,
+): void {
+  if (archive && existsSync(archive)) renameSync(archive, previous);
+  if (existsSync(current)) renameSync(current, replacement);
+  renameSync(previous, current);
 }
 
 /** Rejects attempts to replace an already-captured release with different artifacts. */
