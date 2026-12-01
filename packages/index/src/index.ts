@@ -29,11 +29,13 @@ import {
   type InlineTag,
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
+  containsStyleRule,
   isCssDocComment,
   ModifierMatcher,
   parseCssDocs,
   parseDocComment,
   recordNameOf,
+  readCssPropertyDescriptors,
   resolveModifierConvention,
   fencedProseRanges,
   inlineCodeRanges,
@@ -451,8 +453,15 @@ function authoredDocTagName(text: string): { name: string; tagEnd: number } {
   return { name: text.slice(1, tagEnd), tagEnd };
 }
 
-/** Maps a UTF-16 comment offset to a PostCSS-compatible source position. */
-function commentPositionAt(text: string, offset: number, base: Position): Position {
+/**
+ * Map a UTF-16 source offset to its original position.
+ *
+ * @param text - Source-preserved text, including its original line endings.
+ * @param offset - Offset within the text.
+ * @param base - Original one-based position of the text.
+ * @returns The position after accounting for LF, CRLF, and CR line endings.
+ */
+export function sourcePositionAt(text: string, offset: number, base: Position): Position {
   let { line } = base;
   let { column } = base;
   for (let index = 0; index < offset; index++) {
@@ -584,8 +593,8 @@ function authoredTagProse(
   );
   if (!body) return undefined;
   const text = canonicalName === "example" ? (body.text.split(LINE_ENDING, 1)[0] ?? "") : body.text;
-  const start = base ? commentPositionAt(raw, body.span.start, base) : undefined;
-  const end = base ? commentPositionAt(raw, body.span.start + text.length, base) : undefined;
+  const start = base ? sourcePositionAt(raw, body.span.start, base) : undefined;
+  const end = base ? sourcePositionAt(raw, body.span.start + text.length, base) : undefined;
   return {
     text,
     mode: body.mode,
@@ -609,8 +618,8 @@ function authoredDocTag(
   const support = authoredTagSupport(definition, configuration, remarkKind);
   const exampleLabels = authoredExampleLabels(canonicalName, support.enabled, entry, exampleIndex);
   const headerText = authoredTagHeaderText(block);
-  const start = base ? commentPositionAt(raw, block.start, base) : undefined;
-  const end = base ? commentPositionAt(raw, block.end, base) : undefined;
+  const start = base ? sourcePositionAt(raw, block.start, base) : undefined;
+  const end = base ? sourcePositionAt(raw, block.end, base) : undefined;
   const prose = authoredTagProse(block, canonicalName, raw, base, entry);
   return {
     name,
@@ -749,25 +758,32 @@ function hasCssTokenSeparator(output: string, token: string): boolean {
 
 /** Normalizes insignificant whitespace in a custom property's CSS initial value. */
 function normalizeCssValueNodes(nodes: ReturnType<typeof valueParser>["nodes"]): string {
-  let result = "";
-  let pendingSpace = false;
+  const state = { result: "", pendingSpace: false };
   for (const node of nodes) {
-    if (isCssValueWhitespace(node)) {
-      pendingSpace = true;
-      continue;
-    }
-    if (isWhitespaceInsensitiveDelimiter(node)) {
-      result = result.trimEnd() + node.value;
-      pendingSpace = false;
-      continue;
-    }
-    if ("before" in node && node.before) pendingSpace = true;
-    const token = normalizedCssValueNode(node);
-    if (pendingSpace && hasCssTokenSeparator(result, token)) result += " ";
-    result += token;
-    pendingSpace = node.type === "div" && Boolean(node.after);
+    appendNormalizedCssValueNode(state, node);
   }
-  return result.trimEnd();
+  return state.result.trimEnd();
+}
+
+/** Appends one CSS value node while preserving necessary token separation. */
+function appendNormalizedCssValueNode(
+  state: { result: string; pendingSpace: boolean },
+  node: ReturnType<typeof valueParser>["nodes"][number],
+): void {
+  if (isCssValueWhitespace(node)) {
+    state.pendingSpace = true;
+    return;
+  }
+  if (isWhitespaceInsensitiveDelimiter(node)) {
+    state.result = state.result.trimEnd() + node.value;
+    state.pendingSpace = false;
+    return;
+  }
+  if ("before" in node && node.before) state.pendingSpace = true;
+  const token = normalizedCssValueNode(node);
+  if (state.pendingSpace && hasCssTokenSeparator(state.result, token)) state.result += " ";
+  state.result += token;
+  state.pendingSpace = node.type === "div" && Boolean(node.after);
 }
 
 /** Normalizes insignificant whitespace in a custom property's CSS initial value. */
@@ -1077,21 +1093,6 @@ interface Build extends RecordInfo {
   supportsOccurrences: SupportsOccurrence[];
 }
 
-/** Checks whether an at-rule contains a style rule or an in-rule declaration. */
-function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
-  return nodes.some((node) => {
-    if (node.type === "rule") return true;
-    if (node.type === "decl") return inStyleRule;
-    if (node.type !== "atrule" || !node.nodes) return false;
-    const name = node.name.toLowerCase();
-    return (
-      name !== "keyframes" &&
-      !name.endsWith("-keyframes") &&
-      containsStyleRule(node.nodes, inStyleRule)
-    );
-  });
-}
-
 /** Collects selector-derived member spans and record selector text. */
 function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierMatcher): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -1253,15 +1254,7 @@ function atRuleMemberKey(node: AtRule): string | undefined {
 /** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
   if (node.name === "property") {
-    const declaration = (name: string): string | undefined => {
-      const found = node.nodes?.find((child) => child.type === "decl" && child.prop === name);
-      return found && "value" in found ? found.value : undefined;
-    };
-    build.cssPropertyRegistrations.set(node.params.trim(), {
-      syntax: declaration("syntax"),
-      inherits: declaration("inherits"),
-      initialValue: declaration("initial-value"),
-    });
+    build.cssPropertyRegistrations.set(node.params.trim(), readCssPropertyDescriptors(node));
   }
   if (node.name === "layer") {
     scanLayerMembers(node, build);
@@ -1492,29 +1485,46 @@ export function createIndex(
     globalPrecedence,
     options.configuration?.releaseStageNames,
   );
-  applyScopeTagDescriptions(index);
-  applyConditionTagDescriptions(index);
+  applyOccurrenceTagDescriptions(index);
   return index;
 }
 
-/** Reconciles authored scope prose with parsed occurrences after the index can resolve CSS preludes. */
-function applyScopeTagDescriptions(index: CssDocIndex): void {
-  const lookup: ReferenceLookup = {
-    workspace: { complete: true, sources: [{ index }] },
-  };
-  for (const recordInfo of index.records) {
-    for (const tag of recordInfo.authoredDocTags ?? []) {
-      if (!isDescriptiveScopeTag(tag)) continue;
+/** Reconciles scope and condition prose with uniquely resolved CSS occurrences. */
+function applyOccurrenceTagDescriptions(index: CssDocIndex): void {
+  const lookup: ReferenceLookup = { workspace: { complete: true, sources: [{ index }] } };
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
       const description = tag.prose?.text.trim();
       if (!description) continue;
-      const occurrence = scopeOccurrenceForTag(index, recordInfo, tag, lookup);
-      if (!occurrence) continue;
-      const matchingScopes = recordInfo.entry.scopes.filter(
-        (scope) => scope.prelude === occurrence.prelude,
-      );
-      if (matchingScopes.length === 1) matchingScopes[0].description = description;
+      const matches = descriptionTargets(index, record, tag, lookup);
+      if (matches.length === 1) matches[0].description = description;
     }
   }
+}
+
+/** Finds the model surfaces matched by an authored scope or condition tag. */
+function descriptionTargets(
+  index: CssDocIndex,
+  record: RecordInfo,
+  tag: AuthoredDocTag,
+  lookup: ReferenceLookup,
+): Array<{ description?: string }> {
+  if (isDescriptiveScopeTag(tag)) {
+    const occurrence = scopeOccurrenceForTag(index, record, tag, lookup);
+    return occurrence
+      ? record.entry.scopes.filter((scope) => scope.prelude === occurrence.prelude)
+      : [];
+  }
+  if (!isDescriptiveConditionTag(tag)) return [];
+  const occurrence = conditionOccurrenceForTag(record, tag, lookup);
+  if (!occurrence) return [];
+  const fields = conditionFields(tag.canonicalName, occurrence.prelude);
+  return record.entry.conditions.filter(
+    (condition) =>
+      condition.type === tag.canonicalName &&
+      condition.query === fields.query &&
+      condition.containerName === fields.containerName,
+  );
 }
 
 /** Whether a source-preserved tag is an enabled scope annotation with a prose divider. */
@@ -1546,30 +1556,6 @@ function scopeOccurrenceForTag(
   return resolution.status === "resolved" && resolution.candidate.record.record === recordInfo
     ? resolution.candidate.occurrence
     : undefined;
-}
-
-/** Reconciles authored condition prose with CSS occurrences after parsed-prelude resolution. */
-function applyConditionTagDescriptions(index: CssDocIndex): void {
-  const lookup: ReferenceLookup = {
-    workspace: { complete: true, sources: [{ index }] },
-  };
-  for (const recordInfo of index.records) {
-    for (const tag of recordInfo.authoredDocTags ?? []) {
-      if (!isDescriptiveConditionTag(tag)) continue;
-      const description = tag.prose?.text.trim();
-      if (!description) continue;
-      const occurrence = conditionOccurrenceForTag(recordInfo, tag, lookup);
-      if (!occurrence) continue;
-      const fields = conditionFields(tag.canonicalName, occurrence.prelude);
-      const matches = recordInfo.entry.conditions.filter(
-        (condition) =>
-          condition.type === tag.canonicalName &&
-          condition.query === fields.query &&
-          condition.containerName === fields.containerName,
-      );
-      if (matches.length === 1) matches[0].description = description;
-    }
-  }
 }
 
 /** Whether a source-preserved tag is an enabled condition annotation with a prose divider. */

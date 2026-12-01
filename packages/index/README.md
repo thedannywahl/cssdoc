@@ -24,6 +24,9 @@ index.location("button", "modifier:-color-secondary"); // → { file, span } | u
 snapshot (`index.toManifest()`), without spans.
 Record boundaries follow the core parser: ordinary block comments don't open records.
 
+`sourcePositionAt(text, offset, base)` maps a UTF-16 offset in source-preserved text to its original
+one-based line and column. The index and providers share its LF, CRLF, and CR handling.
+
 `resolveRecordReference` resolves the record portion of a parsed reference across explicitly
 provided workspace or provider indexes. Supply each source's portable key and scope completeness;
 the result distinguishes missing, ambiguous, and unavailable lookups without selecting the last

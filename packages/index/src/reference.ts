@@ -160,19 +160,41 @@ export function resolveTargetedModifierRemarks(
   let omitRecordRemarks = false;
 
   for (const body of entry.prose ?? []) {
-    const kind = targetedRemarkKind(body, options.includePrivate === true);
-    if (!kind) continue;
-    const subject = targetedModifierSubject(body.header, configuration);
-    if (!subject) continue;
-    const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
-    if (modifier === undefined) continue;
-    const remarks = byModifier.get(modifier.name) ?? [];
-    remarks.push({ kind, text: body.text, mode: body.mode, span: body.span });
-    byModifier.set(modifier.name, remarks);
+    if (
+      !appendTargetedModifierRemark(
+        entry,
+        body,
+        options.includePrivate === true,
+        configuration,
+        byModifier,
+      )
+    ) {
+      continue;
+    }
     if (body.field === "remarks" && entry.remarks === body.text) omitRecordRemarks = true;
   }
 
   return { byModifier, omitRecordRemarks };
+}
+
+/** Attaches targeted prose to a resolved modifier and reports whether it matched. */
+function appendTargetedModifierRemark(
+  entry: CssDocEntry,
+  body: NonNullable<CssDocEntry["prose"]>[number],
+  includePrivate: boolean,
+  configuration: CssDocConfiguration,
+  byModifier: Map<string, TargetedModifierRemark[]>,
+): boolean {
+  const kind = targetedRemarkKind(body, includePrivate);
+  if (!kind) return false;
+  const subject = targetedModifierSubject(body.header, configuration);
+  if (!subject) return false;
+  const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
+  if (modifier === undefined) return false;
+  const remarks = byModifier.get(modifier.name) ?? [];
+  remarks.push({ kind, text: body.text, mode: body.mode, span: body.span });
+  byModifier.set(modifier.name, remarks);
+  return true;
 }
 
 /** One indexed source and its explicitly assigned portable source key, when available. */
