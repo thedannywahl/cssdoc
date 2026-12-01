@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { CssDocIndex } from "@cssdoc/index";
+import { projectPublicSnapshot, type CssDocIndex } from "@cssdoc/index";
 
 /** Map a CSS `@property` syntax descriptor to a DTCG `$type`, when there's a clear correspondence. */
 const SYNTAX_TO_TYPE: Record<string, string> = {
@@ -73,7 +73,7 @@ function recordTokens(properties: readonly DeclaredProperty[]): Record<string, D
  */
 export function toDtcg(index: CssDocIndex): DtcgDocument {
   const root: DtcgDocument = {};
-  for (const entry of index.entries) {
+  for (const entry of projectPublicSnapshot(index.entries)) {
     if (entry.cssPropertiesDeclared.length === 0) continue;
     root[entry.name] = recordTokens(entry.cssPropertiesDeclared);
   }

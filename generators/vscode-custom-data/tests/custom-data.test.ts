@@ -36,6 +36,27 @@ test("htmlCustomData exposes component classes and modifiers as class values", (
   expect(values).toEqual(expect.arrayContaining(["button", "-color-secondary"]));
 });
 
+test("custom data omits internal records and private link identities", () => {
+  const entry = index.entries[0];
+  const privateIndex = indexFromEntries([
+    {
+      ...entry,
+      summary: "See {@link secret | details}.",
+      cssPropertiesDeclared: [{ name: "--public", description: "See {@link secret | details}." }],
+    },
+    {
+      ...entry,
+      name: "secret",
+      className: ".secret",
+      visibility: "internal",
+      cssPropertiesDeclared: [{ name: "--secret" }],
+    },
+  ]);
+  const output = JSON.stringify([cssCustomData(privateIndex), htmlCustomData(privateIndex)]);
+  expect(output).not.toContain("secret");
+  expect(output).toContain("See details.");
+});
+
 test("writeVscodeCustomData writes both files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-vsc-"));
   const { cssPath, htmlPath } = writeVscodeCustomData({ index, outDir });

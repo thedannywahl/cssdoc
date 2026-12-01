@@ -53,6 +53,20 @@ test("omits empty records and handles missing, unknown, and whitespace-padded sy
   });
 });
 
+test("omits internal records and projects private links from property descriptions", () => {
+  const entry = createIndex(CSS).entries[0];
+  const index = indexFromEntries([
+    {
+      ...entry,
+      cssPropertiesDeclared: [{ name: "--color", description: "See {@link secret | details}." }],
+    },
+    { ...entry, name: "secret", className: ".secret", visibility: "internal" },
+  ]);
+  const output = JSON.stringify(toDtcg(index));
+  expect(output).not.toContain("secret");
+  expect(output).toContain("See details.");
+});
+
 test("writes tokens to a nested output path", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-dtcg-"));
   try {

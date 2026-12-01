@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { CssDocIndex } from "@cssdoc/index";
+import { projectPublicSnapshot, type CssDocIndex } from "@cssdoc/index";
 
 /** Removes a leading selector dot to produce a CEM tag name. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
@@ -63,7 +63,7 @@ export interface CustomElementsManifest {
  */
 export function toCem(index: CssDocIndex, options: { path?: string } = {}): CustomElementsManifest {
   const path = options.path ?? index.file ?? "styles.css";
-  const declarations: CemDeclaration[] = index.entries.map((entry) => ({
+  const declarations: CemDeclaration[] = projectPublicSnapshot(index.entries).map((entry) => ({
     kind: "class",
     customElement: true,
     name: entry.name,

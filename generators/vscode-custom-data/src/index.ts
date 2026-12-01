@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { CssDocIndex } from "@cssdoc/index";
+import { indexFromEntries, projectPublicSnapshot, type CssDocIndex } from "@cssdoc/index";
 
 /** Removes a leading selector dot for HTML class-value completions. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
@@ -55,7 +55,8 @@ export interface HtmlCustomData {
 
 /** Build the `css.customData` document: the declared custom properties. */
 export function cssCustomData(index: CssDocIndex): CssCustomData {
-  const properties = index.allCustomProperties().map(({ property }) => ({
+  const publicIndex = indexFromEntries([...projectPublicSnapshot(index.entries)]);
+  const properties = publicIndex.allCustomProperties().map(({ property }) => ({
     name: property.name,
     description:
       [property.syntax && `syntax: \`${property.syntax}\``, property.description]
@@ -74,7 +75,7 @@ export function htmlCustomData(index: CssDocIndex): HtmlCustomData {
     seen.add(name);
     values.push({ name, description });
   };
-  for (const entry of index.entries) {
+  for (const entry of projectPublicSnapshot(index.entries)) {
     add(stripDot(entry.className), entry.summary);
     for (const m of entry.modifiers) {
       add(

@@ -50,6 +50,17 @@ test("uses the source path or fallback, while preserving non-class selectors", (
   expect(toCem(attributeIndex).modules[0].declarations[0].tagName).toBe("[data-button]");
 });
 
+test("omits internal records and removes private target identities from descriptions", () => {
+  const entry = createIndex(CSS).entries[0];
+  const index = indexFromEntries([
+    { ...entry, summary: "See {@link secret | internal details}." },
+    { ...entry, name: "secret", className: ".secret", visibility: "internal" },
+  ]);
+  const output = JSON.stringify(toCem(index));
+  expect(output).not.toContain("secret");
+  expect(output).toContain("See internal details.");
+});
+
 test("writes a manifest with the requested module path and creates its parent directory", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-"));
   try {
