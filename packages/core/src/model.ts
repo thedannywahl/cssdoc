@@ -69,9 +69,7 @@ export interface CssModifier {
   };
   /**
    * Set via an authored `@modifier -x {@interaction} — …` marker: a class toggled by script (a
-   * JS interaction hook, e.g. `-should-animate`) that carries no CSS declarations of its own. Exempts
-   * the modifier from the "documented modifier isn't defined by any selector" check, since it's
-   * expected to have no CSS backing.
+   * JS interaction hook, e.g. `-should-animate`). The modifier still requires a matching CSS selector.
    */
   interaction?: boolean;
   /**

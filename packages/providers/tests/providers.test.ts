@@ -1189,7 +1189,7 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
   expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
-test("an @interaction-flagged modifier is exempt from surface-not-found, even with no CSS rule at all", () => {
+test("an interaction modifier without a CSS selector is reported", () => {
   const css = `
 /**
  * @component progress-circle
@@ -1200,10 +1200,10 @@ test("an @interaction-flagged modifier is exempt from surface-not-found, even wi
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
-  expect(rules).not.toContain("surface-not-found");
+  expect(rules).toContain("surface-not-found");
 });
 
-test("an @alias-flagged modifier is exempt from surface-not-found", () => {
+test("an aliased modifier without a CSS selector is reported", () => {
   const css = `
 /**
  * @component breadcrumb
@@ -1215,7 +1215,20 @@ test("an @alias-flagged modifier is exempt from surface-not-found", () => {
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
-  expect(rules).not.toContain("surface-not-found");
+  expect(rules).toContain("surface-not-found");
+});
+
+test("deprecated modifier metadata does not exempt missing selectors", () => {
+  const sourceIndex = createIndex(`/** @component button - Button.
+ * @modifier .button--old {@deprecated} {@replacement .button--new} - Use the new variant.
+ */
+.button {}
+.button--new {}`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
+  );
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].span?.start.line).toBe(2);
 });
 
 test("attribute modifiers match equivalent CSS spacing and quoting", () => {

@@ -2002,15 +2002,9 @@ function modifierAffectsDefine(
 
 /** Reports authored modifier names not represented by selectors or affects targets. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
-  const cssExempt = new Set(
-    info.entry.modifiers
-      .filter((modifier) => Boolean(modifier.deprecated ?? modifier.alias ?? modifier.interaction))
-      .map((modifier) => modifier.name),
-  );
   const result: Diagnostic[] = [];
   for (const authored of info.authoredModifiers) {
     const name = index.matcher.normalizeMember(authored);
-    if (cssExempt.has(name)) continue;
     const selector =
       info.entry.modifiers.find((item) => item.name === name)?.selector ??
       index.matcher.selectorFor(name);
