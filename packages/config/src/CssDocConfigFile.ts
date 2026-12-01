@@ -27,7 +27,7 @@ import type {
   ProseSettings,
   RemarksSettings,
 } from "@cssdoc/core";
-import { Ajv } from "ajv";
+import { Ajv, type ValidateFunction } from "ajv";
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 
 import { cssDocSchema } from "./schema.ts";
@@ -545,7 +545,8 @@ interface RawConfig extends AuthoredParserSettings {
 /** Schema validator configured to collect all config errors. */
 const ajv = new Ajv({ allErrors: true });
 /** Compiled validator for the raw configuration shape. */
-const validateSchema = ajv.compile<RawConfig>(cssDocSchema);
+export const validateRawConfigSchema: ValidateFunction<RawConfig> =
+  ajv.compile<RawConfig>(cssDocSchema);
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
@@ -638,14 +639,14 @@ function parseConfig(filePath: string, messages: string[]): unknown {
 /** Validates the parsed value against the config schema and collects failures. */
 function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
   if (!validateConfigVersion(raw, messages)) return undefined;
-  if (validateSchema(raw)) return raw;
+  if (validateRawConfigSchema(raw)) return raw;
   reportSchemaErrors(messages);
   return undefined;
 }
 
 /** Adds schema validation failures to the config diagnostics. */
 function reportSchemaErrors(messages: string[]): undefined {
-  for (const err of validateSchema.errors ?? []) {
+  for (const err of validateRawConfigSchema.errors ?? []) {
     const property: unknown = err.params.additionalProperty;
     const detail =
       err.keyword === "additionalProperties" && typeof property === "string"

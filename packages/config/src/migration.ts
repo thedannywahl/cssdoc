@@ -14,7 +14,7 @@ import {
   CSSDOC_EXAMPLE_LABEL,
   CSSDOC_LEGACY_INLINE_LINK,
 } from "@cssdoc/regex";
-import { Ajv, type ErrorObject } from "ajv";
+import type { ErrorObject } from "ajv";
 import {
   applyEdits,
   createScanner,
@@ -28,7 +28,7 @@ import {
 } from "jsonc-parser";
 import { parse as parsePostcss, type AtRule } from "postcss";
 
-import { cssDocSchema } from "./schema.ts";
+import { validateRawConfigSchema } from "./CssDocConfigFile.ts";
 
 /** Source version accepted by the initial config migration. */
 export type CssDocConfigSourceVersion = "0.20.x";
@@ -163,8 +163,6 @@ const LEGACY_MODIFIER_FLAG: RegExp = /^@(?:interaction|global)\b/u;
 /** Matches a supported nested @member prelude with its legacy trailing restriction marker. */
 const LEGACY_STRUCTURE_MEMBER_ARGUMENT: RegExp =
   /^[\w-]+(?::[\w-]+)?(?::(?:one-or-more|more):max-\d+|:max-\d+|:(?:optional|opt|many|one-or-more|more))?\s+private$/u;
-/** Validates the complete proposed config against the published schema. */
-const validateConfig = new Ajv({ allErrors: true, strict: false }).compile(cssDocSchema);
 /** Matches numeric segments in a JSON pointer. */
 const INTEGER_PATH: RegExp = /^\d+$/u;
 /** Exact legacy directive renames that preserve rule scope. */
@@ -326,7 +324,7 @@ function validateMigratedConfig(
   const errors: ParseError[] = [];
   const value: unknown = parse(content, errors, { allowTrailingComma: true });
   if (errors.length > 0) return;
-  if (validateConfig(value)) return;
+  if (validateRawConfigSchema(value)) return;
   reportUnsupportedConfigSchemaErrors(content, path, issues);
 }
 
@@ -336,7 +334,7 @@ function reportUnsupportedConfigSchemaErrors(
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): void {
-  for (const error of validateConfig.errors ?? []) {
+  for (const error of validateRawConfigSchema.errors ?? []) {
     const location = validationPath(error);
     const range = sourceRange(content, location);
     const additionalProperty =
