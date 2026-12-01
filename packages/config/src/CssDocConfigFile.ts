@@ -956,7 +956,9 @@ function matchesOverride(override: ResolvedRuleOverrideBlock, absoluteFilePath: 
   return (
     relativeFilePath !== ".." &&
     !relativeFilePath.startsWith("../") &&
-    override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))
+    override.files.some((pattern) =>
+      matchesGlob(relativeFilePath, pattern.startsWith("./") ? pattern.slice(2) : pattern),
+    )
   );
 }
 

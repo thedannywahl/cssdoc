@@ -517,6 +517,25 @@ test("rule resets clear inherited explicit severities in layer and file order", 
   }
 });
 
+test("file overrides accept config-relative globs prefixed with ./", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-relative-glob-"));
+  try {
+    const path = join(dir, "cssdoc.json");
+    writeConfigFile(path, {
+      overrides: [{ files: "./src/*.css", rules: { "empty-prose": "off" } }],
+    });
+    const config = CssDocConfigFile.loadFile(path);
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.ruleSeveritiesForFile(join(dir, "src", "button.css"))).toEqual({
+      "empty-prose": "off",
+    });
+    expect(config.ruleSeveritiesForFile(join(dir, "other", "button.css"))).toEqual({});
+    expect(config.ruleSeveritiesForFile(join(dir, "..", "src", "button.css"))).toEqual({});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("tag-scoped severities resolve aliases and apply with layer and file precedence", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rules-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
