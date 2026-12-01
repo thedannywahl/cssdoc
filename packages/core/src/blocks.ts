@@ -154,21 +154,29 @@ export function blockSourceRange(
   ) {
     throw new RangeError("Invalid doc-comment block range");
   }
-  const point = (offset: number, preferPrevious: boolean): number => {
-    for (const segment of block.segments) {
-      const segmentEnd = segment.textStart + segment.length;
-      if (
-        (offset >= segment.textStart && offset < segmentEnd) ||
-        (preferPrevious && offset === segmentEnd)
-      ) {
-        return segment.sourceStart + offset - segment.textStart;
-      }
-    }
-    const last = block.segments.at(-1)!;
-    return last.sourceStart + last.length;
+  const sourceStart = blockSourcePoint(block, start, false);
+  return {
+    start: sourceStart,
+    end: start === end ? sourceStart : blockSourcePoint(block, end, true),
   };
-  const sourceStart = point(start, false);
-  return { start: sourceStart, end: start === end ? sourceStart : point(end, true) };
+}
+
+/** Finds the segment containing an offset, preferring the preceding segment at end boundaries. */
+function blockSourcePoint(block: DocCommentBlock, offset: number, preferPrevious: boolean): number {
+  let low = 0;
+  let high = block.segments.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const start = block.segments[middle].textStart;
+    if (start < offset || (!preferPrevious && start === offset)) low = middle + 1;
+    else high = middle;
+  }
+  const segment = block.segments[Math.max(0, low - 1)];
+  if (offset >= segment.textStart && offset <= segment.textStart + segment.length) {
+    return segment.sourceStart + offset - segment.textStart;
+  }
+  const last = block.segments.at(-1)!;
+  return last.sourceStart + last.length;
 }
 
 /** Tracks collected blocks and active structure/code scanning state. */

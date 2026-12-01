@@ -599,6 +599,20 @@ test("block text ranges map through CRLF framing and UTF-16 characters", () => {
   expect(() => blockSourceRange(block, 0, block.text.length + 1)).toThrow(RangeError);
 });
 
+test("block range boundaries select the correct side of removed comment framing", () => {
+  const raw = "/**\n * @remarks - first\n * second\n *\n * third\n */";
+  const [block] = collectDocCommentBlocks(raw);
+  for (const word of ["first", "second", "third"]) {
+    const start = block.text.indexOf(word);
+    const range = blockSourceRange(block, start, start + word.length);
+    expect(raw.slice(range.start, range.end)).toBe(word);
+    const next = blockSourceRange(block, start, start);
+    expect(next.start).toBe(raw.indexOf(word));
+  }
+  const firstLineEnd = block.text.indexOf("\n") + 1;
+  expect(blockSourceRange(block, 0, firstLineEnd).end).toBe(raw.indexOf("\n * second") + 1);
+});
+
 test("CR-only comment lines retain tag boundaries and exact UTF-16 source mappings", () => {
   const raw = [
     "/**",
