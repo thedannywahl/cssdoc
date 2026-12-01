@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 
 import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
-import { modifiersMatchingSelector, selectorKey } from "@cssdoc/core/selectors";
+import {
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+  selectorKey,
+} from "@cssdoc/core/selectors";
 import { createIndex, memberKey, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
 import {
@@ -150,6 +154,10 @@ const SHA256: RegExp = /^[a-f\d]{64}$/u;
 const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
 /** Matches the legacy comma-separated member-name list. */
 const LEGACY_MEMBER_NAMES: RegExp = /^[\w-]+(?:\s*,\s*[\w-]+)*$/u;
+/** Matches the legacy trailing positional part or wrapper name. */
+const LEGACY_SURFACE_ALIAS: RegExp = /(?<!\s)\s+[\w-]+$/u;
+/** A final combinator belongs to the selector, not to an alias. */
+const LEGACY_TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
 /** Identifies modifier flags that the legacy parser recognized at the start of prose. */
 const LEGACY_MODIFIER_FLAG: RegExp = /^@(?:interaction|global)\b/u;
 /** Matches a supported nested @member prelude with its legacy trailing restriction marker. */
@@ -2310,6 +2318,85 @@ function inspectLegacyMembershipRestrictions(
   return collectAuthoredTagMigrations(source, index, inspectLegacyMembershipTag);
 }
 
+/** Collects independent membership and selector-name migrations. */
+function inspectLegacyNames(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const membership = inspectLegacyMembershipRestrictions(source, index);
+  const surfaces = collectAuthoredTagMigrations(source, index, inspectLegacySurfaceAlias);
+  return {
+    edits: [...membership.edits, ...surfaces.edits],
+    issues: [...membership.issues, ...surfaces.issues],
+  };
+}
+
+/** Migrates positional surface names only when the CSS distinguishes them from descendants. */
+function legacySurfaceAliasArgument(
+  tag: AuthoredDocTag,
+):
+  | { kind: "part" | "wrapper"; argument: string; selector: string; match: RegExpExecArray }
+  | undefined {
+  if ((tag.name !== "part" && tag.name !== "wrapper") || tag.headerMetadata.length > 0) {
+    return undefined;
+  }
+  const argument = tag.argument.trim();
+  const match = LEGACY_SURFACE_ALIAS.exec(argument);
+  if (!match) return undefined;
+  const selector = argument.slice(0, match.index).trimEnd();
+  if (!selector || LEGACY_TRAILING_COMBINATOR.test(selector)) return undefined;
+  return { kind: tag.name, argument, selector, match };
+}
+
+/** Maps a confirmed legacy alias to its original source. */
+function legacySurfaceAliasEdit(
+  source: string,
+  tag: AuthoredDocTag,
+  argument: string,
+  match: RegExpExecArray,
+): SourceMigrationEdit | undefined {
+  const offset = tag.headerText.lastIndexOf(argument);
+  const start =
+    offset === -1 ? undefined : sourceOffsetFromTagText(source, tag, offset + match.index);
+  if (start === undefined || source.slice(start, start + match[0].length) !== match[0]) {
+    return undefined;
+  }
+  return { start, end: start + match[0].length, text: ` {@as ${match[0].trim()}}` };
+}
+
+/** Checks CSS evidence and reports ambiguous positional surface names. */
+function inspectLegacySurfaceAlias(
+  source: string,
+  tag: AuthoredDocTag,
+  record: ReturnType<typeof createIndex>["records"][number],
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const empty = { edits: [], issues: [] };
+  const candidate = legacySurfaceAliasArgument(tag);
+  if (!candidate) return empty;
+  const { kind, argument, selector, match } = candidate;
+  const selectors = record.selectorSources ?? [];
+  const full = matchSelectorSubject(argument, selectors, kind);
+  const prefix = matchSelectorSubject(selector, selectors, kind);
+  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  if (!range) return empty;
+  if (full === "missing" && prefix === "found") {
+    const edit = legacySurfaceAliasEdit(source, tag, argument, match);
+    if (edit) return { edits: [edit], issues: [] };
+  }
+  if (full === "found" && prefix !== "found") return empty;
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason:
+          "The trailing name may be a positional alias or a descendant selector. Review the CSS and use {@as name} only for an alias.",
+        ...range,
+      },
+    ],
+  };
+}
+
 /** Inspects one membership tag for a positional restriction marker or ambiguity. */
 function inspectLegacyMembershipTag(
   source: string,
@@ -2549,7 +2636,7 @@ function inspectLegacyTagSyntax(source: string): {
       inspectVisibilityRecord(source, record),
     );
     const members = inspectLegacyMembers(source, index);
-    const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
+    const names = inspectLegacyNames(source, index);
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     const modifiers = collectAuthoredTagMigrations(source, index, (text, tag, record) =>
@@ -2562,7 +2649,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...summaries.edits,
         ...visibility.edits,
         ...members.edits,
-        ...membershipRestrictions.edits,
+        ...names.edits,
         ...structureRestrictions.edits,
         ...examples.edits,
         ...modifiers.edits,
@@ -2576,7 +2663,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...summaries.issues,
         ...visibility.issues,
         ...members.issues,
-        ...membershipRestrictions.issues,
+        ...names.issues,
         ...structureRestrictions.issues,
         ...examples.issues,
         ...modifiers.issues,

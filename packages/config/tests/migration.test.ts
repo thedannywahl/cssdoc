@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { parseCssDocs } from "@cssdoc/core";
 import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
@@ -11,6 +13,49 @@ import {
 } from "../src/index.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+test("migrates CSS-backed positional part names and preserves ambiguous descendants for review", () => {
+  const source = `/** @component card
+ * @part .content body - Body.
+ * @wrapper #dismiss close - Dismiss.
+ * @part .card span - Label.
+ */
+.card {}
+.content {}
+#dismiss {}
+.card span {}`;
+  const options = { sourceVersion: "0.20.x", path: "card.css" } as const;
+  const result = migrateCssDocDirectivesText(source, options);
+  expect(result.content).toContain("@part .content {@as body} - Body.");
+  expect(result.content).toContain("@wrapper #dismiss {@as close} - Dismiss.");
+  expect(result.content).toContain("@part .card span - Label.");
+  expect(
+    result.report.files[0]?.issues.some(
+      (issue) =>
+        issue.code === "ambiguous-legacy-syntax" && issue.reason.includes("descendant selector"),
+    ),
+  ).toBe(true);
+  const rerun = migrateCssDocDirectivesText(result.content, {
+    ...options,
+    previousFile: result.report.files[0],
+  });
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+});
+
+test("migrates positional aliases from the frozen 0.20 banner", () => {
+  const source = readFileSync(
+    new URL("../../../docs/releases/0.20.1/examples/x-banner.css", import.meta.url),
+    "utf8",
+  );
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "x-banner.css",
+  });
+  expect(result.content).toContain("@part .content {@as body} —");
+  expect(result.content).toContain('@part [data-slot="action"] {@as action} —');
+  expect(result.content).toContain("@part #dismiss {@as close} —");
+});
 
 test("migrates safe source-directive renames and reports scoped or unknown rule names", () => {
   const source = [
