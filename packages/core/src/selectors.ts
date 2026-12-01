@@ -231,3 +231,92 @@ export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKe
     throw error;
   }
 }
+
+/** Result of matching an authored subject against a record's CSS selectors. */
+export type SelectorSubjectMatch = "found" | "missing" | "unavailable";
+
+/** Compares consecutive selector nodes with an authored normalized subject. */
+function selectorContainsKey(
+  selector: Extract<CssNode, { type: "Selector" }>,
+  subject: string,
+  kind: SelectorMemberKind,
+  width: number,
+): SelectorSubjectMatch {
+  const nodes = selector.children.toArray();
+  let unavailable = false;
+  for (let start = 0; start + width <= nodes.length; start++) {
+    const candidate = nodes
+      .slice(start, start + width)
+      .map((node) => generate(node))
+      .join("");
+    const key = selectorKey(candidate, kind);
+    if (key.status === "valid" && key.key === subject) return "found";
+    if (key.status === "unsupported") unavailable = true;
+  }
+  return unavailable ? "unavailable" : "missing";
+}
+
+/** Matches one CSS selector list, including selectors nested in functions. */
+function matchSelectorList(
+  selector: string,
+  key: string,
+  kind: SelectorMemberKind,
+  width: number,
+): SelectorSubjectMatch {
+  const parsed = parse(selector, {
+    context: "selectorList",
+    onParseError(error) {
+      throw error;
+    },
+  });
+  const state: { result: SelectorSubjectMatch } = { result: "missing" };
+  walk(parsed, (node) => {
+    if (state.result === "found" || node.type !== "Selector") return;
+    const match = selectorContainsKey(node, key, kind, width);
+    if (match === "found" || (match === "unavailable" && state.result === "missing")) {
+      state.result = match;
+    }
+  });
+  return state.result;
+}
+
+/** Keeps invalid source selectors distinct from confirmed misses. */
+function safeMatchSelectorList(
+  selector: string,
+  key: string,
+  kind: SelectorMemberKind,
+  width: number,
+): SelectorSubjectMatch {
+  try {
+    return matchSelectorList(selector, key, kind, width);
+  } catch (error) {
+    if (error instanceof SyntaxError) return "unavailable";
+    throw error;
+  }
+}
+
+/**
+ * Check whether CSS selector ASTs contain a normalized selector subject.
+ *
+ * @param subject - One authored selector subject.
+ * @param selectors - Rule selectors belonging to the record.
+ * @param kind - The type of surface being matched.
+ * @returns A match, a confirmed absence, or unavailable for unsupported syntax.
+ */
+export function matchSelectorSubject(
+  subject: string,
+  selectors: readonly string[],
+  kind: SelectorMemberKind,
+): SelectorSubjectMatch {
+  const subjectKey = selectorKey(subject, kind);
+  if (subjectKey.status !== "valid") return "unavailable";
+  const ast = parse(subjectKey.key, { context: "selector" });
+  if (ast.type !== "Selector") return "unavailable";
+  let result: SelectorSubjectMatch = "missing";
+  for (const selector of selectors) {
+    const match = safeMatchSelectorList(selector, subjectKey.key, kind, ast.children.size);
+    if (match === "found") return match;
+    if (match === "unavailable") result = match;
+  }
+  return result;
+}
