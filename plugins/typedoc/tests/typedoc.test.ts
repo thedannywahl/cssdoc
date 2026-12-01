@@ -156,6 +156,48 @@ test("emitCssApi still emits pages when no typedoc-sidebar.json is present", () 
   expect(existsSync(join(out, "css", "button.md"))).toBe(true);
 });
 
+test("emitCssApi forwards Markdown rendering and host options", () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-forward-"));
+  try {
+    const source = join(out, "component.html");
+    writeFileSync(
+      source,
+      `<style>
+/** @component card - Card.
+ * @sealed
+ */
+.card {}
+/** @component secret {@private} - Secret. */
+.secret {}
+</style>`,
+    );
+    const result = emitCssApi({
+      outputDirectory: out,
+      css: [source],
+      lang: "html",
+      title: "Component catalog",
+      intro: "Catalog introduction.",
+      includePrivate: true,
+      includeInternal: true,
+      includeDecorators: true,
+      importSnippet: () => "import card;",
+      resolveSource: () => ({ label: "source", href: "https://example.test/card" }),
+      destinations: { "component:card": "forms/card" },
+    });
+    const page = readFileSync(result.pages[0], "utf8");
+    const index = readFileSync(result.indexPath, "utf8");
+    expect(result.pages[0]).toBe(join(out, "css", "forms", "card.md"));
+    expect(result.entries.map(({ name }) => name)).toContain("secret");
+    expect(page).toContain("sealed");
+    expect(page).toContain("import card;");
+    expect(page).toContain("https://example.test/card");
+    expect(index).toContain("Component catalog");
+    expect(index).toContain("Catalog introduction.");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("emitCssApi forwards includeInternal from explicit options and config", () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-visibility-"));
   const cssPath = join(out, "visibility.css");

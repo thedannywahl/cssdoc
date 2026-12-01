@@ -12,8 +12,7 @@ import type { CssDocConfigFile } from "@cssdoc/config";
 import type { CssDocConfiguration } from "@cssdoc/core";
 import {
   type BuildCssApiResult,
-  type RenderEntryOptions,
-  type RenderIndexOptions,
+  type BuildCssApiOptions,
   type SectionKey,
   type SidebarItem,
   DEFAULT_SECTION_ORDER,
@@ -28,7 +27,7 @@ export const TYPEDOC_SIDEBAR_FILE = "typedoc-sidebar.json";
 const REMARK_SECTION_KEY = /^remarks:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Options for {@link emitCssApi}. */
-export interface EmitCssApiOptions extends RenderEntryOptions, RenderIndexOptions {
+export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "css" | "outDir"> {
   /** The TypeDoc output root (where `typedoc-sidebar.json` lives). */
   outputDirectory: string;
   /** CSS source file paths (resolved against `cwd`). */
@@ -126,14 +125,11 @@ function cssBuildOptions(options: EmitCssApiOptions) {
   const cwd = options.cwd ?? process.cwd();
   const css = options.css.map((file) => readFileSync(resolve(cwd, file), "utf8"));
   const buildOptions = {
+    ...options,
     css,
     outDir: join(options.outputDirectory, outSubdir),
     baseHref,
     configuration,
-    resolveToken: options.resolveToken,
-    resolveSource: options.resolveSource,
-    importSnippet: options.importSnippet,
-    classNames: options.classNames,
     exampleFilter,
     sectionOrder,
     headingPrefix,

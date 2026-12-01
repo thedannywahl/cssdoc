@@ -48,6 +48,9 @@ emitCssApi({
 });
 ```
 
+`emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
+destinations, and embedded-source language and dialect settings.
+
 Existing sidebars are validated before merging. Malformed nodes cause a `TypeError`, leaving the
 sidebar file unchanged.
 
