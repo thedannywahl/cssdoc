@@ -29,6 +29,7 @@ import {
   resolveSupportsMemberReference,
   sourcePositionAt,
 } from "@cssdoc/index";
+import { CSS_IDENTIFIER } from "@cssdoc/regex";
 
 import {
   cssPart,
@@ -675,16 +676,26 @@ function invalidRequiredForArgument(
   );
 }
 
-/** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
+/** Checks built-in and custom header metadata arguments. */
 function invalidHeaderMetadataArgument(
   tag: AuthoredTag,
   metadata: AuthoredTag["headerMetadata"][number],
   recordName: string,
 ): Diagnostic | undefined {
-  const builtIn = invalidBuiltInPropertyMetadataArgument(tag, metadata, recordName);
-  if (builtIn) return builtIn;
-  const modifierDiagnostic = invalidModifierMetadataArgument(tag, metadata, recordName);
-  if (modifierDiagnostic) return modifierDiagnostic;
+  return (
+    invalidBuiltInPropertyMetadataArgument(tag, metadata, recordName) ??
+    invalidModifierMetadataArgument(tag, metadata, recordName) ??
+    invalidIdentifierMetadataArgument(tag, metadata, recordName) ??
+    invalidCustomMetadataArgument(tag, metadata, recordName)
+  );
+}
+
+/** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
+function invalidCustomMetadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
   const rule = metadata.metadata?.argument;
   if (rule === undefined || rule === "optional") return undefined;
   const argument = tag.headerText
@@ -695,6 +706,25 @@ function invalidHeaderMetadataArgument(
   return grammarDiagnostic(
     "invalid-inline-tag",
     `Inline metadata "{@${metadata.tag}}" ${detail}.`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
+}
+
+/** Requires a single identifier for selector aliases and element profiles. */
+function invalidIdentifierMetadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  if (metadata.tag !== "as" && metadata.tag !== "profile") return undefined;
+  const value = tag.headerText
+    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
+    .trim();
+  if (value && CSS_IDENTIFIER.exec(value)?.[0] === value) return undefined;
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    `Inline metadata "{@${metadata.tag}}" requires an identifier.`,
     recordName,
     authoredTagRange(tag, metadata.start, metadata.end),
   );

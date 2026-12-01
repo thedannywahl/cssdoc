@@ -39,6 +39,7 @@
  */
 import {
   CSSDOC_ATTRIBUTE_SELECTOR,
+  CSS_IDENTIFIER,
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
   CSSDOC_ALIAS_ANNOTATION,
@@ -1282,6 +1283,26 @@ function applyNamedDescription(
   descriptions.set(head.replace(prefix, ""), description ?? "");
 }
 
+/** Parses the element selection and optional profile from its header. */
+function elementHeader(
+  rest: string,
+  configuration: CssDocConfiguration,
+): { profile: string; body: string } | undefined {
+  const { query } = splitQuery(` ${rest}`);
+  const metadata = scanInlineMetadata(query, configuration).find(
+    (tag) => tag.tag === "profile" && tag.closed,
+  );
+  const value = metadata ? query.slice(metadata.nameEnd, metadata.end - 1).trim() : "";
+  const validProfile = CSS_IDENTIFIER.exec(value)?.[0] === value && value.length > 0;
+  if (metadata && !validProfile) return undefined;
+  const clean = metadata ? `${query.slice(0, metadata.start)}${query.slice(metadata.end)}` : query;
+  const m = ELEMENT.exec(clean.trim());
+  return {
+    profile: validProfile ? value : m ? requiredCapture(m.groups.name) : "",
+    body: (m ? requiredCapture(m.groups.value) : clean).trim(),
+  };
+}
+
 /** Maps supported block-tag names to model updates. */
 const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   selector: (doc, rest) => {
@@ -1398,11 +1419,10 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   slot: (doc, rest) => {
     applyNamedDescription(doc.slots, rest, LEADING_DOT);
   },
-  element: (doc, rest) => {
-    const m = ELEMENT.exec(rest);
-    const profile = m ? requiredCapture(m.groups.name) : "";
-    const body = (m ? requiredCapture(m.groups.value) : rest).trim();
-    if (!body) return;
+  element: (doc, rest, _parse, _canonical, configuration) => {
+    const header = elementHeader(rest, configuration);
+    if (!header?.body) return;
+    const { profile, body } = header;
     const existing = doc.elements.get(profile) ?? [];
     existing.push(body);
     doc.elements.set(profile, existing);

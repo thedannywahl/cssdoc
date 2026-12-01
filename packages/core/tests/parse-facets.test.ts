@@ -64,6 +64,41 @@ test("keeps a CSS-derived replacement when header metadata conflicts", () => {
   });
 });
 
+test("resolves element profiles without treating prose or metadata as element names", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element button, a {@profile compact} - Compact controls.
+ * @element !button {@profile compact} - Exclude buttons.
+ * @element button - Default controls.
+ */
+.button {}`);
+
+  expect(entry.elements?.default.allowed).toEqual(["button"]);
+  expect(entry.elements?.profiles.compact.allowed).toEqual(["a"]);
+  expect(entry.elements?.profiles.compact.exclude).toEqual(["button"]);
+  expect(
+    entry.prose
+      ?.filter((item) => item.tag === "element")
+      .map(({ header, text }) => ({
+        header,
+        text,
+      })),
+  ).toEqual([
+    { header: "@element button, a {@profile compact} ", text: "Compact controls." },
+    { header: "@element !button {@profile compact} ", text: "Exclude buttons." },
+    { header: "@element button ", text: "Default controls." },
+  ]);
+});
+
+test("does not apply an element declaration with invalid profile metadata to the default", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element a {@profile compact mode} - Invalid profile.
+ */
+.button {}`);
+
+  expect(entry.elements?.default.allowed).toEqual([]);
+  expect(entry.elements?.profiles).toEqual({});
+});
+
 test("merges authored facets with declarations and selector-derived members", () => {
   const [entry] = parseCssDocs(`/**
  * @component card
