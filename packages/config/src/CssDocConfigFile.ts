@@ -469,6 +469,8 @@ function mergeArrayOption(
  * `baseHref` prefixes links to the provider's rendered doc pages (`<baseHref><name>.md`).
  */
 export interface ProviderRef {
+  /** Consumer-side identity used by qualified references. */
+  id?: string;
   /** Model or stylesheet path, resolved relative to this config or as a package specifier. */
   path: string;
   /** Prefix for links to the provider's rendered pages. */
@@ -929,6 +931,16 @@ function applyRemarksLayer(
   else if (remarks !== undefined) configuration.setRemarksSettings(remarks);
 }
 
+/** Reports repeated explicitly assigned provider identities. */
+function validateProviderIds(providers: readonly ProviderRef[], messages: string[]): void {
+  const seen = new Set<string>();
+  for (const { id } of providers) {
+    if (id === undefined) continue;
+    if (seen.has(id)) messages.push(`Duplicate provider ID "${id}".`);
+    seen.add(id);
+  }
+}
+
 /** Resolves overrides, validates explicit destinations, and supplies provider/render defaults. */
 function providerAndRenderSettings(
   raw: RawConfig,
@@ -938,6 +950,7 @@ function providerAndRenderSettings(
   tagDefinitions: CssDocTagDefinition[],
 ) {
   validateRenderDestinations(raw.render, messages);
+  validateProviderIds(raw.providers ?? [], messages);
   const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
   const tagSeverities = validatedTagRuleSeverities(
     raw.ruleSeveritiesByTag,

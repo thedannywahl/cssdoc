@@ -46,6 +46,28 @@ test("source globs replace inherited lists and null restores discovery", () => {
   }
 });
 
+test("validates explicitly assigned provider identities", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-ids-"));
+  const file = join(dir, "cssdoc.json");
+  try {
+    writeConfigFile(file, { providers: [{ id: "design-system", path: "./model.json" }] });
+    expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(false);
+    writeConfigFile(file, { providers: [{ id: "Bad_ID", path: "./model.json" }] });
+    expect(CssDocConfigFile.loadFile(file).getErrorSummary()).toContain("/providers/0/id");
+    writeConfigFile(file, {
+      providers: [
+        { id: "design-system", path: "./first.json" },
+        { id: "design-system", path: "./second.json" },
+      ],
+    });
+    expect(CssDocConfigFile.loadFile(file).getErrorSummary()).toContain(
+      'Duplicate provider ID "design-system"',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("prose settings inherit, reset, and report unknown tags during loading", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prose-"));
   const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);

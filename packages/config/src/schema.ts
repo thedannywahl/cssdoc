@@ -203,6 +203,11 @@ export const cssDocSchema: Record<string, unknown> = {
         additionalProperties: false,
         required: ["path"],
         properties: {
+          id: {
+            type: "string",
+            pattern: LOWERCASE_HYPHENATED_NAME.source,
+            description: "Consumer-side identity used by provider-qualified references.",
+          },
           path: {
             type: "string",
             description:

@@ -250,6 +250,11 @@
           "path"
         ],
         "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "description": "Consumer-side identity used by provider-qualified references."
+          },
           "path": {
             "type": "string",
             "description": "Path to the provider's model.json or a source stylesheet — relative (starts with .) or a package specifier."
