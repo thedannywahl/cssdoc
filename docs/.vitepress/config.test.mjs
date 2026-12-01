@@ -16,6 +16,10 @@ const headFor = (page) =>
     siteData: { title: "Site", description: "Site description" },
   });
 
+test("the site disables live announcements for version banners", () => {
+  expect(config.themeConfig.banner.role).toBe(false);
+});
+
 test("the 0.18 archive has its own routes and navigation", () => {
   expect(config.themeConfig.versioning.routes["0.18"]).toContain(
     "0.18/guide/modifier-conventions.md",

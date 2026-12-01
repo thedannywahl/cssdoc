@@ -65,7 +65,10 @@ const rules = [
 
 function setup(relativePath, versioning, kind, layout = "doc") {
   const route = reactive({ data: { relativePath, frontmatter: { layout } } });
-  const theme = ref({ versioning, banner: { rules: structuredClone(rules) } });
+  const theme = ref({
+    versioning,
+    banner: { role: false, rules: structuredClone(rules) },
+  });
   vitepress.router = { route };
   vitepress.data = {
     theme,
@@ -104,6 +107,7 @@ test("the installed plugin retains same-page release links and latest-home fallb
     "next",
   );
   await settle();
+  expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
   route.data.relativePath = "1.0.0/guide/new-page.md";
   await settle();
@@ -167,5 +171,6 @@ test("current docs can use frontmatter without showing release-specific rules", 
   expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
   route.data.frontmatter.banner = { message: "Page announcement" };
   await settle();
+  expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(globalThis.document.querySelector(".VPBanner")?.textContent).toBe("Page announcement");
 });

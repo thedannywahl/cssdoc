@@ -308,7 +308,8 @@ const config: VitepressConfigInterface & {
   },
   themeConfig: {
     banner: {
-      position: "page-bottom",
+      position: "nav-bottom",
+      role: false,
       rules: [
         {
           id: "next",
