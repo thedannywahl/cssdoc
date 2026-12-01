@@ -562,10 +562,28 @@ ${rules}`;
   });
 
   expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain(
+    "ambiguous-legacy-syntax",
+  );
+});
+
+test("reports doc-only legacy modifiers that disappear from the 1.0 CSS surface", () => {
+  const source = `/** @component button - Button.
+ * @modifier .button--busy - @interaction Toggled by JavaScript.
+ */
+.button {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
   });
+  const issue = result.report.files[0]?.issues.find((item) =>
+    item.reason.includes("no matching CSS selector"),
+  );
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(issue?.range && source.slice(issue.range.start, issue.range.end)).toContain(
+    "@modifier .button--busy",
+  );
 });
 
 test("leaves already-positional example headers unchanged", () => {

@@ -2436,6 +2436,33 @@ function inspectMissingProseDividers(
   return issues;
 }
 
+/** Reports legacy modifier annotations that no longer contribute to the resolved CSS surface. */
+function inspectUnbackedLegacyModifiers(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): SourceMigrationIssue[] {
+  return lintModel(index).flatMap((diagnostic) => {
+    if (
+      diagnostic.rule !== "surface-not-found" ||
+      diagnostic.tag !== "modifier" ||
+      diagnostic.span === undefined
+    ) {
+      return [];
+    }
+    const range = sourceRangeForSpan(source, diagnostic.span);
+    return range
+      ? [
+          {
+            code: "unsupported-legacy-syntax" as const,
+            reason:
+              "This modifier has no matching CSS selector and will no longer appear in the resolved 1.0 surface. Review the annotation and its published output.",
+            ...range,
+          },
+        ]
+      : [];
+  });
+}
+
 /** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
 function inspectLegacyTagSyntax(source: string): {
   edits: SourceMigrationEdit[];
@@ -2475,6 +2502,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...ambiguous.issues,
         ...inspectLegacyDemoTags(source, index),
         ...inspectLegacyModifierMetadata(source, index),
+        ...inspectUnbackedLegacyModifiers(source, index),
         ...summaries.issues,
         ...visibility.issues,
         ...members.issues,
