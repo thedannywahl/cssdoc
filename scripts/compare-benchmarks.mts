@@ -58,13 +58,13 @@ interface ComparisonRow {
 type SideRuns = readonly [side: "base" | "head", runs: readonly BenchmarkRun[]];
 
 /** Inputs for a comparison of repeated base and head runs. */
-export interface CompareBenchmarkRunsOptions {
+interface CompareBenchmarkRunsOptions {
   baseDirectories: string[];
   headDirectories: string[];
 }
 
 /** Result of comparing benchmark workloads across commits. */
-export interface BenchmarkComparison {
+interface BenchmarkComparison {
   baselineChanges: string[];
   rows: ComparisonRow[];
   text: string;
@@ -153,6 +153,17 @@ function readLatency(
   return latency;
 }
 
+/** Reads the latency fields from a legacy per-workload result. */
+function legacyLatency(data: unknown): BenchmarkMetric | undefined {
+  const latency = isRecord(data) ? data.latency : undefined;
+  if (!isRecord(latency) || typeof latency.mean !== "number") return undefined;
+  return {
+    mean: latency.mean,
+    rme: typeof latency.rme === "number" ? latency.rme : undefined,
+    samplesCount: typeof latency.samplesCount === "number" ? latency.samplesCount : undefined,
+  };
+}
+
 /** Reads result files from one benchmark run directory. */
 function readResults(directory: string): Map<string, BenchmarkMetric> {
   if (existsSync(resolve(directory, "vitest.json"))) {
@@ -170,17 +181,7 @@ function readResults(directory: string): Map<string, BenchmarkMetric> {
     }
     const workload = basename(entry.name, ".json");
     const data: unknown = JSON.parse(readFileSync(resolve(directory, entry.name), "utf8"));
-    const latency = isRecord(data) ? data.latency : undefined;
-    const parsedLatency =
-      isRecord(latency) && typeof latency.mean === "number"
-        ? {
-            mean: latency.mean,
-            rme: typeof latency.rme === "number" ? latency.rme : undefined,
-            samplesCount:
-              typeof latency.samplesCount === "number" ? latency.samplesCount : undefined,
-          }
-        : undefined;
-    results.set(workload, readLatency(parsedLatency, directory, workload));
+    results.set(workload, readLatency(legacyLatency(data), directory, workload));
   }
   return results;
 }

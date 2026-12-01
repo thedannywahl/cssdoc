@@ -14,7 +14,7 @@ export interface BenchmarkMetric {
 }
 
 /** The result fields consumed from one Vitest benchmark task. */
-export interface BenchmarkTask {
+interface BenchmarkTask {
   /** Stable workload identifier. */
   name: string;
   /** Latency distribution. */
@@ -26,7 +26,7 @@ export interface BenchmarkTask {
 }
 
 /** The value shape written to Bencher's JSON format. */
-export interface BencherMetric {
+interface BencherMetric {
   /** Latency measurement. */
   latency: { value: number };
   /** Throughput measurement. */
@@ -34,7 +34,7 @@ export interface BencherMetric {
 }
 
 /** All Bencher workload metrics, keyed by stable workload ID. */
-export type BencherMetrics = Record<string, BencherMetric>;
+type BencherMetrics = Record<string, BencherMetric>;
 
 /** Narrows JSON objects without trusting `JSON.parse`'s return type. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -83,39 +83,42 @@ function requiredArray(value: Record<string, unknown>, key: string): unknown[] {
   return field;
 }
 
+/** Extracts task objects from one assertion's benchmark collections. */
+function assertionTasks(test: unknown): BenchmarkTask[] {
+  if (!isRecord(test)) throw new TypeError("Invalid Vitest benchmark test result.");
+  const benchmarks = test.benchmarks === undefined ? [] : test.benchmarks;
+  if (!Array.isArray(benchmarks)) throw new TypeError("Invalid Vitest benchmark collection.");
+  return benchmarks.flatMap((benchmark) => {
+    if (!isRecord(benchmark)) throw new TypeError("Invalid Vitest benchmark entry.");
+    return requiredArray(benchmark, "tasks").map((task) => parseTask(task));
+  });
+}
+
 /** Extracts task objects from the nested Vitest report structure. */
 function collectTasks(report: unknown, directory: string): BenchmarkTask[] {
   if (!isRecord(report) || report.success !== true) {
     throw new Error(`Vitest benchmark run failed in ${directory}.`);
   }
-  const tasks: BenchmarkTask[] = [];
-  for (const file of requiredArray(report, "testResults")) {
+  return requiredArray(report, "testResults").flatMap((file) => {
     if (!isRecord(file)) throw new TypeError("Invalid Vitest benchmark test file.");
-    for (const test of requiredArray(file, "assertionResults")) {
-      if (!isRecord(test)) throw new TypeError("Invalid Vitest benchmark test result.");
-      const benchmarks = test.benchmarks === undefined ? [] : test.benchmarks;
-      if (!Array.isArray(benchmarks)) {
-        throw new TypeError("Invalid Vitest benchmark collection.");
-      }
-      for (const benchmark of benchmarks) {
-        if (!isRecord(benchmark)) throw new TypeError("Invalid Vitest benchmark entry.");
-        for (const task of requiredArray(benchmark, "tasks")) tasks.push(parseTask(task));
-      }
-    }
-  }
-  return tasks;
+    return requiredArray(file, "assertionResults").flatMap((test) => assertionTasks(test));
+  });
 }
 
-/** Validates one task and converts its measurements to Bencher units. */
-function toBencherMetric(
+/** Validates the measured distributions before converting their units. */
+function measuredTask(
   name: string,
   result: BenchmarkTask,
-  lookupsPerBatch: number,
-): BencherMetric {
-  const { latency, throughput, totalTime } = result;
-  const mean = latency?.mean;
-  const samplesCount = latency?.samplesCount;
-  const throughputMean = throughput?.mean;
+): {
+  mean: number;
+  samplesCount: number;
+  throughputMean: number;
+  totalTime: number;
+} {
+  const mean = result.latency?.mean;
+  const samplesCount = result.latency?.samplesCount;
+  const throughputMean = result.throughput?.mean;
+  const { totalTime } = result;
   if (
     mean === undefined ||
     samplesCount === undefined ||
@@ -124,6 +127,16 @@ function toBencherMetric(
   ) {
     throw new Error(`Incomplete benchmark result: ${name}.`);
   }
+  return { mean, samplesCount, throughputMean, totalTime };
+}
+
+/** Validates one task and converts its measurements to Bencher units. */
+function toBencherMetric(
+  name: string,
+  result: BenchmarkTask,
+  lookupsPerBatch: number,
+): BencherMetric {
+  const { mean, samplesCount, throughputMean, totalTime } = measuredTask(name, result);
   const batchSize = name.startsWith("query-") ? lookupsPerBatch : 1;
   const nanoseconds = (mean * 1_000_000) / batchSize;
   const operationsPerSecond = throughputMean * batchSize;
