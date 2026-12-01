@@ -1,11 +1,20 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { build, type Metafile } from "esbuild";
+import { parseSync } from "vite";
 import { expect, test } from "vite-plus/test";
 
 const workspaceRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -111,6 +120,22 @@ function collectBundleSourcePaths(
     const map = maps.pop()!;
     if (visited.has(map)) continue;
     visited.add(map);
+    if (!existsSync(map)) {
+      const file = map.slice(0, -".map".length);
+      const parsed = parseSync(file, readFileSync(file, "utf8"));
+      if (
+        parsed.errors.length === 0 &&
+        parsed.program.body.every(
+          (statement) =>
+            statement.type === "ImportDeclaration" ||
+            statement.type === "ExportAllDeclaration" ||
+            (statement.type === "ExportNamedDeclaration" && statement.declaration === null),
+        )
+      ) {
+        continue;
+      }
+      throw new Error(`Missing source map for non-facade module: ${file}`);
+    }
     const sources = sourceMapPaths(map);
     paths.push(...sources);
     maps.push(
@@ -177,12 +202,54 @@ test("the published lite entry and its shared chunks exclude Markdown and model 
     metafile: true,
   });
   const inputs = Object.keys(graph.metafile.inputs);
-  const chunkMaps = inputs
-    .filter((path) => path.startsWith("packages/core/dist/") && !path.endsWith("/lite.mjs"))
-    .map((path) => resolve(workspaceRoot, `${path}.map`));
-  const paths = [...inputs, ...chunkMaps.flatMap((path) => sourceMapPaths(path))];
+  const paths = collectBundleSourcePaths(
+    workspaceRoot,
+    resolve(workspaceRoot, "packages/core/dist/lite.mjs"),
+    inputs,
+    [],
+  );
   expect(paths.filter((path) => isMarkdownEngine(path))).toEqual([]);
   expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
+});
+
+test("the published bundle audit follows entry and transitive shared source maps", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-lite-maps-"));
+  try {
+    const coreDist = join(root, "packages/core/dist");
+    const dependencyDist = join(root, "packages/dependency/dist");
+    mkdirSync(coreDist, { recursive: true });
+    mkdirSync(dependencyDist, { recursive: true });
+    writeFileSync(
+      join(coreDist, "lite.mjs.map"),
+      JSON.stringify({ sources: ["../../../node_modules/mdast-util-from-markdown/index.js"] }),
+    );
+    writeFileSync(
+      join(coreDist, "shared.mjs.map"),
+      JSON.stringify({ sources: ["../../dependency/dist/dependency.mjs"] }),
+    );
+    writeFileSync(
+      join(dependencyDist, "dependency.mjs.map"),
+      JSON.stringify({ sources: ["../../../node_modules/arktype/index.js"] }),
+    );
+    const paths = collectBundleSourcePaths(
+      root,
+      join(coreDist, "lite.mjs"),
+      ["packages/core/dist/lite.mjs", "packages/core/dist/shared.mjs"],
+      [],
+    );
+    expect(paths.some((path) => isMarkdownEngine(path))).toBe(true);
+    expect(paths.some((path) => isModelValidator(path))).toBe(true);
+
+    const facade = join(coreDist, "facade.mjs");
+    writeFileSync(facade, 'export { value } from "./shared.mjs";');
+    expect(() => collectBundleSourcePaths(root, facade, [], [])).not.toThrow();
+    writeFileSync(facade, "export const value = 1;");
+    expect(() => collectBundleSourcePaths(root, facade, [], [])).toThrow(
+      "Missing source map for non-facade module",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("phase two bundle gate reports scanner, lite, full core, and CodeMirror sizes", async () => {
