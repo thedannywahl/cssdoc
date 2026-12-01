@@ -43,10 +43,7 @@ import {
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
   CSSDOC_ANNOTATION_MARKER,
-  CSSDOC_CANONICAL_AND_NOTE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  CSSDOC_INLINE_LINK_CONTENT,
-  CSSDOC_LEGACY_INLINE_LINK,
   CSSDOC_PRIVATE_INLINE,
   LEADING_BRACKET as REGEX_LEADING_BRACKET,
   LEADING_DOT as REGEX_LEADING_DOT,
@@ -112,12 +109,6 @@ const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
 const LEADING_BRACKET: RegExp = REGEX_LEADING_BRACKET;
 /** Reuses the shared trailing-bracket pattern. */
 const TRAILING_BRACKET: RegExp = REGEX_TRAILING_BRACKET;
-/** Reuses the legacy inline-link grammar. */
-const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
-/** Matches inline-link syntax within surrounding prose. */
-const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
-/** Reuses the bare canonical-reference grammar. */
-const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
 /** Parses a block tag name and its remaining text. */
 const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.BLOCK_HEADER"]
@@ -604,42 +595,6 @@ function splitCommentLines(raw: string): string[] {
 /** Removes selector framing from a canonical reference. */
 function normalizeCanonical(value: string): string {
   return value.replace(LEADING_DOT, "").replace(LEADING_BRACKET, "").replace(TRAILING_BRACKET, "");
-}
-
-/**
- * Parse a modifier replacement reference and its accompanying prose.
- *
- * @param raw - The annotation body.
- * @param allowBareCanonical - Whether a bare reference can stand in for an inline link.
- * @returns The normalized reference and optional note.
- */
-export function parseCanonicalAndNote(
-  raw: string,
-  allowBareCanonical: boolean,
-): {
-  /** Reference without its class or attribute selector framing. */
-  canonical?: string;
-  /** Prose remaining after the reference. */
-  note?: string;
-} {
-  const trimmed = raw.trim();
-
-  const link = LINK.exec(trimmed);
-  if (link) {
-    const canonical = normalizeCanonical(requiredCapture(link.groups.reference));
-
-    const note = trimmed.replace(LINK_TEXT, "").trim() || undefined;
-    return { canonical, note };
-  }
-  if (allowBareCanonical) {
-    const bare = BARE.exec(trimmed);
-    if (bare) {
-      const canonical = normalizeCanonical(requiredCapture(bare.groups.reference));
-      const note = requiredCapture(bare.groups.note).trim() || undefined;
-      return { canonical, note };
-    }
-  }
-  return { note: trimmed || undefined };
 }
 
 /** Recognizes standalone modifier metadata after a selector. */

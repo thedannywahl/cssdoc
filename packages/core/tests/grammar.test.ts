@@ -3,7 +3,6 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
 import {
-  parseCanonicalAndNote,
   parsePlainDocComment,
   parseStructure,
   splitModifierArg,
@@ -119,7 +118,6 @@ test("parses modifier status markers and selector aliases", () => {
     selector: ".card > button",
     name: "button",
   });
-  expect(parseCanonicalAndNote("guidance only", false)).toEqual({ note: "guidance only" });
 });
 
 test("keeps dividers inside CSS subjects and queries out of descriptions", () => {
@@ -346,13 +344,6 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
   expect(doc.modifiers.get("item--interaction")).toMatchObject({ interaction: true });
   expect(doc.modifiers.get("item--affects")?.description).toBe("@affects child.expanded");
   expect(doc.exampleLabels?.[0]).toEqual(["docs"]);
-  expect(parseCanonicalAndNote("", true)).toEqual({ note: undefined });
-  expect(parseCanonicalAndNote(".new", true)).toEqual({ canonical: "new", note: undefined });
-  expect(parseCanonicalAndNote("{@link .new}", false)).toEqual({
-    canonical: "new",
-    note: undefined,
-  });
-  expect(parseCanonicalAndNote("!not-a-reference", true)).toEqual({ note: "!not-a-reference" });
 });
 
 test("records selector metadata, decorators, and description-free declarations", () => {
