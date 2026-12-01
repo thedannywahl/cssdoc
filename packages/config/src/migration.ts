@@ -1334,27 +1334,37 @@ function legacyPropertySyntaxReason(tag: AuthoredDocTag): string | undefined {
     : undefined;
 }
 
+/** Reports legacy element profile prefixes rather than treating them as element names. */
+function legacyElementProfileReason(tag: AuthoredDocTag): string | undefined {
+  if (tag.name.toLowerCase() !== "element") return undefined;
+  const argument = tag.argument.trim();
+  const colon = argument.indexOf(":");
+  if (colon < 1) return undefined;
+  const profile = argument.slice(0, colon).trim();
+  if (firstHeaderToken(profile) !== profile || !argument.slice(colon + 1).trim()) return undefined;
+  return "Review the legacy element profile prefix and move it to {@profile name} metadata.";
+}
+
 /** Reports removed demo integration and legacy property syntax needing author review. */
+function inspectLegacyUnsupportedTag(source: string, tag: AuthoredDocTag): SourceMigrationIssue[] {
+  const demo = tag.name.toLowerCase() === "demo";
+  const reason = demo
+    ? 'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.'
+    : (legacyPropertySyntaxReason(tag) ?? legacyElementProfileReason(tag));
+  if (!reason || tag.span === undefined) return [];
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) return [];
+  return [
+    { code: demo ? "manual-integration-update" : "unsupported-legacy-syntax", reason, ...range },
+  ];
+}
+
+/** Reports removed integration and unsupported legacy tag syntax. */
 function inspectLegacyUnsupportedTags(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): SourceMigrationIssue[] {
-  const issues: SourceMigrationIssue[] = [];
-  for (const tag of authoredDocTags(index)) {
-    const demo = tag.name.toLowerCase() === "demo";
-    const reason = demo
-      ? 'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.'
-      : legacyPropertySyntaxReason(tag);
-    if (!reason || tag.span === undefined) continue;
-    const range = sourceRangeForSpan(source, tag.span);
-    if (range === undefined) continue;
-    issues.push({
-      code: demo ? "manual-integration-update" : "unsupported-legacy-syntax",
-      reason,
-      ...range,
-    });
-  }
-  return issues;
+  return authoredDocTags(index).flatMap((tag) => inspectLegacyUnsupportedTag(source, tag));
 }
 
 /** Returns the safe 1.0 header replacement for a legacy prose tag. */

@@ -130,6 +130,7 @@ for review. It adds the required divider to safe legacy `@example` tags and conv
 `@example labels=[...]` headers to positional labels without changing example bodies. It flags
 invalid example headers, removed `{@label}` tags, standalone `@interaction`/`@alias` metadata, and
 removed `@demo` integrations for manual updates.
+Legacy `@element` profile prefixes are also reported for conversion to `{@profile ...}`.
 It writes a pending
 `.cssdoc-source-migration-journal.json` before editing, then records outcomes in
 `.cssdoc-source-migration-report.json`. Resume interrupted or reviewed runs with:

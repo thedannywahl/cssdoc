@@ -839,6 +839,32 @@ test.each(["\n", "\r\n"])(
   },
 );
 
+test("reports legacy element profile prefixes for review", () => {
+  const source =
+    "/** @component card\n * @element compact: span, button - Controls.\n */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  });
+  const issue = result.report.files[0]?.issues.find((item) =>
+    item.reason.includes("legacy element profile"),
+  );
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(issue?.code).toBe("unsupported-legacy-syntax");
+  expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toContain(
+    "@element compact: span, button",
+  );
+  expect(result.content).toContain("@element compact: span, button - Controls.");
+  const modern = source.replace("compact: span, button", "span, button {@profile compact}");
+  const modernResult = migrateCssDocDirectivesText(modern, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  });
+  expect(modernResult.report.files[0]?.issues.map(({ reason }) => reason)).not.toContain(
+    expect.stringContaining("legacy element profile"),
+  );
+});
+
 test("reports a legacy summary when the record already has a summary", () => {
   const source = [
     "/**",
