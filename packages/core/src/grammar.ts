@@ -296,7 +296,7 @@ export interface DocModifier {
    * The canonical modifier from `{@replacement ...}`, without its leading selector punctuation.
    */
   deprecatedCanonical?: string;
-  /** Original selector supplied in {@replacement}. */
+  /** Original selector supplied in `{@replacement}`. */
   deprecatedTarget?: string;
   /** The canonical modifier from `{@alias ...}`, without its leading selector punctuation. */
   aliasCanonical?: string;

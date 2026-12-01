@@ -1370,7 +1370,13 @@ function modifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): 
 }
 
 /** Builds a documentation-name claim only when its selector is CSS-backed. */
-function surfaceNameClaim(info: RecordInfo, index: CssDocIndex, tag: AuthoredRecordTag) {
+function surfaceNameClaim(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+):
+  | { kind: "modifier" | "part" | "wrapper"; name: string; key: string; tag: AuthoredRecordTag }
+  | undefined {
   const kind = tag.canonicalName;
   if (
     !tag.known ||
