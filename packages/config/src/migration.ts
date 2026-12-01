@@ -1963,6 +1963,23 @@ function inspectLegacyModifierRelationship(
   }
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
   const edit = legacyModifierLinkEdit(source, index, record, tag, prose);
+  if (edit && prose.startsWith("@alias ")) {
+    const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
+      start: 0,
+      end: source.length,
+    };
+    return {
+      edits: [edit],
+      issues: [
+        {
+          code: "ambiguous-legacy-syntax",
+          reason:
+            "The migrated alias is an authored relationship, not CSS-proven equivalence. Review its endpoints and published output.",
+          ...range,
+        },
+      ],
+    };
+  }
   if (edit) return { edits: [edit], issues: [] };
   const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
     start: 0,
