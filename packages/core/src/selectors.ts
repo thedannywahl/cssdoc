@@ -235,8 +235,15 @@ function normalizedSelectorKey(ast: Extract<CssNode, { type: "Selector" }>): Sel
   return { status: "valid", key: generate(ast) };
 }
 
+/** Bounded cache shared by repeated selector identity queries. */
+const selectorKeys = new Map<string, SelectorKey>();
+/** Maximum number of cached identities. */
+const SELECTOR_CACHE_LIMIT = 512;
+/** Avoid retaining unusually large authored selectors. */
+const MAX_CACHED_SELECTOR_LENGTH = 2048;
+
 /** Parses and canonicalizes one selector-backed member subject. */
-export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
+function parseSelectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
   try {
     const ast = parse(input, {
       context: "selector",
@@ -252,6 +259,22 @@ export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKe
     if (error instanceof SyntaxError) return { status: "invalid" };
     throw error;
   }
+}
+
+/** Parses and canonicalizes one selector-backed member subject. */
+export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
+  if (input.length > MAX_CACHED_SELECTOR_LENGTH) return parseSelectorKey(input, kind);
+  const cacheKey = `${kind}\0${input}`;
+  let result = selectorKeys.get(cacheKey);
+  if (result === undefined) {
+    result = parseSelectorKey(input, kind);
+    if (selectorKeys.size >= SELECTOR_CACHE_LIMIT) {
+      const oldest = selectorKeys.keys().next().value;
+      if (oldest !== undefined) selectorKeys.delete(oldest);
+    }
+    selectorKeys.set(cacheKey, result);
+  }
+  return { ...result };
 }
 
 /** Result of matching an authored subject against a record's CSS selectors. */
