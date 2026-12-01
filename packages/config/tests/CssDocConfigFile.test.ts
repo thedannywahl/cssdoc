@@ -29,6 +29,7 @@ test("reports malformed JSON, missing extends packages, and circular config chai
     const config = CssDocConfigFile.loadFile(path);
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Circular extends reference");
+    expect(config.getErrorSummary()).toContain(`${path} -> ${join(dir, "parent.json")} -> ${path}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

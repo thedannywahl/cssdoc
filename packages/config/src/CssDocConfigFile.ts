@@ -1310,7 +1310,7 @@ export class CssDocConfigFile {
       });
 
     if (visited.has(filePath)) {
-      messages.push("Circular extends reference; skipped.");
+      messages.push(`Circular extends reference: ${[...visited, filePath].join(" -> ")}.`);
       return empty(false);
     }
     visited.add(filePath);
