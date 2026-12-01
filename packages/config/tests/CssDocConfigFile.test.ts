@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -233,6 +233,32 @@ test("cached loading rejects invalid configs without caching the failure", () =>
     const config = load(dir);
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(load(dir)).toBe(config);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("cached loading refreshes inherited files and discovers nearer configs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-refresh-"));
+  const nested = join(dir, "nested");
+  const configPath = join(dir, "cssdoc.json");
+  const basePath = join(dir, "base.json");
+  const nestedPath = join(nested, "cssdoc.json");
+  try {
+    mkdirSync(nested);
+    writeConfigFile(basePath, { rules: { "missing-summary": "warn" } });
+    writeConfigFile(configPath, { extends: ["./base.json"] });
+    const load = createConfigLoader();
+    const original = load(nested);
+    expect(load(nested)).toBe(original);
+    writeConfigFile(basePath, { rules: { "missing-summary": "error" } });
+    expect(load(nested).ruleSeverities["missing-summary"]).toBe("error");
+    writeConfigFile(nestedPath, { rules: { "missing-summary": "off" } });
+    expect(load(nested).ruleSeverities["missing-summary"]).toBe("off");
+    rmSync(nestedPath);
+    expect(load(nested).ruleSeverities["missing-summary"]).toBe("error");
+    writeConfigFile(configPath, { rules: { "missing-summary": "warn" } });
+    expect(load(nested).ruleSeverities["missing-summary"]).toBe("warn");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

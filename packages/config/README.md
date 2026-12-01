@@ -124,8 +124,9 @@ remarks are private by default; other kinds are public. Custom kinds must be ena
 
 `loadForFolder` walks up from a folder to the nearest `cssdoc.json`. A missing file yields a
 `fileNotFound` instance (not an error); a malformed one collects messages on `getErrorSummary()`
-instead of throwing. `createConfigLoader()` returns a folder-scoped loader that caches valid
-configurations and throws with the error summary for an invalid config or inherited layer.
+instead of throwing. `createConfigLoader()` returns a loader that caches valid configurations, refreshes them when a
+config or inherited layer changes, and throws with the error summary for an invalid config or
+inherited layer. It discovers newly added or removed nearer configs on each lookup.
 
 ## Migrating a config
 

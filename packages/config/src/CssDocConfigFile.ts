@@ -574,6 +574,20 @@ export const CSSDOC_CONFIG_FILENAMES = ["cssdoc.json", "cssdoc.jsonc"] as const;
 /** The primary config file name (`cssdoc.json`). See {@link CSSDOC_CONFIG_FILENAMES} for all names. */
 export const CSSDOC_CONFIG_FILENAME: string = CSSDOC_CONFIG_FILENAMES[0];
 
+/** Finds the nearest configuration path without loading its contents. */
+export function findConfigFile(folderPath: string): string | undefined {
+  let current = resolve(folderPath);
+  const { root } = parsePath(current);
+  for (;;) {
+    for (const name of CSSDOC_CONFIG_FILENAMES) {
+      const candidate = resolve(current, name);
+      if (existsSync(candidate)) return candidate;
+    }
+    if (current === root) return undefined;
+    current = dirname(current);
+  }
+}
+
 /** Constructor state after parsing, validation, and parent-config resolution. */
 interface ConfigFileInit extends AuthoredParserSettings {
   filePath: string;
@@ -1261,16 +1275,8 @@ export class CssDocConfigFile {
    * @returns The nearest config file, or a `fileNotFound` instance rooted at `folderPath`.
    */
   static loadForFolder(folderPath: string): CssDocConfigFile {
-    let current = resolve(folderPath);
-    const { root } = parsePath(current);
-    for (;;) {
-      for (const name of CSSDOC_CONFIG_FILENAMES) {
-        const candidate = resolve(current, name);
-        if (existsSync(candidate)) return CssDocConfigFile.loadFileRecursive(candidate, new Set());
-      }
-      if (current === root) break;
-      current = dirname(current);
-    }
+    const path = findConfigFile(folderPath);
+    if (path !== undefined) return CssDocConfigFile.loadFileRecursive(path, new Set());
     return new CssDocConfigFile({
       filePath: resolve(folderPath, CSSDOC_CONFIG_FILENAME),
       fileNotFound: true,
