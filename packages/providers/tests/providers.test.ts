@@ -410,6 +410,24 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
+test("empty prose diagnostics respect their tag-scoped severities at tag boundaries", () => {
+  const sourceIndex = createIndex(`/** @component button - Button.
+ * @remarks -
+ * @example -
+ */
+.button {}`);
+  const diagnostics = lintModel(
+    sourceIndex,
+    resolveRuleSeverities({ "empty-prose": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { remarks: { "empty-prose": "off" }, example: { "empty-prose": "error" } },
+  ).filter(({ rule }) => rule === "empty-prose");
+  expect(diagnostics).toMatchObject([{ tag: "example", severity: "error" }]);
+});
+
 test("modifier header metadata requires appropriate arguments and a deprecation marker", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @modifier .button--a {@interaction unexpected} - A.

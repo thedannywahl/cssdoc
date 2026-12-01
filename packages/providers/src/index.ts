@@ -554,6 +554,7 @@ function emptyProseDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic 
     `Block tag "@${tag.name}" has an empty prose body.`,
     recordName,
     authoredTagRange(tag, position, position),
+    tag.canonicalName,
   );
 }
 
