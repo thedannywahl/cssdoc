@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -16,6 +17,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 
+vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn(() => "commit-id\n") }));
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -100,7 +102,7 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
     "# Frozen API\n",
   );
   expect(existsSync(join(root, "docs/releases/1.0.0/playground/dist/playground.js"))).toBe(true);
-  await syncDocsVersion(root, "1.0.0");
+  await syncDocsVersion(root, "1.0.0", undefined, true);
 });
 
 test("rejects schema replacement and leaves the release registry unchanged", async () => {
@@ -108,7 +110,32 @@ test("rejects schema replacement and leaves the release registry unchanged", asy
   await syncDocsVersion(root, "1.0.0-beta.1");
   const before = readFileSync(registry, "utf8");
   writeFileSync(schema, "{}\n");
-  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("Refusing to overwrite");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
+    "Refusing to overwrite",
+  );
+  expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("resuming requires the same prepared release tag at HEAD", async () => {
+  const { root, registry } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const before = readFileSync(registry, "utf8");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already next");
+  vi.mocked(execFileSync).mockReturnValueOnce("head\n").mockReturnValueOnce("other\n");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
+    "doesn't point to HEAD",
+  );
+  await expect(syncDocsVersion(root, "1.0.0-beta.1", "other", true)).rejects.toThrow(
+    "unprepared release",
+  );
+  vi.mocked(execFileSync)
+    .mockReturnValueOnce("head\n")
+    .mockImplementationOnce(() => {
+      throw new Error("missing release tag");
+    });
+  await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
+    "missing release tag",
+  );
   expect(readFileSync(registry, "utf8")).toBe(before);
 });
 

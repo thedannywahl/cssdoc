@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -15,7 +16,7 @@ import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
-import { advanceDocsVersion } from "./release-version.mts";
+import { advanceDocsVersion, releaseChannel } from "./release-version.mts";
 
 /** Retained whenever a release rewrites the registry. */
 const REGISTRY_HEADER =
@@ -26,37 +27,30 @@ export async function syncDocsVersion(
   root: string,
   version: string,
   npmTag?: string,
+  resume = false,
 ): Promise<void> {
+  releaseChannel(version, npmTag);
   const registry = join(root, "docs/.vitepress/versions.jsonc");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
-  const next = advanceDocsVersion(state, version, npmTag);
-  const stable = !next.next;
-  const key = next.next ?? next.latest;
   const releases = join(root, "docs/releases");
   const target = join(releases, version);
   const schemas = {
     cssdoc: readFileSync(join(root, "packages/config/cssdoc.schema.json"), "utf8"),
     model: `${JSON.stringify(cssDocSchema, null, 2)}\n`,
   };
-  if (existsSync(target)) {
-    verifySnapshot(target, schemas, stable);
-  } else {
-    mkdirSync(releases, { recursive: true });
-    const staging = mkdtempSync(join(releases, ".staging-"));
-    try {
-      mkdirSync(join(staging, "snapshot"));
-      for (const [name, content] of Object.entries(schemas)) {
-        writeFileSync(join(staging, "snapshot", `${name}.schema.json`), content);
-      }
-      if (stable) {
-        const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
-        await snapshotRelease(root, staging, { key, version });
-      }
-      renameSync(staging, target);
-    } finally {
-      rmSync(staging, { recursive: true, force: true });
+  if (resume) {
+    const active = state.versions[state.next ?? state.latest];
+    if (active?.release !== version || (npmTag !== undefined && active.npmTag !== npmTag)) {
+      throw new Error(`Cannot resume an unprepared release ${version}`);
     }
+    assertResumeTag(root, version);
+    verifySnapshot(target, schemas, !state.next);
+    return;
   }
+  const next = advanceDocsVersion(state, version, npmTag);
+  const stable = !next.next;
+  const key = next.next ?? next.latest;
+  await captureSnapshot(root, version, key, schemas, stable);
   const writeRegistry = () => {
     const temporary = mkdtempSync(join(dirname(registry), ".registry-"));
     try {
@@ -73,6 +67,50 @@ export async function syncDocsVersion(
   } else {
     writeRegistry();
   }
+}
+
+/** Captures a release snapshot or verifies an existing identical snapshot. */
+async function captureSnapshot(
+  root: string,
+  version: string,
+  key: string,
+  schemas: Record<string, string>,
+  stable: boolean,
+): Promise<void> {
+  const releases = join(root, "docs/releases");
+  const target = join(releases, version);
+  if (existsSync(target)) {
+    verifySnapshot(target, schemas, stable);
+    return;
+  }
+  mkdirSync(releases, { recursive: true });
+  const staging = mkdtempSync(join(releases, ".staging-"));
+  try {
+    mkdirSync(join(staging, "snapshot"));
+    for (const [name, content] of Object.entries(schemas)) {
+      writeFileSync(join(staging, "snapshot", `${name}.schema.json`), content);
+    }
+    if (stable) {
+      const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
+      await snapshotRelease(root, staging, { key, version });
+    }
+    renameSync(staging, target);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+/** Only an existing release tag at HEAD can resume an already prepared release. */
+function assertResumeTag(root: string, version: string): void {
+  const head = execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  const tag = execFileSync("git", ["rev-parse", "--verify", `refs/tags/v${version}^{commit}`], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  if (tag !== head) throw new Error(`Release tag v${version} doesn't point to HEAD`);
 }
 
 /** Publishes a frozen current tree, restoring both source locations if promotion fails. */
@@ -139,12 +177,14 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const state = parseDocsVersions(
     readFileSync(join(root, "docs/.vitepress/versions.jsonc"), "utf8"),
   );
-  if (process.argv[2] !== "--check") {
-    throw new Error("Usage: node scripts/sync-docs-version.mts --check");
-  }
   const { version } = type({ version: "string" }).assert(
     JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
   );
+  if (process.argv[2] === "--resume") {
+    await syncDocsVersion(root, version, undefined, true);
+  } else if (process.argv[2] !== "--check") {
+    throw new Error("Usage: node scripts/sync-docs-version.mts --check|--resume");
+  }
   const active = state.versions[state.next ?? state.latest];
   if (active?.release !== version) {
     throw new Error(`Docs release does not match package version ${version}`);

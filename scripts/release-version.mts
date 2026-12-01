@@ -73,6 +73,16 @@ function compareIdentifiers(left: string | undefined, right: string | undefined)
 }
 
 /** Rejects invalid registry pointers and release regressions. */
+function assertNewerRelease(version: string, previous: string, location: "current" | "next"): void {
+  const order = compareReleases(version, previous);
+  if (order === 0) throw new Error(`Release ${version} is already ${location}`);
+  if (order < 0) {
+    const hint = location === "next" ? "; use its release branch" : "";
+    throw new Error(`Release ${version} is older than ${location} ${previous}${hint}`);
+  }
+}
+
+/** Rejects invalid registry pointers and release regressions. */
 function assertReleaseProgress(
   state: DocsReleaseState,
   candidate: ReturnType<typeof releaseChannel>,
@@ -83,16 +93,9 @@ function assertReleaseProgress(
   if (state.next && !Object.hasOwn(state.versions, state.next)) {
     throw new Error(`Missing next documentation version: ${state.next}`);
   }
-  const stable = state.versions[state.latest];
-  if (compareReleases(candidate.version, stable.release) < 0) {
-    throw new Error(`Release ${candidate.version} is older than current ${stable.release}`);
-  }
+  assertNewerRelease(candidate.version, state.versions[state.latest].release, "current");
   const next = state.next ? state.versions[state.next] : undefined;
-  if (next && compareReleases(candidate.version, next.release) < 0) {
-    throw new Error(
-      `Release ${candidate.version} is older than next ${next.release}; use its release branch`,
-    );
-  }
+  if (next) assertNewerRelease(candidate.version, next.release, "next");
 }
 
 /** Keeps stable patches on their existing route while allowing a patch preview beside them. */
@@ -132,7 +135,7 @@ function previewEditorVersion(
   const stable = releaseChannel(state.versions[state.latest].release);
   const previous = state.next ? state.versions[state.next] : undefined;
   const priorPatch = previous ? storedPreviewPatch(previous, stable.line) : 999;
-  const patch = previous?.release === candidate.version ? priorPatch : priorPatch + 1;
+  const patch = priorPatch + 1;
   if (!Number.isSafeInteger(patch)) throw new TypeError("VS Code preview version exhausted");
   return { version: `${stable.line}.${patch}`, serverVersion: candidate.version };
 }

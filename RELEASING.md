@@ -73,7 +73,9 @@ Stable releases also retain their guides, generated API, navigation, and a self-
 under `docs/releases/<release>/`. The playground bundles the candidate before publication, so archiving doesn't
 depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
 These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
-Re-running the hook won't overwrite an existing schema with different content.
+Release versions can't be reused. To verify an already prepared release, run
+`node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
+without changing the registry or release artifacts.
 Promotion copies the frozen release docs into `docs/src/` and archives the previous current tree.
 Stable patches replace `docs/src/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.

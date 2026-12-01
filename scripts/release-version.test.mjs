@@ -34,7 +34,7 @@ test("prereleases advance next without replacing current or archived versions", 
     serverVersion: "1.0.0-rc.1",
   });
   expect(current.versions["1.0.0"]).toBeUndefined();
-  expect(advanceDocsVersion(beta, "1.0.0-beta.1", "preview")).toEqual(beta);
+  expect(() => advanceDocsVersion(beta, "1.0.0-beta.1", "preview")).toThrow("already next");
 });
 
 test("stable promotion removes next, retains old current, and freezes the promoted line", () => {
@@ -81,6 +81,7 @@ test.each([
 });
 
 test("stable patches update one line, and direct minors and majors rotate current", () => {
+  expect(() => advanceDocsVersion(current, "0.20.1")).toThrow("already current");
   const patch = advanceDocsVersion(current, "0.20.2");
   expect(patch.latest).toBe("0.20");
   expect(patch.versions["0.20"].path).toBe("src");
