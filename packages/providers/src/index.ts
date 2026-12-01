@@ -1786,7 +1786,9 @@ export function lintModel(
     ],
     effectiveSeverities,
     tagSeverities,
-    (diagnostic) => authoredTagForDiagnostic(index, diagnostic),
+    tagSeverities && Object.keys(tagSeverities).length > 0
+      ? (diagnostic) => authoredTagForDiagnostic(index, diagnostic)
+      : undefined,
   );
 }
 
