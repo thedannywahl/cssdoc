@@ -1,8 +1,22 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "vite-plus/test";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
+
+test("keeps the published model schema immutable for each format version", () => {
+  const hashes: Readonly<Record<string, string>> = {
+    "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
+  };
+  const schema = readFileSync(new URL("../src/generated/model-schema.ts", import.meta.url));
+  const hash = createHash("sha256").update(schema).digest("hex");
+  expect(hashes[CSSDOC_MODEL_SCHEMA_VERSION], "Add a fingerprint for each new model version").toBe(
+    hash,
+  );
+});
 
 test("validates parsed models without changing them", () => {
   const entries = parseCssDocs(
