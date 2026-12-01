@@ -433,10 +433,11 @@ function readJournalInput(
 function reportChangedFile(
   source: string,
   file: CssDocConfigMigrationFile,
+  sourceVersion: CssDocConfigSourceVersion,
   migrateText: MigrationTextTransform,
 ): JournalFile {
   const changed = migrateText(source, {
-    sourceVersion: "0.20.x",
+    sourceVersion,
     path: file.path,
     previousFile: file,
   }).report.files[0];
@@ -452,10 +453,11 @@ function applyMigration(
   source: string,
   file: CssDocConfigMigrationFile,
   changedFiles: string[],
+  sourceVersion: CssDocConfigSourceVersion,
   migrateText: MigrationTextTransform,
 ): JournalFile {
   const result = migrateText(source, {
-    sourceVersion: "0.20.x",
+    sourceVersion,
     path: file.path,
     previousFile: file,
   });
@@ -502,6 +504,7 @@ function writeMigrationFile(
   root: string,
   journalFile: JournalFile,
   changedFiles: string[],
+  sourceVersion: CssDocConfigSourceVersion,
   migrateText: MigrationTextTransform,
 ): JournalFile {
   const { file } = journalFile;
@@ -509,8 +512,17 @@ function writeMigrationFile(
   if ("file" in input) return input;
   const currentHash = hash(input.source);
   if (currentHash === file.afterSha256) return migrationOutcome(file, "written");
-  if (currentHash !== file.beforeSha256) return reportChangedFile(input.source, file, migrateText);
-  return applyMigration(input.resolved, input.source, file, changedFiles, migrateText);
+  if (currentHash !== file.beforeSha256) {
+    return reportChangedFile(input.source, file, sourceVersion, migrateText);
+  }
+  return applyMigration(
+    input.resolved,
+    input.source,
+    file,
+    changedFiles,
+    sourceVersion,
+    migrateText,
+  );
 }
 
 /** Finalizes the report only after every journal file has been reconciled. */
@@ -524,7 +536,13 @@ function runJournal(
   migrateText: MigrationTextTransform,
 ): CssDocConfigMigrationReport {
   for (const [index, pending] of journal.files.entries()) {
-    const outcome = writeMigrationFile(root, pending, changedFiles, migrateText);
+    const outcome = writeMigrationFile(
+      root,
+      pending,
+      changedFiles,
+      journal.sourceVersion,
+      migrateText,
+    );
     journal.files[index] = outcome;
     persistJournal(journalPath, journal);
   }
