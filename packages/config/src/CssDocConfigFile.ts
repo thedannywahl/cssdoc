@@ -1134,6 +1134,7 @@ export class CssDocConfigFile {
   readonly globalPrecedence: "base" | "global";
   private readonly authoredSettings: ConfigFileInit;
   private readonly hasCircularExtends: boolean;
+  private readonly orderedLayers: CssDocConfigFile[];
   /**
    * Presentation options merged across the `extends` chain (this file wins). Hosts read these as
    * defaults; explicit options still override. Not part of the parser `CssDocConfiguration`.
@@ -1152,6 +1153,7 @@ export class CssDocConfigFile {
     this.supportForTags = init.supportForTags;
     this.stages = init.stages;
     this.extendsFiles = init.extendsFiles;
+    this.orderedLayers = configLayers([this]);
     this.modifierConvention = init.modifierConvention;
     this.inlineComments = init.inlineComments;
     this.prose = init.prose;
@@ -1226,7 +1228,7 @@ export class CssDocConfigFile {
    * @param configuration - The configuration to mutate.
    */
   configureParser(configuration: CssDocConfiguration): void {
-    applyParserLayers(configuration, configLayers([this]));
+    applyParserLayers(configuration, this.orderedLayers);
     configuration.setInheritanceSettings(this.inheritance);
     configuration.setGlobalPrecedence(this.globalPrecedence);
   }
@@ -1250,7 +1252,7 @@ export class CssDocConfigFile {
     const severities: Record<string, RuleSeverityOverride> = {};
     const absoluteFilePath = resolve(filePath);
     const activeOverrides = new Set(this.ruleOverrides);
-    for (const layer of configLayers([this])) {
+    for (const layer of this.orderedLayers) {
       applyRuleSeverities(severities, layer.authoredSettings.rules);
       for (const override of layer.authoredSettings.overrides ?? []) {
         if (!activeOverrides.has(override)) continue;
@@ -1273,7 +1275,7 @@ export class CssDocConfigFile {
     const severities: Record<string, Record<string, RuleSeverityOverride>> = {};
     const absoluteFilePath = filePath === undefined ? undefined : resolve(filePath);
     const activeOverrides = new Set(this.ruleOverrides);
-    for (const layer of configLayers([this])) {
+    for (const layer of this.orderedLayers) {
       supersedeTagSeverities(severities, layer.authoredSettings.rules);
       applyTagRuleSeverities(severities, layer.authoredSettings.ruleSeveritiesByTag);
       for (const override of layer.authoredSettings.overrides ?? []) {
