@@ -289,6 +289,7 @@
         "patterns": ["packages/config/src/**"],
         "publicFiles": [
           "packages/config/src/index.ts",
+          "packages/config/src/migrate.ts",
           "packages/config/src/schema.ts",
           "packages/config/src/CssDocConfigFile.ts",
           "packages/config/src/project-sources.ts",

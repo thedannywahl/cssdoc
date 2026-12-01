@@ -7,8 +7,8 @@ import { parseCssDocs } from "@cssdoc/core";
 import { applyDirectives, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { CssDocConfigFile } from "../src/index.ts";
 import {
-  CssDocConfigFile,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -16,7 +16,7 @@ import {
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   recordMigrationResolution,
-} from "../src/index.ts";
+} from "../src/migrate.ts";
 
 function withProject(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-config-migration-"));

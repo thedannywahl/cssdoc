@@ -10,7 +10,7 @@ import {
   migrateConfigText,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
-} from "../src/index.ts";
+} from "../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 

@@ -14,7 +14,7 @@ import {
   type MigrateConfigFilesResult,
   type RecordMigrationResolutionOptions,
   type CssDocConfigMigrationReport,
-} from "@cssdoc/config";
+} from "@cssdoc/config/migrate";
 import { Command as CommanderCommand } from "commander";
 
 import packageMetadata from "../package.json" with { type: "json" };

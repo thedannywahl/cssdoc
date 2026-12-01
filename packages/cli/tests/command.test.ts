@@ -6,7 +6,7 @@ import type {
   MigrateCssDocDirectiveFilesOptions,
   MigrateCssDocHostConfigFilesOptions,
   RecordMigrationResolutionOptions,
-} from "@cssdoc/config";
+} from "@cssdoc/config/migrate";
 import { expect, test } from "vite-plus/test";
 
 import packageMetadata from "../package.json" with { type: "json" };

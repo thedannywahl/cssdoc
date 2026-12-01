@@ -24,6 +24,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.mjs",
+    "./migrate": "./dist/migrate.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

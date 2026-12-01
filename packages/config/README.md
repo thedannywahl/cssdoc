@@ -130,6 +130,8 @@ inherited layer. It discovers newly added or removed nearer configs on each look
 
 ## Migrating a config
 
+Import the migration APIs from `@cssdoc/config/migrate`.
+
 `migrateConfigText(source, { sourceVersion: "0.20.x", path })` returns proposed JSONC and a
 versioned report without writing files. It adds `configVersion: 1` and converts legacy
 example-filter `null` values to `"all"`. It also renames `private-member-orphaned` in global and
