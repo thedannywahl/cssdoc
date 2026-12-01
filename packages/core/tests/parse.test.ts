@@ -1252,6 +1252,37 @@ test("documentation inheritance fills public base prose and keeps private bases 
   );
 });
 
+test("unresolved inheritance chains and cycles retain only local documentation", () => {
+  const entries = parseCssDocs(
+    `/** @component a - A local.
+ * @extends b
+ */
+.a {}
+/** @component b - B local.
+ * @extends a
+ */
+.b {}
+/** @component c
+ * @extends a
+ */
+.c {}
+/** @component parent - Parent local.
+ * @extends missing
+ */
+.parent {}
+/** @component child
+ * @extends parent
+ */
+.child {}`,
+  );
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  expect(byName.get("a")?.summary).toBe("A local.");
+  expect(byName.get("b")?.summary).toBe("B local.");
+  expect(byName.get("c")?.summary).toBeUndefined();
+  expect(byName.get("child")?.summary).toBeUndefined();
+  for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
+});
+
 test.each(["append", "prepend"] as const)(
   "inheritance keeps example privacy and labels attached with %s ordering",
   (policy) => {

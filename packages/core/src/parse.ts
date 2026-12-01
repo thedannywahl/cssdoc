@@ -1988,18 +1988,22 @@ function resolveDocumentationInheritance(
     matches.push(entry);
     entriesByName.set(entry.name, matches);
   }
-  const resolved = new Map<CssDocEntry, CssDocEntry>();
+  const resolved = new Map<CssDocEntry, CssDocEntry | undefined>();
   const resolving = new Set<CssDocEntry>();
 
-  const resolve = (entry: CssDocEntry): CssDocEntry => {
-    if (resolved.has(entry)) return resolved.get(entry)!;
-    if (resolving.has(entry) || entry.visibility === "internal") return entry;
+  const resolve = (entry: CssDocEntry): CssDocEntry | undefined => {
+    if (resolved.has(entry)) return resolved.get(entry);
+    if (resolving.has(entry) || entry.visibility === "internal") return undefined;
+    if (!entry.extends?.trim()) {
+      resolved.set(entry, entry);
+      return entry;
+    }
     resolving.add(entry);
     const inherited = inheritanceBase(entry, entriesByName, resolve);
     resolving.delete(entry);
     if (!inherited) {
-      resolved.set(entry, entry);
-      return entry;
+      resolved.set(entry, undefined);
+      return undefined;
     }
 
     const copy = mergeInheritedEntry(entry, inherited, configuration);
@@ -2007,21 +2011,21 @@ function resolveDocumentationInheritance(
     return copy;
   };
 
-  return entries.map((entry) => resolve(entry));
+  return entries.map((entry) => resolve(entry) ?? entry);
 }
 
 /** Resolves an unambiguous public inheritance source. */
 function inheritanceBase(
   entry: CssDocEntry,
   entriesByName: ReadonlyMap<string, CssDocEntry[]>,
-  resolve: (entry: CssDocEntry) => CssDocEntry,
+  resolve: (entry: CssDocEntry) => CssDocEntry | undefined,
 ): CssDocEntry | undefined {
   const source = entry.extends?.trim();
   if (!source) return undefined;
   const bases = entriesByName.get(source) ?? [];
   if (bases.length !== 1 || bases[0].name === entry.name) return undefined;
   const base = resolve(bases[0]);
-  return base.visibility === "internal" ? undefined : base;
+  return base?.visibility === "internal" ? undefined : base;
 }
 
 /**
