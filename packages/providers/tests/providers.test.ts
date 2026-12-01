@@ -2008,6 +2008,27 @@ test("@affects validates each authored target and retains its source line", () =
   expect(diagnostics.some(({ message }) => message.includes("provider(remote)"))).toBe(false);
 });
 
+test("modifier relationship targets must resolve to CSS-backed modifiers", () => {
+  const css = `/** @component card
+ * @modifier .card--old {@deprecated} {@replacement .card--new} - Old.
+ * @modifier .card--alias {@alias .card--missing} - Alias.
+ * @modifier .card--invalid {@alias .card--new .other} - Invalid.
+ */
+.card {}
+.card--old {}
+.card--new {}
+.card--alias {}
+.card--invalid {}`;
+  const diagnostics = lintModel(createIndex(css)).filter(
+    (item) => item.tag === "modifier" && item.message.includes("target"),
+  );
+  expect(diagnostics.map(({ rule }) => rule)).toEqual([
+    "surface-not-found",
+    "invalid-surface-subject",
+  ]);
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([3, 4]);
+});
+
 test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
   const css = [
     "/**",

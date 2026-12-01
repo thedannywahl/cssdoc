@@ -1301,6 +1301,80 @@ function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diag
   });
 }
 
+/** Validates CSS-backed endpoints of authored modifier relationships. */
+function modifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  if (!info.selectorText.trim()) return [];
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    if (tag.canonicalName !== "modifier" || !tag.known || !tag.enabled) return [];
+    return tag.headerMetadata.flatMap((metadata) =>
+      modifierRelationshipDiagnostic(info, index, tag, metadata),
+    );
+  });
+}
+
+/** Validates one explicit alias or replacement endpoint. */
+function modifierRelationshipDiagnostic(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  metadata: AuthoredRecordTag["headerMetadata"][number],
+): Diagnostic[] {
+  if (!isRelationshipMetadata(tag, metadata)) return [];
+  const target = tag.headerText.slice(metadata.nameEnd, metadata.end - 1).trim();
+  if (!target) return [];
+  const rule = modifierTargetRule(info, index, target);
+  if (!rule) return [];
+  const details = {
+    "surface-not-found": "not defined in this record",
+    "ambiguous-surface": "ambiguous",
+    "invalid-surface-subject": "invalid",
+  };
+  return [
+    warn({
+      aspect: "modifier",
+      rule,
+      tag: "modifier",
+      message: `Modifier {@${metadata.tag}} target "${target}" is ${details[rule]}.`,
+      record: info.entry.name,
+      span: tag.span ?? info.docCommentSpan ?? info.span,
+    }),
+  ];
+}
+
+/** Filters metadata whose own grammar is valid enough to resolve. */
+function isRelationshipMetadata(
+  tag: AuthoredRecordTag,
+  metadata: AuthoredRecordTag["headerMetadata"][number],
+): boolean {
+  if (!metadata.closed || (metadata.tag !== "alias" && metadata.tag !== "replacement")) {
+    return false;
+  }
+  return (
+    metadata.tag !== "replacement" ||
+    tag.headerMetadata.some((item) => item.tag === "deprecated" && item.closed)
+  );
+}
+
+/** Classifies a relationship target against this record's CSS-backed modifiers. */
+function modifierTargetRule(
+  info: RecordInfo,
+  index: CssDocIndex,
+  target: string,
+): "invalid-surface-subject" | "surface-not-found" | "ambiguous-surface" | undefined {
+  const selector = [".", "[", "#", ":"].some((prefix) => target.startsWith(prefix))
+    ? target
+    : index.matcher.selectorFor(target);
+  const key = normalizeSelectorMemberSubject(selector, "modifier");
+  if (key.status === "unsupported") return undefined;
+  if (key.status === "invalid") return "invalid-surface-subject";
+  const matches = modifiersMatchingSelector(info.entry.modifiers, key.key, (name) =>
+    index.matcher.selectorFor(name),
+  );
+  if (matches.length === 0) return "surface-not-found";
+  if (matches.length > 1) return "ambiguous-surface";
+  return undefined;
+}
+
 /** Parses custom-media and shorthand structure record references. */
 function parseStructureRecordRef(selector: string): StructureRecordRef | undefined {
   const base = parseBaseStructureRecordRef(selector);
@@ -1895,6 +1969,7 @@ export const record = {
         ...unknownMembersDiagnostics(info, context),
         ...parentMemberDeclarationDiagnostics(info, context),
         ...affectsDiagnostics(info, context),
+        ...modifierRelationshipDiagnostics(info, index),
       );
       out.push(...recordDiagnostics);
     }
