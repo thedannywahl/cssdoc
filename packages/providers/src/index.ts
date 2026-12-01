@@ -470,9 +470,9 @@ function missingDividerDiagnostic(
   );
 }
 
-/** Finds unseparated prose after a recognized @remarks kind. */
+/** Finds unseparated prose after a possible @remarks kind. */
 function missingRemarkDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
-  if (tag.canonicalName !== "remarks" || !tag.remarkKind || tag.remarkKindKnown === false) {
+  if (tag.canonicalName !== "remarks" || !tag.remarkKind) {
     return undefined;
   }
   const prose = tag.argument.slice(tag.remarkKind.length).trim();
@@ -774,7 +774,11 @@ function enabledAuthoredGrammarTag(tag: AuthoredTag): boolean {
 
 /** Collects grammar diagnostics for a supported, enabled authored tag. */
 function authoredGrammarDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
-  if (!enabledAuthoredGrammarTag(tag)) return [];
+  if (!enabledAuthoredGrammarTag(tag)) {
+    const missingDivider =
+      tag.known && tag.enabled ? missingProseDividerDiagnostic(tag, recordName) : undefined;
+    return missingDivider ? [missingDivider] : [];
+  }
   const primaryDiagnostic = primaryGrammarDiagnostic(tag, recordName);
   return [
     ...(primaryDiagnostic ? [primaryDiagnostic] : []),
@@ -808,6 +812,7 @@ function authoredTagSupportDiagnostics(
     ];
   }
   if (tag.canonicalName !== "remarks" || tag.remarkKind === undefined) return [];
+  if (missingProseDividerDiagnostic(tag, recordName)) return [];
   if (!tag.remarkKindKnown) {
     return [
       grammarDiagnostic(

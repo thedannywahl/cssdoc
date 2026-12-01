@@ -366,7 +366,7 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
  * @cssproperty - Missing subject.
  * @remarks usage
  * @remarks usage Missing divider.
- * @remarks useage Typo wins over dependent grammar.
+ * @remarks useage Missing divider takes precedence.
  * @example -
  * @example {@private} {@privateAlias} - Private example.
  * @modifier .button--busy {@interaction} {@interaction} - Busy.
@@ -394,7 +394,7 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
     ["malformed-tag-header", 4],
     ["empty-prose", 5],
     ["missing-prose-divider", 6],
-    ["unknown-remark-kind", 7],
+    ["missing-prose-divider", 7],
     ["empty-prose", 8],
     ["duplicate-singleton-metadata", 9],
     ["duplicate-singleton-metadata", 10],
@@ -406,7 +406,7 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
     sourceIndex,
     resolveRuleSeverities({ "unknown-remark-kind": "off" }),
   ).filter(({ rule }) => rule === "missing-prose-divider");
-  expect(withUnknownKindDisabled.map(({ span }) => span?.start.line)).toEqual([2, 3, 6]);
+  expect(withUnknownKindDisabled.map(({ span }) => span?.start.line)).toEqual([2, 3, 6, 7]);
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
