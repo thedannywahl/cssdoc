@@ -604,6 +604,26 @@ test.each([
   },
 );
 
+test("review ranges cover migrated alias metadata after a replacement", () => {
+  const source = [
+    "/** @component button - Button.",
+    " * @modifier .button--old - @alias {@link .button--new}",
+    " */",
+    ".button {}",
+    ".button--old {}",
+    ".button--new {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+  const range = result.report.files[0]?.issues[0]?.range;
+  expect(range).toBeDefined();
+  expect(result.content.slice(range?.start, range?.end).trim()).toBe(
+    "@modifier .button--old {@alias .button--new}",
+  );
+});
+
 test("reports legacy modifier relationship prose for review", () => {
   const source = [
     "/**",

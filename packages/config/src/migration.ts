@@ -1133,17 +1133,45 @@ function applySourceMigration(
   issues: readonly SourceMigrationIssue[],
   path: string,
 ): { content: string; issues: CssDocConfigMigrationIssue[] } {
+  const ordered = edits.toSorted((a, b) => a.start - b.start || a.end - b.end);
+  for (const [index, edit] of ordered.entries()) {
+    const previous = ordered[index - 1];
+    if (
+      edit.start < 0 ||
+      edit.end < edit.start ||
+      edit.end > source.length ||
+      (previous !== undefined && (edit.start < previous.end || edit.start === previous.start))
+    ) {
+      throw new Error(`Overlapping or invalid source migration edits in ${path}`);
+    }
+  }
   let content = source;
-  for (const edit of edits.toSorted((a, b) => b.start - a.start)) {
+  for (const edit of ordered.toReversed()) {
     content = `${content.slice(0, edit.start)}${edit.text}${content.slice(edit.end)}`;
   }
   const fileIssues = issues.map(({ code, reason, start, end }) => {
-    const offset = edits
-      .filter((edit) => edit.end <= start)
-      .reduce((shift, edit) => shift + edit.text.length - (edit.end - edit.start), 0);
-    return migrationIssue(path, code, reason, { start: start + offset, end: end + offset });
+    const mappedStart = mapMigrationOffset(ordered, start, false);
+    const mappedEnd = mapMigrationOffset(ordered, end, true);
+    return migrationIssue(path, code, reason, { start: mappedStart, end: mappedEnd });
   });
   return { content, issues: fileIssues };
+}
+
+/** Maps an issue boundary through source edits, retaining any intersecting replacement. */
+function mapMigrationOffset(
+  edits: readonly SourceMigrationEdit[],
+  position: number,
+  end: boolean,
+): number {
+  const shift = edits
+    .filter(
+      (edit) => edit.end < position || (edit.end === position && (edit.start < position || !end)),
+    )
+    .reduce((offset, edit) => offset + edit.text.length - (edit.end - edit.start), 0);
+  const crossing = edits.find((edit) => edit.start < position && position < edit.end);
+  return crossing === undefined
+    ? position + shift
+    : crossing.start + shift + (end ? crossing.text.length : 0);
 }
 
 /** Converts a 1-based source position into a UTF-16 offset. */
