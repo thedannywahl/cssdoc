@@ -1101,8 +1101,12 @@ function modifierAnnotation(
 /** Separates modifier prose from inline alias and deprecation annotations. */
 function modifierDocumentation(mdoc: DocModifier): ModifierDocumentation {
   const { description } = mdoc;
-  const depInline = description === undefined ? undefined : DEPRECATED_INLINE.exec(description);
-  const aliasInline = description === undefined ? undefined : ALIAS_INLINE.exec(description);
+  const depInline =
+    description === undefined || mdoc.headerMetadata
+      ? undefined
+      : DEPRECATED_INLINE.exec(description);
+  const aliasInline =
+    description === undefined || mdoc.headerMetadata ? undefined : ALIAS_INLINE.exec(description);
   return {
     description: depInline || aliasInline ? undefined : description,
     deprecated: modifierAnnotation(
@@ -1160,7 +1164,7 @@ function mergeExistingModifier(
     existing.description,
   );
   if (documentation.deprecated) {
-    existing.deprecated = { ...existing.deprecated, ...documentation.deprecated };
+    existing.deprecated = { ...documentation.deprecated, ...existing.deprecated };
   }
   if (documentation.alias) existing.alias = { ...existing.alias, ...documentation.alias };
   if (mdoc.interaction) existing.interaction = true;

@@ -398,6 +398,20 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
+test("modifier header metadata requires appropriate arguments and a deprecation marker", () => {
+  const sourceIndex = createIndex(`/** @component button - Button.
+ * @modifier .button--a {@interaction unexpected} - A.
+ * @modifier .button--b {@alias} - B.
+ * @modifier .button--c {@replacement .button--a} - C.
+ */
+.button {}
+.button--a {}
+.button--b {}
+.button--c {}`);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3, 4]);
+});
+
 test("unsafe prose links are diagnosed with source ranges, excluding code", () => {
   const source = `/**
  * @component button - Button.

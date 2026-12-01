@@ -683,6 +683,8 @@ function invalidHeaderMetadataArgument(
 ): Diagnostic | undefined {
   const builtIn = invalidBuiltInPropertyMetadataArgument(tag, metadata, recordName);
   if (builtIn) return builtIn;
+  const modifierDiagnostic = invalidModifierMetadataArgument(tag, metadata, recordName);
+  if (modifierDiagnostic) return modifierDiagnostic;
   const rule = metadata.metadata?.argument;
   if (rule === undefined || rule === "optional") return undefined;
   const argument = tag.headerText
@@ -690,6 +692,34 @@ function invalidHeaderMetadataArgument(
     .trim();
   if ((rule === "none" && !argument) || (rule === "required" && argument)) return undefined;
   const detail = rule === "none" ? "doesn't accept an argument" : "requires an argument";
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    `Inline metadata "{@${metadata.tag}}" ${detail}.`,
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
+}
+
+/** Validates the built-in modifier metadata arguments and their dependencies. */
+function invalidModifierMetadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  if (tag.canonicalName !== "modifier") return undefined;
+  const value = tag.headerText.slice(metadata.nameEnd, metadata.end - 1).trim();
+  const flag = ["interaction", "global", "deprecated"].includes(metadata.tag);
+  const target = ["alias", "replacement"].includes(metadata.tag);
+  let detail: string | undefined;
+  if (flag && value) detail = "doesn't accept an argument";
+  else if (target && !value) detail = "requires a target";
+  else if (
+    metadata.tag === "replacement" &&
+    !tag.headerMetadata.some((item) => item.tag === "deprecated" && item.closed)
+  ) {
+    detail = "requires {@deprecated}";
+  }
+  if (!detail) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
     `Inline metadata "{@${metadata.tag}}" ${detail}.`,

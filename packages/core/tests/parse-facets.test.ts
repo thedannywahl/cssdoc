@@ -4,6 +4,66 @@ import { expect, test } from "vite-plus/test";
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 
+test("applies composed modifier header metadata without consuming the description", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @modifier .button--busy {@interaction} {@global} - Toggled by JavaScript.
+ * @modifier .button--old {@deprecated} {@replacement .button--new} - The legacy layout.
+ * @modifier .button--subtle {@alias .button--new} - Alternative spelling.
+ */
+.button {}
+.button--busy {}
+.button--old {}
+.button--subtle {}
+.button--new {}`);
+
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--busy")).toMatchObject({
+    interaction: true,
+    global: true,
+    description: "Toggled by JavaScript.",
+  });
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--old")).toMatchObject({
+    deprecated: { canonical: "button--new" },
+    description: "The legacy layout.",
+  });
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--subtle")).toMatchObject({
+    alias: { canonical: "button--new" },
+    description: "Alternative spelling.",
+  });
+});
+
+test("keeps prose links separate from modifier relationships", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @modifier .button--old {@deprecated} - @alias {@link .button--new} is prose.
+ */
+.button {}
+.button--old {}
+.button--new {}`);
+
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--old")).toMatchObject({
+    deprecated: {},
+    description: "@alias {@link .button--new} is prose.",
+  });
+  expect(
+    entry.modifiers.find((modifier) => modifier.name === "button--old")?.alias,
+  ).toBeUndefined();
+});
+
+test("keeps a CSS-derived replacement when header metadata conflicts", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @modifier .button--old {@deprecated} {@replacement .button--alternative} - Old.
+ */
+.button {}
+.button--new {}
+.button--alternative {}
+/* @deprecated use .button--new */
+.button--old {}`);
+
+  expect(entry.modifiers.find((modifier) => modifier.name === "button--old")).toMatchObject({
+    deprecated: { canonical: "button--new" },
+    description: "Old.",
+  });
+});
+
 test("merges authored facets with declarations and selector-derived members", () => {
   const [entry] = parseCssDocs(`/**
  * @component card

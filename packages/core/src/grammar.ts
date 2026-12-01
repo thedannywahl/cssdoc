@@ -306,6 +306,8 @@ export interface DocCssProperty {
 export interface DocModifier {
   /** Authored descriptive prose, when supplied. */
   description?: string;
+  /** Whether relationship metadata came from a structured header. */
+  headerMetadata?: boolean;
   /** Set when the modifier carries a bare `@deprecated` (no note and no canonical link). */
   deprecatedFlag?: boolean;
   /** Free-text replacement guidance from an inline `deprecated` tag on the modifier line. */
@@ -699,6 +701,58 @@ function parseModifierBody(description: string | undefined): DocModifier {
     parseFlagModifier(description, GLOBAL, "global") ??
     parseAffectsModifier(description) ?? { description }
   );
+}
+
+/** Recognizes standalone modifier metadata after a selector. */
+function isModifierMetadata(
+  tag: ReturnType<typeof scanInlineMetadata>[number],
+  tail: string,
+): boolean {
+  return (
+    tag.closed &&
+    ["interaction", "global", "deprecated", "replacement", "alias"].includes(tag.tag) &&
+    (tag.start === 0 || WHITESPACE.test(tail[tag.start - 1])) &&
+    (tag.end === tail.length || WHITESPACE.test(tail[tag.end]))
+  );
+}
+
+/** Converts validated modifier header values to model fields. */
+function modifierMetadata(values: ReadonlyMap<string, string>): DocModifier {
+  const deprecated = values.get("deprecated") === "";
+  const replacement = values.get("replacement");
+  const alias = values.get("alias");
+  return {
+    ...(values.get("interaction") === "" ? { interaction: true } : {}),
+    ...(values.get("global") === "" ? { global: true } : {}),
+    ...(deprecated ? { deprecatedFlag: true } : {}),
+    ...(deprecated && replacement ? { deprecatedCanonical: normalizeCanonical(replacement) } : {}),
+    ...(alias ? { aliasCanonical: normalizeCanonical(alias) } : {}),
+  };
+}
+
+/** Reads modifier metadata only after the CSS subject and before the prose divider. */
+function modifierHeader(
+  rest: string,
+  configuration: CssDocConfiguration,
+): { text: string; metadata: DocModifier; hasMetadata: boolean } {
+  const selector = SELECTOR.exec(rest)?.[0];
+  if (!selector) return { text: rest, metadata: {}, hasMetadata: false };
+  const firstLineEnd = rest.search(FIRST_LINE_END);
+  const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
+  const tail = firstLine.slice(selector.length, headerEnd);
+  const tags = scanInlineMetadata(tail, configuration).filter((tag) =>
+    isModifierMetadata(tag, tail),
+  );
+  const values = new Map<string, string>();
+  for (const tag of tags) {
+    if (!values.has(tag.tag)) values.set(tag.tag, tail.slice(tag.nameEnd, tag.end - 1).trim());
+  }
+  let text = rest;
+  for (const tag of tags.toReversed()) {
+    text = `${text.slice(0, selector.length + tag.start)}${text.slice(selector.length + tag.end)}`;
+  }
+  return { text, metadata: modifierMetadata(values), hasMetadata: tags.length > 0 };
 }
 
 /**
@@ -1273,9 +1327,13 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     if (variants) doc.structureVariants = variants;
     if (description) doc.structureDescription = description;
   },
-  modifier: (doc, rest) => {
-    const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(rest);
-    doc.modifiers.set(mName, parseModifierBody(mDesc));
+  modifier: (doc, rest, _parse, _canonical, configuration) => {
+    const header = modifierHeader(rest, configuration);
+    const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(header.text);
+    const body = header.hasMetadata
+      ? { description: mDesc, headerMetadata: true }
+      : parseModifierBody(mDesc);
+    doc.modifiers.set(mName, { ...body, ...header.metadata });
     // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
 
     if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
