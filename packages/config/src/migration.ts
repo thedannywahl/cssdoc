@@ -1031,6 +1031,7 @@ function collectAuthoredTagMigrations(
   inspect: (
     source: string,
     tag: AuthoredDocTag,
+    record: ReturnType<typeof createIndex>["records"][number],
   ) => {
     edits: SourceMigrationEdit[];
     issues: SourceMigrationIssue[];
@@ -1038,10 +1039,12 @@ function collectAuthoredTagMigrations(
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const edits: SourceMigrationEdit[] = [];
   const issues: SourceMigrationIssue[] = [];
-  for (const tag of authoredDocTags(index)) {
-    const result = inspect(source, tag);
-    edits.push(...result.edits);
-    issues.push(...result.issues);
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      const result = inspect(source, tag, record);
+      edits.push(...result.edits);
+      issues.push(...result.issues);
+    }
   }
   return { edits, issues };
 }
@@ -1898,6 +1901,8 @@ function modifierRelationshipRange(
 /** Converts a relationship consisting solely of a legacy, unlabelled target link. */
 function legacyModifierLinkEdit(
   source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
   tag: AuthoredDocTag,
   prose: string,
 ): SourceMigrationEdit | undefined {
@@ -1905,6 +1910,12 @@ function legacyModifierLinkEdit(
   const remainder = prose.slice(marker.length).trim();
   const link = CSSDOC_LEGACY_INLINE_LINK.exec(remainder);
   if (link?.[0] !== remainder || !link.groups.reference) return undefined;
+  if (
+    !legacyEffectSource(index, record, tag.argument.trim()) ||
+    !legacyEffectSource(index, record, link.groups.reference)
+  ) {
+    return undefined;
+  }
   const range = modifierRelationshipRange(source, tag, prose);
   if (!range) return undefined;
   const metadata =
@@ -1917,6 +1928,8 @@ function legacyModifierLinkEdit(
 /** Reports legacy relationship prose that needs an explicit 1.0 header and guidance. */
 function inspectLegacyModifierRelationship(
   source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const empty = { edits: [], issues: [] };
@@ -1925,7 +1938,7 @@ function inspectLegacyModifierRelationship(
     return empty;
   }
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
-  const edit = legacyModifierLinkEdit(source, tag, prose);
+  const edit = legacyModifierLinkEdit(source, index, record, tag, prose);
   if (edit) return { edits: [edit], issues: [] };
   const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
     start: 0,
@@ -1947,13 +1960,15 @@ function inspectLegacyModifierRelationship(
 /** Collects independent modifier flag and relationship migrations. */
 function inspectLegacyModifierSyntax(
   source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   if (tag.canonicalName !== "modifier" || !tag.hasDivider || tag.headerMetadata.length > 0) {
     return { edits: [], issues: [] };
   }
   const flag = inspectLegacyModifierFlag(source, tag);
-  const relationship = inspectLegacyModifierRelationship(source, tag);
+  const relationship = inspectLegacyModifierRelationship(source, index, record, tag);
   return {
     edits: [...flag.edits, ...relationship.edits],
     issues: [...flag.issues, ...relationship.issues],
@@ -1965,16 +1980,9 @@ function inspectLegacyEffects(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const edits: SourceMigrationEdit[] = [];
-  const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      const result = inspectLegacyEffectTag(source, index, record, tag);
-      edits.push(...result.edits);
-      issues.push(...result.issues);
-    }
-  }
-  return { edits, issues };
+  return collectAuthoredTagMigrations(source, index, (text, tag, record) =>
+    inspectLegacyEffectTag(text, index, record, tag),
+  );
 }
 
 /** Inspects one modifier tag for an old inline effect. */
@@ -2447,7 +2455,9 @@ function inspectLegacyTagSyntax(source: string): {
     const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
-    const modifiers = collectAuthoredTagMigrations(source, index, inspectLegacyModifierSyntax);
+    const modifiers = collectAuthoredTagMigrations(source, index, (text, tag, record) =>
+      inspectLegacyModifierSyntax(text, index, record, tag),
+    );
     const effects = inspectLegacyEffects(source, index);
     return {
       edits: [

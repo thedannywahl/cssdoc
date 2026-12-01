@@ -546,6 +546,28 @@ test("reports legacy modifier relationship prose for review", () => {
   ]);
 });
 
+test.each([
+  [".button--old {}", "missing replacement"],
+  [".button--new {}", "missing source"],
+  ["", "missing both endpoints"],
+])("preserves a legacy relationship with %s", (rules) => {
+  const source = `/** @component button - Button.
+ * @modifier .button--old - @deprecated {@link .button--new}
+ */
+.button {}
+${rules}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  });
+});
+
 test("leaves already-positional example headers unchanged", () => {
   const source = [
     "/**",
