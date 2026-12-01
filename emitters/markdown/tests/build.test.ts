@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +28,112 @@ test("preflights duplicate Markdown output destinations before writing", () => {
   ).toThrow(/output destination collision/u);
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
+});
+
+test("writes nested destinations and retains renamed top-level pages", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-nested-"));
+  try {
+    buildCssApi({
+      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      outDir,
+      destinations: { first: "forms/first", second: "renamed" },
+    });
+    expect(readFileSync(join(outDir, "forms", "first.md"), "utf8")).toContain("# first");
+    expect(readFileSync(join(outDir, "renamed.md"), "utf8")).toContain("# second");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("preflights obstructed nested paths before writing any pages", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-obstructed-"));
+  try {
+    writeFileSync(join(outDir, "forms"), "keep");
+    expect(() =>
+      buildCssApi({
+        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
+        outDir,
+        destinations: { button: "forms/button" },
+      }),
+    ).toThrow(/not a directory/u);
+    expect(readdirSync(outDir)).toEqual(["forms"]);
+    expect(readFileSync(join(outDir, "forms"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects case-insensitive collisions before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-case-"));
+  try {
+    expect(() =>
+      buildCssApi({
+        css: "/** @component index */ .index {}",
+        outDir,
+        destinations: { index: "INDEX" },
+      }),
+    ).toThrow(/collision/u);
+    expect(readdirSync(outDir)).toEqual([]);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects programmatic destinations outside the output directory", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-escape-"));
+  try {
+    expect(() =>
+      buildCssApi({
+        css: "/** @component button */ .button {}",
+        outDir,
+        destinations: { button: "../escape" },
+      }),
+    ).toThrow(/escapes the output directory/u);
+    expect(readdirSync(outDir)).toEqual([]);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects planned file and directory collisions without changing existing output", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-planned-"));
+  try {
+    writeFileSync(join(outDir, "index.md"), "existing");
+    expect(() =>
+      buildCssApi({
+        css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+        outDir,
+        destinations: { first: "forms", second: "forms.md/button" },
+      }),
+    ).toThrow(/collision/u);
+    expect(readdirSync(outDir)).toEqual(["index.md"]);
+    expect(readFileSync(join(outDir, "index.md"), "utf8")).toBe("existing");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects symlinked parents and reserved sidebar collisions before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-symlink-"));
+  const target = mkdtempSync(join(tmpdir(), "cssdoc-md-target-"));
+  try {
+    symlinkSync(target, join(outDir, "forms"), "dir");
+    expect(() =>
+      buildCssApi({
+        css: "/** @component button */ .button {}",
+        outDir,
+        destinations: { button: "forms/button" },
+      }),
+    ).toThrow(/symbolic link/u);
+    expect(() => buildCssApi({ css: "", outDir, sidebarFileName: "index.md" })).toThrow(
+      /collision/u,
+    );
+    expect(readdirSync(outDir)).toEqual(["forms"]);
+    expect(readdirSync(target)).toEqual([]);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
 });
 
 test("builds sorted pages from multiple SCSS sources", () => {

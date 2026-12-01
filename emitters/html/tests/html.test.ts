@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -179,6 +179,46 @@ test("preflights duplicate HTML output destinations before writing", () => {
   ).toThrow(/output destination collision/u);
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
+});
+
+test("writes nested HTML destinations with a working index link", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-nested-"));
+  try {
+    buildHtml({
+      css: "/** @component button */ .button {}",
+      outDir,
+      destinations: { button: "forms/button" },
+    });
+    const page = readFileSync(join(outDir, "forms", "button.html"), "utf8");
+    expect(page).toContain('href="../index.html"');
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects obstructed and case-colliding HTML destinations before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-obstructed-"));
+  try {
+    writeFileSync(join(outDir, "forms"), "keep");
+    expect(() =>
+      buildHtml({
+        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
+        outDir,
+        destinations: { button: "forms/button" },
+      }),
+    ).toThrow(/not a directory/u);
+    expect(() =>
+      buildHtml({
+        css: "/** @component index */ .index {}",
+        outDir,
+        destinations: { index: "INDEX" },
+      }),
+    ).toThrow(/collision/u);
+    expect(readdirSync(outDir)).toEqual(["forms"]);
+    expect(readFileSync(join(outDir, "forms"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("buildHtml selects examples without filtering the returned model", () => {

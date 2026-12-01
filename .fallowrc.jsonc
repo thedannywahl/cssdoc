@@ -128,9 +128,8 @@
       "dup:814da8ae:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
       "dup:a6e47571:2",
-      // Format-specific filesystem preflight retains separate extensions and reserved index errors.
-      "dup:21a84c07:2",
-      "dup:8289046a:2",
+      // Format-specific build orchestration projects, sorts, and preflights its own pages.
+      "dup:cb23876a:2",
       // packages/embedded/src/index.ts: parsing and linting project the same source into different results.
       "dup:470d0f55:2",
       // packages/index/src/index.ts: property and function getters return different public shapes.
@@ -288,7 +287,7 @@
       {
         "name": "index",
         "patterns": ["packages/index/src/**"],
-        "publicFiles": ["packages/index/src/index.ts"],
+        "publicFiles": ["packages/index/src/index.ts", "packages/index/src/output.ts"],
       },
       {
         "name": "providers",

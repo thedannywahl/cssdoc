@@ -74,6 +74,10 @@ original scope; incomplete lookups still fail. Markdown, HTML, and the LLM diges
 JSON keeps its separate incomplete model-only lookup policy. All public emitters project private
 content by default.
 
+The Node-only `@cssdoc/index/output` entry exports `preflightOutputDestinations` for filesystem
+emitters. It checks paths and collisions without creating or changing output files; the main index
+entry remains host-agnostic.
+
 ## License
 
 MIT

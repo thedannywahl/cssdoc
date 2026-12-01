@@ -6,7 +6,7 @@
  * @module
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   literalMarkdownText,
@@ -22,6 +22,7 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
+import { preflightOutputDestinations } from "@cssdoc/index/output";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import {
@@ -162,31 +163,6 @@ export function buildSidebar(
   return sidebar;
 }
 
-/** Reject duplicate Markdown page destinations before creating or overwriting output files. */
-function preflightMarkdownDestinations(
-  entries: readonly CssDocEntry[],
-  outDir: string,
-  destinations: Readonly<Record<string, string>> | undefined,
-): void {
-  const pages = new Map<string, string>();
-  for (const entry of entries) {
-    const destination = resolveEntryDestination(entry, destinations);
-    const page = join(outDir, `${destination}.md`);
-    const previous = pages.get(page);
-    if (previous !== undefined) {
-      throw new TypeError(
-        `CSS output destination collision: "${previous}" and "${entry.name}" both resolve to "${destination}.md".`,
-      );
-    }
-    pages.set(page, entry.name);
-  }
-  if (pages.has(join(outDir, "index.md"))) {
-    throw new TypeError(
-      'CSS output destination collision: "index" conflicts with the Markdown index page.',
-    );
-  }
-}
-
 /**
  * Parse CSS and write the markdown reference to `outDir`.
  *
@@ -223,7 +199,10 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  preflightMarkdownDestinations(entries, options.outDir, options.destinations);
+  preflightOutputDestinations(entries, options.outDir, "md", options.destinations, [
+    "index.md",
+    options.sidebarFileName ?? "css-sidebar.json",
+  ]);
   const baseHref = options.baseHref ?? "/";
 
   mkdirSync(options.outDir, { recursive: true });
@@ -231,7 +210,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   const componentByClass = componentLookup(entries, options, baseHref);
   const resolveComponent =
     options.resolveComponent ?? ((className: string) => componentByClass.get(className));
-  const membersByParent = memberLookup(entries, baseHref);
+  const membersByParent = memberLookup(entries, baseHref, options.destinations);
   const renderOptions = { ...options, resolveComponent, includePrivate: true };
 
   const pages: string[] = [];
@@ -240,18 +219,20 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
       options.outDir,
       `${resolveEntryDestination(entry, options.destinations)}.md`,
     );
+    mkdirSync(dirname(pagePath), { recursive: true });
     writeFileSync(
       pagePath,
       renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),
     );
     pages.push(pagePath);
   }
-  removeStalePages(entries, options.outDir);
+  removeStalePages(entries, options.outDir, options.destinations);
 
   const indexPath = join(options.outDir, "index.md");
   writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }));
 
   const sidebarPath = join(options.outDir, options.sidebarFileName ?? "css-sidebar.json");
+  mkdirSync(dirname(sidebarPath), { recursive: true });
   writeFileSync(
     sidebarPath,
     `${JSON.stringify(buildSidebar(entries, baseHref, options.groups, options.destinations), null, 2)}\n`,
@@ -270,9 +251,13 @@ function addLocalComponents(
   componentByClass: Map<string, ComponentLink>,
   entries: CssDocEntry[],
   baseHref: string,
+  destinations: BuildCssApiOptions["destinations"],
 ): void {
   for (const e of entries) {
-    const info = { name: e.name, href: `${baseHref}${e.name}.md` };
+    const info = {
+      name: e.name,
+      href: `${baseHref}${resolveEntryDestination(e, destinations)}.md`,
+    };
     componentByClass.set(stripDot(e.className), info);
     componentByClass.set(e.name, info);
   }
@@ -313,7 +298,7 @@ function addProviderComponent(
 function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, baseHref: string) {
   // Resolve sibling components from local entries first, then visible upstream providers.
   const componentByClass = new Map<string, ComponentLink>();
-  addLocalComponents(componentByClass, entries, baseHref);
+  addLocalComponents(componentByClass, entries, baseHref, options.destinations);
   addProviderComponents(componentByClass, options);
   return componentByClass;
 }
@@ -323,13 +308,28 @@ function addMemberOfLinks(
   membersByParent: Map<string, MemberLink[]>,
   entries: CssDocEntry[],
   baseHref: string,
+  destinations: BuildCssApiOptions["destinations"],
 ): void {
   for (const entry of entries) {
     if (!entry.memberOf) continue;
     const list = membersByParent.get(entry.memberOf.component) ?? [];
-    list.push({ name: entry.name, href: `${baseHref}${entry.name}.md` });
+    list.push({
+      name: entry.name,
+      href: `${baseHref}${resolveEntryDestination(entry, destinations)}.md`,
+    });
     membersByParent.set(entry.memberOf.component, list);
   }
+}
+
+/** Adds parent-declared member links, avoiding duplicates by member name. */
+function declaredMemberHref(
+  name: string,
+  entries: readonly CssDocEntry[],
+  baseHref: string,
+  destinations: BuildCssApiOptions["destinations"],
+): string {
+  const member = entries.find((candidate) => candidate.name === name);
+  return `${baseHref}${member ? resolveEntryDestination(member, destinations) : name}.md`;
 }
 
 /** Adds parent-declared member links, avoiding duplicates by member name. */
@@ -337,36 +337,46 @@ function addDeclaredMemberLinks(
   membersByParent: Map<string, MemberLink[]>,
   entries: CssDocEntry[],
   baseHref: string,
+  destinations: BuildCssApiOptions["destinations"],
 ): void {
   for (const entry of entries) {
     for (const name of entry.members ?? []) {
       const list = membersByParent.get(entry.name) ?? [];
-      if (!list.some((member) => member.name === name)) {
-        list.push({ name, href: `${baseHref}${name}.md` });
-      }
+      if (list.some((member) => member.name === name)) continue;
+      list.push({ name, href: declaredMemberHref(name, entries, baseHref, destinations) });
       membersByParent.set(entry.name, list);
     }
   }
 }
 
 /** Merges inverse and parent-declared member relationships into a lookup. */
-function memberLookup(entries: CssDocEntry[], baseHref: string) {
+function memberLookup(
+  entries: CssDocEntry[],
+  baseHref: string,
+  destinations: BuildCssApiOptions["destinations"],
+) {
   // `@memberOf` feeds the parent's Subcomponents section from the inverse direction — a member doesn't
   // need to be nested in the parent's own `@structure` tree.
   const membersByParent = new Map<string, MemberLink[]>();
-  addMemberOfLinks(membersByParent, entries, baseHref);
+  addMemberOfLinks(membersByParent, entries, baseHref, destinations);
   // `@member` declares the relationship from the parent's side, including names that don't dot off
   // this record — merged in, de-duped by name.
-  addDeclaredMemberLinks(membersByParent, entries, baseHref);
+  addDeclaredMemberLinks(membersByParent, entries, baseHref, destinations);
   return membersByParent;
 }
 
 /** Removes generated Markdown pages that no longer correspond to current entries. */
-function removeStalePages(entries: CssDocEntry[], outDir: string): void {
+function removeStalePages(
+  entries: CssDocEntry[],
+  outDir: string,
+  destinations: BuildCssApiOptions["destinations"],
+): void {
   // Clean up stale entry files from previous runs that are no longer being generated
   // (e.g., internal entries filtered by includeInternal option).
   try {
-    const currentNames = new Set(entries.map((e) => `${e.name}.md`));
+    const currentNames = new Set(
+      entries.map((e) => `${resolveEntryDestination(e, destinations)}.md`),
+    );
     for (const file of readdirSync(outDir)) {
       if (file.endsWith(".md") && !currentNames.has(file) && file !== "index.md") {
         rmSync(join(outDir, file));

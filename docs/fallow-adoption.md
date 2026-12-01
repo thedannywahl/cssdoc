@@ -760,27 +760,26 @@ The current configuration retires stale fingerprints and retains the still-match
 groups above. The following exact keys record new or changed findings. Every key includes its
 occurrence count; none is a path exclusion.
 
-| Key              | Paths                                             | Reason                                                                                                                                              |
-| ---------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dup:ab597dd4:3` | Current, 0.18, and 0.20 `tabs.rscss.css` examples | Archived examples must retain their release-specific authored input and standalone CSS.                                                             |
-| `dup:51c13c6d:3` | Current, 0.18, and 0.20 `tabs.bare.css` examples  | Same immutable snapshot policy, with a different selector convention.                                                                               |
-| `dup:df25a929:3` | Current, 0.18, and 0.20 `tabs.css` examples       | Same immutable snapshot policy for the default convention.                                                                                          |
-| `dup:bbcc9401:3` | Current, 0.18, and 0.20 `x-banner.css` examples   | Standalone banner snapshots preserve the CSS shipped with their grammar.                                                                            |
-| `dup:21a84c07:2` | HTML and Markdown build preflight                 | Filesystem destinations, extensions, reserved index names, and error messages belong to each format. Reference-to-slug selection is shared in core. |
-| `dup:8289046a:2` | Same preflight functions                          | Overlapping setup fragment of that format-owned validation.                                                                                         |
-| `dup:1a63f9b0:2` | ESLint and Stylelint adapters                     | Independent config-cache lifetimes; replaces the stale cache-loader fingerprint.                                                                    |
-| `dup:9f2c8631:2` | Same adapter loaders                              | Overlapping fragment of the independent host caches.                                                                                                |
-| `dup:529310ca:2` | Benchmark and coverage metadata scripts           | Re-reviewed local tool-version reads; no shared runtime module is needed for seven lines.                                                           |
-| `dup:df389f37:2` | Markdown section coordinators                     | Similar signatures dispatch different introductory and trailing sections in the required order.                                                     |
-| `dup:9b6e1067:2` | Config and provider public rule-option types      | Keep serializable loader contracts independent of the provider runtime. Null-reset authoring types and effective defaults remain separately owned.  |
-| `dup:dcdf9f14:2` | Config migration and provider directive aliases   | The migration's frozen legacy vocabulary must survive future removal of runtime compatibility aliases.                                              |
-| `dup:e7e45b66:2` | Selector metadata and reference-list scanners     | Both skip CSS lexical content, but their delimiter handling and outputs differ.                                                                     |
-| `dup:d1a14019:2` | Named and selector surface adapters               | Shared lookup machinery is extracted; the remaining typed adapters carry different occurrence shapes.                                               |
-| `dup:790d7fa7:2` | Same surface adapters                             | Named-member and selector-member completeness flags aren't interchangeable.                                                                         |
-| `dup:24ebc3b3:2` | Membership diagnostic constructors                | Both use the shared warning builder but report different rules, authored tags, and explanations.                                                    |
-| `dup:a741ac50:2` | Core fence scanners                               | Full protected ranges and the surviving unclosed opener maintain different state and results.                                                       |
-| `dup:2e30a6e8:2` | HTML modifier status rendering                    | Alias and deprecation guidance filter different remark kinds and produce different status text.                                                     |
-| `dup:6ba416a6:2` | Benchmark report traversal                        | Four-line object guards check different collection levels and retain specific error labels.                                                         |
+| Key              | Paths                                             | Reason                                                                                                                                             |
+| ---------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dup:ab597dd4:3` | Current, 0.18, and 0.20 `tabs.rscss.css` examples | Archived examples must retain their release-specific authored input and standalone CSS.                                                            |
+| `dup:51c13c6d:3` | Current, 0.18, and 0.20 `tabs.bare.css` examples  | Same immutable snapshot policy, with a different selector convention.                                                                              |
+| `dup:df25a929:3` | Current, 0.18, and 0.20 `tabs.css` examples       | Same immutable snapshot policy for the default convention.                                                                                         |
+| `dup:bbcc9401:3` | Current, 0.18, and 0.20 `x-banner.css` examples   | Standalone banner snapshots preserve the CSS shipped with their grammar.                                                                           |
+| `dup:cb23876a:2` | HTML and Markdown build orchestration             | Each format projects and sorts its entries before invoking shared filesystem preflight with its own reserved paths.                                |
+| `dup:1a63f9b0:2` | ESLint and Stylelint adapters                     | Independent config-cache lifetimes; replaces the stale cache-loader fingerprint.                                                                   |
+| `dup:9f2c8631:2` | Same adapter loaders                              | Overlapping fragment of the independent host caches.                                                                                               |
+| `dup:529310ca:2` | Benchmark and coverage metadata scripts           | Re-reviewed local tool-version reads; no shared runtime module is needed for seven lines.                                                          |
+| `dup:df389f37:2` | Markdown section coordinators                     | Similar signatures dispatch different introductory and trailing sections in the required order.                                                    |
+| `dup:9b6e1067:2` | Config and provider public rule-option types      | Keep serializable loader contracts independent of the provider runtime. Null-reset authoring types and effective defaults remain separately owned. |
+| `dup:dcdf9f14:2` | Config migration and provider directive aliases   | The migration's frozen legacy vocabulary must survive future removal of runtime compatibility aliases.                                             |
+| `dup:e7e45b66:2` | Selector metadata and reference-list scanners     | Both skip CSS lexical content, but their delimiter handling and outputs differ.                                                                    |
+| `dup:d1a14019:2` | Named and selector surface adapters               | Shared lookup machinery is extracted; the remaining typed adapters carry different occurrence shapes.                                              |
+| `dup:790d7fa7:2` | Same surface adapters                             | Named-member and selector-member completeness flags aren't interchangeable.                                                                        |
+| `dup:24ebc3b3:2` | Membership diagnostic constructors                | Both use the shared warning builder but report different rules, authored tags, and explanations.                                                   |
+| `dup:a741ac50:2` | Core fence scanners                               | Full protected ranges and the surviving unclosed opener maintain different state and results.                                                      |
+| `dup:2e30a6e8:2` | HTML modifier status rendering                    | Alias and deprecation guidance filter different remark kinds and produce different status text.                                                    |
+| `dup:6ba416a6:2` | Benchmark report traversal                        | Four-line object guards check different collection levels and retain specific error labels.                                                        |
 
 ### Earlier measured-coverage evidence
 

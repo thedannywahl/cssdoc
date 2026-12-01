@@ -5,7 +5,7 @@
  * @module \@cssdoc/html
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 import {
   type CssDocEntry,
@@ -24,6 +24,7 @@ import {
   type ReferenceLookup,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
+import { preflightOutputDestinations } from "@cssdoc/index/output";
 import {
   AMPERSAND_CHAR,
   GREATER_THAN_CHAR,
@@ -530,31 +531,6 @@ export interface BuildHtmlResult {
   indexPath: string;
 }
 
-/** Reject duplicate or reserved HTML destinations before writing any output. */
-function preflightHtmlDestinations(
-  entries: readonly CssDocEntry[],
-  outDir: string,
-  destinations: Readonly<Record<string, string>> | undefined,
-): void {
-  const pages = new Map<string, string>();
-  for (const entry of entries) {
-    const destination = resolveEntryDestination(entry, destinations);
-    const page = join(outDir, `${destination}.html`);
-    const previous = pages.get(page);
-    if (previous !== undefined) {
-      throw new TypeError(
-        `CSS output destination collision: "${previous}" and "${entry.name}" both resolve to "${destination}.html".`,
-      );
-    }
-    pages.set(page, entry.name);
-  }
-  if (pages.has(join(outDir, "index.html"))) {
-    throw new TypeError(
-      'CSS output destination collision: "index" conflicts with the HTML index page.',
-    );
-  }
-}
-
 /**
  * Resolve the input model and write one HTML page per visible record plus `index.html`. Records are
  * sorted by name; internal records are omitted unless explicitly included.
@@ -575,7 +551,9 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  preflightHtmlDestinations(entries, options.outDir, options.destinations);
+  preflightOutputDestinations(entries, options.outDir, "html", options.destinations, [
+    "index.html",
+  ]);
   mkdirSync(options.outDir, { recursive: true });
   const pages: string[] = [];
   for (const entry of entries) {
@@ -583,10 +561,14 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
       options.outDir,
       `${resolveEntryDestination(entry, options.destinations)}.html`,
     );
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(
       path,
       renderPage(entry, {
-        indexHref: "index.html",
+        indexHref: relative(dirname(path), join(options.outDir, "index.html")).replaceAll(
+          "\\",
+          "/",
+        ),
         exampleFilter: options.exampleFilter,
         includePrivate: true,
       }),
