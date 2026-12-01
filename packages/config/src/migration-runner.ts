@@ -645,6 +645,11 @@ function resumeMigration(
   if (journal.sourceVersion !== options.sourceVersion) {
     throw new TypeError("Migration source version doesn't match the pending journal.");
   }
+  const selected = options.files
+    ? validateSelectedPaths(root, options.files, state.reportPath, state.journalPath)
+    : [];
+  const journalPaths = new Set(journal.files.map(({ file }) => file.path));
+  const additional = selected.filter((path) => !journalPaths.has(path));
   const report = runJournal(
     root,
     state.journalPath,
@@ -654,6 +659,15 @@ function resumeMigration(
     changedFiles,
     migrateText,
   );
+  if (additional.length > 0) {
+    return planAndRunMigration(
+      root,
+      { ...state, previousReport: report, hasJournal: false },
+      { ...options, files: additional },
+      changedFiles,
+      migrateText,
+    );
+  }
   return { report, changedFiles };
 }
 

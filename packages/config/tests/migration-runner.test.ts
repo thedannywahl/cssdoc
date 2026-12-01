@@ -524,6 +524,33 @@ test("resumes a pending journal and preserves unresolved cases on a no-op rerun"
   });
 });
 
+test("resuming a pending journal also migrates newly selected files", () => {
+  withProject((root) => {
+    const source = '{ "rules": {} }\n';
+    const planned = migrateConfigText(source, { sourceVersion: "0.20.x", path: "first.json" });
+    writeFileSync(join(root, "first.json"), source);
+    writeFileSync(join(root, "second.json"), source);
+    writeFileSync(
+      join(root, ".cssdoc-migration-journal.json"),
+      JSON.stringify({
+        journalVersion: 1,
+        sourceVersion: "0.20.x",
+        targetVersion: "1.0",
+        files: [{ file: planned.report.files[0], state: "pending" }],
+      }),
+    );
+    const result = migrateConfigFiles({
+      root,
+      files: ["first.json", "second.json"],
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(result.changedFiles).toEqual(["first.json", "second.json"]);
+    expect(result.report.files.map(({ path }) => path)).toEqual(["first.json", "second.json"]);
+    expect(readFileSync(join(root, "second.json"), "utf8")).toContain('"configVersion": 1');
+  });
+});
+
 test("reports edits made after migration without overwriting them", () => {
   withProject((root) => {
     writeFileSync(join(root, "cssdoc.json"), '{ "rules": {} }\n');

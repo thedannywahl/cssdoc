@@ -153,7 +153,8 @@ conversion to project-relative paths, writes each changed file atomically, and p
 changes. If either state file already exists, pass `resume: true`; the runner validates saved state,
 reconciles file hashes without overwriting edits, finalizes the report, and removes the journal.
 Unresolved files remain in the report for later review. Inputs with invalid UTF-8 are reported as
-read failures and left unchanged.
+read failures and left unchanged. If a pending journal exists, explicitly selected additional files
+are migrated after the journal is recovered.
 
 After manually resolving an issue, call `recordCssDocConfigMigrationResolution(report, resolution)`
 with the edited file contents, resolved issue IDs, and a new range or `null` for every issue that
