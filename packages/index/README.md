@@ -71,8 +71,7 @@ rendering: retain and escape literal fragments separately when rendering Markdow
 targets in the default lookup, supports a renderer's `literalText` encoding, and bypasses projection
 only when `includePrivate` is requested. Supply `lookupFor` when the snapshot isn't the complete
 original scope; incomplete lookups still fail. Markdown, HTML, and the LLM digest share this helper.
-JSON keeps its separate incomplete model-only lookup policy. All public emitters project private
-content by default.
+All public emitters project private content by default.
 
 The Node-only `@cssdoc/index/output` entry exports `preflightOutputDestinations` for filesystem
 emitters. It checks paths and collisions without creating or changing output files; the main index

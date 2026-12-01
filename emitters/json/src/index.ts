@@ -15,8 +15,7 @@ import {
 } from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
-  indexFromEntries,
-  projectPublicModel,
+  projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
@@ -34,8 +33,8 @@ export interface JsonProjectionOptions {
   /** Include private authoring content without projecting links. */
   includePrivate?: boolean;
   /**
-   * Provide a complete lookup for each prose field's original source. Without one, links to
-   * structured references fail closed because a model snapshot doesn't establish workspace scope.
+   * Provide a lookup for each prose field's original source. Without one, the supplied entries
+   * form the complete workspace snapshot.
    */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** Active inline-tag vocabulary. */
@@ -47,16 +46,9 @@ function projectEntries(
   entries: readonly CssDocEntry[],
   options: JsonProjectionOptions,
 ): CssDocEntry[] {
-  if (options.includePrivate) {
-    return entries.filter((entry) => options.includeInternal || entry.visibility !== "internal");
-  }
-  const index = indexFromEntries([...entries]);
-  return projectPublicModel(entries, {
-    lookupFor:
-      options.lookupFor ?? (() => ({ workspace: { complete: false, sources: [{ index }] } })),
-    configuration: options.configuration,
-    includeInternal: options.includeInternal,
-  });
+  return projectPublicSnapshot(entries, options).filter(
+    (entry) => options.includeInternal || entry.visibility !== "internal",
+  );
 }
 
 /**
