@@ -358,11 +358,10 @@ test.each(["interaction", "global"])(
       `@modifier .button--busy {@${marker}} - Toggled by JavaScript.`,
     );
     expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-    const before = parseCssDocs(source)[0]?.modifiers.find(({ name }) => name === "button--busy");
     const after = parseCssDocs(result.content)[0]?.modifiers.find(
       ({ name }) => name === "button--busy",
     );
-    expect(after).toEqual(before);
+    expect(after).toMatchObject({ [marker]: true, description: "Toggled by JavaScript." });
     const rerun = migrateCssDocDirectivesText(result.content, {
       sourceVersion: "0.20.x",
       path: "src/button.css",
@@ -381,7 +380,7 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
 
   expect(result.content).toContain("@modifier .button--busy {@interaction}\n");
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.modifiers).toEqual(parseCssDocs(source)[0]?.modifiers);
+  expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
 });
 
 test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
@@ -414,11 +413,10 @@ test("migrates a modifier flag whose description starts on the next line", () =>
     "@modifier .button--busy {@interaction} - \r\n *   Toggled by JavaScript.",
   );
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  const before = parseCssDocs(source)[0]?.modifiers.find(({ name }) => name === "button--busy");
   const after = parseCssDocs(result.content)[0]?.modifiers.find(
     ({ name }) => name === "button--busy",
   );
-  expect(after).toEqual(before);
+  expect(after).toMatchObject({ interaction: true, description: "Toggled by JavaScript." });
 });
 
 test("migrates a legacy modifier flag followed directly by punctuation", () => {
@@ -430,7 +428,10 @@ test("migrates a legacy modifier flag followed directly by punctuation", () => {
   });
 
   expect(result.content).toContain("@modifier .button--busy {@interaction} - : toggled.");
-  expect(parseCssDocs(result.content)[0]?.modifiers).toEqual(parseCssDocs(source)[0]?.modifiers);
+  expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({
+    interaction: true,
+    description: ": toggled.",
+  });
 });
 
 test("leaves already-positional example headers unchanged", () => {

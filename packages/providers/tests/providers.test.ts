@@ -1194,7 +1194,7 @@ test("an @interaction-flagged modifier is exempt from surface-not-found, even wi
 /**
  * @component progress-circle
  * @summary A circular progress indicator.
- * @modifier -should-animate — @interaction Toggled by JS while the ring grows.
+ * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.
  */
 .progress-circle {}
 `;

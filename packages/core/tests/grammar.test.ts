@@ -15,8 +15,8 @@ test("parses modifier status markers and selector aliases", () => {
  * @component card
  * @modifier .card--old - @deprecated {@link .card--new} Use new.
  * @modifier .card--alt - @alias .card--new Alternate.
- * @modifier .card--busy - @interaction Busy.
- * @modifier .card--global - @global Shared.
+ * @modifier .card--busy {@interaction} - Busy.
+ * @modifier .card--global {@global} - Shared.
  * @modifier .card--nested - @affects child.expanded - Expands child.
  * @modifier .card--unknown - @affects free-form note
  * @part [data-slot="title"] title - Heading.
@@ -256,8 +256,8 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
  * @element menu: a
  * @cssstate :disabled - Disabled.
  * @modifier .item--flag
- * @modifier .item--global - @global
- * @modifier .item--interaction - @interaction
+ * @modifier .item--global {@global}
+ * @modifier .item--interaction {@interaction}
  * @modifier .item--affects - @affects child.expanded
  * @example docs, docs - Example.
  */`);
@@ -265,11 +265,8 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
   expect(doc.elements.get("menu")).toEqual(["button", "a"]);
   expect(doc.cssStates.get(":disabled")).toBe("Disabled.");
   expect(doc.modifiers.get("item--flag")).toEqual({ description: "" });
-  expect(doc.modifiers.get("item--global")).toEqual({ global: true, description: undefined });
-  expect(doc.modifiers.get("item--interaction")).toEqual({
-    interaction: true,
-    description: undefined,
-  });
+  expect(doc.modifiers.get("item--global")).toMatchObject({ global: true });
+  expect(doc.modifiers.get("item--interaction")).toMatchObject({ interaction: true });
   expect(doc.modifiers.get("item--affects")?.affects).toEqual([
     { component: "child", target: "expanded", description: undefined },
   ]);

@@ -48,6 +48,23 @@ test("keeps prose links separate from modifier relationships", () => {
   ).toBeUndefined();
 });
 
+test("treats modifier flag names in prose as prose, not header metadata", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @modifier .button--busy - @interaction describes the event.
+ * @modifier .button--wide - @global describes the context.
+ */
+.button {}
+.button--busy {}
+.button--wide {}`);
+
+  const busy = entry.modifiers.find(({ name }) => name === "button--busy");
+  const wide = entry.modifiers.find(({ name }) => name === "button--wide");
+  expect(busy?.description).toBe("@interaction describes the event.");
+  expect(busy?.interaction).toBeUndefined();
+  expect(wide?.description).toBe("@global describes the context.");
+  expect(wide?.global).toBeUndefined();
+});
+
 test("keeps a CSS-derived replacement when header metadata conflicts", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @modifier .button--old {@deprecated} {@replacement .button--alternative} - Old.
@@ -122,7 +139,7 @@ test("uses the first profile when duplicate profile metadata is authored", () =>
 test("merges authored facets with declarations and selector-derived members", () => {
   const [entry] = parseCssDocs(`/**
  * @component card
- * @modifier .card--busy - @interaction Busy.
+ * @modifier .card--busy {@interaction} - Busy.
  * @modifier .card--old - @deprecated {@link .card--new} Use the new variant.
  * @part .card__title - Heading.
  * @csspart label - Label text.
@@ -215,8 +232,8 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
     `/**
    * @component menu
    * @modifier [data-mode="grid"] grid - Grid mode.
-   * @modifier menu--busy - @interaction Busy.
-   * @modifier menu--global - @global Shared.
+   * @modifier menu--busy {@interaction} - Busy.
+   * @modifier menu--global {@global} - Shared.
    * @modifier menu--layout - @affects child.expanded - Expands.
    * @part #label title - Label.
    * @csspart icon - Icon.
@@ -382,8 +399,8 @@ test("collects inline annotation legends and authored references with their pros
 test("merges inline replacement and selector descriptions with authored modifier metadata", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @modifier card--old - @alias {@link .card--new} Preferred.
- * @modifier card--busy - @interaction Busy.
- * @modifier card--wide - @global Shared.
+ * @modifier card--busy {@interaction} - Busy.
+ * @modifier card--wide {@global} - Shared.
  * @modifier card--layout - @affects child.expanded - Expands.
  * @part .card__title - Heading.
  * @pseudo ::before - Decoration.

@@ -197,7 +197,7 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
   const index = createIndex(`/** @component card
  * @modifier card--old - @deprecated {@link .card--new} Use the new variant.
  * @modifier card--alias - @alias {@link .card--new} Alias.
- * @modifier card--active - @interaction Activated.
+ * @modifier card--active {@interaction} - Activated.
  * @modifier card--layout - @affects child.expanded - Expands.
  */
 .card {}

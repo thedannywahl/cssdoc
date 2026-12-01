@@ -69,14 +69,14 @@ export interface CssModifier {
     note?: string;
   };
   /**
-   * Set via an authored inline `@modifier -x — @interaction …` marker: a class toggled by script (a
+   * Set via an authored `@modifier -x {@interaction} — …` marker: a class toggled by script (a
    * JS interaction hook, e.g. `-should-animate`) that carries no CSS declarations of its own. Exempts
    * the modifier from the "documented modifier isn't defined by any selector" check, since it's
    * expected to have no CSS backing.
    */
   interaction?: boolean;
   /**
-   * Set via an authored inline `@modifier -x — @global …` marker: this modifier applies to any
+   * Set via an authored `@modifier -x {@global} — …` marker: this modifier applies to any
    * any record (not just its parent). When set, the modifier is matched
    * globally during validation and consumption checks.
    */

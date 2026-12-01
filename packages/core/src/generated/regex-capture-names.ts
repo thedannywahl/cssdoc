@@ -18,9 +18,7 @@ export interface CaptureNames {
   "grammar.COLOC": "selector";
   "grammar.DESCRIPTION": "description" | "name";
   "grammar.ELEMENT": "name" | "value";
-  "grammar.GLOBAL": "note";
   "grammar.HEADER": "labels" | "private" | "privateOnly";
-  "grammar.INTERACTION": "note";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";

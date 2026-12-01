@@ -122,12 +122,6 @@ const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
 const DEPRECATED: typeof CSSDOC_DEPRECATED_ANNOTATION = CSSDOC_DEPRECATED_ANNOTATION;
 /** Reuses the modifier-alias annotation grammar. */
 const ALIAS: typeof CSSDOC_ALIAS_ANNOTATION = CSSDOC_ALIAS_ANNOTATION;
-/** Captures the note following an interaction marker. */
-const INTERACTION = /^@interaction\b(?<note>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.INTERACTION"]
->;
-/** Captures the note following a global marker. */
-const GLOBAL = /^@global\b(?<note>[\s\S]*)$/u as NamedRegExp<LocalCaptureNames["grammar.GLOBAL"]>;
 /** Captures the note following an affects marker. */
 const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.AFFECTS_TAG"]
@@ -662,18 +656,6 @@ function parseAliasModifier(description: string): DocModifier | undefined {
   return { alias: parsed.note, aliasCanonical: parsed.canonical };
 }
 
-/** Parse a flag marker while preserving its note and marker-specific behavior. */
-function parseFlagModifier(
-  description: string,
-  pattern: { exec: (input: string) => { groups: { note: string | undefined } } | null },
-  flag: "interaction" | "global",
-): DocModifier | undefined {
-  const match = pattern.exec(description);
-  if (!match) return undefined;
-  const details = { description: requiredCapture(match.groups.note).trim() || undefined };
-  return flag === "interaction" ? { ...details, interaction: true } : { ...details, global: true };
-}
-
 /** An affects marker can point readers to the descendant record changed by a modifier. */
 function parseAffectsModifier(description: string): DocModifier | undefined {
   const aff = AFFECTS_TAG.exec(description);
@@ -698,8 +680,6 @@ function parseModifierBody(description: string | undefined): DocModifier {
   return (
     parseDeprecatedModifier(description) ??
     parseAliasModifier(description) ??
-    parseFlagModifier(description, INTERACTION, "interaction") ??
-    parseFlagModifier(description, GLOBAL, "global") ??
     parseAffectsModifier(description) ?? { description }
   );
 }
@@ -1602,7 +1582,7 @@ function appendMarkdownDescriptionLine(
  *
  * When an author wraps a long description across multiple lines, indenting continuation lines for readability:
  * ```
- * @modifier -should-animate — @interaction Toggled by JS
+ * @modifier -should-animate {@interaction} — Toggled by JS
  *   while the ring's growth animation runs.
  * ```
  * The leading/trailing whitespace from comment formatting is removed, leaving the words joined on one line.

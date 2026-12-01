@@ -1349,7 +1349,7 @@ test("targeted remarks respect plain prose mode in modifier rows", () => {
 test("an @interaction-flagged modifier renders an Interaction marker in the Modifiers table", () => {
   const [circle] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
-      ` * @modifier -should-animate — @interaction Toggled while the ring grows.\n */\n` +
+      ` * @modifier -should-animate {@interaction} — Toggled while the ring grows.\n */\n` +
       `.progress-circle {}`,
     { modifierConvention: "rscss" },
   );

@@ -1371,7 +1371,7 @@ test("parses canonical modifier references and annotation punctuation", () => {
  * @modifier -old — @deprecated {@link .replacement} Use instead.
  * @modifier -legacy — @alias [aria-selected=true] Preferred.
  * @modifier -marked — - @alias .active Alias note.
- * @modifier -global — @global Shared.
+ * @modifier -global {@global} — Shared.
  */`);
   expect(doc.modifiers.get("-old")).toEqual({
     deprecatedCanonical: "replacement",
@@ -1385,7 +1385,7 @@ test("parses canonical modifier references and annotation punctuation", () => {
     aliasCanonical: "active",
     alias: "Alias note.",
   });
-  expect(doc.modifiers.get("-global")).toEqual({ global: true, description: "Shared." });
+  expect(doc.modifiers.get("-global")).toMatchObject({ global: true, description: "Shared." });
 });
 
 test("example labels are metadata only when explicitly declared on the tag line", () => {
@@ -1802,7 +1802,7 @@ test("an authored `@alias` also parses under the default convention", () => {
 test("an authored `@interaction` marker flags a JS-toggled modifier, even with no CSS rule at all", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
-      ` * @modifier -should-animate — @interaction Toggled by JS while the ring grows.\n */\n` +
+      ` * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.\n */\n` +
       `.progress-circle {}`,
     { modifierConvention: "rscss" },
   );
@@ -1814,7 +1814,7 @@ test("an authored `@interaction` marker flags a JS-toggled modifier, even with n
 test("an `@interaction` marker also merges onto an AST-matched modifier", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
-      ` * @modifier -should-animate — @interaction Toggled while the ring grows.\n */\n` +
+      ` * @modifier -should-animate {@interaction} — Toggled while the ring grows.\n */\n` +
       `.progress-circle {}\n.progress-circle.-should-animate {}`,
     { modifierConvention: "rscss" },
   );
@@ -3799,7 +3799,7 @@ test("multi-line tag descriptions: @modifier with wrapped description", () => {
   const src = [
     "/**",
     " * @component progress-circle",
-    " * @modifier -should-animate — @interaction Toggled by JS",
+    " * @modifier -should-animate {@interaction} — Toggled by JS",
     " *   while the ring's growth animation runs.",
     " */",
     ".progress-circle {}",
