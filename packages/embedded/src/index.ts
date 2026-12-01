@@ -299,9 +299,11 @@ function scanHtml(src: string): { regions: Region[] } {
   const regions: Region[] = [];
   const maskedSource = maskComments(src);
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const open = /<style(?<attributes>[^>]*)>/giu as NamedRegExp<LocalCaptureNames["index.open"]>;
+  const open = /<style(?=[\s/>])(?<attributes>[^>]*)>/giu as NamedRegExp<
+    LocalCaptureNames["index.open"]
+  >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
-  const closeTag = /<\/style/giu;
+  const closeTag = /<\/style(?=[\s/>])/giu;
   let m = open.exec(maskedSource);
   while (m) {
     const contentStart = m.index + m[0].length;

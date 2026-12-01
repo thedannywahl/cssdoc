@@ -551,12 +551,19 @@ test("scanClassUsages retains dotted host names, quote captures, and token offse
   ]);
 });
 
-test("HTML style scanning preserves the existing prefix and comment heuristics", () => {
-  const src = `<!-- <style>.ignored {}</style> --><STYLES lang='scss'>.kept {}</style>`;
+test("HTML style scanning requires a tag-name boundary and ignores comments", () => {
+  const src = `<!-- <style>.ignored {}</style> --><style-guide>.ignored {}</style-guide><STYLES>.ignored {}</STYLES><STYLE lang='scss'>.kept {}</STYLE>`;
   const [block] = extractCssBlocks(src, { host: "html" });
+  expect(extractCssBlocks(src, { host: "html" })).toHaveLength(1);
   expect(block.css).toBe(".kept {}");
   expect(block.dialect).toBe("scss");
   expect(block.start.offset).toBe(src.indexOf(".kept {}"));
+});
+
+test("HTML style scanning doesn't close on a longer tag name", () => {
+  const source = "<style>.first {} /* </style-guide> */ .second {}</style><p>outside</p>";
+  const [block] = extractCssBlocks(source, { host: "html" });
+  expect(block.css).toBe(".first {} /* </style-guide> */ .second {}");
 });
 
 test('a <style lang="scss"> block parses through the SCSS dialect', () => {
