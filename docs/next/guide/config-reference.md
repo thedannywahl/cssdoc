@@ -660,6 +660,8 @@ Relative paths beginning with `.` resolve from the config file; package specifie
 Published models must be versioned snapshots. This prerelease accepts
 `modelSchemaVersion: "1.0.0-preview.5"` and rejects legacy arrays, unversioned `{ "entries": ... }`
 wrappers, and unsupported revisions with a regeneration message.
+Source provenance in a published model must use portable, project-relative keys with `/` separators;
+absolute paths and traversal segments are rejected.
 
 | Property   | Type   | Purpose                                                             |
 | ---------- | ------ | ------------------------------------------------------------------- |
@@ -669,7 +671,8 @@ wrappers, and unsupported revisions with a regeneration message.
 | `prefix`   | object | Rewrite the provider's base-class prefix before records are merged. |
 
 Provider IDs are validated when supplied. `resolveProviders` exposes records and availability by ID
-through `byId`; provider-qualified reference resolution isn't wired to these IDs yet.
+through `byId`; `loadProjectInputs` exposes provider-qualified lookup scopes. Existing hosts don't yet
+use those scopes for project-wide resolution.
 
 `prefix` requires `from` and accepts `to` and `isRegExp`. `from` is a literal prefix unless
 `isRegExp` is `true`, in which case it is a regular-expression source anchored at the start of the class

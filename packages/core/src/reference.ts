@@ -156,7 +156,7 @@ function sourceKey(text: string): string | undefined {
 }
 
 /** Rejects absolute, traversing, and otherwise non-portable source keys. */
-function isPortableSourceKey(value: unknown): value is string {
+export function isPortableSourceKey(value: unknown): value is string {
   if (typeof value !== "string" || !value) return false;
   if (
     value.startsWith(FORWARD_SLASH_CHAR) ||

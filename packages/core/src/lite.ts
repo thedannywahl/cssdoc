@@ -47,7 +47,12 @@ export {
   scanInlineTagsOutsideCode,
 } from "./inline.ts";
 export type { InlineLinkResult, InlineTag, InlineTagCandidate } from "./inline.ts";
-export { parseAffectsHeader, parseReference, resolveEntryDestination } from "./reference.ts";
+export {
+  isPortableSourceKey,
+  parseAffectsHeader,
+  parseReference,
+  resolveEntryDestination,
+} from "./reference.ts";
 export type {
   AffectsHeader,
   CssDocReference,

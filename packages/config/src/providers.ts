@@ -15,7 +15,12 @@ import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocEntry,
+  isPortableSourceKey,
+  parseCssDocs,
+} from "@cssdoc/core";
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { DOT_CHAR } from "@cssdoc/regex";
 
@@ -101,6 +106,16 @@ function loadModel(file: string): CssDocEntry[] {
       return `${path ? `/${path}` : "/"}: ${error.problem}`;
     });
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
+  }
+  for (const entry of result.entries) {
+    const files = [
+      entry.source?.file,
+      entry.inheritedFrom?.file,
+      ...(entry.prose ?? []).map((body) => body.inheritedFrom?.file),
+    ];
+    if (files.some((key) => key !== undefined && !isPortableSourceKey(key))) {
+      throw new TypeError("Invalid provider model: source keys must be portable project paths");
+    }
   }
   return result.entries;
 }

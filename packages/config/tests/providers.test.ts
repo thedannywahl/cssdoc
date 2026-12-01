@@ -64,6 +64,33 @@ test("records provider stylesheet provenance relative to its governing config", 
   expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
 });
 
+test("rejects provider snapshots with non-portable source provenance", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button - Button. */ .button {}");
+  const invalid = [
+    { ...entry, source: { file: "/private/button.css" } },
+    { ...entry, inheritedFrom: { name: "base", file: "../base.css" } },
+    {
+      ...entry,
+      prose: entry.prose?.map((body) => ({
+        ...body,
+        inheritedFrom: { name: "base", file: String.raw`C:\private\base.css` },
+      })),
+    },
+  ];
+  for (const record of invalid) {
+    writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([record])));
+    const result = resolveProviders(config);
+    expect(result.byId.get("ui")).toMatchObject({ complete: false, entries: [] });
+    expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+  }
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify(modelSnapshot([{ ...entry, source: { file: "src/button.css" } }])),
+  );
+  expect(resolveProviders(config).byId.get("ui")?.complete).toBe(true);
+});
+
 test("keeps provider identity and availability separate", () => {
   const { dir, config } = fixture([
     { id: "first", path: "./button.css" },
