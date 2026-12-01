@@ -52,7 +52,7 @@ test("missing-summary is off by default and can be enabled", () => {
   const v = byRule(lintWithMissingSummary(CSS), "missing-summary");
   expect(v).toHaveLength(1);
   expect(v[0].record).toBe("button");
-  expect(v[0].fix?.edits[0]?.text).toBe(" * @summary - TODO.\n");
+  expect(v[0].fix?.edits[0]?.text).toBe(" - TODO.");
 });
 
 test("tag-scoped severity overrides apply through the author lint API", () => {

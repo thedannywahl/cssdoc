@@ -156,6 +156,22 @@ const scaffoldDocLine = (commentSpan: SourceSpan | undefined, line: string): Dia
   };
 };
 
+/** Adds a record description only when the header has an unambiguous bare name. */
+function scaffoldRecordSummary(info: RecordInfo): Diagnostic["fix"] {
+  const tag = info.authoredDocTags?.find(
+    (item) =>
+      ["component", "utility", "declaration"].includes(item.canonicalName ?? "") &&
+      item.known &&
+      item.enabled,
+  );
+  if (!tag?.span || tag.hasDivider || tag.argument.trim() !== info.entry.name) return undefined;
+  const position = {
+    line: tag.span.start.line,
+    column: tag.span.start.column + tag.headerText.trimEnd().length,
+  };
+  return { edits: [{ span: { start: position, end: position }, text: " - TODO." }] };
+}
+
 /** Recognizes custom-element tag names. */
 const CUSTOM_ELEMENT: RegExp = /^[a-z][\d._a-z]*-[\d\-._a-z]+$/u;
 
@@ -561,6 +577,7 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
         message: `Record "${info.entry.name}" has no description in its header.`,
         record: info.entry.name,
         span: info.span,
+        fix: scaffoldRecordSummary(info),
       }),
     );
   }

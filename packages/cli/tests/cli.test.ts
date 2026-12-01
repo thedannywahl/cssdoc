@@ -318,10 +318,37 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   );
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
   const fixed = readFileSync(join(dir, "a.css"), "utf8");
-  expect(fixed).toContain(" * @summary - TODO.\n");
+  expect(fixed).toContain(" * @component button - TODO.\n");
   expect(fixed).toContain(" * @modifier -size-sm — TODO.\n");
   expect(result.output).toBe("");
   expect(result.exitCode).toBe(0);
+});
+
+test("--fix inserts record descriptions safely in single-line and multiline comments", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
+  writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
+  const css = "/** @component card */\n.card {}\n/**\n * @component button\n */\n.button {}\n";
+  writeFileSync(join(dir, "a.css"), css);
+
+  const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
+  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(
+    "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
+  );
+  expect(result.output).toBe("");
+  expect(result.exitCode).toBe(0);
+});
+
+test("--fix leaves uncertain record headers unchanged and reports their missing descriptions", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
+  writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
+  const css =
+    "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n";
+  writeFileSync(join(dir, "a.css"), css);
+
+  const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
+  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(css);
+  expect(result.output).toContain("[missing-summary]");
+  expect(result.exitCode).toBe(1);
 });
 
 test("formatResults: json includes the rule and file", () => {

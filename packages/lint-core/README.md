@@ -9,7 +9,7 @@ one place.
 
 | Rule                             | Fires when                                                                                                                  |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `missing-summary`                | A record has no `@summary`.                                                                                                 |
+| `missing-summary`                | A record has no header description.                                                                                         |
 | `undocumented-surface`           | An AST-derived modifier, part, state, pseudo-element, registered custom property, or supported at-rule lacks documentation. |
 | `deprecated-requires-canonical`  | A deprecated modifier has no canonical replacement (`{@link -x}`) or note.                                                  |
 | `surface-not-found`              | An authored selector or at-rule surface description has no matching CSS surface.                                            |
@@ -29,7 +29,8 @@ one place.
 ## Usage
 
 `missing-summary` is off by default; enable it with `{ rules: { "missing-summary": "warn" } }` if you
-want every record to require a `@summary`.
+want every record to require a header description. A fix inserts a placeholder for unambiguous bare
+record headers; other headers require a manual edit.
 
 ```ts
 import { lintCssDocs } from "@cssdoc/lint-core";
