@@ -46,6 +46,24 @@ test("applies the selected policy when provider paths repeat", () => {
   );
 });
 
+test("records provider stylesheet provenance relative to its governing config", () => {
+  const { dir, config } = fixture([{ path: "./styles/button.css" }]);
+  mkdirSync(join(dir, "styles"));
+  writeFileSync(
+    join(dir, "styles", "button.css"),
+    `/** @component base - Base. */
+.base {}
+/** @component button
+ * @extends base
+ */
+.button {}`,
+  );
+  const result = resolveProviders(config);
+  expect(result.complete).toBe(true);
+  expect(result.entries[0].source?.file).toBe("styles/button.css");
+  expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
+});
+
 test("reports package resolution failures and leaves globs literal when disabled", () => {
   const { dir, config } = fixture([
     { path: "missing-cssdoc-provider-package" },

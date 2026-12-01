@@ -13,7 +13,7 @@
 
 import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs } from "@cssdoc/core";
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
@@ -98,7 +98,8 @@ function loadStylesheet(file: string): CssDocEntry[] {
   const config = CssDocConfigFile.loadForFolder(dirname(file));
   if (config.hasErrors) throw new Error(config.getErrorSummary());
   const configuration = config.toConfiguration();
-  return parseCssDocs(readFileSync(file, "utf8"), { configuration, fileName: file });
+  const sourceKey = relative(dirname(config.filePath), file).split(sep).join("/");
+  return parseCssDocs(readFileSync(file, "utf8"), { configuration, fileName: sourceKey });
 }
 
 /** Check if a path contains glob patterns. */
