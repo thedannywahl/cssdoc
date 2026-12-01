@@ -1208,7 +1208,10 @@ export class CssDocConfigFile {
   /** A newline-joined summary of every message from this file and its `extends` chain. */
   getErrorSummary(): string {
     const messages = new Set<string>();
+    const seen = new Set<CssDocConfigFile>();
     const visit = (file: CssDocConfigFile): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
       for (const message of file.messages) messages.add(`${file.filePath}: ${message}`);
       for (const parent of file.extendsFiles) visit(parent);
     };
