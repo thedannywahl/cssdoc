@@ -237,7 +237,7 @@ test("flags documentation that has drifted from the CSS (surface-not-found)", ()
   expect(v[0].line).toBeGreaterThan(0);
 });
 
-test("surface-not-found: a deprecated alias with no selector is exempt", () => {
+test("surface-not-found: a deprecated alias still requires a selector", () => {
   const css = [
     "/**",
     " * @component alert",
@@ -248,8 +248,7 @@ test("surface-not-found: a deprecated alias with no selector is exempt", () => {
     ".alert { color: red; }",
     ".alert.-without-shadow { box-shadow: none; }",
   ].join("\n");
-  // -without-shadow is defined; -has-shadow-false is a deprecated alias intentionally absent → no warning.
-  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
+  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(1);
 });
 
 test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
@@ -333,12 +332,12 @@ test("surface-not-found: @part defined only in nested CSS rule is not a false po
   expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
-test("surface-not-found: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
+test("surface-not-found: an @affects modifier must be defined in the source record", () => {
   const css = [
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -hover — @affects table-row.hover — Highlights rows on hover.",
+    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
@@ -349,7 +348,7 @@ test("surface-not-found: an @affects modifier defined only in the affected recor
   ].join("\n");
   expect(
     byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
-  ).toHaveLength(0);
+  ).toHaveLength(1);
 });
 
 test("surface-not-found: an @affects modifier still warns when no record defines it", () => {
@@ -357,7 +356,7 @@ test("surface-not-found: an @affects modifier still warns when no record defines
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -hover — @affects table-row.hover — Highlights rows on hover.",
+    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",

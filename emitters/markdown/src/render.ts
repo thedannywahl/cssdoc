@@ -936,12 +936,17 @@ function modifierRow(
       ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
       : undefined;
   const alias = m.alias ?? aliasFromDescription;
-  if (m.deprecated || alias) {
-    return modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted);
+  const row =
+    m.deprecated || alias
+      ? modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted)
+      : m.interaction
+        ? interactionModifierRow(m, options)
+        : [surfaceLabel(m), cell(m.description)];
+  if (m.affects?.length) {
+    const note = affectsModifierNote(m, options).replaceAll(PIPE_CHAR, String.raw`\|`);
+    row[1] = row[1] ? `${row[1]} ${note}` : note;
   }
-  if (m.interaction) return interactionModifierRow(m, options);
-  if (m.affects?.length) return affectsModifierRow(m, options);
-  return [surfaceLabel(m), cell(m.description)];
+  return row;
 }
 
 /** Formats the interaction marker for one modifier row. */
@@ -954,21 +959,17 @@ function interactionModifierRow(
   return [surfaceLabel(modifier), cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
-/** Formats the affects marker and any resolved component links for one modifier row. */
-function affectsModifierRow(
+/** Formats the affects marker and its source-preserving target references. */
+function affectsModifierNote(
   modifier: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
-): string[] {
+): string {
   const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
   const notes = (modifier.affects ?? []).map((affect) => {
-    const resolved = options.resolveComponent?.(affect.component);
-    const target = resolved
-      ? `[${escProse(resolved.name)}](${resolved.href}).${affect.target}`
-      : `\`${affect.component}.${affect.target}\``;
+    const target = code(affect.target);
     return affect.description ? `${target} — ${escProse(affect.description)}` : target;
   });
-  const cellText = `${marker}: ${notes.join("; ")}`;
-  return [surfaceLabel(modifier), cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  return `${marker}: ${notes.join("; ")}`;
 }
 
 /** Formats a modifier deprecation marker and its replacement advice. */

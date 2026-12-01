@@ -13,7 +13,7 @@ test("projects private links throughout members and structure without mutating t
     description: link,
     deprecated: { note: link },
     alias: { note: link },
-    affects: [{ component: "panel", target: ".title", description: link }],
+    affects: [{ target: "panel#part(.title)", description: link }],
   };
   const child = { selector: ".title", children: [], description: link };
   const entry = {

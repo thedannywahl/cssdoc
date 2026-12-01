@@ -12,6 +12,18 @@ import {
 /** Selector-backed member kinds supported by CSS identity normalization. */
 export type SelectorMemberKind = "modifier" | "part" | "wrapper" | "state" | "pseudo-element";
 
+/** Returns modifiers whose CSS selector has the supplied canonical identity. */
+export function modifiersMatchingSelector<T extends { name: string; selector?: string }>(
+  modifiers: Iterable<T>,
+  key: string,
+  selectorFor: (name: string) => string,
+): T[] {
+  return [...modifiers].filter((modifier) => {
+    const candidate = selectorKey(modifier.selector ?? selectorFor(modifier.name), "modifier");
+    return candidate.status === "valid" && candidate.key === key;
+  });
+}
+
 /** Tokenizes a CSS identifier or dotted layer name into decoded segments. */
 function identifierParts(input: string, layer: boolean): string[] | undefined {
   const parts: string[] = [];

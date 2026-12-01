@@ -1626,7 +1626,7 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
     " * @component root",
     " * @summary Root.",
     " * @member duplicate",
-    " * @modifier -layout — @affects duplicate.before — Changes layout.",
+    " * @affects modifier(.-layout) -> duplicate#pseudo-element(::before) — Changes layout.",
     " */",
     ".root {}",
     ".root.-layout {}",
@@ -1648,8 +1648,12 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
     diagnostics
       .map(({ tag }) => tag)
       .toSorted((left, right) => (left ?? "").localeCompare(right ?? "")),
-  ).toEqual(["member", "memberOf", "modifier"]);
-  expect(diagnostics.every(({ message }) => message.includes("2 documented records"))).toBe(true);
+  ).toEqual(["affects", "member", "memberOf"]);
+  expect(
+    diagnostics
+      .filter(({ tag }) => tag !== "affects")
+      .every(({ message }) => message.includes("2 documented records")),
+  ).toBe(true);
 });
 
 test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
@@ -1953,14 +1957,14 @@ test("reference-not-found flags an @affects target that isn't a documented recor
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.",
+    " * @affects modifier(.-layout-stacked) -> ghost-cell#pseudo-element(::before) — Adds a label.",
     " */",
     ".table {}",
     ".table.-layout-stacked {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "reference-not-found", tag: "modifier" }),
+    expect.objectContaining({ rule: "reference-not-found", tag: "affects" }),
   );
 });
 
@@ -1969,7 +1973,7 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -layout-stacked — @affects table-cell.before — Adds a label.",
+    " * @affects modifier(.-layout-stacked) -> table-cell#pseudo-element(::before) — Adds a label.",
     " */",
     ".table {}",
     ".table.-layout-stacked {}",
@@ -1977,10 +1981,31 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
     " * @component table-cell",
     " * @summary A table cell.",
     " */",
-    ".table-cell {}",
+    ".table-cell::before {}",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
+});
+
+test("@affects validates each authored target and retains its source line", () => {
+  const css = `/** @component table
+ * @affects modifier(.table--stacked) -> cell#pseudo-element(::before), cell#pseudo-element(::after), missing, provider(remote)::component:missing - Effects.
+ * @affects modifier(.missing) -> cell - Missing source.
+ * @affects modifier(.table--stacked) -> invalid#unknown(x) - Invalid target.
+ */
+.table {}
+.table--stacked {}
+/** @component cell */
+.cell::before {}`;
+  const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual([
+    "reference-not-found",
+    "reference-not-found",
+    "surface-not-found",
+    "malformed-tag-header",
+  ]);
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 2, 3, 4]);
+  expect(diagnostics.some(({ message }) => message.includes("provider(remote)"))).toBe(false);
 });
 
 test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
@@ -1988,7 +2013,7 @@ test("surface-not-found: an @affects modifier needs CSS backing in its own recor
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -hover — @affects table-row.hover — Highlights rows on hover.",
+    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
@@ -1999,7 +2024,7 @@ test("surface-not-found: an @affects modifier needs CSS backing in its own recor
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "modifier" }),
+    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
   );
 });
 
@@ -2008,7 +2033,7 @@ test("surface-not-found: an @affects modifier still warns when neither record de
     "/**",
     " * @component table",
     " * @summary A data table.",
-    " * @modifier -hover — @affects table-row.hover — Highlights rows on hover.",
+    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
@@ -2019,7 +2044,7 @@ test("surface-not-found: an @affects modifier still warns when neither record de
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "modifier" }),
+    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
   );
 });
 

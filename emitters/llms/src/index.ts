@@ -78,11 +78,19 @@ function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[
 function modifier(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string {
   const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
   const tags = modifierTags(m, targeted);
+  if (tags.length === 0 && m.description) tags.push(clean(m.description));
+  if (m.affects?.length) {
+    tags.push(
+      ...m.affects.map(
+        (effect) =>
+          `affects \`${effect.target}\`${effect.description ? ` — ${clean(effect.description)}` : ""}`,
+      ),
+    );
+  }
   if (tags.length > 0) {
     return `${label} (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
-  const desc = clean(m.description);
-  return desc ? `${label} (${desc})` : label;
+  return label;
 }
 
 /** Renders a part's documentation name and its CSS selector, when explicit. */

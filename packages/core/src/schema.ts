@@ -55,7 +55,6 @@ const model = scope(
     ModifierLink: { "+": "reject", "canonical?": "string", "note?": "string" },
     ModifierEffect: {
       "+": "reject",
-      component: "string",
       target: "string",
       "description?": "string",
     },

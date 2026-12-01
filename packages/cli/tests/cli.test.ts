@@ -144,12 +144,12 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
 
 test("generic reference rules honor tag-scoped and file-override severities", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-membership-rules-"));
-  const names = ["memberOf", "member", "restricted-member-outside-structure", "modifier"];
+  const names = ["memberOf", "member", "restricted-member-outside-structure", "affects"];
   const css = `
 /**
  * @component tabs
  * @member ghost-panel
- * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.
+ * @affects modifier(.-layout-stacked) -> ghost-cell#pseudo-element(::before) — Adds a label.
  */
 .tabs {}
 .tabs.-layout-stacked {}

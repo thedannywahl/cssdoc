@@ -34,6 +34,28 @@ test("parses effect sources and top-level reference lists without splitting CSS 
   }
 });
 
+test("retains repeatable effect blocks and shared descriptions", () => {
+  const doc = parsePlainDocComment(`/** @component table
+ * @affects modifier(.table--stacked) -> component:table.cell#pseudo-element(::before), component:table.cell#pseudo-element(::after) - Adds content.
+ * @affects modifier(.table--stacked) -> component:caption - Changes caption.
+ */`);
+  expect(doc.affects).toEqual([
+    {
+      source: ".table--stacked",
+      targets: [
+        "component:table.cell#pseudo-element(::before)",
+        "component:table.cell#pseudo-element(::after)",
+      ],
+      description: "Adds content.",
+    },
+    {
+      source: ".table--stacked",
+      targets: ["component:caption"],
+      description: "Changes caption.",
+    },
+  ]);
+});
+
 test("recognizes selector metadata only outside CSS strings and nested functions", () => {
   const header =
     '@part :is([data-label="{@as hidden}"], [data-other="x"]) {@as visible} {@private}';
@@ -83,10 +105,10 @@ test("parses modifier status markers and selector aliases", () => {
     description: "Busy.",
   });
   expect(doc.modifiers.get("card--global")).toMatchObject({ global: true, description: "Shared." });
-  expect(doc.modifiers.get("card--nested")?.affects).toEqual([
-    { component: "child", target: "expanded", description: "Expands child." },
-  ]);
-  expect(doc.modifiers.get("card--unknown")).toEqual({ description: "free-form note" });
+  expect(doc.modifiers.get("card--nested")?.description).toBe(
+    "@affects child.expanded - Expands child.",
+  );
+  expect(doc.modifiers.get("card--unknown")).toEqual({ description: "@affects free-form note" });
   expect(doc.partSelectors.get("title")).toBe('[data-slot="title"]');
   expect(splitModifierArg('[data-size="big"] size - Large')).toMatchObject({
     name: "size",
@@ -313,9 +335,7 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
   expect(doc.modifiers.get("item--flag")).toEqual({ description: "" });
   expect(doc.modifiers.get("item--global")).toMatchObject({ global: true });
   expect(doc.modifiers.get("item--interaction")).toMatchObject({ interaction: true });
-  expect(doc.modifiers.get("item--affects")?.affects).toEqual([
-    { component: "child", target: "expanded", description: undefined },
-  ]);
+  expect(doc.modifiers.get("item--affects")?.description).toBe("@affects child.expanded");
   expect(doc.exampleLabels?.[0]).toEqual(["docs"]);
   expect(parseCanonicalAndNote("", true)).toEqual({ note: undefined });
   expect(parseCanonicalAndNote(".new", true)).toEqual({ canonical: "new", note: undefined });

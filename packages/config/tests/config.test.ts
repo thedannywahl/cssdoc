@@ -410,7 +410,7 @@ test("resolveProviders validates complete models before prefix rewriting", () =>
           selector: "[data-busy]",
           interaction: true,
           global: true,
-          affects: [{ component: "child", target: "icon", description: "Changes the icon." }],
+          affects: [{ target: "child#part(.icon)", description: "Changes the icon." }],
         },
       ],
       parts: [{ name: "icon", selector: '[data-slot="icon"]' }],

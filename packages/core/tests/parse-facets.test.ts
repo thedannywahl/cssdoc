@@ -494,7 +494,7 @@ test("merges inline replacement and selector descriptions with authored modifier
  * @modifier card--old {@alias .card--new} - Preferred.
  * @modifier card--busy {@interaction} - Busy.
  * @modifier card--wide {@global} - Shared.
- * @modifier card--layout - @affects child.expanded - Expands.
+ * @affects modifier(.card--layout) -> child#state(.expanded) - Expands.
  * @part .card__title - Heading.
  * @pseudo ::before - Decoration.
  */
@@ -517,7 +517,7 @@ test("merges inline replacement and selector descriptions with authored modifier
   expect(entry.modifiers.find((m) => m.name === "card--busy")?.interaction).toBe(true);
   expect(entry.modifiers.find((m) => m.name === "card--wide")?.global).toBe(true);
   expect(entry.modifiers.find((m) => m.name === "card--layout")?.affects).toMatchObject([
-    { component: "child", target: "expanded" },
+    { target: "child#state(.expanded)" },
   ]);
   expect(entry.parts.find((p) => p.name === "card__title")?.description).toContain("Heading.");
   expect(entry.pseudoElements.find((p) => p.name === "before")?.description).toContain(

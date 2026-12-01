@@ -193,6 +193,12 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Documents a BEM-style modifier class.",
   },
   {
+    name: "affects",
+    kind: "block",
+    allowMultiple: true,
+    description: "Documents the effect of a modifier on referenced records or surfaces.",
+  },
+  {
     name: "part",
     kind: "block",
     allowMultiple: true,

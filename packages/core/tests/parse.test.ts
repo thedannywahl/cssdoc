@@ -1829,17 +1829,38 @@ test("an `@interaction` marker also merges onto an AST-matched modifier", () => 
   expect(mod.interaction).toBe(true);
 });
 
-test("an authored `@affects` marker names the descendant record + target this modifier changes", () => {
+test("authored `@affects` blocks attach targets to a CSS-backed modifier", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component table\n` +
-      ` * @modifier -layout-stacked — @affects table-cell.before — Adds a label via ::before.\n */\n` +
+      ` * @affects modifier(.-layout-stacked) -> table-cell#pseudo-element(::before) — Adds a label via ::before.\n */\n` +
       `.table {}\n.table.-layout-stacked {}`,
     { modifierConvention: "rscss" },
   );
   const mod = comp.modifiers.find((m) => m.name === "-layout-stacked")!;
   expect(mod.affects).toEqual([
-    { component: "table-cell", target: "before", description: "Adds a label via ::before." },
+    { target: "table-cell#pseudo-element(::before)", description: "Adds a label via ::before." },
   ]);
+});
+
+test("@affects keeps ordered references on renamed modifiers without inventing sources", () => {
+  const [entry] = parseCssDocs(`/** @component table
+ * @modifier .table--stacked {@as stacked} - Stacks rows.
+ * @affects modifier(.table--stacked) -> component:cell#pseudo-element(::before), provider(ui, "cards,wide.css")::component:cell - Adds labels.
+ * @affects modifier(.table--stacked) -> component:caption - Changes caption.
+ * @affects modifier(.table--missing) -> component:cell - Missing source.
+ */
+.table {}
+.table--stacked {}`);
+  expect(entry.modifiers).toHaveLength(1);
+  expect(entry.modifiers[0]).toMatchObject({
+    name: "stacked",
+    selector: ".table--stacked",
+    affects: [
+      { target: "component:cell#pseudo-element(::before)", description: "Adds labels." },
+      { target: 'provider(ui, "cards,wide.css")::component:cell', description: "Adds labels." },
+      { target: "component:caption", description: "Changes caption." },
+    ],
+  });
 });
 
 test("@structure parses @scope at-rules as scope-boundary StructureNodes", () => {

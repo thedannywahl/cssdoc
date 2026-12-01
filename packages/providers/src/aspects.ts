@@ -8,16 +8,20 @@
  */
 import {
   type CssDocConfiguration,
+  type CssDocReference,
   type ExampleFilter,
   type CssPropertyDeclared,
   type StructureNode,
   literalMarkdownText,
+  parseAffectsHeader,
+  parseReference,
   parseStructureRecordRef as parseBaseStructureRecordRef,
   selectExampleIndices,
   splitModifierArg,
   splitPartArg,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
+import { modifiersMatchingSelector } from "@cssdoc/core/selectors";
 import {
   type ClassUsage,
   type CssDocIndex,
@@ -33,7 +37,12 @@ import {
   normalizeSelectorMemberSubject,
   projectPublicModel,
   resolveNamedMemberReference,
+  resolveContainerMemberReference,
+  resolveMediaMemberReference,
+  resolveRecordReference,
+  resolveScopeMemberReference,
   resolveSelectorMemberReference,
+  resolveSupportsMemberReference,
   validateSelectorMemberSubject,
 } from "@cssdoc/index";
 import {
@@ -1126,36 +1135,170 @@ function missingChildMembershipDiagnostics(
   return diagnostics;
 }
 
-/** Reports modifier affects targets with no documented record. */
-function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
-  const result: Diagnostic[] = [];
-  for (const modifier of info.entry.modifiers) {
-    for (const affect of modifier.affects ?? []) {
-      const candidateCount = context.siblingNameCounts.get(affect.component) ?? 0;
-      if (candidateCount === 0) {
-        result.push(
-          structureWarning(
-            info,
-            "reference-not-found",
-            `Modifier "${modifier.name}" of "${info.entry.name}" declares ${AT_CHAR}affects "${affect.component}", but no documented record with that name was found.`,
-            undefined,
-            "modifier",
-          ),
-        );
-      } else if (candidateCount > 1) {
-        result.push(
-          ambiguousRecordReference(
-            info,
-            affect.component,
-            candidateCount,
-            "modifier",
-            `${AT_CHAR}affects`,
-          ),
-        );
-      }
-    }
+/** Builds source-backed selector occurrences for effect target resolution. */
+function effectLookup(index: CssDocIndex): ReferenceLookup {
+  const occurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
+  const named = new Map<RecordInfo, NamedMemberOccurrence[]>();
+  for (const info of index.records) {
+    if (!info.docCommentSpan || !info.selectorText.trim()) continue;
+    occurrences.set(info, [
+      ...info.entry.modifiers.map((item) => ({
+        kind: "modifier" as const,
+        selector: item.selector ?? index.matcher.selectorFor(item.name),
+      })),
+      ...info.entry.parts.map((item) => ({
+        kind: "part" as const,
+        selector: item.selector ?? `.${item.name}`,
+      })),
+      ...info.entry.states
+        .filter((item) => info.memberSpans.has(memberKey("state", item.name)))
+        .map((item) => ({ kind: "state" as const, selector: stateSelector(item) })),
+      ...info.entry.pseudoElements
+        .filter((item) => info.memberSpans.has(memberKey("pseudo-element", item.name)))
+        .map((item) => ({
+          kind: "pseudo-element" as const,
+          selector: `::${item.name}`,
+        })),
+    ]);
+    named.set(info, [
+      ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),
+      ...info.entry.slots.map((member) => ({ kind: "slot" as const, member })),
+      ...info.entry.cssPropertiesDeclared.map((member) => ({ kind: "property" as const, member })),
+      ...info.entry.cssPropertiesConsumed.map((member) => ({ kind: "token" as const, member })),
+      ...atRuleSurfaceOccurrences(info),
+    ]);
   }
-  return result;
+  return {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          membersComplete: true,
+          namedMemberOccurrences: named,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: occurrences,
+        },
+      ],
+    },
+  };
+}
+
+/** Resolves a record or its typed target through the shared reference resolver. */
+function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup) {
+  switch (reference.member?.kind) {
+    case undefined:
+      return resolveRecordReference(reference, lookup);
+    case "modifier":
+    case "part":
+    case "state":
+    case "pseudo-element":
+      return resolveSelectorMemberReference(reference, lookup);
+    case "wrapper":
+      return { status: "unavailable" as const };
+    case "scope":
+      return resolveScopeMemberReference(reference, lookup);
+    case "media":
+      return resolveMediaMemberReference(reference, lookup);
+    case "supports":
+      return resolveSupportsMemberReference(reference, lookup);
+    case "container":
+      return resolveContainerMemberReference(reference, lookup);
+    default:
+      return resolveNamedMemberReference(reference, lookup);
+  }
+}
+
+/** Reports one effect diagnostic at its authored tag. */
+function effectWarning(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  rule: string,
+  message: string,
+): Diagnostic {
+  return warn({
+    aspect: "record",
+    rule,
+    tag: "affects",
+    message,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
+}
+
+/** Validates one shared record or member reference in an effects block. */
+function effectTargetDiagnostics(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  target: string,
+  lookup: ReferenceLookup,
+): Diagnostic[] {
+  const parsed = parseReference(target);
+  if (!parsed.ok) {
+    return [
+      effectWarning(info, tag, "malformed-tag-header", `Invalid @affects target "${target}".`),
+    ];
+  }
+  const result = resolveEffectTarget(parsed.reference, lookup);
+  if (result.status === "resolved" || result.status === "unavailable") return [];
+  const rule =
+    result.status === "missing"
+      ? "reference-not-found"
+      : result.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "stage" in result && result.stage === "member"
+          ? "ambiguous-surface"
+          : "ambiguous-reference";
+  return [effectWarning(info, tag, rule, `@affects target "${target}" is ${result.status}.`)];
+}
+
+/** Reports malformed or unresolvable authored effect references. */
+function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const tags = (info.authoredDocTags ?? []).filter(
+    (tag) => tag.canonicalName === "affects" && tag.known && tag.enabled,
+  );
+  if (tags.length === 0) return [];
+  const lookup = effectLookup(context.siblingIndex);
+  return tags.flatMap((tag) => {
+    const header = parseAffectsHeader(tag.argument);
+    if (!header) {
+      return [effectWarning(info, tag, "malformed-tag-header", "Invalid @affects header.")];
+    }
+    const source = normalizeSelectorMemberSubject(header.source, "modifier");
+    const matches =
+      source.status === "valid"
+        ? modifiersMatchingSelector(info.entry.modifiers, source.key, (name) =>
+            context.siblingIndex.matcher.selectorFor(name),
+          )
+        : [];
+    const sourceDiagnostic =
+      source.status === "invalid"
+        ? effectWarning(
+            info,
+            tag,
+            "invalid-surface-subject",
+            `Invalid modifier "${header.source}".`,
+          )
+        : source.status === "valid" && matches.length === 0 && info.selectorText.trim()
+          ? effectWarning(
+              info,
+              tag,
+              "surface-not-found",
+              `Modifier "${header.source}" is not defined in this record.`,
+            )
+          : matches.length > 1
+            ? effectWarning(
+                info,
+                tag,
+                "ambiguous-surface",
+                `Modifier "${header.source}" is ambiguous in this record.`,
+              )
+            : undefined;
+    return [
+      ...(sourceDiagnostic ? [sourceDiagnostic] : []),
+      ...header.targets.flatMap((target) => effectTargetDiagnostics(info, tag, target, lookup)),
+    ];
+  });
 }
 
 /** Parses custom-media and shorthand structure record references. */
@@ -2033,8 +2176,7 @@ function modifierAffectsHoverLine(
 ): string | undefined {
   if (!affects?.length) return undefined;
   const notes = affects.map(
-    (affect) =>
-      `${codeSpan(`${affect.component}${DOT_CHAR}${affect.target}`)}${affect.description ? ` — ${affect.description}` : ""}`,
+    (affect) => `${codeSpan(affect.target)}${affect.description ? ` — ${affect.description}` : ""}`,
   );
   return `${bold("Affects")} — ${notes.join("; ")}`;
 }
@@ -2681,18 +2823,21 @@ function atRuleSurfaceMemberKey(surface: AtRuleSurface, name: string): string {
 
 /** Builds complete named-member occurrences for AST-derived at-rule surfaces. */
 function atRuleSurfaceLookup(index: CssDocIndex): ReferenceLookup {
-  return namedSurfaceLookup(index, (info) => {
-    const occurrences = [
-      ...info.entry.functions.map((member) => ({ kind: "function" as const, member })),
-      ...info.entry.animations.map((member) => ({ kind: "keyframes" as const, member })),
-      ...info.entry.layers.map((member) => ({ kind: "layer" as const, member })),
-    ];
-    return occurrences.flatMap((occurrence) => {
-      const span = info.memberSpans.get(
-        atRuleSurfaceMemberKey(occurrence.kind, occurrence.member.name),
-      );
-      return span ? [{ ...occurrence, span }] : [];
-    });
+  return namedSurfaceLookup(index, atRuleSurfaceOccurrences);
+}
+
+/** Returns indexed at-rule surfaces with their source spans. */
+function atRuleSurfaceOccurrences(info: RecordInfo): NamedMemberOccurrence[] {
+  const occurrences = [
+    ...info.entry.functions.map((member) => ({ kind: "function" as const, member })),
+    ...info.entry.animations.map((member) => ({ kind: "keyframes" as const, member })),
+    ...info.entry.layers.map((member) => ({ kind: "layer" as const, member })),
+  ];
+  return occurrences.flatMap((occurrence) => {
+    const span = info.memberSpans.get(
+      atRuleSurfaceMemberKey(occurrence.kind, occurrence.member.name),
+    );
+    return span ? [{ ...occurrence, span }] : [];
   });
 }
 

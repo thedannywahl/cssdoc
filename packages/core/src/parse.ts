@@ -68,7 +68,8 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
-import { matchSelectorSubject, selectorKey } from "./selectors.ts";
+import { parseReference } from "./reference.ts";
+import { matchSelectorSubject, modifiersMatchingSelector, selectorKey } from "./selectors.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -903,6 +904,7 @@ function buildEntry(
     ownScopeEligible,
   });
   mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
+  mergeAuthoredEffects(doc, acc, matcher);
   mergePartDescriptions(doc, acc, inlineMode);
   mergeDirectDescriptions(doc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(doc, acc, inlineMode);
@@ -1124,7 +1126,6 @@ function createAuthoredModifier(
     ...(selector ? { selector } : {}),
     ...(mdoc.interaction ? { interaction: true } : {}),
     ...(mdoc.global ? { global: true } : {}),
-    ...(mdoc.affects ? { affects: mdoc.affects } : {}),
   };
 }
 
@@ -1147,7 +1148,6 @@ function mergeExistingModifier(
   if (documentation.alias) existing.alias = { ...existing.alias, ...documentation.alias };
   if (mdoc.interaction) existing.interaction = true;
   if (mdoc.global) existing.global = true;
-  if (mdoc.affects) existing.affects = [...(existing.affects ?? []), ...mdoc.affects];
   if (selector && !existing.selector) existing.selector = selector;
 }
 
@@ -1219,6 +1219,24 @@ function mergeAuthoredModifiers(
 ): void {
   for (const authored of doc.modifiers) {
     mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode);
+  }
+}
+
+/** Attaches effects to a uniquely matched CSS-derived modifier. */
+function mergeAuthoredEffects(doc: ParsedDoc, acc: Collected, matcher: ModifierMatcher): void {
+  for (const effect of doc.affects) {
+    const source = selectorKey(effect.source, "modifier");
+    if (source.status !== "valid") continue;
+    const matches = modifiersMatchingSelector(acc.modifiers.values(), source.key, (name) =>
+      matcher.selectorFor(name),
+    );
+    if (matches.length !== 1) continue;
+    const modifier = matches[0];
+    for (const target of effect.targets) {
+      if (!parseReference(target).ok) continue;
+      modifier.affects ??= [];
+      modifier.affects.push({ target, description: effect.description });
+    }
   }
 }
 

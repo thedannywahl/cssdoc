@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
-import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
+import { modifiersMatchingSelector, selectorKey } from "@cssdoc/core/selectors";
+import { createIndex, memberKey, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
 import {
   CSSDOC_ALIAS_ANNOTATION,
@@ -746,7 +747,7 @@ const SCOPED_RULE_MIGRATIONS = {
   "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
   "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
   "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
-  "affects-unknown-component": { rule: "reference-not-found", tags: ["modifier"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
   "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
   "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 } as const;
@@ -1959,6 +1960,153 @@ function inspectLegacyModifierSyntax(
   };
 }
 
+/** Migrates a legacy inline effect only when both CSS-backed endpoints are unambiguous. */
+function inspectLegacyEffects(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  for (const record of index.records) {
+    for (const tag of record.authoredDocTags ?? []) {
+      const result = inspectLegacyEffectTag(source, index, record, tag);
+      edits.push(...result.edits);
+      issues.push(...result.issues);
+    }
+  }
+  return { edits, issues };
+}
+
+/** Inspects one modifier tag for an old inline effect. */
+function inspectLegacyEffectTag(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  if (tag.canonicalName !== "modifier" || tag.headerMetadata.length > 0 || !tag.hasDivider) {
+    return { edits: [], issues: [] };
+  }
+  const prose = tag.proseText.trim();
+  if (prose !== "@affects" && !prose.startsWith("@affects ")) return { edits: [], issues: [] };
+  const edit = legacyEffectEdit(source, index, record, tag, prose);
+  if (edit) return { edits: [edit], issues: [] };
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason:
+          "Review the legacy @affects source and target before converting it to a typed @affects block.",
+        ...((tag.span && sourceRangeForSpan(source, tag.span)) ?? { start: 0, end: source.length }),
+      },
+    ],
+  };
+}
+
+/** Builds an edit only when source ranges and both effect endpoints are reliable. */
+function legacyEffectEdit(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  tag: AuthoredDocTag,
+  prose: string,
+): SourceMigrationEdit | undefined {
+  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  if (!range || !proseRange || source.slice(proseRange.start, proseRange.end) !== prose) {
+    return undefined;
+  }
+  const selector = legacyEffectSource(index, record, tag.argument.trim());
+  const target = legacyEffectTarget(index, prose.slice("@affects".length).trim());
+  const lineStart = source.lastIndexOf("\n", range.start - 1) + 1;
+  const prefix = source.slice(lineStart, range.start);
+  if (
+    !selector ||
+    !target ||
+    prefix.trim() !== "*" ||
+    source.slice(range.start, range.start + tag.headerText.length) !== tag.headerText
+  ) {
+    return undefined;
+  }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  return {
+    start: range.start + tag.headerText.trimEnd().length,
+    end: proseRange.end,
+    text: `${newline}${prefix}@affects modifier(${selector}) -> ${target}`,
+  };
+}
+
+/** Resolves the modifier selector against the current CSS-backed record. */
+function legacyEffectSource(
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  subject: string,
+): string | undefined {
+  const selector =
+    subject.startsWith(".") || subject.startsWith("[") || subject.startsWith("#")
+      ? subject
+      : index.matcher.selectorFor(subject);
+  const key = selectorKey(selector, "modifier");
+  if (key.status !== "valid") return undefined;
+  const matches = modifiersMatchingSelector(record.entry.modifiers, key.key, (name) =>
+    index.matcher.selectorFor(name),
+  );
+  return matches.length === 1 ? selector : undefined;
+}
+
+/** Resolves the old record.member spelling and retains its effect prose. */
+function legacyEffectTarget(
+  index: ReturnType<typeof createIndex>,
+  text: string,
+): string | undefined {
+  const emDash = text.indexOf(" — ");
+  const hyphen = text.indexOf(" - ");
+  const divider = emDash === -1 ? hyphen : hyphen === -1 ? emDash : Math.min(emDash, hyphen);
+  const target = (divider === -1 ? text : text.slice(0, divider)).trim();
+  const split = target.indexOf(".");
+  if (split <= 0) return undefined;
+  const records = index.records.filter(
+    (candidate) => candidate.entry.name === target.slice(0, split),
+  );
+  if (records.length !== 1) return undefined;
+  const members = legacyEffectTargets(records[0], target.slice(split + 1));
+  if (members.length !== 1) return undefined;
+  const description = divider === -1 ? "" : text.slice(divider + 3).trim();
+  return `${target.slice(0, split)}#${members[0]}${description ? ` - ${description}` : ""}`;
+}
+
+/** Finds typed legacy targets without guessing when surface names collide. */
+function legacyEffectTargets(
+  record: ReturnType<typeof createIndex>["records"][number],
+  name: string,
+): string[] {
+  const parts = record.entry.parts.filter((part) => part.name === name);
+  const pseudos = record.entry.pseudoElements.filter((item) => item.name === name);
+  const states = record.entry.states.filter((item) => item.name === name);
+  if (
+    (parts.length > 0 && !record.memberSpans.has(memberKey("part", name))) ||
+    (pseudos.length > 0 && !record.memberSpans.has(memberKey("pseudo-element", name))) ||
+    (states.length > 0 && !record.memberSpans.has(memberKey("state", name)))
+  ) {
+    return [];
+  }
+  return [
+    ...parts.map((part) => `part(${part.selector ?? `.${part.name}`})`),
+    ...pseudos.map((item) => `pseudo-element(::${item.name})`),
+    ...states.map((item) => {
+      const selector =
+        item.selector ??
+        (item.kind === "pseudo-class"
+          ? `:${item.name}`
+          : item.kind === "custom"
+            ? `:state(${item.name})`
+            : `.${item.name}`);
+      return `state(${selector})`;
+    }),
+  ];
+}
+
 /** Builds source-preserving edits for a verified modifier flag. */
 function modifierFlagEdits(
   source: string,
@@ -2300,6 +2448,7 @@ function inspectLegacyTagSyntax(source: string): {
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     const modifiers = collectAuthoredTagMigrations(source, index, inspectLegacyModifierSyntax);
+    const effects = inspectLegacyEffects(source, index);
     return {
       edits: [
         ...safeTags.edits,
@@ -2310,6 +2459,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...structureRestrictions.edits,
         ...examples.edits,
         ...modifiers.edits,
+        ...effects.edits,
       ],
       issues: [
         ...ambiguous.issues,
@@ -2322,6 +2472,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...structureRestrictions.issues,
         ...examples.issues,
         ...modifiers.issues,
+        ...effects.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
           ...safeTags.ranges,

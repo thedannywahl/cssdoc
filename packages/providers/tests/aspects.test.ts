@@ -198,7 +198,7 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.
  * @modifier card--alias {@alias .card--new} - Alias.
  * @modifier card--active {@interaction} - Activated.
- * @modifier card--layout - @affects child.expanded - Expands.
+ * @affects modifier(.card--layout) -> child#state(.expanded) - Expands.
  */
 .card {}
 .card--old {}
@@ -209,7 +209,9 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
   expect(hoverForClass("card", "card--old", index)?.contents).toContain("**Deprecated**");
   expect(hoverForClass("card", "card--alias", index)?.contents).toContain("**Alias**");
   expect(hoverForClass("card", "card--active", index)?.contents).toContain("**Interaction**");
-  expect(hoverForClass("card", "card--layout", index)?.contents).toContain("`child.expanded`");
+  expect(hoverForClass("card", "card--layout", index)?.contents).toContain(
+    "`child#state(.expanded)`",
+  );
 });
 
 test("reports an undocumented selector-derived part and offers a doc scaffold", () => {

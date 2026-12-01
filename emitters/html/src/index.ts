@@ -253,7 +253,15 @@ function modifierRow(
   targeted: readonly TargetedModifierRemark[],
 ): string[] {
   const details = modifierStatusDetails(modifier, targeted);
-  const description = details.length > 0 ? details.join(" ") : prose(modifier.description) || "—";
+  if (details.length === 0 && modifier.description) details.push(prose(modifier.description));
+  if (modifier.affects?.length) {
+    const effects = modifier.affects.map(
+      (effect) =>
+        `${code(effect.target)}${effect.description ? ` — ${prose(effect.description)}` : ""}`,
+    );
+    details.push(`<em>Affects</em>: ${effects.join("; ")}`);
+  }
+  const description = details.join(" ") || "—";
   const label = modifier.selector
     ? `${code(modifier.name)} (${code(modifier.selector)})`
     : code(`.${modifier.name}`);

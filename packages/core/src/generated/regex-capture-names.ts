@@ -10,8 +10,6 @@ export interface CaptureNames {
   "compile.INLINE_CUSTOM_MEDIA_PARAMS": "name" | "query";
   "customMedia.TYPED_STRUCTURE_MEDIA": "identifier" | "kind" | "profile";
   "customMedia.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
-  "grammar.AFFECTS": "component" | "description" | "modifier";
-  "grammar.AFFECTS_TAG": "note";
   "grammar.ANNOTATION_ROW": "description" | "name";
   "grammar.APPLY_BLOCK_TAG_DESCRIPTION": "description";
   "grammar.BLOCK_HEADER": "tag" | "text";

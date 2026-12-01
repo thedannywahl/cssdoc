@@ -40,6 +40,20 @@ test("renders documentation names alongside CSS selectors", () => {
   expect(html).toContain("shell (<code>.frame</code>)");
 });
 
+test("renders modifier effects alongside the modifier description", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card--busy - Busy.
+ * @affects modifier(.card--busy) -> card#pseudo-element(::before) - Adds content.
+ */
+.card {}
+.card--busy {}`);
+  const html = renderPage(entry);
+  expect(html).toContain("Busy.");
+  expect(html).toContain(
+    "<em>Affects</em>: <code>card#pseudo-element(::before)</code> — Adds content.",
+  );
+});
+
 test("private example links project to plain legacy-example text", () => {
   const css = `/** @component visible
  * @example - See {@link component:card}.

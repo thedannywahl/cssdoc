@@ -87,6 +87,7 @@ import type {
 } from "./model.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
 import { collectProse, type DocCommentProse } from "./prose-shared.ts";
+import { parseAffectsHeader, type AffectsHeader } from "./reference.ts";
 import {
   analyzeDocCommentHeader,
   docProseStart,
@@ -117,15 +118,6 @@ const LINK: typeof CSSDOC_LEGACY_INLINE_LINK = CSSDOC_LEGACY_INLINE_LINK;
 const LINK_TEXT: RegExp = CSSDOC_INLINE_LINK_CONTENT;
 /** Reuses the bare canonical-reference grammar. */
 const BARE: typeof CSSDOC_CANONICAL_AND_NOTE = CSSDOC_CANONICAL_AND_NOTE;
-/** Captures the note following an affects marker. */
-const AFFECTS_TAG = /^@affects\b(?<note>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.AFFECTS_TAG"]
->;
-/** Parses a descendant component and modifier reference. */
-const AFFECTS =
-  /^(?<component>[\w-]+)\.(?<modifier>[\w-]+)(?![\w-])\s*(?:(?:—|-)(?<description>[\s\S]*))?$/u as NamedRegExp<
-    LocalCaptureNames["grammar.AFFECTS"]
-  >;
 /** Parses a block tag name and its remaining text. */
 const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.BLOCK_HEADER"]
@@ -310,15 +302,6 @@ export interface DocModifier {
   interaction?: boolean;
   /** Set from `{@global}` metadata when the modifier applies to any record. */
   global?: boolean;
-  /** Set from an inline `@affects <component>.<target>` marker — a descendant record this modifier changes the rendering of. */
-  affects?: Array<{
-    /** Name of the affected record. */
-    component: string;
-    /** Name of the affected part, pseudo-element, or state. */
-    target: string;
-    /** Optional authored explanation of the effect. */
-    description?: string;
-  }>;
 }
 
 /** An authored conditional-support tag (`@container`/`@supports`/`@media`/`@responsive`). */
@@ -383,6 +366,8 @@ export interface ParsedDoc {
    * Set only for non-class modifiers (attribute, ID, `:host`). Class modifiers omit the entry.
    */
   modifierSelectors: Map<string, string>;
+  /** Authored effects with their source selector, target references, and shared prose. */
+  affects: Array<AffectsHeader & { description?: string }>;
   /** `@part` descriptions, keyed by the derived part name (e.g. `item`, `data-layout`). */
   parts: Map<string, string>;
   /**
@@ -630,30 +615,6 @@ export function parseCanonicalAndNote(
   return { note: trimmed || undefined };
 }
 
-/** An affects marker can point readers to the descendant record changed by a modifier. */
-function parseAffectsModifier(description: string): DocModifier | undefined {
-  const aff = AFFECTS_TAG.exec(description);
-  if (!aff) return undefined;
-  const rest = requiredCapture(aff.groups.note).trim();
-  const target = AFFECTS.exec(rest);
-  if (!target) return { description: rest || undefined };
-  return {
-    affects: [
-      {
-        component: requiredCapture(target.groups.component),
-        target: requiredCapture(target.groups.modifier),
-        description: target.groups.description?.trim() || undefined,
-      },
-    ],
-  };
-}
-
-/** Parse the inner body of a `@modifier` line's argument into a {@link DocModifier}. */
-function parseModifierBody(description: string | undefined): DocModifier {
-  if (description === undefined) return { description: "" };
-  return parseAffectsModifier(description) ?? { description };
-}
-
 /** Recognizes standalone modifier metadata after a selector. */
 function isModifierMetadata(
   tag: ReturnType<typeof scanInlineMetadata>[number],
@@ -817,6 +778,7 @@ function createParsedDoc(
     prose: collectProse(raw, blocks, configuration),
     modifiers: new Map(),
     modifierSelectors: new Map(),
+    affects: [],
     parts: new Map(),
     partSelectors: new Map(),
     tokens: new Map(),
@@ -1319,15 +1281,21 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
       selector: mSel,
       description: mDesc,
     } = splitModifierArg(header.text, configuration);
-    const body = header.hasMetadata
-      ? { description: mDesc, headerMetadata: true }
-      : parseModifierBody(mDesc);
+    const body = {
+      description: mDesc ?? "",
+      ...(header.hasMetadata ? { headerMetadata: true } : {}),
+    };
     doc.modifiers.set(mName, { ...body, ...header.metadata });
     // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
 
     if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
       doc.modifierSelectors.set(mName, mSel);
     }
+  },
+  affects: (doc, rest) => {
+    const { query, description } = splitQuery(rest);
+    const header = parseAffectsHeader(query);
+    if (header) doc.affects.push({ ...header, description });
   },
   part: (doc, rest, _parse, _canonical, configuration) => {
     applyPartDescription(doc.parts, doc.partSelectors, rest, configuration);

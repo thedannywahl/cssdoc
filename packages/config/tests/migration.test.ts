@@ -383,6 +383,47 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
   expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
 });
 
+test("migrates an inline effect only when both CSS-backed endpoints are unique", () => {
+  const source = [
+    "/**",
+    " * @component table - Table.",
+    " * @modifier .table--stacked - @affects cell.before - Adds a label.",
+    " */",
+    ".table {}",
+    ".table--stacked {}",
+    "/** @component cell - Cell. */",
+    ".cell::before {}",
+  ].join("\n");
+  const options = { sourceVersion: "0.20.x" as const, path: "table.css" };
+  const result = migrateCssDocDirectivesText(source, options);
+  expect(result.content).toContain(
+    "@modifier .table--stacked\n * @affects modifier(.table--stacked) -> cell#pseudo-element(::before) - Adds a label.",
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(parseCssDocs(result.content)[0].modifiers[0].affects).toEqual([
+    { target: "cell#pseudo-element(::before)", description: "Adds a label." },
+  ]);
+  expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
+});
+
+test("reports an unresolvable legacy inline effect without changing it", () => {
+  const source = `/** @component table - Table.
+ * @modifier .table--stacked - @affects cell.before - Adds a label.
+ */
+.table--stacked {}
+/** @component cell - Cell. */
+.cell {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "table.css",
+  });
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+  });
+});
+
 test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
   const source =
     "/** @component button - Button.\n * @modifier .button--busy {@global} - @interaction is prose.\n */\n.button--busy {}";
@@ -1004,7 +1045,7 @@ test("migrates legacy surface and reference rules to tag-scoped settings", () =>
           part: { "undocumented-surface": "off" },
           csspart: { "undocumented-surface": "warn" },
           member: { "reference-not-found": "error" },
-          modifier: { "reference-not-found": "off" },
+          affects: { "reference-not-found": "off" },
         },
       },
     ],

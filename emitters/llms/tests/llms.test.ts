@@ -50,6 +50,18 @@ test("includes documentation names and CSS selectors in the digest", () => {
   expect(out).toContain("`glyph` (`.button__icon`) (Icon.)");
 });
 
+test("includes modifier effect targets and prose in the digest", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card--busy - Busy.
+ * @affects modifier(.card--busy) -> card#pseudo-element(::before) - Adds content.
+ */
+.card {}
+.card--busy {}`);
+  expect(renderLlms([entry])).toContain(
+    "Busy.; affects `card#pseudo-element(::before)` — Adds content.",
+  );
+});
+
 test("renders a compact per-component digest with a title and blockquote", () => {
   const out = renderLlms(parseCssDocs(CSS), { title: "My CSS", intro: "Class-based styles." });
   expect(out.startsWith("# My CSS\n")).toBe(true);

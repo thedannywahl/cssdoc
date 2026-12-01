@@ -1138,9 +1138,6 @@ const entryDefinitions = {
   "intersection267": {
     "type": "object",
     "properties": {
-      "component": {
-        "type": "string"
-      },
       "target": {
         "type": "string"
       },
@@ -1149,7 +1146,6 @@ const entryDefinitions = {
       }
     },
     "required": [
-      "component",
       "target"
     ],
     "additionalProperties": false
@@ -1205,7 +1201,7 @@ export const cssDocSchema: Readonly<Record<string, unknown>> = {
         "$ref": "#/definitions/intersection419"
       },
       "modelSchemaVersion": {
-        "const": "1.0.0-preview.3"
+        "const": "1.0.0-preview.4"
       }
     },
     "required": [

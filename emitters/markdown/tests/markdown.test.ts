@@ -1366,10 +1366,10 @@ test("an @alias-flagged modifier renders an Alias marker in the Modifiers table"
   expect(md).toContain("maps to `.-size-sm`.");
 });
 
-test("an @affects-flagged modifier renders an Affects marker with a resolved link in the Modifiers table", () => {
+test("an @affects block renders its full target reference in the Modifiers table", () => {
   const [table] = parseCssDocs(
     `/**\n * @component table\n` +
-      ` * @modifier -layout-stacked — @affects table-cell.before — Adds a label via ::before.\n */\n` +
+      ` * @affects modifier(.-layout-stacked) -> table-cell#pseudo-element(::before) — Adds a label via ::before.\n */\n` +
       `.table {}\n.table.-layout-stacked {}`,
     { modifierConvention: "rscss" },
   );
@@ -1378,7 +1378,19 @@ test("an @affects-flagged modifier renders an Affects marker with a resolved lin
       c === "table-cell" ? { name: "table-cell", href: "./table-cell.md" } : undefined,
   });
   expect(md).toContain("_Affects_");
-  expect(md).toContain("[table-cell](./table-cell.md).before — Adds a label via ::before.");
+  expect(md).toContain("`table-cell#pseudo-element(::before)` — Adds a label via ::before.");
+});
+
+test("modifier effects do not hide the modifier description or interaction marker", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card--busy {@interaction} - Busy.
+ * @affects modifier(.card--busy) -> card - Changes the card.
+ */
+.card {}
+.card--busy {}`);
+  const md = renderEntry(entry);
+  expect(md).toContain("_Interaction_ — Busy.");
+  expect(md).toContain("_Affects_: `card` — Changes the card.");
 });
 
 test("normalizeProseMarkdown inserts a blank line before a list that follows a paragraph", () => {
