@@ -311,6 +311,15 @@ function validateMigratedConfig(
   const value: unknown = parse(content, errors, { allowTrailingComma: true });
   if (errors.length > 0) return;
   if (validateConfig(value)) return;
+  reportUnsupportedConfigSchemaErrors(content, path, issues);
+}
+
+/** Converts target-schema failures into source-mapped migration issues. */
+function reportUnsupportedConfigSchemaErrors(
+  content: string,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
   for (const error of validateConfig.errors ?? []) {
     const location = validationPath(error);
     const range = sourceRange(content, location);
@@ -400,7 +409,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Rejects unrecognized fields instead of silently dropping persisted migration data. */
-function hasOnlyKeys(record: Record<string, unknown>, allowed: readonly string[]): boolean {
+export function hasOnlyMigrationRecordKeys(
+  record: Record<string, unknown>,
+  allowed: readonly string[],
+): boolean {
   return Object.keys(record).every((key) => allowed.includes(key));
 }
 
@@ -416,7 +428,7 @@ function isNonEmptyString(value: unknown): value is string {
 
 /** Narrows a source range from persisted migration data. */
 function isMigrationRange(value: unknown): value is CssDocConfigMigrationRange {
-  if (!isRecord(value) || !hasOnlyKeys(value, ["start", "end"])) return false;
+  if (!isRecord(value) || !hasOnlyMigrationRecordKeys(value, ["start", "end"])) return false;
   const { start, end } = value;
   return (
     typeof start === "number" &&
@@ -429,7 +441,7 @@ function isMigrationRange(value: unknown): value is CssDocConfigMigrationRange {
 }
 
 /** Narrows a serialized report path to a project-relative POSIX path. */
-function isProjectRelativePath(value: unknown): value is string {
+export function isMigrationProjectRelativePath(value: unknown): value is string {
   return (
     isNonEmptyString(value) &&
     !value.startsWith("/") &&
@@ -461,7 +473,7 @@ function hasConsistentFileStatus(
 
 /** Validates one persisted migration issue without coercing malformed report data. */
 function parseMigrationIssue(value: unknown, filePath: string): CssDocConfigMigrationIssue {
-  if (!isRecord(value) || !hasOnlyKeys(value, ["id", "code", "range", "reason"])) {
+  if (!isRecord(value) || !hasOnlyMigrationRecordKeys(value, ["id", "code", "range", "reason"])) {
     throw new TypeError(`Invalid migration issue in ${filePath}.`);
   }
   const { id, code, range, reason } = value;
@@ -487,13 +499,13 @@ function parseMigrationIssue(value: unknown, filePath: string): CssDocConfigMigr
 function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["path", "status", "beforeSha256", "afterSha256", "issues"])
+    !hasOnlyMigrationRecordKeys(value, ["path", "status", "beforeSha256", "afterSha256", "issues"])
   ) {
     throw new TypeError("Invalid migration file entry.");
   }
   const { path, status, beforeSha256, afterSha256, issues } = value;
   if (
-    !isProjectRelativePath(path) ||
+    !isMigrationProjectRelativePath(path) ||
     !isMigrationFileStatus(status) ||
     typeof beforeSha256 !== "string" ||
     !SHA256.test(beforeSha256) ||
@@ -529,19 +541,32 @@ function migrationResult(
   };
 }
 
-/**
- * Parses and validates a saved version 1 migration report.
- *
- * @param source - JSON-serialized report contents.
- * @returns A validated report with no untrusted fields retained.
- * @throws SyntaxError If the report isn't valid JSON.
- * @throws TypeError If the report shape or its status/hash invariants are invalid.
- */
-export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMigrationReport {
-  const value: unknown = JSON.parse(source);
+/** Builds the common one-file report after a pure migration transform. */
+function migrationOutcome(
+  source: string,
+  content: string,
+  path: string,
+  sourceVersion: CssDocConfigSourceVersion,
+  beforeSha256: string,
+  issues: CssDocConfigMigrationIssue[],
+): CssDocConfigMigrationResult {
+  const file: CssDocConfigMigrationFile = {
+    path,
+    status: issues.length > 0 ? "needs-review" : content === source ? "unchanged" : "migrated",
+    beforeSha256,
+    afterSha256: sha256(content),
+    issues,
+  };
+  return migrationResult(content, sourceVersion, file);
+}
+
+/** Validates the version and shape of a persisted migration report root. */
+function validateMigrationReportRoot(
+  value: unknown,
+): asserts value is Record<string, unknown> & { files: unknown[] } {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["reportVersion", "sourceVersion", "targetVersion", "files"])
+    !hasOnlyMigrationRecordKeys(value, ["reportVersion", "sourceVersion", "targetVersion", "files"])
   ) {
     throw new TypeError("Invalid migration report root.");
   }
@@ -550,8 +575,10 @@ export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMi
     throw new TypeError("Invalid migration report source or target version.");
   }
   if (!Array.isArray(value.files)) throw new TypeError("Invalid migration report files.");
+}
 
-  const files = value.files.map(parseMigrationFile);
+/** Rejects duplicated file paths and issue IDs in a persisted report. */
+function assertUniqueReportEntries(files: readonly CssDocConfigMigrationFile[]): void {
   const filePaths = new Set<string>();
   const issueIds = new Set<string>();
   for (const file of files) {
@@ -564,6 +591,21 @@ export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMi
       issueIds.add(issue.id);
     }
   }
+}
+
+/**
+ * Parses and validates a saved version 1 migration report.
+ *
+ * @param source - JSON-serialized report contents.
+ * @returns A validated report with no untrusted fields retained.
+ * @throws SyntaxError If the report isn't valid JSON.
+ * @throws TypeError If the report shape or its status/hash invariants are invalid.
+ */
+export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMigrationReport {
+  const value: unknown = JSON.parse(source);
+  validateMigrationReportRoot(value);
+  const files = value.files.map(parseMigrationFile);
+  assertUniqueReportEntries(files);
   return {
     reportVersion: 1,
     sourceVersion: "0.20.x",
@@ -587,7 +629,7 @@ export function recordCssDocConfigMigrationResolution(
   const serialized = JSON.stringify(report);
   if (serialized === undefined) throw new TypeError("Invalid migration report.");
   const validatedReport = parseCssDocConfigMigrationReport(serialized);
-  if (!isProjectRelativePath(resolution.path)) {
+  if (!isMigrationProjectRelativePath(resolution.path)) {
     throw new TypeError("Invalid project-relative path.");
   }
   const file = validatedReport.files.find(({ path }) => path === resolution.path);
@@ -719,40 +761,73 @@ function migrateScopedRuleMap(
   if (!isRecord(rules)) return source;
   let content = source;
   for (const [legacyRule, target] of Object.entries(SCOPED_RULE_MIGRATIONS)) {
-    if (!Object.hasOwn(rules, legacyRule)) continue;
-    const legacySeverity = rules[legacyRule];
-    const tagRules = isRecord(settings.ruleSeveritiesByTag) ? settings.ruleSeveritiesByTag : {};
-    const conflictingTags = target.tags.filter((tag) => {
-      const scopedRules = tagRules[tag];
-      return (
-        isRecord(scopedRules) &&
-        Object.hasOwn(scopedRules, target.rule) &&
-        scopedRules[target.rule] !== legacySeverity
-      );
-    });
-    if (conflictingTags.length > 0) {
-      issues.push(
-        migrationIssue(
-          path,
-          "conflicting-declarations",
-          `Both "${legacyRule}" and the scoped "${target.rule}" rule for ${conflictingTags.map((tag) => `"${tag}"`).join(", ")} are configured with different severities; resolve the conflict manually.`,
-          sourceRange(content, [...settingsPath, "rules", legacyRule]),
-        ),
-      );
-      continue;
-    }
-    for (const tag of target.tags) {
-      const scopedRules = tagRules[tag];
-      if (isRecord(scopedRules) && Object.hasOwn(scopedRules, target.rule)) continue;
-      content = setValue(
-        content,
-        [...settingsPath, "ruleSeveritiesByTag", tag, target.rule],
-        legacySeverity,
-      );
-    }
-    content = removeValue(content, [...settingsPath, "rules", legacyRule]);
+    content = migrateScopedRule(
+      content,
+      rules,
+      settings,
+      legacyRule,
+      target,
+      settingsPath,
+      path,
+      issues,
+    );
   }
   return content;
+}
+
+/** Migrates one legacy rule, preserving conflicts with explicit tag-scoped settings. */
+function migrateScopedRule(
+  source: string,
+  rules: Record<string, unknown>,
+  settings: Record<string, unknown>,
+  legacyRule: string,
+  target: (typeof SCOPED_RULE_MIGRATIONS)[keyof typeof SCOPED_RULE_MIGRATIONS],
+  settingsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  if (!Object.hasOwn(rules, legacyRule)) return source;
+  const legacySeverity = rules[legacyRule];
+  const tagRules = isRecord(settings.ruleSeveritiesByTag) ? settings.ruleSeveritiesByTag : {};
+  const conflicts = conflictingScopedTags(tagRules, target, legacySeverity);
+  if (conflicts.length > 0) {
+    issues.push(
+      migrationIssue(
+        path,
+        "conflicting-declarations",
+        `Both "${legacyRule}" and the scoped "${target.rule}" rule for ${conflicts.map((tag) => `"${tag}"`).join(", ")} are configured with different severities; resolve the conflict manually.`,
+        sourceRange(source, [...settingsPath, "rules", legacyRule]),
+      ),
+    );
+    return source;
+  }
+  let content = source;
+  for (const tag of target.tags) {
+    const scopedRules = tagRules[tag];
+    if (isRecord(scopedRules) && Object.hasOwn(scopedRules, target.rule)) continue;
+    content = setValue(
+      content,
+      [...settingsPath, "ruleSeveritiesByTag", tag, target.rule],
+      legacySeverity,
+    );
+  }
+  return removeValue(content, [...settingsPath, "rules", legacyRule]);
+}
+
+/** Returns tag scopes that already define a different severity for the target rule. */
+function conflictingScopedTags(
+  tagRules: Record<string, unknown>,
+  target: (typeof SCOPED_RULE_MIGRATIONS)[keyof typeof SCOPED_RULE_MIGRATIONS],
+  severity: unknown,
+): string[] {
+  return target.tags.filter((tag) => {
+    const scopedRules = tagRules[tag];
+    return (
+      isRecord(scopedRules) &&
+      Object.hasOwn(scopedRules, target.rule) &&
+      scopedRules[target.rule] !== severity
+    );
+  });
 }
 
 /** Migrates rule renames and scoped mappings in global and matching-file settings. */
@@ -859,55 +934,71 @@ export function migrateConfigText(
   source: string,
   options: CssDocConfigMigrationOptions,
 ): CssDocConfigMigrationResult {
-  const { path } = options;
   const beforeSha256 = sha256(source);
-  if (options.previousFile) {
-    const previousFile = parseMigrationFile(options.previousFile);
-    if (previousFile.path !== path) {
-      throw new TypeError(`Previous migration report path doesn't match ${path}.`);
-    }
-    if (previousFile.afterSha256 === beforeSha256) {
-      return migrationResult(source, options.sourceVersion, previousFile);
-    }
-    if (previousFile.beforeSha256 !== beforeSha256) {
-      const issue = migrationIssue(
-        path,
-        "file-changed",
-        "The file matches neither the recorded before nor after hash; review it before migrating again.",
-      );
-      return migrationResult(source, options.sourceVersion, {
-        path,
-        status: "needs-review",
-        beforeSha256,
-        afterSha256: beforeSha256,
-        issues: [...previousFile.issues, issue],
-      });
-    }
-  }
+  const previous = priorConfigMigrationResult(source, options, beforeSha256);
+  if (previous !== undefined) return previous;
 
   const issues: CssDocConfigMigrationIssue[] = [];
-  const parseErrors: ParseError[] = [];
-  const config: unknown = parse(source, parseErrors, { allowTrailingComma: true });
-  let content = source;
-
-  if (parseErrors.length > 0 || !isRecord(config)) {
-    reportInvalidConfig(path, parseErrors, issues);
-  } else if (config.configVersion === undefined) {
-    content = migrateUnversionedConfig(content, path, issues);
-  } else if (config.configVersion === 1) {
-    validateMigratedConfig(content, path, issues);
-  } else {
-    reportUnsupportedVersion(source, path, config.configVersion, issues);
-  }
-
-  const file: CssDocConfigMigrationFile = {
-    path,
-    status: issues.length > 0 ? "needs-review" : content === source ? "unchanged" : "migrated",
+  const content = migrateConfigSource(source, options.path, issues);
+  return migrationOutcome(
+    source,
+    content,
+    options.path,
+    options.sourceVersion,
     beforeSha256,
-    afterSha256: sha256(content),
     issues,
-  };
-  return migrationResult(content, options.sourceVersion, file);
+  );
+}
+
+/** Reuses a prior outcome or reports a file whose content diverged from that outcome. */
+function priorConfigMigrationResult(
+  source: string,
+  options: CssDocConfigMigrationOptions,
+  beforeSha256: string,
+): CssDocConfigMigrationResult | undefined {
+  const { previousFile } = options;
+  if (previousFile === undefined) return undefined;
+  const previous = parseMigrationFile(previousFile);
+  if (previous.path !== options.path) {
+    throw new TypeError(`Previous migration report path doesn't match ${options.path}.`);
+  }
+  if (previous.afterSha256 === beforeSha256) {
+    return migrationResult(source, options.sourceVersion, previous);
+  }
+  if (previous.beforeSha256 === beforeSha256) return undefined;
+  const issue = migrationIssue(
+    options.path,
+    "file-changed",
+    "The file matches neither the recorded before nor after hash; review it before migrating again.",
+  );
+  return migrationResult(source, options.sourceVersion, {
+    path: options.path,
+    status: "needs-review",
+    beforeSha256,
+    afterSha256: beforeSha256,
+    issues: [...previous.issues, issue],
+  });
+}
+
+/** Parses one config and applies the supported legacy conversions. */
+function migrateConfigSource(
+  source: string,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const errors: ParseError[] = [];
+  const config: unknown = parse(source, errors, { allowTrailingComma: true });
+  if (errors.length > 0 || !isRecord(config)) {
+    reportInvalidConfig(path, errors, issues);
+    return source;
+  }
+  if (config.configVersion === undefined) return migrateUnversionedConfig(source, path, issues);
+  if (config.configVersion === 1) {
+    validateMigratedConfig(source, path, issues);
+    return source;
+  }
+  reportUnsupportedVersion(source, path, config.configVersion, issues);
+  return source;
 }
 
 /** Unresolved issue from a source migration. */
@@ -923,6 +1014,28 @@ interface SourceMigrationEdit {
   start: number;
   end: number;
   text: string;
+}
+
+/** Collects independent edits and issues produced by inspecting authored tags. */
+function collectAuthoredTagMigrations(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  inspect: (
+    source: string,
+    tag: AuthoredDocTag,
+  ) => {
+    edits: SourceMigrationEdit[];
+    issues: SourceMigrationIssue[];
+  },
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  for (const tag of authoredDocTags(index)) {
+    const result = inspect(source, tag);
+    edits.push(...result.edits);
+    issues.push(...result.issues);
+  }
+  return { edits, issues };
 }
 
 /** Reuses a prior outcome when the source matches a recorded migration fingerprint. */
@@ -1043,25 +1156,51 @@ function sourceRangeForSpan(
   return start === undefined || end === undefined ? undefined : { start, end };
 }
 
+/** Flattens the authored doc tags used by source migration inspections. */
+function authoredDocTags(index: ReturnType<typeof createIndex>): AuthoredDocTag[] {
+  return index.records.flatMap((record) => record.authoredDocTags ?? []);
+}
+
 /** Finds the UTF-16 offset at the start of a 1-based line, accepting all CSS line endings. */
 function lineStartOffset(source: string, line: number): number | undefined {
   if (!Number.isInteger(line) || line < 1) return undefined;
   let start = 0;
   for (let current = 1; current < line; current++) {
-    const lf = source.indexOf("\n", start);
-    const cr = source.indexOf("\r", start);
-    const ending = lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr);
+    const ending = nextLineEnding(source, start);
     if (ending === -1) return undefined;
     start = ending + (source[ending] === "\r" && source[ending + 1] === "\n" ? 2 : 1);
   }
   return start;
 }
 
-/** Finds the offset of the next CSS line ending or the end of the source. */
-function lineEndOffset(source: string, start: number): number {
+/** Finds the first CR or LF offset, or -1 when the source has no further line ending. */
+function nextLineEnding(source: string, start: number): number {
   const lf = source.indexOf("\n", start);
   const cr = source.indexOf("\r", start);
-  return lf === -1 ? (cr === -1 ? source.length : cr) : cr === -1 ? lf : Math.min(lf, cr);
+  return lf === -1 ? cr : cr === -1 ? lf : Math.min(lf, cr);
+}
+
+/** Finds the offset of the next CSS line ending or the end of the source. */
+function lineEndOffset(source: string, start: number): number {
+  const ending = nextLineEnding(source, start);
+  return ending === -1 ? source.length : ending;
+}
+
+/** Returns the physical line containing an offset and the offset after its ending. */
+function sourceLineBounds(
+  source: string,
+  offset: number,
+): { start: number; end: number; after: number } {
+  const lineStart =
+    Math.max(source.lastIndexOf("\n", offset - 1), source.lastIndexOf("\r", offset - 1)) + 1;
+  const end = lineEndOffset(source, offset);
+  const after =
+    source[end] === "\r" && source[end + 1] === "\n"
+      ? end + 2
+      : end < source.length
+        ? end + 1
+        : end;
+  return { start: lineStart, end, after };
 }
 
 /** Maps an offset inside an authored tag's text to the original CSS source. */
@@ -1120,18 +1259,16 @@ function inspectAmbiguousRemarks(
   const issues: SourceMigrationIssue[] = [];
   const ranges: CssDocConfigMigrationRange[] = [];
 
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      if (!hasAmbiguousLegacyRemark(tag) || tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      ranges.push(range);
-      issues.push({
-        code: "ambiguous-legacy-syntax",
-        reason: ambiguousRemarkReason(tag),
-        ...range,
-      });
-    }
+  for (const tag of authoredDocTags(index)) {
+    if (!hasAmbiguousLegacyRemark(tag) || tag.span === undefined) continue;
+    const range = sourceRangeForSpan(source, tag.span);
+    if (range === undefined) continue;
+    ranges.push(range);
+    issues.push({
+      code: "ambiguous-legacy-syntax",
+      reason: ambiguousRemarkReason(tag),
+      ...range,
+    });
   }
   return { issues, ranges };
 }
@@ -1142,18 +1279,16 @@ function inspectLegacyDemoTags(
   index: ReturnType<typeof createIndex>,
 ): SourceMigrationIssue[] {
   const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      if (tag.name.toLowerCase() !== "demo" || tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      issues.push({
-        code: "manual-integration-update",
-        reason:
-          'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.',
-        ...range,
-      });
-    }
+  for (const tag of authoredDocTags(index)) {
+    if (tag.name.toLowerCase() !== "demo" || tag.span === undefined) continue;
+    const range = sourceRangeForSpan(source, tag.span);
+    if (range === undefined) continue;
+    issues.push({
+      code: "manual-integration-update",
+      reason:
+        'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.',
+      ...range,
+    });
   }
   return issues;
 }
@@ -1163,16 +1298,20 @@ function legacyProseTagReplacement(tag: AuthoredDocTag): string | undefined {
   if (!tag.argument.trim() && !tag.proseText.trim()) return undefined;
   const name = tag.name.toLowerCase();
   const remarkKind = LEGACY_REMARK_TAGS[name];
-  if (remarkKind !== undefined) {
-    return tag.hasDivider ? `@remarks ${remarkKind}` : `@remarks ${remarkKind} -`;
-  }
-  if (name === "privateremarks") {
-    return tag.hasDivider ? "@remarks {@private}" : "@remarks {@private} -";
-  }
-  if (!tag.hasDivider && LEGACY_DIVIDER_TAGS.has(tag.canonicalName?.toLowerCase() ?? "")) {
-    return `@${tag.name} -`;
-  }
-  return undefined;
+  if (remarkKind !== undefined) return appendLegacyDivider(`@remarks ${remarkKind}`, tag);
+  if (name === "privateremarks") return appendLegacyDivider("@remarks {@private}", tag);
+  return legacyDividerTagReplacement(tag);
+}
+
+/** Adds the target prose divider only when the legacy tag lacked one. */
+function appendLegacyDivider(header: string, tag: AuthoredDocTag): string {
+  return tag.hasDivider ? header : `${header} -`;
+}
+
+/** Converts legacy prose-only tags whose target form requires a divider. */
+function legacyDividerTagReplacement(tag: AuthoredDocTag): string | undefined {
+  const canonicalName = tag.canonicalName?.toLowerCase() ?? "";
+  return !tag.hasDivider && LEGACY_DIVIDER_TAGS.has(canonicalName) ? `@${tag.name} -` : undefined;
 }
 
 /** Collects safe, source-preserving edits for legacy prose tags. */
@@ -1182,17 +1321,15 @@ function inspectSafeLegacyProseTags(
 ): { edits: SourceMigrationEdit[]; ranges: CssDocConfigMigrationRange[] } {
   const edits: SourceMigrationEdit[] = [];
   const ranges: CssDocConfigMigrationRange[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      const replacement = legacyProseTagReplacement(tag);
-      if (replacement === undefined || tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      const nameEnd = range.start + tag.name.length + 1;
-      if (source.slice(range.start, nameEnd) !== `@${tag.name}`) continue;
-      edits.push({ start: range.start, end: nameEnd, text: replacement });
-      ranges.push(range);
-    }
+  for (const tag of authoredDocTags(index)) {
+    const replacement = legacyProseTagReplacement(tag);
+    if (replacement === undefined || tag.span === undefined) continue;
+    const range = sourceRangeForSpan(source, tag.span);
+    if (range === undefined) continue;
+    const nameEnd = range.start + tag.name.length + 1;
+    if (source.slice(range.start, nameEnd) !== `@${tag.name}`) continue;
+    edits.push({ start: range.start, end: nameEnd, text: replacement });
+    ranges.push(range);
   }
   return { edits, ranges };
 }
@@ -1202,14 +1339,7 @@ function singleLineTagRemovalEdit(
   source: string,
   range: CssDocConfigMigrationRange,
 ): { edit?: SourceMigrationEdit; reason?: string } {
-  const lineStart =
-    Math.max(source.lastIndexOf("\n", range.start - 1), source.lastIndexOf("\r", range.start - 1)) +
-    1;
-  let lineEnd = source.length;
-  for (const newline of ["\n", "\r"]) {
-    const next = source.indexOf(newline, range.start);
-    if (next !== -1) lineEnd = Math.min(lineEnd, next);
-  }
+  const { start: lineStart, end: lineEnd, after } = sourceLineBounds(source, range.start);
   const prefix = source.slice(lineStart, range.start).trimEnd();
   if (
     range.end > lineEnd ||
@@ -1219,10 +1349,7 @@ function singleLineTagRemovalEdit(
   ) {
     return { reason: "The tag isn't an isolated single-line block; review it manually." };
   }
-  let end = lineEnd;
-  if (source[end] === "\r" && source[end + 1] === "\n") end += 2;
-  else if (end < source.length) end++;
-  return { edit: { start: lineStart, end, text: "" } };
+  return { edit: { start: lineStart, end: after, text: "" } };
 }
 
 /** Identifies the legacy record-summary tag through its authored or canonical name. */
@@ -1372,10 +1499,14 @@ function inspectLegacySummary(
     : summaryMigrationFailure(range, duplicateReason);
 }
 
-/** Migrates simple record summaries and reports cases that need author placement decisions. */
-function inspectLegacySummaries(
-  source: string,
+/** Collects record-level edits, issues, and source ranges in document order. */
+function collectRecordMigrations(
   index: ReturnType<typeof createIndex>,
+  inspect: (record: ReturnType<typeof createIndex>["records"][number]) => {
+    edits: SourceMigrationEdit[];
+    issue?: SourceMigrationIssue;
+    range?: CssDocConfigMigrationRange;
+  },
 ): {
   edits: SourceMigrationEdit[];
   issues: SourceMigrationIssue[];
@@ -1385,7 +1516,7 @@ function inspectLegacySummaries(
   const issues: SourceMigrationIssue[] = [];
   const ranges: CssDocConfigMigrationRange[] = [];
   for (const record of index.records) {
-    const result = inspectLegacySummary(source, record);
+    const result = inspect(record);
     edits.push(...result.edits);
     if (result.issue !== undefined) issues.push(result.issue);
     if (result.range !== undefined) ranges.push(result.range);
@@ -1441,14 +1572,7 @@ function visibilityLineEdit(
   tag: AuthoredDocTag,
   range: CssDocConfigMigrationRange,
 ): { edit?: SourceMigrationEdit; reason?: string } {
-  const lineStart =
-    Math.max(source.lastIndexOf("\n", range.start - 1), source.lastIndexOf("\r", range.start - 1)) +
-    1;
-  let lineEnd = source.length;
-  for (const newline of ["\n", "\r"]) {
-    const next = source.indexOf(newline, range.start);
-    if (next !== -1) lineEnd = Math.min(lineEnd, next);
-  }
+  const { start: lineStart, end: lineEnd, after } = sourceLineBounds(source, range.start);
   const commentPrefix = source.slice(lineStart, range.start).trimEnd();
   const afterHeader = source.slice(range.start + tag.headerText.length, lineEnd).trim();
   const emptyDivider = tag.hasDivider && (afterHeader === "-" || afterHeader === "—");
@@ -1461,10 +1585,7 @@ function visibilityLineEdit(
       reason: 'The "@visibility" tag isn\'t an isolated comment line; review it manually.',
     };
   }
-  let end = lineEnd;
-  if (source[end] === "\r" && source[end + 1] === "\n") end += 2;
-  else if (end < source.length) end++;
-  return { edit: { start: lineStart, end, text: "" } };
+  return { edit: { start: lineStart, end: after, text: "" } };
 }
 
 /** Validates one record's legacy visibility value and ensures it has no attached explanation. */
@@ -1572,27 +1693,6 @@ function inspectVisibilityRecord(
   return { edits, range };
 }
 
-/** Migrates unambiguous record visibility tags to the record-header privacy marker. */
-function inspectLegacyVisibility(
-  source: string,
-  index: ReturnType<typeof createIndex>,
-): {
-  edits: SourceMigrationEdit[];
-  issues: SourceMigrationIssue[];
-  ranges: CssDocConfigMigrationRange[];
-} {
-  const edits: SourceMigrationEdit[] = [];
-  const issues: SourceMigrationIssue[] = [];
-  const ranges: CssDocConfigMigrationRange[] = [];
-  for (const record of index.records) {
-    const result = inspectVisibilityRecord(source, record);
-    edits.push(...result.edits);
-    if (result.issue !== undefined) issues.push(result.issue);
-    if (result.range !== undefined) ranges.push(result.range);
-  }
-  return { edits, issues, ranges };
-}
-
 /** Returns the raw label list from a legacy example header when its shape is exact. */
 function legacyExampleLabelValues(argument: string): string | undefined {
   const header = argument.trim();
@@ -1608,36 +1708,49 @@ function inspectLegacyExampleTag(
 ): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
   if (tag.canonicalName !== "example") return {};
   if (tag.span === undefined) return {};
-
   const range = sourceRangeForSpan(source, tag.span);
   if (range === undefined) return {};
   const argument = tag.argument.trim();
-  if (argument.startsWith("labels=")) {
-    const labels = legacyExampleLabelValues(tag.argument);
-    const headerEnd = range.start + tag.headerText.length;
-    const isRecognizedLegacyHeader = !tag.hasDivider && labels !== undefined;
-    const sourceHeaderMatches = source.slice(range.start, headerEnd) === tag.headerText;
-    if (labels === undefined || !isRecognizedLegacyHeader || !sourceHeaderMatches) {
-      return {
-        issue: {
-          code: "unsupported-legacy-syntax",
-          reason: tag.hasDivider
-            ? 'The "@example labels=[…] -" header was not recognized as legacy label metadata; review its current body semantics before converting it.'
-            : 'The legacy "@example labels=[…]" header could not be converted safely; review its labels and header metadata.',
-          ...range,
-        },
-      };
-    }
+  if (argument.startsWith("labels=")) return inspectLegacyExampleLabels(source, tag, range);
+  if (tag.hasDivider) return {};
+  return addExampleProseDivider(source, tag, range);
+}
+
+/** Converts recognized legacy labels or explains why their header needs review. */
+function inspectLegacyExampleLabels(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
+  const labels = legacyExampleLabelValues(tag.argument);
+  const headerEnd = range.start + tag.headerText.length;
+  const sourceMatches = source.slice(range.start, headerEnd) === tag.headerText;
+  if (labels === undefined || tag.hasDivider || !sourceMatches) {
     return {
-      edit: {
-        start: range.start,
-        end: headerEnd,
-        text: `@example ${labels} -`,
+      issue: {
+        code: "unsupported-legacy-syntax",
+        reason: tag.hasDivider
+          ? 'The "@example labels=[…] -" header was not recognized as legacy label metadata; review its current body semantics before converting it.'
+          : 'The legacy "@example labels=[…]" header could not be converted safely; review its labels and header metadata.',
+        ...range,
       },
     };
   }
-  if (tag.hasDivider) return {};
+  return {
+    edit: {
+      start: range.start,
+      end: headerEnd,
+      text: `@example ${labels} -`,
+    },
+  };
+}
 
+/** Adds the required divider to an unambiguous legacy example header. */
+function addExampleProseDivider(
+  source: string,
+  tag: AuthoredDocTag,
+  range: CssDocConfigMigrationRange,
+): { edit?: SourceMigrationEdit; issue?: SourceMigrationIssue } {
   const nameEnd = range.start + tag.name.length + 1;
   if (source.slice(range.start, nameEnd) !== `@${tag.name}`) {
     return {
@@ -1681,25 +1794,27 @@ function inspectLegacyModifierMetadata(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): SourceMigrationIssue[] {
-  const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      const name = tag.name.toLowerCase();
-      if (name !== "interaction" && name !== "alias") continue;
-      if (tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      issues.push({
-        code: "ambiguous-legacy-syntax",
-        reason:
-          name === "interaction"
-            ? 'The standalone "@interaction" tag has no CSS-backed modifier target; review and move the hook metadata onto a matching "@modifier" as "{@interaction}".'
-            : 'The standalone "@alias" tag does not establish a CSS-backed modifier relationship; review its endpoints before moving it to "{@alias target}" on a matching "@modifier".',
-        ...range,
-      });
-    }
-  }
-  return issues;
+  return authoredDocTags(index).flatMap((tag) => {
+    const name = tag.name.toLowerCase();
+    if ((name !== "interaction" && name !== "alias") || tag.span === undefined) return [];
+    const range = sourceRangeForSpan(source, tag.span);
+    return range === undefined ? [] : [legacyModifierMetadataIssue(name, range)];
+  });
+}
+
+/** Builds the review issue for one unsupported standalone modifier metadata tag. */
+function legacyModifierMetadataIssue(
+  name: string,
+  range: CssDocConfigMigrationRange,
+): SourceMigrationIssue {
+  return {
+    code: "ambiguous-legacy-syntax",
+    reason:
+      name === "interaction"
+        ? 'The standalone "@interaction" tag has no CSS-backed modifier target; review and move the hook metadata onto a matching "@modifier" as "{@interaction}".'
+        : 'The standalone "@alias" tag does not establish a CSS-backed modifier relationship; review its endpoints before moving it to "{@alias target}" on a matching "@modifier".',
+    ...range,
+  };
 }
 
 /** Renames a legacy parent-side list to the canonical @member tag. */
@@ -1742,20 +1857,18 @@ function inspectLegacyMembers(
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const edits: SourceMigrationEdit[] = [];
   const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      if (tag.name.toLowerCase() !== "members" || tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      const result = legacyMembersEdit(source, tag, range);
-      if (result.edit !== undefined) edits.push(result.edit);
-      if (result.reason !== undefined) {
-        issues.push({
-          code: "unsupported-legacy-syntax",
-          reason: `The legacy "@members" list couldn't be migrated safely. ${result.reason} Rewrite it as a comma-separated "@member" list.`,
-          ...range,
-        });
-      }
+  for (const tag of authoredDocTags(index)) {
+    if (tag.name.toLowerCase() !== "members" || tag.span === undefined) continue;
+    const range = sourceRangeForSpan(source, tag.span);
+    if (range === undefined) continue;
+    const result = legacyMembersEdit(source, tag, range);
+    if (result.edit !== undefined) edits.push(result.edit);
+    if (result.reason !== undefined) {
+      issues.push({
+        code: "unsupported-legacy-syntax",
+        reason: `The legacy "@members" list couldn't be migrated safely. ${result.reason} Rewrite it as a comma-separated "@member" list.`,
+        ...range,
+      });
     }
   }
   return { edits, issues };
@@ -1796,32 +1909,42 @@ function inspectLegacyMembershipRestrictions(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const edits: SourceMigrationEdit[] = [];
-  const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      if (tag.canonicalName !== "member" && tag.canonicalName !== "memberOf") continue;
-      if (tag.span === undefined) continue;
-      const range = sourceRangeForSpan(source, tag.span);
-      if (range === undefined) continue;
-      const result = legacyMembershipRestrictionEdit(source, tag, range);
-      if (result.edit !== undefined) edits.push(result.edit);
-      const proseLooksPositional = tag.proseText.trimEnd().endsWith(" private");
-      const reason =
-        result.reason ??
-        (proseLooksPositional
-          ? "A trailing `private` in membership prose is ambiguous between authored text and legacy metadata."
-          : undefined);
-      if (reason !== undefined) {
-        issues.push({
-          code: "ambiguous-legacy-syntax",
-          reason: `${reason} Review the relationship and use "{@restricted}" when it is a usage constraint.`,
-          ...range,
-        });
-      }
-    }
+  return collectAuthoredTagMigrations(source, index, inspectLegacyMembershipTag);
+}
+
+/** Inspects one membership tag for a positional restriction marker or ambiguity. */
+function inspectLegacyMembershipTag(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  if (tag.canonicalName !== "member" && tag.canonicalName !== "memberOf") {
+    return { edits: [], issues: [] };
   }
-  return { edits, issues };
+  if (tag.span === undefined) return { edits: [], issues: [] };
+  const range = sourceRangeForSpan(source, tag.span);
+  if (range === undefined) return { edits: [], issues: [] };
+  const result = legacyMembershipRestrictionEdit(source, tag, range);
+  const reason = result.reason ?? positionalMembershipProseReason(tag);
+  return {
+    edits: result.edit === undefined ? [] : [result.edit],
+    issues:
+      reason === undefined
+        ? []
+        : [
+            {
+              code: "ambiguous-legacy-syntax",
+              reason: `${reason} Review the relationship and use "{@restricted}" when it is a usage constraint.`,
+              ...range,
+            },
+          ],
+  };
+}
+
+/** Returns a warning for prose that resembles a legacy positional restriction. */
+function positionalMembershipProseReason(tag: AuthoredDocTag): string | undefined {
+  return tag.proseText.trimEnd().endsWith(" private")
+    ? "A trailing `private` in membership prose is ambiguous between authored text and legacy metadata."
+    : undefined;
 }
 
 /** Creates a source-mapped migration issue for one nested structure restriction. */
@@ -1936,12 +2059,7 @@ function inspectLegacyStructureRestrictions(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const tags = index.records.flatMap((record) => record.authoredDocTags ?? []);
-  const results = tags.map((tag) => inspectLegacyStructureRestrictionTag(source, tag));
-  return {
-    edits: results.flatMap(({ edits }) => edits),
-    issues: results.flatMap(({ issues }) => issues),
-  };
+  return collectAuthoredTagMigrations(source, index, inspectLegacyStructureRestrictionTag);
 }
 
 /** Migrates legacy example-label headers and reports removed inline label tags. */
@@ -1949,18 +2067,23 @@ function inspectLegacyExampleSyntax(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const edits: SourceMigrationEdit[] = [];
-  const issues: SourceMigrationIssue[] = [];
-  for (const record of index.records) {
-    for (const tag of record.authoredDocTags ?? []) {
-      const exampleTag = inspectLegacyExampleTag(source, tag);
-      if (exampleTag.edit !== undefined) edits.push(exampleTag.edit);
-      if (exampleTag.issue !== undefined) issues.push(exampleTag.issue);
-      const inlineLabelIssue = inspectRemovedInlineLabelTag(source, tag);
-      if (inlineLabelIssue !== undefined) issues.push(inlineLabelIssue);
-    }
-  }
-  return { edits, issues };
+  return collectAuthoredTagMigrations(source, index, inspectLegacyExampleTagMigration);
+}
+
+/** Combines example-header edits with removed-inline-label diagnostics for one tag. */
+function inspectLegacyExampleTagMigration(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const exampleTag = inspectLegacyExampleTag(source, tag);
+  const inlineLabelIssue = inspectRemovedInlineLabelTag(source, tag);
+  return {
+    edits: exampleTag.edit === undefined ? [] : [exampleTag.edit],
+    issues: [
+      ...(exampleTag.issue === undefined ? [] : [exampleTag.issue]),
+      ...(inlineLabelIssue === undefined ? [] : [inlineLabelIssue]),
+    ],
+  };
 }
 
 /** Reports 1.0 missing-divider diagnostics that do not belong to an ambiguous remarks block. */
@@ -1997,8 +2120,12 @@ function inspectLegacyTagSyntax(source: string): {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
     const safeTags = inspectSafeLegacyProseTags(source, index);
-    const summaries = inspectLegacySummaries(source, index);
-    const visibility = inspectLegacyVisibility(source, index);
+    const summaries = collectRecordMigrations(index, (record) =>
+      inspectLegacySummary(source, record),
+    );
+    const visibility = collectRecordMigrations(index, (record) =>
+      inspectVisibilityRecord(source, record),
+    );
     const members = inspectLegacyMembers(source, index);
     const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
@@ -2033,19 +2160,26 @@ function inspectLegacyTagSyntax(source: string): {
     };
   } catch (error) {
     if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
-    return {
-      edits: [],
-      issues: [
-        {
-          code: "unsupported-legacy-syntax",
-          reason:
-            "The CSS source could not be parsed for 1.0 doc-tag migration; review it manually.",
-          start: 0,
-          end: source.length,
-        },
-      ],
-    };
+    return unparseableLegacyTagSyntax(source);
   }
+}
+
+/** Reports a source file that cannot be parsed for safe doc-tag migration. */
+function unparseableLegacyTagSyntax(source: string): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+} {
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "unsupported-legacy-syntax",
+        reason: "The CSS source could not be parsed for 1.0 doc-tag migration; review it manually.",
+        start: 0,
+        end: source.length,
+      },
+    ],
+  };
 }
 
 /** Migrates safe source edits and reports legacy grammar requiring author review. */
@@ -2065,19 +2199,14 @@ export function migrateCssDocDirectivesText(
     [...directiveIssues, ...syntax.issues],
     path,
   );
-  const file: CssDocConfigMigrationFile = {
+  return migrationOutcome(
+    source,
+    migrated.content,
     path,
-    status:
-      migrated.issues.length > 0
-        ? "needs-review"
-        : migrated.content === source
-          ? "unchanged"
-          : "migrated",
+    sourceVersion,
     beforeSha256,
-    afterSha256: sha256(migrated.content),
-    issues: migrated.issues,
-  };
-  return migrationResult(migrated.content, sourceVersion, file);
+    migrated.issues,
+  );
 }
 
 /** Location of the cssdoc rule's host-specific option object. */
@@ -2097,20 +2226,27 @@ function findHostRuleOptions(
     return found;
   }
   if (!isRecord(value)) return found;
-  const { rules } = value;
-  if (isRecord(rules) && Object.hasOwn(rules, "cssdoc/valid-doc-comments")) {
-    const rulePath = [...path, "rules", "cssdoc/valid-doc-comments"];
-    const ruleOptions = rules["cssdoc/valid-doc-comments"];
-    if (Array.isArray(ruleOptions) && isRecord(ruleOptions[1])) {
-      found.push({ options: ruleOptions[1], path: [...rulePath, 1] });
-    } else if (isRecord(ruleOptions)) {
-      found.push({ options: ruleOptions, path: rulePath });
-    }
-  }
+  const location = hostRuleOptionsLocation(value, path);
+  if (location !== undefined) found.push(location);
   for (const [key, child] of Object.entries(value)) {
     if (key !== "rules") findHostRuleOptions(child, [...path, key], found);
   }
   return found;
+}
+
+/** Extracts the option object for one host rule block, if it has a static shape. */
+function hostRuleOptionsLocation(
+  value: Record<string, unknown>,
+  path: JSONPath,
+): HostRuleOptionsLocation | undefined {
+  const { rules } = value;
+  if (!isRecord(rules) || !Object.hasOwn(rules, "cssdoc/valid-doc-comments")) return undefined;
+  const rulePath = [...path, "rules", "cssdoc/valid-doc-comments"];
+  const ruleOptions = rules["cssdoc/valid-doc-comments"];
+  if (Array.isArray(ruleOptions) && isRecord(ruleOptions[1])) {
+    return { options: ruleOptions[1], path: [...rulePath, 1] };
+  }
+  return isRecord(ruleOptions) ? { options: ruleOptions, path: rulePath } : undefined;
 }
 
 /** Migrates one cssdoc rule option block using config-equivalent mappings. */
@@ -2212,12 +2348,12 @@ export function migrateCssDocHostConfigText(
       ),
     );
   }
-  const file: CssDocConfigMigrationFile = {
-    path: options.path,
-    status: issues.length > 0 ? "needs-review" : content === source ? "unchanged" : "migrated",
+  return migrationOutcome(
+    source,
+    content,
+    options.path,
+    options.sourceVersion,
     beforeSha256,
-    afterSha256: sha256(content),
     issues,
-  };
-  return migrationResult(content, options.sourceVersion, file);
+  );
 }

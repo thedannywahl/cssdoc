@@ -299,49 +299,63 @@ function mergeRenderSetting<K extends keyof RenderConfig>(
   else if (value !== undefined) target[key] = value;
 }
 
+/** Render settings that merge independently from destination and example-filter maps. */
+const RENDER_SETTING_KEYS = [
+  "includeInternal",
+  "sectionOrder",
+  "headingPrefix",
+  "baseHref",
+  "structureView",
+  "structureVariantView",
+  "groups",
+] as const satisfies ReadonlyArray<keyof RenderConfig>;
+
+/** Removes every render setting when an extending layer resets the render object. */
+function clearRenderSettings(target: RenderConfig): void {
+  delete target.exampleFilters;
+  delete target.destinations;
+  for (const key of RENDER_SETTING_KEYS) delete target[key];
+}
+
 /** Merges render settings in layer order, with filters merged by surface. */
 function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): void {
   if (next === null) {
-    for (const key of [
-      "exampleFilters",
-      "destinations",
-      "includeInternal",
-      "sectionOrder",
-      "headingPrefix",
-      "baseHref",
-      "structureView",
-      "structureVariantView",
-      "groups",
-    ] as const) {
-      delete target[key];
-    }
+    clearRenderSettings(target);
     return;
   }
   const { destinations, exampleFilters, ...settings } = next;
-  for (const key of [
-    "includeInternal",
-    "sectionOrder",
-    "headingPrefix",
-    "baseHref",
-    "structureView",
-    "structureVariantView",
-    "groups",
-  ] as const) {
-    mergeRenderSetting(target, key, settings[key]);
-  }
+  for (const key of RENDER_SETTING_KEYS) mergeRenderSetting(target, key, settings[key]);
+  mergeExampleFilters(target, exampleFilters);
+  mergeDestinations(target, destinations);
+}
+
+/** Merges or resets surface-specific example filters. */
+function mergeExampleFilters(
+  target: RenderConfig,
+  exampleFilters: AuthoredRenderConfig["exampleFilters"],
+): void {
   if (exampleFilters === null) delete target.exampleFilters;
   else if (exampleFilters !== undefined) {
     target.exampleFilters = { ...target.exampleFilters, ...exampleFilters };
   }
-  if (destinations === null) delete target.destinations;
-  else if (destinations !== undefined) {
-    const merged = { ...target.destinations };
-    for (const [reference, destination] of Object.entries(destinations)) {
-      if (destination === null) delete merged[reference];
-      else merged[reference] = destination;
-    }
-    target.destinations = merged;
+}
+
+/** Merges destination overrides, with null entries removing inherited values. */
+function mergeDestinations(
+  target: RenderConfig,
+  destinations: AuthoredRenderConfig["destinations"],
+): void {
+  if (destinations === null) {
+    delete target.destinations;
+    return;
   }
+  if (destinations === undefined) return;
+  const merged = { ...target.destinations };
+  for (const [reference, destination] of Object.entries(destinations)) {
+    if (destination === null) delete merged[reference];
+    else merged[reference] = destination;
+  }
+  target.destinations = merged;
 }
 
 /** Merges additive structure-ignore patterns, with null clearing inherited entries. */
@@ -488,14 +502,7 @@ interface AuthoredStages {
 }
 
 /** Parsed configuration-file shape before schema and semantic validation. */
-interface RawConfig {
-  $schema?: string;
-  configVersion: 1;
-  extends?: string[];
-  noStandardTags?: boolean | null;
-  tagDefinitions?: RawTagDefinition[];
-  supportForTags?: Record<string, boolean | null> | null;
-  stages?: AuthoredStages;
+interface AuthoredParserSettings {
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
@@ -505,12 +512,23 @@ interface RawConfig {
   providers?: ProviderRef[];
   rules?: AuthoredRuleSeverities;
   ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
-  overrides?: RuleOverrideBlock[] | null;
   ruleOptions?: AuthoredRuleOptionsConfig | null;
   naming?: AuthoredNamingOverride | null;
   structureIgnore?: string[] | null;
   globalPrecedence?: "base" | "global" | null;
   render?: AuthoredRenderConfig | null;
+}
+
+/** Parsed configuration-file shape before schema and semantic validation. */
+interface RawConfig extends AuthoredParserSettings {
+  $schema?: string;
+  configVersion: 1;
+  extends?: string[];
+  noStandardTags?: boolean | null;
+  tagDefinitions?: RawTagDefinition[];
+  supportForTags?: Record<string, boolean | null> | null;
+  stages?: AuthoredStages;
+  overrides?: RuleOverrideBlock[] | null;
 }
 
 /** Schema validator configured to collect all config errors. */
@@ -549,7 +567,7 @@ export const CSSDOC_CONFIG_FILENAMES = ["cssdoc.json", "cssdoc.jsonc"] as const;
 export const CSSDOC_CONFIG_FILENAME: string = CSSDOC_CONFIG_FILENAMES[0];
 
 /** Constructor state after parsing, validation, and parent-config resolution. */
-interface ConfigFileInit {
+interface ConfigFileInit extends AuthoredParserSettings {
   filePath: string;
   fileNotFound: boolean;
   messages: string[];
@@ -558,21 +576,14 @@ interface ConfigFileInit {
   supportForTags: Map<string, boolean | null> | null;
   stages?: AuthoredStages;
   extendsFiles: CssDocConfigFile[];
-  modifierConvention?: ModifierConventionInput | null;
-  inlineComments?: InlineCommentMode | null;
-  prose?: ProseSettings | null;
-  remarks?: RemarksSettings | null;
-  inheritance?: AuthoredInheritanceConfig | null;
-  membership?: AuthoredMembershipConfig;
+  ruleOptions: AuthoredRuleOptionsConfig | null;
+  naming: AuthoredNamingOverride | null;
+  structureIgnore: string[] | null;
+  render: AuthoredRenderConfig | null;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
   ruleSeveritiesByTag: AuthoredRuleSeveritiesByTag;
   overrides: ResolvedRuleOverrideBlock[] | null;
-  ruleOptions: AuthoredRuleOptionsConfig | null;
-  naming: AuthoredNamingOverride | null;
-  structureIgnore: string[] | null;
-  globalPrecedence?: "base" | "global" | null;
-  render: AuthoredRenderConfig | null;
 }
 
 /** Keeps the record-resolution policy maps grouped at the config-file load boundary. */
@@ -601,20 +612,24 @@ function parseConfig(filePath: string, messages: string[]): unknown {
 /** Validates the parsed value against the config schema and collects failures. */
 function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
   if (!validateConfigVersion(raw, messages)) return undefined;
-  if (!validateSchema(raw)) {
-    for (const err of validateSchema.errors ?? []) {
-      const property: unknown = err.params.additionalProperty;
-      const detail =
-        err.keyword === "additionalProperties" && typeof property === "string"
-          ? `: ${JSON.stringify(property)}`
-          : "";
-      messages.push(
-        `Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}${detail}`,
-      );
-    }
-    return undefined;
+  if (validateSchema(raw)) return raw;
+  reportSchemaErrors(messages);
+  return undefined;
+}
+
+/** Adds schema validation failures to the config diagnostics. */
+function reportSchemaErrors(messages: string[]): undefined {
+  for (const err of validateSchema.errors ?? []) {
+    const property: unknown = err.params.additionalProperty;
+    const detail =
+      err.keyword === "additionalProperties" && typeof property === "string"
+        ? `: ${JSON.stringify(property)}`
+        : "";
+    messages.push(
+      `Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}${detail}`,
+    );
   }
-  return raw;
+  return undefined;
 }
 
 /** Reads and validates one config file, returning undefined when it is invalid. */
@@ -713,44 +728,59 @@ function readStages(raw: RawConfig, messages: string[]): AuthoredStages | undefi
   return raw.stages;
 }
 
-/** Validates prose settings against inherited and local tag definitions. */
-function validatedProse(
-  prose: RawConfig["prose"],
+/** Validates parser settings with the effective inherited tag vocabulary. */
+function validateAuthoredParserSetting<T>(
+  settings: T | null | undefined,
   extendsFiles: CssDocConfigFile[],
   tagDefinitions: CssDocTagDefinition[],
   messages: string[],
-): RawConfig["prose"] {
-  if (!prose) return prose;
-  const configuration = new CssDocConfiguration();
-  applyParserLayers(configuration, configLayers(extendsFiles));
-  configuration.addTagDefinitions(tagDefinitions, true);
+  validate: (configuration: CssDocConfiguration, settings: T) => void,
+  shouldSkip: (settings: T | null | undefined) => boolean = (value) =>
+    value === undefined || value === null,
+): T | null | undefined {
+  if (settings === undefined || settings === null || shouldSkip(settings)) return settings;
+  const configuration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
   try {
-    configuration.setProseSettings(prose);
-    return prose;
+    validate(configuration, settings);
+    return settings;
   } catch (error) {
     messages.push(isErrorInstance(error) ? error.message : String(error));
     return undefined;
   }
 }
 
-/** Validates remark-kind policies against inherited configuration. */
-function validatedRemarks(
-  remarks: RawConfig["remarks"],
+/** Validates prose and remark settings against the effective inherited vocabulary. */
+function validatedParserSettings(
+  raw: RawConfig,
   extendsFiles: CssDocConfigFile[],
   tagDefinitions: CssDocTagDefinition[],
   messages: string[],
-): RawConfig["remarks"] {
-  if (remarks === undefined || remarks === null) return remarks;
-  const configuration = new CssDocConfiguration();
-  applyParserLayers(configuration, configLayers(extendsFiles));
-  configuration.addTagDefinitions(tagDefinitions, true);
-  try {
-    configuration.setRemarksSettings(remarks);
-    return remarks;
-  } catch (error) {
-    messages.push(isErrorInstance(error) ? error.message : String(error));
-    return undefined;
-  }
+): Pick<RawConfig, "prose" | "remarks"> {
+  const validate = <T>(
+    setting: T | null | undefined,
+    setter: (configuration: CssDocConfiguration, value: T) => void,
+    shouldSkip?: (value: T | null | undefined) => boolean,
+  ): T | null | undefined =>
+    validateAuthoredParserSetting(
+      setting,
+      extendsFiles,
+      tagDefinitions,
+      messages,
+      setter,
+      shouldSkip,
+    );
+  return {
+    prose: validate(
+      raw.prose,
+      (configuration, value) => {
+        configuration.setProseSettings(value);
+      },
+      (value) => !value,
+    ),
+    remarks: validate(raw.remarks, (configuration, value) => {
+      configuration.setRemarksSettings(value);
+    }),
+  };
 }
 
 /** Restricts order entries to parent tags and their named remark kinds or example labels. */
@@ -956,18 +986,24 @@ function applyTagRuleSeverities(
   }
   if (authored === undefined) return;
   for (const [tag, rules] of Object.entries(authored)) {
-    if (rules === null) {
-      delete target[tag];
-      continue;
-    }
-    let severities = target[tag];
-    if (severities === undefined) {
-      severities = {};
-      target[tag] = severities;
-    }
-    applyRuleSeverities(severities, rules);
-    if (Object.keys(severities).length === 0) delete target[tag];
+    applyTagRuleSeverity(target, tag, rules);
   }
+}
+
+/** Applies one tag's rules and removes empty effective maps after resets. */
+function applyTagRuleSeverity(
+  target: Record<string, Record<string, RuleSeverityOverride>>,
+  tag: string,
+  rules: AuthoredRuleSeverities | null,
+): void {
+  if (rules === null) {
+    delete target[tag];
+    return;
+  }
+  const severities = target[tag] ?? {};
+  target[tag] = severities;
+  applyRuleSeverities(severities, rules);
+  if (Object.keys(severities).length === 0) delete target[tag];
 }
 
 /** A later general severity supersedes an earlier per-tag severity for the same rule. */
@@ -1278,8 +1314,6 @@ export class CssDocConfigFile {
         messages,
       );
       const tagDefinitions = resolvedTagDefinitions(raw, extendsFiles, messages);
-      const prose = validatedProse(raw.prose, extendsFiles, tagDefinitions, messages);
-      const remarks = validatedRemarks(raw.remarks, extendsFiles, tagDefinitions, messages);
       return new CssDocConfigFile({
         filePath,
         fileNotFound: false,
@@ -1292,8 +1326,7 @@ export class CssDocConfigFile {
         extendsFiles,
         modifierConvention: raw.modifierConvention,
         inlineComments: raw.inlineComments,
-        prose,
-        remarks,
+        ...validatedParserSettings(raw, extendsFiles, tagDefinitions, messages),
         ...authoredResolutionPolicies(raw),
         ...providerAndRenderSettings(raw, filePath, messages, extendsFiles, tagDefinitions),
         ruleOptions:

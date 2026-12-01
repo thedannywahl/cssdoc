@@ -17,6 +17,8 @@ import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
   migrateConfigText,
+  hasOnlyMigrationRecordKeys,
+  isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
   type CssDocConfigMigrationFile,
   type CssDocConfigMigrationIssue,
@@ -125,7 +127,7 @@ function isWithinRoot(root: string, candidate: string): boolean {
 
 /** Resolves a project-relative POSIX path and rejects symlinks or traversal. */
 function resolveProjectPath(root: string, value: string): ProjectPath {
-  if (!isProjectRelativePath(value)) {
+  if (!isMigrationProjectRelativePath(value)) {
     throw new TypeError(`Expected a project-relative POSIX path, got ${JSON.stringify(value)}.`);
   }
   const absolute = resolve(root, ...value.split("/"));
@@ -137,34 +139,26 @@ function resolveProjectPath(root: string, value: string): ProjectPath {
   return { absolute, relative: normalized };
 }
 
-/** Validates the lexical form of a report, journal, or config path. */
-function isProjectRelativePath(value: string): boolean {
-  return (
-    value.length > 0 &&
-    !value.startsWith("/") &&
-    value[1] !== ":" &&
-    !value.includes("\\") &&
-    !value.split("/").includes("..")
-  );
-}
-
 /** Rejects missing parent directories, symlink components, and non-directory parents. */
 function validatePathComponents(root: string, normalized: string, value: string): void {
-  const segments = normalized.split("/");
   let current = root;
-  for (const [index, segment] of segments.entries()) {
-    current = resolve(current, segment);
-    if (!existsSync(current)) {
-      if (index < segments.length - 1) {
-        throw new Error(`Parent directory does not exist for ${value}.`);
-      }
-      continue;
-    }
-    const stat = lstatSync(current);
-    if (stat.isSymbolicLink()) throw new TypeError(`Symbolic links are not allowed in ${value}.`);
-    if (index < segments.length - 1 && !stat.isDirectory()) {
-      throw new TypeError(`A parent path component is not a directory in ${value}.`);
-    }
+  const segments = normalized.split("/");
+  for (let index = 0; index < segments.length; index++) {
+    current = resolve(current, segments[index]);
+    validatePathComponent(current, index < segments.length - 1, value);
+  }
+}
+
+/** Rejects an unsafe existing path component or a missing parent directory. */
+function validatePathComponent(path: string, isParent: boolean, value: string): void {
+  if (!existsSync(path)) {
+    if (isParent) throw new Error(`Parent directory does not exist for ${value}.`);
+    return;
+  }
+  const stat = lstatSync(path);
+  if (stat.isSymbolicLink()) throw new TypeError(`Symbolic links are not allowed in ${value}.`);
+  if (isParent && !stat.isDirectory()) {
+    throw new TypeError(`A parent path component is not a directory in ${value}.`);
   }
 }
 
@@ -177,11 +171,6 @@ function readReport(path: ProjectPath): CssDocConfigMigrationReport | undefined 
 /** Narrows JSON values to plain records without accepting arrays. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Checks that a persisted object contains no fields outside its versioned shape. */
-function hasOnlyKeys(record: Record<string, unknown>, allowed: readonly string[]): boolean {
-  return Object.keys(record).every((key) => allowed.includes(key));
 }
 
 /** Narrows the journal's progress state. */
@@ -203,7 +192,7 @@ function parseJournalFiles(entries: unknown[]): JournalFile[] {
     const file = reportFiles[index];
     if (
       !isRecord(entry) ||
-      !hasOnlyKeys(entry, ["file", "state"]) ||
+      !hasOnlyMigrationRecordKeys(entry, ["file", "state"]) ||
       !isJournalState(entry.state) ||
       file === undefined
     ) {
@@ -222,7 +211,12 @@ function parseJournal(source: string): MigrationJournal {
   const value: unknown = JSON.parse(source);
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["journalVersion", "sourceVersion", "targetVersion", "files"]) ||
+    !hasOnlyMigrationRecordKeys(value, [
+      "journalVersion",
+      "sourceVersion",
+      "targetVersion",
+      "files",
+    ]) ||
     value.journalVersion !== 1 ||
     value.sourceVersion !== "0.20.x" ||
     value.targetVersion !== "1.0" ||
@@ -254,42 +248,61 @@ function atomicWrite(path: string, content: string, expectedCurrentHash?: string
     fsyncSync(descriptor);
     closeSync(descriptor);
     descriptor = undefined;
-    if (
-      expectedCurrentHash !== undefined &&
-      (!existsSync(path) || hash(readFileSync(path, "utf8")) !== expectedCurrentHash)
-    ) {
-      throw new MigrationFileChangedError(path);
-    }
+    assertExpectedCurrentHash(path, expectedCurrentHash);
     renameSync(temporary, path);
-    const directoryDescriptor = openSync(dirname(path), "r");
-    try {
-      fsyncSync(directoryDescriptor);
-    } finally {
-      closeSync(directoryDescriptor);
-    }
+    syncParentDirectory(path);
   } catch (error) {
-    const cleanupErrors: unknown[] = [];
-    if (descriptor !== undefined) {
-      try {
-        closeSync(descriptor);
-      } catch (closeError) {
-        cleanupErrors.push(closeError);
-      }
-    }
-    if (existsSync(temporary)) {
-      try {
-        unlinkSync(temporary);
-      } catch (unlinkError) {
-        cleanupErrors.push(unlinkError);
-      }
-    }
-    if (cleanupErrors.length > 0) {
-      throw new AggregateError([error, ...cleanupErrors], "Atomic migration write failed.", {
-        cause: error,
-      });
-    }
-    throw error;
+    cleanupFailedAtomicWrite(temporary, descriptor, error);
   }
+}
+
+/** Ensures the target has not changed since its migration was prepared. */
+function assertExpectedCurrentHash(path: string, expectedCurrentHash: string | undefined): void {
+  if (
+    expectedCurrentHash !== undefined &&
+    (!existsSync(path) || hash(readFileSync(path, "utf8")) !== expectedCurrentHash)
+  ) {
+    throw new MigrationFileChangedError(path);
+  }
+}
+
+/** Makes the directory entry durable after replacing its file. */
+function syncParentDirectory(path: string): void {
+  const descriptor = openSync(dirname(path), "r");
+  try {
+    fsyncSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+/** Removes a failed temporary write while retaining both the primary and cleanup errors. */
+function cleanupFailedAtomicWrite(
+  temporary: string,
+  descriptor: number | undefined,
+  error: unknown,
+): never {
+  const cleanupErrors: unknown[] = [];
+  if (descriptor !== undefined) {
+    try {
+      closeSync(descriptor);
+    } catch (closeError) {
+      cleanupErrors.push(closeError);
+    }
+  }
+  if (existsSync(temporary)) {
+    try {
+      unlinkSync(temporary);
+    } catch (unlinkError) {
+      cleanupErrors.push(unlinkError);
+    }
+  }
+  if (cleanupErrors.length > 0) {
+    throw new AggregateError([error, ...cleanupErrors], "Atomic migration write failed.", {
+      cause: error,
+    });
+  }
+  throw error;
 }
 
 /** Writes the latest journal state durably. */
