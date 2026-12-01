@@ -11,6 +11,18 @@ import {
 import { scanSelectorHeaderMetadata } from "../src/inline.ts";
 import { parseAffectsHeader } from "../src/reference.ts";
 
+test("parses slot and deprecation dividers without retaining them in the model", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @slot default -
+ * @slot - Unnamed slot.
+ * @deprecated - Use the new card.
+ */`);
+  expect(doc.slots.get("default")).toBe("");
+  expect(doc.slots.get("")).toBe("Unnamed slot.");
+  expect(doc.slots.has("default -")).toBe(false);
+  expect(doc.deprecated).toBe("Use the new card.");
+});
+
 test("parses effect sources and top-level reference lists without splitting CSS or source keys", () => {
   expect(
     parseAffectsHeader(

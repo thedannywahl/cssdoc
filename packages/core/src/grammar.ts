@@ -1367,7 +1367,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.cssStates.set(head, description ?? "");
   },
   slot: (doc, rest) => {
-    applyNamedDescription(doc.slots, rest, LEADING_DOT);
+    const { query, description } = splitQuery(` ${rest}`);
+    doc.slots.set(query.replace(LEADING_DOT, ""), description ?? "");
   },
   element: (doc, rest, _parse, _canonical, configuration) => {
     const header = elementHeader(rest, configuration);
@@ -1396,7 +1397,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.layers.set(head, description ?? "");
   },
   deprecated: (doc, rest) => {
-    doc.deprecated = rest;
+    doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
   },
   see: (doc, rest) => {
     doc.see.push(rest);
