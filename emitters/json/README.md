@@ -26,6 +26,9 @@ cssdoc release. `cssDocSchema` and `cssDocEntrySchema` re-export the draft-07 sc
 `@cssdoc/core/schema`'s ArkType definitions. The static exports are also available from
 `@cssdoc/core/lite` and don't load the runtime validator.
 
+For per-record output, `destinations` maps record references to slugs, including nested paths.
+The writer checks destinations, collisions, and filesystem obstructions before writing any file.
+
 By default, JSON output omits private examples, prose, legacy private remarks, and to-dos.
 For inline links to structured references, provide a complete lookup for each prose field's
 original source. A missing, incomplete, ambiguous, or unsupported lookup causes public projection

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -508,4 +508,58 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
   expect(index).toEqual([expect.objectContaining({ name: "button", kind: "component" })]);
   const schema: unknown = JSON.parse(readFileSync(result.schemaPath!, "utf8"));
   expect(schema).toHaveProperty("$id", "https://cssdoc.dev/schemas/next/model.schema.json");
+});
+
+test("per-record output preflights collisions and supports nested destinations", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-destinations-"));
+  try {
+    const entries = parseCssDocs(`/** @component card - Component. */
+.card {}
+/** @utility card - Utility. */
+.utility {}`);
+    writeFileSync(join(outDir, "model.json"), "unchanged");
+    expect(() => writeJson({ entries, outDir, perRecord: true })).toThrow("collision");
+    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("unchanged");
+    expect(() =>
+      writeJson({
+        entries,
+        outDir,
+        perRecord: true,
+        destinations: { "component:card": "../escaped" },
+      }),
+    ).toThrow("escapes");
+    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("unchanged");
+    const result = writeJson({
+      entries,
+      outDir,
+      perRecord: true,
+      destinations: { "component:card": "components/card", "utility:card": "utilities/card" },
+    });
+    expect(result.recordPaths).toEqual([
+      join(outDir, "records/components/card.json"),
+      join(outDir, "records/utilities/card.json"),
+    ]);
+    expect(JSON.parse(readFileSync(result.recordPaths[0], "utf8"))).toMatchObject({
+      kind: "component",
+    });
+    expect(JSON.parse(readFileSync(result.recordPaths[1], "utf8"))).toMatchObject({
+      kind: "utility",
+    });
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("per-record output rejects a symlinked records directory before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-symlink-"));
+  const outside = mkdtempSync(join(tmpdir(), "cssdoc-json-outside-"));
+  try {
+    symlinkSync(outside, join(outDir, "records"), "dir");
+    writeFileSync(join(outDir, "model.json"), "unchanged");
+    expect(() => writeJson({ css: CSS, outDir, perRecord: true })).toThrow("symbolic link");
+    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("unchanged");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
 });

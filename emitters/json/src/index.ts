@@ -6,12 +6,13 @@
  * @module \@cssdoc/json
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
   type CssDocConfiguration,
   type CssDocEntry,
+  resolveEntryDestination,
 } from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
@@ -19,6 +20,7 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
 } from "@cssdoc/index";
+import { preflightOutputDestinations } from "@cssdoc/index/output";
 
 import { cssDocSchema } from "./schema.ts";
 
@@ -88,6 +90,8 @@ export interface WriteJsonOptions extends ModelInput, JsonProjectionOptions {
   outDir: string;
   /** Also write one file per record under `records/`, plus an `index.json` (default `false`). */
   perRecord?: boolean;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
   /** Also write the model JSON Schema as `model.schema.json` (default `false`). */
   schema?: boolean;
 }
@@ -119,6 +123,18 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   const entries = projectEntries(resolveEntries(options), options).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
+  preflightOutputDestinations(
+    options.perRecord ? entries : [],
+    options.outDir,
+    "json",
+    options.destinations,
+    [
+      "model.json",
+      ...(options.perRecord ? ["index.json"] : []),
+      ...(options.schema ? ["model.schema.json"] : []),
+    ],
+    "records",
+  );
   mkdirSync(options.outDir, { recursive: true });
 
   const modelPath = join(options.outDir, "model.json");
@@ -130,7 +146,8 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
     const recordsDir = join(options.outDir, "records");
     mkdirSync(recordsDir, { recursive: true });
     for (const entry of entries) {
-      const path = join(recordsDir, `${entry.name}.json`);
+      const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
+      mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, `${JSON.stringify(entry, null, 2)}\n`);
       result.recordPaths.push(path);
     }

@@ -43,6 +43,7 @@ export function preflightOutputDestinations(
   extension: string,
   destinations: Readonly<Record<string, string>> | undefined,
   reserved: readonly string[],
+  directory = "",
 ): void {
   const paths = new Map<string, string>();
   const register = (path: string, owner: string) => {
@@ -58,10 +59,13 @@ export function preflightOutputDestinations(
   };
   for (const path of reserved) register(join(outDir, path), path);
   for (const entry of entries) {
-    register(
-      join(outDir, `${resolveEntryDestination(entry, destinations)}.${extension}`),
-      entry.name,
+    const path = join(
+      outDir,
+      directory,
+      `${resolveEntryDestination(entry, destinations)}.${extension}`,
     );
+    if (directory) validateOutputPath(join(outDir, directory), path);
+    register(path, entry.name);
   }
   for (const [path, owner] of paths) {
     let parent = dirname(path);
