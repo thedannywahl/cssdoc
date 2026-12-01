@@ -119,3 +119,27 @@ test("reports providers that cannot be addressed without an ID", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("resolves source-qualified identities without collapsing same-named records", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1}');
+    writeFileSync(join(root, "first.css"), "/** @component button */ .button {}");
+    writeFileSync(join(root, "second.css"), "/** @component button */ .button {}");
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    const qualified = parseReference('source("second.css")::component:button');
+    const unqualified = parseReference("component:button");
+    if (!qualified.ok || !unqualified.ok) throw new Error("Expected valid references");
+    expect(resolveRecordReference(qualified.reference, project)).toMatchObject({
+      status: "resolved",
+      candidate: { sourceKey: "second.css" },
+    });
+    expect(resolveRecordReference(unqualified.reference, project)).toMatchObject({
+      status: "ambiguous",
+      candidates: [{ sourceKey: "first.css" }, { sourceKey: "second.css" }],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
