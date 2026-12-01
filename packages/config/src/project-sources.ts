@@ -64,7 +64,8 @@ function matchSourceGlobs(root: string, patterns: readonly string[]): string[] {
 }
 
 /**
- * Resolve a config's project sources into sorted, absolute file paths.
+ * Resolve a config's project sources into absolute file paths. Explicit globs retain their order,
+ * with matches sorted within each glob; default discovery sorts the entire result.
  *
  * @param config - Governing configuration.
  * @returns Project source paths.
