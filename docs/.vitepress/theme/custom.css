@@ -15,6 +15,21 @@
   --vp-home-hero-name-color: var(--vp-c-brand-1);
 }
 
+.Layout:has(
+    .VPBanner > .content[data-banner-id="next"],
+    .VPBanner > .content[data-banner-id="archive"]
+  )
+  .VPSocialLinks
+  li:has(a[href$="/llms.txt"]) {
+  display: none;
+}
+
+@scope (.VPBanner) {
+  :scope.VPBanner {
+    background-color: var(--vp-nav-bg-color);
+  }
+}
+
 .dark {
   color-scheme: dark;
   --instui-color-institutional-brand-primary: var(--instui-primitive-color-aurora-aurora50);

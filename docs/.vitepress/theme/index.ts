@@ -3,6 +3,7 @@ import VersionSwitcher from "@viteplus/versions/components/version-switcher.comp
 import { installVersionFallback } from "@viteplus/versions/fallback";
 import { defineClientComponent, useData } from "vitepress";
 import type { Theme } from "vitepress";
+import type { BannerThemeConfig } from "vitepress-plugin-banner";
 import DefaultTheme from "vitepress/theme";
 import { h } from "vue";
 
@@ -15,23 +16,28 @@ import HomeNext from "./HomeNext.vue";
 import PageArchive from "./PageArchive.vue";
 import PageNext from "./PageNext.vue";
 import { versionLayoutName } from "./version-layout.ts";
+import VersionBanner from "./VersionBanner.vue";
 
 import "./custom.css";
 
 /** Selects one of the version-specific layouts from route and frontmatter context. */
 const VersionedLayout = {
   setup() {
-    const { page, theme } = useData<{
-      versioning: VersioningPluginInterface;
-      currentHomeBanner: { enabled: boolean };
-    }>();
+    const { page, theme } = useData<
+      BannerThemeConfig & {
+        versioning: VersioningPluginInterface;
+      }
+    >();
     return () => {
       const { layout } = page.value.frontmatter;
+      const { banner } = theme.value;
       const selected = versionLayoutName(
         page.value.relativePath,
         layout,
         theme.value.versioning,
-        theme.value.currentHomeBanner.enabled,
+        banner !== undefined && banner !== false
+          ? banner.rules.some((rule) => rule.id === "current-home" && rule.enabled !== false)
+          : false,
       );
       if (selected === "page-next") return h(PageNext);
       if (selected === "doc-next") return h(DocNext);
@@ -40,7 +46,7 @@ const VersionedLayout = {
       if (selected === "page-archive") return h(PageArchive);
       if (selected === "doc-archive") return h(DocArchive);
       if (selected === "home-archive") return h(HomeArchive);
-      return h(DefaultTheme.Layout);
+      return h(VersionBanner, { kind: "current" });
     };
   },
 };
@@ -65,7 +71,7 @@ const theme: Theme = {
     // css-tree never loads on the server and the editable textarea can't cause hydration mismatches.
     app.component(
       "CssdocPlayground",
-      defineClientComponent(() => import("./CssdocPlayground.vue")),
+      defineClientComponent(() => import("./VersionedPlayground.vue")),
     );
   },
 };

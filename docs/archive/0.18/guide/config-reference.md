@@ -10,12 +10,12 @@ The [configuration guide](/guide/config) shows common setups; this page document
 by the schema.
 
 The schema is published at
-[`https://cssdoc.dev/cssdoc.schema.json`](https://cssdoc.dev/cssdoc.schema.json). Add it to a config
+[`https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json`](https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json). Add it to a config
 file for editor validation and completion:
 
 ```jsonc
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
 }
 ```
 
@@ -52,7 +52,7 @@ for exact constraints.
 
 ```jsonc [Basic setup]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   // Inherit from a preset configuration package
   "extends": ["@cssdoc/config/web-components"],
 }
@@ -60,7 +60,7 @@ for exact constraints.
 
 ```jsonc [With custom tags and rules]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   // Add a custom @author tag for author information
   "tagDefinitions": [
     {
@@ -78,7 +78,7 @@ for exact constraints.
 
 ```jsonc [With providers and naming]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   // Consume documentation from vendor stylesheets
   "providers": [
     {
@@ -96,7 +96,7 @@ for exact constraints.
 
 ```jsonc [With render defaults]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   // Configure output rendering defaults
   "render": {
     "includeInternal": false, // Hide internally-marked records

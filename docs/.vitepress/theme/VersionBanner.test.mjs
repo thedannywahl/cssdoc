@@ -2,7 +2,7 @@
 
 import { mount } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { reactive, ref } from "vue";
+import { computed, nextTick, reactive, ref } from "vue";
 
 import VersionBanner from "./VersionBanner.vue";
 
@@ -10,14 +10,31 @@ const vitepress = vi.hoisted(() => ({ data: undefined, router: undefined }));
 
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
+  dataSymbol: Symbol("vitepress-data"),
   useData: () => vitepress.data,
   useRouter: () => vitepress.router,
+  useRoute: () => ({
+    get path() {
+      return `/${vitepress.router.route.data.relativePath}`;
+    },
+  }),
 }));
 
-vi.mock(import("vitepress/dist/client/theme-default/components/VPLink.vue"), async () => {
+vi.mock(import("vitepress/theme"), async () => {
   const { h } = await import("vue");
   return {
     default: {
+      Layout: {
+        setup(_, { slots }) {
+          return () =>
+            h("div", { class: "Layout" }, [
+              slots["layout-top"]?.(),
+              h("header", { class: "VPNav" }, h("div", { class: "VPNavBar" })),
+            ]);
+        },
+      },
+    },
+    VPLink: {
       props: ["href"],
       render() {
         return h("a", { href: this.href }, this.$slots.default?.());
@@ -26,94 +43,129 @@ vi.mock(import("vitepress/dist/client/theme-default/components/VPLink.vue"), asy
   };
 });
 
+const wrappers = [];
 afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   globalThis.document.body.replaceChildren();
 });
 
-test("links to the same page in the latest version, or its home when the page is absent", async () => {
-  const route = reactive({ data: { relativePath: "1.0.0/guide/introduction.md" } });
-  const theme = ref({
-    versioning: {
+const rules = [
+  { id: "next", label: "Preview", message: "Next release", color: "important" },
+  { id: "archive", label: "Archived", message: "Older release", color: "warning" },
+  {
+    id: "current-home",
+    enabled: false,
+    label: "News",
+    message: "A new release is coming.",
+    color: "brand",
+    link: { href: "/release-news", text: "Read more" },
+    when: { layouts: ["home"] },
+  },
+];
+
+function setup(relativePath, versioning, kind, layout = "doc") {
+  const route = reactive({ data: { relativePath, frontmatter: { layout } } });
+  const theme = ref({ versioning, banner: { rules: structuredClone(rules) } });
+  vitepress.router = { route };
+  vitepress.data = {
+    theme,
+    site: ref({ locales: {} }),
+    page: computed(() => route.data),
+    frontmatter: computed(() => route.data.frontmatter),
+    localeIndex: ref("root"),
+  };
+  const wrapper = mount(VersionBanner, {
+    props: { kind },
+    attachTo: globalThis.document.body,
+  });
+  wrappers.push(wrapper);
+  return { wrapper, route, theme };
+}
+
+async function settle() {
+  await vi.dynamicImportSettled();
+  await nextTick();
+  await nextTick();
+  await nextTick();
+}
+
+function link() {
+  return globalThis.document.querySelector(".VPBanner a");
+}
+
+test("the installed plugin retains same-page release links and latest-home fallback", async () => {
+  const { route, theme } = setup(
+    "1.0.0/guide/introduction.md",
+    {
       latestVersion: "0.20",
       versions: ["1.0.0", "0.20"],
-      routes: {
-        "0.20": ["0.20/index.md", "0.20/guide/introduction.md"],
-      },
+      routes: { "0.20": ["0.20/index.md", "0.20/guide/introduction.md"] },
     },
-  });
-  vitepress.router = { route };
-  vitepress.data = { theme, site: ref({ locales: {} }) };
-  globalThis.document.body.innerHTML =
-    '<header class="VPNav"><div class="VPNavBar"></div></header>';
-  const wrapper = mount(VersionBanner, {
-    props: { kind: "next" },
-    attachTo: globalThis.document.body,
-  });
-  const link = globalThis.document.querySelector(".docs-version-banner a");
-
-  expect(link?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
+    "next",
+  );
+  await settle();
+  expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
   route.data.relativePath = "1.0.0/guide/new-page.md";
-  await wrapper.vm.$nextTick();
-  expect(link?.getAttribute("href")).toBe("/0.20/index.md");
+  await settle();
+  expect(link()?.getAttribute("href")).toBe("/0.20/index.md");
   route.data.relativePath = "1.0.0/index.md";
-  await wrapper.vm.$nextTick();
-  expect(link?.getAttribute("href")).toBe("/0.20/index.md");
+  await settle();
+  expect(link()?.getAttribute("href")).toBe("/0.20/index.md");
   theme.value.versioning.latestVersion = "1.0.0";
-  await wrapper.vm.$nextTick();
-  expect(link?.getAttribute("href")).toBe("/1.0.0/index.md");
-  wrapper.unmount();
+  await settle();
+  expect(link()?.getAttribute("href")).toBe("/1.0.0/index.md");
 });
 
-test("archive banners link to the current release", () => {
-  vitepress.router = { route: reactive({ data: { relativePath: "0.19/guide/introduction.md" } }) };
-  vitepress.data = {
-    theme: ref({
-      versioning: {
-        latestVersion: "0.20",
-        versions: ["0.20", "0.19"],
-        routes: { "0.20": ["0.20/guide/introduction.md"] },
-      },
-    }),
-    site: ref({ locales: {} }),
-  };
-  globalThis.document.body.innerHTML =
-    '<header class="VPNav"><div class="VPNavBar"></div></header>';
-  const wrapper = mount(VersionBanner, {
-    props: { kind: "archive" },
-    attachTo: globalThis.document.body,
-  });
-  const banner = globalThis.document.querySelector(".docs-version-banner");
-
-  expect(banner?.textContent).toContain("Archived");
-  expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
-  wrapper.unmount();
+test("archive rules use the current release and the generic warning theme", async () => {
+  setup(
+    "0.19/guide/introduction.md",
+    {
+      latestVersion: "0.20",
+      versions: ["0.20", "0.19"],
+      routes: { "0.20": ["0.20/guide/introduction.md"] },
+    },
+    "archive",
+  );
+  await settle();
+  expect(globalThis.document.querySelector(".VPBanner > .content.warning")?.textContent).toContain(
+    "Archived",
+  );
+  expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
 });
 
-test("the current home banner displays the configured announcement and link", () => {
-  vitepress.router = { route: reactive({ data: { relativePath: "0.20/index.md" } }) };
-  vitepress.data = {
-    theme: ref({
-      versioning: { latestVersion: "0.20", versions: ["0.20"], routes: {} },
-      currentHomeBanner: {
-        label: "News",
-        text: "A new release is coming.",
-        link: "/release-news",
-        linkText: "Read more",
-      },
-    }),
-    site: ref({ locales: {} }),
-  };
-  globalThis.document.body.innerHTML =
-    '<header class="VPNav"><div class="VPNavBar"></div></header>';
-  const wrapper = mount(VersionBanner, {
-    props: { kind: "current-home" },
-    attachTo: globalThis.document.body,
-  });
-  const banner = globalThis.document.querySelector(".docs-version-banner");
-
-  expect(banner?.querySelector(".docs-version-banner__label")?.textContent).toBe("News");
+test("the current home announcement remains opt-in and preserves the brand style", async () => {
+  const { theme } = setup(
+    "0.20/index.md",
+    {
+      latestVersion: "0.20",
+      versions: ["0.20"],
+      routes: {},
+    },
+    "current-home",
+    "home",
+  );
+  expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
+  theme.value.banner.rules[2].enabled = true;
+  await settle();
+  const banner = globalThis.document.querySelector(".VPBanner > .content.brand");
+  expect(banner?.querySelector(".label")?.textContent).toBe("News: ");
   expect(banner?.textContent).toContain("A new release is coming.");
-  expect(banner?.querySelector("a")?.getAttribute("href")).toBe("/release-news");
-  expect(banner?.querySelector("a")?.textContent).toBe("Read more");
-  wrapper.unmount();
+  expect(link()?.getAttribute("href")).toBe("/release-news");
+  expect(link()?.textContent).toBe("Read more");
+});
+
+test("current docs can use frontmatter without showing release-specific rules", async () => {
+  const { route } = setup(
+    "0.20/guide/introduction.md",
+    {
+      latestVersion: "0.20",
+      versions: ["0.20"],
+      routes: {},
+    },
+    "current",
+  );
+  expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
+  route.data.frontmatter.banner = { message: "Page announcement" };
+  await settle();
+  expect(globalThis.document.querySelector(".VPBanner")?.textContent).toBe("Page announcement");
 });

@@ -19,7 +19,7 @@ Three presets ship by name:
 
 ```jsonc
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   "modifierConvention": "rscss",
 }
 ```

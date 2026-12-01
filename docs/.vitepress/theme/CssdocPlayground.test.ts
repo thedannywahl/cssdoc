@@ -14,6 +14,7 @@ import { presets } from "./presets.ts";
 
 test("updates parsed output and diagnostics as the editors and preset change", async () => {
   const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: '{"title":"test schema"}', presets },
     global: {
       stubs: {
         CodeEditor: true,
@@ -29,6 +30,7 @@ test("updates parsed output and diagnostics as the editors and preset change", a
   const cssOutput = wrapper.getComponent(PlaygroundCssOutput);
   const htmlOutput = wrapper.getComponent(PlaygroundHtmlOutput);
   const editors = wrapper.findAllComponents(CodeEditor);
+  expect(configEditor.props("schema")).toBe('{"title":"test schema"}');
   expect(presetBar.props("active")).toBe("bem");
   expect(presets.bem.css).toContain("@component tabs");
   expect(cssOutput.props("error")).toBeUndefined();
@@ -65,4 +67,32 @@ test("updates parsed output and diagnostics as the editors and preset change", a
   expect(editors[1]?.props("modelValue")).toBe(presets.bare.html);
   expect(configEditor.props("modelValue")).toBe(presets.bare.config);
   expect(cssOutput.props("error")).toBeUndefined();
+});
+
+test("accepts a custom preset without a built-in BEM example", () => {
+  const custom = {
+    custom: {
+      label: "Custom",
+      css: "/** @component widget */\n.widget {}",
+      html: '<div class="widget"></div>',
+      config: "{}",
+    },
+  };
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "custom schema", presets: custom },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  expect(wrapper.getComponent(PlaygroundPresetBar).props("active")).toBe("custom");
+  expect(wrapper.getComponent(PlaygroundConfigEditor).props("schema")).toBe("custom schema");
+  expect(wrapper.getComponent(PlaygroundCssOutput).props("entries")).toEqual([
+    expect.objectContaining({ name: "widget" }),
+  ]);
 });

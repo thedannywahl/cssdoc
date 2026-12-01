@@ -18,7 +18,7 @@ unless you want to make the default explicit:
 
 ```jsonc [cssdoc.json]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   // "modifierConvention": "bem", (optional)
 }
 ```
@@ -51,7 +51,7 @@ RSCSS uses a separate class prefixed with `-`, chained to the component's base c
 
 ```jsonc [cssdoc.json]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   "modifierConvention": "rscss",
 }
 ```
@@ -82,7 +82,7 @@ The bare preset treats any class chained to the base as a modifier, without a re
 
 ```jsonc [cssdoc.json]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   "modifierConvention": "bare",
 }
 ```
@@ -126,7 +126,7 @@ on a block:
 
 ```jsonc [cssdoc.json]
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
   "modifierConvention": {
     "structure": "attribute",
     "separator": "data-",

@@ -502,5 +502,5 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
   const index: unknown = JSON.parse(readFileSync(result.indexPath!, "utf8"));
   expect(index).toEqual([expect.objectContaining({ name: "button", kind: "component" })]);
   const schema: unknown = JSON.parse(readFileSync(result.schemaPath!, "utf8"));
-  expect(schema).toHaveProperty("$id", "https://cssdoc.dev/model.schema.json");
+  expect(schema).toHaveProperty("$id", "https://cssdoc.dev/schemas/next/model.schema.json");
 });

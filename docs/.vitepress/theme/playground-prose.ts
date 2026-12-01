@@ -1,4 +1,3 @@
-import { mdnUrlForType } from "@cssdoc/providers";
 import type { NamedRegExp } from "@cssdoc/regex";
 import { MarkdownExit } from "markdown-exit";
 
@@ -19,7 +18,7 @@ export const inline = (text?: string): string => (text ? md.renderInline(text) :
 export const block = (text?: string): string => (text ? md.render(text) : "");
 
 /** Link custom-property syntax types to their MDN reference pages. */
-export function syntaxHtml(syntax: string): string {
+export function syntaxHtml(syntax: string, mdnUrlForType: (type: string) => string): string {
   const escaped = syntax.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   return escaped.replaceAll(
     ESCAPED_VALUE_TYPE,

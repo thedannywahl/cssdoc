@@ -8,6 +8,7 @@ import type { NamedRegExp } from "@cssdoc/regex";
 import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
 import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
 import type { DefaultTheme, UserConfig } from "vitepress";
+import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -15,6 +16,7 @@ import { docsBundleBudget } from "./plugins/bundle-budget.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
 import { mermaidPlugin } from "./plugins/vitepress-mermaid/index.js";
 import { createSidebars } from "./sidebar.js";
+import { docsVersions } from "./versions.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still
 // override this (e.g. to preview under a project-pages subpath).
@@ -77,16 +79,20 @@ const versionsConfig: {
   versions: Record<string, { label: string; path?: string }>;
   versionSwitcher: false;
 } = {
-  current: "0.20",
-  latest: "0.20",
-  sources: `${versionDocsPrefix}archive/0.20`,
+  current: docsVersions.latest,
+  latest: docsVersions.latest,
+  sources: `${versionDocsPrefix}${docsVersions.versions[docsVersions.latest].path}`,
   archive: `${versionDocsPrefix}.archive`,
-  versions: {
-    // The theme identifies preview versions by the "(next)" label suffix.
-    "1.0.0": { label: "1.0.0 (next)", path: `${versionDocsPrefix}src` },
-    "0.20": { label: "0.20" },
-    "0.18": { label: "0.18", path: `${versionDocsPrefix}archive/0.18` },
-  },
+  versions: Object.fromEntries(
+    Object.entries(docsVersions.versions)
+      .reverse()
+      .map(([key, version]) => [
+        key,
+        key === docsVersions.latest
+          ? { label: version.label }
+          : { label: version.label, path: `${versionDocsPrefix}${version.path}` },
+      ]),
+  ),
   versionSwitcher: false,
 };
 
@@ -102,13 +108,7 @@ const latestDocsDir = resolve(
 const config: VitepressConfigInterface & {
   versionsConfig: typeof versionsConfig;
   themeConfig: DefaultTheme.Config & {
-    currentHomeBanner: {
-      enabled: boolean;
-      label: string;
-      text: string;
-      link: string;
-      linkText: string;
-    };
+    banner: BannerConfig;
   };
 } = {
   base,
@@ -128,6 +128,7 @@ const config: VitepressConfigInterface & {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
     plugins: [
+      banner(),
       docsBundleBudget(),
       pruneThemeBundle(),
       llmstxt({
@@ -306,13 +307,33 @@ const config: VitepressConfigInterface & {
     ];
   },
   themeConfig: {
-    // Enable this announcement when there's release news to share on the current home page.
-    currentHomeBanner: {
-      enabled: false,
-      label: "Announcement",
-      text: "1.0.0 is coming soon.",
-      link: "/1.0.0/",
-      linkText: "Read more",
+    banner: {
+      position: "page-bottom",
+      rules: [
+        {
+          id: "next",
+          label: "Preview",
+          message: "You're viewing next-release documentation.",
+          color: "important",
+          link: { href: "/", text: "View the current release." },
+        },
+        {
+          id: "archive",
+          label: "Archived",
+          message: "You're viewing documentation for an older release.",
+          color: "warning",
+          link: { href: "/", text: "View the current release." },
+        },
+        {
+          id: "current-home",
+          enabled: false,
+          label: "Announcement",
+          message: "1.0.0 is coming soon.",
+          color: "brand",
+          link: { href: "/1.0.0/", text: "Read more" },
+          when: { layouts: ["home"] },
+        },
+      ],
     },
     footer: {
       message: "Released under the MIT License",

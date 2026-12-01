@@ -1,6 +1,9 @@
+import { mdnUrlForType } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { block, inline, syntaxHtml } from "./playground-prose.ts";
+import { block, inline, syntaxHtml as renderSyntax } from "./playground-prose.ts";
+
+const syntaxHtml = (syntax: string): string => renderSyntax(syntax, mdnUrlForType);
 
 test("formats Markdown and escapes raw HTML in inline and block prose", () => {
   expect(inline()).toBe("");

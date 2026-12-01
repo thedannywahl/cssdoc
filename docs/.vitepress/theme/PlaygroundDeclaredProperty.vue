@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CssDocEntry } from "@cssdoc/core";
+import { mdnUrlForType } from "@cssdoc/providers";
 import { computed } from "vue";
 
 import { inline, syntaxHtml } from "./playground-prose.ts";
@@ -31,7 +32,11 @@ const metadata = computed(() =>
 <template>
   <div class="pg__member">
     <code>{{ property.name }}</code>
-    <span v-if="property.syntax" class="pg__pill" v-html="syntaxHtml(property.syntax)"></span>
+    <span
+      v-if="property.syntax"
+      class="pg__pill"
+      v-html="syntaxHtml(property.syntax, mdnUrlForType)"
+    ></span>
     <span v-for="item in metadata" :key="item.className" :class="item.className">{{
       item.text
     }}</span>

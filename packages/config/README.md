@@ -27,7 +27,7 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
 ```jsonc
 {
   "configVersion": 1,
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "extends": ["./base.cssdoc.json"],
   "noStandardTags": false,
   "tagDefinitions": [

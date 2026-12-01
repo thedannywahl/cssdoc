@@ -29,6 +29,19 @@ That runs the gate, including the docs build, then `bumpp` (recursive) which:
 
 The command then runs `git push --follow-tags` to ship the release.
 
+## Documentation versions and schemas
+
+The site publishes immutable release snapshots at
+`/schemas/<release>/{cssdoc,model}.schema.json` and the working-tree schemas at
+`/schemas/next/{cssdoc,model}.schema.json`. The `/schemas/` and root schema URLs are
+latest-stable aliases; they change when a release is promoted. Pin an exact-release URL for
+reproducible validation. Historical npm packages retain the schema IDs they shipped with.
+
+When promoting a release, snapshot both schemas from the release tag into the corresponding
+`docs/archive/<docs-version>/snapshot/` directory, add its exact package versions and playground
+inputs, and update the version mapping in `docs/.vitepress/versions.ts`. Never replace an existing
+release snapshot with a newer schema. Verify the aliases and the playground against the new release.
+
 Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
 
 - publishes all public npm packages with `vp pm publish -r --provenance` and creates a GitHub Release;

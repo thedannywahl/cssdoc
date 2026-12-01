@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://cssdoc.dev/cssdoc.schema.json",
+  "$id": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "title": "cssdoc.json",
   "description": "Configuration for cssdoc: custom tags, lint rules, and markdown render options.",
   "type": "object",

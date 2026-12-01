@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import { cssdocHighlight } from "@cssdoc/codemirror";
 import type { EditorView } from "codemirror";
 import { useData } from "vitepress";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -9,6 +8,7 @@ const props = defineProps<{
   modelValue: string;
   lang: "css" | "html" | "json";
   readonly?: boolean;
+  version?: "0.18" | "0.20" | "next";
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 
@@ -20,7 +20,15 @@ let darkTheme: Extension = [];
 let unmounted = false;
 
 const langExtension = async (lang: typeof props.lang): Promise<Extension> => {
-  if (lang === "css") return [(await import("@codemirror/lang-css")).css(), cssdocHighlight()];
+  if (lang === "css") {
+    const highlighter =
+      props.version === "0.18"
+        ? await import("@cssdoc/codemirror-018")
+        : props.version === "0.20"
+          ? await import("@cssdoc/codemirror-020")
+          : await import("@cssdoc/codemirror");
+    return [(await import("@codemirror/lang-css")).css(), highlighter.cssdocHighlight()];
+  }
   if (lang === "html") return (await import("@codemirror/lang-html")).html();
   return (await import("@codemirror/lang-json")).json();
 };

@@ -22,6 +22,7 @@ const config: UserConfig = mergeConfig(
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
     test: {
       css: true,
+      server: { deps: { inline: ["vitepress-plugin-banner"] } },
       // Match the root runner to `vp run test`, including docs tests outside package test directories.
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",

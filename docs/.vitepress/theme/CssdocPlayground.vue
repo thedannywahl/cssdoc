@@ -12,24 +12,28 @@ import {
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 import { computed, ref } from "vue";
 
-// The JSON schema that powers cssdoc.json completion/validation — shown read-only beside the config.
-import schemaJson from "../../../packages/config/cssdoc.schema.json?raw";
 import CodeEditor from "./CodeEditor.vue";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
 import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
 import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
-import { presets } from "./presets.ts";
+import type { Preset } from "./presets.ts";
 
-const active = ref("bem");
-const css = ref(presets.bem.css);
-const html = ref(presets.bem.html);
-const config = ref(presets.bem.config);
+const props = defineProps<{
+  schemaJson: string;
+  presets: Record<string, Preset>;
+}>();
+const firstPreset = Object.entries(props.presets)[0];
+if (!firstPreset) throw new Error("The playground requires at least one preset.");
+const active = ref(firstPreset[0]);
+const css = ref(firstPreset[1].css);
+const html = ref(firstPreset[1].html);
+const config = ref(firstPreset[1].config);
 
 // The preset switcher swaps the whole example — CSS, HTML, and cssdoc.json — to a valid bundle for
 // that convention. The editable cssdoc.json then drives parsing/linting from there.
 const loadPreset = (key: string): void => {
-  const p = presets[key];
+  const p = props.presets[key];
   active.value = key;
   css.value = p.css;
   html.value = p.html;

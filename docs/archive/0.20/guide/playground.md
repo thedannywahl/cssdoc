@@ -12,4 +12,4 @@ This is a lightweight implementation of the parser and linter that cssdoc provid
 
 Select a CSS preset below and then edit the cssdoc.json config, the component CSS, and the reference HTML to see the linter and parser in action.
 
-<CssdocPlayground />
+<CssdocPlayground version="0.20" />

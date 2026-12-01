@@ -57,7 +57,7 @@ export const cssDocEntrySchema: Readonly<Record<string, unknown>> = {
 
 /** JSON Schema (draft-07) for the whole documentation model. */
 export const cssDocSchema: Readonly<Record<string, unknown>> = {
-  ...${JSON.stringify({ ...modelRoot, $id: "https://cssdoc.dev/model.schema.json" }, null, 2)},
+  ...${JSON.stringify({ ...modelRoot, $id: "https://cssdoc.dev/schemas/next/model.schema.json" }, null, 2)},
   definitions: {
     ...${JSON.stringify(modelOnlyDefinitions, null, 2)},
     ...entryDefinitions,

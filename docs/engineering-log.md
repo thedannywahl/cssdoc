@@ -4,6 +4,27 @@ Hard-won fixes and gotchas from cssdoc work, including those found in downstream
 Each entry is symptom → root cause → the durable rule. Version and PR numbers are left out; the lesson
 is timeless.
 
+## Banner presentation and release policy have different owners
+
+The docs use `vitepress-plugin-banner` for rendering, positioning, locale-aware
+rules, and theme colors. Keep release detection, current-version links, and
+llms.txt link visibility in this site's theme adapter.
+
+For local development, the docs catalog points to the built sibling checkout at
+`../vitepress-plugin-banner/vitepress-plugin-banner`. Build that package, then run
+`vp install` here before testing or building the docs. A `file:` dependency is an
+installed copy, not a live source alias. Local catalog entries require pnpm 12.6
+or newer; the workspace package-manager pin supports them.
+
+After refreshing the local package, stop the docs dev server and remove
+`docs/.vitepress/cache/deps` before restarting it. VitePress can otherwise serve an
+optimized copy of the old package API even though the installed files are current.
+
+Register `banner()` from the package root in the docs Vite configuration. It keeps the package in
+VitePress's SSR pipeline; otherwise Node tries to load the default theme's CSS
+directly while rendering pages. The theme uses `banner.Layout`, which loads its
+styles automatically; don't import package subpaths.
+
 ## Regex flag rewrites break source consumers
 
 **Symptom** — After converting regex factories to native literals, an ignore-case autofix removed

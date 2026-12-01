@@ -13,7 +13,7 @@ npm i -D @cssdoc/config @cssdoc/core
 
 ```jsonc
 {
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
   "extends": ["./base.cssdoc.json"],
   "noStandardTags": false,
   "tagDefinitions": [
