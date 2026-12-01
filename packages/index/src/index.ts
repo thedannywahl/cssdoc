@@ -853,6 +853,7 @@ export class CssDocIndex {
   /** Release-stage names active when the model was parsed. */
   readonly releaseStages: ReadonlySet<string>;
   private readonly byName = new Map<string, RecordInfo>();
+  private readonly allByName = new Map<string, RecordInfo[]>();
   private readonly byClass = new Map<string, RecordInfo>();
 
   constructor(
@@ -871,6 +872,9 @@ export class CssDocIndex {
     this.releaseStages = new Set(releaseStages);
     for (const record of records) {
       this.byName.set(record.entry.name, record);
+      const matches = this.allByName.get(record.entry.name);
+      if (matches) matches.push(record);
+      else this.allByName.set(record.entry.name, [record]);
       this.byClass.set(stripDot(record.entry.className), record);
     }
   }
@@ -913,6 +917,11 @@ export class CssDocIndex {
   /** The full {@link RecordInfo} for a record name. */
   recordInfo(name: string): RecordInfo | undefined {
     return this.byName.get(name);
+  }
+
+  /** All records with a name, preserving duplicates and input order. */
+  recordsForName(name: string): readonly RecordInfo[] {
+    return [...(this.allByName.get(name) ?? [])];
   }
 
   /** The modifiers documented on the named record. */

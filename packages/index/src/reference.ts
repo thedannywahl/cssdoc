@@ -308,11 +308,9 @@ function referenceCandidate(
 
 /** Selects records matching the reference name and optional kind. */
 function matchingRecords(source: ReferenceSource, reference: CssDocReference): RecordInfo[] {
-  return source.index.records.filter(
-    (record) =>
-      record.entry.name === reference.name &&
-      (reference.kind === undefined || record.entry.kind === reference.kind),
-  );
+  return source.index
+    .recordsForName(reference.name)
+    .filter((record) => reference.kind === undefined || record.entry.kind === reference.kind);
 }
 
 /** Collects matching records and notes missing source provenance. */
