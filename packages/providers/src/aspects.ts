@@ -558,10 +558,9 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
       warn({
         aspect: "record",
         rule: "missing-summary",
-        message: `Record "${info.entry.name}" has no ${AT_CHAR}summary.`,
+        message: `Record "${info.entry.name}" has no description in its header.`,
         record: info.entry.name,
         span: info.span,
-        fix: scaffoldDocLine(info.span, `${AT_CHAR}summary - TODO.`),
       }),
     );
   }

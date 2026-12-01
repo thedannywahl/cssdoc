@@ -861,10 +861,11 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
   const rules = diagnostics.map((d) => `${String(d.record)}:${d.rule}`);
   expect(rules).toContain("chip:missing-summary");
   expect(rules).toContain("button:undocumented-surface"); // -size-sm
-  expect(
-    diagnostics.find((d) => d.record === "chip" && d.rule === "missing-summary")?.fix?.edits[0]
-      .text,
-  ).toBe(" * @summary - TODO.\n");
+  const missingSummary = diagnostics.find(
+    (d) => d.record === "chip" && d.rule === "missing-summary",
+  );
+  expect(missingSummary?.message).toContain("description in its header");
+  expect(missingSummary?.fix).toBeUndefined();
 });
 
 test("missing-summary is disabled by default", () => {
