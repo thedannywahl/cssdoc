@@ -5,6 +5,7 @@ import jsonConfig from "../eslint.shared.mjs";
 
 export default defineConfig([
   ...jsonConfig,
+  { ignores: ["releases/**"] },
   {
     basePath: import.meta.dirname,
     files: ["**/*.md"],

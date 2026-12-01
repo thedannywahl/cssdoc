@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/stylelint-plugin",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Stylelint rules that check CSS doc-comment hygiene (undocumented modifiers/parts, deprecations, drift).",
   "keywords": [
     "css",

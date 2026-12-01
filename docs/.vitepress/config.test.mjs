@@ -1,5 +1,5 @@
 import { MarkdownExit } from "markdown-exit";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 
 import config from "./config.ts";
@@ -90,4 +90,40 @@ test("the configured Markdown plugin renders Mermaid fences", () => {
   const markdown = new MarkdownExit();
   config.markdown.config(markdown);
   expect(markdown.render("```mermaid\nflowchart LR\n A --> B\n```")).toContain("vitepress-mermaid");
+});
+
+test("frozen navigation leaves link prefixes to the version plugin", async () => {
+  vi.resetModules();
+  vi.doMock(import("./versions.ts"), () => ({
+    docsVersions: {
+      latest: "1.0.0",
+      versions: {
+        0.18: { label: "0.18", path: "archive/0.18" },
+        "1.0.0": { label: "1.0.0", path: "releases/1.0.0-beta.1" },
+      },
+    },
+  }));
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readFileSync(path, ...args) {
+        return String(path).endsWith("/releases/1.0.0-beta.1/snapshot/sidebar.json")
+          ? JSON.stringify({
+              "/": [{ text: "Frozen guides", items: [{ link: "/guide/introduction" }] }],
+            })
+          : original.readFileSync(path, ...args);
+      },
+    };
+  });
+  try {
+    const { default: frozen } = await import("./config.ts");
+    const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
+    expect(group.base).toBe("/1.0.0/");
+    expect(group.items[0].link).toBe("/guide/introduction");
+  } finally {
+    vi.doUnmock("./versions.ts");
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
 });

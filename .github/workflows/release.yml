@@ -19,6 +19,9 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+      - name: Read prepared release channel
+        id: release
+        run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
       - name: Gate
         run: vp run ready
       - name: Smoke-test installed candidate packages
@@ -36,13 +39,15 @@ jobs:
       # permission lets vp exchange the OIDC token for a short-lived publish token against the default
       # registry; provenance is attested from the same identity.
       - name: Publish to npm
-        run: vp run publish # vp pm publish -r --provenance --access public --no-git-checks
+        run: vp run publish
         env:
           NPM_CONFIG_PROVENANCE: "true"
       - name: GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          make_latest: ${{ steps.release.outputs.prerelease == 'true' && 'false' || 'true' }}
 
   # Deploy the docs once the packages are on npm. Depends only on `publish`, so a flaky extension
   # publish (below) never blocks it.
@@ -55,6 +60,8 @@ jobs:
     uses: ./.github/workflows/docs.yml
 
   publish-extension:
+    # Marketplace versions cannot carry SemVer prerelease suffixes.
+    if: ${{ !contains(github.ref_name, '-') }}
     needs: publish
     runs-on: ubuntu-latest
     steps:
@@ -110,7 +117,7 @@ jobs:
 
   update-zed-registry:
     # Disabled unless the repository variable is explicitly set to true.
-    if: ${{ vars.ZED_REGISTRY_UPDATE_ENABLED == 'true' }}
+    if: ${{ vars.ZED_REGISTRY_UPDATE_ENABLED == 'true' && !contains(github.ref_name, '-') }}
     needs: package-zed
     runs-on: ubuntu-latest
     concurrency:

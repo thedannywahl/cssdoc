@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/docs",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "private": true,
   "homepage": "https://cssdoc.dev",
   "bugs": "https://github.com/thedannywahl/cssdoc/issues",
@@ -46,8 +46,10 @@
     "@pantoken/vitepress": "catalog:docs",
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:root",
     "@viteplus/versions": "catalog:docs",
     "ajv": "catalog:",
+    "arktype": "catalog:",
     "codemirror": "catalog:docs",
     "jsonc-parser": "catalog:",
     "markdown-exit": "catalog:",

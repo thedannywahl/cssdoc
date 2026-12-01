@@ -7,6 +7,7 @@ import { parseSidebar } from "@cssdoc/markdown";
 import type { NamedRegExp } from "@cssdoc/regex";
 import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
 import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
+import { scope } from "arktype";
 import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
@@ -95,6 +96,35 @@ const versionsConfig: {
   ),
   versionSwitcher: false,
 };
+
+/** VitePress permits untitled groups, unlike TypeDoc's sidebar format. */
+const FrozenSidebar = scope({
+  Item: {
+    "text?": "string",
+    "link?": "string",
+    "collapsed?": "boolean",
+    "items?": "Item[]",
+  },
+})
+  .export()
+  .Item.array();
+
+/** Restores release-owned guide and API navigation instead of deriving it from newer sources. */
+function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
+  const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
+  for (const [key, version] of Object.entries(docsVersions.versions)) {
+    if (!version.path.startsWith("releases/")) continue;
+    const file = new URL(`../${version.path}/snapshot/sidebar.json`, import.meta.url);
+    const source: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (source === null || typeof source !== "object" || Array.isArray(source)) {
+      throw new TypeError(`Invalid frozen navigation for ${key}`);
+    }
+    for (const [route, items] of Object.entries(source)) {
+      sidebars[`/${key}${route}`] = FrozenSidebar.assert(items);
+    }
+  }
+  return sidebars;
+}
 
 /** Source directory of the latest stable version. */
 const latestDocsDir = resolve(
@@ -350,6 +380,7 @@ const config: VitepressConfigInterface & {
     ],
     sidebar: {
       ...createSidebars(apiSidebar),
+      ...frozenSidebars(),
       "/0.18/reference/": archiveApiSidebar,
       "/0.18/": [
         {

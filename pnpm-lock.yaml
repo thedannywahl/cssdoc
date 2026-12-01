@@ -667,12 +667,18 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@vitejs/plugin-vue':
+        specifier: catalog:root
+        version: 6.0.9(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(vue@3.5.45(typescript@6.0.3))
       '@viteplus/versions':
         specifier: catalog:docs
         version: 3.1.1(vitepress@2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.33)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
+      arktype:
+        specifier: 'catalog:'
+        version: 2.2.10
       codemirror:
         specifier: catalog:docs
         version: 6.0.2

@@ -277,8 +277,7 @@ interface LintRuleReferenceGroup {
 }
 
 /** Data supplied to the reference page by VitePress. */
-declare const data: LintRuleReferenceGroup[];
-export { data };
+export declare const data: LintRuleReferenceGroup[];
 
 /** Group the rules for the reference page and read their defaults from the providers. */
 const loader = {

@@ -63,6 +63,27 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   ).toThrow("gzip bytes");
 });
 
+test("frozen pattern references retain the existing payload cap without covering ordinary code", () => {
+  const chunk = {
+    fileName: "frozen-patterns.js",
+    moduleIds: [
+      "/docs/releases/1.0.0/docs/guide/patterns.md",
+      "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
+    ],
+    code: "x".repeat(600_000),
+  };
+  expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
+    "750001/750000 bytes",
+  );
+  expect(() =>
+    assertDocsChunkBudget({
+      ...chunk,
+      moduleIds: [...chunk.moduleIds, "/docs/.vitepress/theme/index.ts"],
+    }),
+  ).toThrow("ordinary code");
+});
+
 test("the client build plugin rejects oversized generated chunks", async () => {
   await expect(
     build({
@@ -86,6 +107,32 @@ test("the bundle budget leaves server builds untouched", async () => {
         minify: false,
         rolldownOptions: { input: "virtual:entry" },
       },
+    }),
+  ).resolves.toBeDefined();
+});
+
+test("the client keeps frozen runtime chunks separate instead of recombining them over budget", async () => {
+  const prefix = "/docs/releases/1.0.0/playground/dist/";
+  const frozen: Plugin = {
+    name: "test-frozen-runtime",
+    resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
+    load: (id) =>
+      id.startsWith(prefix)
+        ? `export default function value() { return "${"x".repeat(310_000)}"; }`
+        : undefined,
+  };
+  await expect(
+    build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [
+        virtualEntry(
+          `import a from "${prefix}a.js"; import b from "${prefix}b.js"; console.log(a(), b());`,
+        ),
+        frozen,
+        docsBundleBudget(),
+      ],
+      build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
     }),
   ).resolves.toBeDefined();
 });

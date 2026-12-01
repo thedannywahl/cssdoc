@@ -3,6 +3,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 
+import { docsVersions } from "../versions.ts";
 import CodeEditor from "./CodeEditor.vue";
 import VersionedPlayground from "./VersionedPlayground.vue";
 
@@ -12,6 +13,9 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
     import("./PlaygroundInputs020.vue"),
     import("./Playground018.vue"),
     import("./Playground020.vue"),
+    import("./WorkspacePlayground.vue"),
+    import("./PlaygroundInputsNext.vue"),
+    import("./CssdocPlayground.vue"),
   ]);
   const presets = {
     custom: {
@@ -46,4 +50,26 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
   expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
   expect(wrapper.findAllComponents(CodeEditor)[2].props("version")).toBe("0.20");
   expect(wrapper.text()).toContain(".widget");
+  docsVersions.versions["2.0.0"] = {
+    release: "2.0.0-alpha.1",
+    path: "src",
+    label: "2.0.0 (next)",
+    runtime: "workspace",
+  };
+  try {
+    await wrapper.setProps({ version: "2.0.0" });
+    await vi.waitFor(
+      () => {
+        expect(wrapper.text()).toContain("2.0.0-alpha.1");
+        expect(wrapper.findAllComponents(CodeEditor)).toHaveLength(4);
+        expect(wrapper.findAllComponents(CodeEditor)[2].props("version")).toBeUndefined();
+      },
+      { timeout: 10_000 },
+    );
+    expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
+    expect(wrapper.text()).toContain(".widget");
+  } finally {
+    delete docsVersions.versions["2.0.0"];
+    wrapper.unmount();
+  }
 }, 20_000);

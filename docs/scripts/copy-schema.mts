@@ -3,7 +3,7 @@
  *
  * @module
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,10 +11,7 @@ import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/m
 import { docsVersions } from "../.vitepress/versions.ts";
 
 /** Reads the immutable release snapshot or the appropriate working-tree schema. */
-function readSchema(name: "cssdoc" | "model", release: string, snapshot: string): unknown {
-  if (release !== "next") {
-    return JSON.parse(readFileSync(join(snapshot, `${name}.schema.json`), "utf8"));
-  }
+function workingSchema(name: "cssdoc" | "model"): unknown {
   if (name === "model") return modelSchema;
   return JSON.parse(
     readFileSync(new URL("../../packages/config/cssdoc.schema.json", import.meta.url), "utf8"),
@@ -46,23 +43,64 @@ function schemaContent(source: unknown, name: string, release: string): string {
 /** Publishes each schema with the canonical ID of the version it represents. */
 export function publishSchemas(outDir: string): void {
   const docsRoot = fileURLToPath(new URL("../", import.meta.url));
-  const aliases = new Map<string, string>();
-  for (const [docsVersion, version] of Object.entries(docsVersions.versions)) {
+  const snapshots = schemaSnapshots(docsRoot);
+  for (const [release, snapshot] of snapshots) {
     for (const name of ["cssdoc", "model"] as const) {
-      const source = readSchema(name, version.release, join(docsRoot, version.path, "snapshot"));
-      const content = schemaContent(source, name, version.release);
-      const target = join(outDir, "schemas", version.release, `${name}.schema.json`);
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, content);
-      if (docsVersion === docsVersions.latest) aliases.set(name, content);
+      const content = schemaContent(readSnapshot(snapshot, name), name, release);
+      writeSchema(join(outDir, "schemas", release, `${name}.schema.json`), content);
     }
   }
+  const latest = docsVersions.versions[docsVersions.latest];
+  const snapshot = snapshots.get(latest.release);
+  if (!snapshot) throw new Error(`Missing latest schemas for ${docsVersions.latest}`);
   for (const name of ["cssdoc", "model"] as const) {
-    const content = aliases.get(name);
-    if (!content) throw new Error(`Missing latest ${name} schema for ${docsVersions.latest}`);
-    writeFileSync(join(outDir, "schemas", `${name}.schema.json`), content);
-    writeFileSync(join(outDir, `${name}.schema.json`), content);
+    publishPreview(outDir, name);
+    const content = schemaContent(readSnapshot(snapshot, name), name, latest.release);
+    writeSchema(join(outDir, "schemas", `${name}.schema.json`), content);
+    writeSchema(join(outDir, `${name}.schema.json`), content);
   }
+}
+
+/** Collects historical schemas even after their release is no longer a switcher entry. */
+function schemaSnapshots(docsRoot: string): Map<string, string> {
+  const snapshots = new Map<string, string>();
+  for (const version of Object.values(docsVersions.versions)) {
+    const releaseSnapshot = join(docsRoot, "releases", version.release, "snapshot");
+    const snapshot = existsSync(releaseSnapshot)
+      ? releaseSnapshot
+      : join(docsRoot, version.path, "snapshot");
+    snapshots.set(version.release, snapshot);
+  }
+  const releases = join(docsRoot, "releases");
+  if (existsSync(releases)) {
+    for (const entry of readdirSync(releases, { withFileTypes: true })) {
+      if (entry.isDirectory() && !entry.name.startsWith(".")) {
+        snapshots.set(entry.name, join(releases, entry.name, "snapshot"));
+      }
+    }
+  }
+  return snapshots;
+}
+
+/** Updates or removes preview aliases when the registry gains or loses next. */
+function publishPreview(outDir: string, name: "cssdoc" | "model"): void {
+  const preview = join(outDir, "schemas", "next", `${name}.schema.json`);
+  if (docsVersions.next) {
+    writeSchema(preview, schemaContent(workingSchema(name), name, "next"));
+  } else {
+    rmSync(preview, { force: true });
+  }
+}
+
+/** Writes a schema after creating its release directory. */
+function writeSchema(target: string, content: string): void {
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, content);
+}
+
+/** Reads an exact release schema without substituting a newer working-tree schema. */
+function readSnapshot(directory: string, name: string): unknown {
+  return JSON.parse(readFileSync(join(directory, `${name}.schema.json`), "utf8"));
 }
 
 if (process.argv[1] === import.meta.filename) {

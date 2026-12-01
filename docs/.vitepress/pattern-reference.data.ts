@@ -31,8 +31,7 @@ interface PatternReferenceGroup {
 }
 
 /** Data supplied to the reference page by VitePress. */
-declare const data: PatternReferenceGroup[];
-export { data };
+export declare const data: PatternReferenceGroup[];
 
 /** Directory containing the native regex definitions shown in the reference. */
 const definitions = new URL("../../packages/regex/src/definitions/", import.meta.url);

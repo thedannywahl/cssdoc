@@ -9,6 +9,7 @@
     "**/.claude/worktrees/**",
     "reference/**",
     "archive/0.18/reference/**",
+    "releases/**",
     "internal/**"
   ],
   "config": {

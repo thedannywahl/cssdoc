@@ -5,7 +5,7 @@ import { docsVersions } from "../versions.ts";
 import type { Preset } from "./presets.ts";
 
 const props = defineProps<{
-  version: keyof typeof docsVersions.versions;
+  version?: string;
   schema?: string;
   presets?: Record<string, Preset>;
 }>();
@@ -19,22 +19,39 @@ const versions = {
     playground: defineAsyncComponent(() => import("./Playground020.vue")),
     inputs: defineAsyncComponent(() => import("./PlaygroundInputs020.vue")),
   },
-  "1.0.0": {
-    playground: defineAsyncComponent(() => import("./CssdocPlayground.vue")),
-    inputs: defineAsyncComponent(() => import("./PlaygroundInputsNext.vue")),
-  },
 };
+const workspace = defineAsyncComponent(() => import("./WorkspacePlayground.vue"));
+const snapshots = import.meta.glob<{ default: import("vue").Component }>(
+  "../../releases/*/playground/dist/playground.js",
+);
+const version = computed(() => props.version ?? docsVersions.next ?? docsVersions.latest);
+const metadata = computed(() => {
+  const entry = docsVersions.versions[version.value];
+  if (!entry) throw new Error(`Unknown playground version: ${version.value}`);
+  return entry;
+});
 const selected = computed(() => {
-  const version = versions[props.version];
-  if (!version) throw new Error(`Unknown playground version: ${props.version}`);
-  return version;
+  const { runtime } = metadata.value;
+  if (runtime === "workspace") return { component: workspace };
+  if (runtime === "0.18" || runtime === "0.20") return versions[runtime];
+  const load = snapshots[`../../${runtime}`];
+  if (!load) throw new Error(`Missing playground runtime: ${runtime}`);
+  return { component: defineAsyncComponent(load) };
 });
 </script>
 
 <template>
-  <p>Playground runtime: {{ docsVersions.versions[version].release }}</p>
+  <p>Playground runtime: {{ metadata.release }}</p>
+  <component
+    :is="selected.component"
+    v-if="'component' in selected"
+    :key="version"
+    :schema="schema"
+    :presets="presets"
+  />
   <component
     :is="selected.inputs"
+    v-else
     :key="version"
     :playground="selected.playground"
     :schema="schema"

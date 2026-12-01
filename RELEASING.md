@@ -34,31 +34,53 @@ That runs the gate, including the docs build, then `bumpp` (recursive) which:
 
 1. prompts for the new version and applies it to **every** `package.json`;
 2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server
-   version with the bumped language-server package;
-3. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
+   version with the bumped language-server package, and advances the docs release registry;
+3. captures the exact release schemas and, for stable releases, the guides, generated API,
+   navigation, and bundled playground runtime;
+4. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
    since the last tag;
-4. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
+5. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
 
 The command then runs `git push --follow-tags` to ship the release.
 
 ## Documentation versions and schemas
 
-The site publishes immutable release snapshots at
-`/schemas/<release>/{cssdoc,model}.schema.json` and the working-tree schemas at
-`/schemas/next/{cssdoc,model}.schema.json`. The `/schemas/` and root schema URLs are
-latest-stable aliases; they change when a release is promoted. Pin an exact-release URL for
-reproducible validation. Historical npm packages retain the schema IDs they shipped with.
+The release hook updates `docs/.vitepress/versions.json`; don't rotate versions by hand:
 
-When promoting a release, snapshot both schemas from the release tag into the corresponding
-`docs/archive/<docs-version>/snapshot/` directory, add its exact package versions and playground
-inputs, and update the version mapping in `docs/.vitepress/versions.ts`. Never replace an existing
-release snapshot with a newer schema. Verify the aliases and the playground against the new release.
+- **Stable major or minor:** the new line becomes current, and the previous current stays available
+  as an archive. Existing archives keep their original sources and runtimes.
+- **Stable patch:** update the current line without adding another switcher entry.
+- **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
+  first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and
+  `1.0.0-rc.1` to `rc`. A numeric first identifier uses `next`. Prereleases can't publish to `latest`.
+- **Promotion:** a stable version on next's major/minor line replaces its preview entry, becomes
+  current, and removes `next`. A patch preview can coexist with its current stable line.
+
+The registry records the exact npm channel, so CI doesn't infer it again or accidentally publish a
+beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
+argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
+Releases must move forward from both current and next; cut backports from their release branch,
+not from a checkout containing a newer preview.
+
+`docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
+Stable releases also retain their guides, generated API, navigation, and a self-contained playground
+under `docs/releases/<release>/`. The playground bundles the candidate before publication, so archiving doesn't
+depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
+These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
+Re-running the hook won't overwrite an existing schema with different content.
+
+The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer
+have a switcher entry. While `next` exists, `/schemas/next/` exposes the working-tree schemas; promotion
+removes those preview aliases. The `/schemas/` and root schema URLs remain latest-stable aliases.
+Pin an exact-release URL for reproducible validation. Historical npm packages retain the IDs they
+shipped with. Schema format versions don't change just because the package version changes.
 
 Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
 
-- publishes all public npm packages with `vp pm publish -r --provenance` and creates a GitHub Release;
+- publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
+  Release marked as a prerelease when appropriate;
 - builds the VS Code extension and publishes it to the **VS Code Marketplace** (`vsce`) and **Open VSX**
-  (`ovsx`). `bumpp -r` already bumped the extension to the same version, so it stays in sync;
+  (`ovsx`) for stable releases only. Marketplace versions can't contain SemVer prerelease suffixes;
 - builds the Zed extension for `wasm32-wasip2` and attaches a versioned archive to the GitHub Release,
   with registry update PRs temporarily disabled.
 

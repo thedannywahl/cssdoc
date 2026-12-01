@@ -27,7 +27,9 @@ const payloadBudgets = [
   {
     name: "pattern reference",
     matches: (id: string) =>
-      id.includes("/guide/patterns.md") || id.includes("/.vitepress/pattern-reference.data."),
+      id.includes("/guide/patterns.md") ||
+      id.includes("/.vitepress/pattern-reference.data.") ||
+      id.includes("/snapshot/pattern-reference.ts"),
     bytes: 750_000,
     gzipBytes: 45_000,
   },
@@ -41,6 +43,16 @@ const payloadBudgets = [
     gzipBytes: 50_000,
   },
 ];
+
+/** Keeps frozen runtime modules separate as well as splitting live package dependencies. */
+function dependencyChunkName(id: string): string | null {
+  const release = id.split("/releases/")[1]?.split("/playground/dist/");
+  if (release?.length === 2) return `cssdoc-${release[0]}-${release[1]}`;
+  const dependency = id.split("/node_modules/").at(-1);
+  if (dependency === undefined || dependency === id) return null;
+  const segments = dependency.split("/");
+  return segments[0].startsWith("@") ? `${segments[0].slice(1)}-${segments[1]}` : segments[0];
+}
 
 /** Reject oversized client chunks, with bounded exceptions for indivisible documentation payloads. */
 export function assertDocsChunkBudget(chunk: {
@@ -79,14 +91,8 @@ export function docsBundleBudget(): Plugin {
               codeSplitting: {
                 groups: [
                   {
-                    name: (id) => {
-                      const dependency = id.split("/node_modules/").at(-1);
-                      if (dependency === undefined || dependency === id) return null;
-                      const segments = dependency.split("/");
-                      return segments[0].startsWith("@")
-                        ? `${segments[0].slice(1)}-${segments[1]}`
-                        : segments[0];
-                    },
+                    name: dependencyChunkName,
+                    debugName: "documentation-dependencies",
                     maxSize: 450_000,
                     includeDependenciesRecursively: false,
                   },

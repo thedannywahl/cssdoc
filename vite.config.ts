@@ -82,6 +82,7 @@ const config: UserConfig = mergeConfig(
       ignorePatterns: [
         "CHANGELOG.md",
         "docs/archive/0.18/reference/**",
+        "docs/releases/**",
         "**/cssdoc.schema.json",
         "packages/core/src/generated/model-schema.ts",
         "plugins/stylelint/src/index.d.ts",
@@ -102,6 +103,7 @@ const config: UserConfig = mergeConfig(
         "plugins/stylelint/src/index.d.ts",
         "packages/core/src/generated/model-schema.ts",
         "fixtures/consumers/**",
+        "docs/releases/**",
         ...WORKTREE_IGNORE,
       ],
       jsPlugins: [
@@ -176,7 +178,7 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check",
+            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
@@ -307,9 +309,9 @@ const config: UserConfig = mergeConfig(
         },
         publish: {
           cache: false,
-          command: "vp pm publish -r --provenance --access public --no-git-checks",
+          command: "node scripts/publish-release.mts",
         },
-        "publish:dry": { cache: false, command: "vp pm publish -r --dry-run --no-git-checks" },
+        "publish:dry": { cache: false, command: "node scripts/publish-release.mts --dry-run" },
         "ext:package": { cache: false, command: "vp run --filter cssdoc-vscode package" },
         "ext:publish:vsce": { cache: false, command: "vp run --filter cssdoc-vscode publish:vsce" },
         "ext:publish:ovsx": { cache: false, command: "vp run --filter cssdoc-vscode publish:ovsx" },

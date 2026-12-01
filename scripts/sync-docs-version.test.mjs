@@ -1,0 +1,88 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterEach, expect, test, vi } from "vite-plus/test";
+
+import { syncDocsVersion } from "./sync-docs-version.mts";
+
+vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
+  snapshotRelease: vi.fn((_root, target) => {
+    mkdirSync(join(target, "playground/dist"), { recursive: true });
+    writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
+    mkdirSync(join(target, "docs/reference"), { recursive: true });
+    writeFileSync(join(target, "docs/reference/index.md"), "# Frozen API\n");
+    return Promise.resolve();
+  }),
+}));
+
+const directories = [];
+afterEach(() => {
+  vi.clearAllMocks();
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-docs-release-"));
+  directories.push(root);
+  const registry = join(root, "docs/.vitepress/versions.json");
+  const schema = join(root, "packages/config/cssdoc.schema.json");
+  mkdirSync(dirname(registry), { recursive: true });
+  mkdirSync(dirname(schema), { recursive: true });
+  writeFileSync(schema, '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}\n');
+  writeFileSync(
+    registry,
+    JSON.stringify({
+      latest: "0.20",
+      versions: {
+        "0.20": { release: "0.20.1", path: "archive/0.20", label: "0.20", runtime: "0.20" },
+      },
+    }),
+  );
+  return { root, registry, schema };
+}
+
+test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
+  const { root, registry, schema } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const first = readFileSync(
+    join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
+    "utf8",
+  );
+  writeFileSync(schema, `${first.trimEnd().slice(0, -1)},"title":"Updated"}\n`);
+  await syncDocsVersion(root, "1.0.0-beta.2");
+  await syncDocsVersion(root, "1.0.0");
+  const state = JSON.parse(readFileSync(registry, "utf8"));
+  expect(state.latest).toBe("1.0.0");
+  expect(state.next).toBeUndefined();
+  expect(state.versions["0.20"].path).toBe("archive/0.20");
+  expect(
+    readFileSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"), "utf8"),
+  ).toBe(first);
+  expect(readFileSync(join(root, "docs/releases/1.0.0/docs/reference/index.md"), "utf8")).toBe(
+    "# Frozen API\n",
+  );
+  expect(existsSync(join(root, "docs/releases/1.0.0/playground/dist/playground.js"))).toBe(true);
+  await syncDocsVersion(root, "1.0.0");
+});
+
+test("rejects schema replacement and leaves the release registry unchanged", async () => {
+  const { root, registry, schema } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const before = readFileSync(registry, "utf8");
+  writeFileSync(schema, "{}\n");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("Refusing to overwrite");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("failed stable snapshots don't promote docs or leave partial artifacts", async () => {
+  const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  snapshotRelease.mockRejectedValueOnce(new Error("snapshot build failed"));
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("snapshot build failed");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
+});

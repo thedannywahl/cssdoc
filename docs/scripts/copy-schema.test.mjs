@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +15,7 @@ import { Ajv } from "ajv";
 import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
+import { docsVersions } from "../.vitepress/versions.ts";
 import { publishSchemas } from "./copy-schema.mts";
 
 /** Validate the serialized model, which omits undefined properties. */
@@ -28,7 +29,12 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
   try {
     publishSchemas(dir);
     for (const name of ["cssdoc", "model"]) {
-      for (const version of ["0.18.1", "0.20.1", "next"]) {
+      const versions = new Set([
+        ...Object.values(docsVersions.versions).map((version) => version.release),
+        "1.0.0-beta.1",
+        ...(docsVersions.next ? ["next"] : []),
+      ]);
+      for (const version of versions) {
         const schema = JSON.parse(
           readFileSync(join(dir, "schemas", version, `${name}.schema.json`)),
         );
@@ -49,16 +55,44 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
         schema.$id = snapshot.$id;
         expect(schema).toEqual(snapshot);
       }
-      const stable = readFileSync(join(dir, "schemas", "0.20.1", `${name}.schema.json`), "utf8");
+      const stable = readFileSync(
+        join(
+          dir,
+          "schemas",
+          docsVersions.versions[docsVersions.latest].release,
+          `${name}.schema.json`,
+        ),
+        "utf8",
+      );
       expect(readFileSync(join(dir, "schemas", `${name}.schema.json`), "utf8")).toBe(stable);
       expect(readFileSync(join(dir, `${name}.schema.json`), "utf8")).toBe(stable);
     }
-    const stable = JSON.parse(readFileSync(join(dir, "cssdoc.schema.json")));
-    const next = JSON.parse(readFileSync(join(dir, "schemas/next/cssdoc.schema.json")));
-    expect(stable.required ?? []).not.toContain("configVersion");
-    expect(next.required).toContain("configVersion");
+    const historical = JSON.parse(readFileSync(join(dir, "schemas/0.20.1/cssdoc.schema.json")));
+    expect(historical.required ?? []).not.toContain("configVersion");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("removes next aliases after promotion without removing exact prerelease schemas", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-schema-promotion-"));
+  const { next } = docsVersions;
+  try {
+    publishSchemas(directory);
+    mkdirSync(join(directory, "schemas/next"), { recursive: true });
+    for (const name of ["cssdoc", "model"]) {
+      writeFileSync(join(directory, "schemas/next", `${name}.schema.json`), "{}\n");
+    }
+    delete docsVersions.next;
+    publishSchemas(directory);
+    for (const name of ["cssdoc", "model"]) {
+      expect(existsSync(join(directory, "schemas/next", `${name}.schema.json`))).toBe(false);
+      expect(existsSync(join(directory, "schemas/1.0.0-beta.1", `${name}.schema.json`))).toBe(true);
+    }
+  } finally {
+    if (next === undefined) delete docsVersions.next;
+    else docsVersions.next = next;
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -70,7 +104,7 @@ test("release snapshots and preview schemas validate their own models and config
     for (const [version, parse, config] of [
       ["0.18.1", parse018, {}],
       ["0.20.1", parse020, {}],
-      ["next", parseNext, { configVersion: 1 }],
+      ...(docsVersions.next ? [["next", parseNext, { configVersion: 1 }]] : []),
     ]) {
       const readSchema = (name) =>
         JSON.parse(readFileSync(join(dir, "schemas", version, `${name}.schema.json`), "utf8"));
@@ -87,7 +121,7 @@ test("release snapshots and preview schemas validate their own models and config
     for (const [version, root, parse, index, lint] of [
       ["0.18.1", "../archive/0.18/examples/", parse018, index018, lint018],
       ["0.20.1", "../archive/0.20/examples/", parse020, index020, lint020],
-      ["next", "../examples/", parseNext, indexNext, lintNext],
+      ...(docsVersions.next ? [["next", "../examples/", parseNext, indexNext, lintNext]] : []),
     ]) {
       const readExample = (name) =>
         readFileSync(new URL(`${root}${name}`, import.meta.url), "utf8");
@@ -99,10 +133,6 @@ test("release snapshots and preview schemas validate their own models and config
       expect(Array.isArray(lint(index(exampleCss)))).toBe(true);
     }
 
-    const validateNext = new Ajv({ strict: false }).compile(
-      JSON.parse(readFileSync(join(dir, "schemas/next/cssdoc.schema.json"), "utf8")),
-    );
-    expect(validateNext({})).toBe(false);
     const old = new Ajv({ strict: false }).compile(
       JSON.parse(readFileSync(join(dir, "schemas/0.18.1/model.schema.json"), "utf8")),
     );
@@ -119,3 +149,21 @@ test("release snapshots and preview schemas validate their own models and config
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.runIf(docsVersions.next !== undefined)(
+  "preview configuration schemas require configVersion",
+  () => {
+    const directory = mkdtempSync(join(tmpdir(), "cssdoc-preview-schema-"));
+    try {
+      publishSchemas(directory);
+      const schema = JSON.parse(
+        readFileSync(join(directory, "schemas/next/cssdoc.schema.json"), "utf8"),
+      );
+      expect(schema.required).toContain("configVersion");
+      const validate = new Ajv({ strict: false }).compile(schema);
+      expect(validate({})).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

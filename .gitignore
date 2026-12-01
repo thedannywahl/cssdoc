@@ -1,5 +1,7 @@
 node_modules
 dist
+!docs/releases/*/playground/dist/
+!docs/releases/*/playground/dist/**
 *.tsbuildinfo
 *.vsix
 # Anchored patterns match only the repo root, so match the nested docs/.vitepress too.
