@@ -1202,12 +1202,13 @@ export class CssDocConfigFile {
 
   /** A newline-joined summary of every message from this file and its `extends` chain. */
   getErrorSummary(): string {
-    return [
-      ...this.messages.map((m) => `${this.filePath}: ${m}`),
-      ...this.extendsFiles.map((f) => f.getErrorSummary()),
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const messages = new Set<string>();
+    const visit = (file: CssDocConfigFile): void => {
+      for (const message of file.messages) messages.add(`${file.filePath}: ${message}`);
+      for (const parent of file.extendsFiles) visit(parent);
+    };
+    visit(this);
+    return [...messages].join("\n");
   }
 
   /**
@@ -1291,7 +1292,7 @@ export class CssDocConfigFile {
    * @returns The loaded config file.
    */
   static loadFile(filePath: string): CssDocConfigFile {
-    return CssDocConfigFile.loadFileRecursive(resolve(filePath), new Set());
+    return CssDocConfigFile.loadFileRecursive(resolve(filePath), new Set(), new Map());
   }
 
   /**
@@ -1302,7 +1303,7 @@ export class CssDocConfigFile {
    */
   static loadForFolder(folderPath: string): CssDocConfigFile {
     const path = findConfigFile(folderPath);
-    if (path !== undefined) return CssDocConfigFile.loadFileRecursive(path, new Set());
+    if (path !== undefined) return CssDocConfigFile.loadFileRecursive(path, new Set(), new Map());
     return new CssDocConfigFile({
       filePath: resolve(folderPath, CSSDOC_CONFIG_FILENAME),
       fileNotFound: true,
@@ -1321,30 +1322,43 @@ export class CssDocConfigFile {
     });
   }
 
-  private static loadFileRecursive(filePath: string, visited: Set<string>): CssDocConfigFile {
+  private static emptyConfig(
+    filePath: string,
+    fileNotFound: boolean,
+    messages: string[],
+  ): CssDocConfigFile {
+    return new CssDocConfigFile({
+      filePath,
+      fileNotFound,
+      messages,
+      tagDefinitions: [],
+      supportForTags: new Map(),
+      extendsFiles: [],
+      providers: [],
+      rules: {},
+      ruleSeveritiesByTag: {},
+      overrides: [],
+      ruleOptions: {},
+      naming: {},
+      structureIgnore: [],
+      render: {},
+    });
+  }
+
+  private static loadFileRecursive(
+    filePath: string,
+    visited: Set<string>,
+    cache: Map<string, CssDocConfigFile>,
+  ): CssDocConfigFile {
     const messages: string[] = [];
     const empty = (fileNotFound: boolean): CssDocConfigFile =>
-      new CssDocConfigFile({
-        filePath,
-        fileNotFound,
-        messages,
-        tagDefinitions: [],
-        supportForTags: new Map(),
-        extendsFiles: [],
-        providers: [],
-        rules: {},
-        ruleSeveritiesByTag: {},
-        overrides: [],
-        ruleOptions: {},
-        naming: {},
-        structureIgnore: [],
-        render: {},
-      });
-
+      CssDocConfigFile.emptyConfig(filePath, fileNotFound, messages);
     if (visited.has(filePath)) {
       messages.push(`Circular extends reference: ${[...visited, filePath].join(" -> ")}.`);
       return empty(false);
     }
+    const cached = cache.get(filePath);
+    if (cached) return cached;
     visited.add(filePath);
     try {
       if (!existsSync(filePath)) return empty(true);
@@ -1355,10 +1369,11 @@ export class CssDocConfigFile {
         filePath,
         raw.extends ?? [],
         visited,
+        cache,
         messages,
       );
       const tagDefinitions = resolvedTagDefinitions(raw, extendsFiles, messages);
-      return new CssDocConfigFile({
+      const config = new CssDocConfigFile({
         filePath,
         fileNotFound: false,
         messages,
@@ -1377,6 +1392,8 @@ export class CssDocConfigFile {
         ruleOptions:
           validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });
+      if (!config.hasErrors) cache.set(filePath, config);
+      return config;
     } finally {
       visited.delete(filePath);
     }
@@ -1386,6 +1403,7 @@ export class CssDocConfigFile {
     filePath: string,
     refs: string[],
     visited: Set<string>,
+    cache: Map<string, CssDocConfigFile>,
     messages: string[],
   ): CssDocConfigFile[] {
     const requireFrom = createRequire(filePath);
@@ -1399,7 +1417,7 @@ export class CssDocConfigFile {
         messages.push(`Cannot resolve extends "${ref}": ${message}`);
         continue;
       }
-      const extended = CssDocConfigFile.loadFileRecursive(resolved, visited);
+      const extended = CssDocConfigFile.loadFileRecursive(resolved, visited, cache);
       if (extended.fileNotFound) messages.push(`Cannot resolve extends "${ref}": file not found.`);
       files.push(extended);
     }
