@@ -14,6 +14,7 @@ import {
   literalMarkdownText,
   parseStructureRecordRef as parseBaseStructureRecordRef,
   selectExampleIndices,
+  splitModifierArg,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
 import {
@@ -1981,33 +1982,18 @@ function modifierMemberDiagnostics(
   ];
 }
 
-/** Checks whether an affects target defines a selector. */
-function modifierAffectsDefine(
-  info: RecordInfo,
-  name: string,
-  selector: string,
-  index: CssDocIndex,
-): boolean {
-  const foundModifier = info.entry.modifiers.find((item) => item.name === name);
-  return Boolean(
-    foundModifier?.affects?.some((affect) => {
-      const target = index.records.find((candidate) => candidate.entry.name === affect.component);
-      return (
-        target &&
-        (target.memberSpans.has(memberKey("modifier", name)) ||
-          selectorDefines(target.selectorText, selector))
-      );
-    }),
-  );
-}
-
-/** Reports authored modifier names not represented by selectors or affects targets. */
+/** Reports authored modifier names not represented by owned selectors. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const authored of info.authoredModifiers) {
     const name = index.matcher.normalizeMember(authored);
+    const authoredSelector = info.authoredDocTags
+      ?.filter((tag) => tag.canonicalName === "modifier")
+      .map((tag) => splitModifierArg(tag.text.slice(tag.name.length + 1).trimStart()))
+      .find((tag) => tag.name === authored)?.selector;
     const selector =
       info.entry.modifiers.find((item) => item.name === name)?.selector ??
+      (authoredSelector && ".#[:".includes(authoredSelector[0]) ? authoredSelector : undefined) ??
       index.matcher.selectorFor(name);
     if (modifierSurfaceDefined(info, name, selector, index)) continue;
     result.push(
@@ -2024,7 +2010,7 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
   return result;
 }
 
-/** Checks whether a modifier is represented by its own or an affected selector. */
+/** Checks whether a modifier is represented by an owned selector. */
 function modifierSurfaceDefined(
   info: RecordInfo,
   name: string,
@@ -2032,9 +2018,9 @@ function modifierSurfaceDefined(
   index: CssDocIndex,
 ): boolean {
   return (
-    info.memberSpans.has(memberKey("modifier", name)) ||
-    selectorDefines(info.selectorText, selector) ||
-    modifierAffectsDefine(info, name, selector, index)
+    (selector === index.matcher.selectorFor(name) &&
+      info.memberSpans.has(memberKey("modifier", name))) ||
+    selectorDefines(info.selectorText, selector)
   );
 }
 

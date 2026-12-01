@@ -1251,6 +1251,30 @@ test("attribute modifiers match equivalent CSS spacing and quoting", () => {
   expect(lintModel(indexed).map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
+test("unbacked attribute modifier diagnostics preserve the authored selector", () => {
+  const index = createIndex(`/** @component card
+ * @modifier [data-variant=ghost] - Ghost variant.
+ */
+.card {}`);
+  const diagnostic = lintModel(index).find(
+    ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
+  );
+  expect(diagnostic?.message).toContain("[data-variant=ghost]");
+  expect(diagnostic?.span?.start.line).toBe(2);
+});
+
+test("a same-named class does not satisfy an authored attribute modifier", () => {
+  const index = createIndex(`/** @component card
+ * @modifier [data-mode] card--grid - Grid mode.
+ */
+.card {}
+.card--grid {}`);
+  const diagnostic = lintModel(index).find(
+    ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
+  );
+  expect(diagnostic?.message).toContain("[data-mode]");
+});
+
 test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", () => {
   const css = `
 /**
