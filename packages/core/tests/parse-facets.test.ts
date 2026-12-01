@@ -104,12 +104,19 @@ test("resolves element profiles without treating prose or metadata as element na
  * @element button, a {@profile compact} - Compact controls.
  * @element !button {@profile compact} - Exclude buttons.
  * @element button - Default controls.
+ * @element inputs {@profile forms}
  */
 .button {}`);
 
   expect(entry.elements?.default.allowed).toEqual(["button"]);
   expect(entry.elements?.profiles.compact.allowed).toEqual(["a"]);
   expect(entry.elements?.profiles.compact.exclude).toEqual(["button"]);
+  expect(entry.elements?.declarations).toEqual([
+    { selection: "button, a", profile: "compact", description: "Compact controls." },
+    { selection: "!button", profile: "compact", description: "Exclude buttons." },
+    { selection: "button", description: "Default controls." },
+    { selection: "inputs", profile: "forms" },
+  ]);
   expect(
     entry.prose
       ?.filter((item) => item.tag === "element")

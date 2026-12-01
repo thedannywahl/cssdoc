@@ -254,12 +254,24 @@ export interface CssElementProfile {
   excludedGroups: string[];
 }
 
+/** One authored element selection and its rationale. */
+export interface CssElementDeclaration {
+  /** Element names, groups, and exclusions as authored. */
+  selection: string;
+  /** Named profile, or absent for the default profile. */
+  profile?: string;
+  /** Authored rationale, when supplied. */
+  description?: string;
+}
+
 /** Resolved `@element` constraints: the default profile plus optional named profiles. */
 export interface CssElementConstraints {
   /** The unnamed/default `@element` profile for this record. */
   default: CssElementProfile;
-  /** Named `@element <profile>: ...` profiles. */
+  /** Named `@element ... {@profile name}` profiles. */
   profiles: Record<string, CssElementProfile>;
+  /** Authored declarations in source order. */
+  declarations?: CssElementDeclaration[];
 }
 
 /** An authored release-stage name from `@stage`, validated by the active configuration. */

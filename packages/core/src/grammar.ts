@@ -76,6 +76,7 @@ import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
 import type {
+  CssElementDeclaration,
   CssParse,
   CssRelated,
   CssRecordKind,
@@ -415,6 +416,8 @@ export interface ParsedDoc {
   slots: Map<string, string>;
   /** Raw `@element` declarations keyed by profile (`""` for default), in author order. */
   elements: Map<string, string[]>;
+  /** Element declarations in source order, including their rationales. */
+  elementDeclarations: CssElementDeclaration[];
   /** `@function` descriptions, keyed by function name (e.g. `--negate`). */
   functions: Map<string, string>;
   /** `@keyframes`/`@animation` descriptions, keyed by animation name. */
@@ -827,6 +830,7 @@ function createParsedDoc(
     cssStates: new Map(),
     slots: new Map(),
     elements: new Map(),
+    elementDeclarations: [],
     functions: new Map(),
     animations: new Map(),
     layers: new Map(),
@@ -1245,8 +1249,8 @@ function elementProfile(
 function elementHeader(
   rest: string,
   configuration: CssDocConfiguration,
-): { profile: string; body: string } | undefined {
-  const { query } = splitQuery(` ${rest}`);
+): { profile: string; body: string; description?: string } | undefined {
+  const { query, description } = splitQuery(` ${rest}`);
   const tags = scanInlineMetadata(query, configuration).filter((tag) => tag.tag === "profile");
   const profile = elementProfile(query, tags.at(0));
   if (profile === null) return undefined;
@@ -1258,6 +1262,7 @@ function elementHeader(
   return {
     profile: profile ?? (m ? requiredCapture(m.groups.name) : ""),
     body: (m ? requiredCapture(m.groups.value) : clean).trim(),
+    ...(description ? { description } : {}),
   };
 }
 
@@ -1380,10 +1385,15 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   element: (doc, rest, _parse, _canonical, configuration) => {
     const header = elementHeader(rest, configuration);
     if (!header?.body) return;
-    const { profile, body } = header;
+    const { profile, body, description } = header;
     const existing = doc.elements.get(profile) ?? [];
     existing.push(body);
     doc.elements.set(profile, existing);
+    doc.elementDeclarations.push({
+      selection: body,
+      ...(profile ? { profile } : {}),
+      ...(description ? { description } : {}),
+    });
   },
   function: (doc, rest) => {
     const nameMatch = FUNCTION_NAME.exec(rest);

@@ -5,7 +5,9 @@ import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
 
 test("validates parsed models without changing them", () => {
-  const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
+  const entries = parseCssDocs(
+    "/**\n * @component button\n * @element button {@profile compact} - Rationale.\n */\n.button {}",
+  );
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
 });
@@ -21,7 +23,7 @@ test("validates versioned model snapshots, including empty models", () => {
     }),
   ).not.toBeInstanceOf(ArkErrors);
   expect(
-    validateCssDocModelSnapshot({ modelSchemaVersion: "1.0.0-preview.2", entries }),
+    validateCssDocModelSnapshot({ modelSchemaVersion: "1.0.0-preview.1", entries }),
   ).toBeInstanceOf(ArkErrors);
 });
 

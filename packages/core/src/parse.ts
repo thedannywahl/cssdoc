@@ -287,13 +287,20 @@ function resolveElementProfile(chunks: string[] = []): CssElementProfile {
 }
 
 /** Builds the default and named element profiles from parsed documentation. */
-function resolveElementConstraints(profiles: ParsedDoc["elements"]): CssElementConstraints {
+function resolveElementConstraints(
+  profiles: ParsedDoc["elements"],
+  declarations: ParsedDoc["elementDeclarations"],
+): CssElementConstraints {
   const named: Record<string, CssElementProfile> = {};
   for (const [name, chunks] of profiles) {
     if (!name) continue;
     named[name] = resolveElementProfile(chunks);
   }
-  return { default: resolveElementProfile(profiles.get("")), profiles: named };
+  return {
+    default: resolveElementProfile(profiles.get("")),
+    profiles: named,
+    ...(declarations.length > 0 ? { declarations } : {}),
+  };
 }
 
 /** Accumulates AST-derived and inline-comment facts for one record. */
@@ -975,7 +982,7 @@ function assembleEntry(
   );
   const consumedTokens = entryConsumedTokens(doc, acc);
   applyWrapperDescriptions(doc);
-  const elements = resolveElementConstraints(doc.elements);
+  const elements = resolveElementConstraints(doc.elements, doc.elementDeclarations);
   const memberDeclarations = entryMemberDeclarations(doc);
   const members = memberDeclarations.map((m) => m.name);
   return {

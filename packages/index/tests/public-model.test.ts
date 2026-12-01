@@ -118,9 +118,30 @@ test("redacts private links even when modifier prose resembles a legacy relation
   const [entry] = projectPublicModel(index.entries, {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
   });
+
   expect(entry.prose?.[0].text).toBe("@deprecated details.");
   expect(entry.modifiers.find(({ name }) => name === "button--old")?.description).toBe(
     "@deprecated details.",
   );
+  expect(JSON.stringify(entry)).not.toContain("{@link secret");
+});
+
+test("projects element rationales without exposing private links or private prose", () => {
+  const index = createIndex(`/**
+ * @component panel
+ * @element button {@profile controls} - See {@link secret | details}.
+ * @element a {@private} - Secret rationale.
+ * @element div
+ */ .panel {}
+/** @component secret {@private} */ .secret {}`);
+  const [entry] = projectPublicModel(index.entries, {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+  });
+  expect(entry.elements?.declarations).toEqual([
+    { selection: "button", profile: "controls", description: "See details." },
+    { selection: "a" },
+    { selection: "div" },
+  ]);
+  expect(JSON.stringify(entry)).not.toContain("Secret rationale");
   expect(JSON.stringify(entry)).not.toContain("{@link secret");
 });

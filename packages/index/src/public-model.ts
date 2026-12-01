@@ -245,6 +245,18 @@ function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof mem
     conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
     scopes: entry.scopes.map((item, i) => described(item, `scopes[${i}]`)),
     related: entry.related.map((item, i) => described(item, `related[${i}]`)),
+    ...(entry.elements?.declarations
+      ? {
+          elements: {
+            ...entry.elements,
+            declarations: entry.elements.declarations.map((item, i) =>
+              item.description === undefined
+                ? item
+                : described(item, `elements.declarations[${i}]`),
+            ),
+          },
+        }
+      : {}),
   };
 }
 

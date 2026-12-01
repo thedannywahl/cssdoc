@@ -102,10 +102,17 @@ const model = scope(
       groups: "string[]",
       excludedGroups: "string[]",
     },
+    ElementDeclaration: {
+      "+": "reject",
+      selection: "string",
+      "profile?": "string",
+      "description?": "string",
+    },
     Elements: {
       "+": "reject",
       default: "ElementProfile",
       profiles: { "[string]": "ElementProfile" },
+      "declarations?": "ElementDeclaration[]",
     },
     StructureNode: {
       "+": "reject",
