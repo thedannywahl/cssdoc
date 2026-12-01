@@ -41,11 +41,18 @@ test("reports a shared invalid ancestor once without hiding cycle diagnostics", 
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary().split("\n")).toHaveLength(1);
     expect(config.getErrorSummary()).toContain("base.json");
+    expect(config.extendsFiles[0].extendsFiles[0]).toBe(config.extendsFiles[1].extendsFiles[0]);
 
     writeFileSync(join(root, "base.json"), '{"configVersion": 1, "extends": ["./cssdoc.json"]}');
     const cycle = CssDocConfigFile.loadFile(configPath);
     expect(cycle.hasErrors).toBe(true);
-    expect(cycle.getErrorSummary()).toContain("Circular extends reference");
+    const cycles = cycle
+      .getErrorSummary()
+      .split("\n")
+      .filter((message) => message.includes("Circular extends reference"));
+    expect(cycles).toHaveLength(2);
+    expect(cycles[0]).toContain("left.json");
+    expect(cycles[1]).toContain("right.json");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

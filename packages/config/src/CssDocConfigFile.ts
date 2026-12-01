@@ -596,6 +596,7 @@ interface ConfigFileInit extends AuthoredParserSettings {
   filePath: string;
   fileNotFound: boolean;
   messages: string[];
+  circular?: boolean;
   noStandardTags?: boolean | null;
   tagDefinitions: CssDocTagDefinition[];
   supportForTags: Map<string, boolean | null> | null;
@@ -1131,6 +1132,7 @@ export class CssDocConfigFile {
    */
   readonly globalPrecedence: "base" | "global";
   private readonly authoredSettings: ConfigFileInit;
+  private readonly hasCircularExtends: boolean;
   /**
    * Presentation options merged across the `extends` chain (this file wins). Hosts read these as
    * defaults; explicit options still override. Not part of the parser `CssDocConfiguration`.
@@ -1142,6 +1144,8 @@ export class CssDocConfigFile {
     this.filePath = init.filePath;
     this.fileNotFound = init.fileNotFound;
     this.messages = init.messages;
+    this.hasCircularExtends =
+      init.circular === true || init.extendsFiles.some((file) => file.hasCircularExtends);
     this.noStandardTags = init.noStandardTags;
     this.tagDefinitions = init.tagDefinitions;
     this.supportForTags = init.supportForTags;
@@ -1326,11 +1330,13 @@ export class CssDocConfigFile {
     filePath: string,
     fileNotFound: boolean,
     messages: string[],
+    circular = false,
   ): CssDocConfigFile {
     return new CssDocConfigFile({
       filePath,
       fileNotFound,
       messages,
+      circular,
       tagDefinitions: [],
       supportForTags: new Map(),
       extendsFiles: [],
@@ -1355,16 +1361,24 @@ export class CssDocConfigFile {
       CssDocConfigFile.emptyConfig(filePath, fileNotFound, messages);
     if (visited.has(filePath)) {
       messages.push(`Circular extends reference: ${[...visited, filePath].join(" -> ")}.`);
-      return empty(false);
+      return CssDocConfigFile.emptyConfig(filePath, false, messages, true);
     }
     const cached = cache.get(filePath);
     if (cached) return cached;
     visited.add(filePath);
     try {
-      if (!existsSync(filePath)) return empty(true);
+      if (!existsSync(filePath)) {
+        const missing = empty(true);
+        cache.set(filePath, missing);
+        return missing;
+      }
 
       const raw = readConfig(filePath, messages);
-      if (!raw) return empty(false);
+      if (!raw) {
+        const invalid = empty(false);
+        cache.set(filePath, invalid);
+        return invalid;
+      }
       const extendsFiles = CssDocConfigFile.loadExtends(
         filePath,
         raw.extends ?? [],
@@ -1392,7 +1406,7 @@ export class CssDocConfigFile {
         ruleOptions:
           validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });
-      if (!config.hasErrors) cache.set(filePath, config);
+      if (!config.hasCircularExtends) cache.set(filePath, config);
       return config;
     } finally {
       visited.delete(filePath);
