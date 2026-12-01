@@ -511,6 +511,7 @@ interface AuthoredStages {
 
 /** Parsed configuration-file shape before schema and semantic validation. */
 interface AuthoredParserSettings {
+  sources?: string[] | null;
   modifierConvention?: ModifierConventionInput | null;
   inlineComments?: InlineCommentMode | null;
   prose?: ProseSettings | null;
@@ -1045,6 +1046,15 @@ function supersedeTagSeverities(
   }
 }
 
+/** Applies replacement and reset semantics to source lists across config layers. */
+function resolveSources(layers: readonly AuthoredParserSettings[]): readonly string[] | undefined {
+  let sources: readonly string[] | undefined;
+  for (const layer of layers) {
+    if (layer.sources !== undefined) sources = layer.sources ?? undefined;
+  }
+  return sources === undefined ? undefined : [...sources];
+}
+
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */
 export class CssDocConfigFile {
   /** The absolute path the file was loaded from (or would be, when not found). */
@@ -1063,6 +1073,8 @@ export class CssDocConfigFile {
   readonly stages?: AuthoredStages;
   /** The resolved files this one `extends`, in declaration order. */
   readonly extendsFiles: readonly CssDocConfigFile[];
+  /** Source globs relative to this config's directory, or undefined for default discovery. */
+  readonly sources: readonly string[] | undefined;
   /** The modifier convention declared by this file, if any. */
   readonly modifierConvention?: ModifierConventionInput | null;
   /** How inline `/* … *\/` comments combine with tag prose, if declared by this file. */
@@ -1156,6 +1168,7 @@ export class CssDocConfigFile {
     }
 
     this.ruleSeverities = severities;
+    this.sources = resolveSources(layers);
     this.inheritance = {
       fields: { ...inheritance.fields },
       remarkKinds: { ...inheritance.remarkKinds },
@@ -1343,6 +1356,7 @@ export class CssDocConfigFile {
         stages: readStages(raw, messages),
         extendsFiles,
         modifierConvention: raw.modifierConvention,
+        sources: raw.sources,
         inlineComments: raw.inlineComments,
         ...validatedParserSettings(raw, extendsFiles, tagDefinitions, messages),
         ...authoredResolutionPolicies(raw),

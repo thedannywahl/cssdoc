@@ -75,6 +75,12 @@ export const cssDocSchema: Record<string, unknown> = {
       type: "array",
       items: { type: "string" },
     },
+    sources: {
+      description:
+        "Project source globs relative to the governing config directory. Later lists replace inherited lists; null restores default CSS discovery.",
+      type: ["array", "null"],
+      items: { type: "string", minLength: 1 },
+    },
     noStandardTags: {
       description:
         "Disable every built-in standard tag; only tagDefinitions remain supported. Null resets to the default, with standard tags enabled.",

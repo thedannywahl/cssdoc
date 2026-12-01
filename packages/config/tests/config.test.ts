@@ -25,6 +25,27 @@ const modelSnapshot = (entries: readonly unknown[]) => ({
   entries,
 });
 
+test("source globs replace inherited lists and null restores discovery", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-sources-"));
+  const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);
+  try {
+    write("base.json", { sources: ["src/**/*.css"] });
+    write("cssdoc.json", { extends: ["./base.json"] });
+    const config = () => CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config().sources).toEqual(["src/**/*.css"]);
+    write("cssdoc.json", { extends: ["./base.json"], sources: ["styles/**/*.scss"] });
+    expect(config().sources).toEqual(["styles/**/*.scss"]);
+    write("cssdoc.json", { extends: ["./base.json"], sources: [] });
+    expect(config().sources).toEqual([]);
+    write("cssdoc.json", { extends: ["./base.json"], sources: null });
+    expect(config().sources).toBeUndefined();
+    write("cssdoc.json", { sources: [""] });
+    expect(config().hasErrors).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("prose settings inherit, reset, and report unknown tags during loading", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prose-"));
   const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);

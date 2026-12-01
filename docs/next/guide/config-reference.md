@@ -15,6 +15,7 @@ by the schema.
 | [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
 | [`configVersion`](#configversion)           | `1`                                                      | required   | Reject configs from incompatible schema versions.                                            |
 | [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
+| [`sources`](#sources)                       | `string[] \| null`                                       | discovery  | Select project source files by config-relative globs.                                        |
 | [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
 | [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
 | [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.                        |
@@ -37,6 +38,16 @@ for exact constraints.
 
 Every config file must set `"configVersion": 1`. The loader validates each file in an `extends` chain
 independently and rejects missing or unsupported versions instead of treating them as empty settings.
+
+### `sources`
+
+`sources` is an ordered list of globs relative to the governing config directory. Later lists
+replace inherited lists; `[]` selects no files, and `null` restores default discovery. Discovery
+includes CSS files but skips hidden directories, `node_modules`, `dist`, `build`, and subtrees with
+their own cssdoc config. Explicit globs can select files in those directories.
+
+The `discoverProjectSources` API reads this setting. Existing lint and build hosts don't yet use it
+to select their inputs.
 
 ## Editor validation
 
