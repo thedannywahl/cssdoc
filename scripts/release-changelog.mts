@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { syncDocsVersion } from "./sync-docs-version.mts";
+import { syncVsCodeVersion } from "./sync-vscode-version.mts";
 import { syncZedVersion } from "./sync-zed-version.mts";
 
 /** Parsed root package manifest. */
@@ -22,6 +23,7 @@ const version = isRecord(pkg) ? pkg.version : undefined;
 if (typeof version === "string" && version.length > 0) {
   syncZedVersion(fileURLToPath(new URL("..", import.meta.url)), true);
   await syncDocsVersion(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
+  syncVsCodeVersion(fileURLToPath(new URL("..", import.meta.url)));
 
   // `--output` (no filename) writes CHANGELOG.md; `-r` sets the release version for the heading.
   execFileSync("changelogen", ["--output", "-r", version], { stdio: "inherit" });

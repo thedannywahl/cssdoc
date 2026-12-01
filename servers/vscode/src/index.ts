@@ -39,7 +39,20 @@ function createClient(context: ExtensionContext): LanguageClient {
 
 /** VS Code entry point: launch the language client. */
 export async function activate(context: ExtensionContext): Promise<void> {
+  const manifest: unknown = context.extension.packageJSON;
+  if (
+    typeof manifest !== "object" ||
+    manifest === null ||
+    !("cssdoc" in manifest) ||
+    typeof manifest.cssdoc !== "object" ||
+    manifest.cssdoc === null ||
+    !("serverVersion" in manifest.cssdoc) ||
+    typeof manifest.cssdoc.serverVersion !== "string"
+  ) {
+    throw new Error("Missing bundled CSS language server version in the extension manifest");
+  }
   client = createClient(context);
+  client.outputChannel.appendLine(`Bundled CSS language server: ${manifest.cssdoc.serverVersion}`);
   await client.start();
 
   let applyingCommentEdits = false;

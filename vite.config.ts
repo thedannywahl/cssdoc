@@ -184,7 +184,7 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check",
+            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
@@ -319,7 +319,15 @@ const config: UserConfig = mergeConfig(
         },
         "publish:dry": { cache: false, command: "node scripts/publish-release.mts --dry-run" },
         "ext:package": { cache: false, command: "vp run --filter cssdoc-vscode package" },
+        "ext:package:preview": {
+          cache: false,
+          command: "vp run --filter cssdoc-vscode package:preview",
+        },
         "ext:publish:vsce": { cache: false, command: "vp run --filter cssdoc-vscode publish:vsce" },
+        "ext:publish:vsce:preview": {
+          cache: false,
+          command: "vp run --filter cssdoc-vscode publish:vsce:preview",
+        },
         "ext:publish:ovsx": { cache: false, command: "vp run --filter cssdoc-vscode publish:ovsx" },
         "zed:package": { cache: false, command: "bash scripts/package-zed.sh" },
       },

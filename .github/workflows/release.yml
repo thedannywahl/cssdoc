@@ -62,8 +62,6 @@ jobs:
     uses: ./.github/workflows/docs.yml
 
   publish-extension:
-    # Marketplace versions cannot carry SemVer prerelease suffixes.
-    if: ${{ !contains(github.ref_name, '-') }}
     needs: publish
     runs-on: ubuntu-latest
     steps:
@@ -75,7 +73,11 @@ jobs:
       # best-effort — a failing PAT there must not skip the Open VSX publish — and the .vsix is
       # attached to the Release so it can be uploaded to the Marketplace by hand / sideloaded.
       - name: Package extension
+        if: ${{ needs.publish.outputs.prerelease != 'true' }}
         run: vp run ext:package
+      - name: Package preview extension
+        if: ${{ needs.publish.outputs.prerelease == 'true' }}
+        run: vp run ext:package:preview
       - name: Attach .vsix to the release
         uses: softprops/action-gh-release@v3
         with:
@@ -83,11 +85,19 @@ jobs:
           prerelease: ${{ needs.publish.outputs.prerelease }}
           make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
       - name: Publish to VS Code Marketplace (best-effort)
+        if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
         run: vp run ext:publish:vsce
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish preview to VS Code Marketplace (best-effort)
+        if: ${{ needs.publish.outputs.prerelease == 'true' }}
+        continue-on-error: true
+        run: vp run ext:publish:vsce:preview
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
       - name: Publish to Open VSX
+        if: ${{ needs.publish.outputs.prerelease != 'true' }}
         run: vp run ext:publish:ovsx
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}

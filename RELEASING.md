@@ -34,7 +34,8 @@ That runs the gate, including the docs build, then `bumpp` (recursive) which:
 
 1. prompts for the new version and applies it to **every** `package.json`;
 2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server
-   version with the bumped language-server package, and advances the docs release registry;
+   version with the bumped language-server package, advances the docs release registry, and records
+   the VS Code extension version and bundled server version;
 3. captures the exact release schemas and, for stable releases, the guides, generated API,
    navigation, and bundled playground runtime;
 4. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
@@ -87,8 +88,11 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 
 - publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
   Release marked as a prerelease when appropriate;
-- builds the VS Code extension and publishes it to the **VS Code Marketplace** (`vsce`) and **Open VSX**
-  (`ovsx`) for stable releases only. Marketplace versions can't contain SemVer prerelease suffixes;
+- builds and attaches the VS Code extension. Stable releases publish to the **VS Code Marketplace**
+  (`vsce`) and **Open VSX** (`ovsx`); previews publish to the Marketplace with `--pre-release` and
+  remain an attached VSIX for Open VSX. Marketplace preview versions use the current stable
+  major/minor and an incrementing patch starting at 1000, recorded in the docs registry alongside
+  the bundled language-server version. Stable extensions use the npm version;
 - builds the Zed extension for `wasm32-wasip2` and attaches a versioned archive to the GitHub Release,
   with registry update PRs temporarily disabled.
 
@@ -105,6 +109,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 - **VS Code extension tokens** — the Marketplace has no OIDC, so publishing needs stored PATs. Add repo
   secrets `VSCE_PAT` (an Azure DevOps token for the `cssdoc` publisher) and `OVSX_PAT` (an Open VSX
   token). The `cssdoc` publisher must exist on both marketplaces.
+- **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
+  can't parse `catalog:`. Keep that pin aligned with `engines.vscode`.
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with

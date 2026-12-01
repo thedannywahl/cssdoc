@@ -14,10 +14,12 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 });
 vi.mock(import("./sync-zed-version.mts"), () => ({ syncZedVersion: vi.fn() }));
 vi.mock(import("./sync-docs-version.mts"), () => ({ syncDocsVersion: vi.fn() }));
+vi.mock(import("./sync-vscode-version.mts"), () => ({ syncVsCodeVersion: vi.fn() }));
 
 test("release hook syncs Zed and generates notes for the package version", async () => {
   const { syncZedVersion } = await import("./sync-zed-version.mts");
   const { syncDocsVersion } = await import("./sync-docs-version.mts");
+  const { syncVsCodeVersion } = await import("./sync-vscode-version.mts");
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   await import("./release-changelog.mts");
   expect(syncZedVersion).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), true);
@@ -26,6 +28,7 @@ test("release hook syncs Zed and generates notes for the package version", async
     version,
     process.argv[2],
   );
+  expect(syncVsCodeVersion).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)));
   expect(execFileSync).toHaveBeenCalledWith("changelogen", ["--output", "-r", version], {
     stdio: "inherit",
   });

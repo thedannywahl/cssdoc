@@ -24,8 +24,18 @@ const config: UserConfig = mergeConfig(
           command: "vp run -t build && vsce package --no-dependencies -o cssdoc.vsix",
           cache: false,
         },
+        "package:preview": {
+          command: "vp run -t build && vsce package --no-dependencies --pre-release -o cssdoc.vsix",
+          cache: false,
+        },
         "publish:vsce": {
           command: "vsce publish --no-dependencies --packagePath cssdoc.vsix",
+          cache: {
+            untrackedEnv: ["VSCE_PAT"],
+          },
+        },
+        "publish:vsce:preview": {
+          command: "vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix",
           cache: {
             untrackedEnv: ["VSCE_PAT"],
           },
