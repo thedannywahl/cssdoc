@@ -70,11 +70,14 @@ test.each([
   );
 });
 
-test("reports GitHub prerelease metadata without publishing", () => {
-  const root = fixture("1.0.0-beta.1", "beta");
+test.each([
+  ["1.0.0-beta.1", "beta", "true"],
+  ["1.0.0", "latest", "false"],
+])("reports GitHub release metadata for %s without publishing", (version, tag, prerelease) => {
+  const root = fixture(version, tag);
   const output = vi.spyOn(console, "log").mockReturnValue(undefined);
   publishRelease(root, "--metadata");
-  expect(output).toHaveBeenCalledWith("npm-tag=beta\nprerelease=true");
+  expect(output).toHaveBeenCalledWith(`npm-tag=${tag}\nprerelease=${prerelease}`);
   expect(execFileSync).not.toHaveBeenCalled();
 });
 

@@ -12,6 +12,8 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,6 +80,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: servers/vscode/cssdoc.vsix
+          prerelease: ${{ needs.publish.outputs.prerelease }}
+          make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
       - name: Publish to VS Code Marketplace (best-effort)
         continue-on-error: true
         run: vp run ext:publish:vsce
@@ -114,6 +118,8 @@ jobs:
         with:
           files: dist/cssdoc-zed-*.tar.gz
           fail_on_unmatched_files: true
+          prerelease: ${{ needs.publish.outputs.prerelease }}
+          make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
 
   update-zed-registry:
     # Disabled unless the repository variable is explicitly set to true.
