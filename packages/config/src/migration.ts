@@ -1889,6 +1889,7 @@ function inspectLegacyModifierRelationship(
   if (!CSSDOC_DEPRECATED_ANNOTATION.test(prose) && !CSSDOC_ALIAS_ANNOTATION.test(prose)) {
     return empty;
   }
+  if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
   const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
     start: 0,
     end: source.length,
@@ -1903,6 +1904,19 @@ function inspectLegacyModifierRelationship(
         ...range,
       },
     ],
+  };
+}
+
+/** Collects independent modifier flag and relationship migrations. */
+function inspectLegacyModifierSyntax(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const flag = inspectLegacyModifierFlag(source, tag);
+  const relationship = inspectLegacyModifierRelationship(source, tag);
+  return {
+    edits: [...flag.edits, ...relationship.edits],
+    issues: [...flag.issues, ...relationship.issues],
   };
 }
 
@@ -2246,12 +2260,7 @@ function inspectLegacyTagSyntax(source: string): {
     const membershipRestrictions = inspectLegacyMembershipRestrictions(source, index);
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
-    const modifierFlags = collectAuthoredTagMigrations(source, index, inspectLegacyModifierFlag);
-    const modifierRelationships = collectAuthoredTagMigrations(
-      source,
-      index,
-      inspectLegacyModifierRelationship,
-    );
+    const modifiers = collectAuthoredTagMigrations(source, index, inspectLegacyModifierSyntax);
     return {
       edits: [
         ...safeTags.edits,
@@ -2261,7 +2270,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...membershipRestrictions.edits,
         ...structureRestrictions.edits,
         ...examples.edits,
-        ...modifierFlags.edits,
+        ...modifiers.edits,
       ],
       issues: [
         ...ambiguous.issues,
@@ -2273,8 +2282,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...membershipRestrictions.issues,
         ...structureRestrictions.issues,
         ...examples.issues,
-        ...modifierFlags.issues,
-        ...modifierRelationships.issues,
+        ...modifiers.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
           ...safeTags.ranges,

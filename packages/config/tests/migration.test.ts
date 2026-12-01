@@ -434,6 +434,22 @@ test("migrates a legacy modifier flag followed directly by punctuation", () => {
   });
 });
 
+test("migrates a bare legacy modifier deprecation marker without guessing guidance", () => {
+  const source = [
+    "/** @component button - Button.",
+    " * @modifier .button--old - @deprecated",
+    " */",
+    ".button {}",
+    ".button--old {}",
+  ].join("\r\n");
+  const options = { sourceVersion: "0.20.x" as const, path: "src/button.css" };
+  const result = migrateCssDocDirectivesText(source, options);
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(result.content).toContain("@modifier .button--old {@deprecated}\r\n");
+  expect(parseCssDocs(result.content)[0].modifiers[0]).toMatchObject({ deprecated: {} });
+  expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
+});
+
 test("reports legacy modifier relationship prose for review", () => {
   const source = [
     "/**",
