@@ -1593,8 +1593,12 @@ test("@part derives name from selector type and stores selector on the part when
       " * @part #dismiss — The dismiss button.",
       " * @part :host — The shadow host.",
       " * @part .content — The message body.",
-      ' * @part [data-slot="action"] cta — Aliased.',
       " */",
+      ".x-banner {}",
+      '.x-banner [data-slot="action"] {}',
+      ".x-banner #dismiss {}",
+      ":host {}",
+      ".x-banner .content {}",
     ].join("\n"),
   );
 
@@ -1614,11 +1618,6 @@ test("@part derives name from selector type and stores selector on the part when
   // Class selector: name strips dot; no selector stored (falls back to .content).
   const classPart = entry.parts.find((p) => p.name === "content");
   expect(classPart?.selector).toBeUndefined();
-
-  // Alias overrides derived name; selector still stored.
-  const aliasPart = entry.parts.find((p) => p.name === "cta");
-  expect(aliasPart?.selector).toBe('[data-slot="action"]');
-  expect(aliasPart?.description).toBe("Aliased.");
 });
 
 test("@part with descendant chain: full selector stored, alias or final-compound names the part", () => {
@@ -1629,6 +1628,9 @@ test("@part with descendant chain: full selector stored, alias or final-compound
       ' * @part [class$="-section"] > ._inner > .label poll-label — The poll label.',
       ' * @part [class$="-section"] > ._inner — No alias; name from final compound.',
       " */",
+      ".x-banner {}",
+      '[class$="-section"] > ._inner > .label {}',
+      '[class$="-section"] > ._inner {}',
     ].join("\n"),
   );
 
@@ -1692,6 +1694,12 @@ test("@modifier derives key from selector: attribute stores inner content, ID/ho
       " * @modifier .content — A class modifier.",
       " * @modifier -without-action — Flag: no action slot.",
       " */",
+      ".x-banner {}",
+      '[data-size="compact"] {}',
+      "#dismiss {}",
+      ":host {}",
+      ".content {}",
+      ".-without-action {}",
     ].join("\n"),
   );
 
@@ -1726,6 +1734,7 @@ test("@modifier with alias stores alias as key and original selector on the modi
       " * @component x-banner",
       ' * @modifier [data-size="compact"] compact — Alias for the attribute modifier.',
       " */",
+      '[data-size="compact"] {}',
     ].join("\n"),
   );
   const mod = entry.modifiers.find((m) => m.name === "compact")!;
@@ -1783,7 +1792,7 @@ test("authored replacement metadata sets the modifier's canonical", () => {
 test("authored alias metadata sets the modifier's alias canonical", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
-      `.breadcrumb.-size-sm { font-size: 0.875rem; }`,
+      `.breadcrumb.-size-sm { font-size: 0.875rem; }\n.breadcrumb.-size-small {}`,
     { modifierConvention: "rscss" },
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
@@ -1793,22 +1802,20 @@ test("authored alias metadata sets the modifier's alias canonical", () => {
 test("an authored `@alias` also parses under the default convention", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
-      `.breadcrumb.-size-sm { font-size: 0.875rem; }`,
+      `.breadcrumb.-size-sm { font-size: 0.875rem; }\n.breadcrumb.-size-small {}`,
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
   expect(alias.alias?.canonical).toBe("-size-sm");
 });
 
-test("an authored `@interaction` marker flags a JS-toggled modifier, even with no CSS rule at all", () => {
+test("an authored interaction marker does not create an unbacked modifier", () => {
   const [comp] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
       ` * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.\n */\n` +
       `.progress-circle {}`,
     { modifierConvention: "rscss" },
   );
-  const mod = comp.modifiers.find((m) => m.name === "-should-animate")!;
-  expect(mod.interaction).toBe(true);
-  expect(mod.description).toBe("Toggled by JS while the ring grows.");
+  expect(comp.modifiers.find((m) => m.name === "-should-animate")).toBeUndefined();
 });
 
 test("an `@interaction` marker also merges onto an AST-matched modifier", () => {

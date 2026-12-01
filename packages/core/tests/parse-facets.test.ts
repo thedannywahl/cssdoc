@@ -131,6 +131,40 @@ test("resolves element profiles without treating prose or metadata as element na
   ]);
 });
 
+test("keeps unmatched modifier and part annotations out of CSS surfaces", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--missing {@interaction} - Script hook.
+ * @modifier .button--old {@deprecated} - Old.
+ * @part .missing - Missing.
+ * @part [data-slot="label"] - Label.
+ */
+.button {}
+.button [data-slot=label] {}`);
+  expect(entry.modifiers).toEqual([]);
+  expect(entry.parts).toContainEqual(
+    expect.objectContaining({ name: "data-slot", selector: '[data-slot="label"]' }),
+  );
+  expect(entry.parts.some(({ name }) => name === "missing")).toBe(false);
+  expect(entry.prose?.filter(({ tag }) => tag === "modifier")).toHaveLength(2);
+});
+
+test("does not apply attribute documentation to a different same-named class", () => {
+  const [entry] = parseCssDocs(
+    `/** @component menu - Menu.
+ * @part [data-slot="title"] data-slot - Attribute description.
+ * @modifier [data-mode="grid"] menu--grid - Attribute modifier.
+ */
+.menu {}
+@scope (.menu) { :scope .data-slot {} }
+.menu.menu--grid {}
+.menu [data-slot="title"] {}
+.menu[data-mode="grid"] {}`,
+    { modifierConvention: "bem" },
+  );
+  expect(entry.parts.find(({ name }) => name === "data-slot")?.description).toBeUndefined();
+  expect(entry.modifiers.find(({ name }) => name === "menu--grid")?.description).toBeUndefined();
+});
+
 test("does not apply an element declaration with invalid profile metadata to the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact mode} - Invalid profile.
@@ -284,16 +318,8 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   `,
     { modifierConvention: "bem" },
   );
-  expect(entry.modifiers.find((m) => m.name === "grid")).toMatchObject({
-    selector: '[data-mode="grid"]',
-    description: "Grid mode.",
-  });
-  expect(entry.modifiers.find((m) => m.name === "menu--busy")?.interaction).toBe(true);
-  expect(entry.modifiers.find((m) => m.name === "menu--global")?.global).toBe(true);
-  expect(entry.modifiers.find((m) => m.name === "menu--layout")?.affects).toMatchObject([
-    { component: "child", target: "expanded" },
-  ]);
-  expect(entry.parts).toContainEqual({ name: "title", selector: "#label", description: "Label." });
+  expect(entry.modifiers).toEqual([]);
+  expect(entry.parts).toEqual([]);
   expect(entry.shadowParts).toContainEqual({ name: "icon", description: "Icon." });
   expect(entry.pseudoElements).toContainEqual({ name: "before", description: "Decoration." });
   expect(entry.states).toContainEqual({ name: "pending", kind: "custom", description: "Pending." });

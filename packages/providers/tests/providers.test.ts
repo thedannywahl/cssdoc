@@ -1938,7 +1938,7 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
-test("surface-not-found: an @affects modifier defined only in the affected record's CSS is not flagged", () => {
+test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
   const css = [
     "/**",
     " * @component table",
@@ -1953,7 +1953,9 @@ test("surface-not-found: an @affects modifier defined only in the affected recor
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-  expect(diagnostics.map((d) => d.rule)).not.toContain("surface-not-found");
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "modifier" }),
+  );
 });
 
 test("surface-not-found: an @affects modifier still warns when neither record defines it", () => {

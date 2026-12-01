@@ -566,7 +566,7 @@ test("targeted modifier guidance requires an AST-backed modifier", () => {
   );
 
   expect(diagnostic).toMatchObject({ rule: "surface-not-found" });
-  expect(lintModel(index).map(({ rule }) => rule)).toContain("deprecated-requires-canonical");
+  expect(lintModel(index).map(({ rule }) => rule)).not.toContain("deprecated-requires-canonical");
 });
 
 test("targeted guidance must match an existing modifier relationship", () => {

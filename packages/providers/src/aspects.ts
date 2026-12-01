@@ -617,6 +617,7 @@ function structureKnownClasses(info: RecordInfo, context: RecordModelContext): S
       ...(part.selector ? structureClasses(part.selector) : []),
       ...(part.modifiers ?? []).map((modifier) => modifier.name),
     ]),
+    ...[...info.authoredParts.values()].flatMap(structureClasses),
     ...entry.shadowParts.map((part) => stripDot(part.name)),
     ...entry.states.map((state) => state.name),
     ...entry.modifiers.map((modifier) => modifier.name),

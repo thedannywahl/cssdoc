@@ -66,6 +66,7 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
+import { matchSelectorSubject } from "./selectors.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -306,6 +307,7 @@ function resolveElementConstraints(
 /** Accumulates AST-derived and inline-comment facts for one record. */
 interface Collected {
   className: string;
+  selectors: string[];
   modifiers: Map<string, CssModifier>;
   parts: Map<string, CssPart>;
   shadowParts: Map<string, CssPart>;
@@ -808,6 +810,7 @@ function collectRule(
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): void {
+  acc.selectors.push(node.selector);
   for (const selector of node.selector.split(",")) collectSelector(selector, acc, context, pending);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectConsumedTokens(child.value, acc);
@@ -1057,6 +1060,7 @@ function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): stri
 function createCollected(className: string): Collected {
   return {
     className,
+    selectors: [],
     modifiers: new Map(),
     parts: new Map(),
     shadowParts: new Map(),
@@ -1144,7 +1148,20 @@ function mergeExistingModifier(
   if (selector && !existing.selector) existing.selector = selector;
 }
 
-/** Adds authored modifiers and merges them with selector-derived entries. */
+/** Checks CSS backing and prevents attaching documentation to a different same-named surface. */
+function matchesAuthoredSurface(
+  subject: string,
+  explicitSelector: string | undefined,
+  existingSelector: string | undefined,
+  selectors: string[],
+  kind: "modifier" | "part",
+): boolean {
+  if (!explicitSelector && existingSelector) return true;
+  if (matchSelectorSubject(subject, selectors, kind) !== "found") return false;
+  return !existingSelector || matchSelectorSubject(existingSelector, [subject], kind) === "found";
+}
+
+/** Merges authored modifier documentation only into CSS-backed surfaces. */
 function mergeAuthoredModifiers(
   doc: ParsedDoc,
   acc: Collected,
@@ -1156,6 +1173,13 @@ function mergeAuthoredModifiers(
     const selector = doc.modifierSelectors.get(authoredName);
     const existing = acc.modifiers.get(modName);
 
+    const subject = selector ?? matcher.selectorFor(modName);
+    const existingSelector = existing
+      ? (existing.selector ?? matcher.selectorFor(existing.name))
+      : undefined;
+    if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "modifier")) {
+      continue;
+    }
     const documentation = modifierDocumentation(mdoc);
     if (existing) {
       mergeExistingModifier(existing, mdoc, documentation, inlineMode, selector);
@@ -1177,6 +1201,11 @@ function mergePartDescription(
   inlineMode: InlineCommentMode,
 ): void {
   const existing = acc.parts.get(part);
+  const subject = selector ?? `.${part}`;
+  const existingSelector = existing ? (existing.selector ?? `.${existing.name}`) : undefined;
+  if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "part")) {
+    return;
+  }
   if (!existing) {
     acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
     return;
