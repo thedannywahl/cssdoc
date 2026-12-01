@@ -1082,24 +1082,7 @@ function parentMemberClaimDiagnostics(
     ];
   }
   if (!memberOf) {
-    const diagnostics =
-      context.membership.reciprocity === "require"
-        ? [
-            structureWarning(
-              info,
-              "missing-membership-reciprocity",
-              `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
-              undefined,
-              "member",
-            ),
-          ]
-        : [];
-    if (declaration.private && !parentStructureReferences(info, member)) {
-      diagnostics.push(
-        restrictedMemberOutsideStructure(info, declaration.name, info.entry.name, "member"),
-      );
-    }
-    return diagnostics;
+    return missingChildMembershipDiagnostics(info, declaration, member, context);
   }
   if (declaration.private === memberOf.private) return [];
   return [
@@ -1111,6 +1094,33 @@ function parentMemberClaimDiagnostics(
       "member",
     ),
   ];
+}
+
+/** Reports required reciprocity and invalid restricted membership for an unclaimed child. */
+function missingChildMembershipDiagnostics(
+  info: RecordInfo,
+  declaration: NonNullable<RecordInfo["entry"]["memberDeclarations"]>[number],
+  member: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  if (context.membership.reciprocity === "require") {
+    diagnostics.push(
+      structureWarning(
+        info,
+        "missing-membership-reciprocity",
+        `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
+        undefined,
+        "member",
+      ),
+    );
+  }
+  if (declaration.private && !parentStructureReferences(info, member)) {
+    diagnostics.push(
+      restrictedMemberOutsideStructure(info, declaration.name, info.entry.name, "member"),
+    );
+  }
+  return diagnostics;
 }
 
 /** Reports modifier affects targets with no documented record. */
@@ -1721,11 +1731,15 @@ export const record = {
         ...sealedValueDiagnostics(info, context),
         ...recordMetadataDiagnostics(info, context),
         ...documentationInheritanceDiagnostics(info, context),
-        ...authoredPseudoElementDiagnostics(info, pseudoElementReferenceLookup),
+        ...authoredSurfaceDiagnostics(
+          info,
+          pseudoElementReferenceLookup,
+          authoredPseudoElementDiagnostic,
+        ),
         ...undocumentedPseudoElementDiagnostics(info),
-        ...authoredStateDiagnostics(info, stateLookup),
+        ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
         ...undocumentedStateDiagnostics(info),
-        ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
+        ...authoredSurfaceDiagnostics(info, atRuleLookup, authoredAtRuleSurfaceDiagnostic),
         ...undocumentedAtRuleSurfaceDiagnostics(info),
         ...undocumentedCssPropertyDiagnostics(info),
       ];
@@ -1997,11 +2011,10 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
   for (const authored of info.authoredModifiers) {
     const name = index.matcher.normalizeMember(authored);
     if (cssExempt.has(name)) continue;
-    const modifier = info.entry.modifiers.find((item) => item.name === name);
-    const selector = modifier?.selector ?? index.matcher.selectorFor(name);
-    if (info.memberSpans.has(memberKey("modifier", name))) continue;
-    if (selectorDefines(info.selectorText, selector)) continue;
-    if (modifierAffectsDefine(info, name, selector, index)) continue;
+    const selector =
+      info.entry.modifiers.find((item) => item.name === name)?.selector ??
+      index.matcher.selectorFor(name);
+    if (modifierSurfaceDefined(info, name, selector, index)) continue;
     result.push(
       warn({
         aspect: "modifier",
@@ -2014,6 +2027,20 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
     );
   }
   return result;
+}
+
+/** Checks whether a modifier is represented by its own or an affected selector. */
+function modifierSurfaceDefined(
+  info: RecordInfo,
+  name: string,
+  selector: string,
+  index: CssDocIndex,
+): boolean {
+  return (
+    info.memberSpans.has(memberKey("modifier", name)) ||
+    selectorDefines(info.selectorText, selector) ||
+    modifierAffectsDefine(info, name, selector, index)
+  );
 }
 
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
@@ -2343,75 +2370,115 @@ function authoredCssPartDiagnostic(
 }
 
 /** Providers for documented shadow parts. */
-function authoredCssPartDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
+function authoredSurfaceDiagnostics(
+  info: RecordInfo,
+  lookup: ReferenceLookup,
+  diagnose: (
+    info: RecordInfo,
+    tag: AuthoredRecordTag,
+    lookup: ReferenceLookup,
+  ) => Diagnostic | undefined,
+): Diagnostic[] {
   return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredCssPartDiagnostic(info, tag, lookup);
+    const diagnostic = diagnose(info, tag, lookup);
     return diagnostic ? [diagnostic] : [];
   });
 }
 
 /** Builds complete named-member occurrences from AST-backed shadow-part source spans. */
 function shadowPartLookup(index: CssDocIndex): ReferenceLookup {
-  const namedMemberOccurrences = new Map<RecordInfo, NamedMemberOccurrence[]>();
-  for (const info of index.records) {
-    const occurrences: NamedMemberOccurrence[] = [];
-    for (const member of info.entry.shadowParts) {
+  return namedSurfaceLookup(index, (info) =>
+    info.entry.shadowParts.flatMap((member) => {
       const span = info.memberSpans.get(memberKey("shadow-part", member.name));
-      if (span) occurrences.push({ kind: "csspart", member, span });
-    }
-    namedMemberOccurrences.set(info, occurrences);
-  }
-  return {
-    workspace: {
-      complete: true,
-      sources: [{ index, membersComplete: true, namedMemberOccurrences }],
-    },
-  };
+      return span ? [{ kind: "csspart", member, span }] : [];
+    }),
+  );
+}
+
+/** Creates a complete lookup for named surface occurrences. */
+function namedSurfaceLookup(
+  index: CssDocIndex,
+  occurrencesFor: (info: RecordInfo) => NamedMemberOccurrence[],
+): ReferenceLookup {
+  return surfaceLookup(index, occurrencesFor, (namedMemberOccurrences) => ({
+    index,
+    membersComplete: true,
+    namedMemberOccurrences,
+  }));
+}
+
+/** Builds a complete workspace lookup from per-record surface occurrences. */
+function surfaceLookup<T>(
+  index: CssDocIndex,
+  occurrencesFor: (info: RecordInfo) => T[],
+  sourceFor: (occurrences: Map<RecordInfo, T[]>) => ReferenceLookup["workspace"]["sources"][number],
+): ReferenceLookup {
+  const occurrences = new Map<RecordInfo, T[]>();
+  for (const info of index.records) occurrences.set(info, occurrencesFor(info));
+  return { workspace: { complete: true, sources: [sourceFor(occurrences)] } };
 }
 
 /** Reports AST-derived shadow parts that lack an authored description. */
 function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
-  return info.entry.shadowParts.flatMap((shadowPart) =>
-    !info.memberSpans.has(memberKey("shadow-part", shadowPart.name)) ||
-    shadowPart.description?.trim()
-      ? []
-      : [
-          warn({
-            aspect: "css-part",
-            rule: "undocumented-surface",
-            tag: "csspart",
-            message: `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${shadowPart.name}${PAREN_CLOSE_CHAR}" of "${info.entry.name}" has no ${AT_CHAR}csspart description.`,
-            record: info.entry.name,
-            span: info.memberSpans.get(memberKey("shadow-part", shadowPart.name)) ?? info.span,
-            fix: scaffoldDocLine(info.span, `${AT_CHAR}csspart ${shadowPart.name} — TODO.`),
-          }),
-        ],
-  );
+  return undocumentedNamedSurfaces(info, info.entry.shadowParts, {
+    memberKind: "shadow-part",
+    aspect: "css-part",
+    tag: "csspart",
+    message: (name) =>
+      `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${name}${PAREN_CLOSE_CHAR}" of "${info.entry.name}" has no ${AT_CHAR}csspart description.`,
+    scaffold: (name) => `${AT_CHAR}csspart ${name} — TODO.`,
+  });
+}
+
+/** Reports named surfaces with source spans but no authored description. */
+function undocumentedNamedSurfaces(
+  info: RecordInfo,
+  members: ReadonlyArray<{ name: string; description?: string }>,
+  options: {
+    memberKind: "shadow-part" | "pseudo-element";
+    aspect: "css-part" | "record";
+    tag: string;
+    message: (name: string) => string;
+    scaffold: (name: string) => string;
+  },
+): Diagnostic[] {
+  return members.flatMap((member) => {
+    const key = memberKey(options.memberKind, member.name);
+    if (!info.memberSpans.has(key) || member.description?.trim()) return [];
+    return [
+      warn({
+        aspect: options.aspect,
+        rule: "undocumented-surface",
+        tag: options.tag,
+        message: options.message(member.name),
+        record: info.entry.name,
+        span: info.memberSpans.get(key) ?? info.span,
+        fix: scaffoldDocLine(info.span, options.scaffold(member.name)),
+      }),
+    ];
+  });
 }
 
 /** Builds complete selector occurrences for AST-derived pseudo-elements. */
 function pseudoElementLookup(index: CssDocIndex): ReferenceLookup {
-  const selectorMemberOccurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
-  for (const info of index.records) {
-    const occurrences: SelectorMemberOccurrence[] = [];
-    for (const pseudoElement of info.entry.pseudoElements) {
+  return selectorSurfaceLookup(index, (info) =>
+    info.entry.pseudoElements.flatMap((pseudoElement) => {
       const span = info.memberSpans.get(memberKey("pseudo-element", pseudoElement.name));
-      if (span) {
-        occurrences.push({
-          kind: "pseudo-element",
-          selector: `::${pseudoElement.name}`,
-          span,
-        });
-      }
-    }
-    selectorMemberOccurrences.set(info, occurrences);
-  }
-  return {
-    workspace: {
-      complete: true,
-      sources: [{ index, selectorMembersComplete: true, selectorMemberOccurrences }],
-    },
-  };
+      return span ? [{ kind: "pseudo-element", selector: `::${pseudoElement.name}`, span }] : [];
+    }),
+  );
+}
+
+/** Creates a complete lookup for selector-backed surface occurrences. */
+function selectorSurfaceLookup(
+  index: CssDocIndex,
+  occurrencesFor: (info: RecordInfo) => SelectorMemberOccurrence[],
+): ReferenceLookup {
+  return surfaceLookup(index, occurrencesFor, (selectorMemberOccurrences) => ({
+    index,
+    selectorMembersComplete: true,
+    selectorMemberOccurrences,
+  }));
 }
 
 /** Reports invalid, missing, or ambiguous pseudo-element descriptions. */
@@ -2476,33 +2543,16 @@ function authoredPseudoElementDiagnostic(
   }
 }
 
-/** Reports invalid, missing, or ambiguous pseudo-element descriptions. */
-function authoredPseudoElementDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
-  return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredPseudoElementDiagnostic(info, tag, lookup);
-    return diagnostic ? [diagnostic] : [];
-  });
-}
-
 /** Reports AST-derived pseudo-elements that have no authored description. */
 function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
-  return info.entry.pseudoElements.flatMap((pseudoElement) =>
-    !info.memberSpans.has(memberKey("pseudo-element", pseudoElement.name)) ||
-    pseudoElement.description?.trim()
-      ? []
-      : [
-          warn({
-            aspect: "record",
-            rule: "undocumented-surface",
-            tag: "pseudo",
-            message: `Pseudo-element "${COLON_CHAR}${COLON_CHAR}${pseudoElement.name}" of "${info.entry.name}" has no @pseudo description.`,
-            record: info.entry.name,
-            span:
-              info.memberSpans.get(memberKey("pseudo-element", pseudoElement.name)) ?? info.span,
-            fix: scaffoldDocLine(info.span, `${AT_CHAR}pseudo ::${pseudoElement.name} — TODO.`),
-          }),
-        ],
-  );
+  return undocumentedNamedSurfaces(info, info.entry.pseudoElements, {
+    memberKind: "pseudo-element",
+    aspect: "record",
+    tag: "pseudo",
+    message: (name) =>
+      `Pseudo-element "${COLON_CHAR}${COLON_CHAR}${name}" of "${info.entry.name}" has no @pseudo description.`,
+    scaffold: (name) => `${AT_CHAR}pseudo ::${name} — TODO.`,
+  });
 }
 
 /** Reports AST-derived states that have no authored description. */
@@ -2533,29 +2583,20 @@ function undocumentedStateDiagnostics(info: RecordInfo): Diagnostic[] {
 
 /** Builds complete selector occurrences for AST-derived states. */
 function stateSurfaceLookup(index: CssDocIndex): ReferenceLookup {
-  const selectorMemberOccurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
-  for (const info of index.records) {
-    const occurrences: SelectorMemberOccurrence[] = [];
-    for (const state of info.entry.states) {
+  return selectorSurfaceLookup(index, (info) =>
+    info.entry.states.flatMap((state) => {
       const span = info.memberSpans.get(memberKey("state", state.name));
-      if (!span) continue;
-      const selector =
-        state.selector ??
-        (state.kind === "pseudo-class"
-          ? `:${state.name}`
-          : state.kind === "custom"
-            ? `:state(${state.name})`
-            : `.${state.name}`);
-      occurrences.push({ kind: "state", selector, span });
-    }
-    selectorMemberOccurrences.set(info, occurrences);
-  }
-  return {
-    workspace: {
-      complete: true,
-      sources: [{ index, selectorMembersComplete: true, selectorMemberOccurrences }],
-    },
-  };
+      return span ? [{ kind: "state", selector: stateSelector(state), span }] : [];
+    }),
+  );
+}
+
+/** Derives the selector used to resolve a state occurrence. */
+function stateSelector(state: RecordInfo["entry"]["states"][number]): string {
+  if (state.selector !== undefined && state.selector !== null) return state.selector;
+  if (state.kind === "pseudo-class") return `:${state.name}`;
+  if (state.kind === "custom") return `:state(${state.name})`;
+  return `.${state.name}`;
 }
 
 /** Reports invalid or unmatched authored state subjects. */
@@ -2637,14 +2678,6 @@ function authoredStateResolutionDiagnostic(
   }
 }
 
-/** Reports invalid or unmatched authored state subjects. */
-function authoredStateDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
-  return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredStateDiagnostic(info, tag, lookup);
-    return diagnostic ? [diagnostic] : [];
-  });
-}
-
 /** A source kind and member-map key for an AST-derived at-rule surface. */
 type AtRuleSurface = "function" | "keyframes" | "layer";
 
@@ -2656,28 +2689,19 @@ function atRuleSurfaceMemberKey(surface: AtRuleSurface, name: string): string {
 
 /** Builds complete named-member occurrences for AST-derived at-rule surfaces. */
 function atRuleSurfaceLookup(index: CssDocIndex): ReferenceLookup {
-  const namedMemberOccurrences = new Map<RecordInfo, NamedMemberOccurrence[]>();
-  for (const info of index.records) {
-    const functions = info.entry.functions.flatMap((member) => {
-      const span = info.memberSpans.get(atRuleSurfaceMemberKey("function", member.name));
-      return span ? [{ kind: "function" as const, member, span }] : [];
+  return namedSurfaceLookup(index, (info) => {
+    const occurrences = [
+      ...info.entry.functions.map((member) => ({ kind: "function" as const, member })),
+      ...info.entry.animations.map((member) => ({ kind: "keyframes" as const, member })),
+      ...info.entry.layers.map((member) => ({ kind: "layer" as const, member })),
+    ];
+    return occurrences.flatMap((occurrence) => {
+      const span = info.memberSpans.get(
+        atRuleSurfaceMemberKey(occurrence.kind, occurrence.member.name),
+      );
+      return span ? [{ ...occurrence, span }] : [];
     });
-    const keyframes = info.entry.animations.flatMap((member) => {
-      const span = info.memberSpans.get(atRuleSurfaceMemberKey("keyframes", member.name));
-      return span ? [{ kind: "keyframes" as const, member, span }] : [];
-    });
-    const layers = info.entry.layers.flatMap((member) => {
-      const span = info.memberSpans.get(atRuleSurfaceMemberKey("layer", member.name));
-      return span ? [{ kind: "layer" as const, member, span }] : [];
-    });
-    namedMemberOccurrences.set(info, [...functions, ...keyframes, ...layers]);
-  }
-  return {
-    workspace: {
-      complete: true,
-      sources: [{ index, membersComplete: true, namedMemberOccurrences }],
-    },
-  };
+  });
 }
 
 /** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
@@ -2785,14 +2809,6 @@ function authoredAtRuleSurfaceDiagnostic(
   return atRuleSurfaceResolutionDiagnostic(resolution, info, surface, subject, span);
 }
 
-/** Reports invalid, missing, or ambiguous authored at-rule surface subjects. */
-function authoredAtRuleSurfaceDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
-  return (info.authoredDocTags ?? []).flatMap((tag) => {
-    const diagnostic = authoredAtRuleSurfaceDiagnostic(info, tag, lookup);
-    return diagnostic ? [diagnostic] : [];
-  });
-}
-
 /** Reports AST-derived at-rule surfaces that lack an authored description. */
 function undocumentedAtRuleSurfaceDiagnostics(info: RecordInfo): Diagnostic[] {
   const surfaces = [
@@ -2854,7 +2870,7 @@ export const cssPart = {
   model(index: CssDocIndex): Diagnostic[] {
     const lookup = shadowPartLookup(index);
     return index.records.flatMap((info) => [
-      ...authoredCssPartDiagnostics(info, lookup),
+      ...authoredSurfaceDiagnostics(info, lookup, authoredCssPartDiagnostic),
       ...undocumentedCssPartDiagnostics(info),
     ]);
   },

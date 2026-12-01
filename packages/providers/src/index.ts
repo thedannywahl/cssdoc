@@ -27,6 +27,7 @@ import {
   resolveMediaMemberReference,
   resolveScopeMemberReference,
   resolveSupportsMemberReference,
+  sourcePositionAt,
 } from "@cssdoc/index";
 
 import {
@@ -204,18 +205,25 @@ function authoredTagForDiagnostic(index: CssDocIndex, diagnostic: Diagnostic): s
   if (!start) return undefined;
   for (const recordInfo of index.records) {
     if (diagnostic.record !== undefined && recordInfo.entry.name !== diagnostic.record) continue;
-    for (const tag of recordInfo.authoredDocTags ?? []) {
-      if (
-        tag.canonicalName &&
-        tag.span &&
-        compareSourcePositions(tag.span.start, start) <= 0 &&
-        compareSourcePositions(start, tag.span.end) < 0
-      ) {
-        return tag.canonicalName;
-      }
-    }
+    const tag = recordInfo.authoredDocTags?.find((candidate) =>
+      tagContainsPosition(candidate, start),
+    );
+    if (tag) return tag.canonicalName;
   }
   return undefined;
+}
+
+/** Tests whether a named authored tag contains a diagnostic position. */
+function tagContainsPosition(
+  tag: AuthoredTag,
+  start: NonNullable<Diagnostic["span"]>["start"],
+): boolean {
+  return Boolean(
+    tag.canonicalName &&
+    tag.span &&
+    compareSourcePositions(tag.span.start, start) <= 0 &&
+    compareSourcePositions(start, tag.span.end) < 0,
+  );
 }
 
 /** Constructs one grammar diagnostic with the index's authored source location. */
@@ -246,24 +254,10 @@ function sourceTextRange(
   end: number,
 ): Diagnostic["span"] {
   if (!base) return undefined;
-  const positionAt = (offset: number) => {
-    let { line } = base;
-    let { column } = base;
-    for (let index = 0; index < offset; index++) {
-      if (text[index] === "\r") {
-        if (text[index + 1] === "\n" && index + 1 < offset) index++;
-        line++;
-        column = 1;
-      } else if (text[index] === "\n") {
-        line++;
-        column = 1;
-      } else {
-        column++;
-      }
-    }
-    return { line, column };
+  return {
+    start: sourcePositionAt(text, start, base),
+    end: sourcePositionAt(text, end, base),
   };
-  return { start: positionAt(start), end: positionAt(end) };
 }
 
 /** Returns the source range of an argument token, when it occurs in the authored header. */
@@ -705,15 +699,21 @@ function invalidHeaderMetadataArgument(
 }
 
 /** Runs grammar checks only after support and remark-kind precedence have been resolved. */
+function enabledAuthoredGrammarTag(tag: AuthoredTag): boolean {
+  return (
+    tag.known &&
+    tag.enabled &&
+    !(
+      tag.canonicalName === "remarks" &&
+      tag.remarkKind !== undefined &&
+      (!tag.remarkKindKnown || tag.remarkKindEnabled === false)
+    )
+  );
+}
+
+/** Collects grammar diagnostics for a supported, enabled authored tag. */
 function authoredGrammarDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
-  if (!tag.known || !tag.enabled) return [];
-  if (
-    tag.canonicalName === "remarks" &&
-    tag.remarkKind !== undefined &&
-    (!tag.remarkKindKnown || tag.remarkKindEnabled === false)
-  ) {
-    return [];
-  }
+  if (!enabledAuthoredGrammarTag(tag)) return [];
   const primaryDiagnostic = primaryGrammarDiagnostic(tag, recordName);
   return [
     ...(primaryDiagnostic ? [primaryDiagnostic] : []),
@@ -1059,25 +1059,50 @@ function conflictingTokenDescriptionDiagnostics(
     ) {
       continue;
     }
-    const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
-    for (const { name } of consumedTokenNames(tag.argument.trim())) {
-      if (!name || !consumedNames.has(name)) continue;
-      const first = firstDescriptions.get(name);
-      if (first === undefined) {
-        firstDescriptions.set(name, description);
-      } else if (first !== description) {
-        diagnostics.push(
-          grammarDiagnostic(
-            "conflicting-token-description",
-            `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
-            recordInfo.entry.name,
-            tag.span,
-          ),
-        );
-      }
-    }
+    diagnostics.push(
+      ...tokenDescriptionConflicts(recordInfo, tag, consumedNames, firstDescriptions),
+    );
   }
   return diagnostics;
+}
+
+/** Reports repeated token descriptions that differ from their first nonempty value. */
+function tokenDescriptionConflicts(
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+  consumedNames: Set<string>,
+  firstDescriptions: Map<string, string>,
+): Diagnostic[] {
+  const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
+  return consumedTokenNames(tag.argument.trim()).flatMap(({ name }) => {
+    if (
+      !name ||
+      !consumedNames.has(name) ||
+      !hasConflictingDescription(firstDescriptions, name, description)
+    ) {
+      return [];
+    }
+    return [
+      grammarDiagnostic(
+        "conflicting-token-description",
+        `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
+        recordInfo.entry.name,
+        tag.span,
+      ),
+    ];
+  });
+}
+
+/** Records the first description and detects later disagreements. */
+function hasConflictingDescription(
+  firstDescriptions: Map<string, string>,
+  name: string,
+  description: string,
+): boolean {
+  const first = firstDescriptions.get(name);
+  if (first !== undefined) return first !== description;
+  firstDescriptions.set(name, description);
+  return false;
 }
 
 /** Reports malformed or unconsumed names authored by token tags. */
@@ -1187,21 +1212,31 @@ function cssPropertyTagDescriptorDiagnostics(
   if (legacyConflict) diagnostics.push(legacyConflict);
 
   for (const metadata of tag.headerMetadata) {
-    if (!isPropertyDescriptorField(metadata.tag)) continue;
-    const end = metadata.end - (metadata.closed ? 1 : 0);
-    const value = tag.headerText.slice(metadata.nameEnd, end).trim();
-    if (!value) continue;
-    const conflict = propertyDescriptorConflictDiagnostic(
-      recordInfo,
-      tag,
-      propertyName,
-      metadata.tag,
-      value,
-      authoredTagRange(tag, metadata.start, metadata.end),
-    );
+    const conflict = propertyMetadataConflict(recordInfo, tag, propertyName, metadata);
     if (conflict) diagnostics.push(conflict);
   }
   return diagnostics;
+}
+
+/** Compares one authored metadata descriptor with its CSS registration. */
+function propertyMetadataConflict(
+  recordInfo: CssDocIndex["records"][number],
+  tag: AuthoredTag,
+  propertyName: string,
+  metadata: AuthoredTag["headerMetadata"][number],
+): Diagnostic | undefined {
+  if (!isPropertyDescriptorField(metadata.tag)) return undefined;
+  const end = metadata.end - (metadata.closed ? 1 : 0);
+  const value = tag.headerText.slice(metadata.nameEnd, end).trim();
+  if (!value) return undefined;
+  return propertyDescriptorConflictDiagnostic(
+    recordInfo,
+    tag,
+    propertyName,
+    metadata.tag,
+    value,
+    authoredTagRange(tag, metadata.start, metadata.end),
+  );
 }
 
 /** Reports authored custom-property descriptors that disagree with the CSS registration. */
@@ -1299,23 +1334,35 @@ function conditionResolutionDiagnostic(
 
 /** Resolves authored condition descriptions against the record's AST occurrences. */
 function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
+  return surfaceTagDiagnostics(index, (recordInfo, tag, lookup) => {
+    if (
+      !isConditionTag(tag) ||
+      !tag.known ||
+      !tag.enabled ||
+      malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
+    ) {
+      return [];
+    }
+    const resolution = resolveConditionTag(tag, recordInfo.entry.name, lookup);
+    const diagnostic = conditionResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
+    return diagnostic ? [diagnostic] : [];
+  });
+}
+
+/** Runs scope or condition diagnostics across authored tags in an index. */
+function surfaceTagDiagnostics(
+  index: CssDocIndex,
+  diagnose: (
+    record: CssDocIndex["records"][number],
+    tag: AuthoredTag,
+    lookup: ReferenceLookup,
+  ) => Diagnostic[],
+): Diagnostic[] {
   const lookup: ReferenceLookup = {
     workspace: { complete: true, sources: [{ index }] },
   };
   return index.records.flatMap((recordInfo) =>
-    (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
-      if (
-        !isConditionTag(tag) ||
-        !tag.known ||
-        !tag.enabled ||
-        malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
-      ) {
-        return [];
-      }
-      const resolution = resolveConditionTag(tag, recordInfo.entry.name, lookup);
-      const diagnostic = conditionResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
-      return diagnostic ? [diagnostic] : [];
-    }),
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) => diagnose(recordInfo, tag, lookup)),
   );
 }
 
@@ -1410,31 +1457,26 @@ function scopeResolutionDiagnostic(
 
 /** Resolves authored scope descriptions against the record's AST occurrences. */
 function scopeSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
-  const lookup: ReferenceLookup = {
-    workspace: { complete: true, sources: [{ index }] },
-  };
-  return index.records.flatMap((recordInfo) =>
-    (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
-      if (
-        tag.canonicalName !== "scope" ||
-        !tag.known ||
-        !tag.enabled ||
-        !tag.hasDivider ||
-        malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
-      ) {
-        return [];
-      }
-      if (!tag.argument.trim()) return subjectlessScopeDiagnostic(index, recordInfo, tag);
-      const reference: CssDocReference = {
-        scope: { kind: "workspace" },
-        name: recordInfo.entry.name,
-        member: { kind: "scope", subject: tag.argument },
-      };
-      const resolution = resolveScopeMemberReference(reference, lookup);
-      const diagnostic = scopeResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
-      return diagnostic ? [diagnostic] : [];
-    }),
-  );
+  return surfaceTagDiagnostics(index, (recordInfo, tag, lookup) => {
+    if (
+      tag.canonicalName !== "scope" ||
+      !tag.known ||
+      !tag.enabled ||
+      !tag.hasDivider ||
+      malformedTagHeaderDiagnostic(tag, recordInfo.entry.name)
+    ) {
+      return [];
+    }
+    if (!tag.argument.trim()) return subjectlessScopeDiagnostic(index, recordInfo, tag);
+    const reference: CssDocReference = {
+      scope: { kind: "workspace" },
+      name: recordInfo.entry.name,
+      member: { kind: "scope", subject: tag.argument },
+    };
+    const resolution = resolveScopeMemberReference(reference, lookup);
+    const diagnostic = scopeResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
+    return diagnostic ? [diagnostic] : [];
+  });
 }
 
 /** Validates one targeted alias or deprecation remark. */
@@ -1573,10 +1615,7 @@ function conflictingAnnotationDefinitionDiagnostics(
     const id = headerArgumentWithoutMetadata(tag).trim().split(WHITESPACE_SEQUENCE, 1)[0];
     const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
     if (!id || !hasMeaningfulProse(description)) continue;
-    const first = firstDescriptions.get(id);
-    if (first === undefined) {
-      firstDescriptions.set(id, description);
-    } else if (first !== description) {
+    if (hasConflictingDescription(firstDescriptions, id, description)) {
       diagnostics.push(
         grammarDiagnostic(
           "conflicting-annotation-definition",
@@ -1594,14 +1633,7 @@ function conflictingAnnotationDefinitionDiagnostics(
 function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): Diagnostic[] {
   const ruleOptionDiagnostics = index.records.flatMap((recordInfo) =>
     (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
-      if (!tag.known || !tag.enabled) return [];
-      if (
-        tag.canonicalName === "remarks" &&
-        tag.remarkKind !== undefined &&
-        (!tag.remarkKindKnown || tag.remarkKindEnabled === false)
-      ) {
-        return [];
-      }
+      if (!enabledAuthoredGrammarTag(tag)) return [];
       const formatDiagnostic = sinceFormatDiagnostic(
         tag,
         recordInfo.entry.name,
