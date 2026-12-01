@@ -1898,6 +1898,27 @@ function modifierRelationshipRange(
   return { start: tagRange.start + tag.headerText.trimEnd().length, end: proseRange.end };
 }
 
+/** Allows a migrated replacement only when it agrees with CSS-owned canonical metadata. */
+function legacyReplacementMatchesCss(
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  sourceSelector: string,
+  targetSelector: string,
+): boolean {
+  const matches = modifiersMatchingSelector(record.entry.modifiers, sourceSelector, (name) =>
+    index.matcher.selectorFor(name),
+  );
+  const replacement = matches[0]?.deprecated;
+  if (replacement?.canonicalSource !== "css") return true;
+  const cssTarget =
+    replacement.target ??
+    (replacement.canonical ? index.matcher.selectorFor(replacement.canonical) : undefined);
+  if (!cssTarget) return false;
+  const cssKey = selectorKey(cssTarget, "modifier");
+  const targetKey = selectorKey(targetSelector, "modifier");
+  return cssKey.status === "valid" && targetKey.status === "valid" && cssKey.key === targetKey.key;
+}
+
 /** Converts a relationship consisting solely of a legacy, unlabelled target link. */
 function legacyModifierLinkEdit(
   source: string,
@@ -1910,9 +1931,12 @@ function legacyModifierLinkEdit(
   const remainder = prose.slice(marker.length).trim();
   const link = CSSDOC_LEGACY_INLINE_LINK.exec(remainder);
   if (link?.[0] !== remainder || !link.groups.reference) return undefined;
+  const sourceSelector = legacyEffectSource(index, record, tag.argument.trim());
+  const targetSelector = legacyEffectSource(index, record, link.groups.reference);
+  if (!sourceSelector || !targetSelector) return undefined;
   if (
-    !legacyEffectSource(index, record, tag.argument.trim()) ||
-    !legacyEffectSource(index, record, link.groups.reference)
+    marker === "@deprecated" &&
+    !legacyReplacementMatchesCss(index, record, sourceSelector, targetSelector)
   ) {
     return undefined;
   }
