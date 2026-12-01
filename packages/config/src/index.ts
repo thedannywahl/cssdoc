@@ -38,10 +38,12 @@ export {
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
+  recordMigrationResolution,
   type MigrateCssDocDirectiveFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
   type MigrateCssDocHostConfigFilesOptions,
+  type RecordMigrationResolutionOptions,
 } from "./migration-runner.ts";
 export {
   CssDocConfigFile,

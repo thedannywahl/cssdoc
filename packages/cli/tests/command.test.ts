@@ -5,6 +5,7 @@ import type {
   MigrateConfigFilesResult,
   MigrateCssDocDirectiveFilesOptions,
   MigrateCssDocHostConfigFilesOptions,
+  RecordMigrationResolutionOptions,
 } from "@cssdoc/config";
 import { expect, test } from "vite-plus/test";
 
@@ -55,6 +56,7 @@ function createHarness(options: HarnessOptions = {}) {
   const migrationCalls: MigrateConfigFilesOptions[] = [];
   const sourceMigrationCalls: MigrateCssDocDirectiveFilesOptions[] = [];
   const hostConfigMigrationCalls: MigrateCssDocHostConfigFilesOptions[] = [];
+  const resolutionCalls: RecordMigrationResolutionOptions[] = [];
   const promptEvents: string[] = [];
   const confirmValues = [...(options.confirmValues ?? [false, false])];
   const formatMessage = (message: string | string[] | undefined): string =>
@@ -97,6 +99,10 @@ function createHarness(options: HarnessOptions = {}) {
       hostConfigMigrationCalls.push(migrationOptions);
       return options.migrationResult ?? cleanMigrationResult();
     },
+    recordResolution: (resolutionOptions) => {
+      resolutionCalls.push(resolutionOptions);
+      return (options.migrationResult ?? cleanMigrationResult()).report;
+    },
   };
 
   return {
@@ -108,6 +114,7 @@ function createHarness(options: HarnessOptions = {}) {
     migrationCalls,
     sourceMigrationCalls,
     hostConfigMigrationCalls,
+    resolutionCalls,
     promptEvents,
   };
 }
@@ -152,6 +159,23 @@ test("lint maps validated Commander arguments to the lint runner", async () => {
     },
   ]);
   expect(harness.out).toEqual(["machine output\n"]);
+  expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("resolve-migration forwards the reviewed file and state paths", async () => {
+  const harness = createHarness();
+  await runCli(
+    ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
+    harness.runtime,
+  );
+  expect(harness.resolutionCalls).toEqual([
+    {
+      root: process.cwd(),
+      resolutionPath: "review.json",
+      reportPath: "report.json",
+      journalPath: "journal.json",
+    },
+  ]);
   expect(harness.exits.at(-1)).toBe(0);
 });
 

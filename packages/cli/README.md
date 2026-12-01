@@ -140,6 +140,31 @@ cssdoc migrate-source --source-version 0.20.x --resume
 
 The report is printed as JSON, and the command exits non-zero while any file needs review.
 
+## Record reviewed migration issues
+
+After editing a reported file, create a JSON resolution with its project-relative path, the issue
+IDs resolved by your edit, and an updated UTF-16 offset range (or `null`) for every remaining issue:
+
+```json
+{
+  "path": "src/components.css",
+  "resolvedIssueIds": ["config-example"],
+  "issueRanges": { "config-other": { "start": 10, "end": 20 } }
+}
+```
+
+Use the IDs from the report. Record the review against the matching report and journal:
+
+```sh
+cssdoc resolve-migration review.json \
+  --report .cssdoc-source-migration-report.json \
+  --journal .cssdoc-source-migration-journal.json
+cssdoc migrate-source --source-version 0.20.x --resume
+```
+
+Resume an interrupted journal before recording a resolution. The command doesn't change the
+reviewed file and exits non-zero if any report issues remain.
+
 ## Migrate host configs
 
 Migrate static ESLint or Stylelint JSON/JSONC configs with the appropriate host selection:

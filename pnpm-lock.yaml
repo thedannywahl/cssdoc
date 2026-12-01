@@ -996,6 +996,9 @@ importers:
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
+      arktype:
+        specifier: 'catalog:'
+        version: 2.2.10
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1

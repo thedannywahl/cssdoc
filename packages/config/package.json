@@ -38,6 +38,7 @@
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
     "ajv": "catalog:",
+    "arktype": "catalog:",
     "jsonc-parser": "catalog:",
     "postcss": "catalog:"
   },
@@ -47,5 +48,11 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "inlinedDependencies": {
+    "@ark/schema": "0.56.9",
+    "@ark/util": "0.56.9",
+    "arkregex": "0.0.15",
+    "arktype": "2.2.10"
   }
 }

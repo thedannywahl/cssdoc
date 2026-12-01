@@ -161,6 +161,7 @@ with the edited file contents, resolved issue IDs, and a new range or `null` for
 remains. Persist the returned report, then run `migrateConfigFiles({ root, sourceVersion: "0.20.x",
 resume: true })`. This updates the file fingerprints while retaining unresolved issues and their
 reviewed locations.
+The CLI also provides `cssdoc resolve-migration` to record a reviewed file in a saved report.
 
 ## Provider models
 

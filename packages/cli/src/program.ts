@@ -7,10 +7,13 @@ import {
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
+  recordMigrationResolution,
   type MigrateCssDocDirectiveFilesOptions,
   type MigrateCssDocHostConfigFilesOptions,
   type MigrateConfigFilesOptions,
   type MigrateConfigFilesResult,
+  type RecordMigrationResolutionOptions,
+  type CssDocConfigMigrationReport,
 } from "@cssdoc/config";
 import { Command as CommanderCommand } from "commander";
 
@@ -78,6 +81,7 @@ export interface CliRuntime {
   migrateConfig: (options: MigrateConfigFilesOptions) => MigrateConfigFilesResult;
   migrateSource: (options: MigrateCssDocDirectiveFilesOptions) => MigrateConfigFilesResult;
   migrateHostConfig: (options: MigrateCssDocHostConfigFilesOptions) => MigrateConfigFilesResult;
+  recordResolution: (options: RecordMigrationResolutionOptions) => CssDocConfigMigrationReport;
 }
 
 /** Checks whether a Node stream is attached to a terminal. */
@@ -107,6 +111,7 @@ export const defaultRuntime: CliRuntime = {
   migrateConfig: migrateConfigFiles,
   migrateSource: migrateCssDocDirectiveFiles,
   migrateHostConfig: migrateCssDocHostConfigFiles,
+  recordResolution: recordMigrationResolution,
 };
 
 /** Parses the warning threshold, allowing only integers of at least -1. */
@@ -331,6 +336,34 @@ function registerMigrationCommand(
   } else command.action((files, options) => runMigrationAction(runtime, files, options, kind));
 }
 
+/** Registers the command for recording a reviewed migration report. */
+function registerResolutionCommand(program: Command, runtime: CliRuntime): void {
+  program
+    .command("resolve-migration")
+    .description("Record reviewed migration issues and updated ranges.")
+    .argument("<resolution>", "project-relative JSON resolution file")
+    .requiredOption("--report <path>", "project-relative migration report path")
+    .requiredOption("--journal <path>", "project-relative migration journal path")
+    .action((resolutionPath, options) => {
+      try {
+        const report = runtime.recordResolution({
+          root: process.cwd(),
+          resolutionPath,
+          reportPath: options.report,
+          journalPath: options.journal,
+        });
+        writeLine((message) => runtime.writeOut(message), JSON.stringify(report, null, 2));
+        runtime.setExitCode(report.files.some((file) => file.status === "needs-review") ? 1 : 0);
+      } catch (error) {
+        writeLine(
+          (message) => runtime.writeErr(message),
+          error instanceof Error ? error.message : String(error),
+        );
+        runtime.setExitCode(1);
+      }
+    });
+}
+
 /** Create the command-line program with an optional host runtime. */
 export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Command {
   const program = new Command("cssdoc")
@@ -356,6 +389,7 @@ export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Comma
   for (const kind of ["config", "source", "host"] as const) {
     registerMigrationCommand(program, runtime, kind);
   }
+  registerResolutionCommand(program, runtime);
 
   if (!(program instanceof CommanderCommand)) {
     throw new TypeError("Shell completion requires a Commander command");

@@ -13,6 +13,8 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
+import { type } from "arktype";
+
 import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
@@ -20,12 +22,23 @@ import {
   hasOnlyMigrationRecordKeys,
   isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
+  recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationIssueCode,
   type CssDocConfigMigrationReport,
   type CssDocConfigSourceVersion,
 } from "./migration.ts";
+
+/** Input for recording an author's reviewed issue IDs and remaining ranges. */
+const ResolutionInput = type({
+  path: "string",
+  resolvedIssueIds: "string[]",
+  issueRanges: {
+    "[string]": type({ start: "number.integer >= 0", end: "number.integer >= 0" }).or("null"),
+  },
+  "+": "reject",
+});
 
 /** Default path for the finalized migration report. */
 const DEFAULT_REPORT_PATH = ".cssdoc-migration-report.json";
@@ -70,6 +83,18 @@ export interface MigrateConfigFilesResult {
   report: CssDocConfigMigrationReport;
   /** Paths whose file content changed during this invocation. */
   changedFiles: readonly string[];
+}
+
+/** Options for recording a reviewed migration file in its saved report. */
+export interface RecordMigrationResolutionOptions {
+  /** Project directory containing the migration state. */
+  root: string;
+  /** Project-relative JSON file with path, resolvedIssueIds, and remaining issueRanges. */
+  resolutionPath: string;
+  /** Project-relative saved migration report. */
+  reportPath: string;
+  /** Project-relative pending journal; resolution requires no journal. */
+  journalPath: string;
 }
 
 /** Journal state for one planned migration input. */
@@ -764,4 +789,41 @@ export function migrateCssDocHostConfigFiles(
     `.cssdoc-${options.host}-migration-report.json`,
     `.cssdoc-${options.host}-migration-journal.json`,
   );
+}
+
+/** Records reviewed migration issues atomically, without modifying the input file. */
+export function recordMigrationResolution(
+  options: RecordMigrationResolutionOptions,
+): CssDocConfigMigrationReport {
+  const root = realpathSync(options.root);
+  if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
+  const reportPath = resolveProjectPath(root, options.reportPath);
+  const journalPath = resolveProjectPath(root, options.journalPath);
+  const resolutionPath = resolveProjectPath(root, options.resolutionPath);
+  if (new Set([reportPath.absolute, journalPath.absolute, resolutionPath.absolute]).size !== 3) {
+    throw new TypeError("Report, journal, and resolution paths must be different.");
+  }
+  if (existsSync(journalPath.absolute)) {
+    throw new Error("Resume the pending migration journal before recording a resolution.");
+  }
+  const reportBytes = readFileSync(reportPath.absolute);
+  const report = parseCssDocConfigMigrationReport(
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(reportBytes),
+  );
+  const resolution = ResolutionInput.assert(
+    JSON.parse(readMigrationInput(resolutionPath.absolute)),
+  );
+  const inputPath = resolveProjectPath(root, resolution.path);
+  if (
+    [reportPath.absolute, journalPath.absolute, resolutionPath.absolute].includes(
+      inputPath.absolute,
+    )
+  ) {
+    throw new TypeError("The reviewed file must differ from the migration state files.");
+  }
+  const content = readMigrationInput(inputPath.absolute);
+  const updated = recordCssDocConfigMigrationResolution(report, { ...resolution, content });
+  assertExpectedCurrentHash(inputPath.absolute, hash(content));
+  atomicWrite(reportPath.absolute, `${JSON.stringify(updated, null, 2)}\n`, hash(reportBytes));
+  return updated;
 }
