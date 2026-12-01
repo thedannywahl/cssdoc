@@ -21,7 +21,11 @@ import {
   splitPartArg,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { explicitModifierTarget, modifiersMatchingSelector } from "@cssdoc/core/selectors";
+import {
+  explicitModifierTarget,
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+} from "@cssdoc/core/selectors";
 import {
   type ClassUsage,
   type CssDocIndex,
@@ -1313,6 +1317,72 @@ function modifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): 
   return [...authored, ...cssModifierRelationshipDiagnostics(info, index)];
 }
 
+/** Builds a documentation-name claim only when its selector is CSS-backed. */
+function surfaceNameClaim(info: RecordInfo, index: CssDocIndex, tag: AuthoredRecordTag) {
+  const kind = tag.canonicalName;
+  if (
+    !tag.known ||
+    !tag.enabled ||
+    (kind !== "modifier" && kind !== "part" && kind !== "wrapper")
+  ) {
+    return undefined;
+  }
+  const parsed = kind === "modifier" ? splitModifierArg(tag.argument) : splitPartArg(tag.argument);
+  const selector =
+    kind === "modifier" ? modifierTargetSelector(index, parsed.selector) : parsed.selector;
+  const key = normalizeSelectorMemberSubject(selector, kind);
+  if (
+    key.status !== "valid" ||
+    !info.selectorSources ||
+    matchSelectorSubject(selector, info.selectorSources, kind) !== "found"
+  ) {
+    return undefined;
+  }
+  const name = kind === "modifier" ? index.matcher.normalizeMember(parsed.name) : parsed.name;
+  return { kind, name, key: key.key, tag };
+}
+
+/** Reports CSS-backed selector annotations that assign one name to different surfaces. */
+function surfaceNameCollisionDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  const claims = (info.authoredDocTags ?? []).flatMap((tag) => {
+    const claim = surfaceNameClaim(info, index, tag);
+    return claim ? [claim] : [];
+  });
+  return claims.flatMap((claim) => {
+    const otherClaim = claims.some(
+      (other) => other.kind === claim.kind && other.name === claim.name && other.key !== claim.key,
+    );
+    const surfaces =
+      claim.kind === "modifier"
+        ? info.entry.modifiers.map((item) => ({
+            name: index.matcher.normalizeMember(item.name),
+            selector: item.selector ?? index.matcher.selectorFor(item.name),
+          }))
+        : claim.kind === "part"
+          ? info.entry.parts.map((item) => ({
+              name: item.name,
+              selector: item.selector ?? `.${item.name}`,
+            }))
+          : [];
+    const otherSurface = surfaces.some((surface) => {
+      if (surface.name !== claim.name) return false;
+      const key = normalizeSelectorMemberSubject(surface.selector, claim.kind);
+      return key.status === "valid" && key.key !== claim.key;
+    });
+    if (!otherClaim && !otherSurface) return [];
+    return [
+      warn({
+        aspect: claim.kind === "wrapper" ? "record" : claim.kind,
+        rule: "ambiguous-surface",
+        tag: claim.kind,
+        message: `The documentation name "${claim.name}" identifies multiple ${claim.kind} selectors.`,
+        record: info.entry.name,
+        span: claim.tag.span ?? info.docCommentSpan ?? info.span,
+      }),
+    ];
+  });
+}
+
 /** Validates replacement targets supplied by inline CSS deprecation comments. */
 function cssModifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
   return info.entry.modifiers.flatMap((modifier) => {
@@ -2098,6 +2168,7 @@ export const record = {
         ...parentMemberDeclarationDiagnostics(info, context),
         ...affectsDiagnostics(info, context),
         ...modifierRelationshipDiagnostics(info, index),
+        ...surfaceNameCollisionDiagnostics(info, index),
       );
       out.push(...recordDiagnostics);
     }
@@ -2332,16 +2403,19 @@ function modifierMemberDiagnostics(
 /** Reports authored modifier names not represented by owned selectors. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
   const result: Diagnostic[] = [];
-  for (const authored of info.authoredModifiers) {
-    const name = index.matcher.normalizeMember(authored);
-    const authoredSelector = info.authoredDocTags
-      ?.filter((tag) => tag.canonicalName === "modifier")
-      .map((tag) => splitModifierArg(tag.text.slice(tag.name.length + 1).trimStart()))
-      .find((tag) => tag.name === authored)?.selector;
-    const selector =
-      info.entry.modifiers.find((item) => item.name === name)?.selector ??
-      (authoredSelector && ".#[:".includes(authoredSelector[0]) ? authoredSelector : undefined) ??
-      index.matcher.selectorFor(name);
+  const tags = info.authoredDocTags?.filter(
+    (tag) => tag.canonicalName === "modifier" && tag.known && tag.enabled,
+  );
+  const declarations = tags
+    ? tags.map((tag) => ({ ...splitModifierArg(tag.argument), span: tag.span }))
+    : [...info.authoredModifiers].map((name) => ({
+        name,
+        selector: index.matcher.selectorFor(name),
+        span: info.authoredModifierLines.get(name),
+      }));
+  for (const authored of declarations) {
+    const name = index.matcher.normalizeMember(authored.name);
+    const selector = modifierTargetSelector(index, authored.selector);
     if (modifierSurfaceDefined(info, name, selector, index)) continue;
     result.push(
       warn({
@@ -2350,7 +2424,7 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
         tag: "modifier",
         message: `Documented modifier "${selector}" of "${info.entry.name}" is not defined by any selector.`,
         record: info.entry.name,
-        span: info.authoredModifierLines.get(authored) ?? info.span,
+        span: authored.span ?? info.authoredModifierLines.get(authored.name) ?? info.span,
       }),
     );
   }
@@ -2580,10 +2654,24 @@ function partNameDiagnostic(
   });
 }
 
+/** Keeps each source tag separate even when documentation names repeat. */
+function authoredPartDeclarations(info: RecordInfo) {
+  const tags = info.authoredDocTags?.filter(
+    (tag) => tag.canonicalName === "part" && tag.known && tag.enabled,
+  );
+  return tags
+    ? tags.map((tag) => ({ ...splitPartArg(tag.argument), span: tag.span }))
+    : [...info.authoredParts].map(([name, selector]) => ({
+        name,
+        selector,
+        span: info.authoredPartLines.get(name),
+      }));
+}
+
 /** Reports authored part selectors absent from the record's CSS. */
 function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
   const result: Diagnostic[] = [];
-  for (const [name, selector] of info.authoredParts) {
+  for (const { name, selector, span } of authoredPartDeclarations(info)) {
     const subjectStatus = validateSelectorMemberSubject(selector, "part");
     if (subjectStatus === "unsupported") continue;
     if (subjectStatus === "invalid") {
@@ -2594,7 +2682,7 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
           tag: "part",
           message: `Invalid @part subject ${JSON.stringify(selector)}.`,
           record: info.entry.name,
-          span: info.authoredPartLines.get(name) ?? info.span,
+          span: span ?? info.authoredPartLines.get(name) ?? info.span,
         }),
       );
       continue;
@@ -2607,7 +2695,7 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
         tag: "part",
         message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
         record: info.entry.name,
-        span: info.authoredPartLines.get(name) ?? info.span,
+        span: span ?? info.authoredPartLines.get(name) ?? info.span,
       }),
     );
   }

@@ -46,6 +46,7 @@ import {
   splitPartArg,
   stripCommentFraming,
   type DocModifier,
+  type DocSurfaceDeclaration,
   type ParsedDoc,
 } from "./grammar.ts";
 import type {
@@ -951,20 +952,141 @@ function buildEntry(
     inlineMode,
     ownScopeEligible,
   });
-  mergeAuthoredModifiers(doc, acc, matcher, inlineMode);
-  mergeAuthoredRelationships(doc, acc, matcher);
-  mergeAuthoredEffects(doc, acc, matcher);
-  mergePartDescriptions(doc, acc, inlineMode);
-  mergeDirectDescriptions(doc.cssParts, acc.shadowParts);
-  mergePseudoDescriptions(doc, acc, inlineMode);
-  mergeStateDescriptions(doc, acc);
-  mergePropertyDescriptions(doc, acc);
-  mergeDirectDescriptions(doc.functions, acc.functions);
-  mergeDirectDescriptions(doc.animations, acc.animations);
-  mergeDirectDescriptions(doc.layers, acc.layers);
-  mergeConditionDescriptions(doc, acc);
-  mergeScopeDescriptions(doc, acc);
-  return assembleEntry(name, doc, acc, source);
+  const selectedDoc = selectUniqueSurfaceDeclarations(doc, acc, matcher);
+  mergeAuthoredModifiers(selectedDoc, acc, matcher, inlineMode);
+  mergeAuthoredRelationships(selectedDoc, acc, matcher);
+  mergeAuthoredEffects(selectedDoc, acc, matcher);
+  mergePartDescriptions(selectedDoc, acc, inlineMode);
+  mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
+  mergePseudoDescriptions(selectedDoc, acc, inlineMode);
+  mergeStateDescriptions(selectedDoc, acc);
+  mergePropertyDescriptions(selectedDoc, acc);
+  mergeDirectDescriptions(selectedDoc.functions, acc.functions);
+  mergeDirectDescriptions(selectedDoc.animations, acc.animations);
+  mergeDirectDescriptions(selectedDoc.layers, acc.layers);
+  mergeConditionDescriptions(selectedDoc, acc);
+  mergeScopeDescriptions(selectedDoc, acc);
+  return assembleEntry(name, selectedDoc, acc, source);
+}
+
+/** Keeps the last annotation for a unique CSS-backed selector, not an ambiguous name. */
+function selectUniqueSurfaceDeclarations(
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): ParsedDoc {
+  const groups = new Map<string, DocSurfaceDeclaration[]>();
+  for (const declaration of doc.surfaceDeclarations) {
+    const name =
+      declaration.kind === "modifier"
+        ? matcher.normalizeMember(declaration.name)
+        : declaration.name;
+    const key = `${declaration.kind}:${name}`;
+    const group = groups.get(key) ?? [];
+    group.push(declaration);
+    groups.set(key, group);
+  }
+  const selected: ParsedDoc = {
+    ...doc,
+    modifiers: new Map(doc.modifiers),
+    modifierSelectors: new Map(doc.modifierSelectors),
+    parts: new Map(doc.parts),
+    partSelectors: new Map(doc.partSelectors),
+    wrappers: new Map(doc.wrappers),
+    wrapperSelectors: new Map(doc.wrapperSelectors),
+  };
+  for (const group of groups.values()) selectSurfaceGroup(group, selected, acc, matcher);
+  return selected;
+}
+
+/** Applies the modifier convention to a bare selector subject. */
+function surfaceDeclarationSelector(item: DocSurfaceDeclaration, matcher: ModifierMatcher): string {
+  return item.kind === "modifier" && ![".", "[", "#", ":"].some((p) => item.selector.startsWith(p))
+    ? matcher.selectorFor(item.selector)
+    : item.selector;
+}
+
+/** Checks a claimed name against an existing CSS-derived surface. */
+function conflictsWithNamedSurface(
+  first: DocSurfaceDeclaration,
+  identities: ReadonlySet<string>,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): boolean {
+  const existing =
+    first.kind === "modifier"
+      ? acc.modifiers.get(matcher.normalizeMember(first.name))
+      : first.kind === "part"
+        ? acc.parts.get(first.name)
+        : undefined;
+  const existingSelector =
+    existing &&
+    (existing.selector ??
+      (first.kind === "modifier" ? matcher.selectorFor(existing.name) : `.${existing.name}`));
+  const existingKey = existingSelector ? selectorKey(existingSelector, first.kind) : undefined;
+  return (
+    existingKey?.status === "valid" &&
+    [...identities].some((identity) => identity !== existingKey.key)
+  );
+}
+
+/** Selects a unique CSS-backed declaration from one documentation-name group. */
+function selectSurfaceGroup(
+  group: DocSurfaceDeclaration[],
+  selected: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  const backed = group.filter(
+    (item) =>
+      matchSelectorSubject(surfaceDeclarationSelector(item, matcher), acc.selectors, item.kind) ===
+      "found",
+  );
+  const identities = new Set(
+    backed.flatMap((item) => {
+      const key = selectorKey(surfaceDeclarationSelector(item, matcher), item.kind);
+      return key.status === "valid" ? [key.key] : [];
+    }),
+  );
+  if (identities.size > 1 || conflictsWithNamedSurface(group[0], identities, acc, matcher)) {
+    for (const item of group) removeSurfaceDeclaration(selected, item);
+  } else if (group.length > 1 && backed.at(-1)) {
+    for (const item of group) removeSurfaceDeclaration(selected, item);
+    storeSurfaceDeclaration(selected, backed.at(-1)!);
+  }
+}
+
+/** Removes one name from the selected annotation maps. */
+function removeSurfaceDeclaration(doc: ParsedDoc, declaration: DocSurfaceDeclaration): void {
+  if (declaration.kind === "modifier") {
+    doc.modifiers.delete(declaration.name);
+    doc.modifierSelectors.delete(declaration.name);
+  } else {
+    const descriptions = declaration.kind === "part" ? doc.parts : doc.wrappers;
+    const selectors = declaration.kind === "part" ? doc.partSelectors : doc.wrapperSelectors;
+    descriptions.delete(declaration.name);
+    selectors.delete(declaration.name);
+  }
+}
+
+/** Restores one selected annotation and its original selector. */
+function storeSurfaceDeclaration(doc: ParsedDoc, declaration: DocSurfaceDeclaration): void {
+  if (declaration.kind === "modifier") {
+    doc.modifiers.set(declaration.name, declaration.documentation);
+    if (
+      declaration.selector !== `.${declaration.name}` &&
+      [".", "[", "#", ":"].some((prefix) => declaration.selector.startsWith(prefix))
+    ) {
+      doc.modifierSelectors.set(declaration.name, declaration.selector);
+    }
+    return;
+  }
+  const descriptions = declaration.kind === "part" ? doc.parts : doc.wrappers;
+  const selectors = declaration.kind === "part" ? doc.partSelectors : doc.wrapperSelectors;
+  descriptions.set(declaration.name, declaration.description);
+  if (declaration.selector !== `.${declaration.name}`) {
+    selectors.set(declaration.name, declaration.selector);
+  }
 }
 
 /** Selects record header fields from the parsed documentation. */

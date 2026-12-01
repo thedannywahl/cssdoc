@@ -308,6 +308,11 @@ export interface DocModifier {
   global?: boolean;
 }
 
+/** An authored selector annotation, retained even when documentation names repeat. */
+export type DocSurfaceDeclaration =
+  | { kind: "modifier"; name: string; selector: string; documentation: DocModifier }
+  | { kind: "part" | "wrapper"; name: string; selector: string; description: string };
+
 /** An authored conditional-support tag (`@container`/`@supports`/`@media`/`@responsive`). */
 export interface DocCondition {
   /** Condition kind; responsive tags are represented as media conditions. */
@@ -370,6 +375,8 @@ export interface ParsedDoc {
    * Set only for non-class modifiers (attribute, ID, `:host`). Class modifiers omit the entry.
    */
   modifierSelectors: Map<string, string>;
+  /** Selector annotations in source order, including repeated documentation names. */
+  surfaceDeclarations: DocSurfaceDeclaration[];
   /** Authored effects with their source selector, target references, and shared prose. */
   affects: Array<AffectsHeader & { description?: string }>;
   /** `@part` descriptions, keyed by the derived part name (e.g. `item`, `data-layout`). */
@@ -784,6 +791,7 @@ function createParsedDoc(
     prose: collectProse(raw, blocks, configuration),
     modifiers: new Map(),
     modifierSelectors: new Map(),
+    surfaceDeclarations: [],
     affects: [],
     parts: new Map(),
     partSelectors: new Map(),
@@ -1183,12 +1191,15 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
 
 /** Stores a part description and any non-default selector. */
 function applyPartDescription(
+  doc: ParsedDoc,
+  kind: "part" | "wrapper",
   descriptions: Map<string, string>,
   selectors: Map<string, string>,
   rest: string,
   configuration: CssDocConfiguration,
 ): void {
   const { name, selector, description } = splitPartArg(rest, configuration);
+  doc.surfaceDeclarations.push({ kind, name, selector, description: description ?? "" });
   descriptions.set(name, description ?? "");
   if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
 }
@@ -1291,7 +1302,14 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
       description: mDesc ?? "",
       ...(header.hasMetadata ? { headerMetadata: true } : {}),
     };
-    doc.modifiers.set(mName, { ...body, ...header.metadata });
+    const documentation = { ...body, ...header.metadata };
+    doc.surfaceDeclarations.push({
+      kind: "modifier",
+      name: mName,
+      selector: mSel,
+      documentation,
+    });
+    doc.modifiers.set(mName, documentation);
     // Store only when the selector is a genuine CSS token (not a bare modifier name) and non-trivially different from `.${name}`.
 
     if (mSel !== `${DOT_CHAR}${mName}` && SELECTOR_PREFIX.test(mSel)) {
@@ -1304,7 +1322,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     if (header) doc.affects.push({ ...header, description });
   },
   part: (doc, rest, _parse, _canonical, configuration) => {
-    applyPartDescription(doc.parts, doc.partSelectors, rest, configuration);
+    applyPartDescription(doc, "part", doc.parts, doc.partSelectors, rest, configuration);
   },
   token: (doc, rest) => {
     // Keep a boundary before a leading divider after the block header has been trimmed.
@@ -1329,7 +1347,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     applyNamedDescription(doc.pseudoElements, rest, LEADING_PSEUDO);
   },
   wrapper: (doc, rest, _parse, _canonical, configuration) => {
-    applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest, configuration);
+    applyPartDescription(doc, "wrapper", doc.wrappers, doc.wrapperSelectors, rest, configuration);
   },
   cssproperty: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);

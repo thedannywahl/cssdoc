@@ -250,6 +250,85 @@ test("names wrapper structure nodes without changing their selectors", () => {
   });
 });
 
+test("keeps CSS surfaces intact when distinct modifiers or parts share a documentation name", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @modifier .button--waiting {@as loading} - Waiting.
+ * @part .button__icon {@as glyph} - Icon.
+ * @part .button__image {@as glyph} - Image.
+ */
+.button {}
+.button--busy {}
+.button--waiting {}
+.button__icon {}
+.button__image {}`);
+  expect(entry.modifiers.map(({ name }) => name).sort()).toEqual([
+    "button--busy",
+    "button--waiting",
+  ]);
+  expect(entry.parts.map(({ name }) => name).sort()).toEqual(["button__icon", "button__image"]);
+  expect(entry.modifiers.every(({ description }) => !description)).toBe(true);
+  expect(entry.parts.every(({ description }) => !description)).toBe(true);
+});
+
+test("an unbacked competing name doesn't hide a CSS-backed annotation", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @modifier .button--absent {@as loading} - Missing.
+ * @part .button__icon {@as glyph} - Icon.
+ * @part .button__absent {@as glyph} - Missing.
+ */
+.button {}
+.button--busy {}
+.button__icon {}`);
+  expect(entry.modifiers).toMatchObject([
+    { name: "loading", selector: ".button--busy", description: "Busy." },
+  ]);
+  expect(entry.parts).toMatchObject([
+    { name: "glyph", selector: ".button__icon", description: "Icon." },
+  ]);
+});
+
+test("does not apply relationship metadata when a renamed modifier collides with a derived name", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as button--waiting} {@alias .button--ready} - Busy.
+ */
+.button {}
+.button--busy {}
+.button--waiting {}
+.button--ready {}`);
+  const busy = entry.modifiers.find(({ name }) => name === "button--busy");
+  expect(busy?.description).toBeUndefined();
+  expect(busy?.alias).toBeUndefined();
+});
+
+test("coalesces repeated names for equivalent CSS selectors", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card.
+ * @part [data-slot=icon] {@as glyph} - First.
+ * @part [data-slot="icon"] {@as glyph} - Second.
+ */
+.card {}
+.card [data-slot=icon] {}`);
+  expect(entry.parts).toMatchObject([
+    { name: "glyph", selector: '[data-slot="icon"]', description: "Second." },
+  ]);
+});
+
+test("does not rename wrappers when different CSS-backed selectors share a name", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card.
+ * @wrapper .body {@as content} - Body.
+ * @wrapper .footer {@as content} - Footer.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}`);
+  const children = entry.structure?.[0].children ?? [];
+  expect(children.map(({ selector }) => selector)).toEqual([".body", ".footer"]);
+  expect(children.every(({ name, description }) => !name && !description)).toBe(true);
+});
+
 test("does not apply an element declaration with invalid profile metadata to the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact mode} - Invalid profile.

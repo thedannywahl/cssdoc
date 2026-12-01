@@ -376,6 +376,8 @@ export interface RecordInfo {
   authoredPartLines: Map<string, SourceSpan>;
   /** The concatenated selector text of the record's rules (used for drift detection). */
   selectorText: string;
+  /** Individual source selectors, when source CSS is available. */
+  selectorSources?: readonly string[];
   /** Distinct values seen for each property declared inside this record's rules. */
   propertyValues: Map<string, Set<string>>;
   /** Declarations that include reset-like keywords (`unset`/`initial`/`inherit`/`revert`). */
@@ -1111,6 +1113,7 @@ export function indexFromEntries(
 
 /** Extends record metadata with source occurrences collected during the CSS pass. */
 interface Build extends RecordInfo {
+  selectorSources: string[];
   cssPropertyRegistrations: NonNullable<RecordInfo["cssPropertyRegistrations"]>;
   scopeOccurrences: ScopeOccurrence[];
   mediaOccurrences: MediaOccurrence[];
@@ -1141,8 +1144,9 @@ function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierM
   const set = (key: string): void => setMemberSpan(build, key, node);
   const baseNoDot = stripDot(base);
   build.selectorText += ` ${node.selector}`;
+  build.selectorSources.push(node.selector);
   if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
-  for (const selector of node.selector.split(",")) {
+  for (const selector of node.selectors) {
     scanSelectorMembers(selector, baseNoDot, matcher, set, {
       customState,
       attributeState,
@@ -1343,6 +1347,7 @@ function createBuild(
     authoredModifierLines: modifierLines,
     authoredPartLines: partLines,
     selectorText: "",
+    selectorSources: [],
     propertyValues: new Map(),
     resetValueUsages: [],
   };
@@ -1369,6 +1374,7 @@ function sourceSpansFromBuild(build: Build | undefined) {
     span: build?.span,
     docCommentSpan: build?.docCommentSpan,
     authoredDocTags: build?.authoredDocTags,
+    selectorSources: build?.selectorSources,
     ruleSpan: build?.ruleSpan,
     memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
   };
