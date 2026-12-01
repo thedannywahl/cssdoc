@@ -101,8 +101,13 @@ class MigrationFileChangedError extends Error {
 }
 
 /** Computes the SHA-256 digest used for migration provenance. */
-function hash(value: string): string {
+function hash(value: string | Uint8Array): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+/** Reads source without replacing malformed UTF-8 bytes or dropping a byte-order mark. */
+function readMigrationInput(path: string): string {
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path));
 }
 
 /** Creates a stable report issue for a runner-level file failure. */
@@ -260,7 +265,7 @@ function atomicWrite(path: string, content: string, expectedCurrentHash?: string
 function assertExpectedCurrentHash(path: string, expectedCurrentHash: string | undefined): void {
   if (
     expectedCurrentHash !== undefined &&
-    (!existsSync(path) || hash(readFileSync(path, "utf8")) !== expectedCurrentHash)
+    (!existsSync(path) || hash(readFileSync(path)) !== expectedCurrentHash)
   ) {
     throw new MigrationFileChangedError(path);
   }
@@ -388,7 +393,7 @@ function readJournalInput(
     return migrationOutcome(missingFileOutcome(file.path, file), "needs-review");
   }
   try {
-    return { resolved, source: readFileSync(resolved.absolute, "utf8") };
+    return { resolved, source: readMigrationInput(resolved.absolute) };
   } catch (error) {
     const issue = createIssue(
       file.path,
@@ -454,7 +459,7 @@ function applyMigration(
     );
     return migrationOutcome(issueOutcome(migrated, issue), "needs-review");
   }
-  const writtenHash = hash(readFileSync(resolved.absolute, "utf8"));
+  const writtenHash = hash(readFileSync(resolved.absolute));
   if (writtenHash !== file.afterSha256) {
     const issue = createIssue(
       file.path,
@@ -588,7 +593,7 @@ function planMigrationFiles(
 
     let source: string;
     try {
-      source = readFileSync(resolved.absolute, "utf8");
+      source = readMigrationInput(resolved.absolute);
     } catch (error) {
       const base: CssDocConfigMigrationFile = previous ?? {
         path: resolved.relative,

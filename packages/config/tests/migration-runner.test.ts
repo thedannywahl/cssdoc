@@ -144,6 +144,26 @@ test("migrates selected files and persists a report after writing", () => {
   });
 });
 
+test.each([
+  ["config", migrateConfigFiles, "cssdoc.json"],
+  ["source", migrateCssDocDirectiveFiles, "component.css"],
+])("reports invalid UTF-8 without changing %s input", (_kind, migrate, name) => {
+  withProject((root) => {
+    const bytes = Buffer.from([0x2f, 0x2a, 0xff, 0x2a, 0x2f]);
+    writeFileSync(join(root, name), bytes);
+    const result = migrate({ root, files: [name], sourceVersion: "0.20.x" });
+    expect(result.changedFiles).toEqual([]);
+    expect(result.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "file-read-failed" })],
+    });
+    expect(readFileSync(join(root, name))).toEqual(bytes);
+    const resumed = migrate({ root, sourceVersion: "0.20.x", resume: true });
+    expect(resumed.changedFiles).toEqual([]);
+    expect(readFileSync(join(root, name))).toEqual(bytes);
+  });
+});
+
 test("migrates inherited and file-scoped rule settings with equivalent effective severities", () => {
   withProject((root) => {
     writeFileSync(
