@@ -113,7 +113,6 @@ test("example filters inherit by surface and select without changing the model",
   expect(filters).toEqual({
     markdown: { labels: ["docs"] },
     html: { labels: ["demo"] },
-    hover: null,
   });
   const entry = {
     examples: ["Unlabeled", "Shared", "Accessibility fixture", "Demo"],

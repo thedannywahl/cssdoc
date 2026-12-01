@@ -217,7 +217,7 @@ function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null
  * independent of `@cssdoc/markdown`; the emitter validates/uses them).
  */
 interface RenderConfig {
-  exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all" | null>>;
+  exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all">>;
   destinations?: Readonly<Record<string, string>>;
   /** Include records marked `@visibility internal` in public-facing Markdown output. */
   includeInternal?: boolean;
@@ -243,7 +243,7 @@ interface RenderConfig {
 /** Authored render settings can reset inherited options or the full render map. */
 type AuthoredRenderConfig = {
   [K in keyof RenderConfig]?: K extends "exampleFilters"
-    ? RenderConfig[K] | null
+    ? Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all" | null>> | null
     : K extends "destinations"
       ? Readonly<Record<string, string | null>> | null
       : RenderConfig[K] | null;
@@ -334,10 +334,18 @@ function mergeExampleFilters(
   target: RenderConfig,
   exampleFilters: AuthoredRenderConfig["exampleFilters"],
 ): void {
-  if (exampleFilters === null) delete target.exampleFilters;
-  else if (exampleFilters !== undefined) {
-    target.exampleFilters = { ...target.exampleFilters, ...exampleFilters };
+  if (exampleFilters === null) {
+    delete target.exampleFilters;
+    return;
   }
+  if (exampleFilters === undefined) return;
+  const merged = { ...target.exampleFilters };
+  for (const surface of ["markdown", "html", "hover"] as const) {
+    const filter = exampleFilters[surface];
+    if (filter === null) delete merged[surface];
+    else if (filter !== undefined) merged[surface] = filter;
+  }
+  target.exampleFilters = merged;
 }
 
 /** Merges destination overrides, with null entries removing inherited values. */

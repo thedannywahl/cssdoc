@@ -889,7 +889,7 @@ test("render resets clear inherited options and restore surface defaults", () =>
     const partial = CssDocConfigFile.loadFile(join(dir, "partial-reset.json"));
     expect(partial.getErrorSummary()).toBe("");
     expect(partial.render).toEqual({
-      exampleFilters: { markdown: null, html: { labels: ["docs"] } },
+      exampleFilters: { html: { labels: ["docs"] } },
     });
     const allSelected = CssDocConfigFile.loadFile(join(dir, "all-selected.json"));
     expect(allSelected.getErrorSummary()).toBe("");
