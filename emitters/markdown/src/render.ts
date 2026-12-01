@@ -837,6 +837,13 @@ function sortRemarkSections(sections: Map<string | undefined, RemarkSectionBody[
   }
 }
 
+/** Renders one remark body according to its retained prose mode. */
+function renderRemarkBody(body: RemarkSectionBody): string {
+  if (body.listItem) return `- ${escProse(body.text)}`;
+  if (body.mode === "plain") return plainProse(body.text);
+  return safeMarkdownBlock(normalizeProseMarkdown(body.text));
+}
+
 /** Renders each populated remark-kind section and retains import-only usage sections. */
 function remarkSections(
   entry: CssDocEntry,
@@ -849,21 +856,11 @@ function remarkSections(
   if (importSnippet && !sections.has("usage")) sections.set("usage", []);
   for (const [kind, bodies] of sections) {
     const key = kind === undefined ? "remarks" : `remarks:${kind}`;
-    let lines = fragments[key];
-    if (lines === undefined) {
-      lines = [];
-      fragments[key] = lines;
-    }
+    const lines = fragments[key] ?? [];
+    fragments[key] = lines;
     lines.push(`## ${remarkSectionTitle(kind)}`, "");
     for (const body of bodies) {
-      lines.push(
-        body.listItem
-          ? `- ${escProse(body.text)}`
-          : body.mode === "plain"
-            ? plainProse(body.text)
-            : safeMarkdownBlock(normalizeProseMarkdown(body.text)),
-        "",
-      );
+      lines.push(renderRemarkBody(body), "");
     }
     if (kind === "usage" && importSnippet) lines.push(...fencedBlock("css", importSnippet), "");
   }
