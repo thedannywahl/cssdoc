@@ -153,7 +153,9 @@
       // Public loader/provider option shapes remain independent of provider runtime dependencies.
       "dup:9b6e1067:2",
       // Frozen migration mappings and runtime legacy directives have different compatibility lifetimes.
-      "dup:2cba46bd:2",
+      "dup:dcdf9f14:2",
+      // Selector metadata and reference lists scan CSS lexical state with different delimiter rules.
+      "dup:e7e45b66:2",
       // Typed named/selector adapters share lookup machinery but retain distinct completeness contracts.
       "dup:d1a14019:2",
       "dup:790d7fa7:2",

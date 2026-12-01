@@ -71,7 +71,12 @@ import {
 import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { scanInlineMetadata, scanInlineTags, scanSelectorHeaderMetadata } from "./inline.ts";
+import {
+  scanInlineMetadata,
+  scanInlineTags,
+  scanSelectorHeaderMetadata,
+  type InlineTag,
+} from "./inline.ts";
 import type {
   CssElementDeclaration,
   CssParse,
@@ -626,6 +631,23 @@ function modifierMetadata(values: ReadonlyMap<string, string>): DocModifier {
   };
 }
 
+/** Returns the first-line selector header without its prose. */
+function selectorHeaderText(rest: string): string {
+  const firstLineEnd = rest.search(FIRST_LINE_END);
+  const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
+  return firstLine.slice(0, headerEnd);
+}
+
+/** Removes scanned metadata ranges while preserving all other text. */
+function removeHeaderMetadata(text: string, tags: readonly InlineTag[]): string {
+  let result = text;
+  for (const tag of tags.toReversed()) {
+    result = `${result.slice(0, tag.start)}${result.slice(tag.end)}`;
+  }
+  return result;
+}
+
 /** Reads modifier metadata only after the CSS subject and before the prose divider. */
 function modifierHeader(
   rest: string,
@@ -633,10 +655,7 @@ function modifierHeader(
 ): { text: string; metadata: DocModifier; hasMetadata: boolean } {
   const selector = SELECTOR.exec(rest)?.[0];
   if (!selector) return { text: rest, metadata: {}, hasMetadata: false };
-  const firstLineEnd = rest.search(FIRST_LINE_END);
-  const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-  const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
-  const header = firstLine.slice(0, headerEnd);
+  const header = selectorHeaderText(rest);
   const tags = scanSelectorHeaderMetadata(header, configuration).filter(
     (tag) => tag.start >= selector.length && isModifierMetadata(tag, header),
   );
@@ -644,11 +663,11 @@ function modifierHeader(
   for (const tag of tags) {
     if (!values.has(tag.tag)) values.set(tag.tag, header.slice(tag.nameEnd, tag.end - 1).trim());
   }
-  let text = rest;
-  for (const tag of tags.toReversed()) {
-    text = `${text.slice(0, tag.start)}${text.slice(tag.end)}`;
-  }
-  return { text, metadata: modifierMetadata(values), hasMetadata: tags.length > 0 };
+  return {
+    text: removeHeaderMetadata(rest, tags),
+    metadata: modifierMetadata(values),
+    hasMetadata: tags.length > 0,
+  };
 }
 
 /**
@@ -1580,10 +1599,7 @@ function selectorDocumentationName(
   rest: string,
   configuration?: CssDocConfiguration,
 ): { text: string; name?: string } {
-  const firstLineEnd = rest.search(FIRST_LINE_END);
-  const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-  const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
-  const header = firstLine.slice(0, headerEnd);
+  const header = selectorHeaderText(rest);
   const tags = scanSelectorHeaderMetadata(header, configuration).filter(
     (tag) =>
       tag.tag === "as" &&
@@ -1595,11 +1611,7 @@ function selectorDocumentationName(
   const first = tags[0];
   const value = first === undefined ? "" : header.slice(first.nameEnd, first.end - 1).trim();
   const name = value && CSS_IDENTIFIER.exec(value)?.[0] === value ? value : undefined;
-  let text = rest;
-  for (const tag of tags.toReversed()) {
-    text = `${text.slice(0, tag.start)}${text.slice(tag.end)}`;
-  }
-  return { text, name };
+  return { text: removeHeaderMetadata(rest, tags), name };
 }
 
 /**
