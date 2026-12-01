@@ -546,12 +546,12 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
   },
   CSSDOC_MODIFIER_ANNOTATION_PREFIX: {
     name: "CSSDOC_MODIFIER_ANNOTATION_PREFIX",
-    grammarRule: "ModifierBody",
+    grammarRule: "ModifierTag",
     grammarSource: "cssdoc",
     grammarRelation: "fragment",
     tier: 2,
     regex: CSSDOC_MODIFIER_ANNOTATION_PREFIX,
-    description: "Optional punctuation before a modifier annotation",
+    description: "Optional punctuation before a legacy modifier annotation",
     composedFrom: ["DASH"],
     fixtures: {
       passes: [{ input: "" }, { input: "-" }, { input: "— " }, { input: "-\t" }],

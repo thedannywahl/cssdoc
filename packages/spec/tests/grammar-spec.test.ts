@@ -157,6 +157,37 @@ test("tag descriptions include the whitespace used by the parser around separato
   );
 });
 
+test("the grammar describes scoped surface metadata and block effects", async () => {
+  const grammar = new Grammar([SPEC]);
+  await grammar.parse();
+  const source = grammar.rootFiles[0];
+  const body = (name: string): string => {
+    const production = source.elements.find(
+      (element): element is Production =>
+        element instanceof Production && element.name.text === name,
+    );
+    if (!production?.body) throw new Error(`Missing ${name} body`);
+    return production.body.getText(source);
+  };
+  expect(body("ModifierTag")).toContain("ModifierMetadataList WhiteSpace Separator");
+  for (const metadata of [
+    "AsMetadata",
+    "InteractionMetadata",
+    "GlobalMetadata",
+    "DeprecatedMetadata",
+    "ReplacementMetadata",
+    "AliasMetadata",
+  ]) {
+    expect(body("ModifierMetadata")).toContain(metadata);
+  }
+  expect(body("PartTag")).toContain("PartSelector WhiteSpace AsMetadata");
+  expect(body("WrapperTag")).toContain("PartSelector WhiteSpace AsMetadata");
+  expect(body("ElementTag")).toContain("ElementBody WhiteSpace ProfileMetadata");
+  expect(body("AffectsTag")).toContain("EffectSource WhiteSpace? `->` WhiteSpace? EffectTargets");
+  expect(body("EffectTargets")).toContain("`,`");
+  expect(body("BlockTag")).toContain("AffectsTag");
+});
+
 test("the structure grammar retains nodes, scope boundaries, variants, and references", async () => {
   const grammar = new Grammar([SPEC]);
   await grammar.parse();
