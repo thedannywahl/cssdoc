@@ -99,6 +99,26 @@ test("does not apply an element declaration with invalid profile metadata to the
   expect(entry.elements?.profiles).toEqual({});
 });
 
+test("does not apply an element declaration with unclosed profile metadata", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element a {@profile compact
+ */
+.button {}`);
+
+  expect(entry.elements?.default.allowed).toEqual([]);
+  expect(entry.elements?.profiles).toEqual({});
+});
+
+test("uses the first profile when duplicate profile metadata is authored", () => {
+  const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element button {@profile compact} {@profile wide} - Controls.
+ */
+.button {}`);
+
+  expect(entry.elements?.profiles.compact.allowed).toEqual(["button"]);
+  expect(entry.elements?.profiles.wide).toBeUndefined();
+});
+
 test("merges authored facets with declarations and selector-derived members", () => {
   const [entry] = parseCssDocs(`/**
  * @component card

@@ -1283,22 +1283,33 @@ function applyNamedDescription(
   descriptions.set(head.replace(prefix, ""), description ?? "");
 }
 
+/** Reads the first profile value, distinguishing an invalid value from an absent profile. */
+function elementProfile(
+  query: string,
+  metadata: ReturnType<typeof scanInlineMetadata>[number] | undefined,
+): string | undefined | null {
+  if (!metadata) return undefined;
+  if (!metadata.closed) return null;
+  const value = query.slice(metadata.nameEnd, metadata.end - 1).trim();
+  return value && CSS_IDENTIFIER.exec(value)?.[0] === value ? value : null;
+}
+
 /** Parses the element selection and optional profile from its header. */
 function elementHeader(
   rest: string,
   configuration: CssDocConfiguration,
 ): { profile: string; body: string } | undefined {
   const { query } = splitQuery(` ${rest}`);
-  const metadata = scanInlineMetadata(query, configuration).find(
-    (tag) => tag.tag === "profile" && tag.closed,
-  );
-  const value = metadata ? query.slice(metadata.nameEnd, metadata.end - 1).trim() : "";
-  const validProfile = CSS_IDENTIFIER.exec(value)?.[0] === value && value.length > 0;
-  if (metadata && !validProfile) return undefined;
-  const clean = metadata ? `${query.slice(0, metadata.start)}${query.slice(metadata.end)}` : query;
+  const tags = scanInlineMetadata(query, configuration).filter((tag) => tag.tag === "profile");
+  const profile = elementProfile(query, tags.at(0));
+  if (profile === null) return undefined;
+  let clean = query;
+  for (const tag of tags.toReversed()) {
+    clean = `${clean.slice(0, tag.start)}${clean.slice(tag.end)}`;
+  }
   const m = ELEMENT.exec(clean.trim());
   return {
-    profile: validProfile ? value : m ? requiredCapture(m.groups.name) : "",
+    profile: profile ?? (m ? requiredCapture(m.groups.name) : ""),
     body: (m ? requiredCapture(m.groups.value) : clean).trim(),
   };
 }
