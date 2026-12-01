@@ -25,20 +25,21 @@ function fixture(version, npmTag) {
   writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
   const prerelease = version.includes("-");
   writeFileSync(
-    join(root, "docs/.vitepress/versions.json"),
-    JSON.stringify({
-      latest: "current",
-      ...(prerelease ? { next: "next" } : {}),
-      versions: {
-        [prerelease ? "next" : "current"]: {
-          release: version,
-          npmTag,
-          path: "src",
-          runtime: "workspace",
-          label: "test",
+    join(root, "docs/.vitepress/versions.jsonc"),
+    "// Release-managed file. Do not edit manually.\n" +
+      JSON.stringify({
+        latest: "current",
+        ...(prerelease ? { next: "next" } : {}),
+        versions: {
+          [prerelease ? "next" : "current"]: {
+            release: version,
+            npmTag,
+            path: "src",
+            runtime: "workspace",
+            label: "test",
+          },
         },
-      },
-    }),
+      }),
   );
   vi.stubEnv("GITHUB_REF_NAME", `v${version}`);
   return root;

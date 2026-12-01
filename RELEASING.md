@@ -45,7 +45,8 @@ The command then runs `git push --follow-tags` to ship the release.
 
 ## Documentation versions and schemas
 
-The release hook updates `docs/.vitepress/versions.json`; don't rotate versions by hand:
+The release hook updates `docs/.vitepress/versions.jsonc`; don't rotate versions by hand.
+Its leading comment marks it as release-managed and is retained on every update:
 
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Existing archives keep their original sources and runtimes.

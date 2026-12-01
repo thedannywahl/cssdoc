@@ -1,5 +1,7 @@
 import { type } from "arktype";
 
+import type { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+
 /** Release versions supported by npm and the synchronized Zed manifests. */
 const ReleaseVersion = type("string.semver").narrow(
   (value, context) =>
@@ -9,29 +11,8 @@ const ReleaseVersion = type("string.semver").narrow(
 const NPM_TAG = /^[a-z][a-z0-9-]*$/u;
 /** Numeric SemVer prerelease identifiers sort before nonnumeric identifiers. */
 const NUMERIC_IDENTIFIER = /^\d+$/u;
-/** Persistent documentation release registry. */
-const docsVersionsDefinition = {
-  latest: "string",
-  "next?": "string",
-  versions: {
-    "[string]": {
-      release: "string",
-      path: "string",
-      label: "string",
-      runtime: "string",
-      "npmTag?": "string",
-    },
-  },
-} as const;
-/** Runtime validator with an explicit, definition-derived declaration type. */
-const DocsVersions: type.instantiate<typeof docsVersionsDefinition> = type(docsVersionsDefinition);
 /** Validated documentation release registry. */
-type DocsReleaseState = typeof DocsVersions.infer;
-
-/** Validates registry data before release tooling uses its paths and version pointers. */
-export function readDocsVersions(value: unknown): DocsReleaseState {
-  return DocsVersions.assert(value);
-}
+type DocsReleaseState = ReturnType<typeof parseDocsVersions>;
 
 /** Resolves the release line and npm channel without allowing prereleases onto latest. */
 export function releaseChannel(

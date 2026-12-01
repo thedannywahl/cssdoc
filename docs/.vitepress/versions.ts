@@ -1,11 +1,5 @@
-import versions from "./versions.json" with { type: "json" };
-
-/** Shared fields inferred from the release registry without loading release tooling in the browser. */
-type DocsVersion = (typeof versions.versions)[keyof typeof versions.versions];
+import { parseDocsVersions } from "./version-registry.ts";
+import source from "./versions.jsonc?raw";
 
 /** Release-managed documentation lines, exact versions, and playground runtimes. */
-export const docsVersions: {
-  latest: string;
-  next?: string;
-  versions: Record<string, DocsVersion>;
-} = versions;
+export const docsVersions: ReturnType<typeof parseDocsVersions> = parseDocsVersions(source);

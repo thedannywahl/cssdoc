@@ -15,7 +15,7 @@ import { Ajv } from "ajv";
 import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { docsVersions } from "../.vitepress/versions.ts";
+import { docsVersions } from "../.vitepress/versions-node.ts";
 import { publishSchemas } from "./copy-schema.mts";
 
 /** Validate the serialized model, which omits undefined properties. */

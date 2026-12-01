@@ -94,7 +94,7 @@ test("the configured Markdown plugin renders Mermaid fences", () => {
 
 test("frozen navigation leaves link prefixes to the version plugin", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions.ts"), () => ({
+  vi.doMock(import("./versions-node.ts"), () => ({
     docsVersions: {
       latest: "1.0.0",
       versions: {
@@ -122,7 +122,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     expect(group.base).toBe("/1.0.0/");
     expect(group.items[0].link).toBe("/guide/introduction");
   } finally {
-    vi.doUnmock("./versions.ts");
+    vi.doUnmock("./versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }

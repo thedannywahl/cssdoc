@@ -6,15 +6,16 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { readDocsVersions, releaseChannel } from "./release-version.mts";
+import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import { releaseChannel } from "./release-version.mts";
 
 /** Reads the committed channel so CI publishes exactly the release prepared locally. */
 export function publishRelease(root: string, mode?: string): void {
   const { version } = type({ version: "string" }).assert(
     JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")),
   );
-  const state = readDocsVersions(
-    JSON.parse(readFileSync(resolve(root, "docs/.vitepress/versions.json"), "utf8")),
+  const state = parseDocsVersions(
+    readFileSync(resolve(root, "docs/.vitepress/versions.jsonc"), "utf8"),
   );
   const entry = state.versions[state.next ?? state.latest];
   if (entry?.release !== version || !entry.npmTag) {

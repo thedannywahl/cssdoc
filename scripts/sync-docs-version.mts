@@ -12,8 +12,13 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
+import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
-import { advanceDocsVersion, readDocsVersions } from "./release-version.mts";
+import { advanceDocsVersion } from "./release-version.mts";
+
+/** Retained whenever a release rewrites the registry. */
+const REGISTRY_HEADER =
+  "// Release-managed file. Do not edit manually; the release hook updates this registry.\n";
 
 /** Plans and writes a release registry update after capturing its immutable artifacts. */
 export async function syncDocsVersion(
@@ -21,8 +26,8 @@ export async function syncDocsVersion(
   version: string,
   npmTag?: string,
 ): Promise<void> {
-  const registry = join(root, "docs/.vitepress/versions.json");
-  const state = readDocsVersions(JSON.parse(readFileSync(registry, "utf8")));
+  const registry = join(root, "docs/.vitepress/versions.jsonc");
+  const state = parseDocsVersions(readFileSync(registry, "utf8"));
   const next = advanceDocsVersion(state, version, npmTag);
   const stable = !next.next;
   const key = next.next ?? next.latest;
@@ -51,7 +56,7 @@ export async function syncDocsVersion(
       rmSync(staging, { recursive: true, force: true });
     }
   }
-  writeFileSync(registry, `${JSON.stringify(next, null, 2)}\n`);
+  writeFileSync(registry, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
 }
 
 /** Rejects attempts to replace an already-captured release with different artifacts. */
@@ -67,8 +72,8 @@ function verifySnapshot(target: string, schemas: Record<string, string>, stable:
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const state = readDocsVersions(
-    JSON.parse(readFileSync(join(root, "docs/.vitepress/versions.json"), "utf8")),
+  const state = parseDocsVersions(
+    readFileSync(join(root, "docs/.vitepress/versions.jsonc"), "utf8"),
   );
   if (process.argv[2] !== "--check") {
     throw new Error("Usage: node scripts/sync-docs-version.mts --check");

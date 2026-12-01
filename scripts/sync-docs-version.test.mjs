@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
+import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 
 vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
@@ -27,19 +28,20 @@ afterEach(() => {
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-docs-release-"));
   directories.push(root);
-  const registry = join(root, "docs/.vitepress/versions.json");
+  const registry = join(root, "docs/.vitepress/versions.jsonc");
   const schema = join(root, "packages/config/cssdoc.schema.json");
   mkdirSync(dirname(registry), { recursive: true });
   mkdirSync(dirname(schema), { recursive: true });
   writeFileSync(schema, '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}\n');
   writeFileSync(
     registry,
-    JSON.stringify({
-      latest: "0.20",
-      versions: {
-        "0.20": { release: "0.20.1", path: "archive/0.20", label: "0.20", runtime: "0.20" },
-      },
-    }),
+    "// Release-managed file. Do not edit manually.\n" +
+      JSON.stringify({
+        latest: "0.20",
+        versions: {
+          "0.20": { release: "0.20.1", path: "archive/0.20", label: "0.20", runtime: "0.20" },
+        },
+      }),
   );
   return { root, registry, schema };
 }
@@ -54,7 +56,9 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   writeFileSync(schema, `${first.trimEnd().slice(0, -1)},"title":"Updated"}\n`);
   await syncDocsVersion(root, "1.0.0-beta.2");
   await syncDocsVersion(root, "1.0.0");
-  const state = JSON.parse(readFileSync(registry, "utf8"));
+  const content = readFileSync(registry, "utf8");
+  expect(content).toMatch(/^\/\/ Release-managed file\. Do not edit manually;/);
+  const state = parseDocsVersions(content);
   expect(state.latest).toBe("1.0.0");
   expect(state.next).toBeUndefined();
   expect(state.versions["0.20"].path).toBe("archive/0.20");
@@ -75,6 +79,15 @@ test("rejects schema replacement and leaves the release registry unchanged", asy
   writeFileSync(schema, "{}\n");
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("Refusing to overwrite");
   expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("rejects malformed JSONC without accepting partial data or writing snapshots", async () => {
+  const { root, registry } = fixture();
+  const malformed = `${readFileSync(registry, "utf8")}\ninvalid`;
+  writeFileSync(registry, malformed);
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("Invalid versions.jsonc");
+  expect(readFileSync(registry, "utf8")).toBe(malformed);
+  expect(existsSync(join(root, "docs/releases"))).toBe(false);
 });
 
 test("failed stable snapshots don't promote docs or leave partial artifacts", async () => {

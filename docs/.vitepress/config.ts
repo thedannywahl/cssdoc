@@ -17,7 +17,7 @@ import { docsBundleBudget } from "./plugins/bundle-budget.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
 import { mermaidPlugin } from "./plugins/vitepress-mermaid/index.js";
 import { createSidebars } from "./sidebar.js";
-import { docsVersions } from "./versions.ts";
+import { docsVersions } from "./versions-node.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still
 // override this (e.g. to preview under a project-pages subpath).
