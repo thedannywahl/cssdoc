@@ -203,11 +203,13 @@
           "packages/core/src/prose.ts",
           "packages/core/src/prose-links.ts",
           "packages/core/src/schema.ts",
+          "packages/core/src/selectors.ts",
         ],
         "publicFiles": [
           "packages/core/src/index.ts",
           "packages/core/src/prose.ts",
           "packages/core/src/schema.ts",
+          "packages/core/src/selectors.ts",
         ],
       },
       {

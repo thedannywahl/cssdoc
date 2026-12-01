@@ -28,6 +28,7 @@
     "./lite": "./dist/lite.mjs",
     "./prose": "./dist/prose.mjs",
     "./schema": "./dist/schema.mjs",
+    "./selectors": "./dist/selectors.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -40,10 +41,12 @@
     "@cssdoc/regex": "workspace:*",
     "@cssdoc/spec": "workspace:*",
     "arktype": "catalog:",
+    "css-tree": "catalog:",
     "mdast-util-from-markdown": "catalog:",
     "postcss": "catalog:"
   },
   "devDependencies": {
+    "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "esbuild": "catalog:",

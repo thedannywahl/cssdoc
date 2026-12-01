@@ -32,7 +32,7 @@ const config: UserConfig = mergeConfig(
     },
     pack: {
       // The prose subpath adds Markdown interpretation without loading postcss.
-      entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts"],
+      entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts", "src/selectors.ts"],
     },
   }),
 );
