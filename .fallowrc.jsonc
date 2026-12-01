@@ -61,6 +61,7 @@
     "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/*.data.ts",
     "docs/examples/x-banner.css",
+    "docs/archive/*/examples/x-banner.css",
   ],
   "supportEntry": [
     "packages/regex/vite.mutation.config.ts",
@@ -245,6 +246,14 @@
         "publicFiles": ["packages/spec/src/index.ts"],
       },
       {
+        "name": "config-migration",
+        "patterns": ["packages/config/src/migration.ts", "packages/config/src/migration-runner.ts"],
+        "publicFiles": [
+          "packages/config/src/migration.ts",
+          "packages/config/src/migration-runner.ts",
+        ],
+      },
+      {
         "name": "config",
         "patterns": ["packages/config/src/**"],
         "publicFiles": ["packages/config/src/index.ts", "packages/config/src/schema.ts"],
@@ -364,7 +373,12 @@
       },
       {
         "name": "docs",
-        "patterns": ["docs/.vitepress/**", "docs/examples/**", "docs/env.d.ts"],
+        "patterns": [
+          "docs/.vitepress/**",
+          "docs/examples/**",
+          "docs/archive/*/examples/**",
+          "docs/env.d.ts",
+        ],
       },
       {
         "name": "editor-examples",
@@ -393,7 +407,23 @@
         "from": "core-full",
         "allow": ["core-lite", "core-shared", "core-internal", "regex", "spec"],
       },
-      { "from": "config", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
+      {
+        "from": "config",
+        "allow": ["core-lite", "core-shared", "core-full", "config-migration", "regex", "spec"],
+      },
+      {
+        "from": "config-migration",
+        "allow": [
+          "config",
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "providers",
+          "regex",
+          "spec",
+        ],
+      },
       { "from": "index", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
       {
         "from": "providers",
@@ -617,7 +647,21 @@
   "workspaces": {
     "settings": {
       "docs": {
-        "ignoreDependencies": ["typedoc-plugin-markdown", "typedoc-vitepress-theme"],
+        // Fallow canonicalizes npm aliases to @cssdoc/* and loses their release-pinned import names.
+        "ignoreDependencies": [
+          "typedoc-plugin-markdown",
+          "typedoc-vitepress-theme",
+          "@cssdoc/codemirror-018",
+          "@cssdoc/codemirror-020",
+          "@cssdoc/core-018",
+          "@cssdoc/core-020",
+          "@cssdoc/embedded-018",
+          "@cssdoc/embedded-020",
+          "@cssdoc/index-018",
+          "@cssdoc/index-020",
+          "@cssdoc/providers-018",
+          "@cssdoc/providers-020",
+        ],
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],

@@ -4,6 +4,21 @@ Hard-won fixes and gotchas from cssdoc work, including those found in downstream
 Each entry is symptom → root cause → the durable rule. Version and PR numbers are left out; the lesson
 is timeless.
 
+## Keep release-pinned documentation inputs visible to analysis
+
+Historical playgrounds import npm aliases such as `@cssdoc/core-018`. Fallow resolves those imports
+to the canonical package name and can report the alias itself as unused. Keep the narrowly named
+alias exceptions in the docs workspace settings while those imports exist; don't remove the pinned
+runtimes or lower the dependency and health gates to silence that resolver limitation.
+
+Archived CSS examples are still authored documentation inputs. Give them the docs boundary and
+declare standalone banner examples as entries, just like the current examples.
+
+Migration validation orchestrates the index and providers, whereas config loading doesn't. Keep
+the migration files in their own boundary rather than allowing every config file to import
+providers. The native architecture regression checks both the allowed migration and forbidden
+loader paths.
+
 ## Banner presentation and release policy have different owners
 
 The docs use `vitepress-plugin-banner` for rendering, positioning, locale-aware

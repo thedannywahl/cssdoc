@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary = [];
@@ -101,6 +102,45 @@ function health(dir, gated) {
     { cwd: dir, env, encoding: "utf8" },
   );
 }
+
+test("migration orchestration can use providers without allowing loader imports across that boundary", () => {
+  const dir = fixture();
+  const { boundaries } = parseJsonc(readFileSync(resolve(".fallowrc.jsonc"), "utf8"));
+  writeFileSync(
+    join(dir, ".fallowrc.jsonc"),
+    JSON.stringify({
+      ...config,
+      entry: ["packages/config/src/index.ts"],
+      boundaries,
+    }),
+  );
+  const sources = {
+    "packages/config/src/index.ts": 'import "./migration.ts";',
+    "packages/config/src/migration.ts":
+      'import { read } from "../../providers/src/index.ts"; read();',
+    "packages/providers/src/index.ts": "export const read = () => 1;",
+  };
+  for (const [file, source] of Object.entries(sources)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), source);
+  }
+  const args = ["architecture", "--fail-on-issues", "--format", "json", "--quiet", "--no-cache"];
+  const allowed = spawnSync(binary, args, { cwd: dir, env, encoding: "utf8" });
+  expect(allowed.status).toBe(0);
+  writeFileSync(
+    join(dir, "packages/config/src/loader.ts"),
+    sources["packages/config/src/migration.ts"],
+  );
+  writeFileSync(
+    join(dir, "packages/config/src/index.ts"),
+    'import "./migration.ts"; import "./loader.ts";',
+  );
+  const forbidden = spawnSync(binary, args, { cwd: dir, env, encoding: "utf8" });
+  expect(forbidden.status).toBe(1);
+  expect(JSON.parse(forbidden.stdout).boundary_violations).toContainEqual(
+    expect.objectContaining({ from_zone: "config", to_zone: "providers" }),
+  );
+});
 
 test.each([
   ["nested", false, true],

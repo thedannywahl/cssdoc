@@ -27,7 +27,7 @@ export {
   splitPartArg,
   stripCommentFraming,
 } from "./grammar.ts";
-export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition } from "./grammar.ts";
+export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition, DocScope } from "./grammar.ts";
 export { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from "./blocks.ts";
 export type { DocCommentBlock, DocCommentSegment } from "./blocks.ts";
 export type { DocCommentHeaderAnalysis } from "./structure-boundaries.ts";
@@ -68,6 +68,8 @@ export type {
   CssDocSyntaxKind,
   CssDocTagDefinitionOptions,
   InlineCommentMode,
+  DocumentationInheritanceSettings,
+  InheritancePolicy,
   ProseMode,
   ProseSettings,
   RemarkKindSettings,
