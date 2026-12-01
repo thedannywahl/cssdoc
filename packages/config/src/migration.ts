@@ -1284,20 +1284,37 @@ function inspectAmbiguousRemarks(
   return { issues, ranges };
 }
 
-/** Reports removed legacy demo tags that require consumer integration changes. */
-function inspectLegacyDemoTags(
+/** Identifies property syntax that needs an author decision. */
+function legacyPropertySyntaxReason(tag: AuthoredDocTag): string | undefined {
+  const name = tag.name.toLowerCase();
+  if (name === "defaultvalue") {
+    return 'Review the legacy "@defaultValue": a documented default may differ from a CSS registered initial value.';
+  }
+  if (name !== "cssproperty" && name !== "property") return undefined;
+  const argument = tag.argument.trim();
+  const tail = argument.slice(firstHeaderToken(argument).length).trimStart();
+  return tail.startsWith("<")
+    ? "Review the positional property syntax and migrate it to explicit header metadata."
+    : undefined;
+}
+
+/** Reports removed demo integration and legacy property syntax needing author review. */
+function inspectLegacyUnsupportedTags(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): SourceMigrationIssue[] {
   const issues: SourceMigrationIssue[] = [];
   for (const tag of authoredDocTags(index)) {
-    if (tag.name.toLowerCase() !== "demo" || tag.span === undefined) continue;
+    const demo = tag.name.toLowerCase() === "demo";
+    const reason = demo
+      ? 'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.'
+      : legacyPropertySyntaxReason(tag);
+    if (!reason || tag.span === undefined) continue;
     const range = sourceRangeForSpan(source, tag.span);
     if (range === undefined) continue;
     issues.push({
-      code: "manual-integration-update",
-      reason:
-        'The legacy "@demo" tag and its automatic preview integration were removed; migrate the content to "@example" and update any consumer preview hook manually.',
+      code: demo ? "manual-integration-update" : "unsupported-legacy-syntax",
+      reason,
       ...range,
     });
   }
@@ -1388,6 +1405,9 @@ function legacySummaryText(
     const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
     if (proseRange === undefined || proseRange.start < range.start || proseRange.end > range.end) {
       return undefined;
+    }
+    if (tag.argument.trim()) {
+      return source.slice(range.start + tag.name.length + 1, proseRange.end).trim();
     }
     return source.slice(proseRange.start, proseRange.end);
   }
@@ -2550,7 +2570,7 @@ function inspectLegacyTagSyntax(source: string): {
       ],
       issues: [
         ...ambiguous.issues,
-        ...inspectLegacyDemoTags(source, index),
+        ...inspectLegacyUnsupportedTags(source, index),
         ...inspectLegacyModifierMetadata(source, index),
         ...inspectUnbackedLegacyModifiers(source, index),
         ...summaries.issues,

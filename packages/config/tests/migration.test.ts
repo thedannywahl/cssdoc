@@ -718,6 +718,31 @@ test.each(["Tabs switch between panels.", "- Tabs switch between panels."])(
   },
 );
 
+test.each(["\n", "\r\n"])(
+  "preserves the full legacy summary around a prose-like divider with %j line endings",
+  (newline) => {
+    const source = [
+      "/**",
+      " * @component tabs",
+      " * @summary A tabbed interface — a labelled list of panels.",
+      " */",
+      ".tabs {}",
+    ].join(newline);
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "tabs.css",
+    });
+
+    expect(result.content).toContain(
+      "@component tabs - A tabbed interface — a labelled list of panels.",
+    );
+    expect(parseCssDocs(result.content)[0]?.summary).toBe(
+      "A tabbed interface — a labelled list of panels.",
+    );
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  },
+);
+
 test("reports a legacy summary when the record already has a summary", () => {
   const source = [
     "/**",
@@ -736,6 +761,31 @@ test("reports a legacy summary when the record already has a summary", () => {
     status: "needs-review",
     issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
   });
+});
+
+test("reports legacy property syntax and defaults without conflating registered initial values", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @cssproperty --size <length> - Size.",
+    " * @defaultValue 2rem",
+    " */",
+    "@property --size { syntax: '<length>'; inherits: false; initial-value: 1rem; }",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(result.report.files[0]?.issues.map((issue) => issue.reason)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("positional property syntax"),
+      expect.stringContaining("@defaultValue"),
+    ]),
+  );
 });
 
 test("reports multiline legacy summaries without moving or dropping their prose", () => {
