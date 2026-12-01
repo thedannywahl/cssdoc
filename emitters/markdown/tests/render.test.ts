@@ -3,6 +3,24 @@ import { expect, test } from "vite-plus/test";
 
 import { renderEntry } from "../src/render.ts";
 
+test("renders documentation names with their CSS selectors", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @part .button__icon {@as glyph} - Icon.
+ * @wrapper .frame {@as shell} - Frame.
+ * @structure
+ * .button { .frame {} }
+ */
+.button {}
+.button--busy {}
+.button__icon {}
+.frame {}`);
+  const page = renderEntry(entry);
+  expect(page).toContain("`loading` (`.button--busy`)");
+  expect(page).toContain("`glyph` (`.button__icon`)");
+  expect(page).toContain("shell (.frame)");
+});
+
 test("renders member, declaration, and modifier facets with optional details", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.since = "1.0";

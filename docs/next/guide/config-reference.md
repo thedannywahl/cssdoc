@@ -645,7 +645,7 @@ Given this CSS with both a global and explicit modifier:
 Each `providers` entry requires `path`. It may point to a source stylesheet or a published `model.json`.
 Relative paths beginning with `.` resolve from the config file; package specifiers use Node resolution.
 Published models must be versioned snapshots. This prerelease accepts
-`modelSchemaVersion: "1.0.0-preview.2"` and rejects legacy arrays, unversioned `{ "entries": ... }`
+`modelSchemaVersion: "1.0.0-preview.3"` and rejects legacy arrays, unversioned `{ "entries": ... }`
 wrappers, and unsupported revisions with a regeneration message.
 
 | Property   | Type   | Purpose                                                             |

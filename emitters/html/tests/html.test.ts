@@ -22,6 +22,24 @@ const CSS = `
 .button.-color-secondary { color: blue; }
 `;
 
+test("renders documentation names alongside CSS selectors", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @part .button__icon {@as glyph} - Icon.
+ * @wrapper .frame {@as shell} - Frame.
+ * @structure
+ * .button { .frame {} }
+ */
+.button {}
+.button--busy {}
+.button__icon {}
+.frame {}`);
+  const html = renderPage(entry);
+  expect(html).toContain("<code>loading</code> (<code>.button--busy</code>)");
+  expect(html).toContain("<code>glyph</code> (<code>.button__icon</code>)");
+  expect(html).toContain("shell (<code>.frame</code>)");
+});
+
 test("private example links project to plain legacy-example text", () => {
   const css = `/** @component visible
  * @example - See {@link component:card}.

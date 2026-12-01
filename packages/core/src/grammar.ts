@@ -1218,8 +1218,9 @@ function applyPartDescription(
   descriptions: Map<string, string>,
   selectors: Map<string, string>,
   rest: string,
+  configuration: CssDocConfiguration,
 ): void {
-  const { name, selector, description } = splitPartArg(rest);
+  const { name, selector, description } = splitPartArg(rest, configuration);
   descriptions.set(name, description ?? "");
   if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
 }
@@ -1313,7 +1314,11 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   modifier: (doc, rest, _parse, _canonical, configuration) => {
     const header = modifierHeader(rest, configuration);
-    const { name: mName, selector: mSel, description: mDesc } = splitModifierArg(header.text);
+    const {
+      name: mName,
+      selector: mSel,
+      description: mDesc,
+    } = splitModifierArg(header.text, configuration);
     const body = header.hasMetadata
       ? { description: mDesc, headerMetadata: true }
       : parseModifierBody(mDesc);
@@ -1324,8 +1329,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
       doc.modifierSelectors.set(mName, mSel);
     }
   },
-  part: (doc, rest) => {
-    applyPartDescription(doc.parts, doc.partSelectors, rest);
+  part: (doc, rest, _parse, _canonical, configuration) => {
+    applyPartDescription(doc.parts, doc.partSelectors, rest, configuration);
   },
   token: (doc, rest) => {
     // Keep a boundary before a leading divider after the block header has been trimmed.
@@ -1349,8 +1354,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
     applyNamedDescription(doc.pseudoElements, rest, LEADING_PSEUDO);
   },
-  wrapper: (doc, rest) => {
-    applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
+  wrapper: (doc, rest, _parse, _canonical, configuration) => {
+    applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest, configuration);
   },
   cssproperty: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);
@@ -1607,6 +1612,33 @@ function normalizeMultilineDescription(text: string): string {
   return result.join("\n").trim();
 }
 
+/** Removes a top-level documentation-name annotation without touching CSS strings or functions. */
+function selectorDocumentationName(
+  rest: string,
+  configuration?: CssDocConfiguration,
+): { text: string; name?: string } {
+  const firstLineEnd = rest.search(FIRST_LINE_END);
+  const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
+  const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
+  const header = firstLine.slice(0, headerEnd);
+  const tags = scanSelectorHeaderMetadata(header, configuration).filter(
+    (tag) =>
+      tag.tag === "as" &&
+      tag.closed &&
+      tag.start > 0 &&
+      WHITESPACE.test(header[tag.start - 1]) &&
+      (tag.end === header.length || WHITESPACE.test(header[tag.end])),
+  );
+  const first = tags[0];
+  const value = first === undefined ? "" : header.slice(first.nameEnd, first.end - 1).trim();
+  const name = value && CSS_IDENTIFIER.exec(value)?.[0] === value ? value : undefined;
+  let text = rest;
+  for (const tag of tags.toReversed()) {
+    text = `${text.slice(0, tag.start)}${text.slice(tag.end)}`;
+  }
+  return { text, name };
+}
+
 /**
  * Parse a `@part` argument into its selector, derived name, and optional description.
  * Handles class (`.foo`), attribute (`[foo="bar"]`), ID (`#foo`), `:host`, `:host-context(…)`,
@@ -1619,7 +1651,10 @@ function normalizeMultilineDescription(text: string): string {
  * @example `@part A > B > C alias — Desc`               → `{ selector: "A > B > C", name: "alias", description: "Desc" }`
  * @example `@part A > B > C — Desc`                     → `{ selector: "A > B > C", name: "<derived from C>", description: "Desc" }`
  */
-export function splitPartArg(rest: string): {
+export function splitPartArg(
+  rest: string,
+  configuration?: CssDocConfiguration,
+): {
   /** Original selector, excluding an optional alias and description. */
   selector: string;
   /** Explicit alias or a name derived from the selector. */
@@ -1629,7 +1664,8 @@ export function splitPartArg(rest: string): {
 } {
   // Split on the description separator to isolate selector+alias from description.
 
-  const { query: selectorPlusAlias, description: parsedDescription } = splitQuery(rest);
+  const named = selectorDocumentationName(rest, configuration);
+  const { query: selectorPlusAlias, description: parsedDescription } = splitQuery(named.text);
   const description = parsedDescription || undefined;
 
   // Greedy-match the last bare [\w-]+ token as a potential alias. A CSS selector segment always
@@ -1640,7 +1676,7 @@ export function splitPartArg(rest: string): {
   if (aliasM && TRAILING_COMBINATOR.exec(requiredCapture(aliasM.groups.selector)) === null) {
     return {
       selector: requiredCapture(aliasM.groups.selector).trim(),
-      name: requiredCapture(aliasM.groups.alias),
+      name: named.name ?? requiredCapture(aliasM.groups.alias),
       description,
     };
   }
@@ -1648,11 +1684,18 @@ export function splitPartArg(rest: string): {
   // No alias — derive the name from the final compound of the (possibly chained) selector.
 
   const finalSeg = finalSelectorCompound(selectorPlusAlias) || selectorPlusAlias;
-  return { selector: selectorPlusAlias, name: deriveSelectorName(finalSeg), description };
+  return {
+    selector: selectorPlusAlias,
+    name: named.name ?? deriveSelectorName(finalSeg),
+    description,
+  };
 }
 
 /** Split a modifier tag argument into its selector, alias or derived name, and optional description. */
-export function splitModifierArg(rest: string): {
+export function splitModifierArg(
+  rest: string,
+  configuration?: CssDocConfiguration,
+): {
   /** The selector portion of the modifier argument. */
   selector: string;
   /** Explicit alias or a name derived from the selector. */
@@ -1662,9 +1705,11 @@ export function splitModifierArg(rest: string): {
 } {
   // Grab the selector with the same bracket-aware regex as splitPartArg.
 
-  const selMatch = SELECTOR.exec(rest);
+  const named = selectorDocumentationName(rest, configuration);
+  const { text } = named;
+  const selMatch = SELECTOR.exec(text);
   const selector = selMatch?.[0] ?? "";
-  const after = rest.slice(selector.length).trim();
+  const after = text.slice(selector.length).trim();
 
   // If `after` starts with a word (the alias) before the `—` separator, use it as the name.
 
@@ -1672,7 +1717,7 @@ export function splitModifierArg(rest: string): {
   if (aliasMatch) {
     return {
       selector,
-      name: requiredCapture(aliasMatch.groups.alias),
+      name: named.name ?? requiredCapture(aliasMatch.groups.alias),
       description: normalizeMultilineDescription(requiredCapture(aliasMatch.groups.description)),
     };
   }
@@ -1680,7 +1725,7 @@ export function splitModifierArg(rest: string): {
   const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(after);
   return {
     selector,
-    name: deriveModifierKey(selector),
+    name: named.name ?? deriveModifierKey(selector),
     description: descMatch
       ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
       : undefined,

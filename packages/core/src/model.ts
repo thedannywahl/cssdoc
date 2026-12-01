@@ -286,6 +286,8 @@ export type CssVisibility = "public" | "internal";
 export interface StructureNode {
   /** The node's compound selector, e.g. `.tabs`, `.tab.-selected`, or `.list:has(.tab)`. Empty string for `@scope`/`@variant`-group boundary nodes. */
   selector: string;
+  /** Documentation name supplied by `{@as ...}`, when different from the selector's derived name. */
+  name?: string;
   /**
    * How often the child may appear, from a trailing pseudo on the selector: `:optional`/`:opt` (0..1),
    * `:many` (0..n), `:one-or-more`/`:more` (1..n), a bare `:max-<n>` (0..n, capped), or a chained

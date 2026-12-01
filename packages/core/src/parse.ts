@@ -41,6 +41,8 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import {
   deriveSelectorName,
   recordNameOf,
+  splitModifierArg,
+  splitPartArg,
   stripCommentFraming,
   type DocModifier,
   type ParsedDoc,
@@ -66,7 +68,7 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
-import { matchSelectorSubject } from "./selectors.ts";
+import { matchSelectorSubject, selectorKey } from "./selectors.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -1110,8 +1112,9 @@ function createAuthoredModifier(
   matcher: ModifierMatcher,
   documentation: ModifierDocumentation,
 ): CssModifier {
-  const { prop, value } = matcher.analyze(name);
   const selector = doc.modifierSelectors.get(authoredName);
+  const sourceName = selector ? matcher.normalizeMember(splitModifierArg(selector).name) : name;
+  const { prop, value } = matcher.analyze(sourceName);
   return {
     name,
     prop,
@@ -1161,6 +1164,52 @@ function matchesAuthoredSurface(
   return !existingSelector || matchSelectorSubject(existingSelector, [subject], kind) === "found";
 }
 
+/** Replaces a derived model name while preserving its underlying selector. */
+function renameSurface<T extends { name: string }>(
+  surfaces: Map<string, T>,
+  oldName: string,
+  name: string,
+  surface: T,
+): void {
+  if (oldName === name) return;
+  surfaces.delete(oldName);
+  surface.name = name;
+  surfaces.set(name, surface);
+}
+
+/** Merges one authored modifier into its CSS-backed surface. */
+function mergeAuthoredModifier(
+  [authoredName, mdoc]: [string, DocModifier],
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): void {
+  const modName = matcher.normalizeMember(authoredName);
+  const selector = doc.modifierSelectors.get(authoredName);
+  const derivedName = selector ? matcher.normalizeMember(splitModifierArg(selector).name) : modName;
+  const existing = acc.modifiers.get(derivedName);
+  if (derivedName !== modName && acc.modifiers.has(modName)) return;
+
+  const subject = selector ?? matcher.selectorFor(modName);
+  const existingSelector = existing
+    ? (existing.selector ?? matcher.selectorFor(existing.name))
+    : undefined;
+  if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "modifier")) {
+    return;
+  }
+  const documentation = modifierDocumentation(mdoc);
+  if (existing) {
+    mergeExistingModifier(existing, mdoc, documentation, inlineMode, selector);
+    renameSurface(acc.modifiers, derivedName, modName, existing);
+  } else {
+    acc.modifiers.set(
+      modName,
+      createAuthoredModifier(modName, authoredName, mdoc, doc, matcher, documentation),
+    );
+  }
+}
+
 /** Merges authored modifier documentation only into CSS-backed surfaces. */
 function mergeAuthoredModifiers(
   doc: ParsedDoc,
@@ -1168,28 +1217,24 @@ function mergeAuthoredModifiers(
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
 ): void {
-  for (const [authoredName, mdoc] of doc.modifiers) {
-    const modName = matcher.normalizeMember(authoredName);
-    const selector = doc.modifierSelectors.get(authoredName);
-    const existing = acc.modifiers.get(modName);
-
-    const subject = selector ?? matcher.selectorFor(modName);
-    const existingSelector = existing
-      ? (existing.selector ?? matcher.selectorFor(existing.name))
-      : undefined;
-    if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "modifier")) {
-      continue;
-    }
-    const documentation = modifierDocumentation(mdoc);
-    if (existing) {
-      mergeExistingModifier(existing, mdoc, documentation, inlineMode, selector);
-    } else {
-      acc.modifiers.set(
-        modName,
-        createAuthoredModifier(modName, authoredName, mdoc, doc, matcher, documentation),
-      );
-    }
+  for (const authored of doc.modifiers) {
+    mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode);
   }
+}
+
+/** Merges prose and an explicit selector into an existing part. */
+function mergeExistingPart(
+  existing: CssPart,
+  description: string,
+  selector: string | undefined,
+  inlineMode: InlineCommentMode,
+): void {
+  existing.description = combineDescription(
+    inlineMode,
+    description || undefined,
+    existing.description,
+  );
+  if (selector && !existing.selector) existing.selector = selector;
 }
 
 /** Merge one authored part's prose and selector with any AST-derived part record. */
@@ -1200,7 +1245,9 @@ function mergePartDescription(
   acc: Collected,
   inlineMode: InlineCommentMode,
 ): void {
-  const existing = acc.parts.get(part);
+  const derivedName = selector ? splitPartArg(selector).name : part;
+  const existing = acc.parts.get(derivedName);
+  if (derivedName !== part && acc.parts.has(part)) return;
   const subject = selector ?? `.${part}`;
   const existingSelector = existing ? (existing.selector ?? `.${existing.name}`) : undefined;
   if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "part")) {
@@ -1210,12 +1257,8 @@ function mergePartDescription(
     acc.parts.set(part, { name: part, description, ...(selector ? { selector } : {}) });
     return;
   }
-  existing.description = combineDescription(
-    inlineMode,
-    description || undefined,
-    existing.description,
-  );
-  if (selector && !existing.selector) existing.selector = selector;
+  mergeExistingPart(existing, description, selector, inlineMode);
+  renameSurface(acc.parts, derivedName, part, existing);
 }
 
 /** Merge authored part descriptions with AST-derived part records. */
@@ -1387,12 +1430,16 @@ function entryConsumedTokens(doc: ParsedDoc, acc: Collected): Map<string, CssTok
   return consumedTokens;
 }
 
-/** Finds authored prose for a structure wrapper selector. */
-function wrapperDescription(doc: ParsedDoc, selector: string): string | undefined {
-  const direct = doc.wrappers.get(deriveSelectorName(selector));
-  if (direct !== undefined) return direct;
-  for (const [key, candidate] of doc.wrapperSelectors) {
-    if (candidate === selector) return doc.wrappers.get(key);
+/** Finds authored wrapper documentation by selector identity. */
+function wrapperDocumentation(
+  doc: ParsedDoc,
+  selector: string,
+): { name: string; description: string } | undefined {
+  const key = selectorKey(selector, "wrapper");
+  if (key.status !== "valid") return undefined;
+  for (const [name, description] of doc.wrappers) {
+    const candidate = selectorKey(doc.wrapperSelectors.get(name) ?? `.${name}`, "wrapper");
+    if (candidate.status === "valid" && candidate.key === key.key) return { name, description };
   }
   return undefined;
 }
@@ -1400,8 +1447,11 @@ function wrapperDescription(doc: ParsedDoc, selector: string): string | undefine
 /** Applies authored wrapper descriptions throughout a structure tree. */
 function applyWrappersToNodes(doc: ParsedDoc, nodes: StructureNode[]): void {
   for (const node of nodes) {
-    const description = wrapperDescription(doc, node.selector);
-    if (description) node.description = description;
+    const documentation = wrapperDocumentation(doc, node.selector);
+    if (documentation?.description) node.description = documentation.description;
+    if (documentation && documentation.name !== deriveSelectorName(node.selector)) {
+      node.name = documentation.name;
+    }
     applyWrappersToNodes(doc, node.children);
     for (const variant of node.variants ?? []) applyWrappersToNodes(doc, variant.nodes);
   }

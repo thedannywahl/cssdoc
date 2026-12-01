@@ -1276,6 +1276,7 @@ const STATUS_CSS = `
 .legacy-box { display: block; }
 .legacy-box.-variant-old {}
 .legacy-box.-size-sm {}
+.legacy-box.-size-small {}
 `;
 
 test("classNames is opt-in: deprecation and stage markers stay pure markdown by default", () => {
@@ -1350,7 +1351,7 @@ test("an @interaction-flagged modifier renders an Interaction marker in the Modi
   const [circle] = parseCssDocs(
     `/**\n * @component progress-circle\n` +
       ` * @modifier -should-animate {@interaction} — Toggled while the ring grows.\n */\n` +
-      `.progress-circle {}`,
+      `.progress-circle {}\n.progress-circle.-should-animate {}`,
     { modifierConvention: "rscss" },
   );
   const md = renderEntry(circle);

@@ -13,6 +13,7 @@ import {
   type CssPropertyDeclared,
   type ExampleFilter,
   parseDocComment,
+  splitModifierArg,
 } from "@cssdoc/core";
 import { type CssParse, dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import {
@@ -1300,8 +1301,11 @@ export class CssDocLanguageService {
   ): LspHover | undefined {
     let index: CssDocIndex;
     try {
+      const scope = this.scopeForPath(path);
       index = createIndex(text, {
-        configuration: this.scopeForPath(path).configuration,
+        configuration: scope.configuration,
+        modifierConvention:
+          scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
         parse: parse ?? resolveParser(dialectForFilename(path)),
       });
     } catch {
@@ -1354,8 +1358,11 @@ export class CssDocLanguageService {
     const entry = base ? index.componentForClass(base) : undefined;
     if (!base || !entry) return undefined;
     const selector = `[class${attr.op}="${attr.value}"]`;
-    const modifier = entry.modifiers.find((item) => selectorDefines(selector, `.${item.name}`));
-    return modifier ? card(base, modifier.name, index) : undefined;
+    const modifier = entry.modifiers.find((item) =>
+      selectorDefines(selector, item.selector ?? `.${item.name}`),
+    );
+    const name = modifier?.selector ? splitModifierArg(modifier.selector).name : modifier?.name;
+    return name ? card(base, name, index) : undefined;
   }
 
   private externalClassHover(

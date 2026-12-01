@@ -117,6 +117,7 @@ const model = scope(
     StructureNode: {
       "+": "reject",
       selector: "string",
+      "name?": "string",
       children: "StructureNode[]",
       "cardinality?": "Cardinality",
       "scope?": "string",

@@ -20,6 +20,22 @@ test("recognizes selector metadata only outside CSS strings and nested functions
   expect(scanSelectorHeaderMetadata('@part [data-label="{@as hidden}"]')).toEqual([]);
 });
 
+test("reads documentation names without changing tag-shaped CSS string content", () => {
+  const selector = '[data-label="{@as hidden}"]:is(.action, .submit)';
+  expect(splitPartArg(`${selector} {@as label} - Action.`)).toEqual({
+    selector,
+    name: "label",
+    description: "Action.",
+  });
+  expect(splitModifierArg(".card--busy {@as loading} - Busy.")).toEqual({
+    selector: ".card--busy",
+    name: "loading",
+    description: "Busy.",
+  });
+  expect(splitPartArg(".item {@as invalid name} - Text.").name).toBe("item");
+  expect(splitPartArg(".item - {@as literal} text.").description).toBe("{@as literal} text.");
+});
+
 test("parses modifier status markers and selector aliases", () => {
   const doc = parsePlainDocComment(`/**
  * @component card

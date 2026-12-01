@@ -110,7 +110,8 @@ function structureList(nodes: StructureNode[]): string {
           .join("");
         return `<li>(choose one)<ul>${alts}</ul></li>`;
       }
-      return `<li>${code(n.selector)}${structureList(n.children)}</li>`;
+      const label = n.name ? `${esc(n.name)} (${code(n.selector)})` : code(n.selector);
+      return `<li>${label}${structureList(n.children)}</li>`;
     })
     .join("");
   return `<ul>${items}</ul>`;
@@ -253,7 +254,10 @@ function modifierRow(
 ): string[] {
   const details = modifierStatusDetails(modifier, targeted);
   const description = details.length > 0 ? details.join(" ") : prose(modifier.description) || "—";
-  return [code(`.${modifier.name}`), description];
+  const label = modifier.selector
+    ? `${code(modifier.name)} (${code(modifier.selector)})`
+    : code(`.${modifier.name}`);
+  return [label, description];
 }
 
 /** Renders annotation, modifier, part, and pseudo-element tables. */
@@ -290,7 +294,10 @@ function htmlMemberSections(
     "Parts",
     table(
       ["Part", "Description"],
-      entry.parts.map((p) => [code(`.${p.name}`), prose(p.description) || "—"]),
+      entry.parts.map((p) => [
+        p.selector ? `${code(p.name)} (${code(p.selector)})` : code(`.${p.name}`),
+        prose(p.description) || "—",
+      ]),
     ),
   );
   section(

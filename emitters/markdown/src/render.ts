@@ -487,6 +487,7 @@ function structureLabel(
     base = `${base} + ${colocName}`;
     kind = "component";
   }
+  if (node.name) base = `${node.name} (${base})`;
   const tags = [kind, node.cardinality ? cardinalityToken(node.cardinality) : undefined].filter(
     Boolean,
   );
@@ -919,6 +920,11 @@ function modifierSections(
   }
 }
 
+/** Renders a documentation name alongside its selector when explicit. */
+function surfaceLabel(item: { name: string; selector?: string }): string {
+  return item.selector ? `${code(item.name)} (${code(item.selector)})` : code(`.${item.name}`);
+}
+
 /** Renders a modifier row with its status, interaction, or affects marker. */
 function modifierRow(
   m: CssDocEntry["modifiers"][number],
@@ -935,7 +941,7 @@ function modifierRow(
   }
   if (m.interaction) return interactionModifierRow(m, options);
   if (m.affects?.length) return affectsModifierRow(m, options);
-  return [`\`.${m.name}\``, cell(m.description)];
+  return [surfaceLabel(m), cell(m.description)];
 }
 
 /** Formats the interaction marker for one modifier row. */
@@ -945,7 +951,7 @@ function interactionModifierRow(
 ): string[] {
   const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
   const cellText = modifier.description ? `${marker} — ${escProse(modifier.description)}` : marker;
-  return [`\`.${modifier.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  return [surfaceLabel(modifier), cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
 /** Formats the affects marker and any resolved component links for one modifier row. */
@@ -962,7 +968,7 @@ function affectsModifierRow(
     return affect.description ? `${target} — ${escProse(affect.description)}` : target;
   });
   const cellText = `${marker}: ${notes.join("; ")}`;
-  return [`\`.${modifier.name}\``, cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  return [surfaceLabel(modifier), cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
 /** Formats a modifier deprecation marker and its replacement advice. */
@@ -1024,7 +1030,7 @@ function modifierStatusRow(
     aliasModifierNote(alias, options, targeted),
     ...(m.description && !aliasFromDescription ? [escProse(m.description)] : []),
   ].filter((note): note is string => note !== undefined);
-  return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
+  return [surfaceLabel(m), notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
 }
 
 /** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
@@ -1033,7 +1039,7 @@ function memberSections(entry: CssDocEntry, fragments: Fragments): void {
     fragments.parts,
     "Parts",
     ["Part", "Description"],
-    entry.parts.map((part) => [`\`.${part.name}\``, cell(part.description)]),
+    entry.parts.map((part) => [surfaceLabel(part), cell(part.description)]),
   );
   appendTableSection(
     fragments.shadowParts,

@@ -1252,24 +1252,45 @@ test("attribute modifiers match equivalent CSS spacing and quoting", () => {
 });
 
 test("unbacked attribute modifier diagnostics preserve the authored selector", () => {
-  const index = createIndex(`/** @component card
+  const indexed = createIndex(`/** @component card
  * @modifier [data-variant=ghost] - Ghost variant.
  */
 .card {}`);
-  const diagnostic = lintModel(index).find(
+  const diagnostic = lintModel(indexed).find(
     ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
   );
   expect(diagnostic?.message).toContain("[data-variant=ghost]");
   expect(diagnostic?.span?.start.line).toBe(2);
 });
 
+test("renamed modifiers remain addressable by their CSS class", () => {
+  const indexed = createIndex(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Loading.
+ * @part .button__icon {@as glyph} - Icon.
+ */
+.button {}
+.button--busy {}
+.button__icon {}`);
+  expect(indexed.isModifier("button", "button--busy")).toBe(true);
+  expect(indexed.isModifier("button", "loading")).toBe(false);
+  expect(completeClasses("button", indexed).map(({ label }) => label)).toContain("button--busy");
+  expect(hoverForClass("button", "button--busy", indexed)?.contents).toContain("Loading.");
+  expect(
+    checkClassUsage(
+      [{ base: "button", tokens: ["button", "button__icon"], token: "button__icon" }],
+      indexed,
+    ).map(({ rule }) => rule),
+  ).not.toContain("unknown-part");
+  expect(lintModel(indexed).map(({ rule }) => rule)).not.toContain("surface-not-found");
+});
+
 test("a same-named class does not satisfy an authored attribute modifier", () => {
-  const index = createIndex(`/** @component card
+  const indexed = createIndex(`/** @component card
  * @modifier [data-mode] card--grid - Grid mode.
  */
 .card {}
 .card--grid {}`);
-  const diagnostic = lintModel(index).find(
+  const diagnostic = lintModel(indexed).find(
     ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
   );
   expect(diagnostic?.message).toContain("[data-mode]");

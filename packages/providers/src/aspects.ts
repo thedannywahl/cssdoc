@@ -15,6 +15,7 @@ import {
   parseStructureRecordRef as parseBaseStructureRecordRef,
   selectExampleIndices,
   splitModifierArg,
+  splitPartArg,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
 import {
@@ -618,7 +619,7 @@ function structureKnownClasses(info: RecordInfo, context: RecordModelContext): S
       ...(part.selector ? structureClasses(part.selector) : []),
       ...(part.modifiers ?? []).map((modifier) => modifier.name),
     ]),
-    ...[...info.authoredParts.values()].flatMap(structureClasses),
+    ...[...info.authoredParts.values()].flatMap((selector) => structureClasses(selector)),
     ...entry.shadowParts.map((part) => stripDot(part.name)),
     ...entry.states.map((state) => state.name),
     ...entry.modifiers.map((modifier) => modifier.name),
@@ -1973,7 +1974,7 @@ function modifierMemberDiagnostics(
   modifier: RecordInfo["entry"]["modifiers"][number],
   index: CssDocIndex,
 ): Diagnostic[] {
-  const selector = index.matcher.selectorFor(modifier.name);
+  const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
   return [
     ...undocumentedModifierDiagnostic(info, modifier, selector, index),
     ...modifierAliasDiagnostics(info, modifier, selector),
@@ -2072,6 +2073,11 @@ function modifierHoverDetails(
   return lines;
 }
 
+/** Returns the modifier's CSS member name rather than its documentation name. */
+function modifierUsageName(modifier: RecordInfo["entry"]["modifiers"][number]): string {
+  return modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
+}
+
 /** Provides model, usage, completion, hover, and definition aspects for modifiers. */
 export const modifier = {
   /** Check modifier documentation and selector drift across indexed records. */
@@ -2132,33 +2138,33 @@ export const modifier = {
     for (const globalRecord of index.records) {
       if (!globalRecord.entry.global || globalRecord.entry === entry) continue;
       for (const m of globalRecord.entry.modifiers) {
-        const key = index.matcher.normalizeMember(m.name);
+        const key = index.matcher.normalizeMember(modifierUsageName(m));
         if (!globalByName.has(key)) globalByName.set(key, m);
       }
     }
 
     const direct = entry.modifiers.map((m) => {
-      const key = index.matcher.normalizeMember(m.name);
+      const key = index.matcher.normalizeMember(modifierUsageName(m));
       const global = globalByName.get(key);
       const resolved = global && index.globalPrecedence === "global" ? global : m;
       globalByName.delete(key);
       return {
-        label: m.name,
+        label: modifierUsageName(m),
         kind: "modifier" as const,
         detail: resolved.prop,
         documentation: resolved.description,
         deprecated: Boolean(resolved.deprecated),
-        sortText: `0-${m.name}`,
+        sortText: `0-${modifierUsageName(m)}`,
       };
     });
 
     const global = [...globalByName.values()].map((m) => ({
-      label: m.name,
+      label: modifierUsageName(m),
       kind: "modifier" as const,
       detail: m.prop,
       documentation: m.description ? `${m.description} (global)` : "(global)",
       deprecated: Boolean(m.deprecated),
-      sortText: `1-${m.name}`,
+      sortText: `1-${modifierUsageName(m)}`,
     }));
 
     return [...direct, ...global];
@@ -2167,10 +2173,15 @@ export const modifier = {
   /** Render hover content for a directly documented modifier, when found. */
   hover(base: string, token: string, index: CssDocIndex): Hover | undefined {
     const entry = index.componentForClass(base);
-    const m = entry?.modifiers.find((x) => x.name === index.matcher.normalizeMember(token));
+    const m = entry?.modifiers.find((item) =>
+      index.matcher.matchesModifier(
+        index.matcher.normalizeMember(modifierUsageName(item)),
+        index.matcher.normalizeMember(token),
+      ),
+    );
     if (!m) return undefined;
     const lines = [
-      `${codeSpan(index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry!.className)}`,
+      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry!.className)}`,
       ...modifierHoverDetails(m, index),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
@@ -2913,7 +2924,9 @@ export function partUsage(usage: ClassUsage, index: CssDocIndex): Diagnostic[] {
   if (!entry) return [];
   const name = stripDot(usage.token);
   const known = entry.parts.some(
-    (p) => p.name === name || p.modifiers?.some((m) => m.name === name),
+    (p) =>
+      (p.selector ? splitPartArg(p.selector).name : p.name) === name ||
+      p.modifiers?.some((m) => m.name === name),
   );
   if (known) return [];
   return [

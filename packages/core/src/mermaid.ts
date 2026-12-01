@@ -233,7 +233,8 @@ function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions)
   const slot = classifySlot(node);
   if (slot) return slot;
   // A root has no incoming edge to carry its cardinality, so it rides the label instead.
-  return isRoot ? classifyRoot(node, options) : classifyNonRoot(node, options);
+  const classified = isRoot ? classifyRoot(node, options) : classifyNonRoot(node, options);
+  return node.name ? { ...classified, label: `${node.name} (${classified.label})` } : classified;
 }
 
 /**

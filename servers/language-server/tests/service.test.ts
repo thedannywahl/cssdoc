@@ -658,6 +658,28 @@ test("embedded hover: var() chain resolves, [class*] shows the family, a sibling
   expect(sibHover).toContain("close-button");
 });
 
+test("class attribute hover resolves a renamed modifier by its selector", () => {
+  const css = `/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ */
+.button {}
+.button--busy {}
+.button[class*="button--busy"] {}`;
+  const service = new CssDocLanguageService(createIndex(css));
+  const offset = css.indexOf("[class*=") + 3;
+  const before = css.slice(0, offset);
+  const hover = service.hover(
+    css,
+    {
+      line: before.split("\n").length - 1,
+      character: offset - (before.lastIndexOf("\n") + 1),
+    },
+    "button.css",
+    "css",
+  );
+  expect(hover?.contents).toContain("Busy.");
+});
+
 test("diagnostics parse a .scss document through the SCSS dialect", () => {
   const scss = `$brand: #06c;
 // a scss line comment
@@ -1020,7 +1042,7 @@ test("a scope's providers resolve @global modifiers in classUsage diagnostics (n
   // The upstream provider documents a `@global` spacing utility,
   // never authored anywhere in the consumer's own scope.
   const providerEntries = parseCssDocs(
-    "/**\n * @utility spacing\n * @global\n * @modifier --p-lg — Large padding.\n */\n.spacing {}",
+    "/**\n * @utility spacing\n * @global\n * @modifier --p-lg — Large padding.\n */\n.spacing {}\n.spacing.--p-lg {}",
     { modifierConvention: "rscss" },
   );
   const own = createIndex("/**\n * @component card\n * @summary A card.\n */\n.card {}", {

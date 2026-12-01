@@ -963,18 +963,24 @@ export class CssDocIndex {
     return this.byName.get(name)?.entry.structureVariants;
   }
 
-  /** The documented modifier matching `wanted` on `base`, preferring the base's own definition or
-   * the global one per `globalPrecedence` when both a base and a global record define it. */
-  private matchedModifier(base: string, wanted: string): CssModifier | undefined {
-    const baseModifier = this.byClass
-      .get(stripDot(base))
-      ?.entry.modifiers.find((m) => this.matcher.matchesModifier(m.name, wanted));
+  /**
+   * Finds a modifier by its CSS member name, honoring global precedence.
+   *
+   * @param base - Record base class, with or without a leading dot.
+   * @param wanted - Modifier class token or attribute expression.
+   * @returns The matching modifier, including its documentation name.
+   */
+  modifierFor(base: string, wanted: string): CssModifier | undefined {
+    const normalized = this.matcher.normalizeMember(wanted);
+    const matches = (modifier: CssModifier): boolean => {
+      const name = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
+      return this.matcher.matchesModifier(this.matcher.normalizeMember(name), normalized);
+    };
+    const baseModifier = this.byClass.get(stripDot(base))?.entry.modifiers.find(matches);
     let globalModifier: CssModifier | undefined;
     for (const record of this.records) {
       if (!record.entry.global) continue;
-      globalModifier = record.entry.modifiers.find((m) =>
-        this.matcher.matchesModifier(m.name, wanted),
-      );
+      globalModifier = record.entry.modifiers.find(matches);
       if (globalModifier) break;
     }
     return this.globalPrecedence === "global"
@@ -992,7 +998,7 @@ export class CssDocIndex {
    * @returns Whether a matching base-specific or global modifier exists.
    */
   isModifier(base: string, modifier: string): boolean {
-    return this.matchedModifier(base, this.matcher.normalizeMember(modifier)) !== undefined;
+    return this.modifierFor(base, this.matcher.normalizeMember(modifier)) !== undefined;
   }
 
   /**
@@ -1014,7 +1020,7 @@ export class CssDocIndex {
         note?: string;
       }
     | undefined {
-    return this.matchedModifier(base, this.matcher.normalizeMember(modifier))?.deprecated;
+    return this.modifierFor(base, this.matcher.normalizeMember(modifier))?.deprecated;
   }
 
   /**
@@ -1036,7 +1042,7 @@ export class CssDocIndex {
         note?: string;
       }
     | undefined {
-    return this.matchedModifier(base, this.matcher.normalizeMember(modifier))?.alias;
+    return this.modifierFor(base, this.matcher.normalizeMember(modifier))?.alias;
   }
 
   /** Every declared custom property, paired with the record that declares it (for `var(...)` completion). */

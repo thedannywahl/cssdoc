@@ -76,13 +76,20 @@ function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[
 
 /** Renders one modifier and its optional relationship or description. */
 function modifier(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string {
-  const selector = `-${stripDash(m.name)}`;
+  const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
   const tags = modifierTags(m, targeted);
   if (tags.length > 0) {
-    return `\`${selector}\` (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
+    return `${label} (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
   const desc = clean(m.description);
-  return desc ? `\`${selector}\` (${desc})` : `\`${selector}\``;
+  return desc ? `${label} (${desc})` : label;
+}
+
+/** Renders a part's documentation name and its CSS selector, when explicit. */
+function part(p: CssDocEntry["parts"][number]): string {
+  const label = p.selector ? `\`${p.name}\` (\`${p.selector}\`)` : `\`.${p.name}\``;
+  const description = clean(p.description);
+  return description ? `${label} (${description})` : label;
 }
 
 /**
@@ -159,13 +166,7 @@ function appendDigestCommonFacets(
     "Refs",
     refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``),
   );
-  appendDigestFacet(
-    lines,
-    "Parts",
-    e.parts.map((p) =>
-      clean(p.description) ? `\`.${p.name}\` (${clean(p.description)})` : `\`.${p.name}\``,
-    ),
-  );
+  appendDigestFacet(lines, "Parts", e.parts.map(part));
   appendDigestFacet(
     lines,
     "Shadow parts",

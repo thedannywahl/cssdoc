@@ -130,7 +130,7 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   component: new Set(["private"]),
   utility: new Set(["private"]),
   declaration: new Set(["private"]),
-  modifier: new Set(["interaction", "global", "deprecated", "replacement", "alias"]),
+  modifier: new Set(["as", "interaction", "global", "deprecated", "replacement", "alias"]),
   part: new Set(["as"]),
   wrapper: new Set(["as"]),
   cssproperty: new Set(["syntax", "initial", "inherits"]),

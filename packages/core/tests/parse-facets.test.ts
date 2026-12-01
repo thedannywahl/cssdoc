@@ -165,6 +165,48 @@ test("does not apply attribute documentation to a different same-named class", (
   expect(entry.modifiers.find(({ name }) => name === "menu--grid")?.description).toBeUndefined();
 });
 
+test("names the same CSS-backed modifier and part with header metadata", () => {
+  const [entry] = parseCssDocs(
+    `/** @component button - Button.
+ * @modifier .button--busy {@as loading} {@interaction} - Loading.
+ * @part .button__icon {@as glyph} - Icon.
+ */
+.button {}
+.button--busy {}
+.button__icon {}`,
+    { modifierConvention: "bem" },
+  );
+  expect(entry.modifiers).toHaveLength(1);
+  expect(entry.modifiers[0]).toMatchObject({
+    name: "loading",
+    selector: ".button--busy",
+    prop: "busy",
+    description: "Loading.",
+    interaction: true,
+  });
+  expect(entry.parts).toHaveLength(1);
+  expect(entry.parts[0]).toMatchObject({
+    name: "glyph",
+    selector: ".button__icon",
+    description: "Icon.",
+  });
+});
+
+test("names wrapper structure nodes without changing their selectors", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card.
+ * @wrapper [data-slot="body"] {@as content} - Body wrapper.
+ * @structure
+ * .card { [data-slot=body] {} }
+ */
+.card {}
+.card [data-slot=body] {}`);
+  expect(entry.structure?.[0].children[0]).toMatchObject({
+    selector: "[data-slot=body]",
+    name: "content",
+    description: "Body wrapper.",
+  });
+});
+
 test("does not apply an element declaration with invalid profile metadata to the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact mode} - Invalid profile.

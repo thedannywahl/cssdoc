@@ -25,6 +25,7 @@ const CSS = `
 .button.-color-secondary { color: blue; }
 .button.-variant-old { color: gray; }
 .button.-size-sm { font-size: 0.875rem; }
+.button.-size-small { font-size: 0.875rem; }
 @scope (.button) { :scope > .icon { width: 1em; } }
 .button:state(loading) { opacity: 0.5; }
 @property --button-radius { syntax: "<length>"; inherits: false; }
@@ -35,6 +36,19 @@ const CSS = `
  */
 .m-sm { margin: 0.5rem; }
 `;
+
+test("includes documentation names and CSS selectors in the digest", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @part .button__icon {@as glyph} - Icon.
+ */
+.button {}
+.button--busy {}
+.button__icon {}`);
+  const out = renderLlms([entry]);
+  expect(out).toContain("`loading` (`.button--busy`) (Busy.)");
+  expect(out).toContain("`glyph` (`.button__icon`) (Icon.)");
+});
 
 test("renders a compact per-component digest with a title and blockquote", () => {
   const out = renderLlms(parseCssDocs(CSS), { title: "My CSS", intro: "Class-based styles." });
