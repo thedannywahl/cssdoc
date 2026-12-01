@@ -154,7 +154,7 @@ const SHA256: RegExp = /^[a-f\d]{64}$/u;
 const HOST_CONFIG_JSON_PATH: RegExp = /\.jsonc?$/iu;
 /** Matches the legacy comma-separated member-name list. */
 const LEGACY_MEMBER_NAMES: RegExp = /^[\w-]+(?:\s*,\s*[\w-]+)*$/u;
-/** Matches the legacy trailing positional part or wrapper name. */
+/** Matches a legacy trailing positional surface name. */
 const LEGACY_SURFACE_ALIAS: RegExp = /(?<!\s)\s+[\w-]+$/u;
 /** A final combinator belongs to the selector, not to an alias. */
 const LEGACY_TRAILING_COMBINATOR: RegExp = /[>~+]\s*$/u;
@@ -2332,12 +2332,18 @@ function inspectLegacyNames(
 }
 
 /** Migrates positional surface names only when the CSS distinguishes them from descendants. */
-function legacySurfaceAliasArgument(
-  tag: AuthoredDocTag,
-):
-  | { kind: "part" | "wrapper"; argument: string; selector: string; match: RegExpExecArray }
+function legacySurfaceAliasArgument(tag: AuthoredDocTag):
+  | {
+      kind: "part" | "wrapper" | "modifier";
+      argument: string;
+      selector: string;
+      match: RegExpExecArray;
+    }
   | undefined {
-  if ((tag.name !== "part" && tag.name !== "wrapper") || tag.headerMetadata.length > 0) {
+  if (
+    (tag.name !== "part" && tag.name !== "wrapper" && tag.name !== "modifier") ||
+    tag.headerMetadata.length > 0
+  ) {
     return undefined;
   }
   const argument = tag.argument.trim();
@@ -2365,6 +2371,20 @@ function legacySurfaceAliasEdit(
 }
 
 /** Checks CSS evidence and reports ambiguous positional surface names. */
+function legacySurfaceFullMatch(
+  candidate: NonNullable<ReturnType<typeof legacySurfaceAliasArgument>>,
+  selectors: readonly string[],
+): ReturnType<typeof matchSelectorSubject> {
+  if (
+    candidate.kind === "modifier" &&
+    selectorKey(candidate.argument, candidate.kind).status === "invalid"
+  ) {
+    return "missing";
+  }
+  return matchSelectorSubject(candidate.argument, selectors, candidate.kind);
+}
+
+/** Checks CSS evidence and reports ambiguous positional surface names. */
 function inspectLegacySurfaceAlias(
   source: string,
   tag: AuthoredDocTag,
@@ -2375,7 +2395,7 @@ function inspectLegacySurfaceAlias(
   if (!candidate) return empty;
   const { kind, argument, selector, match } = candidate;
   const selectors = record.selectorSources ?? [];
-  const full = matchSelectorSubject(argument, selectors, kind);
+  const full = legacySurfaceFullMatch(candidate, selectors);
   const prefix = matchSelectorSubject(selector, selectors, kind);
   const range = tag.span && sourceRangeForSpan(source, tag.span);
   if (!range) return empty;

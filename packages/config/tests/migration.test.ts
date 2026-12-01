@@ -18,16 +18,19 @@ test("migrates CSS-backed positional part names and preserves ambiguous descenda
   const source = `/** @component card
  * @part .content body - Body.
  * @wrapper #dismiss close - Dismiss.
+ * @modifier [data-mode] busy - Busy.
  * @part .card span - Label.
  */
 .card {}
 .content {}
 #dismiss {}
+[data-mode] {}
 .card span {}`;
   const options = { sourceVersion: "0.20.x", path: "card.css" } as const;
   const result = migrateCssDocDirectivesText(source, options);
   expect(result.content).toContain("@part .content {@as body} - Body.");
   expect(result.content).toContain("@wrapper #dismiss {@as close} - Dismiss.");
+  expect(result.content).toContain("@modifier [data-mode] {@as busy} - Busy.");
   expect(result.content).toContain("@part .card span - Label.");
   expect(
     result.report.files[0]?.issues.some(
