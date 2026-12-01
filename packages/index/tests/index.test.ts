@@ -532,6 +532,19 @@ test("named member resolution uses pre-deduplication occurrences and their spans
   expect(record.entry.slots).toEqual([]);
 });
 
+test("indexes selector header tags without interpreting CSS string contents as tags", () => {
+  const index = createIndex(`/** @component card - Card.
+ * @part [data-label="{@unknown hidden}"] {@as label} - See {@unknown prose}.
+ */ .card {}
+.card [data-label="{@unknown hidden}"] {}`);
+  const tag = index.records[0].authoredDocTags?.find(({ name }) => name === "part");
+  expect(tag?.headerMetadata.map(({ tag: name }) => name)).toEqual(["as"]);
+  expect(
+    tag?.headerText.slice(tag.headerMetadata[0].nameEnd, tag.headerMetadata[0].end - 1).trim(),
+  ).toBe("label");
+  expect(tag?.inlineTagCandidates.map(({ name }) => name)).toEqual(["as", "unknown"]);
+});
+
 test("selector members match CSS identities against complete original occurrences", () => {
   const index = createIndex("/** @component button */ .button {}");
   const record = index.records[0];

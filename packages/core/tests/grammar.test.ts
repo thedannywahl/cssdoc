@@ -9,6 +9,16 @@ import {
   splitModifierArg,
   splitPartArg,
 } from "../src/grammar.ts";
+import { scanSelectorHeaderMetadata } from "../src/inline.ts";
+
+test("recognizes selector metadata only outside CSS strings and nested functions", () => {
+  const header =
+    '@part :is([data-label="{@as hidden}"], [data-other="x"]) {@as visible} {@private}';
+  const metadata = scanSelectorHeaderMetadata(header);
+  expect(metadata.map(({ tag }) => tag)).toEqual(["as", "private"]);
+  expect(header.slice(metadata[0].nameEnd, metadata[0].end - 1).trim()).toBe("visible");
+  expect(scanSelectorHeaderMetadata('@part [data-label="{@as hidden}"]')).toEqual([]);
+});
 
 test("parses modifier status markers and selector aliases", () => {
   const doc = parsePlainDocComment(`/**

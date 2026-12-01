@@ -40,6 +40,8 @@ import {
   fencedProseRanges,
   inlineCodeRanges,
   scanInlineMetadata,
+  scanSelectorHeaderCandidates,
+  scanSelectorHeaderMetadata,
   scanInlineTagCandidatesOutsideCode,
   splitModifierArg,
   splitPartArg,
@@ -602,6 +604,47 @@ function authoredTagProse(
   };
 }
 
+/** Selects CSS-aware scanning for selector-backed tag headers. */
+function authoredHeaderMetadata(
+  header: string,
+  canonicalName: string | undefined,
+  configuration: CssDocConfiguration,
+): InlineTag[] {
+  return ["modifier", "part", "wrapper"].includes(canonicalName ?? "")
+    ? scanSelectorHeaderMetadata(header, configuration)
+    : scanInlineMetadata(header, configuration);
+}
+
+/** Collects inline candidates while respecting CSS selector-header boundaries. */
+function authoredInlineCandidates(
+  text: string,
+  header: string,
+  canonicalName: string | undefined,
+  configuration: CssDocConfiguration,
+): AuthoredDocTag["inlineTagCandidates"] {
+  const selectorHeader = ["modifier", "part", "wrapper"].includes(canonicalName ?? "");
+  const bodyStart = selectorHeader ? header.length : 0;
+  const body = text.slice(bodyStart);
+  const candidates = [
+    ...(selectorHeader ? scanSelectorHeaderCandidates(header, configuration) : []),
+    ...scanInlineTagCandidatesOutsideCode(
+      body,
+      protectedAuthoredCodeRanges(body),
+      configuration,
+    ).map((candidate) => ({
+      ...candidate,
+      start: candidate.start + bodyStart,
+      end: candidate.end + bodyStart,
+    })),
+  ];
+  return candidates.map(({ name, start, end }) => ({
+    name,
+    start,
+    end,
+    known: configuration.tryGetTagDefinition(name) !== undefined,
+  }));
+}
+
 /** Collects source-preserving syntax and support state for one authored tag. */
 function authoredDocTag(
   block: DocCommentBlock,
@@ -626,21 +669,17 @@ function authoredDocTag(
     ...(canonicalName === undefined ? {} : { canonicalName }),
     text: block.text,
     headerText,
-    headerMetadata: scanInlineMetadata(headerText, configuration),
+    headerMetadata: authoredHeaderMetadata(headerText, canonicalName, configuration),
     argument: authoredTagArgument(block, tagEnd),
     proseText: authoredTagProseText(block),
     ...(prose === undefined ? {} : { prose }),
     hasDivider: block.header !== undefined,
-    inlineTagCandidates: scanInlineTagCandidatesOutsideCode(
+    inlineTagCandidates: authoredInlineCandidates(
       block.text,
-      protectedAuthoredCodeRanges(block.text),
+      headerText,
+      canonicalName,
       configuration,
-    ).map(({ name: candidateName, start: candidateStart, end: candidateEnd }) => ({
-      name: candidateName,
-      start: candidateStart,
-      end: candidateEnd,
-      known: configuration.tryGetTagDefinition(candidateName) !== undefined,
-    })),
+    ),
     ...support,
     ...(remarkKind === undefined ? {} : { remarkKind }),
     ...(exampleLabels === undefined ? {} : { exampleLabels }),

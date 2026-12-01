@@ -304,6 +304,84 @@ export function scanInlineMetadata(
   return scanInlineTagsInScope(text, configuration, true);
 }
 
+/** Tracks brackets and functions in a selector header. */
+function updateSelectorHeaderStack(stack: string[], char: string): void {
+  if (char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) stack.push(char);
+  else if (
+    (char === BRACKET_CLOSE_CHAR && stack.at(-1) === BRACKET_OPEN_CHAR) ||
+    (char === PAREN_CLOSE_CHAR && stack.at(-1) === PAREN_OPEN_CHAR)
+  ) {
+    stack.pop();
+  }
+}
+
+/**
+ * Scan inline-tag-shaped tokens outside CSS strings, brackets, and functions.
+ *
+ * @param text - Selector header text without its prose.
+ * @param configuration - Active tag vocabulary.
+ * @returns Top-level candidate ranges in source order.
+ */
+export function scanSelectorHeaderCandidates(
+  text: string,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): InlineTagCandidate[] {
+  const result: InlineTagCandidate[] = [];
+  const state: CssLexicalState = { comment: false, escaped: false };
+  const stack: string[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const consumed =
+      consumeCssLexical(text, index, state) || startCssQuoteOrComment(text, index, state);
+    if (consumed) {
+      index += consumed - 1;
+      continue;
+    }
+    if (stack.length === 0) {
+      const candidate = selectorHeaderCandidate(text, index, configuration);
+      if (candidate) {
+        result.push(candidate);
+        index = candidate.end - 1;
+        continue;
+      }
+    }
+    updateSelectorHeaderStack(stack, text[index]);
+  }
+  return result;
+}
+
+/** Reads one top-level selector header candidate. */
+function selectorHeaderCandidate(
+  text: string,
+  start: number,
+  configuration: CssDocConfiguration,
+): InlineTagCandidate | undefined {
+  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
+  const name = NAME.exec(text.slice(start + 2))?.groups.name;
+  if (!name) return undefined;
+  const nameEnd = start + 2 + name.length;
+  const definition = configuration.tryGetTagDefinition(name);
+  const { end } = inlineTagEnd(text, nameEnd, definition?.canonicalName === "link");
+  const closed = end < text.length;
+  return { start, end: closed ? end + 1 : end, nameEnd, name, closed };
+}
+
+/**
+ * Scan recognized metadata outside CSS strings, brackets, and functions.
+ *
+ * @param text - Selector header text without its prose.
+ * @param configuration - Active tag vocabulary.
+ * @returns Top-level metadata ranges in source order.
+ */
+export function scanSelectorHeaderMetadata(
+  text: string,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): InlineTag[] {
+  return scanSelectorHeaderCandidates(text, configuration).flatMap(({ start }) => {
+    const scanned = inlineTagAt(text, start, configuration, true);
+    return scanned ? [scanned.tag] : [];
+  });
+}
+
 /** Scans tags in the selected prose or header-metadata scope. */
 function scanInlineTagsInScope(
   text: string,

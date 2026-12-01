@@ -40,6 +40,8 @@ export {
   parseInlineLink,
   scanInlineTagCandidatesOutsideCode,
   scanInlineMetadata,
+  scanSelectorHeaderCandidates,
+  scanSelectorHeaderMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
 } from "./inline.ts";

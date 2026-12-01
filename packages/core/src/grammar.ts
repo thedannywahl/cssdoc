@@ -74,7 +74,7 @@ import {
 import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
+import { scanInlineMetadata, scanInlineTags, scanSelectorHeaderMetadata } from "./inline.ts";
 import type {
   CssElementDeclaration,
   CssParse,
@@ -691,17 +691,17 @@ function modifierHeader(
   const firstLineEnd = rest.search(FIRST_LINE_END);
   const firstLine = rest.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
   const headerEnd = analyzeDocCommentHeader(firstLine, 0)?.dividerStart ?? firstLine.length;
-  const tail = firstLine.slice(selector.length, headerEnd);
-  const tags = scanInlineMetadata(tail, configuration).filter((tag) =>
-    isModifierMetadata(tag, tail),
+  const header = firstLine.slice(0, headerEnd);
+  const tags = scanSelectorHeaderMetadata(header, configuration).filter(
+    (tag) => tag.start >= selector.length && isModifierMetadata(tag, header),
   );
   const values = new Map<string, string>();
   for (const tag of tags) {
-    if (!values.has(tag.tag)) values.set(tag.tag, tail.slice(tag.nameEnd, tag.end - 1).trim());
+    if (!values.has(tag.tag)) values.set(tag.tag, header.slice(tag.nameEnd, tag.end - 1).trim());
   }
   let text = rest;
   for (const tag of tags.toReversed()) {
-    text = `${text.slice(0, selector.length + tag.start)}${text.slice(selector.length + tag.end)}`;
+    text = `${text.slice(0, tag.start)}${text.slice(tag.end)}`;
   }
   return { text, metadata: modifierMetadata(values), hasMetadata: tags.length > 0 };
 }
