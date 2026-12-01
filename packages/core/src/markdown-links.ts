@@ -140,14 +140,8 @@ function unsafeNodeRange(
   return undefined;
 }
 
-/**
- * Find unsafe CommonMark link destinations without changing protected code.
- *
- * @param text - Markdown source.
- * @returns Unsafe link, image, and reference-definition ranges in source order.
- */
-export function unsafeMarkdownLinkRanges(text: string): MarkdownLinkRange[] {
-  const tree: Node = fromMarkdown(text);
+/** Collects the first definition for each CommonMark reference identifier. */
+function markdownDefinitions(tree: Node): Map<string, string> {
   const definitions = new Map<string, string>();
   const collect = (node: Node): void => {
     if (
@@ -161,6 +155,18 @@ export function unsafeMarkdownLinkRanges(text: string): MarkdownLinkRange[] {
     for (const child of node.children ?? []) collect(child);
   };
   collect(tree);
+  return definitions;
+}
+
+/**
+ * Find unsafe CommonMark link destinations without changing protected code.
+ *
+ * @param text - Markdown source.
+ * @returns Unsafe link, image, and reference-definition ranges in source order.
+ */
+export function unsafeMarkdownLinkRanges(text: string): MarkdownLinkRange[] {
+  const tree: Node = fromMarkdown(text);
+  const definitions = markdownDefinitions(tree);
   const ranges: MarkdownLinkRange[] = [];
   collectUnsafeRanges(tree, definitions, ranges);
   return ranges.toSorted((left, right) => left.start - right.start || left.end - right.end);
@@ -174,19 +180,7 @@ export function unsafeMarkdownLinkRanges(text: string): MarkdownLinkRange[] {
  */
 export function sanitizeMarkdownLinks(text: string): string {
   const tree: Node = fromMarkdown(text);
-  const definitions = new Map<string, string>();
-  const collect = (node: Node): void => {
-    if (
-      node.type === "definition" &&
-      node.identifier !== undefined &&
-      node.url !== undefined &&
-      !definitions.has(node.identifier)
-    ) {
-      definitions.set(node.identifier, node.url);
-    }
-    for (const child of node.children ?? []) collect(child);
-  };
-  collect(tree);
+  const definitions = markdownDefinitions(tree);
   const edits: Edit[] = [];
   collectEdits(tree, text, definitions, edits);
   let result = "";

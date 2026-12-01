@@ -335,7 +335,6 @@ export function scanInlineTagsOutsideCode(
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): InlineTag[] {
   const result: InlineTag[] = [];
-  let cursor = 0;
   const append = (start: number, end: number): void => {
     for (const tag of scanInlineTags(text.slice(start, end), configuration)) {
       result.push({
@@ -347,20 +346,7 @@ export function scanInlineTagsOutsideCode(
       });
     }
   };
-  for (const range of protectedRanges) {
-    if (
-      !Number.isInteger(range.start) ||
-      !Number.isInteger(range.end) ||
-      range.start < cursor ||
-      range.end < range.start ||
-      range.end > text.length
-    ) {
-      throw new RangeError("Invalid protected code range");
-    }
-    append(cursor, range.start);
-    cursor = range.end;
-  }
-  append(cursor, text.length);
+  visitUnprotectedRanges(text.length, protectedRanges, append);
   return result;
 }
 
@@ -379,7 +365,6 @@ export function scanInlineTagCandidatesOutsideCode(
   configuration: CssDocConfiguration = new CssDocConfiguration(),
 ): InlineTagCandidate[] {
   const result: InlineTagCandidate[] = [];
-  let cursor = 0;
   const append = (start: number, end: number): void => {
     const segment = text.slice(start, end);
     for (let offset = 0; offset + 1 < segment.length; offset++) {
@@ -401,21 +386,31 @@ export function scanInlineTagCandidatesOutsideCode(
       offset = tagEnd;
     }
   };
+  visitUnprotectedRanges(text.length, protectedRanges, append);
+  return result;
+}
+
+/** Validates protected ranges and visits the source segments between them. */
+function visitUnprotectedRanges(
+  textLength: number,
+  protectedRanges: ReadonlyArray<{ start: number; end: number }>,
+  append: (start: number, end: number) => void,
+): void {
+  let cursor = 0;
   for (const range of protectedRanges) {
     if (
       !Number.isInteger(range.start) ||
       !Number.isInteger(range.end) ||
       range.start < cursor ||
       range.end < range.start ||
-      range.end > text.length
+      range.end > textLength
     ) {
       throw new RangeError("Invalid protected code range");
     }
     append(cursor, range.start);
     cursor = range.end;
   }
-  append(cursor, text.length);
-  return result;
+  append(cursor, textLength);
 }
 
 /**
