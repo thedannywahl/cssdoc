@@ -188,6 +188,29 @@ test("the grammar describes scoped surface metadata and block effects", async ()
   expect(body("BlockTag")).toContain("AffectsTag");
 });
 
+test("prose-only blocks require dividers and structured headers retain subjects", async () => {
+  const grammar = new Grammar([SPEC]);
+  await grammar.parse();
+  const source = grammar.rootFiles[0];
+  const body = (name: string): string => {
+    const production = source.elements.find(
+      (element): element is Production =>
+        element instanceof Production && element.name.text === name,
+    );
+    if (!production?.body) throw new Error(`Missing ${name} body`);
+    return production.body.getText(source);
+  };
+  for (const name of ["SummaryTag", "PrivateRemarksTag", "TodoTag", "UsageTag", "CompatTag"]) {
+    expect(body(name)).toContain("WhiteSpace Separator WhiteSpace? Description");
+  }
+  expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
+  expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");
+  expect(body("PseudoTag")).toContain("PseudoElementSubject");
+  for (const name of ["ContainerTag", "SupportsTag", "MediaTag"]) {
+    expect(body(name)).toContain("ConditionPrelude WhiteSpace Separator");
+  }
+});
+
 test("the structure grammar retains nodes, scope boundaries, variants, and references", async () => {
   const grammar = new Grammar([SPEC]);
   await grammar.parse();

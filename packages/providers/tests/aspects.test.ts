@@ -529,6 +529,19 @@ test("deprecated modifiers need a replacement or note", () => {
   expect(hoverForClass("card", "card--noted", index)?.contents).toContain("Use another option.");
 });
 
+test("stage and since descriptions do not alter the published identifiers", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @stage beta - The API may change.
+ * @since 1.0.0-beta.1 - Added in the preview.
+ */
+.card {}`);
+  expect(index.records[0]?.entry).toMatchObject({
+    releaseStage: "beta",
+    since: "1.0.0-beta.1",
+  });
+  expect(lintModel(index).map(({ rule }) => rule)).not.toContain("unknown-release-stage");
+});
+
 test("targeted deprecation guidance satisfies the modifier note requirement", () => {
   const index = createIndex(`/** @component card - Component.
  * @modifier card--old {@deprecated}

@@ -156,6 +156,15 @@ test.each(["component", "name", "utility", "declaration"])(
   },
 );
 
+test("keeps stage and since identifiers separate from header prose", () => {
+  const doc = parsePlainDocComment(`/** @component card - Card.
+ * @stage beta — Experimental API.
+ * @since 1.0.0-beta.1+build - Introduced in the preview.
+ */`);
+  expect(doc.releaseStage).toBe("beta");
+  expect(doc.since).toBe("1.0.0-beta.1+build");
+});
+
 test("parses annotation references, state descriptions, examples, and membership", () => {
   const doc = parsePlainDocComment(`/**
  * @component card

@@ -372,7 +372,7 @@ SelectorTag :
     `@selector` WhiteSpace CssSelectorArgument
 
 SummaryTag :
-    `@summary` WhiteSpace Description
+    `@summary` WhiteSpace Separator WhiteSpace? Description
 
 ReleaseStage ::
     ReleaseStageStart
@@ -391,6 +391,7 @@ Visibility :: one of
 
 StageTag :
     `@stage` WhiteSpace ReleaseStage
+    `@stage` WhiteSpace ReleaseStage WhiteSpace Separator WhiteSpace Description
 
 VisibilityTag :
     `@visibility` WhiteSpace Visibility
@@ -410,16 +411,17 @@ RemarksTag :
     `@remarks` WhiteSpace Identifier WhiteSpace RemarkMetadataList WhiteSpace Separator WhiteSpace? Description
 
 PrivateRemarksTag :
-    `@privateRemarks` WhiteSpace Description
+    `@privateRemarks` WhiteSpace Separator WhiteSpace? Description
 
 TodoTag :
-    `@todo` WhiteSpace Description
+    `@todo` WhiteSpace Separator WhiteSpace? Description
 
 SeeTag :
     `@see` WhiteSpace Description
 
 SinceTag :
-    `@since` WhiteSpace Description
+    `@since` WhiteSpace RecordName
+    `@since` WhiteSpace RecordName WhiteSpace Separator WhiteSpace Description
 
 GroupKeyword :
     `@group`
@@ -433,7 +435,7 @@ DefaultValueTag :
 
 DeprecatedTag :
     `@deprecated`
-    `@deprecated` WhiteSpace Description
+    `@deprecated` WhiteSpace Separator WhiteSpace? Description
 
 ExampleBody :
     > verbatim example text, which may span multiple lines
@@ -517,8 +519,13 @@ CssPartTag :
     `@csspart` WhiteSpace ShadowPartName
     `@csspart` WhiteSpace ShadowPartName WhiteSpace Separator WhiteSpace Description
 
+PseudoElementSubject :
+    Identifier
+    `::` Identifier
+
 PseudoTag :
-    `@pseudo` WhiteSpace Description
+    `@pseudo` WhiteSpace PseudoElementSubject
+    `@pseudo` WhiteSpace PseudoElementSubject WhiteSpace Separator WhiteSpace Description
 
 CssPropertyKeyword :
     `@cssproperty`
@@ -607,13 +614,18 @@ CssScopeTag :
     `@scope` WhiteSpace ScopePrelude
     `@scope` WhiteSpace ScopePrelude WhiteSpace Separator WhiteSpace Description
 
+ConditionPrelude ::
+    > a CSS condition prelude, excluding a top-level description divider
+
 // A container-query surface (`@container`), derived from `@container` / `container-name`.
 ContainerTag :
-    `@container` WhiteSpace Description
+    `@container` WhiteSpace ConditionPrelude
+    `@container` WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 // A feature-query dependency (`@supports`), derived from `@supports` conditions.
 SupportsTag :
-    `@supports` WhiteSpace Description
+    `@supports` WhiteSpace ConditionPrelude
+    `@supports` WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 MediaKeyword :
     `@media`
@@ -621,7 +633,8 @@ MediaKeyword :
 
 // Responsive behavior (`@media`/`@responsive`), derived from `@media` conditions.
 MediaTag :
-    MediaKeyword WhiteSpace Description
+    MediaKeyword WhiteSpace ConditionPrelude
+    MediaKeyword WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 AccessibilityKeyword :
     `@a11y`
@@ -629,7 +642,7 @@ AccessibilityKeyword :
 
 // Accessibility guidance.
 AccessibilityTag :
-    AccessibilityKeyword WhiteSpace Description
+    AccessibilityKeyword WhiteSpace Separator WhiteSpace? Description
 
 // The list and node refer to each other, so one reference necessarily points to a later definition.
 StructureNodeList :
@@ -659,11 +672,11 @@ ElementTag :
 
 // How to include the stylesheet / use the component.
 UsageTag :
-    `@usage` WhiteSpace Description
+    `@usage` WhiteSpace Separator WhiteSpace? Description
 
 // A browser-support or feature-compatibility note.
 CompatTag :
-    `@compat` WhiteSpace Description
+    `@compat` WhiteSpace Separator WhiteSpace? Description
 
 // A related component cross-reference, named by its record name.
 RelatedTag :

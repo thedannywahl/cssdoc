@@ -1274,7 +1274,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
   },
   stage: (doc, rest) => {
-    doc.releaseStage = rest.trim();
+    doc.releaseStage = splitQuery(rest).query;
   },
   visibility: (doc, rest) => {
     if (rest === "internal" || rest === "public") doc.visibility = rest;
@@ -1290,7 +1290,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     if (todo) doc.todos.push(todo);
   },
   since: (doc, rest) => {
-    doc.since = rest.trim();
+    doc.since = splitQuery(rest).query;
   },
   group: (doc, rest) => {
     doc.group = rest.trim();
