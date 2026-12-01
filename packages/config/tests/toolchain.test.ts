@@ -476,6 +476,19 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     cwd: root,
     overrideConfigFile: join(docs, "eslint.config.mjs"),
   });
+  await expect(fromRoot.isPathIgnored(join(root, "README.md"))).resolves.toBe(true);
+  const [rootResult] = await fromRoot.lintText("[missing][undefined]", { filePath });
+  expect(rootResult?.messages.map((message) => message.ruleId)).toEqual([
+    "markdown/no-missing-label-refs",
+  ]);
+});
+
+test("docs Markdown lint ignores frozen sources from the workspace root", async () => {
+  const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
+  const fromRoot = new ESLint({
+    cwd: dirname(docs),
+    overrideConfigFile: join(docs, "eslint.config.mjs"),
+  });
   await Promise.all(
     [
       "src/guide/config.md",
@@ -486,11 +499,6 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
       await expect(fromRoot.isPathIgnored(join(docs, file))).resolves.toBe(true);
     }),
   );
-  await expect(fromRoot.isPathIgnored(join(root, "README.md"))).resolves.toBe(true);
-  const [rootResult] = await fromRoot.lintText("[missing][undefined]", { filePath });
-  expect(rootResult?.messages.map((message) => message.ruleId)).toEqual([
-    "markdown/no-missing-label-refs",
-  ]);
 });
 
 test("supplemental Markdown checks catch formatter-surviving gaps without banning valid syntax", async () => {
