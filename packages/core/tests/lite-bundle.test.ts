@@ -166,6 +166,25 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
   }
 }, 20_000);
 
+test("the published lite entry and its shared chunks exclude Markdown and model validators", async () => {
+  const graph = await build({
+    absWorkingDir: workspaceRoot,
+    entryPoints: ["packages/core/dist/lite.mjs"],
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    write: false,
+    metafile: true,
+  });
+  const inputs = Object.keys(graph.metafile.inputs);
+  const chunkMaps = inputs
+    .filter((path) => path.startsWith("packages/core/dist/") && !path.endsWith("/lite.mjs"))
+    .map((path) => resolve(workspaceRoot, `${path}.map`));
+  const paths = [...inputs, ...chunkMaps.flatMap((path) => sourceMapPaths(path))];
+  expect(paths.filter((path) => isMarkdownEngine(path))).toEqual([]);
+  expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
+});
+
 test("phase two bundle gate reports scanner, lite, full core, and CodeMirror sizes", async () => {
   const metrics = await Promise.all(
     (
