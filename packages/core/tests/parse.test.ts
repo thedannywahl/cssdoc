@@ -22,6 +22,7 @@ import {
   parseDocComment as parseFullDocComment,
   parseInlineLink,
   parseReference,
+  projectPublicEntry,
   scanInlineMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
@@ -1235,6 +1236,72 @@ test("documentation inheritance fills public base prose and keeps private bases 
   expect(entries.find((entry) => entry.name === "public-child")).not.toHaveProperty(
     "inheritedFrom",
   );
+});
+
+test.each(["append", "prepend"] as const)(
+  "inheritance keeps example privacy and labels attached with %s ordering",
+  (policy) => {
+    const config = new CssDocConfiguration();
+    config.setInheritanceSettings({ fields: { examples: policy } });
+    const entries = parseCssDocs(
+      `/**
+ * @component base - Base.
+ * @example docs - Base public.
+ * @example internal {@private} - Base secret.
+ */
+.base {}
+/**
+ * @component child - Child.
+ * @extends base
+ * @example demo - Child public.
+ * @example internal {@private} - Child secret.
+ */
+.child {}`,
+      { configuration: config },
+    );
+    const child = entries.find((entry) => entry.name === "child")!;
+    const projected = projectPublicEntry(child);
+    const expected =
+      policy === "append" ? ["Base public.", "Child public."] : ["Child public.", "Base public."];
+    expect(projected.examples).toEqual(expected);
+    expect(projected.exampleLabels).toEqual(
+      policy === "append" ? { 0: ["docs"], 1: ["demo"] } : { 0: ["demo"], 1: ["docs"] },
+    );
+    expect(JSON.stringify(projected)).not.toContain("secret");
+    const exampleBodies = (projected.prose ?? []).filter((body) => body.exampleIndex !== undefined);
+    expect(exampleBodies).toHaveLength(2);
+    expect(exampleBodies.map((body) => body.text)).toEqual(
+      exampleBodies.map((body) => projected.examples[body.exampleIndex!]),
+    );
+  },
+);
+
+test("inherited private prose is retained for authors but excluded from public output", () => {
+  const entries = parseCssDocs(
+    `/**
+ * @component base - Base.
+ * @remarks {@private} - Base secret.
+ */
+.base {}
+/**
+ * @component child - Child.
+ * @extends base
+ */
+.child {}
+/**
+ * @component override - Override.
+ * @extends base
+ * @remarks - Public override.
+ */
+.override {}`,
+  );
+  const child = entries.find((entry) => entry.name === "child")!;
+  const override = entries.find((entry) => entry.name === "override")!;
+  expect(child.prose).toContainEqual(
+    expect.objectContaining({ text: "Base secret.", private: true }),
+  );
+  expect(JSON.stringify(projectPublicEntry(child))).not.toContain("Base secret.");
+  expect(projectPublicEntry(override).remarks).toBe("Public override.");
 });
 
 test("framing removes only one space after a marker and preserves tabs", () => {
