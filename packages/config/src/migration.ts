@@ -2331,6 +2331,24 @@ function inspectLegacyNames(
   };
 }
 
+/** Separates a legacy surface argument from trailing header metadata. */
+function legacySurfaceArgument(
+  tag: AuthoredDocTag,
+): { argument: string; metadataSuffixValid: boolean } | undefined {
+  const first = tag.headerMetadata.at(0);
+  if (first === undefined) return { argument: tag.argument.trim(), metadataSuffixValid: true };
+  const argumentOffset = tag.headerText.indexOf(tag.argument);
+  if (argumentOffset === -1 || first.start < argumentOffset) return undefined;
+  const argument = tag.argument.slice(0, first.start - argumentOffset).trim();
+  let suffix = tag.headerText.slice(first.start);
+  for (const metadata of tag.headerMetadata.toReversed()) {
+    const start = metadata.start - first.start;
+    const end = metadata.end - first.start;
+    suffix = suffix.slice(0, start) + suffix.slice(end);
+  }
+  return { argument, metadataSuffixValid: suffix.trim() === "" };
+}
+
 /** Migrates positional surface names only when the CSS distinguishes them from descendants. */
 function legacySurfaceAliasArgument(tag: AuthoredDocTag):
   | {
@@ -2338,20 +2356,21 @@ function legacySurfaceAliasArgument(tag: AuthoredDocTag):
       argument: string;
       selector: string;
       match: RegExpExecArray;
+      metadataSuffixValid: boolean;
     }
   | undefined {
-  if (
-    (tag.name !== "part" && tag.name !== "wrapper" && tag.name !== "modifier") ||
-    tag.headerMetadata.length > 0
-  ) {
+  if (tag.name !== "part" && tag.name !== "wrapper" && tag.name !== "modifier") {
     return undefined;
   }
-  const argument = tag.argument.trim();
+  if (tag.headerMetadata.some((metadata) => metadata.tag === "as")) return undefined;
+  const parsed = legacySurfaceArgument(tag);
+  if (!parsed) return undefined;
+  const { argument, metadataSuffixValid } = parsed;
   const match = LEGACY_SURFACE_ALIAS.exec(argument);
   if (!match) return undefined;
   const selector = argument.slice(0, match.index).trimEnd();
   if (!selector || LEGACY_TRAILING_COMBINATOR.test(selector)) return undefined;
-  return { kind: tag.name, argument, selector, match };
+  return { kind: tag.name, argument, selector, match, metadataSuffixValid };
 }
 
 /** Maps a confirmed legacy alias to its original source. */
@@ -2394,15 +2413,28 @@ function inspectLegacySurfaceAlias(
   const candidate = legacySurfaceAliasArgument(tag);
   if (!candidate) return empty;
   const { kind, argument, selector, match } = candidate;
+  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  if (!range) return empty;
+  if (!candidate.metadataSuffixValid) {
+    return {
+      edits: [],
+      issues: [
+        {
+          code: "ambiguous-legacy-syntax",
+          reason: "Surface metadata is interleaved with the subject; review the positional name.",
+          ...range,
+        },
+      ],
+    };
+  }
   const selectors = record.selectorSources ?? [];
   const full = legacySurfaceFullMatch(candidate, selectors);
   const prefix = matchSelectorSubject(selector, selectors, kind);
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
-  if (!range) return empty;
-  if (full === "missing" && prefix === "found") {
-    const edit = legacySurfaceAliasEdit(source, tag, argument, match);
-    if (edit) return { edits: [edit], issues: [] };
-  }
+  const edit =
+    full === "missing" && prefix === "found"
+      ? legacySurfaceAliasEdit(source, tag, argument, match)
+      : undefined;
+  if (edit) return { edits: [edit], issues: [] };
   if (full === "found" && prefix !== "found") return empty;
   return {
     edits: [],

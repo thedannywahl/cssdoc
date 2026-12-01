@@ -60,6 +60,34 @@ test("migrates positional aliases from the frozen 0.20 banner", () => {
   expect(result.content).toContain("@part #dismiss {@as close} —");
 });
 
+test("migrates positional aliases alongside existing header metadata", () => {
+  const source = `/** @component card
+ * @modifier .card--busy busy {@interaction} - Busy.
+ * @part .content body {@private} - Body.
+ * @part .card span {@profile compact} - Label.
+ * @part .content name {@private} extra - Review.
+ */
+.card {}
+.card--busy {}
+.content {}
+.card span {}`;
+  const options = { sourceVersion: "0.20.x", path: "card.css" } as const;
+  const result = migrateCssDocDirectivesText(source, options);
+  expect(result.content).toContain("@modifier .card--busy {@as busy} {@interaction} - Busy.");
+  expect(result.content).toContain("@part .content {@as body} {@private} - Body.");
+  expect(result.content).toContain("@part .card span {@profile compact} - Label.");
+  expect(result.content).toContain("@part .content name {@private} extra - Review.");
+  expect(result.report.files[0]?.issues.some((issue) => issue.reason.includes("interleaved"))).toBe(
+    true,
+  );
+  const rerun = migrateCssDocDirectivesText(result.content, {
+    ...options,
+    previousFile: result.report.files[0],
+  });
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+});
+
 test("migrates safe source-directive renames and reports scoped or unknown rule names", () => {
   const source = [
     '.x { content: "/* cssdoc-disable private-member-orphaned */"; }',
