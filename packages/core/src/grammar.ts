@@ -677,12 +677,15 @@ export function parsePlainDocComment(
   const blocks = collectDocCommentBlocks(raw, configuration);
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
-  const context: DocBlockContext = { raw, blocks, doc, ownership, configuration, parse };
+  const context: DocBlockContext = { raw, doc, ownership, configuration, parse };
   let privateRecord = false;
+  const proseCursor = { index: 0 };
   for (const [blockIndex, block] of blocks.entries()) {
     const tag = supportedBlockTag(block, configuration);
     if (!tag) continue;
-    privateRecord = applySupportedDocBlock(context, blockIndex, block, tag) || privateRecord;
+    const next = blocks[blockIndex + 1]?.start ?? raw.length;
+    const body = proseForBlock(doc.prose, block.start, next, proseCursor);
+    privateRecord = applySupportedDocBlock(context, block, tag, body) || privateRecord;
   }
   if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
@@ -690,6 +693,18 @@ export function parsePlainDocComment(
   if (privateRecord) doc.visibility = "internal";
   inferParentMembership(doc);
   return doc;
+}
+
+/** Advances through source-ordered prose without revisiting earlier blocks. */
+function proseForBlock(
+  prose: readonly DocCommentProse[],
+  start: number,
+  end: number,
+  cursor: { index: number },
+): DocCommentProse | undefined {
+  while (cursor.index < prose.length && prose[cursor.index].span.start < start) cursor.index++;
+  const candidate: DocCommentProse | undefined = prose[cursor.index];
+  return candidate !== undefined && candidate.span.start < end ? candidate : undefined;
 }
 
 /** Infers immediate parent membership from a dotted component name. */
@@ -720,7 +735,6 @@ interface ProseOwnership {
 /** Carries the state needed to apply one parsed doc block. */
 interface DocBlockContext {
   raw: string;
-  blocks: DocCommentBlock[];
   doc: ParsedDoc;
   ownership: ProseOwnership;
   configuration: CssDocConfiguration;
@@ -730,16 +744,12 @@ interface DocBlockContext {
 /** Applies a supported tag and reports whether it marks a private record. */
 function applySupportedDocBlock(
   context: DocBlockContext,
-  blockIndex: number,
   block: DocCommentBlock,
   tag: SupportedBlockTag,
+  body: DocCommentProse | undefined,
 ): boolean {
-  const { doc, raw, blocks, ownership, configuration, parse } = context;
+  const { doc, raw, ownership, configuration, parse } = context;
   const { definition, rest } = tag;
-  const next = blocks[blockIndex + 1]?.start ?? raw.length;
-  const body = doc.prose.find(
-    (prose) => prose.span.start >= block.start && prose.span.start < next,
-  );
   if (definition.syntaxKind === "record") {
     doc.component = rest.split(WHITESPACE)[0];
     doc.kind = definition.recordKind;
