@@ -135,6 +135,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
       { include: "#directive-comment" },
       { include: "#backtick-fence" },
       { include: "#tilde-fence" },
+      { include: "#inline-code" },
       { include: "#inline-tag" },
       { include: "#record-tag" },
       { include: "#modifier-tag" },
@@ -168,6 +169,10 @@ function inlineRules(): InjectionGrammar["repository"] {
   return {
     "backtick-fence": fenceRule(BACKTICK_CHAR),
     "tilde-fence": fenceRule(TILDE_CHAR),
+    "inline-code": {
+      name: "markup.inline.raw.cssdoc",
+      match: `(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})(?:(?!${COMMENT_END.source}|(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})).)*(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})`,
+    },
     "directive-comment": {
       begin: `(?<=/\\*)[ \\t]*(?=cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$)`,
       end: `(?=\\*/)|(?=\\S)(?!cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,

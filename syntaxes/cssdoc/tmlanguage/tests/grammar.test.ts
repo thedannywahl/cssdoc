@@ -117,6 +117,42 @@ test.each([" * ```", " * ``` */"])(
   },
 );
 
+test("inline code hides tags only inside a matched same-line backtick span", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const code = [
+      "/**",
+      " * `{@link hidden}` and {@link visible}",
+      " * `` ` {@link hidden} ` `` and {@link visible}",
+      " * ` unmatched",
+      " * @component visible",
+      " */",
+    ].join("\n");
+    const lines = highlighter.codeToTokensBase(code, {
+      lang: "css",
+      theme: "github-light",
+      includeExplanation: "scopeName",
+    });
+    const tagText = (line: number) =>
+      lines[line]
+        ?.filter((token) =>
+          token.explanation?.some((part) =>
+            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+          ),
+        )
+        .map((token) => token.content)
+        .join("");
+    expect(tagText(1)).toBe("@link");
+    expect(tagText(2)).toBe("@link");
+    expect(tagText(4)).toBe("@component");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("is a well-formed injection grammar", () => {
   expect(grammar.scopeName).toBe("text.cssdoc");
   expect(grammar.injectionSelector).toContain("comment.block.css");

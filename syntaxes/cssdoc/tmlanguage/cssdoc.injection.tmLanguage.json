@@ -14,6 +14,9 @@
       "include": "#tilde-fence"
     },
     {
+      "include": "#inline-code"
+    },
+    {
       "include": "#inline-tag"
     },
     {
@@ -60,6 +63,10 @@
       "name": "markup.fenced_code.block.cssdoc",
       "begin": "^(?!.*\\*\\/)(?:[ \\t]*\\*[ \\t]?)?[ \\t]{0,3}(~{3,}).*$",
       "end": "^(?:[ \\t]*\\*[ \\t]?)?[ \\t]{0,3}\\1~*[ \\t]*$|(?=\\*\\/)"
+    },
+    "inline-code": {
+      "name": "markup.inline.raw.cssdoc",
+      "match": "(?<!`)(`+)(?!`)(?:(?!\\*\\/|(?<!`)\\1(?!`)).)*(?<!`)\\1(?!`)"
     },
     "directive-comment": {
       "begin": "(?<=/\\*)[ \\t]*(?=cssdoc-(?:disable-next-line|disable-line|disable|enable|expect-error)\\b|$)",
