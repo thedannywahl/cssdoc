@@ -23,12 +23,16 @@
  *
  * @module \@cssdoc/core
  */
-// The full surface: the parse-free `@cssdoc/core/lite` barrel plus `parseCssDocs` (the only export that
-// links a CSS parser, postcss). Consumers who never parse should import from `@cssdoc/core/lite` to keep
-// postcss out of their bundle — this entry statically imports it for `parseCssDocs`.
+// The full surface adds PostCSS-based parsing and AST helpers to `@cssdoc/core/lite`.
+// Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
 export { parseDocComment } from "./full-grammar.ts";
-export { isCssDocComment, parseCssDocs } from "./parse.ts";
+export {
+  containsStyleRule,
+  isCssDocComment,
+  parseCssDocs,
+  readCssPropertyDescriptors,
+} from "./parse.ts";
 export { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "./parse.ts";
 export { compileCustomMediaDeclarations } from "./compile.ts";
 export type { CompileCustomMediaOptions } from "./compile.ts";

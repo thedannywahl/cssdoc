@@ -80,6 +80,10 @@ parts, consumed and declared custom properties, and deprecated-alias links are e
 selectors, so they never drift. Authored doc comments supply only prose (summaries, descriptions) and
 delimit one component from the next.
 
+The full entry also exposes `containsStyleRule` and `readCssPropertyDescriptors` for adapters that
+inspect a PostCSS tree. The parser and semantic index share these AST facts; descriptor values stay
+raw until the model normalizes them. These helpers aren't part of the parse-free lite entry.
+
 To inspect authored tag text without a CSS parser, use `parseDocComment` from `@cssdoc/core/lite`.
 Its `blocks` include unknown and disabled tags as well as examples, with UTF-16 offsets relative to
 the input comment. `blockSourceRange` maps a range in a block's framing-free text back to the input.

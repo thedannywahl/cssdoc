@@ -1117,24 +1117,44 @@ type BlockTagHandler = (
 /** Handles member and memberOf block tags. */
 const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
   const m = MEMBER.exec(rest);
-  if (m) {
-    const names = requiredCapture(m.groups.name)
-      .split(",")
-      .map((name) => name.trim());
-    if (canonical === "memberOf") {
-      const [component] = names;
-      if (names.length !== 1 || component === undefined) return;
-      doc.memberOf = {
-        component,
-        private: Boolean(m.groups.restricted),
-      };
-    } else {
-      for (const name of names) {
-        doc.memberEntries.push({ name, private: Boolean(m.groups.restricted) });
-      }
-    }
+  if (!m) return;
+  const names = requiredCapture(m.groups.name)
+    .split(",")
+    .map((name) => name.trim());
+  const privateMarker = Boolean(m.groups.restricted);
+  if (canonical === "memberOf") {
+    applyMemberOf(doc, names, privateMarker);
+  } else {
+    for (const name of names) doc.memberEntries.push({ name, private: privateMarker });
   }
 };
+
+/** Stores a single parent relationship when the membership header is unambiguous. */
+function applyMemberOf(doc: ParsedDoc, names: string[], privateMarker: boolean): void {
+  const [component] = names;
+  if (names.length !== 1 || component === undefined) return;
+  doc.memberOf = { component, private: privateMarker };
+}
+
+/** Stores an authored custom-property description and its descriptors. */
+function applyCssProperty(doc: ParsedDoc, rest: string, configuration: CssDocConfiguration): void {
+  const propertyName = parseCssDocPropertyName(rest);
+  if (!propertyName) return;
+  const metadata = cssPropertyMetadata(rest, configuration);
+  const propMatch = PROPERTY_TAIL.exec(metadata.header.slice(propertyName.authoredName.length));
+  if (!propMatch) return;
+  const authoredDescription = requiredCapture(propMatch.groups.description).trim();
+  const description = DESCRIPTION_MARKER.test(authoredDescription)
+    ? authoredDescription.replace(DESCRIPTION_MARKER, "").trim()
+    : "";
+  doc.cssProperties.push({
+    name: propertyName.canonicalName,
+    syntax: metadata.syntax ?? propMatch.groups.syntax,
+    ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
+    ...(metadata.initialValue === undefined ? {} : { initialValue: metadata.initialValue }),
+    description: description ? normalizeMultilineDescription(description) : undefined,
+  });
+}
 
 /** Stores reference prose while preserving privacy and precedence. */
 function storeReferenceDescription(
@@ -1291,24 +1311,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     applyPartDescription(doc.wrappers, doc.wrapperSelectors, rest);
   },
   cssproperty: (doc, rest, _parse, _canonical, configuration) => {
-    // `[--]name [<syntax>] [—] description`
-    const propertyName = parseCssDocPropertyName(rest);
-    if (!propertyName) return;
-    const metadata = cssPropertyMetadata(rest, configuration);
-    const propMatch = PROPERTY_TAIL.exec(metadata.header.slice(propertyName.authoredName.length));
-    if (propMatch) {
-      const authoredDescription = requiredCapture(propMatch.groups.description).trim();
-      const description = DESCRIPTION_MARKER.test(authoredDescription)
-        ? authoredDescription.replace(DESCRIPTION_MARKER, "").trim()
-        : "";
-      doc.cssProperties.push({
-        name: propertyName.canonicalName,
-        syntax: metadata.syntax ?? propMatch.groups.syntax,
-        ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
-        ...(metadata.initialValue === undefined ? {} : { initialValue: metadata.initialValue }),
-        description: description ? normalizeMultilineDescription(description) : undefined,
-      });
-    }
+    applyCssProperty(doc, rest, configuration);
   },
   defaultValue: (doc, rest) => {
     // Attaches to the most recent @cssproperty in the same comment.

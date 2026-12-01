@@ -124,37 +124,37 @@ export class CssDocTagDefinition {
     this.recordKind = options.recordKind;
     this.aliasFor = options.aliasFor;
     this.description = options.description;
-    if (options.metadata !== undefined) {
-      if (options.syntaxKind !== "inline") {
-        throw new Error(`Metadata is only valid for inline tag ${JSON.stringify(this.tagName)}.`);
-      }
-      if (options.metadata.parents.length === 0) {
-        throw new Error(
-          `Metadata for ${JSON.stringify(this.tagName)} must list at least one parent.`,
-        );
-      }
-      if (new Set(options.metadata.parents).size !== options.metadata.parents.length) {
-        throw new Error(`Metadata for ${JSON.stringify(this.tagName)} contains duplicate parents.`);
-      }
-      if (options.metadata.parents.some((parent) => !TAG_NAME.test(parent))) {
-        throw new Error(`Metadata for ${JSON.stringify(this.tagName)} contains an invalid parent.`);
-      }
-      if (!["none", "optional", "required"].includes(options.metadata.argument)) {
-        throw new Error(
-          `Metadata for ${JSON.stringify(this.tagName)} has an invalid argument rule.`,
-        );
-      }
-      this.metadata = {
-        parents: [...options.metadata.parents],
-        argument: options.metadata.argument,
-      };
-    }
+    if (options.metadata !== undefined) this.metadata = validateTagMetadata(options, this.tagName);
   }
 
   /** The tag this definition resolves to when handled — its alias target, or itself. */
   get canonicalName(): string {
     return this.aliasFor ?? this.tagNameWithoutAt;
   }
+}
+
+/** Validates and copies inline tag metadata. */
+function validateTagMetadata(
+  options: CssDocTagDefinitionOptions,
+  tagName: string,
+): CssDocInlineMetadataOptions {
+  const metadata = options.metadata!;
+  if (options.syntaxKind !== "inline") {
+    throw new Error(`Metadata is only valid for inline tag ${JSON.stringify(tagName)}.`);
+  }
+  if (metadata.parents.length === 0) {
+    throw new Error(`Metadata for ${JSON.stringify(tagName)} must list at least one parent.`);
+  }
+  if (new Set(metadata.parents).size !== metadata.parents.length) {
+    throw new Error(`Metadata for ${JSON.stringify(tagName)} contains duplicate parents.`);
+  }
+  if (metadata.parents.some((parent) => !TAG_NAME.test(parent))) {
+    throw new Error(`Metadata for ${JSON.stringify(tagName)} contains an invalid parent.`);
+  }
+  if (!["none", "optional", "required"].includes(metadata.argument)) {
+    throw new Error(`Metadata for ${JSON.stringify(tagName)} has an invalid argument rule.`);
+  }
+  return { parents: [...metadata.parents], argument: metadata.argument };
 }
 
 /** Constructs a built-in tag definition from its metadata. */
@@ -228,24 +228,41 @@ function collectRemarkKindSettings(
   const entries = Object.entries(kinds ?? {});
   for (const [kind, settings] of entries) {
     if (!KIND.test(kind)) throw new Error(`Invalid remark kind: ${JSON.stringify(kind)}`);
-    if (settings === null) continue;
-    if (
-      settings.enabled !== undefined &&
-      settings.enabled !== null &&
-      typeof settings.enabled !== "boolean"
-    ) {
-      throw new Error(`Invalid enabled state for remark kind ${JSON.stringify(kind)}`);
-    }
-    if (
-      settings.visibility !== undefined &&
-      settings.visibility !== null &&
-      settings.visibility !== "public" &&
-      settings.visibility !== "private"
-    ) {
-      throw new Error(`Invalid visibility for remark kind ${JSON.stringify(kind)}`);
-    }
+    if (settings !== null) validateRemarkKindSettings(kind, settings);
   }
   return entries;
+}
+
+/** Validates one remark kind's enabled and visibility settings. */
+function validateRemarkKindSettings(kind: string, settings: RemarkKindSettings): void {
+  if (
+    settings.enabled !== undefined &&
+    settings.enabled !== null &&
+    typeof settings.enabled !== "boolean"
+  ) {
+    throw new Error(`Invalid enabled state for remark kind ${JSON.stringify(kind)}`);
+  }
+  if (
+    settings.visibility !== undefined &&
+    settings.visibility !== null &&
+    settings.visibility !== "public" &&
+    settings.visibility !== "private"
+  ) {
+    throw new Error(`Invalid visibility for remark kind ${JSON.stringify(kind)}`);
+  }
+}
+
+/** Applies one remark kind's overrides, removing fields cleared by null. */
+function mergeRemarkKindSettings(
+  current: RemarkKindSettings,
+  next: RemarkKindSettings,
+): RemarkKindSettings {
+  const merged = { ...current };
+  if (next.enabled === null) delete merged.enabled;
+  else if (next.enabled !== undefined) merged.enabled = next.enabled;
+  if (next.visibility === null) delete merged.visibility;
+  else if (next.visibility !== undefined) merged.visibility = next.visibility;
+  return merged;
 }
 
 /** Throws when a prose-mode value is outside the supported union. */
@@ -356,21 +373,21 @@ export class CssDocConfiguration {
 
   /** Add custom release-stage names. */
   addReleaseStages(stages: readonly string[]): void {
-    for (const stage of stages) {
-      if (!LOWERCASE_HYPHENATED_NAME.test(stage)) {
-        throw new Error(`Invalid release stage: ${JSON.stringify(stage)}`);
-      }
-      this.releaseStages.add(stage);
-    }
+    this.updateReleaseStages(stages, true);
   }
 
   /** Remove release-stage names from the effective vocabulary. */
   removeReleaseStages(stages: readonly string[]): void {
+    this.updateReleaseStages(stages, false);
+  }
+
+  private updateReleaseStages(stages: readonly string[], add: boolean): void {
     for (const stage of stages) {
       if (!LOWERCASE_HYPHENATED_NAME.test(stage)) {
         throw new Error(`Invalid release stage: ${JSON.stringify(stage)}`);
       }
-      this.releaseStages.delete(stage);
+      if (add) this.releaseStages.add(stage);
+      else this.releaseStages.delete(stage);
     }
   }
 
@@ -423,12 +440,7 @@ export class CssDocConfiguration {
         this.remarkKindSettings.delete(kind);
         continue;
       }
-      const current = this.remarkKindSettings.get(kind) ?? {};
-      const merged = { ...current };
-      if (next.enabled === null) delete merged.enabled;
-      else if (next.enabled !== undefined) merged.enabled = next.enabled;
-      if (next.visibility === null) delete merged.visibility;
-      else if (next.visibility !== undefined) merged.visibility = next.visibility;
+      const merged = mergeRemarkKindSettings(this.remarkKindSettings.get(kind) ?? {}, next);
       if (Object.keys(merged).length === 0) this.remarkKindSettings.delete(kind);
       else this.remarkKindSettings.set(kind, merged);
     }

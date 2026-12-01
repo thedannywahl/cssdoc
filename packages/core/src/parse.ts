@@ -471,13 +471,7 @@ function collectConsumedTokens(value: string, acc: Collected): void {
 /** Collects the descriptors declared by an `@property` rule. */
 function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
   const name = node.params.trim();
-  const decl = (prop: string): string | undefined => {
-    const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
-    return d && "value" in d ? d.value : undefined;
-  };
-  const inherits = decl("inherits");
-  const initial = decl("initial-value");
-  const syntax = decl("syntax");
+  const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
   acc.declared.set(name, {
     name,
     syntax: syntax === undefined ? undefined : unquote(syntax),
@@ -487,6 +481,28 @@ function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
     initialValue: initial === undefined ? undefined : initial.trim(),
     ...(initial === undefined ? {} : { initialValueSource: "css" as const }),
   });
+}
+
+/**
+ * Read the authored descriptor values from a CSS property registration.
+ *
+ * @param node - Parsed property at-rule.
+ * @returns Raw syntax, inheritance, and initial-value descriptors without model normalization.
+ */
+export function readCssPropertyDescriptors(node: Extract<ChildNode, { type: "atrule" }>): {
+  syntax: string | undefined;
+  inherits: string | undefined;
+  initialValue: string | undefined;
+} {
+  const decl = (prop: string): string | undefined => {
+    const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
+    return d && "value" in d ? d.value : undefined;
+  };
+  return {
+    syntax: decl("syntax"),
+    inherits: decl("inherits"),
+    initialValue: decl("initial-value"),
+  };
 }
 
 /** Adds a container condition from an `@container` prelude. */
@@ -503,8 +519,14 @@ function collectContainer(params: string, acc: Collected): void {
   addCondition(acc, { type: "container", query, containerName });
 }
 
-/** Checks whether an at-rule contains a style rule, excluding keyframe steps. */
-function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
+/**
+ * Check for a style rule or an in-rule declaration, excluding keyframe steps.
+ *
+ * @param nodes - Parsed nodes to inspect.
+ * @param inStyleRule - Whether declarations already belong to a style rule.
+ * @returns Whether the nodes contain a style surface.
+ */
+export function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
   return nodes.some((node) => {
     if (node.type === "rule") return true;
     if (node.type === "decl") return inStyleRule;
@@ -1273,45 +1295,20 @@ function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
   }
 }
 
-/** Merges the syntax descriptor while preserving whether it came from CSS or documentation. */
-function syntaxDescriptorFields(
+/** Merges a registered descriptor and preserves its CSS or authored provenance. */
+function descriptorFields<K extends "syntax" | "inherits" | "initialValue">(
+  key: K,
   existing: CssPropertyDeclared | undefined,
   authored: ParsedDoc["cssProperties"][number],
-): Pick<CssPropertyDeclared, "syntax" | "syntaxSource"> {
-  const syntax = existing?.syntax ?? authored.syntax;
-  if (syntax === undefined) return {};
-  return {
-    syntax,
-    syntaxSource: existing?.syntax === undefined ? "authored" : (existing.syntaxSource ?? "css"),
-  };
-}
-
-/** Merges the inheritance descriptor while preserving its source. */
-function inheritsDescriptorFields(
-  existing: CssPropertyDeclared | undefined,
-  authored: ParsedDoc["cssProperties"][number],
-): Pick<CssPropertyDeclared, "inherits" | "inheritsSource"> {
-  const inherits = existing?.inherits ?? authored.inherits;
-  if (inherits === undefined) return {};
-  return {
-    inherits,
-    inheritsSource:
-      existing?.inherits === undefined ? "authored" : (existing.inheritsSource ?? "css"),
-  };
-}
-
-/** Merges the registered initial-value descriptor while preserving its source. */
-function initialValueDescriptorFields(
-  existing: CssPropertyDeclared | undefined,
-  authored: ParsedDoc["cssProperties"][number],
-): Pick<CssPropertyDeclared, "initialValue" | "initialValueSource"> {
-  const initialValue = existing?.initialValue ?? authored.initialValue;
-  if (initialValue === undefined) return {};
-  return {
-    initialValue,
-    initialValueSource:
-      existing?.initialValue === undefined ? "authored" : (existing.initialValueSource ?? "css"),
-  };
+): Partial<Pick<CssPropertyDeclared, K | `${K}Source`>> {
+  const value = existing?.[key] ?? authored[key];
+  if (value === undefined) return {};
+  const sourceKey: `${K}Source` = `${key}Source`;
+  const fields: Partial<Pick<CssPropertyDeclared, K | `${K}Source`>> = {};
+  return Object.assign(fields, {
+    [key]: value,
+    [sourceKey]: existing?.[key] === undefined ? "authored" : (existing[sourceKey] ?? "css"),
+  });
 }
 
 /** Retains legacy documentation defaults separately from registered initial values. */
@@ -1330,9 +1327,9 @@ function mergePropertyDescription(
 ): CssPropertyDeclared {
   return {
     name: prop.name,
-    ...syntaxDescriptorFields(existing, prop),
-    ...inheritsDescriptorFields(existing, prop),
-    ...initialValueDescriptorFields(existing, prop),
+    ...descriptorFields("syntax", existing, prop),
+    ...descriptorFields("inherits", existing, prop),
+    ...descriptorFields("initialValue", existing, prop),
     ...legacyDefaultValueFields(existing, prop),
     description: prop.description ?? existing?.description,
   };
@@ -1609,15 +1606,7 @@ function resolveDocumentationInheritance(
     if (resolved.has(entry)) return resolved.get(entry)!;
     if (resolving.has(entry) || entry.visibility === "internal") return entry;
     resolving.add(entry);
-    const source = entry.extends?.trim();
-    let inherited: CssDocEntry | undefined;
-    if (source) {
-      const bases = entriesByName.get(source) ?? [];
-      if (bases.length === 1 && bases[0].name !== entry.name) {
-        const base = resolve(bases[0]);
-        if (base.visibility !== "internal") inherited = base;
-      }
-    }
+    const inherited = inheritanceBase(entry, entriesByName, resolve);
     resolving.delete(entry);
     if (!inherited) {
       resolved.set(entry, entry);
@@ -1630,6 +1619,20 @@ function resolveDocumentationInheritance(
   };
 
   return entries.map((entry) => resolve(entry));
+}
+
+/** Resolves an unambiguous public inheritance source. */
+function inheritanceBase(
+  entry: CssDocEntry,
+  entriesByName: ReadonlyMap<string, CssDocEntry[]>,
+  resolve: (entry: CssDocEntry) => CssDocEntry,
+): CssDocEntry | undefined {
+  const source = entry.extends?.trim();
+  if (!source) return undefined;
+  const bases = entriesByName.get(source) ?? [];
+  if (bases.length !== 1 || bases[0].name === entry.name) return undefined;
+  const base = resolve(bases[0]);
+  return base.visibility === "internal" ? undefined : base;
 }
 
 /**
