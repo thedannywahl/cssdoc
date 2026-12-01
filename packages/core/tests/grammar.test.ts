@@ -136,7 +136,7 @@ test("parses modifier status markers and selector aliases", () => {
   );
   expect(doc.modifiers.get("card--unknown")).toEqual({ description: "@affects free-form note" });
   expect(doc.partSelectors.get("title")).toBe('[data-slot="title"]');
-  expect(splitModifierArg('[data-size="big"] size - Large')).toMatchObject({
+  expect(splitModifierArg('[data-size="big"] {@as size} - Large')).toMatchObject({
     name: "size",
     selector: '[data-size="big"]',
     description: "Large",
@@ -144,6 +144,13 @@ test("parses modifier status markers and selector aliases", () => {
   expect(splitPartArg(".card > button - Action")).toMatchObject({
     selector: ".card > button",
     name: "button",
+  });
+});
+
+test("keeps functional modifier subjects intact and retains their prose", () => {
+  expect(splitModifierArg(":is(.card--x, .card--y) - Either.")).toMatchObject({
+    selector: ":is(.card--x, .card--y)",
+    description: "Either.",
   });
 });
 

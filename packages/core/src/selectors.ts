@@ -188,6 +188,9 @@ function normalizeSelectorAttribute(node: Extract<CssNode, { type: "AttributeSel
 
 /** Checks selector structure allowed for the requested member kind. */
 function isSimpleModifierSelector(node: CssNode | null | undefined): boolean {
+  if (node?.type === "PseudoClassSelector" && asciiLower(ident.decode(node.name)) === "is") {
+    return false;
+  }
   return (
     node?.type === "ClassSelector" ||
     node?.type === "AttributeSelector" ||

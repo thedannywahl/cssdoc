@@ -40,6 +40,18 @@ const CSS = `
 
 const index = createIndex(CSS, { file: "components.css", modifierConvention: "rscss" });
 
+test("reports unsupported functional modifier subjects instead of a missing selector", () => {
+  const sourceIndex = createIndex(`/** @component card
+ * @modifier :is(.card--x, .card--y) - Either.
+ */
+.card {}
+.card--x {}
+.card--y {}`);
+  const diagnostics = lintModel(sourceIndex);
+  expect(diagnostics.some((item) => item.rule === "invalid-surface-subject")).toBe(true);
+  expect(diagnostics.some((item) => item.rule === "surface-not-found")).toBe(false);
+});
+
 test("directive highlights share diagnostic syntax and ignore strings and reasons", () => {
   const text = [
     '.x { content: "/* cssdoc-disable fake */"; }',
@@ -1378,7 +1390,7 @@ test("reports a wrapper rename that conflicts with a structure node's derived na
 
 test("a same-named class does not satisfy an authored attribute modifier", () => {
   const indexed = createIndex(`/** @component card
- * @modifier [data-mode] card--grid - Grid mode.
+ * @modifier [data-mode] {@as card--grid} - Grid mode.
  */
 .card {}
 .card--grid {}`);

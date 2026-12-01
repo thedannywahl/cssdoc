@@ -24,7 +24,6 @@ export interface CaptureNames {
   "grammar.QUOTED_PROPERTY_SYNTAX": "value";
   "grammar.SELECTOR_ATTR_KEY": "name";
   "grammar.SHORTHAND": "identifier";
-  "grammar.SPLIT_MODIFIER_ARG_ALIAS": "alias" | "description";
   "grammar.STRUCTURE_MEMBER": "name" | "profile" | "restricted";
   "grammar.STRUCTURE_REF_CUSTOM_MEDIA": "profile";
   "grammar.STRUCTURE_REF_PROFILE": "profile";

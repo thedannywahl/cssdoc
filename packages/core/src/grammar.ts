@@ -15,8 +15,8 @@
  *   (attribute, ID, compound, `:host`).
  * - `@part` — accepts class, attribute, ID, and `:host`/`:host-context()` selectors, with an optional
  *   `{@as name}` documentation name before the description separator.
- * - `@modifier` — accepts the same selector forms as `@part`; the stored key matches the AST-extracted
- *   modifier name (attribute inner content for attribute selectors), with an optional alias.
+ * - `@modifier` — accepts modifier selectors; the stored key matches the AST-extracted modifier
+ *   name (attribute inner content for attribute selectors), or an optional `{@as name}`.
  * - `@wrapper` — accepts the same selector forms as `@part`; the stored key is derived the same way
  *   and matched against `@structure` nodes by {@link deriveSelectorName}.
  * - `@structure` — CSS at-rules (`@scope`, `@media`, etc.) inside the body are never treated as new
@@ -164,11 +164,6 @@ const MEMBER =
   >;
 /** Recognizes Markdown structures that require preserved line breaks. */
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
-/** Parses a modifier alias followed by its description. */
-const SPLIT_MODIFIER_ARG_ALIAS =
-  /^(?<alias>[\w-]+)\s+(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
-    LocalCaptureNames["grammar.SPLIT_MODIFIER_ARG_ALIAS"]
-  >;
 /** Detects selector punctuation before structure CSS. */
 const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
 /** Reuses the annotation-row marker grammar. */
@@ -645,7 +640,7 @@ function removeHeaderMetadata(text: string, tags: readonly InlineTag[]): string 
 /** Reads modifier metadata only after the CSS subject and before the prose divider. */
 function modifierHeader(
   rest: string,
-  configuration: CssDocConfiguration,
+  configuration?: CssDocConfiguration,
 ): { text: string; metadata: DocModifier; hasMetadata: boolean } {
   const selector = SELECTOR.exec(rest)?.[0];
   if (!selector) return { text: rest, metadata: {}, hasMetadata: false };
@@ -1643,7 +1638,7 @@ export function splitPartArg(
   };
 }
 
-/** Split a modifier tag argument into its selector, alias or derived name, and optional description. */
+/** Split a modifier tag argument into its selector, documented name, and optional description. */
 export function splitModifierArg(
   rest: string,
   configuration?: CssDocConfiguration,
@@ -1655,32 +1650,12 @@ export function splitModifierArg(
   /** Description after the separator, when supplied. */
   description?: string;
 } {
-  // Grab the selector with the same bracket-aware regex as splitPartArg.
-
-  const named = selectorDocumentationName(rest, configuration);
-  const { text } = named;
-  const selMatch = SELECTOR.exec(text);
-  const selector = selMatch?.[0] ?? "";
-  const after = text.slice(selector.length).trim();
-
-  // If `after` starts with a word (the alias) before the `—` separator, use it as the name.
-
-  const aliasMatch = SPLIT_MODIFIER_ARG_ALIAS.exec(after);
-  if (aliasMatch) {
-    return {
-      selector,
-      name: named.name ?? requiredCapture(aliasMatch.groups.alias),
-      description: normalizeMultilineDescription(requiredCapture(aliasMatch.groups.description)),
-    };
-  }
-
-  const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(after);
+  const named = selectorDocumentationName(modifierHeader(rest, configuration).text, configuration);
+  const { query: selector, description } = splitQuery(named.text);
   return {
     selector,
     name: named.name ?? deriveModifierKey(selector),
-    description: descMatch
-      ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
-      : undefined,
+    description,
   };
 }
 

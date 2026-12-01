@@ -195,7 +195,7 @@ test("does not apply attribute documentation to a different same-named class", (
   const [entry] = parseCssDocs(
     `/** @component menu - Menu.
  * @part [data-slot="title"] {@as data-slot} - Attribute description.
- * @modifier [data-mode="grid"] menu--grid - Attribute modifier.
+ * @modifier [data-mode="grid"] {@as menu--grid} - Attribute modifier.
  */
 .menu {}
 @scope (.menu) { :scope .data-slot {} }
@@ -470,7 +470,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   const [entry] = parseCssDocs(
     `/**
    * @component menu
-   * @modifier [data-mode="grid"] grid - Grid mode.
+   * @modifier [data-mode="grid"] {@as grid} - Grid mode.
    * @modifier menu--busy {@interaction} - Busy.
    * @modifier menu--global {@global} - Shared.
    * @modifier menu--layout - @affects child.expanded - Expands.

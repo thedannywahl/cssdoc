@@ -1800,7 +1800,7 @@ test("@modifier with alias stores alias as key and original selector on the modi
     [
       "/**",
       " * @component x-banner",
-      ' * @modifier [data-size="compact"] compact — Alias for the attribute modifier.',
+      ' * @modifier [data-size="compact"] {@as compact} — Alias for the attribute modifier.',
       " */",
       '[data-size="compact"] {}',
     ].join("\n"),

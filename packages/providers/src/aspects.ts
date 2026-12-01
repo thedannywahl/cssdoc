@@ -2484,7 +2484,6 @@ function modifierMemberDiagnostics(
 
 /** Reports authored modifier names not represented by owned selectors. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
-  const result: Diagnostic[] = [];
   const tags = info.authoredDocTags?.filter(
     (tag) => tag.canonicalName === "modifier" && tag.known && tag.enabled,
   );
@@ -2495,22 +2494,43 @@ function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diag
         selector: index.matcher.selectorFor(name),
         span: info.authoredModifierLines.get(name),
       }));
-  for (const authored of declarations) {
-    const name = index.matcher.normalizeMember(authored.name);
-    const selector = modifierTargetSelector(index, authored.selector);
-    if (modifierSurfaceDefined(info, name, selector, index)) continue;
-    result.push(
-      warn({
-        aspect: "modifier",
-        rule: "surface-not-found",
-        tag: "modifier",
-        message: `Documented modifier "${selector}" of "${info.entry.name}" is not defined by any selector.`,
-        record: info.entry.name,
-        span: authored.span ?? info.authoredModifierLines.get(authored.name) ?? info.span,
-      }),
-    );
+  return declarations.flatMap((authored) => {
+    const diagnostic = authoredModifierDiagnostic(info, index, authored);
+    return diagnostic ? [diagnostic] : [];
+  });
+}
+
+/** Validates one authored modifier subject against its record's CSS. */
+function authoredModifierDiagnostic(
+  info: RecordInfo,
+  index: CssDocIndex,
+  authored: { name: string; selector: string; span?: SourceSpan },
+): Diagnostic | undefined {
+  const name = index.matcher.normalizeMember(authored.name);
+  const selector = modifierTargetSelector(index, authored.selector);
+  const key = normalizeSelectorMemberSubject(selector, "modifier");
+  if (key.status === "invalid") {
+    if (!authored.selector.trim() || selector.includes("{@")) return undefined;
+    return warn({
+      aspect: "modifier",
+      rule: "invalid-surface-subject",
+      tag: "modifier",
+      message: `Documented modifier "${selector}" of "${info.entry.name}" is not a supported modifier selector.`,
+      record: info.entry.name,
+      span: authored.span ?? info.span,
+    });
   }
-  return result;
+  if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index)) {
+    return undefined;
+  }
+  return warn({
+    aspect: "modifier",
+    rule: "surface-not-found",
+    tag: "modifier",
+    message: `Documented modifier "${selector}" of "${info.entry.name}" is not defined by any selector.`,
+    record: info.entry.name,
+    span: authored.span ?? info.authoredModifierLines.get(authored.name) ?? info.span,
+  });
 }
 
 /** Checks whether a modifier is represented by an owned selector. */
