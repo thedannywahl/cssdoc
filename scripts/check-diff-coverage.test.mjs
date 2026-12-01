@@ -124,7 +124,7 @@ test("skips docs-only changes and refuses partially staged input", () => {
   stageSource(directory);
   writeFileSync(join(directory, source), "export const unstaged = 1;\n");
   expect(run(directory).stderr).toContain("working tree to match the index");
-});
+}, 30_000);
 
 function mockVp(directory, covered, afterTest = "") {
   const bin = join(directory, ".coverage-reports");

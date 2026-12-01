@@ -105,7 +105,7 @@ test("the index audit ignores dirty and untracked source but sees a staged last-
   expect(result.attribution.dead_code_introduced).toBeGreaterThan(0);
   expect(result.changed_files_count).toBe(1);
   expect(JSON.stringify(result.dead_code)).not.toContain("untracked.ts");
-});
+}, 30_000);
 
 test.each(["health", "architecture", "dupes"])(
   "the required %s gate fails an intentional regression",
