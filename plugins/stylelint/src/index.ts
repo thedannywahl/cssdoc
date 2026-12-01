@@ -16,7 +16,7 @@
  */
 import { dirname } from "node:path";
 
-import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
+import { type CssDocConfigFile, createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
@@ -99,10 +99,7 @@ function validateRuleOptions(
 function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
-  const ruleSeveritiesByTag = mergeSecondaryTagSeverities(
-    configFile.ruleSeveritiesByTagForFile(file),
-    secondaryOptions,
-  );
+  const ruleSeveritiesByTag = mergeSecondaryTagSeverities(configFile, file, secondaryOptions);
   // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
   // available to the shared parser.
   return lintCssDocs(root.toString(), {
@@ -124,10 +121,14 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
 
 /** Reads tag severities from the Stylelint rule's optional secondary settings. */
 function mergeSecondaryTagSeverities(
-  base: RuleSeveritiesByTag,
+  config: CssDocConfigFile,
+  file: string | undefined,
   secondaryOptions: SecondaryOptions | undefined,
 ): RuleSeveritiesByTag {
-  return mergeTagSeverities(base, secondaryOptions?.ruleSeveritiesByTag);
+  return mergeTagSeverities(
+    config.ruleSeveritiesByTagForFile(file, secondaryOptions?.rules),
+    secondaryOptions?.ruleSeveritiesByTag,
+  );
 }
 
 /** Merges inline Stylelint tag severities over the resolved cssdoc config. */

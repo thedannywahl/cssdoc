@@ -151,6 +151,45 @@ test("the rule preserves cssdoc-configured error severity", async () => {
   expect(result.results[0].warnings.map((w) => w.severity)).toEqual(["error", "warning"]);
 });
 
+test("host rules supersede config tag severities, and host tag severities win last", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-stylelint-severity-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        ruleOptions: { sinceFormat: "semver" },
+        ruleSeveritiesByTag: { since: { "since-format": "error" } },
+      }),
+    );
+    const verify = (tagOverride: boolean) =>
+      stylelint.lint({
+        code: "/** @component card - Card.\n * @since invalid\n */\n.card {}",
+        codeFilename: join(dir, "a.css"),
+        config: {
+          plugins: [plugin],
+          rules: {
+            [ruleName]: [
+              true,
+              {
+                rules: { "since-format": "off" },
+                ...(tagOverride
+                  ? { ruleSeveritiesByTag: { since: { "since-format": "error" } } }
+                  : {}),
+              },
+            ],
+          },
+        },
+      });
+    const suppressed = await verify(false);
+    const restored = await verify(true);
+    expect(suppressed.results[0].warnings.some((w) => w.text.includes("since-format"))).toBe(false);
+    expect(restored.results[0].warnings.some((w) => w.text.includes("since-format"))).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("secondary naming and structure-ignore options reach the shared rules", async () => {
   const code = `/** @component card
  * @structure

@@ -1009,11 +1009,11 @@ function applyTagRuleSeverity(
 /** A later general severity supersedes an earlier per-tag severity for the same rule. */
 function supersedeTagSeverities(
   target: Record<string, Record<string, RuleSeverityOverride>>,
-  authored: AuthoredRuleSeverities,
+  authored: Readonly<Record<string, RuleSeverityOverride | boolean | null | undefined>> | null,
 ): void {
   if (authored === null) return;
   for (const [rule, severity] of Object.entries(authored)) {
-    if (severity === null) continue;
+    if (severity === null || severity === undefined) continue;
     for (const [tag, severities] of Object.entries(target)) {
       delete severities[rule];
       if (Object.keys(severities).length === 0) delete target[tag];
@@ -1209,6 +1209,7 @@ export class CssDocConfigFile {
    */
   ruleSeveritiesByTagForFile(
     filePath?: string,
+    hostRules?: Readonly<Record<string, RuleSeverityOverride | boolean | undefined>>,
   ): Record<string, Record<string, RuleSeverityOverride>> {
     const severities: Record<string, Record<string, RuleSeverityOverride>> = {};
     const absoluteFilePath = filePath === undefined ? undefined : resolve(filePath);
@@ -1228,6 +1229,7 @@ export class CssDocConfigFile {
         applyTagRuleSeverities(severities, override.ruleSeveritiesByTag);
       }
     }
+    if (hostRules) supersedeTagSeverities(severities, hostRules);
     return severities;
   }
 

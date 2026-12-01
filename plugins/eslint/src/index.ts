@@ -228,7 +228,7 @@ const validDocComments: RuleModule = {
             ...options.rules,
           },
           ruleSeveritiesByTag: mergeTagSeverities(
-            configFile.ruleSeveritiesByTagForFile(context.filename),
+            configFile.ruleSeveritiesByTagForFile(context.filename, options.rules),
             options.ruleSeveritiesByTag,
           ),
           ruleOptions: configFile.ruleOptions,

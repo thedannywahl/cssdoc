@@ -122,6 +122,47 @@ test("the rule accepts tag-scoped severities in host options", () => {
   expect(messages.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
 });
 
+test("host rules supersede config tag severities, and host tag severities win last", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-severity-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        ruleOptions: { sinceFormat: "semver" },
+        ruleSeveritiesByTag: { since: { "since-format": "error" } },
+      }),
+    );
+    const [recommended] = plugin.configs.recommended;
+    const verify = (tagOverride: boolean) =>
+      new Linter({ cwd: dir }).verify(
+        "/** @component card - Card.\n * @since invalid\n */\n.card {}",
+        [
+          {
+            ...recommended,
+            rules: {
+              ...recommended.rules,
+              "cssdoc/valid-doc-comments": [
+                "warn",
+                {
+                  rules: { "since-format": "off" },
+                  ...(tagOverride
+                    ? { ruleSeveritiesByTag: { since: { "since-format": "error" } } }
+                    : {}),
+                },
+              ],
+            },
+          },
+        ],
+        join(dir, "a.css"),
+      );
+    expect(verify(false).some((message) => message.message.includes("since-format"))).toBe(false);
+    expect(verify(true).some((message) => message.message.includes("since-format"))).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test.each([
   [
     "invalid inherited config",
