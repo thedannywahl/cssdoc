@@ -2327,7 +2327,7 @@ function modifierAliasDiagnostics(
     warn({
       aspect: "modifier",
       rule: "alias-requires-canonical",
-      message: `Aliased modifier "${selector}" of "${info.entry.name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or an alias target.`,
+      message: `Aliased modifier "${selector}" of "${info.entry.name}" needs a canonical target in ${BRACE_OPEN_CHAR}${AT_CHAR}alias …${BRACE_CLOSE_CHAR}.`,
       record: info.entry.name,
       span: modifierSpan(info, modifier.name),
     }),
@@ -2399,7 +2399,7 @@ function modifierDeprecationDiagnostics(
     warn({
       aspect: "modifier",
       rule: "deprecated-requires-canonical",
-      message: `Deprecated modifier "${selector}" of "${info.entry.name}" needs a canonical replacement (${BRACE_OPEN_CHAR}${AT_CHAR}link${BRACE_CLOSE_CHAR}) or a note.`,
+      message: `Deprecated modifier "${selector}" of "${info.entry.name}" needs a ${BRACE_OPEN_CHAR}${AT_CHAR}replacement …${BRACE_CLOSE_CHAR} target or a note.`,
       record: info.entry.name,
       span: modifierSpan(info, modifier.name),
     }),

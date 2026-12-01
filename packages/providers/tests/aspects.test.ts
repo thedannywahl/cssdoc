@@ -523,6 +523,9 @@ test("deprecated modifiers need a replacement or note", () => {
     }),
   );
   expect(diagnostics.map((item) => item.rule)).toContain("deprecated-requires-canonical");
+  expect(
+    diagnostics.find((item) => item.rule === "deprecated-requires-canonical")?.message,
+  ).toContain("{@replacement …}");
   expect(hoverForClass("card", "card--noted", index)?.contents).toContain("Use another option.");
 });
 
