@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { type CssDocEntry, toMermaid } from "@cssdoc/core";
+import { toMermaid as defaultToMermaid } from "@cssdoc/core";
 
-defineProps<{ entry: CssDocEntry }>();
+import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
+
+defineProps<{
+  entry: Pick<HistoricalEntry, "structure" | "structureDescription">;
+  toMermaid?: HistoricalRuntime["toMermaid"];
+}>();
 </script>
 
 <template>
   <section v-if="entry.structure && entry.structure.length" class="pg__facet">
     <h5 class="pg__facet-label">Structure</h5>
     <p v-if="entry.structureDescription" class="pg__summary">{{ entry.structureDescription }}</p>
-    <vitepress-mermaid :graph="encodeURIComponent(toMermaid(entry.structure))" />
+    <vitepress-mermaid
+      :graph="encodeURIComponent((toMermaid ?? defaultToMermaid)(entry.structure))"
+    />
   </section>
 </template>
 

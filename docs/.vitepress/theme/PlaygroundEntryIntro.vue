@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import type { CssDocEntry } from "@cssdoc/core";
-
+import type { HistoricalEntry } from "./historical-runtime.ts";
 import { inline } from "./playground-prose.ts";
 
-defineProps<{ entry: CssDocEntry }>();
+defineProps<{
+  entry: Pick<
+    HistoricalEntry,
+    "className" | "kind" | "releaseStage" | "since" | "summary" | "deprecated"
+  >;
+}>();
 </script>
 
 <template>

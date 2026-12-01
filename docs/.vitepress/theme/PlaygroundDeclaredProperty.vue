@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import type { CssDocEntry } from "@cssdoc/core";
-import { mdnUrlForType } from "@cssdoc/providers";
+import type { CssDocEntry as HistoricalEntry } from "@cssdoc/core-018";
+import { mdnUrlForType as defaultMdnUrlForType } from "@cssdoc/providers";
 import { computed } from "vue";
 
 import { inline, syntaxHtml } from "./playground-prose.ts";
 
-type DeclaredProperty = CssDocEntry["cssPropertiesDeclared"][number];
-const props = defineProps<{ property: DeclaredProperty; assignedValue: string | undefined }>();
+type DeclaredProperty =
+  | CssDocEntry["cssPropertiesDeclared"][number]
+  | HistoricalEntry["cssPropertiesDeclared"][number];
+const props = defineProps<{
+  property: DeclaredProperty;
+  assignedValue: string | undefined;
+  mdnUrlForType?: typeof defaultMdnUrlForType;
+}>();
 const resolvedValue = computed(() => {
   const { assignedValue, property } = props;
   return assignedValue && assignedValue !== property.defaultValue?.trim()
@@ -35,7 +42,7 @@ const metadata = computed(() =>
     <span
       v-if="property.syntax"
       class="pg__pill"
-      v-html="syntaxHtml(property.syntax, mdnUrlForType)"
+      v-html="syntaxHtml(property.syntax, mdnUrlForType ?? defaultMdnUrlForType)"
     ></span>
     <span v-for="item in metadata" :key="item.className" :class="item.className">{{
       item.text

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import type { CssDocEntry } from "@cssdoc/core";
-
+import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
 import PlaygroundDeclaredProperty from "./PlaygroundDeclaredProperty.vue";
 
-defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
+defineProps<{
+  entry: Pick<HistoricalEntry, "cssPropertiesDeclared" | "cssPropertiesConsumed">;
+  assignedValues: Record<string, string>;
+  mdnUrlForType?: HistoricalRuntime["mdnUrlForType"];
+}>();
 </script>
 
 <template>
@@ -14,6 +17,7 @@ defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
       :key="property.name"
       :property="property"
       :assigned-value="assignedValues[property.name]"
+      :mdn-url-for-type="mdnUrlForType"
     />
   </section>
   <section v-if="entry.cssPropertiesConsumed.length" class="pg__facet">

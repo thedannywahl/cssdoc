@@ -2,7 +2,7 @@ import type { VersioningPluginInterface } from "@viteplus/versions/components/ve
 import { splitRoute } from "@viteplus/versions/fallback";
 
 /** Layout names available for versioned documentation pages. */
-export type VersionLayoutName =
+type VersionLayoutName =
   | "page-next"
   | "doc-next"
   | "home-next"

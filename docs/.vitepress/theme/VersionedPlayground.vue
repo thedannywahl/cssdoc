@@ -10,39 +10,33 @@ const props = defineProps<{
   presets?: Record<string, Preset>;
 }>();
 
-const playground = computed(() => {
-  switch (props.version) {
-    case "0.18":
-      return defineAsyncComponent(() => import("./Playground018.vue"));
-    case "0.20":
-      return defineAsyncComponent(() => import("./Playground020.vue"));
-    case "1.0.0":
-      return defineAsyncComponent(() => import("./CssdocPlayground.vue"));
-    default:
-      throw new Error(`Unknown playground version: ${props.version}`);
-  }
-});
-
-const inputs = computed(() => {
-  switch (props.version) {
-    case "0.18":
-      return defineAsyncComponent(() => import("./PlaygroundInputs018.vue"));
-    case "0.20":
-      return defineAsyncComponent(() => import("./PlaygroundInputs020.vue"));
-    case "1.0.0":
-      return defineAsyncComponent(() => import("./PlaygroundInputsNext.vue"));
-    default:
-      throw new Error(`Unknown playground version: ${props.version}`);
-  }
+const versions = {
+  "0.18": {
+    playground: defineAsyncComponent(() => import("./Playground018.vue")),
+    inputs: defineAsyncComponent(() => import("./PlaygroundInputs018.vue")),
+  },
+  "0.20": {
+    playground: defineAsyncComponent(() => import("./Playground020.vue")),
+    inputs: defineAsyncComponent(() => import("./PlaygroundInputs020.vue")),
+  },
+  "1.0.0": {
+    playground: defineAsyncComponent(() => import("./CssdocPlayground.vue")),
+    inputs: defineAsyncComponent(() => import("./PlaygroundInputsNext.vue")),
+  },
+};
+const selected = computed(() => {
+  const version = versions[props.version];
+  if (!version) throw new Error(`Unknown playground version: ${props.version}`);
+  return version;
 });
 </script>
 
 <template>
   <p>Playground runtime: {{ docsVersions.versions[version].release }}</p>
   <component
-    :is="inputs"
+    :is="selected.inputs"
     :key="version"
-    :playground="playground"
+    :playground="selected.playground"
     :schema="schema"
     :presets="presets"
   />

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Diagnostic } from "@cssdoc/providers";
+import type { PlaygroundDiagnostic } from "./playground-types.ts";
 
-defineProps<{ bases: string[]; diagnostics: Diagnostic[] }>();
+defineProps<{ bases: string[]; diagnostics: PlaygroundDiagnostic[] }>();
 </script>
 
 <template>

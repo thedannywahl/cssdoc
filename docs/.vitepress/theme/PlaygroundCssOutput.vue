@@ -3,6 +3,7 @@ import type { CssDocEntry } from "@cssdoc/core";
 import type { Diagnostic } from "@cssdoc/providers";
 
 import PlaygroundEntry from "./PlaygroundEntry.vue";
+import PlaygroundFindings from "./PlaygroundFindings.vue";
 
 defineProps<{
   entries: CssDocEntry[];
@@ -21,17 +22,7 @@ defineProps<{
       :entry="entry"
       :assigned-values="assignedValues"
     />
-    <div class="pg__findings">
-      <p v-if="!diagnostics.length && !error" class="pg__ok">✓ No lint issues</p>
-      <p
-        v-for="(diagnostic, index) in diagnostics"
-        :key="index"
-        class="pg__diag"
-        :class="`pg__diag--${diagnostic.severity}`"
-      >
-        <code>{{ diagnostic.rule }}</code> {{ diagnostic.message }}
-      </p>
-    </div>
+    <PlaygroundFindings :diagnostics="diagnostics" :error="error" />
   </div>
 </template>
 

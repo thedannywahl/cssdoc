@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { CssDocEntry, CssModifier } from "@cssdoc/core";
+import type { CssModifier } from "@cssdoc/core-018";
 import { computed } from "vue";
 
+import type { HistoricalEntry } from "./historical-runtime.ts";
 import PlaygroundMemberRows from "./PlaygroundMemberRows.vue";
 
-const props = defineProps<{ entry: CssDocEntry }>();
+const props = defineProps<{
+  entry: Pick<HistoricalEntry, "modifiers" | "parts" | "states" | "slots">;
+}>();
 interface MemberRow {
   name: string;
   description: string | undefined;

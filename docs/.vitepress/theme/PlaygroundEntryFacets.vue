@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import type { CssDocEntry } from "@cssdoc/core";
-
+import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
 import { block, inline } from "./playground-prose.ts";
 import PlaygroundMembers from "./PlaygroundMembers.vue";
 import PlaygroundProperties from "./PlaygroundProperties.vue";
 
-defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
+defineProps<{
+  entry: HistoricalEntry;
+  assignedValues: Record<string, string>;
+  mdnUrlForType?: HistoricalRuntime["mdnUrlForType"];
+}>();
 </script>
 
 <template>
@@ -14,7 +17,11 @@ defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
     <p v-html="inline(entry.accessibility)"></p>
   </section>
   <PlaygroundMembers :entry="entry" />
-  <PlaygroundProperties :entry="entry" :assigned-values="assignedValues" />
+  <PlaygroundProperties
+    :entry="entry"
+    :assigned-values="assignedValues"
+    :mdn-url-for-type="mdnUrlForType"
+  />
   <section v-if="entry.examples.length" class="pg__facet">
     <h5 class="pg__facet-label">Examples</h5>
     <div

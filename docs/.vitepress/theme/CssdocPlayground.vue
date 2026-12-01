@@ -9,72 +9,27 @@ import {
   resolveNaming,
   resolveRuleSeverities,
 } from "@cssdoc/providers";
-import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
-import CodeEditor from "./CodeEditor.vue";
-import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
+import { usePlaygroundInputs } from "./playground-inputs.ts";
+import { assignedValues as readAssignedValues, safeModel } from "./playground-model.ts";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
-import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
-import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
+import PlaygroundLayout from "./PlaygroundLayout.vue";
 import type { Preset } from "./presets.ts";
 
 const props = defineProps<{
   schemaJson: string;
   presets: Record<string, Preset>;
 }>();
-const firstPreset = Object.entries(props.presets)[0];
-if (!firstPreset) throw new Error("The playground requires at least one preset.");
-const active = ref(firstPreset[0]);
-const css = ref(firstPreset[1].css);
-const html = ref(firstPreset[1].html);
-const config = ref(firstPreset[1].config);
-
-// The preset switcher swaps the whole example — CSS, HTML, and cssdoc.json — to a valid bundle for
-// that convention. The editable cssdoc.json then drives parsing/linting from there.
-const loadPreset = (key: string): void => {
-  const p = props.presets[key];
-  active.value = key;
-  css.value = p.css;
-  html.value = p.html;
-  config.value = p.config;
-};
-
-/** The editable config, parsed the way `@cssdoc/config` parses it: JSON with comments (cssdoc.jsonc). */
-const cfg = computed(() => {
-  const errors: ParseError[] = [];
-  const raw = parseJsonc(config.value, errors, { allowTrailingComma: true }) as
-    | {
-        modifierConvention?: unknown;
-        rules?: Record<string, "off" | "warn" | "error">;
-        naming?: { component?: string; part?: string };
-        structureIgnore?: string[];
-      }
-    | undefined;
-  if (errors.length > 0 || raw === undefined) {
-    const first = errors[0];
-    return {
-      convention: undefined as never,
-      severities: resolveRuleSeverities(),
-      naming: resolveNaming(),
-      structureIgnore: [] as string[],
-      error: first
-        ? `${printParseErrorCode(first.error)} at offset ${first.offset}`
-        : "empty or unparseable config",
-    };
-  }
-  return {
-    convention: raw.modifierConvention as never,
-    severities: resolveRuleSeverities(raw.rules),
-    naming: resolveNaming(raw.naming),
-    structureIgnore: raw.structureIgnore ?? [],
-    error: undefined as string | undefined,
-  };
-});
+const { active, css, html, config, loadPreset, cfg } = usePlaygroundInputs(
+  () => props.presets,
+  resolveRuleSeverities,
+  resolveNaming,
+);
 
 /** Parse + author-side lint. Malformed CSS surfaces as an error, not a crash. */
-const model = computed(() => {
-  try {
+const model = computed(() =>
+  safeModel(() => {
     const entries = parseCssDocs(css.value, { modifierConvention: cfg.value.convention });
     const index = createIndex(css.value, { modifierConvention: cfg.value.convention });
     return {
@@ -89,23 +44,14 @@ const model = computed(() => {
           cfg.value.severities,
         ),
       ],
-      error: undefined as string | undefined,
     };
-  } catch (error) {
-    return { entries: [], diagnostics: [], error: (error as Error).message };
-  }
-});
+  }),
+);
 
 /** The effective (last) `--x: value` assignment for each custom property, to flag overrides. */
-const assignedValues = computed<Record<string, string>>(() => {
-  const out: Record<string, string> = {};
-  try {
-    for (const a of cssValueSites(css.value).assignments) out[a.name] = a.value.trim();
-  } catch {
-    /* malformed CSS — nothing to resolve */
-  }
-  return out;
-});
+const assignedValues = computed(() =>
+  readAssignedValues(() => cssValueSites(css.value).assignments),
+);
 
 /** Consumer-side lint: scan the HTML's class attributes and check them against the component. */
 const usage = computed(() => {
@@ -135,33 +81,25 @@ const usage = computed(() => {
 </script>
 
 <template>
-  <div class="pg">
-    <PlaygroundPresetBar :active="active" :presets="presets" @select="loadPreset" />
-
-    <h2 class="pg__label">cssdoc.jsonc</h2>
-    <PlaygroundConfigEditor v-model="config" :schema="schemaJson" :error="cfg.error" />
-
-    <h2 class="pg__label">tabs.css</h2>
-    <div class="pg__row">
-      <div class="pg__cell">
-        <CodeEditor v-model="css" lang="css" />
-      </div>
-      <PlaygroundCssOutput
-        :entries="model.entries"
-        :assigned-values="assignedValues"
-        :diagnostics="model.diagnostics"
-        :error="model.error"
-      />
-    </div>
-
-    <h2 class="pg__label">tabs.html</h2>
-    <div class="pg__row">
-      <div class="pg__cell">
-        <CodeEditor v-model="html" lang="html" />
-      </div>
-      <PlaygroundHtmlOutput :bases="usage.bases" :diagnostics="usage.diagnostics" />
-    </div>
-  </div>
+  <PlaygroundLayout
+    v-model:config="config"
+    v-model:css="css"
+    v-model:html="html"
+    :active="active"
+    :presets="presets"
+    :schema-json="schemaJson"
+    :config-error="cfg.error"
+    :bases="usage.bases"
+    :diagnostics="usage.diagnostics"
+    @select="loadPreset"
+  >
+    <PlaygroundCssOutput
+      :entries="model.entries"
+      :assigned-values="assignedValues"
+      :diagnostics="model.diagnostics"
+      :error="model.error"
+    />
+  </PlaygroundLayout>
 </template>
 
 <style scoped src="./playground.css"></style>
