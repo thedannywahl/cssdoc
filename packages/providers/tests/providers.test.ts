@@ -865,7 +865,14 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
     (d) => d.record === "chip" && d.rule === "missing-summary",
   );
   expect(missingSummary?.message).toContain("description in its header");
-  expect(missingSummary?.fix).toBeUndefined();
+  expect(missingSummary?.fix).toEqual({
+    edits: [
+      {
+        span: { start: { line: 14, column: 19 }, end: { line: 14, column: 19 } },
+        text: " - TODO.",
+      },
+    ],
+  });
 });
 
 test("missing-summary is disabled by default", () => {
