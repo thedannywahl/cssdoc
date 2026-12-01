@@ -292,6 +292,7 @@
           "packages/config/src/schema.ts",
           "packages/config/src/CssDocConfigFile.ts",
           "packages/config/src/project-sources.ts",
+          "packages/config/src/providers.ts",
         ],
       },
       {
@@ -458,7 +459,7 @@
       },
       {
         "from": "config-project",
-        "allow": ["config", "index", "dialects", "embedded"],
+        "allow": ["config", "core-full", "index", "dialects", "embedded"],
       },
       {
         "from": "config-migration",

@@ -67,3 +67,55 @@ test("retains healthy sources but marks the scope incomplete when a source canno
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("resolves provider-qualified references in independent provider scopes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        sources: [],
+        providers: [
+          { id: "ui", path: "./provider.css" },
+          { id: "failed", path: "./missing/*.css" },
+        ],
+      }),
+    );
+    writeFileSync(join(root, "provider.css"), "/** @component button */ .button {}");
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    const reference = parseReference('provider(ui, "provider.css")::component:button');
+    const missing = parseReference("provider(failed)::component:button");
+    if (!reference.ok || !missing.ok) throw new Error("Expected valid references");
+    expect(project.workspace.complete).toBe(true);
+    expect(resolveRecordReference(reference.reference, project)).toMatchObject({
+      status: "resolved",
+      candidate: { providerId: "ui", sourceKey: "provider.css" },
+    });
+
+    expect(resolveRecordReference(missing.reference, project)).toMatchObject({
+      status: "unavailable",
+    });
+    expect(project.messages).toEqual([expect.stringContaining("matched no files")]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("reports providers that cannot be addressed without an ID", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      '{"configVersion": 1, "sources": [], "providers": [{"path": "./provider.css"}]}',
+    );
+    writeFileSync(join(root, "provider.css"), "/** @component button */ .button {}");
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    expect(project.providers.size).toBe(0);
+    expect(project.messages).toEqual([expect.stringContaining("has no ID")]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

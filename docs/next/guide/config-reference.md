@@ -46,9 +46,10 @@ replace inherited lists; `[]` selects no files, and `null` restores default disc
 includes CSS files but skips hidden directories, `node_modules`, `dist`, `build`, and subtrees with
 their own cssdoc config. Explicit globs can select files in those directories.
 
-The `discoverProjectSources` API reads this setting. `loadProjectInputs` indexes those files
-separately, reporting source-loading errors and deferring inheritance. It doesn't yet resolve
-project-wide references. Existing lint and build hosts don't yet use these APIs to select inputs.
+The `discoverProjectSources` API reads this setting. `loadProjectInputs` indexes those files and
+named providers separately and reports loading errors. It defers inheritance in project files
+but doesn't yet resolve project-wide references. Existing lint and build hosts don't yet use these
+APIs to select inputs.
 
 ## Editor validation
 

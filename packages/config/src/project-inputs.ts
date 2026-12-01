@@ -1,17 +1,44 @@
 import { readFileSync } from "node:fs";
 import { dirname, extname, relative, sep } from "node:path";
 
+import type { CssDocEntry } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
-import { createIndex, type ReferenceLookupScope, type ReferenceSource } from "@cssdoc/index";
+import {
+  createIndex,
+  indexFromEntries,
+  type ReferenceLookup,
+  type ReferenceLookupScope,
+  type ReferenceSource,
+} from "@cssdoc/index";
 
 import type { CssDocConfigFile } from "./CssDocConfigFile.ts";
 import { discoverProjectSources } from "./project-sources.ts";
+import { resolveProviders, type ResolvedProvider } from "./providers.ts";
 
 /** Source indexes and errors collected before project-wide reference resolution. */
-export interface ProjectInputs {
-  workspace: ReferenceLookupScope;
+export interface ProjectInputs extends ReferenceLookup {
+  providers: ReadonlyMap<string, ReferenceLookupScope>;
   messages: readonly string[];
+}
+
+/** Groups provider records by their original source key without guessing missing provenance. */
+function providerScope(provider: ResolvedProvider): ReferenceLookupScope {
+  const groups = new Map<string | undefined, CssDocEntry[]>();
+  for (const entry of provider.entries) {
+    const key = entry.source?.file;
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
+  }
+  const sources: ReferenceSource[] = [];
+  for (const [sourceKey, entries] of groups) {
+    sources.push({
+      index: indexFromEntries(entries),
+      ...(sourceKey === undefined ? {} : { sourceKey }),
+    });
+  }
+  return { sources, complete: provider.complete };
 }
 
 /** Parse one source independently, preserving its portable key and source positions. */
@@ -41,7 +68,7 @@ function indexProjectSource(
   };
 }
 
-/** Load the configured sources without resolving inheritance or cross-source links. */
+/** Load the configured sources and providers without resolving inheritance or cross-source links. */
 export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
   const paths = discoverProjectSources(config);
   const root = dirname(config.filePath);
@@ -56,5 +83,15 @@ export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
       messages.push(`Cannot load project source "${relative(root, path)}": ${message}`);
     }
   }
-  return { workspace: { sources, complete: messages.length === 0 }, messages };
+  const workspace = { sources, complete: messages.length === 0 };
+  const resolvedProviders = resolveProviders(config);
+  const providers = new Map<string, ReferenceLookupScope>();
+  for (const [id, provider] of resolvedProviders.byId) providers.set(id, providerScope(provider));
+  messages.push(...resolvedProviders.messages);
+  for (const provider of config.providers) {
+    if (!provider.id) {
+      messages.push(`Provider "${provider.path}" has no ID and cannot be referenced by name.`);
+    }
+  }
+  return { workspace, providers, messages };
 }
