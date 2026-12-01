@@ -70,6 +70,7 @@ export {
 } from "./providers.ts";
 export { cssDocSchema } from "./schema.ts";
 export { discoverProjectSources } from "./project-sources.ts";
+export { loadProjectInputs, type ProjectInputs } from "./project-inputs.ts";
 
 /**
  * Create a config loader that refreshes cached results when the file or an inherited layer changes.

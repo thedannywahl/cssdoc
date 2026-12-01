@@ -280,9 +280,19 @@
         ],
       },
       {
+        "name": "config-project",
+        "patterns": ["packages/config/src/project-inputs.ts"],
+        "publicFiles": ["packages/config/src/project-inputs.ts"],
+      },
+      {
         "name": "config",
         "patterns": ["packages/config/src/**"],
-        "publicFiles": ["packages/config/src/index.ts", "packages/config/src/schema.ts"],
+        "publicFiles": [
+          "packages/config/src/index.ts",
+          "packages/config/src/schema.ts",
+          "packages/config/src/CssDocConfigFile.ts",
+          "packages/config/src/project-sources.ts",
+        ],
       },
       {
         "name": "index",
@@ -436,7 +446,19 @@
       },
       {
         "from": "config",
-        "allow": ["core-lite", "core-shared", "core-full", "config-migration", "regex", "spec"],
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config-migration",
+          "config-project",
+          "regex",
+          "spec",
+        ],
+      },
+      {
+        "from": "config-project",
+        "allow": ["config", "index", "dialects", "embedded"],
       },
       {
         "from": "config-migration",

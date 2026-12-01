@@ -984,6 +984,12 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../core
+      '@cssdoc/dialects':
+        specifier: workspace:*
+        version: link:../dialects
+      '@cssdoc/embedded':
+        specifier: workspace:*
+        version: link:../embedded
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../index

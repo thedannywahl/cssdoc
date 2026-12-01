@@ -1,0 +1,69 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { parseReference } from "@cssdoc/core";
+import { resolveRecordReference } from "@cssdoc/index";
+import { expect, test } from "vite-plus/test";
+
+import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
+import { loadProjectInputs } from "../src/project-inputs.ts";
+
+test("indexes selected stylesheet and embedded sources separately with portable keys", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.scss", "*.vue"]}');
+    writeFileSync(
+      join(root, "base.scss"),
+      "/** @component base - Base. */\n.base { $color: red; color: $color; }\n/**\n * @component local\n * @extends base\n */\n.local {}",
+    );
+    writeFileSync(
+      join(root, "child.vue"),
+      '<template><div /></template>\n<style lang="scss">\n/**\n * @component child\n * @extends base\n */\n.child { $color: red; color: $color; }\n</style>',
+    );
+    const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    expect(result.messages).toEqual([]);
+    expect(result.workspace.complete).toBe(true);
+    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual([
+      "base.scss",
+      "child.vue",
+    ]);
+    const [base, child] = result.workspace.sources;
+    expect(base?.index.entries[0]).toMatchObject({
+      name: "base",
+      source: { file: "base.scss" },
+    });
+    expect(base?.index.entries[1]?.summary).toBeUndefined();
+    expect(child?.index.entries[0]).toMatchObject({
+      name: "child",
+      extends: "base",
+      source: { file: "child.vue" },
+    });
+    expect(child?.index.entries[0]?.summary).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("retains healthy sources but marks the scope incomplete when a source cannot be parsed", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
+    writeFileSync(join(root, "broken.css"), ".broken {");
+    const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    expect(result.workspace.complete).toBe(false);
+    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(["good.css"]);
+    expect(result.messages).toHaveLength(1);
+    expect(result.messages[0]).toContain("broken.css");
+    const parsed = parseReference("missing");
+    if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+    expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
+      status: "unavailable",
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

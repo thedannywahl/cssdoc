@@ -34,6 +34,8 @@
   },
   "dependencies": {
     "@cssdoc/core": "workspace:*",
+    "@cssdoc/dialects": "workspace:*",
+    "@cssdoc/embedded": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
@@ -48,11 +50,5 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
-  },
-  "inlinedDependencies": {
-    "@ark/schema": "0.56.9",
-    "@ark/util": "0.56.9",
-    "arkregex": "0.0.15",
-    "arktype": "2.2.10"
   }
 }
