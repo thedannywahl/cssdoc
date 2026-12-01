@@ -33,6 +33,7 @@ import {
   PAREN_OPEN_CHAR,
 } from "@cssdoc/regex";
 import { HTML_ELEMENT_GROUPS, HTML_ELEMENT_NAMES } from "@cssdoc/spec";
+import { parse as parseSelector } from "css-tree";
 import { parse as parsePostcss, type ChildNode, type Comment } from "postcss";
 
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
@@ -79,8 +80,6 @@ const CLOSE_PAREN: RegExp = /\)$/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses a simple class selector from an `@scope` prelude. */
 const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<LocalCaptureNames["parse.SCOPE_CLASS"]>;
-/** Recognizes scope-root selectors using ampersand or :scope. */
-const SCOPE_ROOT: RegExp = /^(?:&|:scope)/u;
 /** Parses a single HTML element name from an element constraint. */
 const ELEMENT_TAG = /^<?\s*(?<name>[a-z][a-z0-9-]*)\s*>?$/u as NamedRegExp<
   LocalCaptureNames["parse.ELEMENT_TAG"]
@@ -162,13 +161,27 @@ export function scopeMatchesBase(preludeBase: string | undefined, baseNoDot: str
  * a rule nested inside THAT one would have `&` refer to the new compound, not the original scope root.
  */
 export function ampStaysAtScope(branch: string): boolean {
-  // Ignore combinators inside a pseudo-class argument (e.g. `:not(a > b)`) — they don't touch this
-  // selector's own structure. Uses PSEUDO_SELECTOR_FUNCTIONAL pattern to match :pseudo(...).
-  const stripped = branch.replaceAll(/:[A-Z][\w\-]*\([^)]*\)/gi, "");
-  const trimmed = stripped.trim();
-  if (!SCOPE_ROOT.test(trimmed)) return false;
-  const rest = trimmed.replace(SCOPE_ROOT, "");
-  return !SELECTOR_COMBINATOR.test(rest);
+  try {
+    const selector = parseSelector(branch, {
+      context: "selector",
+      onParseError(error) {
+        throw error;
+      },
+    });
+    if (selector.type !== "Selector") return false;
+    const nodes = selector.children.toArray();
+    const first = nodes[0];
+    if (
+      first?.type !== "NestingSelector" &&
+      !(first?.type === "PseudoClassSelector" && first.name === "scope" && !first.children)
+    ) {
+      return false;
+    }
+    return nodes.every((node) => node.type !== "Combinator" && node.type !== "Raw");
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
 }
 
 /** Remove `&`/`:scope` tokens from a selector fragment so they can't be mistaken for the record's base
@@ -847,15 +860,15 @@ function collectRule(
   pending: PendingMemberDocumentation,
 ): void {
   acc.selectors.push(node.selector);
-  for (const selector of node.selector.split(",")) collectSelector(selector, acc, context, pending);
+  const { selectors } = node;
+  for (const selector of selectors) collectSelector(selector, acc, context, pending);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectConsumedTokens(child.value, acc);
   }
   if (node.nodes !== undefined) {
     // Every branch must keep the same root; a descendant compound changes what nested & means.
     const ampBase =
-      context.ampBase === context.baseNoDot &&
-      node.selector.split(",").every((branch) => ampStaysAtScope(branch))
+      context.ampBase === context.baseNoDot && selectors.every((branch) => ampStaysAtScope(branch))
         ? context.ampBase
         : undefined;
     collect(node.nodes, acc, { ...context, ampBase, inStyleRule: true });

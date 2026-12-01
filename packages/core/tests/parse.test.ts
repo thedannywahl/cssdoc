@@ -13,6 +13,7 @@ import {
   stripCommentFraming,
 } from "../src/grammar.ts";
 import {
+  ampStaysAtScope,
   buildCustomMediaDeclarations,
   compileCustomMediaDeclarations,
   CssDocConfiguration,
@@ -2212,6 +2213,31 @@ test("`&` inside @scope is recognized as the base class for attribute/state sele
     { modifierConvention: { structure: "chained", separator: "", statePrefixes: ["is-"] } },
   );
   expect(withState.states.map((s) => s.name)).toContain("is-open");
+});
+
+test("nested selector lists and attribute commas keep the scope root for child modifiers", () => {
+  const [card] = parseCssDocs(
+    `/** @component card - Card. */
+.card {}
+@scope (.card) {
+  &:is(:not(.compact, .large), [data-mode="a,b"]), &.wide {
+    &.-size-small {}
+  }
+}`,
+    { modifierConvention: "rscss" },
+  );
+  expect(card.modifiers.map((modifier) => modifier.name)).toContain("-size-small");
+});
+
+test.each([
+  ['&[data-mode="a > b"]', true],
+  ["&:is(:not(.a, .b), .c)", true],
+  [":scope:not(.a > .b)", true],
+  ["&:is(.a, .b) > .child", false],
+  [".child &", false],
+  [":scope-other", false],
+])("scope-root tracking classifies %s", (selector, expected) => {
+  expect(ampStaysAtScope(selector)).toBe(expected);
 });
 
 test("`&` is NOT recognized for BEM suffix concatenation (`&--mod` isn't valid CSS)", () => {
