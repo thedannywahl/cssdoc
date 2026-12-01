@@ -1208,18 +1208,17 @@ function elementProfile(
 function elementHeader(
   rest: string,
   configuration: CssDocConfiguration,
-): { profile: string; body: string; description?: string } | undefined {
+): { profile: string; body: string; description?: string } {
   const { query, description } = splitQuery(` ${rest}`);
   const tags = scanInlineMetadata(query, configuration).filter((tag) => tag.tag === "profile");
   const profile = elementProfile(query, tags.at(0));
-  if (profile === null) return undefined;
   let clean = query;
   for (const tag of tags.toReversed()) {
     clean = `${clean.slice(0, tag.start)}${clean.slice(tag.end)}`;
   }
   const m = ELEMENT.exec(clean.trim());
   return {
-    profile: profile ?? (m ? requiredCapture(m.groups.name) : ""),
+    profile: profile === null ? "" : (profile ?? (m ? requiredCapture(m.groups.name) : "")),
     body: (m ? requiredCapture(m.groups.value) : clean).trim(),
     ...(description ? { description } : {}),
   };
@@ -1361,7 +1360,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   element: (doc, rest, _parse, _canonical, configuration) => {
     const header = elementHeader(rest, configuration);
-    if (!header?.body) return;
+    if (!header.body) return;
     const { profile, body, description } = header;
     const existing = doc.elements.get(profile) ?? [];
     existing.push(body);

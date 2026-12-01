@@ -445,11 +445,17 @@ test("modifier header metadata requires appropriate arguments and a deprecation 
 test("element profile metadata requires an identifier", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @element button {@profile} - Invalid profile.
- * @element button {@profile compact mode} - Invalid profile.
+ * @element input {@profile compact mode} - Invalid profile.
+ * @element select {@profile unfinished
  */
 .button {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3]);
+  expect(sourceIndex.records[0].entry.elements?.default.include).toEqual([
+    "button",
+    "input",
+    "select",
+  ]);
 });
 
 test("unsafe prose links are diagnosed with source ranges, excluding code", () => {
