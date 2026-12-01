@@ -10,7 +10,7 @@ Each tag carries its name, syntactic `kind` (`record` / `block` / `modifier` / `
 ```ts
 import { CSSDOC_TAGS, cssdocTagNamesByKind, cssdocTagNamesByArgument } from "@cssdoc/spec";
 
-cssdocTagNamesByKind("inline"); // ["link", "private", "inheritDoc", "as", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
+cssdocTagNamesByKind("inline"); // ["link", "private", "as", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
 cssdocTagNamesByArgument("custom-property"); // ["cssproperty", "property"]
 ```
 

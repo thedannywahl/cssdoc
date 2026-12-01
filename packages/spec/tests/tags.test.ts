@@ -36,6 +36,7 @@ test("the removed record tag is absent from the standard vocabulary", () => {
 
 test("the removed inline example-label tag is absent from the standard vocabulary", () => {
   expect(CSSDOC_TAG_NAMES).not.toContain("label");
+  expect(CSSDOC_TAG_NAMES).not.toContain("inheritDoc");
 });
 
 test("every alias points at a real canonical tag of the same kind", () => {
@@ -51,7 +52,6 @@ test("exposes the groups grammars need", () => {
   expect(cssdocTagNamesByKind("inline")).toEqual([
     "link",
     "private",
-    "inheritDoc",
     "as",
     "replacement",
     "restricted",

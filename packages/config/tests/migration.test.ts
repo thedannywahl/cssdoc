@@ -593,6 +593,24 @@ test("reports doc-only legacy modifiers that disappear from the 1.0 CSS surface"
   );
 });
 
+test("reports removed inheritDoc references without rewriting protected examples", () => {
+  const source = `/** @component button - Use {@inheritDoc base}.
+ * @remarks - Literal \`{@inheritDoc sample}\`.
+ */
+.button {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  const issues = result.report.files[0]?.issues.filter(({ reason }) =>
+    reason.includes("{@inheritDoc}"),
+  );
+  expect(issues).toHaveLength(1);
+  expect(issues?.[0]?.reason).toContain("@extends");
+});
+
 test("preserves a legacy replacement when the CSS names a different canonical modifier", () => {
   const source = `/** @component button - Button.
  * @modifier .button--old - @deprecated {@link .button--alternative}

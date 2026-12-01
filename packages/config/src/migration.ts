@@ -1782,22 +1782,34 @@ function addExampleProseDivider(
   };
 }
 
-/** Reports removed inline label tags that need a manual rewrite. */
-function inspectRemovedInlineLabelTag(
-  source: string,
-  tag: AuthoredDocTag,
-): SourceMigrationIssue | undefined {
-  if (!tag.inlineTagCandidates.some(({ name }) => name.toLowerCase() === "label")) return undefined;
-  if (tag.span === undefined) return undefined;
+/** Reports removed inline tags that need a manual rewrite. */
+function inspectRemovedInlineTags(source: string, tag: AuthoredDocTag): SourceMigrationIssue[] {
+  if (tag.span === undefined) return [];
   const range = sourceRangeForSpan(source, tag.span);
-  return range === undefined
-    ? undefined
-    : {
-        code: "unsupported-legacy-syntax",
-        reason:
-          'The removed "{@label}" inline tag needs manual conversion to positional @example labels.',
-        ...range,
-      };
+  if (!range) return [];
+  const names = new Set(tag.inlineTagCandidates.map(({ name }) => name.toLowerCase()));
+  return [
+    ...(names.has("label")
+      ? [
+          {
+            code: "unsupported-legacy-syntax" as const,
+            reason:
+              'The removed "{@label}" inline tag needs manual conversion to positional @example labels.',
+            ...range,
+          },
+        ]
+      : []),
+    ...(names.has("inheritdoc")
+      ? [
+          {
+            code: "unsupported-legacy-syntax" as const,
+            reason:
+              'The removed "{@inheritDoc}" inline tag needs manual review; use record-level "@extends" only when it preserves the intended inheritance.',
+            ...range,
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Reports legacy standalone modifier metadata that needs a CSS-backed target. */
@@ -2442,13 +2454,10 @@ function inspectLegacyExampleTagMigration(
   tag: AuthoredDocTag,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   const exampleTag = inspectLegacyExampleTag(source, tag);
-  const inlineLabelIssue = inspectRemovedInlineLabelTag(source, tag);
+  const inlineIssues = inspectRemovedInlineTags(source, tag);
   return {
     edits: exampleTag.edit === undefined ? [] : [exampleTag.edit],
-    issues: [
-      ...(exampleTag.issue === undefined ? [] : [exampleTag.issue]),
-      ...(inlineLabelIssue === undefined ? [] : [inlineLabelIssue]),
-    ],
+    issues: [...(exampleTag.issue === undefined ? [] : [exampleTag.issue]), ...inlineIssues],
   };
 }
 
