@@ -19,7 +19,8 @@ writeLlms({
 });
 ```
 
-`renderLlms(entries, opts)` returns the string. Example block:
+`renderLlms(entries, opts)` returns the string. The digest removes unsafe Markdown link destinations
+and escapes authored HTML and Vue interpolation outside code spans. Example block:
 
 ```md
 ## button — `.button`

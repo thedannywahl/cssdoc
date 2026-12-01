@@ -80,6 +80,19 @@ test("collapses Unicode whitespace in summaries without changing literal modifie
   expect(renderLlms(entries)).toContain("`-color-secondary`");
 });
 
+test("sanitizes authored Markdown links and escapes markup outside code", () => {
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.summary =
+    '[unsafe](javascript:alert(1)) [safe](https://example.com) <img src="https://example.com/p"> {{value}} `<tag>`';
+  const out = renderLlms([entry], { title: "<title> {{name}}" });
+  expect(out).not.toContain("javascript:");
+  expect(out).toContain("[safe](https://example.com)");
+  expect(out).toContain("&lt;img");
+  expect(out).toContain("&#123;&#123;value}}");
+  expect(out).toContain("`<tag>`");
+  expect(out).toContain("# &lt;title> &#123;&#123;name}}");
+});
+
 test("summarizes each facet on one line and marks the utility kind", () => {
   const out = renderLlms(parseCssDocs(CSS, { modifierConvention: "rscss" }));
   expect(out).toContain(

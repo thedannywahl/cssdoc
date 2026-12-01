@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { type CssDocEntry, type CssModifier, literalMarkdownText } from "@cssdoc/core";
+import { markdownCodeRanges, sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
@@ -40,8 +41,23 @@ export interface RenderLlmsOptions {
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 /** Removes whitespace immediately before a closing modifier-tag parenthesis. */
 const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
-/** Collapses whitespace and trims optional prose fields for compact output. */
-const clean = (text: string | undefined): string => (text ?? "").replaceAll(WHITESPACE, " ").trim();
+/** Collapses prose and escapes HTML and interpolation outside Markdown code. */
+function clean(text: string | undefined): string {
+  const prose = (text ?? "").replaceAll(WHITESPACE, " ").trim();
+  const ranges = markdownCodeRanges(prose);
+  let result = "";
+  let cursor = 0;
+  for (const range of ranges) {
+    result += escapeProse(prose.slice(cursor, range.start)) + prose.slice(range.start, range.end);
+    cursor = range.end;
+  }
+  return result + escapeProse(prose.slice(cursor));
+}
+
+/** Escapes authored markup outside code spans. */
+function escapeProse(text: string): string {
+  return text.replaceAll("<", "&lt;").replaceAll("{{", "&#123;&#123;");
+}
 /** Removes one leading hyphen from a modifier name. */
 const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);
 
@@ -131,14 +147,14 @@ export function renderLlms(
     lookupFor: options.lookupFor,
     literalText: (text) => literalMarkdownText(text),
   });
-  const lines: string[] = [`# ${options.title ?? "CSS components"}`, ""];
+  const lines: string[] = [`# ${clean(options.title ?? "CSS components")}`, ""];
   if (options.intro) lines.push(`> ${clean(options.intro)}`, "");
 
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
   for (const entry of sorted) renderDigestEntry(entry, lines, options.includePrivate === true);
-  return `${lines.join("\n").trimEnd()}\n`;
+  return sanitizeMarkdownLinks(`${lines.join("\n").trimEnd()}\n`);
 }
 
 /** Appends one record's non-empty facets to the digest. */
