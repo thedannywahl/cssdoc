@@ -190,7 +190,7 @@ const FIXTURES: Fixture[] = [
       "/**",
       " * @component table",
       " * @summary - A data table.",
-      " * @modifier -layout-stacked — @affects ghost-cell.before — Adds a label.",
+      " * @affects modifier(.-layout-stacked) -> ghost-cell#pseudo-element(::before) — Adds a label.",
       " */",
       ".table {}",
       ".table.-layout-stacked {}",

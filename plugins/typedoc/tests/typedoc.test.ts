@@ -190,7 +190,7 @@ const DEPRECATED_CSS = `
  * @component box
  * @summary A layout box.
  * @stage preview
- * @modifier -variant-old {@deprecated} {@replacement -variant-new}
+ * @modifier -variant-old {@deprecated} {@replacement -variant-new} - Use the new variant.
  */
 .box.-variant-new {}
 .box.-variant-old {}
@@ -211,7 +211,9 @@ test("emitCssApi forwards classNames for deprecation and custom release-stage ma
   });
 
   const page = readFileSync(join(out, "css", "box.md"), "utf8");
-  expect(page).toContain('<span class="vendor-pill -color-warning">Deprecated</span> — ');
+  expect(page).toContain(
+    '<span class="vendor-pill -color-warning">Deprecated</span> Use the new variant.',
+  );
   expect(page).toContain('<span class="vendor-pill -color-info">preview</span>');
 });
 

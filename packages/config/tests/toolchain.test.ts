@@ -671,7 +671,9 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
 test("merged configs retain required artifact and publishing boundaries", () => {
   expect(coreConfig).toMatchObject({
     root: dirname(fileURLToPath(new URL("../../core/vite.config.ts", import.meta.url))),
-    pack: { entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts"] },
+    pack: {
+      entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts", "src/selectors.ts"],
+    },
   });
   expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.mts");
   expect(providersConfig).toMatchObject({

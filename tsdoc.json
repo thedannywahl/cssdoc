@@ -24,6 +24,7 @@
     { "tagName": "@noextend", "syntaxKind": "block" },
     { "tagName": "@frozen", "syntaxKind": "block" },
     { "tagName": "@modifier", "syntaxKind": "block", "allowMultiple": true },
+    { "tagName": "@affects", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@part", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@csspart", "syntaxKind": "block", "allowMultiple": true },
     { "tagName": "@cssproperty", "syntaxKind": "block", "allowMultiple": true },
