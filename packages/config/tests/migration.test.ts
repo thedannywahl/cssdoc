@@ -434,6 +434,31 @@ test("migrates a legacy modifier flag followed directly by punctuation", () => {
   });
 });
 
+test("reports legacy modifier relationship prose for review", () => {
+  const source = [
+    "/**",
+    " * @component button - Button.",
+    " * @modifier .button--old - @deprecated {@link .button--new} Use the new variant.",
+    " * @modifier .button--alt - @alias {@link .button--new} Alternative spelling.",
+    " */",
+    ".button--old {}",
+    ".button--alt {}",
+    ".button--new {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/button.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(result.report.files[0]?.issues).toHaveLength(2);
+  expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual([
+    "ambiguous-legacy-syntax",
+    "ambiguous-legacy-syntax",
+  ]);
+});
+
 test("leaves already-positional example headers unchanged", () => {
   const source = [
     "/**",

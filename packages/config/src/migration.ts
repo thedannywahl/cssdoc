@@ -3,7 +3,11 @@ import { createHash } from "node:crypto";
 import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
 import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
 import { highlightDirectives, lintModel } from "@cssdoc/providers";
-import { CSSDOC_EXAMPLE_LABEL } from "@cssdoc/regex";
+import {
+  CSSDOC_ALIAS_ANNOTATION,
+  CSSDOC_DEPRECATED_ANNOTATION,
+  CSSDOC_EXAMPLE_LABEL,
+} from "@cssdoc/regex";
 import { Ajv, type ErrorObject } from "ajv";
 import {
   applyEdits,
@@ -1872,6 +1876,36 @@ function legacyModifierFlagIssue(
   };
 }
 
+/** Reports legacy relationship prose that needs an explicit 1.0 header and guidance. */
+function inspectLegacyModifierRelationship(
+  source: string,
+  tag: AuthoredDocTag,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  const empty = { edits: [], issues: [] };
+  if (tag.canonicalName !== "modifier" || !tag.hasDivider || tag.headerMetadata.length > 0) {
+    return empty;
+  }
+  const prose = tag.proseText.trim();
+  if (!CSSDOC_DEPRECATED_ANNOTATION.test(prose) && !CSSDOC_ALIAS_ANNOTATION.test(prose)) {
+    return empty;
+  }
+  const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
+    start: 0,
+    end: source.length,
+  };
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason:
+          "Legacy modifier relationship prose needs explicit header metadata and review of its guidance.",
+        ...range,
+      },
+    ],
+  };
+}
+
 /** Builds source-preserving edits for a verified modifier flag. */
 function modifierFlagEdits(
   source: string,
@@ -2213,6 +2247,11 @@ function inspectLegacyTagSyntax(source: string): {
     const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
     const examples = inspectLegacyExampleSyntax(source, index);
     const modifierFlags = collectAuthoredTagMigrations(source, index, inspectLegacyModifierFlag);
+    const modifierRelationships = collectAuthoredTagMigrations(
+      source,
+      index,
+      inspectLegacyModifierRelationship,
+    );
     return {
       edits: [
         ...safeTags.edits,
@@ -2235,6 +2274,7 @@ function inspectLegacyTagSyntax(source: string): {
         ...structureRestrictions.issues,
         ...examples.issues,
         ...modifierFlags.issues,
+        ...modifierRelationships.issues,
         ...inspectMissingProseDividers(source, index, [
           ...ambiguous.ranges,
           ...safeTags.ranges,
