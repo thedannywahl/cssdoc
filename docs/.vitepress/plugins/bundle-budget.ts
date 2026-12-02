@@ -21,8 +21,8 @@ const payloadBudgets = [
   {
     name: "local search index",
     matches: (id: string) => id.startsWith("/@localSearchIndex"),
-    bytes: 1_500_000,
-    gzipBytes: 300_000,
+    bytes: 1_800_000,
+    gzipBytes: 360_000,
   },
   {
     name: "pattern reference",

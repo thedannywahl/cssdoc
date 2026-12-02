@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { MarkdownExit } from "markdown-exit";
 import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
@@ -22,9 +24,29 @@ test("the site disables live announcements for version banners", () => {
 
 test("current and preview docs use their own trees and workspace API routes", () => {
   expect(config.rewrites("docs/src/guide/playground.md")).toBe("0.20/guide/playground.md");
+  expect(config.rewrites("docs/src/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
+    "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
+  );
+  expect(config.themeConfig.versioning.routes["0.20"]).toContain(
+    "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
+  );
   expect(config.rewrites("docs/next/guide/playground.md")).toBe("1.0.0/guide/playground.md");
   expect(config.rewrites("docs/next/reference/index.md")).toBe("1.0.0/reference/index.md");
   expect(config.srcExclude).toContain("releases/**");
+});
+
+test("the 0.20 API and its frozen navigation come from the tagged release", () => {
+  const reference = readFileSync(
+    new URL("../src/reference/@cssdoc/core/functions/parseCssDocs.md", import.meta.url),
+    "utf8",
+  );
+  const sidebar = JSON.parse(
+    readFileSync(new URL("../src/snapshot/sidebar.json", import.meta.url)),
+  );
+  expect(reference).toContain("blob/v0.20.1/packages/core/");
+  expect(JSON.stringify(sidebar["/reference/@cssdoc/core/"])).toContain(
+    "/reference/@cssdoc/core/functions/parseCssDocs.md",
+  );
 });
 
 test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", (version) => {

@@ -19,6 +19,10 @@ the parser, index, embedded scanner, and providers from the `v0.19.0` source tag
 another release's providers. Its API reference, schemas, grammar, and examples also come from that
 tag.
 
+The initial 0.20 current tree lacked its generated API reference, so local search and API links
+couldn't reach it. Its restored reference comes from `v0.20.1`, and its frozen sidebar uses that
+reference rather than the workspace API. Future promotions must retain the generated reference.
+
 Migration validation orchestrates the index and providers, whereas config loading doesn't. Keep
 the migration files in their own boundary rather than allowing every config file to import
 providers. The native architecture regression checks both the allowed migration and forbidden

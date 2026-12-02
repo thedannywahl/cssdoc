@@ -1,0 +1,156 @@
+# Interface: CompileCustomMediaOptions
+
+Defined in: [packages/core/src/compile.ts:41](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/compile.ts#L41)
+
+Options for [compileCustomMediaDeclarations](../functions/compileCustomMediaDeclarations.md).
+
+## Extends
+
+- [`ParseOptions`](ParseOptions.md)
+- [`BuildCustomMediaOptions`](BuildCustomMediaOptions.md)
+
+## Properties
+
+### configuration?
+
+```ts
+configuration?: CssDocConfiguration;
+```
+
+Defined in: [packages/core/src/model.ts:508](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/model.ts#L508)
+
+The tag configuration (standard + custom tags, and which are supported). Defaults to a fresh
+[CssDocConfiguration](../classes/CssDocConfiguration.md) with every standard tag enabled — i.e. the full built-in vocabulary.
+Supply one (e.g. from `@cssdoc/config`) to register custom tags or disable standard ones.
+
+#### Inherited from
+
+[`ParseOptions`](ParseOptions.md).[`configuration`](ParseOptions.md#configuration)
+
+***
+
+### fileName?
+
+```ts
+fileName?: string;
+```
+
+Defined in: [packages/core/src/model.ts:524](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/model.ts#L524)
+
+The source file name to record on each entry's [CssSource](CssSource.md), enabling source links. The parser
+always records line/column; supply this to also record the file.
+
+#### Inherited from
+
+[`ParseOptions`](ParseOptions.md).[`fileName`](ParseOptions.md#filename)
+
+***
+
+### isRecordBoundary?
+
+```ts
+isRecordBoundary?: (commentText) => string | undefined;
+```
+
+Defined in: [packages/core/src/model.ts:502](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/model.ts#L502)
+
+How records are delimited. By default a new record begins at any doc comment (`/** … */`) that
+carries an `@component` or `@name` tag, which is the recommended, framework-agnostic convention.
+Supply a custom test to split on something else (e.g. a per-component header comment).
+
+#### Parameters
+
+##### commentText
+
+`string`
+
+#### Returns
+
+`string` \| `undefined`
+
+#### Inherited from
+
+[`ParseOptions`](ParseOptions.md).[`isRecordBoundary`](ParseOptions.md#isrecordboundary)
+
+***
+
+### modifierConvention?
+
+```ts
+modifierConvention?: ModifierConventionInput;
+```
+
+Defined in: [packages/core/src/model.ts:514](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/model.ts#L514)
+
+The modifier convention — how modifier classes are spelled (BEM `.button--primary` by default;
+`rscss`, `bare`, or a custom `ModifierConvention` for SUIT/CUBE/etc.). Overrides the
+`configuration`'s convention when both are given.
+
+#### Inherited from
+
+[`ParseOptions`](ParseOptions.md).[`modifierConvention`](ParseOptions.md#modifierconvention)
+
+***
+
+### parse?
+
+```ts
+parse?: CssParse;
+```
+
+Defined in: [packages/core/src/model.ts:519](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/model.ts#L519)
+
+The PostCSS parser to read `css` with. Defaults to `postcss.parse` (plain CSS). Inject a dialect
+parser (e.g. `postcss-scss`/`postcss-less` via `@cssdoc/dialects`) to document `.scss`/`.less`.
+
+#### Inherited from
+
+[`ParseOptions`](ParseOptions.md).[`parse`](ParseOptions.md#parse)
+
+***
+
+### resolveValue?
+
+```ts
+resolveValue?: (profile, refs) => string | boolean | undefined;
+```
+
+Defined in: [packages/core/src/customMedia.ts:45](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/customMedia.ts#L45)
+
+Resolve each profile's declaration value. Defaults to `true`.
+
+Return a media query list string (for example `(width >= 64rem)`), `true`, or `false`.
+
+#### Parameters
+
+##### profile
+
+`string`
+
+##### refs
+
+readonly [`StructureCustomMediaRef`](StructureCustomMediaRef.md)[]
+
+#### Returns
+
+`string` \| `boolean` \| `undefined`
+
+#### Inherited from
+
+[`BuildCustomMediaOptions`](BuildCustomMediaOptions.md).[`resolveValue`](BuildCustomMediaOptions.md#resolvevalue)
+
+***
+
+### sort?
+
+```ts
+sort?: boolean;
+```
+
+Defined in: [packages/core/src/customMedia.ts:52](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/core/src/customMedia.ts#L52)
+
+Sort declarations by profile name (default `true`) for stable output.
+
+#### Inherited from
+
+[`BuildCustomMediaOptions`](BuildCustomMediaOptions.md).[`sort`](BuildCustomMediaOptions.md#sort)

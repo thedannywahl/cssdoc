@@ -63,6 +63,17 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   ).toThrow("gzip bytes");
 });
 
+test("enforces the local search index's raw budget at its boundary", () => {
+  const chunk = { fileName: "search.js", moduleIds: ["/@localSearchIndex1.0.0"] };
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_000) })).not.toThrow();
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_001) })).toThrow(
+    "1800001/1800000 bytes",
+  );
+  expect(() =>
+    assertDocsChunkBudget({ ...chunk, code: randomBytes(400_000).toString("hex") }),
+  ).toThrow("gzip bytes");
+});
+
 test("frozen pattern references retain the existing payload cap without covering ordinary code", () => {
   const chunk = {
     fileName: "frozen-patterns.js",
