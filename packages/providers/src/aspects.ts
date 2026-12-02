@@ -9,6 +9,7 @@
 import {
   type CssDocConfiguration,
   type CssDocReference,
+  type CssDocProseLink,
   type ExampleFilter,
   type CssPropertyDeclared,
   type StructureNode,
@@ -39,11 +40,14 @@ import {
   type PropertyAssignment,
   type PropertyUsage,
   type ReferenceLookup,
+  type ReferenceRenderContext,
   type InheritanceResolution,
   type RecordInfo,
   type SelectorMemberOccurrence,
   type SourceSpan,
   memberKey,
+  mapProseReferences,
+  markdownReference,
   normalizeSelectorMemberSubject,
   projectPublicModel,
   resolveNamedMemberReference,
@@ -1791,6 +1795,7 @@ const renderStructureTree = (nodes: StructureNode[], depth = 0): string[] =>
 type RecordHoverEntry = RecordInfo["entry"];
 /** Describes whether a hover section renders content, an empty marker, or nothing. */
 type HoverSectionMode = "content" | "empty" | "skip";
+const DEFAULT_HOVER_REFERENCES: ReferenceRenderContext = { baseHref: "/", extension: ".md" };
 
 /** Stores presentation settings and section fragments for a record hover. */
 interface RecordHoverContext {
@@ -1802,6 +1807,7 @@ interface RecordHoverContext {
   warnHtml: (label: string) => string;
   styled: (text: string, kind: "class" | "field" | "variable" | "method") => string;
   selectorFor: (name: string) => string;
+  references: ReferenceRenderContext;
 }
 
 /** Creates render helpers and section storage for one hover presentation. */
@@ -1810,6 +1816,7 @@ function recordHoverContext(
   detail: HoverDetail,
   sections: HoverSections | undefined,
   presentation: HoverPresentation,
+  references: ReferenceRenderContext,
 ): RecordHoverContext {
   return {
     presentation,
@@ -1826,6 +1833,7 @@ function recordHoverContext(
         ? `${LESS_THAN_CHAR}code style="color:var(--vscode-symbolIcon-${kind}Foreground);"${GREATER_THAN_CHAR}${escapeHoverHtml(text)}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}code${GREATER_THAN_CHAR}`
         : codeSpan(text),
     selectorFor: (name) => index.matcher.selectorFor(name),
+    references,
   };
 }
 
@@ -1914,12 +1922,30 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
 }
 
 /** Applies the effective prose mode to a record-header summary. */
-function recordSummary(entry: RecordHoverEntry): string | undefined {
+function recordSummary(
+  entry: RecordHoverEntry,
+  references: ReferenceRenderContext,
+): string | undefined {
   if (!entry.summary) return entry.summary;
-  const mode = entry.prose?.find((body) => body.field === "summary")?.mode;
+  const body = entry.prose?.find((item) => item.field === "summary");
+  if (body?.links?.length) return hoverLinkedProse(body, references);
+  const mode = body?.mode;
   if (mode === "plain") return plainHoverProse(entry.summary);
   if (mode === "markdown") return unescapeInlineOpeners(entry.summary, "markdown");
   return entry.summary;
+}
+
+/** Renders source-mapped references using the hover's destination context. */
+function hoverLinkedProse(
+  body: { text: string; mode: "plain" | "markdown"; links?: readonly CssDocProseLink[] },
+  references: ReferenceRenderContext,
+): string {
+  return mapProseReferences(
+    body.text,
+    body.links ?? [],
+    body.mode === "plain" ? plainHoverProse : (text) => unescapeInlineOpeners(text, "markdown"),
+    (link) => markdownReference(link, references),
+  );
 }
 
 /** Builds the compact record hover from its summary and facet counts. */
@@ -1927,13 +1953,29 @@ function compactRecordHover(
   entry: RecordHoverEntry,
   lines: string[],
   deprecatedLine: string | undefined,
+  references: ReferenceRenderContext,
 ): Hover {
-  const summary = recordSummary(entry);
+  const summary = recordSummary(entry, references);
   if (summary) lines.push("", escapeHoverProse(summary));
   if (deprecatedLine) lines.push("", deprecatedLine);
   const facets = recordHoverFacets(entry);
   if (facets.length > 0) lines.push("", facets.join(" · "));
   return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
+}
+
+/** Applies the selected prose mode and links to the effective record remarks. */
+function recordRemarks(
+  entry: RecordHoverEntry,
+  references: ReferenceRenderContext,
+): string | undefined {
+  const body = entry.prose?.find((item) => item.field === "remarks");
+  if (body?.links?.length && body.text.trim() === entry.remarks?.trim()) {
+    return hoverLinkedProse(body, references);
+  }
+  if (!entry.remarks) return entry.remarks;
+  if (body?.mode === "plain") return plainHoverProse(entry.remarks);
+  if (body?.mode === "markdown") return unescapeInlineOpeners(entry.remarks, "markdown");
+  return entry.remarks;
 }
 
 /** Adds summary, deprecation, remarks, and accessibility fragments. */
@@ -1942,7 +1984,7 @@ function addRecordHoverProse(
   context: RecordHoverContext,
   deprecatedLine: string | undefined,
 ): void {
-  setHoverProse(context, "summary", "", recordSummary(entry));
+  setHoverProse(context, "summary", "", recordSummary(entry, context.references));
   const deprecatedMode = hoverSectionMode(context, "deprecated", Boolean(entry.deprecated));
   if (deprecatedMode !== "skip") {
     context.fragments.deprecated = [
@@ -1952,14 +1994,7 @@ function addRecordHoverProse(
         : `${context.icon("warning")}${context.warnHtml("Deprecated")}`,
     ];
   }
-  const remarksMode = entry.prose?.find((body) => body.field === "remarks")?.mode;
-  const remarks =
-    entry.remarks && remarksMode === "plain"
-      ? plainHoverProse(entry.remarks)
-      : entry.remarks && remarksMode === "markdown"
-        ? unescapeInlineOpeners(entry.remarks, "markdown")
-        : entry.remarks;
-  setHoverProse(context, "remarks", "", remarks);
+  setHoverProse(context, "remarks", "", recordRemarks(entry, context.references));
   setHoverProse(context, "accessibility", context.icon("accessibility"), entry.accessibility);
 }
 
@@ -2178,7 +2213,10 @@ function recordExamplesFragment(
   }
   for (const exampleIndex of examples) {
     const example = entry.examples[exampleIndex];
-    fragment.push("", escapeHoverProse(formatRecordExample(example.text, example.prose?.mode)));
+    const text = example.prose?.links?.length
+      ? hoverLinkedProse(example.prose, context.references)
+      : formatRecordExample(example.text, example.prose?.mode);
+    fragment.push("", escapeHoverProse(text));
   }
   return fragment;
 }
@@ -2192,6 +2230,7 @@ function renderRecordHover(
   sectionOrder: HoverSectionOrder | undefined,
   exampleFilter: ExampleFilter | null | undefined,
   presentation: HoverPresentation,
+  references: ReferenceRenderContext,
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
@@ -2203,10 +2242,10 @@ function renderRecordHover(
           literalText: (text) => literalMarkdownText(text),
         });
   const entry = projected === original ? projected : { ...projected, todos: original.todos };
-  const context = recordHoverContext(index, detail, sections, presentation);
+  const context = recordHoverContext(index, detail, sections, presentation, references);
   const lines = recordHoverHeading(entry, context);
   const deprecatedLine = recordHoverDeprecated(entry, context);
-  if (detail === "compact") return compactRecordHover(entry, lines, deprecatedLine);
+  if (detail === "compact") return compactRecordHover(entry, lines, deprecatedLine, references);
 
   addRecordHoverProse(entry, context, deprecatedLine);
   addRecordHoverListsFirst(entry, context);
@@ -2305,6 +2344,7 @@ export const record = {
     sectionOrder?: HoverSectionOrder,
     exampleFilter?: ExampleFilter | null,
     presentation: HoverPresentation = "vscode",
+    references: ReferenceRenderContext = DEFAULT_HOVER_REFERENCES,
   ): Hover | undefined {
     return renderRecordHover(
       base,
@@ -2314,6 +2354,7 @@ export const record = {
       sectionOrder,
       exampleFilter,
       presentation,
+      references,
     );
   },
 

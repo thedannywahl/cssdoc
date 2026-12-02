@@ -1114,6 +1114,54 @@ test.each(["compact", "full"] as const)(
   },
 );
 
+test.each(["markdown", "plain"] as const)(
+  "record hover renders source-mapped links in %s prose",
+  (mode) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const hoverIndex = createIndex(
+      `/** @component card - 😀 See {@link component:other | Other}.
+ * @remarks - Read {@link url("https://example.com/guide") | Guide}.
+ * @example docs - Try {@link component:other | Example}.
+ */
+.card {}
+/** @component other */ .other {}`,
+      { configuration },
+    );
+    const hover =
+      hoverForClass(
+        "card",
+        "card",
+        hoverIndex,
+        "full",
+        undefined,
+        undefined,
+        undefined,
+        "markdown",
+        {
+          baseHref: "/api",
+          extension: ".html",
+        },
+      )?.contents ?? "";
+    expect(hover).toContain("[Other](/api/other.html)");
+    expect(hover).toContain("[Guide](https://example.com/guide)");
+    expect(hover).toContain("[Example](/api/other.html)");
+    const compact = hoverForClass("card", "card", hoverIndex, "compact")?.contents ?? "";
+    expect(compact).toContain("[Other](/other.md)");
+  },
+);
+
+test("record hover doesn't publish private reference identities", () => {
+  const hoverIndex = createIndex(`/** @component card - See {@link component:secret}.
+ * @remarks - Read {@link component:secret | Hidden}.
+ */
+.card {}
+/** @component secret {@private} */ .secret {}`);
+  const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+  expect(hover).not.toContain("secret");
+  expect(hover).toContain("Hidden");
+});
+
 test("filtered plain examples stay literal in hover after private examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });

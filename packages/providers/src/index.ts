@@ -25,6 +25,7 @@ import type {
   PropertyAssignment,
   PropertyUsage,
   ReferenceLookup,
+  ReferenceRenderContext,
 } from "@cssdoc/index";
 import {
   normalizeCssPropertyValue,
@@ -1979,7 +1980,8 @@ export function completeFunctions(index: CssDocIndex): Completion[] {
  * Hover for a class token: the modifier's docs, else the component's card.
  *
  * Component cards default to VS Code styling for compatibility. Pass `"markdown"` for portable
- * Markdown without VS Code icons or theme HTML.
+ * Markdown without VS Code icons or theme HTML. The optional reference context controls record
+ * page destinations; by default they use `/` and `.md`.
  */
 export function hoverForClass(
   base: string,
@@ -1990,10 +1992,20 @@ export function hoverForClass(
   sectionOrder?: HoverSectionOrder,
   exampleFilter?: ExampleFilter | null,
   presentation?: HoverPresentation,
+  references?: ReferenceRenderContext,
 ): Hover | undefined {
   return (
     modifier.hover(base, token, index) ??
-    record.hover(base, index, detail, sections, sectionOrder, exampleFilter, presentation)
+    record.hover(
+      base,
+      index,
+      detail,
+      sections,
+      sectionOrder,
+      exampleFilter,
+      presentation,
+      references,
+    )
   );
 }
 

@@ -27,6 +27,8 @@ Adding an aspect is one module in `aspects.ts` plus a line in the aggregate — 
 Hover cards render 1.0 plain-mode remarks and examples as literal text, preserving line breaks.
 Authored HTML is escaped in hover and completion prose outside Markdown code; VS Code hover styling
 remains available.
+`hoverForClass` accepts an optional reference render context to choose page destinations and provider
+prefixes. Record-page links default to `/` and `.md`.
 `highlightDocComment` from `@cssdoc/providers/highlighting` exposes source-mapped block tags,
 structured-header arguments and dividers, inline tags, and protected code. Its highlighting
 also reports Markdown constructs in Markdown-mode prose. Structure and directive tokens use the
