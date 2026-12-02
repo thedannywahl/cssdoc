@@ -1,8 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import type { BuildCssApiOptions } from "@cssdoc/markdown";
 import { Application } from "typedoc";
 import { expect, test } from "vite-plus/test";
 
@@ -269,6 +271,91 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
     expect(JSON.stringify(cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE)))).toContain(
       "css/forms/card.md",
     );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+const sharedForwardingCases: Array<{
+  name: string;
+  options: Partial<BuildCssApiOptions>;
+  includes: string;
+  excludes?: string[];
+  index?: boolean;
+}> = [
+  { name: "heading", options: { headingPrefix: "Styled" }, includes: "# Styled tabs" },
+  {
+    name: "sections",
+    options: { sectionOrder: ["structure"] },
+    includes: "## Structure",
+    excludes: ["## Modifiers"],
+  },
+  {
+    name: "structure",
+    options: { structureView: "text" },
+    includes: "```text",
+    excludes: ["```mermaid"],
+  },
+  {
+    name: "status",
+    options: { classNames: { deprecated: "deprecated-marker" } },
+    includes: '<span class="deprecated-marker">',
+  },
+  {
+    name: "source",
+    options: {
+      resolveSource: () => ({ label: "Source code", href: "https://example.test/tabs" }),
+    },
+    includes: "[Source code](https://example.test/tabs)",
+  },
+  {
+    name: "usage",
+    options: { importSnippet: () => "import tabs;" },
+    includes: "import tabs;",
+  },
+  {
+    name: "examples",
+    options: { exampleFilter: { labels: [], includeUnlabeled: false } },
+    includes: "## Modifiers",
+    excludes: ["## Examples"],
+  },
+  {
+    name: "title",
+    options: { title: "Style catalog" },
+    includes: "# Style catalog",
+    index: true,
+  },
+  {
+    name: "intro",
+    options: { intro: "Catalog introduction." },
+    includes: "Catalog introduction.",
+    index: true,
+  },
+];
+
+test.each(sharedForwardingCases)("emitCssApi forwards $name for a shared scenario", (fixture) => {
+  const configPath = fileURLToPath(
+    new URL("../../../examples/tabs-bem/cssdoc.json", import.meta.url),
+  );
+  const configFile = CssDocConfigFile.loadFile(configPath);
+  const project = loadProject(configFile);
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources).toHaveLength(1);
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-shared-"));
+  try {
+    const result = emitCssApi({
+      ...fixture.options,
+      outputDirectory: out,
+      project,
+      configFile,
+    });
+    const path = fixture.index ? result.indexPath : result.pages.at(0);
+    if (path === undefined) throw new Error("Missing TypeDoc page.");
+    const markdown = readFileSync(path, "utf8");
+    expect(markdown).toContain(fixture.includes);
+    for (const excluded of fixture.excludes ?? []) {
+      expect(markdown).not.toContain(excluded);
+    }
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
