@@ -238,6 +238,15 @@ test("parses annotation references, state descriptions, examples, and membership
   expect(doc.see).toEqual(["Guide."]);
 });
 
+test("removes the prose divider from see text", () => {
+  const doc = parsePlainDocComment(`/**
+ * @component card
+ * @see - Guide.
+ * @see — Reference.
+ */`);
+  expect(doc.see).toEqual(["Guide.", "Reference."]);
+});
+
 test("parses scoped and nested structure references and skips invalid references", () => {
   const nodes = parseStructure(
     `.card {

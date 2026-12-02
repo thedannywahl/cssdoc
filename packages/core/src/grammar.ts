@@ -1415,7 +1415,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
   },
   see: (doc, rest) => {
-    doc.see.push(rest);
+    doc.see.push(rest.replace(DESCRIPTION_MARKER, ""));
   },
   usage: (doc, rest) => {
     doc.usage = rest.trim();
