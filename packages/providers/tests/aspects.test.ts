@@ -9,11 +9,50 @@ import {
   hoverForClass,
   lintModel,
   partUsage,
+  record,
   releaseStageCompletions,
   resolveRuleSeverities,
   selectorDefines,
   stateUsage,
 } from "../src/index.ts";
+
+test("hovers escape authored HTML while preserving trusted markup and Markdown code", () => {
+  const image = '<img src="https://example.test/p.png">';
+  const index = createIndex(`/** @component card - Summary ${image} \`<inline>\`.
+ * @remarks - Remarks ${image}.
+ * @a11y - Accessibility ${image}.
+ * @todo - Todo ${image}.
+ * @modifier card--busy - Modifier ${image}.
+ * @cssproperty --size - Property ${image}.
+ * @function --scale - Function ${image}.
+ * @example - \`\`\`html
+ * <button>Example</button>
+ * \`\`\`
+ */
+.card { --size: 4px; }
+.card--busy {}
+@property --size { syntax: "<length>"; inherits: false; initial-value: 2px; }
+@function --scale(--value) returns <length> { result: var(--value); }
+`);
+  const full = hoverForClass("card", "card", index, "full")?.contents;
+  const compact = hoverForClass("card", "card", index, "compact")?.contents;
+  for (const hover of [
+    full,
+    compact,
+    hoverForClass("card", "card--busy", index)?.contents,
+    customProperty.hover("--size", index)?.contents,
+    func.hover("--scale", index)?.contents,
+  ]) {
+    expect(hover).toContain("&lt;img");
+    expect(hover).not.toContain("<img");
+  }
+  expect(full).toContain('<code style="color:var(--vscode-symbolIcon-classForeground);">');
+  expect(full).toContain("`<inline>`");
+  expect(full).toContain("<button>Example</button>");
+  expect(record.completions(index)[0].documentation).toContain("&lt;img");
+  expect(customProperty.completions(index)[0].documentation).toContain("&lt;img");
+  expect(func.completions(index)[0].documentation).toContain("&lt;img");
+});
 
 test("reports unknown and removed release stages while accepting configured stages", () => {
   const configuration = new CssDocConfiguration();

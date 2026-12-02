@@ -21,7 +21,11 @@ import {
   splitPartArg,
   structureSelectorOccurrences,
 } from "@cssdoc/core";
-import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
+import {
+  markdownCodeRanges,
+  sanitizeMarkdownLinks,
+  unescapeInlineOpeners,
+} from "@cssdoc/core/prose";
 import {
   explicitModifierTarget,
   matchSelectorSubject,
@@ -118,6 +122,24 @@ const linkedSyntax = (syntax: string): string => {
 
 /** Wraps text in a Markdown inline-code span. */
 const codeSpan = (text: string): string => `${BACKTICK_CHAR}${text}${BACKTICK_CHAR}`;
+/** Escapes authored HTML outside Markdown code spans and blocks. */
+function escapeHoverProse(text: string): string {
+  if (!text.includes(LESS_THAN_CHAR)) return text;
+  let result = "";
+  let cursor = 0;
+  for (const range of markdownCodeRanges(text)) {
+    result += text.slice(cursor, range.start).replaceAll(LESS_THAN_CHAR, "&lt;");
+    result += text.slice(range.start, range.end);
+    cursor = range.end;
+  }
+  return result + text.slice(cursor).replaceAll(LESS_THAN_CHAR, "&lt;");
+}
+
+/** Escapes an authored value inserted inside generated HTML. */
+function escapeHoverHtml(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
 /** Matches line endings when formatting hover prose. */
 const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
 /** Escapes plain prose for Markdown hover while preserving line breaks. */
@@ -133,7 +155,7 @@ const bold = (text: string): string =>
 const codicon = (name: string): string =>
   `${DOLLAR_CHAR}${PAREN_OPEN_CHAR}${name}${PAREN_CLOSE_CHAR}`;
 /** Formats an optional description after a separator. */
-const dash = (d?: string): string => (d ? ` — ${d}` : "");
+const dash = (d?: string): string => (d ? ` — ${escapeHoverProse(d)}` : "");
 /** Marks an explicitly requested hover section with no content. */
 const emptySection = `${UNDERSCORE_CHAR}—${UNDERSCORE_CHAR}`;
 /** Recognizes class and ID selector prefixes. */
@@ -1799,7 +1821,7 @@ function recordHoverContext(
         : bold(label),
     styled: (text, kind) =>
       presentation === "vscode"
-        ? `${LESS_THAN_CHAR}code style="color:var(--vscode-symbolIcon-${kind}Foreground);"${GREATER_THAN_CHAR}${text}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}code${GREATER_THAN_CHAR}`
+        ? `${LESS_THAN_CHAR}code style="color:var(--vscode-symbolIcon-${kind}Foreground);"${GREATER_THAN_CHAR}${escapeHoverHtml(text)}${LESS_THAN_CHAR}${FORWARD_SLASH_CHAR}code${GREATER_THAN_CHAR}`
         : codeSpan(text),
     selectorFor: (name) => index.matcher.selectorFor(name),
   };
@@ -1828,7 +1850,7 @@ function setHoverProse(
   if (mode === "skip") return;
   context.fragments[key] = [
     "",
-    `${prefix}${mode === "content" && text !== undefined ? text : emptySection}`,
+    `${prefix}${mode === "content" && text !== undefined ? escapeHoverProse(text) : emptySection}`,
   ];
 }
 
@@ -1856,7 +1878,7 @@ function recordHoverDeprecated(
   context: RecordHoverContext,
 ): string | undefined {
   if (!entry.deprecated) return undefined;
-  return `${context.icon("warning")}${context.warnHtml("Deprecated")} — ${entry.deprecated}`;
+  return `${context.icon("warning")}${context.warnHtml("Deprecated")} — ${escapeHoverProse(entry.deprecated)}`;
 }
 
 /** Builds the record heading and its release metadata. */
@@ -1865,8 +1887,8 @@ function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext
     `${context.icon("symbol-class")}${context.styled(entry.className, "class")}`,
     entry.kind,
   ];
-  if (entry.releaseStage) head.push(entry.releaseStage);
-  if (entry.since) head.push(`since ${entry.since}`);
+  if (entry.releaseStage) head.push(escapeHoverProse(entry.releaseStage));
+  if (entry.since) head.push(`since ${escapeHoverProse(entry.since)}`);
   return [head.join(" · ")];
 }
 
@@ -1905,7 +1927,7 @@ function compactRecordHover(
   deprecatedLine: string | undefined,
 ): Hover {
   const summary = recordSummary(entry);
-  if (summary) lines.push("", summary);
+  if (summary) lines.push("", escapeHoverProse(summary));
   if (deprecatedLine) lines.push("", deprecatedLine);
   const facets = recordHoverFacets(entry);
   if (facets.length > 0) lines.push("", facets.join(" · "));
@@ -2082,14 +2104,14 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "see",
     "references",
     "See also",
-    entry.see.map((item) => `- ${item}`),
+    entry.see.map((item) => `- ${escapeHoverProse(item)}`),
   );
   setHoverList(
     context,
     "todos",
     "checklist",
     "To do",
-    entry.todos.map((item) => `- ${item}`),
+    entry.todos.map((item) => `- ${escapeHoverProse(item)}`),
   );
 }
 
@@ -2106,7 +2128,7 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
     fragment.push("", emptySection);
     return fragment;
   }
-  if (entry.structureDescription) fragment.push("", entry.structureDescription);
+  if (entry.structureDescription) fragment.push("", escapeHoverProse(entry.structureDescription));
   if (entry.structureVariants?.length) {
     fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
     entry.structureVariants.forEach((variant, index) => {
@@ -2117,7 +2139,7 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
       );
     });
     fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
-    return fragment;
+    return escapeHoverProse(fragment.join("\n")).split("\n");
   }
   fragment.push(
     "",
@@ -2125,7 +2147,7 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
     ...renderStructureTree(entry.structure ?? []),
     MARKDOWN_BACKTICK_FENCE_TEXT,
   );
-  return fragment;
+  return escapeHoverProse(fragment.join("\n")).split("\n");
 }
 
 /** Formats an example according to its prose mode and inferred language. */
@@ -2155,7 +2177,7 @@ function recordExamplesFragment(
   for (const exampleIndex of examples) {
     const text = entry.examples[exampleIndex];
     const prose = entry.prose?.find((body) => body.exampleIndex === exampleIndex);
-    fragment.push("", formatRecordExample(text, prose?.mode));
+    fragment.push("", escapeHoverProse(formatRecordExample(text, prose?.mode)));
   }
   return fragment;
 }
@@ -2268,7 +2290,7 @@ export const record = {
       label: stripDot(entry.className),
       kind: "component" as const,
       detail: entry.kind,
-      documentation: entry.summary,
+      documentation: entry.summary ? escapeHoverProse(entry.summary) : entry.summary,
       deprecated: Boolean(entry.deprecated),
     }));
   },
@@ -2576,9 +2598,7 @@ function modifierAffectsHoverLine(
   affects: RecordInfo["entry"]["modifiers"][number]["affects"],
 ): string | undefined {
   if (!affects?.length) return undefined;
-  const notes = affects.map(
-    (affect) => `${codeSpan(affect.target)}${affect.description ? ` — ${affect.description}` : ""}`,
-  );
+  const notes = affects.map((affect) => `${codeSpan(affect.target)}${dash(affect.description)}`);
   return `${bold("Affects")} — ${notes.join("; ")}`;
 }
 
@@ -2591,7 +2611,7 @@ function modifierStatusHoverLine(
 ): string {
   const advice = status.canonical
     ? `${verb} ${codeSpan(explicitModifierTarget(status.target) ?? index.matcher.selectorFor(status.canonical))}`
-    : (status.note ?? "");
+    : escapeHoverProse(status.note ?? "");
   return `${bold(label)} — ${advice}`;
 }
 
@@ -2606,7 +2626,7 @@ function modifierHoverDetails(
   }
   const affectsLine = modifierAffectsHoverLine(modifier.affects);
   if (affectsLine) lines.push("", affectsLine);
-  if (modifier.description) lines.push("", modifier.description);
+  if (modifier.description) lines.push("", escapeHoverProse(modifier.description));
   if (modifier.alias) {
     lines.push("", modifierStatusHoverLine("Alias", "maps to", modifier.alias, index));
   }
@@ -2695,7 +2715,7 @@ export const modifier = {
         label: modifierUsageName(m),
         kind: "modifier" as const,
         detail: resolved.prop,
-        documentation: resolved.description,
+        documentation: resolved.description ? escapeHoverProse(resolved.description) : undefined,
         deprecated: Boolean(resolved.deprecated),
         sortText: `0-${modifierUsageName(m)}`,
       };
@@ -2705,7 +2725,7 @@ export const modifier = {
       label: modifierUsageName(m),
       kind: "modifier" as const,
       detail: m.prop,
-      documentation: m.description ? `${m.description} (global)` : "(global)",
+      documentation: m.description ? `${escapeHoverProse(m.description)} (global)` : "(global)",
       deprecated: Boolean(m.deprecated),
       sortText: `1-${modifierUsageName(m)}`,
     }));
@@ -3635,7 +3655,7 @@ export const customProperty = {
       label: property.name,
       kind: "property" as const,
       detail: property.syntax,
-      documentation: property.description,
+      documentation: property.description ? escapeHoverProse(property.description) : undefined,
     }));
   },
 
@@ -3650,7 +3670,7 @@ export const customProperty = {
     appendDocumentedPropertyValues(lines, declared, p?.initialValue, p?.defaultValue);
     // The value it computes to, following `var()` references through the sheet (dev-tools style).
     appendPropertyHoverValue(lines, "Resolves to", resolved);
-    if (p?.description) lines.push("", p.description);
+    if (p?.description) lines.push("", escapeHoverProse(p.description));
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },
 
@@ -3673,7 +3693,7 @@ export const func = {
       detail: fn.result
         ? `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR} → ${fn.result}`
         : `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`,
-      documentation: fn.description,
+      documentation: fn.description ? escapeHoverProse(fn.description) : undefined,
     }));
   },
 
@@ -3684,7 +3704,9 @@ export const func = {
     const { fn } = match;
     const sig = `${codeSpan(`${fn.name}${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`)}${fn.result ? ` → ${codeSpan(fn.result)}` : ""}`;
     return {
-      contents: sanitizeMarkdownLinks(fn.description ? `${sig}\n\n${fn.description}` : sig),
+      contents: sanitizeMarkdownLinks(
+        fn.description ? `${sig}\n\n${escapeHoverProse(fn.description)}` : sig,
+      ),
     };
   },
 
