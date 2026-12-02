@@ -13,7 +13,7 @@ import type {
   CssParse,
   ModifierConventionInput,
 } from "@cssdoc/core";
-import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
+import { AUTHOR_RULE_NAMES, RULE_CATALOG } from "@cssdoc/core/lite";
 import {
   createIndex,
   cssValueSites,
@@ -270,8 +270,8 @@ export function mergeTagSeverities(
   const seen = new Set<string>();
   for (const [tag, rules] of Object.entries(override ?? {})) {
     const definition = configuration.tryGetTagDefinition(tag);
-    if (!definition) {
-      throw new TypeError(`Unknown tag ${JSON.stringify(tag)} in ruleSeveritiesByTag.`);
+    if (!definition || definition.syntaxKind === "inline") {
+      throw new TypeError(`Unknown block tag ${JSON.stringify(tag)} in ruleSeveritiesByTag.`);
     }
     const canonical = definition.canonicalName;
     if (seen.has(canonical)) {
@@ -281,9 +281,29 @@ export function mergeTagSeverities(
     }
     seen.add(canonical);
     validateRuleNames(rules, `ruleSeveritiesByTag.${tag}`);
+    validateHostTagRules(canonical, rules);
     merged[canonical] = { ...merged[canonical], ...rules };
   }
   return merged;
+}
+
+/** Rejects host severity settings that cannot apply to the selected block tag. */
+function validateHostTagRules(
+  tag: string,
+  rules: Readonly<Record<string, RuleSeverity | undefined>>,
+): void {
+  const catalog: Readonly<
+    Record<string, { severity: RuleSeverity; tags?: "*" | readonly string[] }>
+  > = RULE_CATALOG;
+  for (const rule of Object.keys(rules)) {
+    const applicable = catalog[rule]?.tags;
+    if (applicable === undefined) {
+      throw new TypeError(`Rule ${JSON.stringify(rule)} doesn't support tag-scoped severities.`);
+    }
+    if (applicable !== "*" && !applicable.includes(tag)) {
+      throw new TypeError(`Rule ${JSON.stringify(rule)} doesn't report for "@${tag}".`);
+    }
+  }
 }
 
 /**

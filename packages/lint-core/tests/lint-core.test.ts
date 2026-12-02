@@ -56,13 +56,24 @@ test("host tag severities resolve aliases before overriding configuration", () =
       { "@category": { "empty-prose": "off" } },
     ),
   ).toEqual({ group: { "empty-prose": "off", "required-tag": "warn" } });
-  expect(() => mergeTagSeverities(configuration, {}, { unknown: {} })).toThrow(/Unknown tag/u);
+  expect(() => mergeTagSeverities(configuration, {}, { unknown: {} })).toThrow(
+    /Unknown block tag/u,
+  );
   expect(() => mergeTagSeverities(configuration, {}, { group: {}, "@category": {} })).toThrow(
     /Duplicate tag/u,
   );
   expect(() => mergeTagSeverities(configuration, {}, { "@category": { typo: "warn" } })).toThrow(
     /Unknown rule "typo" in ruleSeveritiesByTag\.@category/u,
   );
+  expect(() => mergeTagSeverities(configuration, {}, { link: { "empty-prose": "off" } })).toThrow(
+    /Unknown block tag/u,
+  );
+  expect(() =>
+    mergeTagSeverities(configuration, {}, { part: { "conflicting-token-description": "off" } }),
+  ).toThrow(/doesn't report for "@part"/u);
+  expect(() =>
+    mergeTagSeverities(configuration, {}, { part: { "missing-summary": "off" } }),
+  ).toThrow(/doesn't support tag-scoped severities/u);
 });
 
 test("unknown rule overrides are reported rather than silently ignored", () => {
