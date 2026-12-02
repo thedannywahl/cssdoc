@@ -10,13 +10,13 @@ adds them to the generated sidebar.
 npm install -D @cssdoc/typedoc
 ```
 
-Add `@cssdoc/typedoc` to the end of your plugin list. In `typedoc.json`, set `cssdocCss` to the
-stylesheet you want to publish. For example, with `button.css` in the project root:
+Add `@cssdoc/typedoc` to the end of your plugin list. In `typedoc.json`, point `cssdocConfig` at
+the project config. For example, with `button.css` in the project root:
 
 ```json
 {
   "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "@cssdoc/typedoc"],
-  "cssdocCss": ["./button.css"],
+  "cssdocConfig": "./cssdoc.json",
   "cssdocBaseHref": "/api/css/"
 }
 ```
@@ -25,5 +25,7 @@ Merge these fields into your existing TypeDoc config. Set `cssdocBaseHref` to th
 site serves the CSS pages. This example assumes TypeDoc output is served under `/api/`.
 
 Run your usual TypeDoc build. In its output directory, check for `css/button.md` and a **CSS** group
-in `typedoc-sidebar.json`. If you use a cssdoc config, point `cssdocConfig` at that file.
+in `typedoc-sidebar.json`. The plugin uses the config's `sources`, or discovers authored
+stylesheets when `sources` is omitted. If `cssdocConfig` is omitted, it uses the nearest config from
+the working directory. Only point `sources` at compiled CSS if it retains doc comments.
 See the [TypeDoc integration reference](/reference/@cssdoc/typedoc/) for more options.

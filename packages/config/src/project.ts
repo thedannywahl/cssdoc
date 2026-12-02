@@ -109,11 +109,19 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  * The returned records include private content. Apply public projection before emitting them.
  *
  * @param config - Governing configuration.
+ * @param options - Optional precedence override for this project load.
  * @returns Resolved source indexes, statuses, and source-aware lookup.
  * @throws If project discovery fails or provider provenance can't be mapped safely.
  */
-export function loadProject(config: CssDocConfigFile): CssDocProject {
-  return resolveProject(config, loadProjectInputs(config));
+export function loadProject(
+  config: CssDocConfigFile,
+  options: { globalPrecedence?: "base" | "global" } = {},
+): CssDocProject {
+  const configuration = config.toConfiguration();
+  if (options.globalPrecedence !== undefined) {
+    configuration.setGlobalPrecedence(options.globalPrecedence);
+  }
+  return resolveProject(config, loadProjectInputs(config, configuration), configuration);
 }
 
 /**
@@ -134,8 +142,11 @@ export function createProjectLoader(): (
 }
 
 /** Resolves inheritance and links for independently indexed project inputs. */
-function resolveProject(config: CssDocConfigFile, inputs: ProjectInputs): CssDocProject {
-  const configuration = config.toConfiguration();
+function resolveProject(
+  config: CssDocConfigFile,
+  inputs: ProjectInputs,
+  configuration = config.toConfiguration(),
+): CssDocProject {
   const merged = mergeProjectInheritance(inputs, configuration);
   const sources = inputs.workspace.sources.map((source) => {
     const records = source.index.records.map((record) => {

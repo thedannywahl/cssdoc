@@ -17,20 +17,23 @@ npm i -D @cssdoc/typedoc typedoc typedoc-plugin-markdown
 // typedoc.json
 {
   "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "@cssdoc/typedoc"],
-  "cssdocCss": ["../packages/ui/dist/components.css"],
+  "cssdocConfig": "./cssdoc.json",
   "cssdocOut": "css",
   "cssdocLabel": "CSS",
   "cssdocBaseHref": "/api/css/",
 }
 ```
 
-| Option                   | Meaning                                                                       |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| `cssdocCss`              | CSS source file paths whose doc comments become the reference.                |
-| `cssdocOut`              | Output subdirectory for the CSS pages (default `css`).                        |
-| `cssdocLabel`            | Sidebar section label (default `CSS`).                                        |
-| `cssdocBaseHref`         | Link prefix for the pages/sidebar (default `<cssdocOut>/`).                   |
-| `cssdocGlobalPrecedence` | Modifier precedence: `base` (default) or `global`; other values are rejected. |
+| Option                   | Meaning                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `cssdocConfig`           | Project config path; defaults to the nearest config from the working directory. |
+| `cssdocOut`              | Output subdirectory for the CSS pages (default `css`).                          |
+| `cssdocLabel`            | Sidebar section label (default `CSS`).                                          |
+| `cssdocBaseHref`         | Link prefix for the pages/sidebar (default `<cssdocOut>/`).                     |
+| `cssdocGlobalPrecedence` | Modifier precedence: `base` (default) or `global`; other values are rejected.   |
+
+The plugin reads project `sources` from the cssdoc config, just like linting. Omit `sources` to
+discover authored stylesheets. Point `sources` at compiled output only when it retains doc comments.
 
 ## Programmatic use
 

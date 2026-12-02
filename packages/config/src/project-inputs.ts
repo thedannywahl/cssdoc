@@ -80,8 +80,8 @@ function indexProjectSources(
   root: string,
   messages: string[],
   load: typeof indexProjectSource = indexProjectSource,
+  configuration = config.toConfiguration(),
 ): ReferenceSource[] {
-  const configuration = config.toConfiguration();
   const sources: ReferenceSource[] = [];
   for (const path of discoverProjectSources(config)) {
     try {
@@ -99,6 +99,7 @@ function collectProjectInputs(
   config: CssDocConfigFile,
   load?: typeof indexProjectSource,
   loadProviders = resolveProviders,
+  configuration = config.toConfiguration(),
 ): ProjectInputs {
   if (config.fileNotFound || config.hasErrors) {
     return {
@@ -113,7 +114,7 @@ function collectProjectInputs(
   }
   const root = dirname(config.filePath);
   const messages: string[] = [];
-  const sources = indexProjectSources(config, root, messages, load);
+  const sources = indexProjectSources(config, root, messages, load, configuration);
   const workspace = { sources, complete: messages.length === 0 };
   const resolvedProviders = loadProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
@@ -128,8 +129,11 @@ function collectProjectInputs(
 }
 
 /** Load the configured sources and providers without resolving inheritance or cross-source links. */
-export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
-  return collectProjectInputs(config);
+export function loadProjectInputs(
+  config: CssDocConfigFile,
+  configuration: ReturnType<CssDocConfigFile["toConfiguration"]> = config.toConfiguration(),
+): ProjectInputs {
+  return collectProjectInputs(config, undefined, resolveProviders, configuration);
 }
 
 /** Copies cached source facts so project consumers can't mutate the cache. */

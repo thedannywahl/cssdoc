@@ -4,14 +4,14 @@
  * and merges them into `typedoc-sidebar.json`, so the CSS reference themes identically and sits in the
  * same nav — the cssdoc-specific half of a CSS-API generator, codified.
  *
- * Register it and point it at your CSS in `typedoc.json`:
+ * Register it and point it at your cssdoc project in `typedoc.json`:
  *
  * @example
  * ```jsonc
  * // typedoc.json
  * {
  *   "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "@cssdoc/typedoc"],
- *   "cssdocCss": ["../packages/ui/dist/components.css"],
+ *   "cssdocConfig": "./cssdoc.json",
  *   "cssdocOut": "css",
  *   "cssdocLabel": "CSS",
  *   "cssdocBaseHref": "/api/css/"
@@ -19,7 +19,7 @@
  * ```
  * @module \@cssdoc/typedoc
  */
-import { CssDocConfigFile } from "@cssdoc/config";
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
 import { type Application, ParameterType, RendererEvent } from "typedoc";
 
 import { emitCssApi } from "./emit.ts";
@@ -27,8 +27,6 @@ import { emitCssApi } from "./emit.ts";
 /** Adds cssdoc-specific options to TypeDoc's typed option map. */
 declare module "typedoc" {
   interface TypeDocOptionMap {
-    /** CSS source paths for the reference. */
-    cssdocCss: string[];
     /** Reference output subdirectory. */
     cssdocOut: string;
     /** Reference sidebar label. */
@@ -55,12 +53,6 @@ export function load(app: Application): void {
 
 /** Registers the options that configure CSS page generation. */
 function registerCssdocOptions(app: Application): void {
-  app.options.addDeclaration({
-    name: "cssdocCss",
-    help: "CSS source file paths whose doc comments become the CSS reference.",
-    type: ParameterType.Array,
-    defaultValue: [],
-  });
   app.options.addDeclaration({
     name: "cssdocOut",
     help: "Subdirectory under the docs output for the CSS reference pages.",
@@ -97,20 +89,30 @@ function registerCssdocOptions(app: Application): void {
 /** Connects TypeDoc's final render event to CSS page generation. */
 function registerCssdocRenderer(app: Application): void {
   app.renderer.on(RendererEvent.END, (event: RendererEvent) => {
-    const css = app.options.getValue("cssdocCss");
-    if (css.length === 0) return;
     const baseHref = app.options.getValue("cssdocBaseHref");
     const configPath = app.options.getValue("cssdocConfig");
-    const configFile = configPath ? CssDocConfigFile.loadFile(configPath) : undefined;
-    if (configFile?.hasErrors || configFile?.fileNotFound) {
+    const configFile = configPath
+      ? CssDocConfigFile.loadFile(configPath)
+      : CssDocConfigFile.loadForFolder(process.cwd());
+    if (!configPath && configFile.fileNotFound) return;
+    if (configFile.hasErrors || configFile.fileNotFound) {
       app.logger.error(
         configFile.getErrorSummary() || `Could not load cssdoc config: ${configPath}`,
       );
       return;
     }
+    const project = loadProject(configFile, {
+      globalPrecedence: app.options.isSet("cssdocGlobalPrecedence")
+        ? app.options.getValue("cssdocGlobalPrecedence")
+        : undefined,
+    });
+    if (project.messages.length > 0) {
+      for (const message of project.messages) app.logger.error(message);
+      return;
+    }
     emitCssApi({
       outputDirectory: event.outputDirectory,
-      css,
+      project,
       outSubdir: app.options.getValue("cssdocOut"),
       label: app.options.getValue("cssdocLabel"),
       baseHref: baseHref || undefined,

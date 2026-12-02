@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as config from "@cssdoc/config";
 import { Application, ProjectReflection, RendererEvent, ValidatingFileRegistry } from "typedoc";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -17,26 +18,22 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
       new ProjectReflection("fixture", new ValidatingFileRegistry()),
       [],
     );
-    app.renderer.trigger(RendererEvent.END, event);
-    expect(existsSync(join(out, "css"))).toBe(false);
-
     const css = join(out, "input.css");
     const config = join(out, "cssdoc.json");
     writeFileSync(
       css,
       "/** @component button\n * @summary Primary action.\n * @example - Example content.\n */ .button {}",
     );
+    writeFileSync(join(out, "excluded.css"), "/** @component excluded */ .excluded {}");
     writeFileSync(
       config,
       JSON.stringify({
         configVersion: 1,
+        sources: ["input.css"],
         render: { headingPrefix: "UI: ", sectionOrder: ["examples"] },
       }),
     );
     writeFileSync(join(out, "typedoc-sidebar.json"), "[]");
-    app.options.setValue("cssdocCss", [css]);
-    app.renderer.trigger(RendererEvent.END, event);
-    expect(existsSync(join(out, "css", "button.md"))).toBe(true);
     app.options.setValue("cssdocConfig", config);
     app.options.setValue("cssdocOut", "styles");
     app.options.setValue("cssdocLabel", "Styles");
@@ -46,9 +43,59 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
     const page = readFileSync(join(out, "styles", "button.md"), "utf8");
     expect(page).toContain("UI:");
     expect(page).toContain("Example content.");
+    expect(existsSync(join(out, "styles", "excluded.md"))).toBe(false);
     expect(readFileSync(join(out, "typedoc-sidebar.json"), "utf8")).toContain('"text": "Styles"');
     expect(readFileSync(join(out, "typedoc-sidebar.json"), "utf8")).toContain("/styles/");
   } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the render event reports incomplete project sources without writing pages", async () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-source-"));
+  try {
+    const app = await Application.bootstrap({ plugin: [] });
+    load(app);
+    const error = vi.spyOn(app.logger, "error").mockReturnValue(undefined);
+    const config = join(out, "cssdoc.json");
+    writeFileSync(config, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(join(out, "broken.css"), ".broken {");
+    app.options.setValue("cssdocConfig", config);
+    app.renderer.trigger(
+      RendererEvent.END,
+      new RendererEvent(out, new ProjectReflection("fixture", new ValidatingFileRegistry()), []),
+    );
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("broken.css"));
+    expect(existsSync(join(out, "css"))).toBe(false);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the render event forwards an explicitly set global precedence to the project loader", async () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-precedence-"));
+  const loadProject = vi.spyOn(config, "loadProject");
+  try {
+    const app = await Application.bootstrap({ plugin: [] });
+    load(app);
+    const configPath = join(out, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1}');
+    writeFileSync(join(out, "input.css"), "/** @component button */ .button {}");
+    app.options.setValue("cssdocConfig", configPath);
+    const event = new RendererEvent(
+      out,
+      new ProjectReflection("fixture", new ValidatingFileRegistry()),
+      [],
+    );
+    app.renderer.trigger(RendererEvent.END, event);
+    expect(loadProject).toHaveBeenLastCalledWith(expect.anything(), {
+      globalPrecedence: undefined,
+    });
+    app.options.setValue("cssdocGlobalPrecedence", "global");
+    app.renderer.trigger(RendererEvent.END, event);
+    expect(loadProject).toHaveBeenLastCalledWith(expect.anything(), { globalPrecedence: "global" });
+  } finally {
+    loadProject.mockRestore();
     rmSync(out, { recursive: true, force: true });
   }
 });
@@ -63,7 +110,6 @@ test("the render event reports an invalid config instead of emitting pages", asy
     const config = join(out, "cssdoc.json");
     writeFileSync(css, "/** @component button */ .button {}");
     writeFileSync(config, "{ invalid");
-    app.options.setValue("cssdocCss", [css]);
     app.options.setValue("cssdocConfig", config);
     const event = new RendererEvent(
       out,
@@ -102,7 +148,6 @@ test("the render event accepts configured custom remark sections", async () => {
         render: { sectionOrder: ["remarks:troubleshooting"] },
       }),
     );
-    app.options.setValue("cssdocCss", [css]);
     app.options.setValue("cssdocConfig", config);
     const event = new RendererEvent(
       out,

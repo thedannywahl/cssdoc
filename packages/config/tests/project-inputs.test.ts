@@ -83,6 +83,43 @@ test("project builds report source failures instead of publishing a partial mode
   }
 });
 
+test("project precedence overrides reach indexed modifier lookups without changing the config", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-precedence-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      '{"configVersion": 1, "globalPrecedence": "base", "modifierConvention": "rscss"}',
+    );
+    writeFileSync(
+      join(root, "components.css"),
+      `/** @component button
+ * @modifier -color-secondary - A lower-emphasis action.
+ */ .button {}
+.button.-color-secondary {}
+/** @utility theme
+ * @global
+ * @modifier -color-secondary {@deprecated} {@replacement -color-primary}
+ */
+.theme {}
+.theme.-color-secondary {}
+.theme.-color-primary {}`,
+    );
+    const config = CssDocConfigFile.loadFile(configPath);
+    const base = loadProject(config);
+    const global = loadProject(config, { globalPrecedence: "global" });
+    expect(
+      base.workspace.sources[0].index.deprecationOf("button", "-color-secondary"),
+    ).toBeUndefined();
+    expect(
+      global.workspace.sources[0].index.deprecationOf("button", "-color-secondary")?.canonical,
+    ).toBe("-color-primary");
+    expect(config.globalPrecedence).toBe("base");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("cached projects refresh sources and isolate returned indexes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-cache-"));
   const reads = vi.spyOn(utf8, "readUtf8File");
