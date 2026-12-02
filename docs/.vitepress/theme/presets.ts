@@ -11,8 +11,11 @@ import rscssCss from "../../examples/tabs.rscss.css?raw";
 export type { Preset } from "./playground-presets.ts";
 
 /** Built-in playground examples keyed by naming convention. */
-export const presets: Record<string, Preset> = createPresets({
-  bem: { css: bemCss, config: bemConfig },
-  rscss: { css: rscssCss, config: rscssConfig },
-  bare: { css: bareCss, config: bareConfig },
-});
+export const presets: Record<string, Preset> = createPresets(
+  {
+    bem: { css: bemCss, config: bemConfig },
+    rscss: { css: rscssCss, config: rscssConfig },
+    bare: { css: bareCss, config: bareConfig },
+  },
+  "@property",
+);

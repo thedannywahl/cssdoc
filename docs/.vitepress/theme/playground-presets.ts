@@ -7,11 +7,11 @@ export interface Preset {
 }
 
 /** Commented examples for experimenting with the CSS. */
-const CSS_SANDBOX = `
+const cssSandbox = (propertyTag: string) => `
 
 /* ─── Sandbox — uncomment a snippet to change the resolved model. ─── */
 
-/* Extend → a new custom property shows under "Custom properties" (no @cssproperty tag needed). */
+/* Extend → a new custom property shows under "Custom properties" (no ${propertyTag} tag needed). */
 /* @property --tabs-radius { syntax: "<length>"; inherits: false; initial-value: 4px; } */
 
 /* Extend → a new state, read straight from the selector, shows under "States". */
@@ -56,17 +56,18 @@ const tabsHtml = (modifier: string): string => `<div class="tabs ${modifier}">
 /** Builds convention presets from the release's own example files. */
 export function createPresets(
   examples: Record<"bem" | "rscss" | "bare", { css: string; config: string }>,
+  propertyTag = "@cssproperty",
 ): Record<string, Preset> {
   return {
     bem: {
       label: "BEM",
-      css: examples.bem.css + CSS_SANDBOX,
+      css: examples.bem.css + cssSandbox(propertyTag),
       config: examples.bem.config,
       html: tabsHtml("tabs--vertical") + htmlSandbox("tabs--vertical", "tabs--huge", "tabs--boxed"),
     },
     rscss: {
       label: "rscss",
-      css: examples.rscss.css + CSS_SANDBOX,
+      css: examples.rscss.css + cssSandbox(propertyTag),
       config: examples.rscss.config,
       html:
         tabsHtml("-orientation-vertical") +
@@ -74,7 +75,7 @@ export function createPresets(
     },
     bare: {
       label: "bare",
-      css: examples.bare.css + CSS_SANDBOX,
+      css: examples.bare.css + cssSandbox(propertyTag),
       config: examples.bare.config,
       html:
         tabsHtml("vertical") +
