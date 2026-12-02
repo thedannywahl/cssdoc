@@ -14,6 +14,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.7": "ab27bb042ec0fcbc6cc11749587f6add8029721f6ca85f5fc433f03436298717",
     "1.0.0-preview.8": "5559ecec2cfec134dd47eb533c1eb6bc11302360b2e17d6a57a810d49f9ca773",
     "1.0.0-preview.9": "a3be6ac9072e6af89b35e7df0e763a1a4c8e50ba7da9c557cf83709e298c9458",
+    "1.0.0-preview.10": "871e2a5b3b5001d83851d11c47bc899232cbf032d0725747ac7cbd80d7aee399",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
@@ -31,6 +32,33 @@ test("validates parsed models without changing them", () => {
   );
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates structured prose links with portable targets", () => {
+  const [entry] = parseCssDocs(
+    '/** @component button - {@link card} {@link url("https://example.com") | Guide}. */ .button {}',
+  );
+  const prose = entry.prose?.[0];
+  if (!prose) throw new Error("Missing prose");
+  prose.links = [
+    {
+      start: 0,
+      end: 12,
+      label: "card",
+      target: { scope: { kind: "source", sourceKey: "card.css" }, name: "card" },
+      status: "resolved",
+    },
+    {
+      start: 13,
+      end: prose.text.length - 1,
+      label: "Guide",
+      target: { url: "https://example.com" },
+      status: "resolved",
+    },
+  ];
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+  prose.links[0].status = "missing";
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
 });
 
 test("validates inherited field provenance in model snapshots", () => {

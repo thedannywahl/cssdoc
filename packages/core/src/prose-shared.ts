@@ -10,7 +10,22 @@ import {
 import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import type { CssDocReference } from "./reference.ts";
 import { docProseStart } from "./structure-boundaries.ts";
+
+/** A source-preserving inline link resolved in its original project context. */
+export interface CssDocProseLink {
+  /** Inclusive UTF-16 offset of the tag within its prose text. */
+  start: number;
+  /** Exclusive UTF-16 offset of the tag within its prose text. */
+  end: number;
+  /** Authored label or target display name. */
+  label: string;
+  /** Portable reference or URL; output-specific hrefs aren't stored. */
+  target: CssDocReference | { url: string };
+  /** Resolution outcome. */
+  status: "resolved" | "missing" | "ambiguous" | "unavailable";
+}
 
 /** Reuses the shared pattern for block-tag names. */
 const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
@@ -34,6 +49,8 @@ export interface DocCommentProse {
   text: string;
   /** Effective interpretation; lite always uses plain. */
   mode: "plain" | "markdown";
+  /** Inline links resolved against the prose's original scope. */
+  links?: CssDocProseLink[];
   /** Remark kind, if present. */
   remarkKind?: string;
   /** Whether the configured remark-kind policy enables this occurrence. */

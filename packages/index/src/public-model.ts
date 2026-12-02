@@ -139,6 +139,12 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
   return { described, modifier, part, structure, variant };
 }
 
+/** Removes unresolved link identities until public link projection is available. */
+function withoutLinks<T extends { links?: unknown }>(body: T): Omit<T, "links"> {
+  const { links: _links, ...rest } = body;
+  return rest;
+}
+
 /** Projects example bodies while preserving the original example index. */
 function projectExamples(
   entry: CssDocEntry,
@@ -158,7 +164,7 @@ function projectExamples(
       ...(example.prose
         ? {
             prose: {
-              ...example.prose,
+              ...withoutLinks(example.prose),
               header: project(
                 example.prose.header,
                 `${path}.prose.header`,
@@ -187,7 +193,7 @@ function projectProseBodies(
   project: ReturnType<typeof proseProjector>,
 ) {
   return entry.prose?.map((body, i) => ({
-    ...body,
+    ...withoutLinks(body),
     header: project(
       body.header,
       `prose[${i}].header`,

@@ -1,4 +1,4 @@
-import { CssDocConfiguration, type CssDocReference } from "@cssdoc/core";
+import { CssDocConfiguration, type CssDocProseLink, type CssDocReference } from "@cssdoc/core";
 import {
   fencedProseRanges,
   parseInlineLink,
@@ -46,18 +46,7 @@ function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLo
 }
 
 /** A link resolved in the context of its authored prose. Offsets are UTF-16. */
-export interface ResolvedProseLink {
-  /** Inclusive offset of the inline tag within its prose. */
-  start: number;
-  /** Exclusive offset of the inline tag within its prose. */
-  end: number;
-  /** Authored label or default display text. */
-  label: string;
-  /** Portable record reference or URL, without a renderer-specific href. */
-  target: CssDocReference | { url: string };
-  /** Resolution outcome within the supplied lookup. */
-  status: "resolved" | "missing" | "ambiguous" | "unavailable";
-}
+export type ResolvedProseLink = CssDocProseLink;
 
 /** A link whose authored syntax could not be represented as a structured target. */
 export interface InvalidProseLink {

@@ -70,6 +70,31 @@ test("passes provider identity through transitive inherited prose projection", (
   );
 });
 
+test("doesn't expose unresolved structured link targets in public prose", () => {
+  const [entry] = parseCssDocs(
+    "/** @component button - See {@link secret | detail}.\n * @example - {@link secret | detail}\n */ .button {}",
+  );
+  const body = entry.prose?.find((item) => item.field === "summary");
+  const example = entry.examples[0]?.prose;
+  if (!body || !example) throw new Error("Missing prose");
+  const link = {
+    start: 4,
+    end: 27,
+    label: "detail",
+    target: { scope: { kind: "workspace" as const }, name: "secret" },
+    status: "resolved" as const,
+  };
+  body.links = [link];
+  example.links = [link];
+  const secret = createIndex("/** @component secret {@private} */ .secret {}");
+  const [projected] = projectPublicModel([entry], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
+  });
+  expect(projected.summary).toBe("See detail.");
+  expect(projected.prose?.find((item) => item.field === "summary")?.links).toBeUndefined();
+  expect(projected.examples[0]?.prose?.links).toBeUndefined();
+});
+
 test("projects transitive single-value fields in their original file scope", () => {
   const [base, middle, leaf] = parseCssDocs(
     "/** @component base */ .base {} /** @component middle */ .middle {} /** @component leaf */ .leaf {}",
