@@ -3,14 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs, type CssDocEntry } from "@cssdoc/core";
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { createProviderLoader, resolveProviders } from "../src/providers.ts";
+import * as utf8 from "../src/read-utf8.ts";
 
 const directories: string[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -38,8 +40,10 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   writeFileSync(join(vendor, "cssdoc.json"), '{"configVersion": 1, "extends": ["../base.json"]}');
   writeFileSync(file, "/** @component button - First. */ .button {}");
   const load = createProviderLoader();
+  const reads = vi.spyOn(utf8, "readUtf8File");
   const initial = load(config);
   expect(load(config).entries).toEqual(initial.entries);
+  expect(reads).toHaveBeenCalledOnce();
   initial.entries[0].name = "mutated";
   expect(load(config).entries[0].name).toBe("button");
 
@@ -59,6 +63,25 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
 
   writeFileSync(base, "{ invalid");
   expect(() => load(config)).toThrow("Cannot load provider");
+  writeFileSync(base, '{"configVersion": 1}');
+  expect(load(config).entries[0].name).toBe("button");
+});
+
+test("cached provider files follow newly added and removed nearest configs", () => {
+  const { dir, config } = fixture([{ path: "./vendor/button.css" }]);
+  const vendor = join(dir, "vendor");
+  const nearest = join(vendor, "cssdoc.json");
+  mkdirSync(vendor);
+  writeFileSync(
+    join(vendor, "button.css"),
+    "/** @component button */ .button {} .button.-color-x {}",
+  );
+  const load = createProviderLoader();
+  expect(load(config).entries[0].modifiers).toHaveLength(0);
+  writeFileSync(nearest, '{"configVersion": 1, "modifierConvention": "rscss"}');
+  expect(load(config).entries[0].modifiers.map((item) => item.name)).toEqual(["-color-x"]);
+  rmSync(nearest);
+  expect(load(config).entries[0].modifiers).toHaveLength(0);
 });
 
 test("applies the selected policy when provider paths repeat", () => {
