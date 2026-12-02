@@ -562,8 +562,7 @@ Given this CSS with both a tag and a member comment:
 
 ```css
 /**
- * @modifier hover
- * Shows on hover.
+ * @modifier hover - Shows on hover.
  */
 .button--hover {
   /* Sets the highlight color. */

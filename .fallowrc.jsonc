@@ -632,6 +632,7 @@
           "index",
           "providers",
           "embedded",
+          "lint-core",
           "markdown",
           "html",
           "json",

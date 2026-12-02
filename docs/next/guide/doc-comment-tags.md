@@ -430,7 +430,9 @@ reference can also define its explanation:
 
 ```css
 /* @ref legacy - Legacy reset path. */
-.card.-legacy { … }
+.card.-legacy {
+  color: inherit;
+}
 ```
 
 Annotations and references are public unless marked `{@private}`. A public reference to a private

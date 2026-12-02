@@ -34,6 +34,7 @@
     "@cssdoc/index-018": "npm:@cssdoc/index@0.18.1",
     "@cssdoc/index-019": "npm:@cssdoc/index@0.19.0",
     "@cssdoc/index-020": "npm:@cssdoc/index@0.20.1",
+    "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/markdown": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/providers-018": "npm:@cssdoc/providers@0.18.1",

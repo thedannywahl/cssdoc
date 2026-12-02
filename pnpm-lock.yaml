@@ -634,6 +634,9 @@ importers:
       '@cssdoc/index-020':
         specifier: npm:@cssdoc/index@0.20.1
         version: '@cssdoc/index@0.20.1'
+      '@cssdoc/lint-core':
+        specifier: workspace:*
+        version: link:../packages/lint-core
       '@cssdoc/markdown':
         specifier: workspace:*
         version: link:../emitters/markdown
