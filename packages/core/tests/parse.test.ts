@@ -1109,7 +1109,7 @@ test("invalid backtick info strings do not open fenced code", () => {
   expect(recordNameOf(raw)).toBe("real");
 });
 
-test("escaped fenced examples keep later tags inside their block and lite/full agree", () => {
+test("escaped backticks in authored CSS do not open fences or rewrite example text", () => {
   const raw = [
     "/**",
     " * @component card",
@@ -1124,8 +1124,18 @@ test("escaped fenced examples keep later tags inside their block and lite/full a
   const full = parseFullDocComment(raw, configuration);
   const lite = parseLiteDocComment(raw, configuration);
   expect(full.blocks.map((block) => block.text)).toEqual(lite.blocks.map((block) => block.text));
-  expect(full.examples[0]).toContain("@remarks - escaped fence content");
-  expect(full.examples[0]).not.toContain("@component phantom");
+  expect(full.examples[0]).toContain("\\`\\`\\`html");
+  expect(full.blocks.map((block) => block.text)).toMatchInlineSnapshot(`
+    [
+      "@component card",
+      "@example docs -
+    \\\`\\\`\\\`html",
+      "@remarks - escaped fence content
+    \\\`\\\`\\\`",
+      "@component phantom",
+    ]
+  `);
+  expect(full.examples).toEqual(lite.examples);
   expect(recordNameOf(raw)).toBe("card");
 });
 
@@ -1714,7 +1724,7 @@ test("example labels are metadata only when explicitly declared on the tag line"
   expect(doc.exampleLabels).toEqual({ 1: ["docs", "interactive-demo"], 2: ["docs"] });
   expect(doc.examples).toEqual([
     "[docs](./docs)",
-    "### Primary action\n```html\n<button>Continue</button>\n```",
+    ["### Primary action", "\\`\\`\\`html", "<button>Continue</button>", "\\`\\`\\`"].join("\n"),
     "Another example.",
     "labels=[literal]",
   ]);
@@ -2273,8 +2283,7 @@ test("toMermaidVariants renders each variant as a labelled subgraph, falling bac
   expect(mermaid).toContain(`".legacy"]:::cssdoc-root`);
 });
 
-test("@example unescapes `\\`` so a fence authored inside a css template becomes a real fence", () => {
-  // As it reaches the parser from a projected `css` template: the fence backticks are escaped.
+test("@example preserves escaped backticks in authored CSS", () => {
   const src = [
     "/**",
     " * @component alert - An alert.",
@@ -2287,8 +2296,8 @@ test("@example unescapes `\\`` so a fence authored inside a css template becomes
     ".alert {}",
   ].join("\n");
   const [alert] = parseCssDocs(src, { modifierConvention: "rscss" });
-  expect(alert.examples[0].text).toContain("```html");
-  expect(alert.examples[0].text).not.toContain("\\`"); // the escape is gone; the fence is real
+  expect(alert.examples[0].text).toContain("\\`\\`\\`html");
+  expect(alert.examples[0].text).toContain("\\`");
   expect(alert.examples[0].text.startsWith("Prose before.")).toBe(true);
 });
 

@@ -15,20 +15,6 @@ export interface CodeBoundaryState {
   paragraph: boolean;
 }
 
-/** Normalize escaped backticks only for Markdown boundary analysis. */
-export function normalizedCodeBoundaryText(text: string): string {
-  let result = "";
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\\" && text[i + 1] === BACKTICK_CHAR) {
-      result += BACKTICK_CHAR;
-      i++;
-    } else {
-      result += text[i];
-    }
-  }
-  return result;
-}
-
 /** Finds a matching backtick run of the same length as the opener. */
 function closingBackticks(text: string, start: number, openingLength: number): number | undefined {
   let end = start + openingLength;

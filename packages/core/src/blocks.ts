@@ -7,12 +7,7 @@ import {
   LINE_FEED_CHAR,
 } from "@cssdoc/regex";
 
-import {
-  fenceContinues,
-  normalizedCodeBoundaryText,
-  scanCodeBoundaryLine,
-  type CodeBoundaryState,
-} from "./code-boundaries.ts";
+import { fenceContinues, scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines, type FramedCommentLine } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -142,7 +137,7 @@ function appendFenceLineRange(
   const proseStart = state.first ? docProseStart(line) : 0;
   let before = false;
   if (proseStart !== undefined) {
-    const text = normalizedCodeBoundaryText(line.slice(proseStart));
+    const text = line.slice(proseStart);
     before = fenceContinues(text, state.code);
     scanCodeBoundaryLine(text, state.code);
   }
@@ -263,7 +258,7 @@ function startBlock(
   }
   const proseStart = docProseStart(line);
   if (proseStart !== undefined) {
-    scanCodeBoundaryLine(normalizedCodeBoundaryText(line.slice(proseStart)), state.code);
+    scanCodeBoundaryLine(line.slice(proseStart), state.code);
   }
 }
 
@@ -351,9 +346,7 @@ function scanBlockLine(
   );
   const sourceStart = framedLine.start + leadingTrim;
   const inCode =
-    state.blocks.length > 0 &&
-    !state.inStructure &&
-    scanCodeBoundaryLine(normalizedCodeBoundaryText(line), state.code);
+    state.blocks.length > 0 && !state.inStructure && scanCodeBoundaryLine(line, state.code);
   const tagMatch = TAG_LINE.exec(line);
   if (tagMatch !== null) {
     const tagName = tagMatch.groups.name;

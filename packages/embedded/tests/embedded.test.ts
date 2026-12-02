@@ -391,6 +391,30 @@ test("parseCssDocsFromSource reads a JS tagged template, a Vue <style scoped>, a
   expect(md.map((e) => e.name)).toEqual(["card"]);
 });
 
+test("embedded JavaScript projection decodes escaped template-literal fences", () => {
+  const source = [
+    "const styles = css`",
+    "/**",
+    " * @component alert - An alert.",
+    " * @example -",
+    " * \\`\\`\\`html",
+    ' * <div class="alert"></div>',
+    " * \\`\\`\\`",
+    " * @remarks - Outside the example.",
+    " */",
+    ".alert {}",
+    "`;",
+  ].join("\n");
+  const projected = projectCss(source, { host: "js" });
+  const [alert] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(projected).toHaveLength(source.length);
+  expect(projected).not.toContain("\\`");
+  expect(alert.examples[0]?.text).toContain("```   html");
+  expect(alert.examples[0]?.text).toContain('<div class="alert"></div>');
+  expect(alert.remarks).toBe("Outside the example.");
+});
+
 test.each([
   ["styled.button", "button.tsx"],
   ['styled("button")', "button.jsx"],

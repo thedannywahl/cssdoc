@@ -5,9 +5,11 @@
  *
  * The core is {@link projectCss}: it returns a character-for-character CSS **projection** of the host
  * source — identical length and newlines, with the embedded-CSS regions and any `/** … *\/` doc comment
- * kept verbatim, everything else blanked to spaces, and JS `${…}` interpolations masked. Because the
+ * kept in place, everything else blanked to spaces, and JS `${…}` interpolations masked. Because the
  * projection shares every offset/line/column with the source, all downstream CSS tooling
- * (`parseCssDocs`, `createIndex`, spans, ranges) works unchanged and correctly-positioned.
+ * (`parseCssDocs`, `createIndex`, spans, ranges) works unchanged and correctly-positioned. Escaped
+ * backticks inside JavaScript CSS templates are decoded with padding so Markdown fences remain
+ * contiguous without shifting source positions.
  *
  * @module \@cssdoc/embedded
  */
@@ -591,12 +593,44 @@ function nearestDocComment(comments: Mask[], start: number): Mask | undefined {
   return best;
 }
 
-/** Copies or masks a source range without changing offsets or line breaks. */
-function writeProjectionRange(out: string[], source: string, range: Mask, mask: boolean): void {
+/** Copies or masks a source range, decoding template backticks without changing offsets. */
+function writeProjectionRange(
+  out: string[],
+  source: string,
+  range: Mask,
+  mask: boolean,
+  decodeTemplateBackticks = false,
+): void {
   for (let i = range.start; i < range.end && i < source.length; i++) {
     const char = source[i];
+    if (
+      decodeTemplateBackticks &&
+      char === BACKSLASH_CHAR &&
+      source[i + 1] === BACKTICK_CHAR &&
+      i + 1 < range.end
+    ) {
+      i = writeEscapedTemplateBacktickRun(out, source, i, range.end) - 1;
+      continue;
+    }
     out[i] = mask && char !== LINE_FEED_CHAR && char !== CARRIAGE_RETURN_CHAR ? "a" : char;
   }
+}
+
+/** Compacts a source run of escaped backticks while padding to keep later offsets unchanged. */
+function writeEscapedTemplateBacktickRun(
+  out: string[],
+  source: string,
+  start: number,
+  limit: number,
+): number {
+  let end = start;
+  while (source[end] === BACKSLASH_CHAR && source[end + 1] === BACKTICK_CHAR && end + 1 < limit) {
+    end += 2;
+  }
+  const count = (end - start) / 2;
+  for (let offset = 0; offset < count; offset++) out[start + offset] = BACKTICK_CHAR;
+  for (let offset = count; offset < count * 2; offset++) out[start + offset] = " ";
+  return end;
 }
 
 /**
@@ -617,11 +651,13 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
     const best = nearestDocComment(comments, region.start);
     if (best) commentSet.add(best);
   }
-  const keep = [...regions.map((r) => ({ start: r.start, end: r.end })), ...commentSet];
   const out: string[] = Array.from({ length: source.length }, (_, i) =>
     source[i] === LINE_FEED_CHAR || source[i] === CARRIAGE_RETURN_CHAR ? source[i] : " ",
   );
-  for (const range of keep) writeProjectionRange(out, source, range, false);
+  for (const range of regions) {
+    writeProjectionRange(out, source, range, false, range.host === "js");
+  }
+  for (const comment of commentSet) writeProjectionRange(out, source, comment, false);
   for (const range of masks) writeProjectionRange(out, source, range, true);
   for (const range of blanks) out.fill(" ", range.start, range.end);
   return out.join("");

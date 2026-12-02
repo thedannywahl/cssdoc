@@ -49,7 +49,6 @@ import {
   POUND_CHAR,
   BRACKET_OPEN_CHAR,
   BRACKET_CLOSE_CHAR,
-  BACKTICK_CHAR,
   AT,
   AT_CHAR,
   BRACE_OPEN_CHAR,
@@ -121,8 +120,6 @@ const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 const WHITESPACE: RegExp = /\s/u;
 /** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
-/** Unescapes Markdown fences authored inside a JS `css` template. */
-const ESCAPED_BACKTICK: RegExp = /\\`/gu;
 /** Parses an example header with labels and privacy metadata. */
 const HEADER =
   /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+\{@private\})?|\{@private\})[ \t]*)?$/u as NamedRegExp<
@@ -938,9 +935,7 @@ function appendStructuredExample(
     if (ending?.index === 0) bodyStart += Math.min(ending[0].length, bodyEnd - bodyStart);
   }
   (doc.exampleSpans ??= {})[doc.examples.length] = blockSourceRange(block, bodyStart, bodyEnd);
-  doc.examples.push(
-    block.text.slice(bodyStart, bodyEnd).replaceAll(ESCAPED_BACKTICK, BACKTICK_CHAR),
-  );
+  doc.examples.push(block.text.slice(bodyStart, bodyEnd));
 }
 
 /** Parses labels and privacy metadata from an example header. */
