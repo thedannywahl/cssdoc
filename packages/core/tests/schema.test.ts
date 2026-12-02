@@ -10,6 +10,7 @@ import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../
 test("keeps the published model schema immutable for each format version", () => {
   const hashes: Readonly<Record<string, string>> = {
     "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
+    "1.0.0-preview.6": "ab28c7269a643e48ed5169f5d090754e42e00b0451807610b376a10d9f2308d7",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
@@ -27,6 +28,16 @@ test("validates parsed models without changing them", () => {
   );
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates inherited field provenance in model snapshots", () => {
+  const entries = parseCssDocs(
+    "/** @component base - Base. */ .base {} /** @component child\n * @extends base\n */ .child {}",
+    { fileName: "styles.css" },
+  );
+  expect(entries[1].inheritedFields?.summary).toEqual({ name: "base", file: "styles.css" });
+  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+  expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
 });
 
 test("validates versioned model snapshots, including empty models", () => {

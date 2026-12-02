@@ -1419,6 +1419,7 @@ test("inherited private prose is retained for authors but excluded from public o
     expect.objectContaining({ text: "Base secret.", private: true }),
   );
   expect(JSON.stringify(projectPublicEntry(child))).not.toContain("Base secret.");
+  expect(projectPublicEntry(child).inheritedFields?.remarks).toBeUndefined();
   expect(projectPublicEntry(override).remarks).toBe("Public override.");
 });
 
@@ -1470,6 +1471,7 @@ test("local-only remark kinds don't revive a removed legacy remarks field", () =
     { configuration: config },
   );
   expect(child.remarks).toBeUndefined();
+  expect(child.inheritedFields?.remarks).toBeUndefined();
   expect(child.prose?.filter((body) => body.tag === "remarks").map((body) => body.text)).toEqual([
     "Public accessibility.",
   ]);

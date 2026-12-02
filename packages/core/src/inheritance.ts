@@ -25,6 +25,11 @@ function inheritSingleField(
   if (configuration.inheritancePolicy(field, false) === "local-only") return;
   copy[field] = inherited[field];
   if (copy[field] === undefined) return;
+  const source = inherited.inheritedFields?.[field] ?? {
+    name: inherited.name,
+    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+  };
+  copy.inheritedFields = { ...copy.inheritedFields, [field]: source };
   copy.inheritedFrom = {
     name: inherited.name,
     ...(inherited.source?.file ? { file: inherited.source.file } : {}),
@@ -165,6 +170,10 @@ function reconcileInheritedRemarks(
     !selected.some((body) => body.field === "remarks")
   ) {
     delete copy.remarks;
+    if (copy.inheritedFields) {
+      const { remarks: _remarks, ...remaining } = copy.inheritedFields;
+      copy.inheritedFields = Object.keys(remaining).length > 0 ? remaining : undefined;
+    }
   }
 }
 

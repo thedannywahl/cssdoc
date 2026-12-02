@@ -62,6 +62,10 @@ test("records provider stylesheet provenance relative to its governing config", 
   expect(result.complete).toBe(true);
   expect(result.entries[0].source?.file).toBe("styles/button.css");
   expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
+  expect(result.entries[1].inheritedFields?.summary).toEqual({
+    name: "base",
+    file: "styles/button.css",
+  });
 });
 
 test.each(["provider.css", "model.json"])(
@@ -81,6 +85,7 @@ test("rejects provider snapshots with non-portable source provenance", () => {
   const invalid = [
     { ...entry, source: { file: "/private/button.css" } },
     { ...entry, inheritedFrom: { name: "base", file: "../base.css" } },
+    { ...entry, inheritedFields: { summary: { name: "base", file: "../base.css" } } },
     {
       ...entry,
       prose: entry.prose?.map((body) => ({

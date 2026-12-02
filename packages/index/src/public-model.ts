@@ -21,6 +21,8 @@ export interface PublicProseContext {
   path: string;
   /** Source record for inherited prose, when applicable. */
   inheritedFrom?: string;
+  /** Source file for inherited prose, when available. */
+  inheritedFromFile?: string;
 }
 
 /** Options for projecting a public model. */
@@ -44,7 +46,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     path: string,
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
-    inheritedFrom?: string,
+    origin?: CssDocEntry["inheritedFrom"],
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
@@ -57,7 +59,12 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
         (reference) =>
           referenceVisibility(
             reference,
-            options.lookupFor({ entry: original, path: sourcePath, inheritedFrom }),
+            options.lookupFor({
+              entry: original,
+              path: sourcePath,
+              inheritedFrom: origin?.name,
+              inheritedFromFile: origin?.file,
+            }),
           ),
         options.configuration,
       ),
@@ -145,7 +152,7 @@ function projectExamples(
           `examples[${i}]`,
           body.mode,
           `examples[${originalIndex}]`,
-          body.inheritedFrom?.name,
+          body.inheritedFrom,
         )!
       : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
   });
@@ -164,14 +171,14 @@ function projectProseBodies(
       `prose[${i}].header`,
       "plain",
       `prose[${proseIndices[i]}].header`,
-      body.inheritedFrom?.name,
+      body.inheritedFrom,
     )!,
     text: project(
       body.text,
       `prose[${i}].text`,
       body.mode,
       `prose[${proseIndices[i]}].text`,
-      body.inheritedFrom?.name,
+      body.inheritedFrom,
     )!,
   }));
 }
@@ -258,13 +265,14 @@ function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof mem
   };
 }
 
-/** Uses the owning prose body rather than another inherited field's record-wide provenance. */
+/** Finds the original author of a single-value field. */
 function fieldOrigin(
   entry: CssDocEntry,
-  field: "summary" | "remarks" | "usage",
-): string | undefined {
+  field: "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+): CssDocEntry["inheritedFrom"] {
+  if (entry.inheritedFields?.[field]) return entry.inheritedFields[field];
   const body = entry.prose?.find((candidate) => candidate.field === field);
-  return body === undefined ? entry.inheritedFrom?.name : body.inheritedFrom?.name;
+  return body?.inheritedFrom;
 }
 
 /** Projects one entry's prose, references, and members for public serialization. */
@@ -298,9 +306,27 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
     ),
     usage: project(entry.usage, "usage", undefined, "usage", fieldOrigin(original, "usage")),
     tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
-    accessibility: project(entry.accessibility, "accessibility"),
-    deprecated: project(entry.deprecated, "deprecated"),
-    structureDescription: project(entry.structureDescription, "structureDescription"),
+    accessibility: project(
+      entry.accessibility,
+      "accessibility",
+      undefined,
+      "accessibility",
+      fieldOrigin(original, "accessibility"),
+    ),
+    deprecated: project(
+      entry.deprecated,
+      "deprecated",
+      undefined,
+      "deprecated",
+      fieldOrigin(original, "deprecated"),
+    ),
+    structureDescription: project(
+      entry.structureDescription,
+      "structureDescription",
+      undefined,
+      "structureDescription",
+      fieldOrigin(original, "structureDescription"),
+    ),
     ...projectPublicMembers(entry, members),
     ...projectPublicReferences(entry),
     ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),

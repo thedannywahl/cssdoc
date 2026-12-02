@@ -1,3 +1,4 @@
+import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
 import { createIndex } from "../src/index.ts";
@@ -30,6 +31,58 @@ test("projects local and inherited fields in their own reference scopes", () => 
   expect(projected.prose?.find((body) => body.field === "summary")?.text).toBe(
     "Local {@link secret | detail}.",
   );
+});
+
+test("projects transitive single-value fields in their original file scope", () => {
+  const [base, middle, leaf] = parseCssDocs(
+    "/** @component base */ .base {} /** @component middle */ .middle {} /** @component leaf */ .leaf {}",
+    { deferInheritance: true },
+  );
+  const link = "See {@link secret | detail}.";
+  const original = {
+    ...base,
+    source: { file: "base.css" },
+    accessibility: link,
+    deprecated: link,
+    structureDescription: link,
+  };
+  const configuration = new CssDocConfiguration();
+  const inherited = mergeInheritedEntry(
+    { ...middle, source: { file: "middle.css" } },
+    original,
+    configuration,
+  );
+  const child = mergeInheritedEntry(
+    { ...leaf, summary: link, prose: [], source: { file: "leaf.css" } },
+    inherited,
+    configuration,
+  );
+  const publicIndex = createIndex("/** @component secret */ .secret {}");
+  const privateIndex = createIndex("/** @component secret {@private} */ .secret {}");
+  const contexts: Array<{ path: string; inheritedFrom?: string; inheritedFromFile?: string }> = [];
+  const [projected] = projectPublicModel([child], {
+    lookupFor: ({ path, inheritedFrom, inheritedFromFile }) => {
+      contexts.push({ path, inheritedFrom, inheritedFromFile });
+      return {
+        workspace: {
+          complete: true,
+          sources: [{ index: inheritedFromFile === "base.css" ? privateIndex : publicIndex }],
+        },
+      };
+    },
+  });
+  expect(projected.summary).toBe(link);
+  expect(projected.accessibility).toBe("See detail.");
+  expect(projected.deprecated).toBe("See detail.");
+  expect(projected.structureDescription).toBe("See detail.");
+  for (const path of ["accessibility", "deprecated", "structureDescription"]) {
+    expect(contexts).toContainEqual({ path, inheritedFrom: "base", inheritedFromFile: "base.css" });
+  }
+  expect(contexts).toContainEqual({
+    path: "summary",
+    inheritedFrom: undefined,
+    inheritedFromFile: undefined,
+  });
 });
 
 test("projects private links throughout members and structure without mutating the model", () => {

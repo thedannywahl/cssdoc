@@ -146,6 +146,15 @@ const model = scope(
       name: "string",
       "file?": "string",
     },
+    InheritedFields: {
+      "+": "reject",
+      "summary?": "InheritedProseSource",
+      "remarks?": "InheritedProseSource",
+      "usage?": "InheritedProseSource",
+      "accessibility?": "InheritedProseSource",
+      "deprecated?": "InheritedProseSource",
+      "structureDescription?": "InheritedProseSource",
+    },
     Prose: {
       "+": "reject",
       tag: "string",
@@ -188,6 +197,7 @@ const model = scope(
       name: "string",
       "extends?": "string",
       "inheritedFrom?": "InheritedProseSource",
+      "inheritedFields?": "InheritedFields",
       kind: "'component' | 'utility' | 'declaration'",
       className: "string",
       modifiers: "Modifier[]",

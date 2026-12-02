@@ -432,6 +432,13 @@ export interface CssDocEntry {
     /** Optional source file of the source record. */
     file?: string;
   };
+  /** Original source of each inherited single-value prose field. */
+  inheritedFields?: Partial<
+    Record<
+      "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+      NonNullable<CssDocEntry["inheritedFrom"]>
+    >
+  >;
   /** Source-preserving prose and its effective full-core interpretation. */
   prose?: readonly DocCommentProse[];
   /** Which kind of CSS surface this documents (defaults to `component`). */

@@ -124,9 +124,7 @@ function publicExampleProse(
 export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   const projected = projectPublicExamples(entry);
   const privateFields = new Set(
-    entry.prose
-      ?.filter((body) => body.private === true && body.field !== undefined)
-      .map((body) => body.field),
+    entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])),
   );
   if (
     projected.privateRemarks === undefined &&
@@ -138,9 +136,22 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   const { privateRemarks: _privateRemarks, ...rest } = projected;
   return {
     ...rest,
+    inheritedFields: publicFieldOrigins(projected, privateFields),
     todos: [],
     ...(privateFields.has("summary") ? { summary: undefined } : {}),
     ...(privateFields.has("remarks") ? { remarks: undefined } : {}),
     ...(privateFields.has("usage") ? { usage: undefined } : {}),
   };
+}
+
+/** Removes provenance for fields omitted from the public entry. */
+function publicFieldOrigins(entry: CssDocEntry, privateFields: ReadonlySet<string>) {
+  const { summary, remarks, usage, ...otherOrigins } = entry.inheritedFields ?? {};
+  const inheritedFields = {
+    ...otherOrigins,
+    ...(!privateFields.has("summary") && summary ? { summary } : {}),
+    ...(!privateFields.has("remarks") && remarks ? { remarks } : {}),
+    ...(!privateFields.has("usage") && usage ? { usage } : {}),
+  };
+  return Object.keys(inheritedFields).length > 0 ? inheritedFields : undefined;
 }

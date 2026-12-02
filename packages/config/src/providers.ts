@@ -108,17 +108,23 @@ function loadModel(file: string): CssDocEntry[] {
     });
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }
-  for (const entry of result.entries) {
+  validateSourceKeys(result.entries);
+  return result.entries;
+}
+
+/** Reject absolute or escaping paths in every model provenance source. */
+function validateSourceKeys(entries: readonly CssDocEntry[]): void {
+  for (const entry of entries) {
     const files = [
       entry.source?.file,
       entry.inheritedFrom?.file,
+      ...Object.values(entry.inheritedFields ?? {}).map((origin) => origin.file),
       ...(entry.prose ?? []).map((body) => body.inheritedFrom?.file),
     ];
     if (files.some((key) => key !== undefined && !isPortableSourceKey(key))) {
       throw new TypeError("Invalid provider model: source keys must be portable project paths");
     }
   }
-  return result.entries;
 }
 
 /** Parse a provider source stylesheet with its own governing `cssdoc.json` convention. */
