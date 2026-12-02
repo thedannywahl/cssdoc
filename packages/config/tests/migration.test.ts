@@ -815,6 +815,7 @@ test.each([
   "todo",
   "interaction",
   "alias",
+  "annotations",
 ])("reports removed %s tag settings without discarding them", (tag) => {
   const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
   const result = migrateConfigText(source, migrationOptions);
@@ -835,6 +836,7 @@ test.each([
   "todo",
   "interaction",
   "alias",
+  "annotations",
 ])("reports removed %s configuration without changing its settings", (tag) => {
   const source = `{
     "supportForTags": { "@${tag}": false },
@@ -885,6 +887,41 @@ test.each([
     expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
   },
 );
+
+test("reports legacy annotation legends without treating fenced examples as legends", () => {
+  const source = [
+    "/** @component card - Card.",
+    " * @annotations",
+    " * 1. First explanation.",
+    " * @ref 1",
+    " * @example -",
+    " * ```css",
+    " * @annotations",
+    " * ```",
+    " */",
+    ".card {}",
+    "/* @annotations",
+    " * 2. Inline explanation.",
+    " */",
+    ".card--active {}",
+    "/* @annotations-extra is not a legend. */",
+  ].join("\r\n");
+  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
+  const result = migrateCssDocDirectivesText(source, options);
+  const issues = result.report.files[0]?.issues.filter((issue) =>
+    issue.reason.includes('legacy "@annotations" legend'),
+  );
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(issues).toHaveLength(2);
+  expect(issues?.map((issue) => source.slice(issue.range!.start, issue.range!.end))).toEqual([
+    "@annotations\r\n * 1. First explanation.",
+    "/* @annotations\r\n * 2. Inline explanation.\r\n */",
+  ]);
+  expect(migrateCssDocDirectivesText(result.content, options).report.files[0]?.issues).toEqual(
+    result.report.files[0]?.issues,
+  );
+});
 
 test("review ranges cover migrated alias metadata after a replacement", () => {
   const source = [

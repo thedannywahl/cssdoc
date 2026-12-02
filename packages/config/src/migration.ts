@@ -256,6 +256,7 @@ const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
   "todo",
   "interaction",
   "alias",
+  "annotations",
 ]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
@@ -3131,6 +3132,45 @@ function inspectLegacyExampleSyntax(
   return collectAuthoredTagMigrations(source, index, inspectLegacyExampleTagMigration);
 }
 
+/** Reports removed numbered legends without guessing their attachment or precedence. */
+function inspectLegacyAnnotationLegends(source: string): SourceMigrationIssue[] {
+  const issues: SourceMigrationIssue[] = [];
+  try {
+    parsePostcss(source).walkComments((comment) => {
+      const start = comment.source?.start?.offset;
+      const end = comment.source?.end?.offset;
+      if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
+      const raw = source.slice(start, end);
+      if (raw.startsWith("/**")) {
+        for (const block of collectDocCommentBlocks(raw)) {
+          const firstLine = block.text.split("\n", 1)[0].trimEnd();
+          if (firstHeaderToken(firstLine).toLowerCase() !== "@annotations") continue;
+          issues.push(annotationLegendIssue(start + block.start, start + block.end));
+        }
+      } else {
+        const firstLine = comment.text.trimStart().split("\n", 1)[0].trimEnd();
+        if (firstHeaderToken(firstLine).toLowerCase() === "@annotations") {
+          issues.push(annotationLegendIssue(start, end));
+        }
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+  }
+  return issues;
+}
+
+/** Builds the review issue for an annotation legend. */
+function annotationLegendIssue(start: number, end: number): SourceMigrationIssue {
+  return {
+    code: "unsupported-legacy-syntax",
+    reason:
+      'The legacy "@annotations" legend was removed; convert its rows to "@annotation ID - text" and review references and precedence.',
+    start,
+    end,
+  };
+}
+
 /** Combines example-header edits with removed-inline-label diagnostics for one tag. */
 function inspectLegacyExampleTagMigration(
   source: string,
@@ -3433,7 +3473,12 @@ export function migrateCssDocDirectivesText(
   const migrated = applySourceMigration(
     initial.content,
     [...directiveEdits, ...syntax.edits],
-    [...initialIssues, ...directiveIssues, ...syntax.issues],
+    [
+      ...initialIssues,
+      ...directiveIssues,
+      ...syntax.issues,
+      ...inspectLegacyAnnotationLegends(initial.content),
+    ],
     path,
   );
   const issues = syntax.parseable
