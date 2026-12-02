@@ -4,7 +4,9 @@ import {
   resolveEntryDestination,
   safeProseUrl,
   type CssDocProseLink,
+  type CssDocEntry,
   type CssDocReference,
+  type DocCommentProse,
 } from "@cssdoc/core";
 import { literalMarkdownText } from "@cssdoc/core/lite";
 
@@ -26,6 +28,16 @@ export interface ReferenceRenderContext {
 export interface RenderedReference {
   label: string;
   href?: string;
+}
+
+/** Finds a unique structured body corresponding to a duplicated model text field. */
+export function linkedProseBody(
+  entry: CssDocEntry,
+  text: string | undefined,
+): DocCommentProse | undefined {
+  if (!text) return undefined;
+  const bodies = entry.prose?.filter((body) => body.text === text) ?? [];
+  return bodies.length === 1 && bodies[0].links?.length ? bodies[0] : undefined;
 }
 
 /** Derives a record page URL from a portable resolved identity. */

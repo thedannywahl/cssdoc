@@ -53,6 +53,25 @@ test.each(["plain", "markdown"] as const)(
   },
 );
 
+test("renders structured links in HTML member descriptions", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-member-links-"));
+  const css = `/** @component card
+ * @modifier .card--busy - See {@link component:other | Other}.
+ * @part .card__icon - Use {@link component:other | Icon guide}.
+ */ .card {}
+.card--busy {}
+.card__icon {}
+/** @component other */ .other {}`;
+  try {
+    buildHtml({ css, sourceKey: "card.css", outDir });
+    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    expect(page).toContain('<a href="./other.html">Other</a>');
+    expect(page).toContain('<a href="./other.html">Icon guide</a>');
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("renders documentation names alongside CSS selectors", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.

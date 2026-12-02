@@ -36,9 +36,9 @@ The build reports project loading errors rather than writing incomplete output. 
 prebuilt authoring index as `index`.
 
 Remarks and examples with recorded plain prose modes retain Markdown punctuation as literal text.
-Resolved inline references in record summaries, matching remarks, and prose examples link to
-record pages using the build's destinations and provider prefixes. Member references link to the
-owning record's page.
+Resolved inline references in record summaries, matching remarks, prose examples, and uniquely
+matched member descriptions link to record pages using the build's destinations and provider
+prefixes. Member references link to the owning record's page.
 GitHub-flavored Markdown output passes through `hast-util-sanitize`; authored HTML remains escaped text.
 
 ## License

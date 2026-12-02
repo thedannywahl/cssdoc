@@ -24,6 +24,7 @@ import {
 import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import {
   projectPublicSnapshot,
+  linkedProseBody,
   resolveSnapshotProseLinks,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
@@ -367,9 +368,9 @@ function proseCell(
   references: ReferenceRenderContext,
 ): string {
   if (!text) return cell(text);
-  const bodies = entry.prose?.filter((body) => body.text === text) ?? [];
-  if (bodies.length !== 1 || !bodies[0].links?.length) return cell(text);
-  return linkedProse(bodies[0], references)
+  const body = linkedProseBody(entry, text);
+  if (!body) return cell(text);
+  return linkedProse(body, references)
     .replaceAll(PIPE_CHAR, String.raw`\|`)
     .replaceAll("<br>\n", "<br>")
     .replaceAll("\n", "<br>");

@@ -20,6 +20,7 @@ import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   entriesForProject,
+  linkedProseBody,
   projectPublicSnapshot,
   resolveSnapshotProseLinks,
   resolveTargetedModifierRemarks,
@@ -57,6 +58,16 @@ const code = (text: string | undefined): string => (text ? `<code>${esc(text)}</
 
 /** Renders optional prose as HTML. */
 const prose = (text: string | undefined): string => (text ? renderProse(text, true) : "");
+
+/** Renders a duplicated model field through its unique structured prose body when available. */
+function linkedDescription(
+  entry: CssDocEntry,
+  text: string | undefined,
+  references: ReferenceRenderContext,
+): string {
+  const body = linkedProseBody(entry, text);
+  return body ? renderLinkedProse(body, true, references) : prose(text);
+}
 
 // Base64 encode helper for TypeScript 6 compatibility (Uint8Array.toBase64 is ES2026)
 /** Encodes SVG bytes as a base64 string. */
@@ -238,9 +249,9 @@ export function renderPage(
   });
   const parts = pageIntro(entry, options.indexHref, targeted.omitRecordRemarks, references);
   const section = pageSection(parts);
-  htmlMemberSections(entry, section, targeted.byModifier);
-  htmlStateSections(entry, section);
-  htmlDeclarationSections(entry, section);
+  htmlMemberSections(entry, section, targeted.byModifier, references);
+  htmlStateSections(entry, section, references);
+  htmlDeclarationSections(entry, section, references);
   htmlClosingSections(entry, options.exampleFilter, section, references, options.includePrivate);
   return doc(entry.name, parts.join("\n"));
 }
@@ -287,21 +298,22 @@ function htmlModifierStatus(
 function modifierRow(
   modifier: CssDocEntry["modifiers"][number],
   targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
 ): string[] {
   const details = modifierStatusDetails(modifier, targeted);
-  if (details.length === 0 && modifier.description) details.push(prose(modifier.description));
+  if (details.length === 0 && modifier.description) details.push(description(modifier.description));
   if (modifier.affects?.length) {
     const effects = modifier.affects.map(
       (effect) =>
-        `${code(effect.target)}${effect.description ? ` — ${prose(effect.description)}` : ""}`,
+        `${code(effect.target)}${effect.description ? ` — ${description(effect.description)}` : ""}`,
     );
     details.push(`<em>Affects</em>: ${effects.join("; ")}`);
   }
-  const description = details.join(" ") || "—";
+  const detailsText = details.join(" ") || "—";
   const label = modifier.selector
     ? `${code(modifier.name)} (${code(modifier.selector)})`
     : code(`.${modifier.name}`);
-  return [label, description];
+  return [label, detailsText];
 }
 
 /** Renders annotation, modifier, part, and pseudo-element tables. */
@@ -309,7 +321,9 @@ function htmlMemberSections(
   entry: CssDocEntry,
   section: HtmlSection,
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  references: ReferenceRenderContext,
 ): void {
+  const description = (text: string | undefined) => linkedDescription(entry, text, references);
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
   section(
@@ -317,7 +331,7 @@ function htmlMemberSections(
     (annotations.length > 0
       ? table(
           ["Ref", "Annotation"],
-          annotations.map((a) => [code(String(a.ref)), prose(a.text)]),
+          annotations.map((a) => [code(String(a.ref)), description(a.text)]),
         )
       : "") +
       (refs.length > 0
@@ -331,7 +345,9 @@ function htmlMemberSections(
     "Modifiers",
     table(
       ["Modifier", "Description"],
-      entry.modifiers.map((modifier) => modifierRow(modifier, targeted.get(modifier.name) ?? [])),
+      entry.modifiers.map((modifier) =>
+        modifierRow(modifier, targeted.get(modifier.name) ?? [], description),
+      ),
     ),
   );
   section(
@@ -340,7 +356,7 @@ function htmlMemberSections(
       ["Part", "Description"],
       entry.parts.map((p) => [
         p.selector ? `${code(p.name)} (${code(p.selector)})` : code(`.${p.name}`),
-        prose(p.description) || "—",
+        description(p.description) || "—",
       ]),
     ),
   );
@@ -348,20 +364,25 @@ function htmlMemberSections(
     "Shadow parts",
     table(
       ["Part", "Description"],
-      entry.shadowParts.map((p) => [code(`::part(${p.name})`), prose(p.description) || "—"]),
+      entry.shadowParts.map((p) => [code(`::part(${p.name})`), description(p.description) || "—"]),
     ),
   );
   section(
     "Pseudo-elements",
     table(
       ["Pseudo-element", "Description"],
-      entry.pseudoElements.map((p) => [code(`::${p.name}`), prose(p.description) || "—"]),
+      entry.pseudoElements.map((p) => [code(`::${p.name}`), description(p.description) || "—"]),
     ),
   );
 }
 
 /** Renders state and slot tables. */
-function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
+function htmlStateSections(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined) => linkedDescription(entry, text, references);
   section(
     "States",
     table(
@@ -374,7 +395,7 @@ function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
               ? `:${s.name}`
               : `.${s.name}`,
         ),
-        prose(s.description) || "—",
+        description(s.description) || "—",
       ]),
     ),
   );
@@ -384,14 +405,19 @@ function htmlStateSections(entry: CssDocEntry, section: HtmlSection): void {
       ["Slot", "Description"],
       entry.slots.map((s) => [
         s.name ? code(s.name) : "<em>(default)</em>",
-        prose(s.description) || "—",
+        description(s.description) || "—",
       ]),
     ),
   );
 }
 
 /** Renders custom-property and other declaration tables. */
-function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void {
+function htmlDeclarationSections(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined) => linkedDescription(entry, text, references);
   section(
     "Custom properties",
     table(
@@ -400,7 +426,7 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
         code(p.name),
         code(p.syntax),
         code(p.defaultValue),
-        prose(p.description) || "—",
+        description(p.description) || "—",
       ]),
     ),
   );
@@ -412,7 +438,7 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
         code(f.name),
         f.parameters.map((p) => code(p)).join(", ") || "—",
         code(f.result),
-        prose(f.description) || "—",
+        description(f.description) || "—",
       ]),
     ),
   );
@@ -420,16 +446,25 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
     "Animations",
     table(
       ["Animation", "Description"],
-      entry.animations.map((a) => [code(a.name), prose(a.description) || "—"]),
+      entry.animations.map((a) => [code(a.name), description(a.description) || "—"]),
     ),
   );
   section(
     "Cascade layers",
     table(
       ["Layer", "Description"],
-      entry.layers.map((l) => [code(l.name), prose(l.description) || "—"]),
+      entry.layers.map((l) => [code(l.name), description(l.description) || "—"]),
     ),
   );
+  htmlConditionSections(entry, section, description);
+}
+
+/** Renders condition and scope tables. */
+function htmlConditionSections(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  description: (text: string | undefined) => string,
+): void {
   section(
     "Conditions",
     table(
@@ -437,7 +472,7 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
       entry.conditions.map((c) => [
         esc(c.type),
         code(c.containerName ? `${c.containerName} ${c.query}` : c.query),
-        prose(c.description) || "—",
+        description(c.description) || "—",
       ]),
     ),
   );
@@ -445,7 +480,10 @@ function htmlDeclarationSections(entry: CssDocEntry, section: HtmlSection): void
     "CSS scopes",
     table(
       ["Prelude", "Description"],
-      entry.scopes.map((scope) => [code(scope.prelude || "—"), prose(scope.description) || "—"]),
+      entry.scopes.map((scope) => [
+        code(scope.prelude || "—"),
+        description(scope.description) || "—",
+      ]),
     ),
   );
 }

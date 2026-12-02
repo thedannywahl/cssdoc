@@ -9,6 +9,7 @@ import {
   createIndex,
   cssValueSites,
   indexFromEntries,
+  linkedProseBody,
   mapProseReferences,
   memberKey,
   mergeProjectInheritance,
@@ -95,6 +96,18 @@ test("renders structured references using safe consumer-side destinations", () =
       () => "link",
     ),
   ).toThrow(/range/u);
+});
+
+test("only associates a description with a unique prose body", () => {
+  const index = createIndex(`/** @component card
+ * @part .icon - See {@link component:other}.
+ */ .card {} .icon {}
+/** @component other */ .other {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const { entry } = resolveEntryProseLinks(index.entries[0], () => lookup);
+  const body = entry.prose?.[0];
+  expect(linkedProseBody(entry, body?.text)).toBe(body);
+  expect(linkedProseBody({ ...entry, prose: [body!, body!] }, body?.text)).toBeUndefined();
 });
 
 test("resolves prose links with source offsets and explicit incomplete or ambiguous results", () => {
