@@ -236,17 +236,17 @@ function docViolations(
   return cached.violations;
 }
 
-/** Reports one diagnostic, converting PostCSS's one-based columns to ESLint's zero-based columns. */
+/** Reports one diagnostic using the CSS language's one-based source positions. */
 function reportDocViolation(
   context: RuleContext,
   violation: ReturnType<typeof lintCssDocs>[number],
 ): void {
   const loc = violation.span
     ? {
-        start: { line: violation.span.start.line, column: violation.span.start.column - 1 },
-        end: { line: violation.span.end.line, column: violation.span.end.column - 1 },
+        start: violation.span.start,
+        end: violation.span.end,
       }
-    : { line: violation.line, column: 0 };
+    : { line: violation.line, column: 1 };
   context.report({ loc, message: `[${violation.rule}] ${violation.message}` });
 }
 

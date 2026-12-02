@@ -1,8 +1,7 @@
 /**
  * Shared conformance suite for the two `valid-doc-comments` adapters (see #34): asserts that
- * `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` report the same `(rule, line, message)`
- * diagnostics for the same `(css, cssdoc.jsonc)` input — normalizing only for each host's column base
- * and message decoration (ESLint's raw `[rule] message`; Stylelint's `[rule] (line N) message.`).
+ * `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` report the same rules, spans, and messages
+ * for the same `(css, cssdoc.jsonc)` input, normalizing each host's message decoration.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -287,10 +286,16 @@ interface Diagnostic {
   line: number;
   message: string;
   severity: "error" | "warning";
+  span?: { start: { line: number; column: number }; end: { line: number; column: number } };
 }
 
-/** Strip each host's column base and message decoration down to `{ rule, line, message }`. */
-function normalize(raw: string, line: number, severity: "error" | "warning"): Diagnostic {
+/** Strip each host's message decoration while retaining normalized source spans. */
+function normalize(
+  raw: string,
+  line: number,
+  severity: "error" | "warning",
+  span?: Diagnostic["span"],
+): Diagnostic {
   const m = DIAGNOSTIC_MESSAGE.exec(raw);
   const rule = m?.[1] ?? "";
   const decorated = (m?.[2] ?? raw).trim();
@@ -298,7 +303,7 @@ function normalize(raw: string, line: number, severity: "error" | "warning"): Di
   const message = decorated.endsWith(suffix)
     ? decorated.slice(0, -suffix.length).trimEnd()
     : decorated;
-  return { rule, line, message: message.replace(/\.$/u, ""), severity };
+  return { rule, line, message: message.replace(/\.$/u, ""), severity, ...(span ? { span } : {}) };
 }
 
 test("normalization strips stylelint's rule suffix and surrounding whitespace", () => {
@@ -330,9 +335,19 @@ function runEslint(fixture: Fixture): Diagnostic[] {
     },
   ];
   const linter = new Linter({ cwd: dirname(filename) });
-  return linter
-    .verify(fixture.css, config, filename)
-    .map((m) => normalize(m.message, m.line, m.severity === 2 ? "error" : "warning"));
+  return linter.verify(fixture.css, config, filename).map((m) =>
+    normalize(
+      m.message,
+      m.line,
+      m.severity === 2 ? "error" : "warning",
+      m.endLine !== undefined && m.endColumn !== undefined
+        ? {
+            start: { line: m.line, column: m.column },
+            end: { line: m.endLine, column: m.endColumn },
+          }
+        : undefined,
+    ),
+  );
 }
 
 async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
@@ -354,7 +369,19 @@ async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
       },
     },
   });
-  return result.results[0].warnings.map((w) => normalize(w.text, w.line, w.severity));
+  return result.results[0].warnings.map((w) =>
+    normalize(
+      w.text,
+      w.line,
+      w.severity,
+      w.endLine !== undefined && w.endColumn !== undefined
+        ? {
+            start: { line: w.line, column: w.column },
+            end: { line: w.endLine, column: w.endColumn },
+          }
+        : undefined,
+    ),
+  );
 }
 
 const sortDiagnostics = (diagnostics: readonly Diagnostic[]): Diagnostic[] =>
@@ -419,9 +446,19 @@ test.each(["explicit", "discovery"])(
       expect(missing(lintFiles(["child.css"], dir)[0].violations)).toEqual([]);
 
       writeFileSync(base, "/** @component renamed */\n.renamed {}");
-      expect(missing(lintFiles(["child.css"], dir)[0].violations)).toHaveLength(1);
-      expect(missing(runEslint(fixture))).toHaveLength(1);
-      expect(missing(await runStylelint(fixture))).toHaveLength(1);
+      const cli = lintFiles(["child.css"], dir)[0]
+        .violations.filter(({ rule }) => rule === "reference-not-found")
+        .map((violation) =>
+          normalize(
+            `[${violation.rule}] ${violation.message}`,
+            violation.line,
+            violation.severity,
+            violation.span,
+          ),
+        );
+      expect(cli).toHaveLength(1);
+      expect(missing(runEslint(fixture))).toEqual(cli);
+      expect(missing(await runStylelint(fixture))).toEqual(cli);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
