@@ -1,5 +1,5 @@
 import { type ChildProcessWithoutNullStreams, execFileSync, fork, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -140,7 +140,6 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
       processId: process.pid,
       rootUri: null,
       capabilities: {},
-      initializationOptions: { css: [] },
     },
   });
 
@@ -388,11 +387,9 @@ async function assertConfiguredStylesheetLoaded(
   text: (summary: string) => string,
 ): Promise<void> {
   writeFileSync(join(fixture, "widget.scss"), text("Pushed settings"));
-  server.send({
-    jsonrpc: "2.0",
-    method: "workspace/didChangeConfiguration",
-    params: { settings: { cssdoc: { include: ["**/*.scss"] } } },
-  });
+  const config = join(fixture, "cssdoc.json");
+  writeFileSync(config, JSON.stringify({ configVersion: 1, sources: ["**/*.scss"] }));
+  notifyWatchedFile(server, pathToFileURL(config).href, 2);
   await waitForHoverContaining(hover, "Pushed settings");
 }
 
@@ -424,7 +421,6 @@ test("the bundled server applies file overrides and reloads them for open docume
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
-      initializationOptions: { css: [] },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     const scoped = await getOverrideScopeDiagnostics(server, fixture, source);
@@ -461,7 +457,6 @@ test("the bundled server returns an explicit replacement for doc-tag completions
       processId: process.pid,
       rootUri: null,
       capabilities: {},
-      initializationOptions: { css: [] },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     server.send({
@@ -522,7 +517,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
         processId: process.pid,
         rootUri: null,
         capabilities: { textDocument: { hover: { contentFormat: [format] } } },
-        initializationOptions: { css: [], hoverPresentation: presentation },
+        initializationOptions: { hoverPresentation: presentation },
       });
       server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
       server.send({
@@ -557,7 +552,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
   }
 }, 30_000);
 
-test("the server applies per-folder client settings and reloads them on change", async () => {
+test("the server applies per-folder project sources and reloads them on change", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-settings-"));
   const first = join(fixture, "first");
@@ -570,12 +565,11 @@ test("the server applies per-folder client settings and reloads them on change",
       "/**\n * @component widget\n * @summary Scoped settings\n */\n.widget {}\n",
     );
   }
-  const enabled = new Set([pathToFileURL(first).href]);
-  const { server, request } = ipcServer((items) =>
-    items.map((item) => ({
-      include: enabled.has(item.scopeUri ?? "") ? ["**/*.scss"] : ["**/*.css"],
-    })),
-  );
+  const config = (dir: string, glob: string): void =>
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, sources: [glob] }));
+  config(first, "**/*.scss");
+  config(second, "**/*.css");
+  const { server, request } = ipcServer();
   const hover = async (dir: string): Promise<string | undefined> =>
     hoverText(
       (
@@ -594,7 +588,7 @@ test("the server applies per-folder client settings and reloads them on change",
         name: dir,
       })),
       capabilities: {
-        workspace: { configuration: true, didChangeWatchedFiles: { dynamicRegistration: true } },
+        workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
       },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
@@ -618,13 +612,10 @@ test("the server applies per-folder client settings and reloads them on change",
     }
     await expect(hover(first)).resolves.toContain("Scoped settings");
     await expect(hover(second)).resolves.toBeUndefined();
-    enabled.delete(pathToFileURL(first).href);
-    enabled.add(pathToFileURL(second).href);
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeConfiguration",
-      params: { settings: null },
-    });
+    config(first, "**/*.css");
+    config(second, "**/*.scss");
+    notifyWatchedFile(server, pathToFileURL(join(first, "cssdoc.json")).href, 2);
+    notifyWatchedFile(server, pathToFileURL(join(second, "cssdoc.json")).href, 2);
     const changedDeadline = Date.now() + 5000;
     while (!(await hover(second))?.includes("Scoped settings") && Date.now() < changedDeadline) {
       await delay(50);
@@ -648,6 +639,7 @@ test("the server discovers CSS and keeps workspace folders independent", async (
     [first, "First workspace"],
     [second, "Second workspace"],
   ]) {
+    writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1}');
     writeFileSync(
       join(dir, "widget.css"),
       `/**\n * @component widget\n * @summary ${summary}\n */\n.widget {}\n`,
@@ -693,6 +685,7 @@ test("the server discovers CSS and keeps workspace folders independent", async (
 test("the server refreshes discovered files and unsaved stylesheet changes", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-refresh-"));
+  writeFileSync(join(fixture, "cssdoc.json"), '{"configVersion": 1}');
   const css = join(fixture, "widget.css");
   const cssUri = pathToFileURL(css).href;
   const htmlUri = pathToFileURL(join(fixture, "page.html")).href;
@@ -745,6 +738,8 @@ test("the server indexes workspace folders added after initialization", async ()
   const other = join(fixture, "other");
   mkdirSync(added);
   mkdirSync(other);
+  writeFileSync(join(added, "cssdoc.json"), '{"configVersion": 1}');
+  writeFileSync(join(other, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     join(added, "widget.css"),
     "/**\n * @component widget\n * @summary Added workspace\n */\n.widget {}\n",
@@ -841,7 +836,7 @@ test("the server discovers nested provider configs without a local stylesheet", 
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
-      initializationOptions: { exclude: ["**/vendor/**"], providerScanDepth: 0 },
+      initializationOptions: { providerScanDepth: 0 },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     server.send({
@@ -871,6 +866,7 @@ test("the server discovers nested provider configs without a local stylesheet", 
 test("inlay hint requests return only hints within the requested range", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-inlay-range-"));
+  writeFileSync(join(fixture, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     join(fixture, "button.css"),
     "/**\n * @component button\n * @cssproperty --button-color Button color.\n */\n.button { color: var(--button-color); }\n",
@@ -912,6 +908,7 @@ test("definitions from a multi-file index retain their source URI and local line
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-definitions-"));
   const alpha = join(fixture, "alpha.css");
   const beta = join(fixture, "beta.css");
+  writeFileSync(join(fixture, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     alpha,
     "/**\n * @component alpha\n * @summary First component.\n */\n.alpha { color: red; }\n",
@@ -926,7 +923,6 @@ test("definitions from a multi-file index retain their source URI and local line
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
-      initializationOptions: { css: [alpha, beta] },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     for (const [name, file] of [
@@ -992,13 +988,13 @@ test("the bundled server uses the nearest config for example filtering in hover"
 .widget {}
 `,
   );
+  writeFileSync(join(nested, "widget.css"), readFileSync(css, "utf8"));
   const { server, request } = ipcServer();
   try {
     await request("initialize", {
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
-      initializationOptions: { css: [css] },
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     for (const dir of [fixture, nested]) {

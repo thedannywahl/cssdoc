@@ -27,11 +27,6 @@ absolute path to a built server executable:
       "binary": {
         "path": "/absolute/path/to/cssdoc-language-server",
         "arguments": ["--stdio"]
-      },
-      "settings": {
-        "cssdoc": {
-          "include": ["**/*.{css,vue}"]
-        }
       }
     }
   }
@@ -39,7 +34,7 @@ absolute path to a built server executable:
 ```
 
 Zed reads `initialization_options` and `settings` from the same language-server entry. Settings use
-the nested `cssdoc` object shown above; initialization options use the flat names from the reference.
+a nested `cssdoc` object; initialization options use the flat names from the reference.
 If the server doesn't start, check **zed: open log**, the project trust prompt, Node.js, and the
 configured executable and arguments.
 

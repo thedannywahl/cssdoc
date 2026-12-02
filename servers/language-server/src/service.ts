@@ -906,6 +906,8 @@ export interface ConfigScope {
   dir: string;
   /** Workspace folder containing this scope, when one was provided by the client. */
   workspaceRoot?: string;
+  /** Whether this scope has no governing project and must use the current document alone. */
+  perFileOnly?: boolean;
   /** The configuration (for rebuilding a CSS-doc index from unsaved editor text). */
   configuration?: CssDocConfiguration;
   index: CssDocIndex;
@@ -1049,9 +1051,16 @@ export class CssDocLanguageService {
       )
       .toSorted((a, b) => b.length - a.length);
     if (roots.length > 0) {
-      return this.scopes.filter(
+      const scopes = this.scopes.filter(
         (scope) => !scope.workspaceRoot || scope.workspaceRoot === roots[0],
       );
+      const governing = scopes
+        .filter((scope) => scope.dir !== "" && containsPath(scope.dir, path))
+        .toSorted((a, b) => b.dir.length - a.dir.length)
+        .at(0);
+      if (governing !== undefined) return [governing];
+      const shared = scopes.filter((scope) => !scope.dir);
+      return shared.length > 0 ? shared : [this.outsideWorkspace];
     }
     if (!this.scopes.some((scope) => scope.workspaceRoot)) return this.scopes;
     const shared = this.scopes.filter((scope) => !scope.workspaceRoot);
@@ -1784,7 +1793,15 @@ export class CssDocLanguageService {
    */
   inlayHints(text: string, path?: string): LspInlayHint[] {
     const hints: LspInlayHint[] = [];
-    const { index } = this.scopeForPath(path);
+    const scope = this.scopeForPath(path);
+    const host = path ? detectEmbeddedHost(path) : undefined;
+    const index = scope.perFileOnly
+      ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
+          file: path,
+          configuration: scope.configuration,
+          parse: resolveParser(host ? projectionDialect(text, { host }) : dialectForFilename(path)),
+        })
+      : scope.index;
 
     // Show custom property metadata when used
     for (const prop of index.allCustomProperties()) {

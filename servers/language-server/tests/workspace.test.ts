@@ -6,59 +6,24 @@ import { expect, test } from "vite-plus/test";
 
 import {
   discoverConfigDirectories,
-  discoverStylesheets,
   parseClientSettings,
   parseInitializationOptions,
 } from "../src/workspace.ts";
 
-test("discovers CSS in every root, excludes node_modules, and supports custom globs", () => {
-  const fixture = mkdtempSync(join(tmpdir(), "cssdoc-discovery-"));
-  try {
-    const first = join(fixture, "first");
-    const second = join(fixture, "second");
-    mkdirSync(join(first, "src"), { recursive: true });
-    mkdirSync(join(first, "node_modules", "pkg"), { recursive: true });
-    mkdirSync(second);
-    const css = join(first, "src", "button.css");
-    const vue = join(first, "src", "button.vue");
-    const other = join(second, "other.css");
-    for (const file of [css, vue, other, join(first, "node_modules", "pkg", "ignored.css")]) {
-      writeFileSync(file, "");
-    }
-    expect(discoverStylesheets([first, second])).toEqual([css, other].toSorted());
-    expect(discoverStylesheets([first], { include: ["src/**/*.{css,vue}"] })).toEqual(
-      [css, vue].toSorted(),
-    );
-    expect(discoverStylesheets([first], { exclude: ["**/src/**"] })).not.toContain(css);
-  } finally {
-    rmSync(fixture, { recursive: true, force: true });
-  }
-});
-
-test("explicit paths override discovery and resolve relative to each root", () => {
-  const roots = [join(tmpdir(), "one"), join(tmpdir(), "two")];
-  const shared = join(tmpdir(), "shared.css");
-  expect(discoverStylesheets(roots, { css: ["dist/all.css", shared] })).toEqual(
-    [join(roots[0], "dist/all.css"), join(roots[1], "dist/all.css"), shared].toSorted(),
-  );
-  expect(discoverStylesheets(roots, { css: [] })).toEqual([]);
-});
-
-test("client configuration maps discovery and hover settings and rejects malformed values", () => {
+test("client configuration maps hover settings and rejects malformed values", () => {
   expect(
     parseClientSettings({
-      css: [],
-      include: ["src/**/*.css"],
       hover: { detail: "custom", sections: { examples: "off" }, sectionOrder: ["summary"] },
     }),
   ).toEqual({
-    css: undefined,
-    include: ["src/**/*.css"],
     hoverDetail: "custom",
     hoverSections: { examples: "off" },
     hoverSectionOrder: ["summary"],
   });
-  expect(() => parseClientSettings({ include: "**/*.css" })).toThrow("cssdoc.include");
+  for (const key of ["css", "include", "exclude"]) {
+    expect(() => parseClientSettings({ [key]: [] })).toThrow("use sources in cssdoc.json");
+    expect(() => parseInitializationOptions({ [key]: [] })).toThrow("use sources in cssdoc.json");
+  }
   expect(() => parseClientSettings({ hover: { sectionOrder: ["unknown"] } })).toThrow(
     "cssdoc.hover.sectionOrder",
   );
@@ -76,15 +41,13 @@ test("client configuration maps discovery and hover settings and rejects malform
   );
 });
 
-test("initialization validates settings and preserves an explicit empty CSS list", () => {
-  expect(parseInitializationOptions({ css: [], hoverDetail: "compact" })).toEqual({
-    css: [],
+test("initialization validates settings", () => {
+  expect(parseInitializationOptions({ hoverDetail: "compact" })).toEqual({
     hoverDetail: "compact",
   });
   expect(() => parseInitializationOptions({ providerScanDepth: -1 })).toThrow(
     "cssdoc.editor.providerScanDepth",
   );
-  expect(() => parseInitializationOptions({ include: "**/*.css" })).toThrow("cssdoc.include");
   expect(parseInitializationOptions({ hoverPresentation: "vscode" })).toEqual({
     hoverPresentation: "vscode",
   });
@@ -96,7 +59,6 @@ test("initialization validates settings and preserves an explicit empty CSS list
 test("validates malformed client and initialization settings", () => {
   for (const [value, message] of [
     [42, "cssdoc settings must be an object"],
-    [{ css: ["one.css", 1] }, "cssdoc.css"],
     [{ hover: null }, "cssdoc.hover must be an object"],
     [{ hover: { detail: "brief" } }, "cssdoc.hover.detail"],
     [{ hover: { sections: [] } }, "cssdoc.hover.sections must be an object"],

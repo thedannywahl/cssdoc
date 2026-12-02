@@ -1,7 +1,7 @@
 /**
  * The LSP wiring: connect the {@link CssDocLanguageService} to a `vscode-languageserver` connection
- * over stdio. Kept thin — every request handler just translates to/from the service. The `css` file
- * paths come from the client's `initializationOptions`.
+ * over stdio. Kept thin — every request handler just translates to/from the service. Source paths
+ * come from the governing project configuration.
  *
  * @module
  */
@@ -43,7 +43,6 @@ import { type ConfigScope, CssDocLanguageService, type LspDiagnostic } from "./s
 import {
   type ClientSettings,
   discoverConfigDirectories,
-  discoverStylesheets,
   parseClientSettings,
   parseInitializationOptions,
 } from "./workspace.ts";
@@ -333,6 +332,7 @@ class LanguageServer {
     return {
       dir: group.dir,
       workspaceRoot: group.workspaceRoot,
+      perFileOnly: group.configFile.fileNotFound,
       configuration,
       index,
       definitionIndexes: () =>
@@ -456,21 +456,7 @@ class LanguageServer {
 
   private readonly discover = (): void => {
     try {
-      const discovered =
-        this.workspaceRoots.length > 0
-          ? [
-              ...new Set(
-                this.workspaceRoots.flatMap((root) =>
-                  discoverStylesheets([root], this.optionsFor(root)),
-                ),
-              ),
-            ].toSorted()
-          : discoverStylesheets([], this.optionsFor());
-      const projectFiles = this.discoverProjectFiles();
-      const unconfiguredFiles = discovered.filter(
-        (file) => findConfigFile(dirname(file)) === undefined,
-      );
-      this.cssPaths = [...new Set([...projectFiles, ...unconfiguredFiles])].toSorted();
+      this.cssPaths = [...new Set(this.discoverProjectFiles())].toSorted();
     } catch (error) {
       this.connection.console.error(`Cannot discover workspace stylesheets: ${String(error)}`);
     }
@@ -526,8 +512,6 @@ class LanguageServer {
     const generation = ++this.watcherGeneration;
     const patterns = new Set([
       "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}",
-      ...(this.optionsFor().include ?? []),
-      ...this.workspaceRoots.flatMap((root) => this.optionsFor(root).include ?? []),
     ]);
     try {
       const registration = await this.connection.client.register(

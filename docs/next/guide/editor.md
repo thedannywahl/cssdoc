@@ -40,12 +40,13 @@ Open `button.css` from
 [Getting started](/guide/getting-started) and type `@` on a new line inside its doc comment.
 The completion menu should list cssdoc tags.
 
-The extension scans CSS files in your workspace by default. To include Vue styles and limit the
-scan to `src`, add this to `.vscode/settings.json`:
+The extension uses the sources in the nearest cssdoc config. To include Vue styles and limit the
+project to `src`, add this to `cssdoc.json`:
 
 ```json
 {
-  "cssdoc.include": ["src/**/*.{css,vue}"]
+  "configVersion": 1,
+  "sources": ["src/**/*.{css,vue}"]
 }
 ```
 

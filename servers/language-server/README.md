@@ -7,17 +7,14 @@ hints. Client capabilities and settings determine which features are displayed.
 
 ## Use it
 
-Start `cssdoc-language-server --stdio` and provide workspace folders through LSP. By default, the
-server discovers `**/*.css` in each folder, excluding `node_modules`. Configure discovery with
-`initializationOptions.include` and `initializationOptions.exclude`, or set
-`initializationOptions.css` to an explicit list of paths (including an empty list to disable
-discovery). Relative paths resolve against each workspace folder. Without a workspace folder, automatic
-discovery is disabled and relative explicit paths resolve against the server's working directory.
+Start `cssdoc-language-server --stdio` and provide workspace folders through LSP. Each
+`cssdoc.json` or `cssdoc.jsonc` defines its project through `sources`, or discovers CSS files in
+its directory by default. Without a governing config, an open file has its own incomplete scope.
 
 When a client supports `workspace/configuration`, the server reads its `cssdoc` settings separately
 for each workspace folder and reloads them after configuration changes. Other clients can push
 settings under `cssdoc` with `workspace/didChangeConfiguration`. Client settings override
-initialization options; an empty client `cssdoc.css` selects discovery rather than an empty index.
+initialization options.
 
 When the client supports watched-file registration, changes to workspace stylesheets and config files
 refresh the index. The server also refreshes on document saves and uses unsaved text from open indexed
@@ -33,7 +30,6 @@ the `hoverPresentation` initialization option to `"vscode"`.
 {
   "command": "cssdoc-language-server",
   "args": ["--stdio"],
-  "initializationOptions": { "css": ["dist/components.css"] },
 }
 ```
 

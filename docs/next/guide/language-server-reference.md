@@ -12,13 +12,12 @@ extension starts the server for you.
 
 The server indexes files separately for each workspace folder and groups them by their nearest
 `cssdoc.json` or `cssdoc.jsonc`. It also reads the nearest config for open documents. These project
-files configure parsing, lint rules, providers, and rendering; the discovery and hover settings on
-this page belong to the LSP client, not to `cssdoc.json`. See the
+files configure source discovery, parsing, lint rules, providers, and rendering. Hover settings on
+this page belong to the LSP client. See the
 [configuration reference](/guide/config-reference) for project settings.
 
-Without a workspace folder, automatic stylesheet and nested-config discovery are disabled. Relative
-explicit paths resolve against the server's working directory. Non-file workspace URIs aren't
-scanned.
+Non-file workspace URIs aren't scanned. Without a governing config, an open file uses an incomplete
+per-file scope.
 
 ## Client settings and initialization options
 
@@ -37,46 +36,19 @@ warnings instead of being applied.
 
 ### File discovery
 
-#### `cssdoc.include`
-
-An array of workspace-relative discovery glob strings. It defaults to `["**/*.css"]`; its
-initialization option is `include`. Include other supported file types explicitly when their embedded
-or dialect CSS should enter the workspace index; see [Embedded CSS support](/guide/embedded-css-support).
-
-#### `cssdoc.exclude`
-
-An array of workspace-relative globs excluded from discovery. It defaults to
-`["**/node_modules/**"]`; its initialization option is `exclude`.
-
-#### `cssdoc.css`
-
-`cssdoc.css` is an array of explicit file path strings, corresponding to the `css` initialization
-option. A nonempty client list overrides `include` and `exclude`. The client setting defaults to
-`[]`; an empty client list selects discovery, even if initialization supplied an explicit list. In
-contrast, an `initializationOptions.css` list is explicit even when empty: `css: []` disables
-stylesheet discovery unless client settings override it. Paths may be absolute; relative paths
-resolve against each workspace folder. Explicit paths aren't filtered by the include or exclude globs.
-
-#### Discovery examples
-
-For example, this client configuration discovers CSS and Vue files under `src`:
+Set `sources` in `cssdoc.json` to select the same files for the editor and other cssdoc hosts.
+Globs are relative to the config file. For example, to select CSS and Vue files under `src`:
 
 ```json
 {
-  "cssdoc": {
-    "include": ["src/**/*.{css,vue}"],
-    "exclude": ["**/node_modules/**", "**/generated/**"]
-  }
+  "configVersion": 1,
+  "sources": ["src/**/*.{css,vue}"]
 }
 ```
 
-This initialization option instead indexes only the named file:
-
-```json
-{
-  "css": ["dist/components.css"]
-}
-```
+When `sources` is omitted, cssdoc discovers CSS files under the config directory, excluding
+dependency, build, and hidden directories and stopping at nested configs. Include other supported
+file types explicitly; see [Embedded CSS support](/guide/embedded-css-support).
 
 ### Hover display
 

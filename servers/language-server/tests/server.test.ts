@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -358,6 +358,88 @@ test("editor indexes follow configured source globs and retain per-file definiti
   }
 });
 
+test("documents without a governing config do not acquire a workspace-wide index", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-unconfigured-lsp-"));
+  writeFileSync(join(dir, "card.css"), "/** @component card - Card. */ .card {}");
+  const uri = pathToFileURL(join(dir, "example.html")).href;
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+    });
+    await expect(
+      client.sendRequest("textDocument/hover", {
+        textDocument: { uri },
+        position: { line: 0, character: 13 },
+      }),
+    ).resolves.toBeNull();
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("nested projects do not resolve records from their parent project", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-nested-lsp-"));
+  const nested = join(dir, "nested");
+  mkdirSync(nested);
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1}');
+  writeFileSync(join(dir, "outer.css"), "/** @component outer - Outer. */ .outer {}");
+  writeFileSync(join(nested, "cssdoc.json"), '{"configVersion": 1}');
+  writeFileSync(join(nested, "inner.css"), "/** @component inner - Inner. */ .inner {}");
+  const uri = pathToFileURL(join(nested, "example.html")).href;
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri,
+        languageId: "html",
+        version: 1,
+        text: '<div class="outer"></div>\n<div class="inner"></div>',
+      },
+    });
+    const request = (line: number) => ({
+      textDocument: { uri },
+      position: { line, character: 13 },
+    });
+    await expect(client.sendRequest("textDocument/hover", request(0))).resolves.toBeNull();
+    const hover = await client.sendRequest<{ contents: { value: string } }>(
+      "textDocument/hover",
+      request(1),
+    );
+    expect(hover.contents.value).toContain("Inner.");
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
 test("debounces document diagnostics and cancels pending validation on close", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const uri = pathToFileURL(join(dir, "unsaved.css")).href;
@@ -511,7 +593,7 @@ test("the source server applies workspace settings and registers watchers", asyn
   });
   client.onRequest("workspace/configuration", (params) => {
     configurations.push(params);
-    return [{ include: ["**/*.css"], editor: { providerDiscovery: false } }];
+    return [{ editor: { providerDiscovery: false } }];
   });
   client.onRequest("client/registerCapability", (params) => {
     registrations.push(params);
@@ -577,7 +659,7 @@ test("the source server handles non-file documents and invalid pushed configurat
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: null,
-      initializationOptions: { css: [file], hoverDetail: "compact" },
+      initializationOptions: { hoverDetail: "compact" },
       capabilities: {},
     });
     await client.sendNotification("initialized", {});
@@ -627,6 +709,7 @@ test.each([
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-dialect-"));
   const file = join(dir, name);
   writeFileSync(file, css);
+  writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, sources: [name] }));
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
   const client = createMessageConnection(
@@ -639,7 +722,6 @@ test.each([
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
-      initializationOptions: { css: [file] },
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
     await client.sendNotification("initialized", {});
@@ -690,7 +772,6 @@ test("the source server reports invalid config and stylesheet indexing errors", 
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
-      initializationOptions: { css: [file] },
       capabilities: {},
     });
     await vi.waitFor(() => {
@@ -783,7 +864,6 @@ test("the source server treats failed provider lookups as incomplete", async () 
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
-      initializationOptions: { css: [file] },
       capabilities: {},
     });
     await client.sendNotification("initialized", {});
@@ -842,7 +922,6 @@ test("the source server applies file-specific lint policy", async () => {
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
-      initializationOptions: { css: [file] },
       capabilities: {},
     });
     await client.sendNotification("initialized", {});
@@ -888,7 +967,6 @@ test("the source server refreshes diagnostics after config changes with a docume
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
-      initializationOptions: { css: [file] },
       capabilities: {},
     });
     await client.sendNotification("initialized", {});

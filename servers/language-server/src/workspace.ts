@@ -3,8 +3,8 @@
  *
  * @module
  */
-import { globSync, readdirSync, statSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { HOVER_SECTION_KEYS, type HoverSectionOrder } from "@cssdoc/providers";
 
@@ -13,18 +13,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Options for discovering documented stylesheets. */
-interface WorkspaceDiscoveryOptions {
-  /** Explicit paths override discovery, including when the list is empty. */
-  css?: readonly string[];
-  /** Workspace-relative glob patterns to include. */
-  include?: readonly string[];
-  /** Workspace-relative glob patterns to exclude. */
-  exclude?: readonly string[];
-}
-
 /** Settings received from an LSP client. */
-export interface ClientSettings extends WorkspaceDiscoveryOptions {
+export interface ClientSettings {
   /** Component hover detail level. */
   hoverDetail?: "compact" | "full" | "custom";
   /** Per-section hover visibility. */
@@ -147,12 +137,9 @@ export function parseClientSettings(value: unknown): ClientSettings {
   }
   const config = value;
   const settings: ClientSettings = {};
-  if ("css" in config) {
-    const paths = strings(config.css, "css");
-    settings.css = paths.length > 0 ? paths : undefined;
+  for (const key of ["css", "include", "exclude"]) {
+    if (key in config) throw new TypeError(`cssdoc.${key} was removed; use sources in cssdoc.json`);
   }
-  if ("include" in config) settings.include = strings(config.include, "include");
-  if ("exclude" in config) settings.exclude = strings(config.exclude, "exclude");
   if ("hover" in config) hoverSettings(config.hover, settings);
   if ("editor" in config) editorSettings(config.editor, settings);
   return settings;
@@ -171,7 +158,7 @@ function initializationFields(
 }
 
 /**
- * Validate initialization options, retaining the explicit empty CSS list.
+ * Validate initialization options.
  *
  * @param value - Initialization options supplied by the client.
  * @returns Validated server options.
@@ -204,7 +191,6 @@ export function parseInitializationOptions(value: unknown): ClientSettings {
       circularReferenceMode: "circularReferenceMode",
     }),
   });
-  if ("css" in options && settings.css === undefined) settings.css = [];
   if (options.hoverPresentation === "vscode" || options.hoverPresentation === "markdown") {
     settings.hoverPresentation = options.hoverPresentation;
   }
@@ -240,46 +226,4 @@ export function discoverConfigDirectories(root: string, depth: number): string[]
     scanDirectory(dir, level);
   }
   return [...found].toSorted();
-}
-
-/** Resolves explicit stylesheet paths against every workspace root. */
-function explicitStylesheets(bases: readonly string[], paths: readonly string[]): string[] {
-  return [...new Set(bases.flatMap((root) => paths.map((path) => resolve(root, path))))].toSorted();
-}
-
-/** Finds matching stylesheet files across roots using include and exclude globs. */
-function globbedStylesheets(
-  roots: readonly string[],
-  include: readonly string[],
-  exclude: readonly string[],
-): string[] {
-  const files = new Set<string>();
-  for (const root of roots) {
-    for (const path of globSync([...include], { cwd: root, exclude: [...exclude] })) {
-      const file = isAbsolute(path) ? path : resolve(root, path);
-      if (statSync(file).isFile()) files.add(file);
-    }
-  }
-  return [...files].toSorted();
-}
-
-/**
- * Find stylesheet paths in workspace folders. Relative explicit paths resolve against each root.
- *
- * @param roots - Absolute workspace folder paths.
- * @param options - Explicit paths or discovery globs.
- * @returns Sorted, unique absolute file paths.
- */
-export function discoverStylesheets(
-  roots: readonly string[],
-  options: WorkspaceDiscoveryOptions = {},
-): string[] {
-  const bases = roots.length > 0 ? roots : [process.cwd()];
-  const explicit = options.css;
-  if (explicit !== undefined) {
-    return explicitStylesheets(bases, explicit);
-  }
-  const include = options.include ?? ["**/*.css"];
-  const exclude = options.exclude ?? ["**/node_modules/**"];
-  return globbedStylesheets(roots, include, exclude);
 }
