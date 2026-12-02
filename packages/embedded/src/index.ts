@@ -603,17 +603,19 @@ function writeProjectionRange(
 ): void {
   for (let i = range.start; i < range.end && i < source.length; i++) {
     const char = source[i];
-    if (
-      decodeTemplateBackticks &&
-      char === BACKSLASH_CHAR &&
-      source[i + 1] === BACKTICK_CHAR &&
-      i + 1 < range.end
-    ) {
+    if (decodeTemplateBackticks && isEscapedTemplateBacktick(source, i, range.end)) {
       i = writeEscapedTemplateBacktickRun(out, source, i, range.end) - 1;
       continue;
     }
     out[i] = mask && char !== LINE_FEED_CHAR && char !== CARRIAGE_RETURN_CHAR ? "a" : char;
   }
+}
+
+/** Returns whether an escaped backtick starts within the projection range. */
+function isEscapedTemplateBacktick(source: string, index: number, limit: number): boolean {
+  return (
+    source[index] === BACKSLASH_CHAR && source[index + 1] === BACKTICK_CHAR && index + 1 < limit
+  );
 }
 
 /** Compacts a source run of escaped backticks while padding to keep later offsets unchanged. */
