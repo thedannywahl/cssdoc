@@ -213,20 +213,11 @@ function projectEntryProse(
   };
 }
 
-/** Removes private annotations and references to their IDs from a projected entry. */
+/** Removes private annotations and private references while retaining public reference IDs. */
 function projectPublicReferences(entry: CssDocEntry) {
-  const privateAnnotationIds = new Set(
-    entry.annotations
-      .filter((annotation) => annotation.private)
-      .map((annotation) => String(annotation.ref)),
-  );
   return {
     annotations: entry.annotations.filter((annotation) => !annotation.private),
-    refs: entry.refs.filter((ref) => {
-      if (typeof ref === "object" && ref.private) return false;
-      const id = String(typeof ref === "object" ? ref.ref : ref);
-      return !privateAnnotationIds.has(id);
-    }),
+    refs: entry.refs.filter((ref) => typeof ref !== "object" || !ref.private),
   };
 }
 

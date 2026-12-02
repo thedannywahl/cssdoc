@@ -93,7 +93,7 @@ test("projects private links throughout members and structure without mutating t
   expect(projected.structureVariants?.[0].nodes[0].description).toBe("See [hidden].");
   expect(projected.customBlocks).toEqual({ custom: ["See [hidden]."] });
   expect(projected.annotations).toEqual([{ ref: 1, text: "public" }]);
-  expect(projected.refs).toEqual([1, { ref: 1 }]);
+  expect(projected.refs).toEqual([1, 2, { ref: 1 }, { ref: 2 }]);
   for (const path of [
     "shadowParts[0].description",
     "pseudoElements[0].description",
