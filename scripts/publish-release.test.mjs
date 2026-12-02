@@ -142,6 +142,41 @@ test("removes next on stable promotion and refuses to replace a newer preview", 
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });
 
+test("publishes a stable patch without replacing a newer prepared preview tag", () => {
+  const root = fixture("0.20.2", "latest");
+  writeFileSync(
+    join(root, "docs/.vitepress/versions.jsonc"),
+    JSON.stringify({
+      latest: "current",
+      next: "next",
+      versions: {
+        current: {
+          release: "0.20.2",
+          npmTag: "latest",
+          path: "src",
+          runtime: "workspace",
+          label: "current",
+        },
+        next: {
+          release: "1.0.0-beta.1",
+          npmTag: "beta",
+          path: "next",
+          runtime: "workspace",
+          label: "next",
+        },
+      },
+    }),
+  );
+  const tags = mockRegistry("0.20.2", "1.0.0-beta.1");
+  publishRelease(root);
+  expect([...tags.values()].map(({ next }) => next)).toEqual(["1.0.0-beta.1", "1.0.0-beta.1"]);
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("dist-tag"))).toBe(false);
+  mockRegistry("0.20.2", "1.0.0-beta.2");
+  vi.mocked(execFileSync).mockClear();
+  expect(() => publishRelease(root)).toThrow("newer next");
+  expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});
+
 test("fails if a post-publication next tag doesn't match", () => {
   const root = fixture("1.0.0-beta.2", "beta");
   mockRegistry("1.0.0-beta.2", "1.0.0-beta.1");

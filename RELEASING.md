@@ -56,7 +56,8 @@ Its leading comment marks it as release-managed and is retained on every update:
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.
   Existing archives keep their original sources and runtimes.
-- **Stable patch:** update the current line without adding another switcher entry.
+- **Stable patch:** update the current line without adding another switcher entry. A newer preview
+  and its npm `next` tag remain unchanged.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
   first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and
   `1.0.0-rc.1` to `rc`. CI also moves npm's `next` tag to that release on every public package.
@@ -68,8 +69,10 @@ Its leading comment marks it as release-managed and is retained on every update:
 The registry records the exact npm channel, so CI doesn't infer it again or accidentally publish a
 beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
 argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
-Releases must move forward from both current and next; cut backports from their release branch,
-not from a checkout containing a newer preview.
+Releases must move forward from current. A stable patch on the current line may precede a newer
+preview; other releases must also move forward from next. Cut stable patches from the current
+release branch with its matching code and `docs/next/` authoring sources, and carry the newer
+registry entry forward without merging its preview sources into the release branch.
 If publication succeeds but tag synchronization fails, rerun
 `node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
 newer `next` versions before making changes and verifies each package afterward.

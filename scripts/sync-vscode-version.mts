@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
-import { releaseChannel } from "./release-version.mts";
+import { docsReleaseEntry, releaseChannel } from "./release-version.mts";
 
 /** Validates the bundled language server's package version. */
 const PackageVersion = type({ version: "string" });
@@ -34,10 +34,10 @@ export function syncVsCodeVersion(root: string, check = false): void {
   const registry = parseDocsVersions(
     readFileSync(join(root, "docs/.vitepress/versions.jsonc"), "utf8"),
   );
-  const entry = registry.versions[registry.next ?? registry.latest];
   const { version: serverVersion } = PackageVersion.assert(
     JSON.parse(readFileSync(join(root, "servers/language-server/package.json"), "utf8")),
   );
+  const entry = docsReleaseEntry(registry, serverVersion);
   if (entry === undefined || entry.release !== serverVersion) {
     throw new Error(`Docs release does not match language server version ${serverVersion}`);
   }

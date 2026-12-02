@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
-import { compareReleases, releaseChannel } from "./release-version.mts";
+import { compareReleases, docsReleaseEntry, releaseChannel } from "./release-version.mts";
 
 /** Workspace projects reported by the package manager. */
 const WorkspaceProjects = type({ name: "string", version: "string", private: "boolean" }).array();
@@ -79,12 +79,12 @@ function assertNextProgress(name: string, current: string | undefined, target: s
 function syncNextTags(
   root: string,
   names: string[],
-  releaseVersion: string,
+  progressVersion: string,
   nextVersion: string | undefined,
 ): void {
   for (const name of names) {
     const current = distributionTags(root, name).next;
-    assertNextProgress(name, current, releaseVersion);
+    assertNextProgress(name, current, progressVersion);
     if (current === nextVersion) continue;
     const args = nextVersion ? ["add", `${name}@${nextVersion}`, "next"] : ["rm", name, "next"];
     execFileSync("vp", ["pm", "dist-tag", ...args], { cwd: root, stdio: "inherit" });
@@ -107,7 +107,7 @@ function preparedRelease(root: string) {
   const state = parseDocsVersions(
     readFileSync(resolve(root, "docs/.vitepress/versions.jsonc"), "utf8"),
   );
-  const entry = state.versions[state.next ?? state.latest];
+  const entry = docsReleaseEntry(state, version);
   if (entry?.release !== version || !entry.npmTag) {
     throw new Error(`No prepared publication channel for ${version}`);
   }
@@ -131,11 +131,16 @@ export function publishRelease(root: string, mode?: string): void {
     throw new Error(`Unknown publish mode: ${mode}`);
   }
   const names = mode === "--dry-run" ? [] : publicPackages(root, version);
+  const progressVersion = nextVersion ?? version;
   for (const name of names) {
-    assertNextProgress(name, distributionTags(root, name, mode !== "--sync-tags").next, version);
+    assertNextProgress(
+      name,
+      distributionTags(root, name, mode !== "--sync-tags").next,
+      progressVersion,
+    );
   }
   if (mode === "--sync-tags") {
-    syncNextTags(root, names, version, nextVersion);
+    syncNextTags(root, names, progressVersion, nextVersion);
     return;
   }
   execFileSync(
@@ -154,7 +159,7 @@ export function publishRelease(root: string, mode?: string): void {
     ],
     { cwd: root, stdio: "inherit" },
   );
-  if (mode !== "--dry-run") syncNextTags(root, names, version, nextVersion);
+  if (mode !== "--dry-run") syncNextTags(root, names, progressVersion, nextVersion);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

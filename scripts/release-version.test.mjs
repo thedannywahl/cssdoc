@@ -130,7 +130,20 @@ test("rejects regressions while allowing patch previews beside current", () => {
   expect(patchStable.versions).not.toHaveProperty("next");
   const preview = advanceDocsVersion(current, "1.0.0-beta.10");
   expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow("older than next");
-  expect(() => advanceDocsVersion(preview, "0.20.2")).toThrow("release branch");
+  const patched = advanceDocsVersion(preview, "0.20.2");
+  expect(patched.latest).toBe("0.20");
+  expect(patched.next).toBe(preview.next);
+  expect(patched.versions[patched.next]).toEqual(preview.versions[preview.next]);
+  expect(patched.versions["0.20"].release).toBe("0.20.2");
+  const nextBeta = advanceDocsVersion(patched, "1.0.0-beta.11");
+  expect(nextBeta.versions[nextBeta.next].vscode.version).toBe("0.20.1001");
+  expect(() => advanceDocsVersion(preview, "0.21.0")).toThrow("release branch");
+  const laterPatchPreview = advanceDocsVersion(current, "0.20.3-beta.1");
+  const earlierPatch = advanceDocsVersion(laterPatchPreview, "0.20.2");
+  expect(earlierPatch.versions[earlierPatch.next]).toEqual(
+    laterPatchPreview.versions[laterPatchPreview.next],
+  );
+  expect(advanceDocsVersion(earlierPatch, "0.20.3").next).toBeUndefined();
 });
 
 test.each([

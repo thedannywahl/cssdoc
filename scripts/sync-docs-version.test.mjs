@@ -168,6 +168,20 @@ test("stable patches replace current without archiving its line or changing prev
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
 });
 
+test("stable patches retain a newer preview and can resume the stable release", async () => {
+  const { root, registry } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const preview = parseDocsVersions(readFileSync(registry, "utf8"));
+  await syncDocsVersion(root, "0.20.2");
+  const patched = parseDocsVersions(readFileSync(registry, "utf8"));
+  expect(patched.versions[patched.next]).toEqual(preview.versions[preview.next]);
+  expect(patched.versions[patched.latest].release).toBe("0.20.2");
+  expect(readFileSync(join(root, "docs/src/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(existsSync(join(root, "docs/releases/0.20.2/playground/dist/playground.js"))).toBe(true);
+  await syncDocsVersion(root, "0.20.2", undefined, true);
+});
+
 test("promotion refuses to overwrite an existing archive", async () => {
   const { root, registry } = fixture();
   const before = readFileSync(registry, "utf8");

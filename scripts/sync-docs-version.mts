@@ -16,7 +16,7 @@ import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
-import { advanceDocsVersion, releaseChannel } from "./release-version.mts";
+import { advanceDocsVersion, docsReleaseEntry, releaseChannel } from "./release-version.mts";
 
 /** Retained whenever a release rewrites the registry. */
 const REGISTRY_HEADER =
@@ -29,7 +29,7 @@ export async function syncDocsVersion(
   npmTag?: string,
   resume = false,
 ): Promise<void> {
-  releaseChannel(version, npmTag);
+  const channel = releaseChannel(version, npmTag);
   const registry = join(root, "docs/.vitepress/versions.jsonc");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
   const releases = join(root, "docs/releases");
@@ -39,17 +39,17 @@ export async function syncDocsVersion(
     model: `${JSON.stringify(cssDocSchema, null, 2)}\n`,
   };
   if (resume) {
-    const active = state.versions[state.next ?? state.latest];
+    const active = docsReleaseEntry(state, version);
     if (active?.release !== version || (npmTag !== undefined && active.npmTag !== npmTag)) {
       throw new Error(`Cannot resume an unprepared release ${version}`);
     }
     assertResumeTag(root, version);
-    verifySnapshot(target, schemas, !state.next);
+    verifySnapshot(target, schemas, !channel.prerelease);
     return;
   }
   const next = advanceDocsVersion(state, version, npmTag);
-  const stable = !next.next;
-  const key = next.next ?? next.latest;
+  const stable = !channel.prerelease;
+  const key = stable ? next.latest : next.next!;
   await captureSnapshot(root, version, key, schemas, stable);
   const writeRegistry = () => {
     const temporary = mkdtempSync(join(dirname(registry), ".registry-"));
@@ -185,7 +185,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   } else if (process.argv[2] !== "--check") {
     throw new Error("Usage: node scripts/sync-docs-version.mts --check|--resume");
   }
-  const active = state.versions[state.next ?? state.latest];
+  const active = docsReleaseEntry(state, version);
   if (active?.release !== version) {
     throw new Error(`Docs release does not match package version ${version}`);
   }

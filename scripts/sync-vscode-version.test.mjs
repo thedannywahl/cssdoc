@@ -19,14 +19,25 @@ test.each([
       join(root, "docs/.vitepress/versions.jsonc"),
       JSON.stringify({
         latest: "current",
+        ...(vscode ? { next: "next" } : {}),
         versions: {
           current: {
-            release: serverVersion,
+            release: vscode ? "0.20.1" : serverVersion,
             path: "src",
             label: "current",
             runtime: "workspace",
-            vscode,
           },
+          ...(vscode
+            ? {
+                next: {
+                  release: serverVersion,
+                  path: "next",
+                  label: "next",
+                  runtime: "workspace",
+                  vscode,
+                },
+              }
+            : {}),
         },
       }),
     );
@@ -59,8 +70,10 @@ test("refuses an unrecorded preview allocation without changing the manifest", (
       join(root, "docs/.vitepress/versions.jsonc"),
       JSON.stringify({
         latest: "current",
+        next: "next",
         versions: {
-          current: { release: "1.0.0-beta.1", path: "next", label: "next", runtime: "workspace" },
+          current: { release: "0.20.1", path: "src", label: "current", runtime: "workspace" },
+          next: { release: "1.0.0-beta.1", path: "next", label: "next", runtime: "workspace" },
         },
       }),
     );
@@ -69,6 +82,43 @@ test("refuses an unrecorded preview allocation without changing the manifest", (
     writeFileSync(path, '{"version":"old"}');
     expect(() => syncVsCodeVersion(root)).toThrow("Missing VS Code preview allocation");
     expect(readFileSync(path, "utf8")).toBe('{"version":"old"}');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("syncs a stable patch while retaining a newer preview allocation", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-vscode-release-"));
+  try {
+    mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+    mkdirSync(join(root, "servers/language-server"), { recursive: true });
+    mkdirSync(join(root, "servers/vscode"), { recursive: true });
+    writeFileSync(
+      join(root, "docs/.vitepress/versions.jsonc"),
+      JSON.stringify({
+        latest: "current",
+        next: "next",
+        versions: {
+          current: { release: "0.20.2", path: "src", label: "current", runtime: "workspace" },
+          next: {
+            release: "1.0.0-beta.1",
+            path: "next",
+            label: "next",
+            runtime: "workspace",
+            vscode: { version: "0.20.1000", serverVersion: "1.0.0-beta.1" },
+          },
+        },
+      }),
+    );
+    writeFileSync(join(root, "servers/language-server/package.json"), '{"version":"0.20.2"}');
+    const manifest = join(root, "servers/vscode/package.json");
+    writeFileSync(manifest, '{"version":"0.20.1"}');
+    syncVsCodeVersion(root);
+    expect(JSON.parse(readFileSync(manifest, "utf8"))).toMatchObject({
+      version: "0.20.2",
+      cssdoc: { serverVersion: "0.20.2" },
+    });
+    expect(() => syncVsCodeVersion(root, true)).not.toThrow();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

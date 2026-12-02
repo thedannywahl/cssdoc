@@ -14,6 +14,15 @@ const NUMERIC_IDENTIFIER = /^\d+$/u;
 /** Validated documentation release registry. */
 type DocsReleaseState = ReturnType<typeof parseDocsVersions>;
 
+/** Selects the prepared registry entry for a stable or prerelease version. */
+export function docsReleaseEntry(
+  state: DocsReleaseState,
+  version: string,
+): DocsReleaseState["versions"][string] | undefined {
+  const key = releaseChannel(version).prerelease ? state.next : state.latest;
+  return key === undefined ? undefined : state.versions[key];
+}
+
 /** Resolves the release line and npm channel without allowing prereleases onto latest. */
 export function releaseChannel(
   version: string,
@@ -95,7 +104,12 @@ function assertReleaseProgress(
   }
   assertNewerRelease(candidate.version, state.versions[state.latest].release, "current");
   const next = state.next ? state.versions[state.next] : undefined;
-  if (next) assertNewerRelease(candidate.version, next.release, "next");
+  const stablePatch =
+    !candidate.prerelease &&
+    candidate.line === releaseChannel(state.versions[state.latest].release).line;
+  if (next && !(stablePatch && compareReleases(candidate.version, next.release) < 0)) {
+    assertNewerRelease(candidate.version, next.release, "next");
+  }
 }
 
 /** Keeps stable patches on their existing route while allowing a patch preview beside them. */
@@ -142,6 +156,15 @@ function previewEditorVersion(
   return { version: `${stable.line}.${patch}`, serverVersion: candidate.version };
 }
 
+/** Retains an unrelated newer preview while preparing a stable patch. */
+function retainNewerPreview(state: DocsReleaseState, candidate: ReturnType<typeof releaseChannel>) {
+  return (
+    state.next !== undefined &&
+    !candidate.prerelease &&
+    compareReleases(candidate.version, state.versions[state.next].release) < 0
+  );
+}
+
 /** Applies a release to the registry while retaining the existing stable and archive sources. */
 export function advanceDocsVersion(
   state: DocsReleaseState,
@@ -165,9 +188,10 @@ export function advanceDocsVersion(
     npmTag: candidate.npmTag,
     ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };
-  if (state.next && state.next !== key) delete versions[state.next];
+  const preserveNext = retainNewerPreview(state, candidate);
+  if (state.next && state.next !== key && !preserveNext) delete versions[state.next];
   if (candidate.prerelease) {
     return { latest: state.latest, next: key, versions };
   }
-  return { latest: key, versions };
+  return { latest: key, ...(preserveNext ? { next: state.next } : {}), versions };
 }
