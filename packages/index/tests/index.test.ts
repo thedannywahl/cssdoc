@@ -15,6 +15,7 @@ import {
   projectPrivateLinksInLookup,
   referenceVisibility,
   resolveContainerMemberReference,
+  resolveInheritanceGraph,
   resolveMediaMemberReference,
   resolveNamedMemberReference,
   resolveRecordReference,
@@ -669,6 +670,113 @@ test("reference resolution reflects changes to retained occurrence text", () => 
   selector.selector = ".new";
   expect(resolveMediaMemberReference(media, lookup).status).toBe("missing");
   expect(resolveSelectorMemberReference(part, lookup).status).toBe("missing");
+});
+
+test("inheritance graph resolves qualified cross-source bases and propagates broken chains", () => {
+  const first = createIndex(
+    `/** @component base - First. */ .base {}
+/** @component parent
+ * @extends source("second.css")::component:base
+ */ .parent {}
+/** @component child
+ * @extends parent
+ */ .child {}
+/** @component missing-child
+ * @extends absent
+ */ .missing-child {}
+/** @component broken-grandchild
+ * @extends missing-child
+ */ .broken-grandchild {}`,
+    { deferInheritance: true },
+  );
+  const second = createIndex("/** @component base - Second. */ .base {}", {
+    deferInheritance: true,
+  });
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        { index: first, sourceKey: "first.css" },
+        { index: second, sourceKey: "second.css" },
+      ],
+    },
+  };
+  const graph = resolveInheritanceGraph(lookup);
+  const entry = (name: string) => {
+    const record = first.recordInfo(name);
+    if (!record) throw new Error(`Missing record: ${name}`);
+    return graph.get(record);
+  };
+  expect(entry("parent")).toMatchObject({
+    status: "resolved",
+    base: { sourceKey: "second.css" },
+  });
+  expect(entry("child")).toMatchObject({
+    status: "resolved",
+    base: { record: { entry: { name: "parent" } } },
+  });
+  expect(entry("missing-child")).toEqual({ status: "missing" });
+  expect(entry("broken-grandchild")).toEqual({ status: "missing" });
+});
+
+test("inheritance graph rejects cycles, ambiguities, and incomplete scopes", () => {
+  const index = createIndex(
+    `/** @component a
+ * @extends b
+ */ .a {}
+/** @component b
+ * @extends a
+ */ .b {}
+/** @component duplicate */ .duplicate {}
+/** @component duplicate */ .duplicate {}
+/** @component ambiguous
+ * @extends duplicate
+ */ .ambiguous {}
+/** @component unknown
+ * @extends absent
+ */ .unknown {}`,
+    { deferInheritance: true },
+  );
+  const workspace = { complete: true, sources: [{ index }] };
+  const graph = resolveInheritanceGraph({ workspace });
+  const status = (name: string) => {
+    const record = index.recordInfo(name);
+    if (!record) throw new Error(`Missing record: ${name}`);
+    return graph.get(record)?.status;
+  };
+  expect(status("a")).toBe("cycle");
+  expect(status("b")).toBe("cycle");
+  expect(status("ambiguous")).toBe("ambiguous");
+  expect(status("unknown")).toBe("missing");
+  const incomplete = resolveInheritanceGraph({ workspace: { ...workspace, complete: false } });
+  const unknown = index.recordInfo("unknown");
+  if (!unknown) throw new Error("Missing record: unknown");
+  expect(incomplete.get(unknown)?.status).toBe("unavailable");
+});
+
+test("inheritance graph treats provider snapshots as resolved leaves", () => {
+  const index = createIndex(
+    `/** @component child
+ * @extends provider(ui)::component:base
+ */ .child {}`,
+    { deferInheritance: true },
+  );
+  const provider = createIndex(
+    `/** @component base
+ * @extends unavailable-to-consumer
+ */ .base {}`,
+    { deferInheritance: true },
+  );
+  const graph = resolveInheritanceGraph({
+    workspace: { complete: true, sources: [{ index }] },
+    providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
+  });
+  const child = index.recordInfo("child");
+  if (!child) throw new Error("Missing record: child");
+  expect(graph.get(child)).toMatchObject({
+    status: "resolved",
+    base: { providerId: "ui", record: { entry: { name: "base" } } },
+  });
 });
 
 test("scope member resolution retains nested CSS occurrences and source spans", () => {
