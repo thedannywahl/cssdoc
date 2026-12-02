@@ -294,6 +294,7 @@
           "packages/config/src/CssDocConfigFile.ts",
           "packages/config/src/project-sources.ts",
           "packages/config/src/providers.ts",
+          "packages/config/src/read-utf8.ts",
         ],
       },
       {

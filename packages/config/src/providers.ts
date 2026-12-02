@@ -11,7 +11,7 @@
  * @module
  */
 
-import { globSync, readFileSync } from "node:fs";
+import { globSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
 
@@ -25,6 +25,7 @@ import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
+import { readUtf8File } from "./read-utf8.ts";
 
 /** Options for provider resolution. */
 export interface ResolveProvidersOptions {
@@ -77,7 +78,7 @@ export interface ResolvedProvider {
 
 /** Read and validate a versioned provider `model.json` snapshot. */
 function loadModel(file: string): CssDocEntry[] {
-  const data: unknown = JSON.parse(readFileSync(file, "utf8"));
+  const data: unknown = JSON.parse(readUtf8File(file));
   if (Array.isArray(data)) {
     throw new TypeError(
       `legacy unversioned model array; regenerate with a producer supporting model schema ${CSSDOC_MODEL_SCHEMA_VERSION}`,
@@ -126,7 +127,7 @@ function loadStylesheet(file: string): CssDocEntry[] {
   if (config.hasErrors) throw new Error(config.getErrorSummary());
   const configuration = config.toConfiguration();
   const sourceKey = relative(dirname(config.filePath), file).split(sep).join("/");
-  return parseCssDocs(readFileSync(file, "utf8"), { configuration, fileName: sourceKey });
+  return parseCssDocs(readUtf8File(file), { configuration, fileName: sourceKey });
 }
 
 /** Check if a path contains glob patterns. */

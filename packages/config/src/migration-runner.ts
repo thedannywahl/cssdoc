@@ -29,6 +29,7 @@ import {
   type CssDocConfigMigrationReport,
   type CssDocConfigSourceVersion,
 } from "./migration.ts";
+import { readUtf8File as readMigrationInput } from "./read-utf8.ts";
 
 /** Input for recording an author's reviewed issue IDs and remaining ranges. */
 const ResolutionInput = type({
@@ -128,11 +129,6 @@ class MigrationFileChangedError extends Error {
 /** Computes the SHA-256 digest used for migration provenance. */
 function hash(value: string | Uint8Array): string {
   return createHash("sha256").update(value).digest("hex");
-}
-
-/** Reads source without replacing malformed UTF-8 bytes or dropping a byte-order mark. */
-function readMigrationInput(path: string): string {
-  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path));
 }
 
 /** Creates a stable report issue for a runner-level file failure. */

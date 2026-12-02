@@ -68,6 +68,26 @@ test("retains healthy sources but marks the scope incomplete when a source canno
   }
 });
 
+test("marks a project incomplete when a selected source contains invalid UTF-8", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(join(root, "invalid.css"), Buffer.from([0xff]));
+    const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    expect(result.workspace.complete).toBe(false);
+    expect(result.workspace.sources).toEqual([]);
+    expect(result.messages).toEqual([expect.stringContaining("invalid.css")]);
+    const parsed = parseReference("missing");
+    if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+    expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
+      status: "unavailable",
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("resolves provider-qualified references in independent provider scopes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
   try {

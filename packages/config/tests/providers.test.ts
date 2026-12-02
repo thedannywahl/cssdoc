@@ -64,6 +64,17 @@ test("records provider stylesheet provenance relative to its governing config", 
   expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
 });
 
+test.each(["provider.css", "model.json"])(
+  "marks the provider incomplete when %s contains invalid UTF-8",
+  (file) => {
+    const { dir, config } = fixture([{ id: "ui", path: `./${file}` }]);
+    writeFileSync(join(dir, file), Buffer.from([0xff]));
+    const result = resolveProviders(config);
+    expect(result.byId.get("ui")).toMatchObject({ complete: false, entries: [] });
+    expect(result.messages).toEqual([expect.stringContaining(`Cannot load provider "./${file}"`)]);
+  },
+);
+
 test("rejects provider snapshots with non-portable source provenance", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component button - Button. */ .button {}");

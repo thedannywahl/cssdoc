@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { dirname, extname, relative, sep } from "node:path";
 
 import type { CssDocEntry } from "@cssdoc/core";
@@ -15,6 +14,7 @@ import {
 import type { CssDocConfigFile } from "./CssDocConfigFile.ts";
 import { discoverProjectSources } from "./project-sources.ts";
 import { resolveProviders, type ResolvedProvider } from "./providers.ts";
+import { readUtf8File } from "./read-utf8.ts";
 
 /** Source indexes and errors collected before project-wide reference resolution. */
 export interface ProjectInputs extends ReferenceLookup {
@@ -48,7 +48,7 @@ function indexProjectSource(
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
 ): ReferenceSource {
   const sourceKey = relative(root, path).split(sep).join("/");
-  const text = readFileSync(path, "utf8");
+  const text = readUtf8File(path);
   const host = detectEmbeddedHost(path);
   const extension = extname(path).toLowerCase();
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
