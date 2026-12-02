@@ -1,7 +1,7 @@
 import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, projectPublicSnapshot } from "../src/index.ts";
+import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
 test("projects local and inherited fields in their own reference scopes", () => {
@@ -91,8 +91,28 @@ test("doesn't expose unresolved structured link targets in public prose", () => 
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
   });
   expect(projected.summary).toBe("See detail.");
-  expect(projected.prose?.find((item) => item.field === "summary")?.links).toBeUndefined();
-  expect(projected.examples[0]?.prose?.links).toBeUndefined();
+  expect(projected.prose?.find((item) => item.field === "summary")?.links).toEqual([]);
+  expect(projected.examples[0]?.prose?.links).toEqual([]);
+});
+
+test("keeps public structured links while projecting missing and private links", () => {
+  const index =
+    createIndex(`/** @component button - 😀 {@link secret | detail} {@link missing} {@link visible}.
+ * @see - More {@link missing | details}.
+ */ .button {}
+/** @component secret {@private} */ .secret {}
+/** @component visible */ .visible {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const authored = resolveEntryProseLinks(index.entries[0], () => lookup).entry;
+  const [projected] = projectPublicModel([authored], { lookupFor: () => lookup });
+  expect(projected.summary).toBe("😀 detail missing {@link visible}.");
+  const body = projected.prose?.find((item) => item.field === "summary");
+  expect(body?.text).toBe(projected.summary);
+  expect(body?.links).toMatchObject([{ label: "visible", status: "resolved" }]);
+  const [link] = body!.links!;
+  expect(body!.text.slice(link.start, link.end)).toBe("{@link visible}");
+  expect(projected.see[0].text).toBe("More details.");
+  expect(JSON.stringify(projected)).not.toContain("secret");
 });
 
 test("projects transitive single-value fields in their original file scope", () => {

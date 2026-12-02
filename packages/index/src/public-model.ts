@@ -3,6 +3,7 @@ import {
   selectExampleIndices,
   type CssDocConfiguration,
   type CssDocEntry,
+  type DocCommentProse,
   type CssModifier,
   type CssPart,
   type StructureNode,
@@ -10,7 +11,7 @@ import {
 } from "@cssdoc/core";
 import { projectPrivateLinks } from "@cssdoc/core/prose";
 
-import { referenceVisibility } from "./projection.ts";
+import { projectResolvedProse, referenceVisibility } from "./projection.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Source context for a prose field being projected. */
@@ -41,6 +42,28 @@ export interface PublicModelOptions {
   literalText?: (text: string, mode: "plain" | "markdown", path: string) => string;
 }
 
+/** Checks whether matching prose has structured links from the same author. */
+function hasStructuredProse(
+  bodies: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>,
+  origin: CssDocEntry["inheritedFrom"],
+): boolean {
+  return bodies.some(
+    (body) =>
+      body.links !== undefined &&
+      body.inheritedFrom?.name === origin?.name &&
+      body.inheritedFrom?.file === origin?.file &&
+      body.inheritedFrom?.providerId === origin?.providerId,
+  );
+}
+
+/** Rejects differing projections when a text has multiple possible prose modes. */
+function consistentProjection(results: string[], entry: CssDocEntry, path: string): string {
+  if (results.some((result) => result !== results[0])) {
+    throw new Error(`Cannot establish prose mode in ${entry.name} at ${path}`);
+  }
+  return results[0];
+}
+
 /** Creates a source-aware projector for prose fields on one original record. */
 function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
   return (
@@ -49,11 +72,18 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
     origin?: CssDocEntry["inheritedFrom"],
+    structured = false,
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
     const modes = explicitMode ? [explicitMode] : [...new Set(bodies.map((body) => body.mode))];
     if (modes.length === 0) modes.push("markdown");
+    if (structured || hasStructuredProse(bodies, origin)) {
+      const results = modes.map(
+        (mode) => projectStructured(text, mode, sourcePath, path, origin, original, options).text,
+      );
+      return consistentProjection(results, original, path);
+    }
     const results = modes.map((mode) =>
       projectPrivateLinks(
         text,
@@ -89,6 +119,31 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       )
       .join("");
   };
+}
+
+/** Projects structured prose using the original author's lookup and output encoding. */
+function projectStructured(
+  text: string,
+  mode: "plain" | "markdown",
+  sourcePath: string,
+  path: string,
+  origin: CssDocEntry["inheritedFrom"],
+  entry: CssDocEntry,
+  options: PublicModelOptions,
+) {
+  const lookup = options.lookupFor({
+    entry,
+    path: sourcePath,
+    inheritedFrom: origin?.name,
+    inheritedFromFile: origin?.file,
+    ...(origin?.providerId ? { inheritedFromProvider: origin.providerId } : {}),
+  });
+  const { literalText } = options;
+  return projectResolvedProse(text, mode, lookup, {
+    providerId: origin?.providerId,
+    configuration: options.configuration,
+    literalText: literalText ? (label) => literalText(label, mode, path) : undefined,
+  });
 }
 
 /** Builds recursive projectors for prose-bearing member and structure model objects. */
@@ -139,18 +194,13 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
   return { described, modifier, part, structure, variant };
 }
 
-/** Removes unresolved link identities until public link projection is available. */
-function withoutLinks<T extends { links?: unknown }>(body: T): Omit<T, "links"> {
-  const { links: _links, ...rest } = body;
-  return rest;
-}
-
 /** Projects example bodies while preserving the original example index. */
 function projectExamples(
   entry: CssDocEntry,
   original: CssDocEntry,
   exampleIndices: number[],
   project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
 ): CssDocEntry["examples"] {
   return entry.examples.map((example, i) => {
     const originalIndex = exampleIndices[i];
@@ -160,11 +210,18 @@ function projectExamples(
     const path = `examples[${i}]`;
     return {
       ...example,
-      text: project(example.text, path, body?.mode ?? "markdown", sourcePath, origin)!,
+      text: project(
+        example.text,
+        path,
+        body?.mode ?? "markdown",
+        sourcePath,
+        origin,
+        body?.links !== undefined,
+      )!,
       ...(example.prose
         ? {
             prose: {
-              ...withoutLinks(example.prose),
+              ...example.prose,
               header: project(
                 example.prose.header,
                 `${path}.prose.header`,
@@ -172,13 +229,15 @@ function projectExamples(
                 `${sourcePath}.prose.header`,
                 origin,
               )!,
-              text: project(
-                example.prose.text,
+              ...projectBodyText(
+                example.prose,
                 `${path}.prose.text`,
-                example.prose.mode,
                 `${sourcePath}.prose.text`,
                 origin,
-              )!,
+                original,
+                project,
+                options,
+              ),
             },
           }
         : {}),
@@ -189,11 +248,13 @@ function projectExamples(
 /** Projects source-preserving prose bodies and inherited provenance. */
 function projectProseBodies(
   entry: CssDocEntry,
+  original: CssDocEntry,
   proseIndices: number[],
   project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
 ) {
   return entry.prose?.map((body, i) => ({
-    ...withoutLinks(body),
+    ...body,
     header: project(
       body.header,
       `prose[${i}].header`,
@@ -201,14 +262,32 @@ function projectProseBodies(
       `prose[${proseIndices[i]}].header`,
       body.inheritedFrom,
     )!,
-    text: project(
-      body.text,
+    ...projectBodyText(
+      body,
       `prose[${i}].text`,
-      body.mode,
       `prose[${proseIndices[i]}].text`,
       body.inheritedFrom,
-    )!,
+      original,
+      project,
+      options,
+    ),
   }));
+}
+
+/** Projects a prose body and its structured links together. */
+function projectBodyText(
+  body: Omit<DocCommentProse, "exampleIndex">,
+  path: string,
+  sourcePath: string,
+  origin: CssDocEntry["inheritedFrom"],
+  original: CssDocEntry,
+  project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
+) {
+  if (body.links !== undefined) {
+    return projectStructured(body.text, body.mode, sourcePath, path, origin, original, options);
+  }
+  return { text: project(body.text, path, body.mode, sourcePath, origin)! };
 }
 
 /** Projects repeatable prose with its original index and source. */
@@ -239,13 +318,16 @@ function projectEntryProse(
   proseIndices: number[],
   project: ReturnType<typeof proseProjector>,
   { structure, variant }: ReturnType<typeof memberProjectors>,
+  options: PublicModelOptions,
 ) {
   return {
     tokenProse: projectTextItems(entry.tokenProse, original.tokenProse, "tokenProse", project),
     see: projectTextItems(entry.see, original.see, "see", project),
     compat: projectTextItems(entry.compat, original.compat, "compat", project),
-    examples: projectExamples(entry, original, exampleIndices, project),
-    ...(entry.prose ? { prose: projectProseBodies(entry, proseIndices, project) } : {}),
+    examples: projectExamples(entry, original, exampleIndices, project, options),
+    ...(entry.prose
+      ? { prose: projectProseBodies(entry, original, proseIndices, project, options) }
+      : {}),
     ...(entry.structure
       ? { structure: entry.structure.map((item, i) => structure(item, `structure[${i}]`)) }
       : {}),
@@ -392,7 +474,7 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
     ),
     ...projectPublicMembers(entry, original, members, project),
     ...projectPublicReferences(entry),
-    ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),
+    ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members, options),
   };
 }
 
