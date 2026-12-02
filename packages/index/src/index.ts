@@ -100,9 +100,10 @@ export type { InheritanceResolution } from "./inheritance.ts";
 export {
   projectPrivateLinksInLookup,
   referenceVisibility,
+  resolveEntryProseLinks,
   resolveProseLinks,
 } from "./projection.ts";
-export type { InvalidProseLink, ResolvedProseLink } from "./projection.ts";
+export type { EntryLinkDiagnostic, InvalidProseLink, ResolvedProseLink } from "./projection.ts";
 export { projectPublicModel } from "./public-model.ts";
 export type { PublicModelOptions, PublicProseContext } from "./public-model.ts";
 

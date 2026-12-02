@@ -16,6 +16,7 @@ import {
   projectPrivateLinksInLookup,
   referenceVisibility,
   resolveContainerMemberReference,
+  resolveEntryProseLinks,
   resolveInheritanceGraph,
   resolveMediaMemberReference,
   resolveNamedMemberReference,
@@ -861,6 +862,32 @@ test("inheritance graph treats provider snapshots as resolved leaves", () => {
     status: "resolved",
     base: { providerId: "ui", record: { entry: { name: "base" } } },
   });
+});
+
+test("resolves inherited prose links using each original provider context", () => {
+  const index = createIndex(
+    `/** @component child - 😀 {@link workspace}.
+ * @example - Example {@link remote}.
+ */ .child {}
+/** @component workspace */ .workspace {}`,
+  );
+  const provider = createIndex("/** @component remote */ .remote {}");
+  const entry = index.entries[0];
+  if (!entry.examples[0].prose) throw new Error("Missing example prose");
+  entry.examples[0].inheritedFrom = { name: "base", providerId: "ui", file: "base.css" };
+  const result = resolveEntryProseLinks(entry, ({ inheritedFromProvider }) => ({
+    workspace: {
+      complete: true,
+      sources: [{ index: inheritedFromProvider === "ui" ? provider : index }],
+    },
+  }));
+  const summary = result.entry.prose?.find((body) => body.field === "summary");
+  expect(summary?.links).toMatchObject([{ start: 3, label: "workspace", status: "resolved" }]);
+  expect(result.entry.examples[0].prose?.links).toMatchObject([
+    { label: "remote", status: "resolved" },
+  ]);
+  expect(entry.prose?.find((body) => body.field === "summary")?.links).toBeUndefined();
+  expect(result.invalid).toEqual([]);
 });
 
 test("merges cross-source inheritance only when the whole chain resolves", () => {

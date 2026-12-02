@@ -1,4 +1,10 @@
-import { CssDocConfiguration, type CssDocProseLink, type CssDocReference } from "@cssdoc/core";
+import {
+  CssDocConfiguration,
+  type CssDocEntry,
+  type CssDocProseLink,
+  type CssDocReference,
+  type DocCommentProse,
+} from "@cssdoc/core";
 import {
   fencedProseRanges,
   parseInlineLink,
@@ -12,6 +18,7 @@ import {
   type PublicProseProjection,
 } from "@cssdoc/core/prose";
 
+import type { PublicProseContext } from "./public-model.ts";
 import {
   resolveContainerMemberReference,
   resolveNamedMemberReference,
@@ -124,6 +131,67 @@ export function resolveProseLinks(
     else invalid.push(result.invalid);
   }
   return { links, invalid };
+}
+
+/** An invalid authored link and its path in an entry. */
+export interface EntryLinkDiagnostic extends InvalidProseLink {
+  /** Model path of the original prose body. */
+  path: string;
+}
+
+/**
+ * Attach structured links to an entry's authored prose without changing its text.
+ *
+ * This is an authoring model. Public output must project both text and structured targets.
+ *
+ * @param entry - Original or merged record.
+ * @param lookupFor - Selects the lookup belonging to each prose body's author.
+ * @param configuration - Active inline-tag vocabulary.
+ * @returns A copied entry and any invalid link syntax.
+ */
+export function resolveEntryProseLinks(
+  entry: CssDocEntry,
+  lookupFor: (context: PublicProseContext) => ReferenceLookup,
+  configuration?: CssDocConfiguration,
+): { entry: CssDocEntry; invalid: EntryLinkDiagnostic[] } {
+  const invalid: EntryLinkDiagnostic[] = [];
+  const resolveBody = <T extends Omit<DocCommentProse, "exampleIndex">>(
+    body: T,
+    path: string,
+    origin = body.inheritedFrom,
+  ): T => {
+    const lookup = lookupFor({
+      entry,
+      path,
+      inheritedFrom: origin?.name,
+      inheritedFromFile: origin?.file,
+      ...(origin?.providerId ? { inheritedFromProvider: origin.providerId } : {}),
+    });
+    const result = resolveProseLinks(body.text, body.mode, lookup, configuration);
+    invalid.push(...result.invalid.map((diagnostic) => ({ ...diagnostic, path })));
+    return { ...body, links: result.links };
+  };
+  return {
+    entry: {
+      ...entry,
+      ...(entry.prose
+        ? { prose: entry.prose.map((body, index) => resolveBody(body, `prose[${index}]`)) }
+        : {}),
+      examples: entry.examples.map((example, index) => ({
+        ...example,
+        ...(example.prose
+          ? {
+              prose: resolveBody(
+                example.prose,
+                `examples[${index}].prose`,
+                example.inheritedFrom ?? example.prose.inheritedFrom,
+              ),
+            }
+          : {}),
+      })),
+    },
+    invalid,
+  };
 }
 
 /** Resolves record visibility, treating unresolved record-like names as unavailable. */
