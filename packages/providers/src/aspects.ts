@@ -34,8 +34,8 @@ import {
   type NamedMemberOccurrence,
   type PropertyAssignment,
   type PropertyUsage,
-  type ReferenceCandidate,
   type ReferenceLookup,
+  type InheritanceResolution,
   type RecordInfo,
   type SelectorMemberOccurrence,
   type SourceSpan,
@@ -45,6 +45,7 @@ import {
   resolveNamedMemberReference,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
+  resolveInheritanceGraph,
   resolveRecordReference,
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
@@ -341,6 +342,7 @@ type StructureRecordRef = { kind?: string; name: string; profile?: string; priva
 interface RecordModelContext {
   siblingIndex: CssDocIndex;
   referenceLookup: ReferenceLookup;
+  inheritance: ReadonlyMap<RecordInfo, InheritanceResolution>;
   membership: {
     conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
     reciprocity: "infer" | "require";
@@ -416,11 +418,13 @@ function recordModelContext(
     }
   }
   const ruleOptions = resolveRuleOptions(options);
+  const lookup = referenceLookup ?? {
+    workspace: { complete: true, sources: [{ index: siblingIndex }] },
+  };
   return {
     siblingIndex,
-    referenceLookup: referenceLookup ?? {
-      workspace: { complete: true, sources: [{ index: siblingIndex }] },
-    },
+    referenceLookup: lookup,
+    inheritance: resolveInheritanceGraph(lookup, index.records),
     membership: resolvedMembership(options),
     releaseStages: index.releaseStages,
     naming,
@@ -941,40 +945,18 @@ function documentationInheritanceDiagnostics(
       ambiguousRecordReference(info, target, resolution.candidates.length, "extends", "@extends"),
     ];
   }
-  if (resolution.status !== "resolved") return [];
-  return inheritanceCycleDiagnostic(info, resolution.candidate, context.referenceLookup);
-}
-
-/** Follows only unambiguous inheritance edges; provider snapshots already contain merged prose. */
-function inheritanceCycleDiagnostic(
-  info: RecordInfo,
-  first: ReferenceCandidate,
-  lookup: ReferenceLookup,
-): Diagnostic[] {
-  const visited = new Set<RecordInfo>([info]);
-  let candidate = first;
-  while (candidate.providerId === undefined) {
-    if (visited.has(candidate.record)) {
-      return [
-        structureWarning(
-          info,
-          "inheritance-cycle",
-          `Documentation inheritance for "${info.entry.name}" contains a cycle through "${candidate.record.entry.name}".`,
-          undefined,
-          "extends",
-        ),
-      ];
-    }
-    visited.add(candidate.record);
-    const target = candidate.record.entry.extends?.trim();
-    if (!target) break;
-    const parsed = parseReference(target);
-    if (!parsed.ok || parsed.reference.member) break;
-    const next = resolveRecordReference(parsed.reference, lookup);
-    if (next.status !== "resolved") break;
-    candidate = next.candidate;
+  if (resolution.status !== "resolved" || context.inheritance.get(info)?.status !== "cycle") {
+    return [];
   }
-  return [];
+  return [
+    structureWarning(
+      info,
+      "inheritance-cycle",
+      `Documentation inheritance for "${info.entry.name}" contains a cycle through "${resolution.candidate.record.entry.name}".`,
+      undefined,
+      "extends",
+    ),
+  ];
 }
 
 /** Returns a child-side missing-reciprocity diagnostic when the parent has no matching claim. */

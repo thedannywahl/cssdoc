@@ -19,10 +19,12 @@ export type InheritanceResolution =
  * failed transitive edge leaves every dependent record unresolved, rather than partially merging.
  *
  * @param lookup - Project and provider indexes with explicit completeness.
- * @returns One resolution for each workspace record, keyed by its original indexed record.
+ * @param roots - Records to resolve; defaults to all workspace records.
+ * @returns Resolutions keyed by original indexed record, including traversed workspace ancestors.
  */
 export function resolveInheritanceGraph(
   lookup: ReferenceLookup,
+  roots: readonly RecordInfo[] = lookup.workspace.sources.flatMap((source) => source.index.records),
 ): ReadonlyMap<RecordInfo, InheritanceResolution> {
   const resolved = new Map<RecordInfo, InheritanceResolution>();
   const visiting = new Set<RecordInfo>();
@@ -42,9 +44,7 @@ export function resolveInheritanceGraph(
     resolved.set(record, result);
     return result;
   };
-  for (const source of lookup.workspace.sources) {
-    for (const record of source.index.records) resolve(record);
-  }
+  for (const record of roots) resolve(record);
   return resolved;
 }
 
