@@ -11,7 +11,6 @@
  */
 import {
   type NamedRegExp,
-  CSSDOC_ANNOTATION_MARKER,
   CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
@@ -91,12 +90,6 @@ const CLOSE_PAREN: RegExp = /\)$/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses a simple class selector from an `@scope` prelude. */
 const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<LocalCaptureNames["parse.SCOPE_CLASS"]>;
-/** Recognizes the start of a documentation tag line. */
-const TAG_START: RegExp = /^@[A-Za-z]/u;
-/** Parses a numbered row in an annotation legend. */
-const LEGEND_ROW: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
-/** Recognizes the `@annotations` legend directive. */
-const LEGEND_TAG: RegExp = /^@annotations\b/u;
 /** Matches the shared prefix for CSS custom-function names. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Captures a custom function's parameter list. */
@@ -331,25 +324,6 @@ interface Collected {
   refs: number[];
 }
 
-/** Parse numbered legend rows (`1. ...`) from plain text. */
-function parseLegendRows(text: string): Map<number, string> {
-  const out = new Map<number, string>();
-  let current: number | undefined;
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (TAG_START.exec(trimmed) !== null) break;
-    const marker = LEGEND_ROW.exec(trimmed);
-    if (marker) {
-      current = Number(requiredCapture(marker.groups.number));
-      out.set(current, requiredCapture(marker.groups.text).trim());
-      continue;
-    }
-    if (current !== undefined) out.set(current, `${out.get(current) ?? ""}\n${trimmed}`.trim());
-  }
-  return out;
-}
-
 /** Parse inline refs from plain text, capturing optional prose (`@ref 1. Prevent…`). */
 function parseInlineRefs(text: string): { refs: number[]; annotations: Map<number, string> } {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -366,28 +340,6 @@ function parseInlineRefs(text: string): { refs: number[]; annotations: Map<numbe
     if (prose) annotations.set(n, prose);
   }
   return { refs, annotations };
-}
-
-/**
- * Parse explicit-gated inline legend content from `/* ... *\/` comments.
- * Escape hatch: this runs even when inline comments are globally ignored.
- */
-function parseLegendFromInlineComment(text: string): {
-  annotations: Map<number, string>;
-  refs: number[];
-} {
-  const stripped = stripCommentFraming(text);
-  const lines = stripped.split("\n");
-  const first = lines.find((line) => line.trim().length > 0)?.trim() ?? "";
-  const { refs, annotations: inlineAnnotations } = parseInlineRefs(stripped);
-  if (!LEGEND_TAG.test(first)) return { annotations: inlineAnnotations, refs };
-  const body = lines.slice(1).join("\n");
-  const legendAnnotations = parseLegendRows(body);
-  // Merge: legend rows take precedence; inline @ref prose fills in any gaps.
-  for (const [k, v] of inlineAnnotations) {
-    if (!legendAnnotations.has(k)) legendAnnotations.set(k, v);
-  }
-  return { annotations: legendAnnotations, refs };
 }
 
 /** Record a conditional-support block, de-duplicating by type + query. */
@@ -467,9 +419,9 @@ function collectComment(
   pending: PendingMemberDocumentation,
 ): void {
   const { text } = node;
-  const legend = parseLegendFromInlineComment(text);
-  for (const [ref, prose] of legend.annotations) acc.annotations.set(ref, prose);
-  for (const ref of legend.refs) acc.refs.push(ref);
+  const references = parseInlineRefs(stripCommentFraming(text));
+  for (const [ref, prose] of references.annotations) acc.annotations.set(ref, prose);
+  for (const ref of references.refs) acc.refs.push(ref);
   const dep = DEPRECATED.exec(text);
   if (dep) {
     pending.target = requiredCapture(dep.groups.reference);
@@ -1155,10 +1107,14 @@ function entryDocumentationFields(doc: ParsedDoc) {
   };
 }
 
-/** Combines parsed and inline annotation legend entries. */
+/** Combines parsed and inline annotation definitions. */
 function entryAnnotations(doc: ParsedDoc, acc: Collected): CssDocEntry["annotations"] {
+  const numeric = new Map(doc.annotations);
+  for (const [ref, text] of acc.annotations) {
+    if (!numeric.has(ref)) numeric.set(ref, text);
+  }
   return [
-    ...[...doc.annotations, ...acc.annotations].map(([ref, text]) => ({
+    ...[...numeric].map(([ref, text]) => ({
       ref,
       text,
       ...(doc.privateAnnotationIds?.has(ref) ? { private: true } : {}),

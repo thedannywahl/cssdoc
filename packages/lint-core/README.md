@@ -23,7 +23,7 @@ policy to retain provider diagnostics and their spans.
 | `structure-unknown-selector`     | `@structure` references an unknown selector/class target.                                                                   |
 | `reference-not-found`            | A `@structure` reference, membership, or affects target doesn't resolve to a record.                                        |
 | `ambiguous-reference`            | An unqualified reference or relationship matches multiple records.                                                          |
-| `unknown-annotation-ref`         | A `@ref` points at no row in the local `@annotations` legend.                                                               |
+| `unknown-annotation-ref`         | A `@ref` points at no local annotation.                                                                                     |
 | `readonly-redefinition`          | A `@readonly` record redefines a declaration in a later rule.                                                               |
 | `sealed-reset-value`             | A `@sealed` record uses disallowed reset-like keywords.                                                                     |
 | `invalid-default-value`          | A registered property's default value doesn't match its syntax grammar.                                                     |

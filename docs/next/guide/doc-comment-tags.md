@@ -422,6 +422,9 @@ the record, and a prose-bearing `@ref` also defines it:
 }
 ```
 
+The source migrator reports legacy `@annotations` legends for review. Convert each row to an
+`@annotation ID - text` block, then check its references and any conflicting definitions.
+
 A `/* @ref ID */` comment on a member rule cites the annotation at that location. An inline
 reference can also define its explanation:
 

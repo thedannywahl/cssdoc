@@ -15,8 +15,7 @@ const CSS = `
 /**
  * @component button
  * @summary The primary action control.
- * @annotations
- * 1. Keep the focus ring visible.
+ * @annotation 1 - Keep the focus ring visible.
  * @ref 1
  * @sealed
  * @modifier -color-secondary — A lower-emphasis action.
@@ -157,6 +156,20 @@ test("public JSON projects metadata-free legacy examples", () => {
     "See reference.",
   ]);
   expect(JSON.stringify(visible)).not.toContain("component:card");
+});
+
+test("public JSON excludes private numeric annotations and references", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @annotation 1 - Public explanation.
+ * @annotation 2 {@private} - Private explanation.
+ * @ref 1
+ * @ref 2 {@private} - Private reference.
+ */ .card {}`);
+  const output = parseModel(renderJson(entries))[0];
+  expect(output.annotations).toEqual([{ ref: 1, text: "Public explanation." }]);
+  expect(output.refs).toEqual([1]);
+  expect(JSON.stringify(output)).not.toContain("Private");
+  expect(renderJson(entries, { includePrivate: true })).toContain("Private reference.");
 });
 
 test("JSON validates and projects record-header summaries", () => {

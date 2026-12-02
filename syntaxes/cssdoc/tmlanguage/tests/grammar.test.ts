@@ -408,9 +408,10 @@ test.each(["memberOf", "member"])("@%s highlights its name and private keyword",
 
 /* oxlint-enable eslint/require-unicode-regexp */
 
-test("@annotations is highlighted as a block tag", () => {
+test("@annotation is highlighted as a block tag", () => {
   const g = buildInjectionGrammar();
-  expect(g.repository["block-tag"]?.match).toContain("annotations");
+  expect(g.repository["block-tag"]?.match).not.toContain("annotations");
+  expect(g.repository["block-tag"]?.match).toContain("annotation");
 });
 
 /* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */

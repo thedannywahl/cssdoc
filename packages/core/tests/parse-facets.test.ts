@@ -616,26 +616,24 @@ test.each([
   expect(entry.todos).toContain("Review busy state.");
 });
 
-test("collects inline annotation legends and authored references with their prose", () => {
+test("collects authored annotations and inline references with their prose", () => {
   const [entry] = parseCssDocs(`/** @component card
    * @annotation detail - Explain the surface.
+   * @annotation 1 - Contrast
+   *    meets requirements.
+   * @annotation 2 - Keyboard support.
    * @ref detail - Further detail.
    * @ref 3. Focus ring.
    */
   .card {}
-  /* @annotations
-   * 1. Contrast
-   *    meets requirements.
-   * 2. Keyboard support.
-   * @ref 4. Local note.
-   */
+  /* @ref 4. Local note. */
   .card--focus {}
   `);
   expect(entry.annotations).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ ref: "detail", text: "Further detail." }),
       expect.objectContaining({ ref: 3, text: "Focus ring." }),
-      expect.objectContaining({ ref: 1, text: "Contrast\nmeets requirements." }),
+      expect.objectContaining({ ref: 1, text: "Contrast\n   meets requirements." }),
       expect.objectContaining({ ref: 4, text: "Local note." }),
     ]),
   );
@@ -716,12 +714,12 @@ test("supports custom record boundaries and comments without source offsets", ()
   });
 });
 
-test("merges inline legend rows over references and collects deduplicated conditional rules", () => {
-  const [entry] = parseCssDocs(`/** @component card */
+test("merges definitions over references and collects deduplicated conditional rules", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation 1 - Legend text.
+ */
 .card {}
-/* @annotations
- * 1. Legend text.
- * @ref 1. Reference text.
+/* @ref 1. Reference text.
  * @ref 2.
  */
 .card--active {}
@@ -730,7 +728,9 @@ test("merges inline legend rows over references and collects deduplicated condit
 @function invalid() { result: red; }
 @function --empty { color: red; }
 `);
-  expect(entry.annotations).toContainEqual({ ref: 1, text: "Legend text." });
+  expect(entry.annotations.filter(({ ref }) => ref === 1)).toEqual([
+    { ref: 1, text: "Legend text." },
+  ]);
   expect(entry.refs).toEqual([1, 2]);
   expect(entry.conditions.filter((c) => c.type === "media")).toHaveLength(1);
   expect(entry.functions).toContainEqual({ name: "--empty", parameters: [], result: undefined });

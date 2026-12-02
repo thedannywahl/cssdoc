@@ -13,8 +13,7 @@ const CSS = `
 /**
  * @component button
  * @summary The primary action control.
- * @annotations
- * 1. Keyboard focus stays visible.
+ * @annotation 1 - Keyboard focus stays visible.
  * @ref 1
  * @modifier -color-secondary — A lower-emphasis action.
  */

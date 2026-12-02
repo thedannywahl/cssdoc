@@ -127,7 +127,7 @@ const PROSE_ONLY_TAGS: ReadonlySet<string> = new Set([
   "todo",
 ]);
 /** Tags whose continuation lines are structured payloads rather than header prose. */
-const STRUCTURED_BODY_TAGS: ReadonlySet<string> = new Set(["annotations", "example", "structure"]);
+const STRUCTURED_BODY_TAGS: ReadonlySet<string> = new Set(["example", "structure"]);
 /** Scoped 1.0 header metadata permitted for each parent block tag. */
 const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   component: new Set(["private"]),

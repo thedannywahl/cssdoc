@@ -89,7 +89,7 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test.each(["accessibility", "a11y", "compat", "usage", "see", "todo"])(
+test.each(["accessibility", "a11y", "compat", "usage", "see", "todo", "annotations"])(
   "the removed %s tag is diagnosed instead of parsed",
   (tag) => {
     const idx = createIndex(`/** @component card
@@ -914,11 +914,10 @@ test("tag-scoped severities override general rules for the matching authored tag
   ]);
 });
 
-test("structured tag bodies aren't mistaken for prose that needs a divider", () => {
+test("structured example bodies aren't mistaken for prose that needs a divider", () => {
   const sourceIndex = createIndex(`/**
  * @component card
- * @annotations
- * 1. Keep focus visible.
+ * @annotation 1 - Keep focus visible.
  * @example demo -
  * const card = document.querySelector(".card");
  * @ref 1 - Shared interaction guidance.
@@ -4015,8 +4014,7 @@ test("lintModel flags @ref values that have no matching annotation legend row", 
     "/**",
     " * @component card",
     " * @summary A card.",
-    " * @annotations",
-    " * 1. Keep focus ring.",
+    " * @annotation 1 - Keep focus ring.",
     " * @ref 2",
     " */",
     ".card {}",

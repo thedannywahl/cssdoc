@@ -108,12 +108,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   { name: "example", kind: "block", allowMultiple: true, description: "A usage example." },
   { name: "since", kind: "block", description: "The version the record was introduced in." },
   { name: "group", kind: "block", description: "Groups the record under a category heading." },
-  // Annotation legends + local references.
-  {
-    name: "annotations",
-    kind: "block",
-    description: "A legend defining numbered @ref callouts used elsewhere in the record.",
-  },
+  // Annotation definitions and local references.
   {
     name: "annotation",
     kind: "block",
@@ -124,7 +119,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     name: "ref",
     kind: "block",
     allowMultiple: true,
-    description: "A numbered reference into the @annotations legend.",
+    description: "References a named or numbered annotation.",
   },
   // Object-model decorators.
   {

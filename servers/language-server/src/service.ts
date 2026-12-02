@@ -508,7 +508,7 @@ function refHoverInComment(
   return undefined;
 }
 
-/** Hover for `@ref` inside a doc comment, resolved against local `@annotations`. */
+/** Hover for `@ref` inside a doc comment, resolved against local annotations. */
 function refHoverAt(
   text: string,
   offset: number,

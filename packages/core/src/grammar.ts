@@ -40,7 +40,6 @@ import {
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
-  CSSDOC_ANNOTATION_MARKER,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_PRIVATE_INLINE,
   LEADING_BRACKET as REGEX_LEADING_BRACKET,
@@ -170,8 +169,6 @@ const MEMBER =
 const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
 /** Detects selector punctuation before structure CSS. */
 const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
-/** Reuses the annotation-row marker grammar. */
-const MARKER: typeof CSSDOC_ANNOTATION_MARKER = CSSDOC_ANNOTATION_MARKER;
 /** Validates a bare structure reference. */
 const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
 /** Parses a profile introduced by a colon. */
@@ -231,12 +228,6 @@ const NUMERIC_REF_PREFIX: RegExp = /^[.\s\-—]+/u;
 const NAMED_REF_PREFIX: RegExp = /^[\s\-—]+/u;
 /** Recognizes an all-numeric reference identifier. */
 const NUMERIC_REF_ID: RegExp = /^\d+$/u;
-
-/** One parsed annotation legend row from an `@annotations` block. */
-interface DocAnnotation {
-  ref: number;
-  text: string;
-}
 
 /** Record-level object-model decorators authored on the record doc comment. */
 interface DocDecorators {
@@ -441,7 +432,7 @@ export interface ParsedDoc {
   see: string[];
   /** Usage prose retained for compatibility with existing parsed models. */
   usage?: string;
-  /** Parsed `@annotations` legend rows, keyed by numeric reference index. */
+  /** Parsed numeric annotation definitions, keyed by reference index. */
   annotations: Map<number, string>;
   /** Parsed `@ref` values in author order. */
   refs: number[];
@@ -1174,9 +1165,13 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
   const numeric = NUMERIC_REF_ROW.exec(cleaned);
   if (!numeric) return false;
   const ref = Number(requiredCapture(numeric.groups.number));
-  if (privateMarker) doc.privateAnnotationIds.add(ref);
-  doc.refs.push(ref);
   const text = requiredCapture(numeric.groups.description).replace(NUMERIC_REF_PREFIX, "").trim();
+  if (privateMarker) doc.privateAnnotationIds.add(ref);
+  if (privateMarker) {
+    doc.namedRefs.push({ ref, private: true, attachment: "record", ...(text ? { text } : {}) });
+  } else {
+    doc.refs.push(ref);
+  }
   if (text) {
     if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
     if (privateMarker) doc.privateAnnotationIds.add(ref);
@@ -1384,9 +1379,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   deprecated: (doc, rest) => {
     doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
   },
-  annotations: (doc, rest) => {
-    for (const row of parseAnnotationsBody(rest)) doc.annotations.set(row.ref, row.text);
-  },
   annotation: (doc, rest) => {
     const privateMarker = rest.includes("{@private}");
     const cleaned = rest.replace("{@private}", "").trim();
@@ -1394,8 +1386,14 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     if (match) {
       const id = requiredCapture(match.groups.name);
       const text = requiredCapture(match.groups.description).trim();
-      doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
-      if (privateMarker) doc.privateAnnotationIds.add(id);
+      if (NUMERIC_REF_ID.test(id)) {
+        const ref = Number(id);
+        doc.annotations.set(ref, text);
+        if (privateMarker) doc.privateAnnotationIds.add(ref);
+      } else {
+        doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
+        if (privateMarker) doc.privateAnnotationIds.add(id);
+      }
     }
   },
   ref: (doc, rest) => {
@@ -1658,37 +1656,6 @@ function splitStructureBody(raw: string): { description?: string; css: string } 
   if (SELECTOR_START.test(lead[0])) return { css: raw };
   const description = lead.join("\n").trim();
   return description ? { description, css: lines.slice(braceLine).join("\n") } : { css: raw };
-}
-
-/** Parse an `@annotations` body into numbered legend rows. */
-function parseAnnotationsBody(raw: string): DocAnnotation[] {
-  const rows: DocAnnotation[] = [];
-  let current: DocAnnotation | undefined;
-  for (const line of splitCommentLines(raw)) {
-    current = appendAnnotationLine(rows, current, line);
-  }
-  if (current) rows.push(current);
-  return rows;
-}
-
-/** Appends annotation continuation text or starts a numbered legend row. */
-function appendAnnotationLine(
-  rows: DocAnnotation[],
-  current: DocAnnotation | undefined,
-  line: string,
-): DocAnnotation | undefined {
-  const trimmed = line.trim();
-  if (!trimmed) return current;
-  const marker = MARKER.exec(trimmed);
-  if (!marker) {
-    if (current) current.text = current.text ? `${current.text}\n${trimmed}` : trimmed;
-    return current;
-  }
-  if (current) rows.push(current);
-  return {
-    ref: Number(requiredCapture(marker.groups.number)),
-    text: requiredCapture(marker.groups.text).trim(),
-  };
 }
 
 /**

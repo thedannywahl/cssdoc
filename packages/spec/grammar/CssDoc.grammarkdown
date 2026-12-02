@@ -656,9 +656,6 @@ MemberTag :
     `@member` WhiteSpace MembersBody WhiteSpace Separator WhiteSpace Description
     `@member` WhiteSpace MembersBody WhiteSpace RestrictedMetadata WhiteSpace Separator WhiteSpace Description
 
-AnnotationsTag :
-    `@annotations` WhiteSpace AnnotationBody
-
 AnnotationTag :
     `@annotation` WhiteSpace AnnotationId AnnotationDivider? WhiteSpace? AnnotationText
 
@@ -706,7 +703,6 @@ BlockTag :
     ExtendsTag
     MemberOfTag
     MemberTag
-    AnnotationsTag
     AnnotationTag
     RefTag
     DecoratorTag

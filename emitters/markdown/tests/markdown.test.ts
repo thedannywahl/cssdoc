@@ -574,8 +574,7 @@ const RICH_CSS = `
 /**
  * @component card
  * @summary A surface container.
- * @annotations
- * 1. Focus ring stays visible.
+ * @annotation 1 - Focus ring stays visible.
  * @ref 1
  * @token — Theme defaults apply to this component.
  * @token --color-bg — The surface background.

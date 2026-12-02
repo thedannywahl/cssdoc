@@ -126,7 +126,8 @@ header placement is unambiguous; a trailing `private` in prose is left for revie
 Tag-scoped legacy directive IDs remain unchanged and, along with unknown IDs, are reported for
 review. The command also reports ambiguous legacy `@remarks` blocks, unrecognized remark kinds, and
 any remaining missing prose dividers identified by the 1.0 parser, leaving those comments unchanged
-for review. It adds the required divider to safe legacy `@example` tags and converts
+for review. It also reports legacy `@annotations` legends for manual conversion to `@annotation`
+blocks. It adds the required divider to safe legacy `@example` tags and converts
 `@example labels=[...]` headers to positional labels without changing example bodies. It flags
 invalid example headers, removed `{@label}` tags, standalone `@interaction`/`@alias` metadata, and
 removed `@demo` integrations for manual updates.

@@ -2381,7 +2381,7 @@ test("inlineComments mode controls how an inline comment combines with @modifier
   expect(desc("ignore")).toBe("Tag prose.");
 });
 
-test("inlineComments: ignore still parses explicit-gated inline legends (@annotations)", () => {
+test("inlineComments: ignore still parses inline references, not removed legends", () => {
   const cfg = new CssDocConfiguration();
   cfg.setInlineComments("ignore");
   const [card] = parseCssDocs(
@@ -2407,11 +2407,7 @@ test("inlineComments: ignore still parses explicit-gated inline legends (@annota
     ].join("\n"),
     { configuration: cfg, modifierConvention: "rscss" },
   );
-  expect(card.annotations).toEqual([
-    { ref: 1, text: "Reserved for future use" },
-    { ref: 2, text: "Focus ring must be visible" },
-    { ref: 3, text: "Legacy reset path" },
-  ]);
+  expect(card.annotations).toEqual([]);
   expect(card.refs).toEqual([2, 3]);
   expect(card.modifiers.find((m) => m.name === "-z")?.description).toBeUndefined();
 });
@@ -2881,13 +2877,12 @@ test("parseDocComment reads the grammar, ignoring unknown tags and comment frami
   });
 });
 
-test("parseDocComment parses @annotations, @ref, and record decorators", () => {
+test("parseDocComment parses numeric annotations, refs, and record decorators", () => {
   const doc = parseDocComment(`/**
  * @component card
- * @annotations
- * 1. Prevent shrinking
+ * @annotation 1 - Prevent shrinking
  * Continuation line.
- * 2. Full bleed artwork
+ * @annotation 2 - Full bleed artwork
  * @ref 1.
  * @ref 2
  * @readonly
@@ -2911,8 +2906,7 @@ test("parseDocComment parses @annotations, @ref, and record decorators", () => {
 test("parseCssDocs surfaces annotations, refs, and decorators on entries", () => {
   const [entry] = parseCssDocs(`/**
  * @component card
- * @annotations
- * 1. Prevent shrinking
+ * @annotation 1 - Prevent shrinking
  * @ref 1
  * @readonly
  * @preventExtensions
@@ -2925,7 +2919,7 @@ test("parseCssDocs surfaces annotations, refs, and decorators on entries", () =>
   expect(entry.decorators).toEqual(["readonly", "preventExtensions", "sealed", "frozen"]);
 });
 
-test("@ref with inline prose stores the annotation without @annotations block", () => {
+test("@ref with inline prose stores the annotation without an annotation block", () => {
   const [entry] = parseCssDocs(`/**
  * @component card
  * @ref 1. Prevent shrinking when used in a flex row.
@@ -2970,11 +2964,34 @@ test("private annotation definitions retain their prose and metadata", () => {
   });
 });
 
-test("@ref inline prose and @annotations block merge; block row wins on collision", () => {
+test("numeric annotation definitions match numeric refs and retain privacy", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation 1 - Public detail.
+ * @annotation 2 {@private} - Private detail.
+ * @annotation 3 - Reference target.
+ * @ref 1
+ * @ref 2
+ * @ref 3 {@private} - Private reference.
+ */
+.card {}`);
+  expect(entry.annotations).toEqual([
+    { ref: 1, text: "Public detail." },
+    { ref: 2, text: "Private detail.", private: true },
+    { ref: 3, text: "Reference target.", private: true },
+  ]);
+  expect(entry.refs).toEqual([
+    1,
+    2,
+    { ref: 3, text: "Private reference.", private: true, attachment: "record" },
+  ]);
+  expect(toJson([entry])).not.toContain("Private detail.");
+  expect(toJson([entry])).not.toContain("Private reference.");
+});
+
+test("@ref inline prose and annotation definitions merge; definition wins on collision", () => {
   const [entry] = parseCssDocs(`/**
  * @component card
- * @annotations
- * 1. Block prose wins.
+ * @annotation 1 - Block prose wins.
  * @ref 1. Inline prose ignored for ref 1.
  * @ref 2. Inline prose kept for ref 2.
  */

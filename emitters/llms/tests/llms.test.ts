@@ -12,8 +12,7 @@ const CSS = `
 /**
  * @component button
  * @summary The primary action control.
- * @annotations
- * 1. Focus ring remains visible.
+ * @annotation 1 - Focus ring remains visible.
  * @ref 1
  * @modifier -color-secondary — A lower-emphasis action.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}

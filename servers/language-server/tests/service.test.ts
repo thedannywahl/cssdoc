@@ -509,13 +509,12 @@ test("hover filters examples from providers without changing the existing sectio
   );
 });
 
-test("hover on @ref shows its local @annotations legend text", () => {
+test("hover on @ref shows its local annotation text", () => {
   const text = [
     "/**",
     " * @component card",
     " * @summary A card.",
-    " * @annotations",
-    " * 1. Focus ring is mandatory.",
+    " * @annotation 1 - Focus ring is mandatory.",
     " * @ref 1.",
     " */",
     ".card {}",

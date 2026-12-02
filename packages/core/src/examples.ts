@@ -91,6 +91,8 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
     projected.privateRemarks === undefined &&
     projected.todos.length === 0 &&
     privateFields.size === 0 &&
+    !projected.annotations.some((item) => item.private) &&
+    !projected.refs.some((item) => typeof item === "object" && item.private) &&
     ![projected.compat, projected.see, projected.tokenProse, projected.related].some((items) =>
       items.some((item) => item.private),
     )
@@ -102,6 +104,8 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
     ...rest,
     inheritedFields: publicFieldOrigins(projected, privateFields),
     todos: [],
+    annotations: projected.annotations.filter((item) => !item.private),
+    refs: projected.refs.filter((item) => typeof item !== "object" || !item.private),
     compat: projected.compat.filter((item) => !item.private),
     see: projected.see.filter((item) => !item.private),
     tokenProse: projected.tokenProse.filter((item) => !item.private),

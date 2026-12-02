@@ -71,7 +71,8 @@ test("exposes the groups grammars need", () => {
 
 test("the new hoisted tags are registered with the expected kinds", () => {
   const byName = (name: string) => CSSDOC_TAGS.find((t) => t.name === name);
-  expect(byName("annotations")).toMatchObject({ kind: "block" });
+  expect(byName("annotations")).toBeUndefined();
+  expect(byName("annotation")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("ref")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("readonly")).toMatchObject({ kind: "block" });
   expect(byName("preventExtensions")).toMatchObject({ kind: "block" });

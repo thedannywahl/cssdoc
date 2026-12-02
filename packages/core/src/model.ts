@@ -380,11 +380,11 @@ interface CssMemberDeclaration {
   private: boolean;
 }
 
-/** One annotation legend row from `@annotations`. */
+/** One named or numbered annotation definition. */
 interface CssAnnotation {
   /** Reference ID, numeric or named, consumed by `@ref`. */
   ref: number | string;
-  /** Free-form legend text for that index. */
+  /** Free-form explanation for the reference. */
   text: string;
   /** Whether this definition is private authoring content. */
   private?: boolean;
@@ -568,7 +568,7 @@ export interface CssDocEntry {
   see: CssDocText[];
   /** Usage prose retained for compatibility with existing models. */
   usage?: string;
-  /** Local annotation legend rows from `@annotations`, in author order. */
+  /** Local annotation definitions, in author order. */
   annotations: CssAnnotation[];
   /** Local annotation references from `@ref`, in author order. */
   refs: Array<number | string | CssAnnotationReference>;
