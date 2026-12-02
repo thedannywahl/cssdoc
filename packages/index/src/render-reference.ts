@@ -30,14 +30,19 @@ export interface RenderedReference {
   href?: string;
 }
 
-/** Finds a unique structured body corresponding to a duplicated model text field. */
+/** Finds a source body when matching prose has one unambiguous rendered interpretation. */
 export function linkedProseBody(
   entry: CssDocEntry,
   text: string | undefined,
 ): DocCommentProse | undefined {
   if (!text) return undefined;
   const bodies = entry.prose?.filter((body) => body.text === text) ?? [];
-  return bodies.length === 1 && bodies[0].links?.length ? bodies[0] : undefined;
+  const first = bodies[0];
+  if (!first?.links?.length) return undefined;
+  const links = JSON.stringify(first.links);
+  return bodies.every((body) => body.mode === first.mode && JSON.stringify(body.links) === links)
+    ? first
+    : undefined;
 }
 
 /** Derives a record page URL from a portable resolved identity. */

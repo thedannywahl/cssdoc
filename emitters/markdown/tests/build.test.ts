@@ -113,15 +113,18 @@ test("renders structured links in member table descriptions", () => {
   const css = `/** @component card
  * @modifier .card--busy - See {@link component:other | Other}.
  * @part .card__icon - Use {@link component:other | Icon guide}.
+ * @part .card__badge - See {@link component:other | Other}.
  */ .card {}
 .card--busy {}
 .card__icon {}
+.card__badge {}
 /** @component other */ .other {}`;
   try {
     buildCssApi({ css, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.md"), "utf8");
     expect(page).toContain("[Other](/other.md)");
     expect(page).toContain("[Icon guide](/other.md)");
+    expect(page.split("[Other](/other.md)")).toHaveLength(3);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

@@ -260,7 +260,7 @@ function digestSummary(entry: CssDocEntry, references: ReferenceRenderContext): 
   );
 }
 
-/** Renders links only when the model field has a unique source-prose match. */
+/** Renders links when the model field's matching source bodies agree. */
 function digestDescription(
   entry: CssDocEntry,
   text: string | undefined,

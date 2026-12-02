@@ -98,7 +98,7 @@ test("renders structured references using safe consumer-side destinations", () =
   ).toThrow(/range/u);
 });
 
-test("only associates a description with a unique prose body", () => {
+test("associates duplicate prose only when its link interpretations agree", () => {
   const index = createIndex(`/** @component card
  * @part .icon - See {@link component:other}.
  */ .card {} .icon {}
@@ -107,7 +107,25 @@ test("only associates a description with a unique prose body", () => {
   const { entry } = resolveEntryProseLinks(index.entries[0], () => lookup);
   const body = entry.prose?.[0];
   expect(linkedProseBody(entry, body?.text)).toBe(body);
-  expect(linkedProseBody({ ...entry, prose: [body!, body!] }, body?.text)).toBeUndefined();
+  expect(linkedProseBody({ ...entry, prose: [body!, body!] }, body?.text)).toBe(body);
+  expect(
+    linkedProseBody({ ...entry, prose: [body!, { ...body!, mode: "plain" }] }, body?.text),
+  ).toBeUndefined();
+  expect(
+    linkedProseBody({ ...entry, prose: [body!, { ...body!, links: [] }] }, body?.text),
+  ).toBeUndefined();
+  expect(
+    linkedProseBody(
+      {
+        ...entry,
+        prose: [
+          body!,
+          { ...body!, links: body!.links!.map((link) => ({ ...link, status: "missing" })) },
+        ],
+      },
+      body?.text,
+    ),
+  ).toBeUndefined();
 });
 
 test("resolves prose links with source offsets and explicit incomplete or ambiguous results", () => {

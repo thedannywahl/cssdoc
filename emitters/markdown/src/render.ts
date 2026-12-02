@@ -360,7 +360,7 @@ export function cell(text: string | undefined): string {
   return text ? escProse(text).replaceAll(PIPE_CHAR, String.raw`\|`) : "—";
 }
 
-/** Uses a unique source body when a model description has structured links. */
+/** Uses a source body when matching descriptions agree on structured links. */
 function proseCell(
   entry: CssDocEntry,
   text: string | undefined,

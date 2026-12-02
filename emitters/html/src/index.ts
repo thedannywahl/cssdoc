@@ -59,7 +59,7 @@ const code = (text: string | undefined): string => (text ? `<code>${esc(text)}</
 /** Renders optional prose as HTML. */
 const prose = (text: string | undefined): string => (text ? renderProse(text, true) : "");
 
-/** Renders a duplicated model field through its unique structured prose body when available. */
+/** Renders a duplicated model field when its source bodies agree on links. */
 function linkedDescription(
   entry: CssDocEntry,
   text: string | undefined,
