@@ -10,8 +10,7 @@ import { TYPEDOC_SIDEBAR_FILE, emitCssApi, load, mergeCssSidebar } from "../src/
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  */
 .button { color: red; }
 `;
@@ -310,8 +309,7 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
 
 const DEPRECATED_CSS = `
 /**
- * @component box
- * @summary A layout box.
+ * @component box - A layout box.
  * @stage preview
  * @modifier -variant-old {@deprecated} {@replacement -variant-new} - Use the new variant.
  */
@@ -343,8 +341,7 @@ test("emitCssApi forwards classNames for deprecation and custom release-stage ma
 
 const GROUP_CSS = `
 /**
- * @component button
- * @summary Primary action.
+ * @component button - Primary action.
  */
 .button {}
 
@@ -387,8 +384,7 @@ test("emitCssApi forwards groups so the CSS sidebar orders custom groups", () =>
 
 const VARIANT_CSS = `
 /**
- * @component progress
- * @summary An upload progress control.
+ * @component progress - An upload progress control.
  * @structure
  * @variant wrapped {
  *   label { progress {} }

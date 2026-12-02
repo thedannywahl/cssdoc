@@ -222,8 +222,7 @@ test("resolves provider-qualified and typed member links without accepting unsaf
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button { color: red; }
@@ -1682,11 +1681,11 @@ test("member and record spans are captured from the CSS", () => {
   const modSpan = sharedIndex
     .recordInfo("button")
     ?.memberSpans.get(memberKey("modifier", "-color-secondary"));
-  expect(modSpan?.start.line).toBe(8); // the .button.-color-secondary rule
+  expect(modSpan?.start.line).toBe(7); // the .button.-color-secondary rule
 
   const loc = sharedIndex.location("progress", memberKey("property", "--value"));
   expect(loc?.file).toBe("components.css");
-  expect(loc?.span.start.line).toBe(13); // the @property rule
+  expect(loc?.span.start.line).toBe(12); // the @property rule
 });
 
 test("authored names are tracked for drift detection", () => {
@@ -1698,8 +1697,8 @@ test("authored names are tracked for drift detection", () => {
 test("authored modifier/part tag lines point at their own doc-comment line, not the whole block", () => {
   const info = sharedIndex.recordInfo("button")!;
   const line = info.authoredModifierLines.get("-color-secondary");
-  expect(line?.start.line).toBe(5); // the `@modifier -color-secondary` line itself
-  expect(line?.end.line).toBe(5);
+  expect(line?.start.line).toBe(4); // the `@modifier -color-secondary` line itself
+  expect(line?.end.line).toBe(4);
 
   const css = `
 /**
@@ -1783,8 +1782,7 @@ test("spans and lookups work for suffix (BEM) and attribute (CUBE) modifiers", (
 test("globalPrecedence controls which definition wins when a base and a @global record share a modifier name", () => {
   const css = `
 /**
- * @component button
- * @summary Button.
+ * @component button - Button.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button {}
@@ -1907,8 +1905,7 @@ test("createIndex preserves same-name records across kinds", () => {
   const idx = createIndex(
     [
       "/**",
-      " * @component badge",
-      " * @summary A badge.",
+      " * @component badge - A badge.",
       " */",
       ".badge {}",
       "/**",

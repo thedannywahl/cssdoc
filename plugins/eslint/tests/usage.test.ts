@@ -10,8 +10,7 @@ import plugin from "../src/index.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  */
@@ -154,8 +153,7 @@ test("HTML class: a valid modifier chain produces no messages", () => {
 test("class usage: @element constraints flag disallowed host tags in JSX and HTML", () => {
   const constrained = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @element button
  */
 .button { color: red; }
@@ -209,8 +207,7 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
 
 const CUBE_CSS = `
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card { color: red; }
 .card[data-variant="ghost"] { background: none; }
