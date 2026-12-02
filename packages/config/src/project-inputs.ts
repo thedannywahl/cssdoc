@@ -29,7 +29,7 @@ export interface ProjectInputs extends ReferenceLookup {
 }
 
 /** Groups provider records by their original source key without guessing missing provenance. */
-function providerScope(provider: ResolvedProvider): ReferenceLookupScope {
+function providerScope(provider: ResolvedProvider, baseHref?: string): ReferenceLookupScope {
   const groups = new Map<string | undefined, CssDocEntry[]>();
   for (const entry of provider.entries) {
     const key = entry.source?.file;
@@ -44,7 +44,7 @@ function providerScope(provider: ResolvedProvider): ReferenceLookupScope {
       ...(sourceKey === undefined ? {} : { sourceKey }),
     });
   }
-  return { sources, complete: provider.complete };
+  return { sources, complete: provider.complete, ...(baseHref === undefined ? {} : { baseHref }) };
 }
 
 /** Parse one source independently, preserving its portable key and source positions. */
@@ -118,7 +118,10 @@ function collectProjectInputs(
   const workspace = { sources, complete: messages.length === 0 };
   const resolvedProviders = loadProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
-  for (const [id, provider] of resolvedProviders.byId) providers.set(id, providerScope(provider));
+  for (const [id, provider] of resolvedProviders.byId) {
+    const baseHref = config.providers.find((declaration) => declaration.id === id)?.baseHref;
+    providers.set(id, providerScope(provider, baseHref));
+  }
   messages.push(...resolvedProviders.messages);
   for (const provider of config.providers) {
     if (!provider.id) {

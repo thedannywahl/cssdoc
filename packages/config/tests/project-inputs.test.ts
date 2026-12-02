@@ -502,7 +502,7 @@ test("resolves provider-qualified references in independent provider scopes", ()
         configVersion: 1,
         sources: [],
         providers: [
-          { id: "ui", path: "./provider.css" },
+          { id: "ui", path: "./provider.css", baseHref: "https://example.test/ui/" },
           { id: "failed", path: "./missing/*.css" },
         ],
       }),
@@ -513,6 +513,8 @@ test("resolves provider-qualified references in independent provider scopes", ()
     const missing = parseReference("provider(failed)::component:button");
     if (!reference.ok || !missing.ok) throw new Error("Expected valid references");
     expect(project.workspace.complete).toBe(true);
+    expect(project.providers.get("ui")?.baseHref).toBe("https://example.test/ui/");
+    expect(project.providers.get("failed")?.baseHref).toBeUndefined();
     expect(resolveRecordReference(reference.reference, project)).toMatchObject({
       status: "resolved",
       candidate: { providerId: "ui", sourceKey: "provider.css" },

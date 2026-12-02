@@ -223,6 +223,8 @@ export interface ReferenceLookupScope {
   sources: readonly ReferenceSource[];
   /** False if loading or analysis left the candidate set incomplete. */
   complete: boolean;
+  /** Consumer-configured page URL prefix for a provider, when supplied. */
+  baseHref?: string;
 }
 
 /** Workspace and provider scopes used for reference resolution. */
