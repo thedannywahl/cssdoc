@@ -8,19 +8,21 @@ test("disabling standard tags preserves custom tags and permits selective re-ena
   const custom = new CssDocTagDefinition({ tagName: "fixture-token", syntaxKind: "block" });
   configuration.addTagDefinition(custom);
   const component = configuration.tryGetTagDefinition("component");
-  const summary = configuration.tryGetTagDefinition("summary");
-  if (!component || !summary) throw new Error("Missing standard tags");
+  const since = configuration.tryGetTagDefinition("since");
+  if (!component || !since) throw new Error("Missing standard tags");
 
   configuration.setNoStandardTags();
   expect(configuration.tagDefinitions).toContain(custom);
   expect(configuration.isTagSupported(custom)).toBe(true);
   expect(configuration.isTagSupported(component)).toBe(false);
-  const css = "/** @component card - Details.\n * @fixture-token --card-color\n */ .card {}";
+  const css =
+    "/** @component card - Details.\n * @since 1.0.0\n * @fixture-token --card-color\n */ .card {}";
   expect(parseCssDocs(css, { configuration })).toEqual([]);
 
-  configuration.setSupportForTags([component, summary], true);
+  configuration.setSupportForTags([component, since], true);
   const [entry] = parseCssDocs(css, { configuration });
   expect(entry.summary).toBe("Details.");
+  expect(entry.since).toBe("1.0.0");
   expect(entry.customBlocks).toEqual({ "fixture-token": ["--card-color"] });
 });
 
