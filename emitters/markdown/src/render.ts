@@ -645,10 +645,16 @@ type Fragments = Record<string, string[]>;
 /** Renders the effective summary with its source-preserved links. */
 function renderedSummary(
   summary: NonNullable<CssDocEntry["prose"]>[number],
-  text: string,
   references: ReferenceRenderContext,
 ): string {
-  return linkedProse({ ...summary, text: summary.links?.length ? summary.text : text }, references);
+  return linkedProse(summary, references);
+}
+
+/** Leaves plain prose labels unescaped until the plain-prose renderer handles them. */
+function projectionLiteral(text: string, mode: "plain" | "markdown", path: string): string {
+  return mode === "plain" && (path.startsWith("prose[") || path.includes(".prose.text"))
+    ? text
+    : literalMarkdownText(text);
 }
 
 /** Builds the page title, class line, notices, and metadata. */
@@ -670,7 +676,7 @@ function entryHeader(
     "",
   );
   if (entry.summary && summary) {
-    lines.push(renderedSummary(summary, entry.summary, references), "");
+    lines.push(renderedSummary(summary, references), "");
   }
   entryNotices(entry, options, lines);
   entryMetadata(entry, options, lines);
@@ -1576,7 +1582,7 @@ export function renderEntry(
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
     includeInternal: sourceEntry.visibility === "internal",
-    literalText: (text) => literalMarkdownText(text),
+    literalText: projectionLiteral,
   } satisfies Parameters<typeof projectPublicSnapshot>[1];
   const [entry] = options.includePrivate
     ? resolveSnapshotProseLinks([sourceEntry], projection)
@@ -1628,7 +1634,7 @@ export function renderIndex(
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
-    literalText: (text) => literalMarkdownText(text),
+    literalText: projectionLiteral,
   } satisfies Parameters<typeof projectPublicSnapshot>[1];
   const projected = options.includePrivate
     ? resolveSnapshotProseLinks(entries, projection)
@@ -1661,8 +1667,8 @@ export function renderIndex(
 /** Renders linked summaries without allowing them to break their table cell. */
 function summaryCell(entry: CssDocEntry, references: ReferenceRenderContext): string {
   const summary = entry.prose?.find((body) => body.field === "summary");
-  if (!summary?.links?.length || !entry.summary) return cell(entry.summary);
-  return renderedSummary(summary, entry.summary, references)
+  if (!summary || !entry.summary) return cell(entry.summary);
+  return renderedSummary(summary, references)
     .replaceAll(PIPE_CHAR, String.raw`\|`)
     .replaceAll("<br>\n", "<br>")
     .replaceAll("\n", "<br>");

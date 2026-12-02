@@ -43,8 +43,7 @@ const CSS = `
 .button.-color-secondary { background: var(--color-bg-secondary); }
 
 /**
- * @utility spacing
- * @summary Margin helpers.
+ * @utility spacing - Margin helpers.
  */
 .m-sm { margin: var(--spacing-sm); }
 `;
@@ -105,8 +104,7 @@ test("private example links project to plain legacy-example text", () => {
 test.each(["plain", "markdown", "auto"] as const)(
   "private-link labels stay literal through VitePress and Vue in %s mode",
   async (mode) => {
-    const css = `/** @component visible
- * @summary Read {@link component:card | <tag>{{secret}}}.
+    const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
  * @example - \`{@link component:card | code-only}\`
  */ .visible {}
 /** @component card {@private} */ .card {}`;
@@ -114,16 +112,28 @@ test.each(["plain", "markdown", "auto"] as const)(
     configuration.setProseSettings({ mode });
     const index = createIndex(css, { configuration });
     const lookup = { workspace: { complete: true, sources: [{ index }] } };
-    const markdown = renderEntry(index.entries[0], { lookupFor: () => lookup });
-    expect(markdown).toContain("&#60;tag&#62;");
-    expect(markdown).toContain("&#123;");
-    const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
-    expect(compiled.errors).toEqual([]);
-    expect(compiled.code).not.toContain("_ctx.secret");
-    expect(html).not.toContain("<tag>");
-    expect(html.includes("<code>{@link component:card | code-only}</code>")).toBe(mode !== "plain");
-    expect(html).not.toContain('href="component:card');
+    const options = { lookupFor: () => lookup };
+    const renderer = await createMarkdownRenderer(process.cwd());
+    const page = renderEntry(index.entries[0], options);
+    const inputs = [page, renderIndex(index.entries, options)];
+    const rendered = await Promise.all(inputs.map((markdown) => renderer.renderAsync(markdown)));
+    for (const [position, markdown] of inputs.entries()) {
+      expect(markdown).toContain("&#60;tag&#62;");
+      expect(markdown).toContain("&#123;");
+      const html = rendered[position];
+      const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+      expect(compiled.errors).toEqual([]);
+      expect(compiled.code).not.toContain("_ctx.secret");
+      expect(html).toContain("&#60;tag&#62;");
+      expect(html).not.toContain("&amp;#60;");
+      expect(html).not.toContain("&#38;&#35;60");
+      expect(html).not.toContain("<tag>");
+      expect(html).not.toContain('href="component:card');
+    }
+    const pageHtml = rendered[0];
+    expect(pageHtml.includes("<code>{@link component:card | code-only}</code>")).toBe(
+      mode !== "plain",
+    );
   },
 );
 
@@ -1242,16 +1252,14 @@ const GROUP_CSS = `
 .button {}
 
 /**
- * @utility stacking
+ * @utility stacking - Depth utilities.
  * @group Plugins
- * @summary Depth utilities.
  */
 .stacking {}
 
 /**
- * @component overlay
+ * @component overlay - Layer control.
  * @group Plugins
- * @summary Layer control.
  */
 .overlay {}
 `;
