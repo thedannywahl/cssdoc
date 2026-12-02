@@ -640,6 +640,12 @@ importers:
       '@cssdoc/markdown':
         specifier: workspace:*
         version: link:../emitters/markdown
+      '@cssdoc/markdown-018':
+        specifier: npm:@cssdoc/markdown@0.18.1
+        version: '@cssdoc/markdown@0.18.1'
+      '@cssdoc/markdown-020':
+        specifier: npm:@cssdoc/markdown@0.20.1
+        version: '@cssdoc/markdown@0.20.1'
       '@cssdoc/providers':
         specifier: workspace:*
         version: link:../packages/providers
@@ -2053,6 +2059,12 @@ packages:
 
   '@cssdoc/lint-core@0.20.1':
     resolution: {integrity: sha512-YaJc4zsdH5V9iMdN7RabC2a2J0r5N4FWnn0W0Iv81UMRNWyh5Z0gGravoZxpaRokrXhypH/5ViNZpyhkA0lh0g==}
+
+  '@cssdoc/markdown@0.18.1':
+    resolution: {integrity: sha512-Jhm5OYzOTSyUmNXPKwAT49MnIQdQeEPQidYvID2jJCAJGRvW0zjHMcCIQYYEYlIKz8NFZOFeQs6xzXzARD+0YA==}
+
+  '@cssdoc/markdown@0.20.1':
+    resolution: {integrity: sha512-ZKEy2lAARD+otLKA41KjIi8zQ6ONIo7yyuVhMvc2IbDau/KfihbAefcfRjtbfThf1DzYktzCr1R14nUPLwK+6w==}
 
   '@cssdoc/providers@0.18.1':
     resolution: {integrity: sha512-ySf/teckvWApQBj9gK/ym+Kgvg7DJGfd6rg6bElVHzLYVloqb0QATiQIr/IZy+SjnnL5N47BkwZHhSa3cLhv/A==}
@@ -7657,6 +7669,20 @@ snapshots:
       '@cssdoc/core': 0.20.1
       '@cssdoc/index': 0.20.1
       '@cssdoc/providers': 0.20.1
+
+  '@cssdoc/markdown@0.18.1':
+    dependencies:
+      '@cssdoc/core': 0.18.1
+      '@cssdoc/dialects': 0.18.1
+      '@cssdoc/embedded': 0.18.1
+
+  '@cssdoc/markdown@0.20.1':
+    dependencies:
+      '@cssdoc/core': 0.20.1
+      '@cssdoc/dialects': 0.20.1
+      '@cssdoc/embedded': 0.20.1
+      '@cssdoc/regex': 0.20.1
+      arkregex: 0.0.15
 
   '@cssdoc/providers@0.18.1':
     dependencies:
