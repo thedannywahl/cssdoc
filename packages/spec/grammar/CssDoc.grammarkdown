@@ -400,9 +400,6 @@ RemarksTag :
     `@remarks` WhiteSpace RemarkMetadataList WhiteSpace Separator WhiteSpace? Description
     `@remarks` WhiteSpace Identifier WhiteSpace RemarkMetadataList WhiteSpace Separator WhiteSpace? Description
 
-PrivateRemarksTag :
-    `@privateRemarks` WhiteSpace Separator WhiteSpace? Description
-
 TodoTag :
     `@todo` WhiteSpace Separator WhiteSpace? Description
 
@@ -712,7 +709,6 @@ BlockTag :
     SummaryTag
     StageTag
     RemarksTag
-    PrivateRemarksTag
     TodoTag
     ModifierTag
     AffectsTag

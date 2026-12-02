@@ -790,7 +790,7 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
 });
 
-test.each(["@visibility", "defaultValue"])(
+test.each(["@visibility", "defaultValue", "privateRemarks"])(
   "reports removed %s tag settings without discarding them",
   (tag) => {
     const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
@@ -802,6 +802,20 @@ test.each(["@visibility", "defaultValue"])(
     });
   },
 );
+
+test("reports removed private remarks configuration without changing its settings", () => {
+  const source = `{
+    "supportForTags": { "@privateRemarks": false },
+    "prose": { "tags": { "@privateRemarks": "plain" } }
+  }`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain('"@privateRemarks": false');
+  expect(result.content).toContain('"@privateRemarks": "plain"');
+  expect(result.report.files[0]?.issues).toEqual([
+    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+  ]);
+});
 
 test.each([
   ["deprecated", "{@deprecated} {@replacement .button--new}", "deprecated"],

@@ -3,5 +3,5 @@
   "configVersion": 1,
   "extends": ["./base.cssdoc.json"],
   "tagDefinitions": [{ "tagName": "@pattern", "syntaxKind": "record", "recordKind": "component" }],
-  "supportForTags": { "@privateRemarks": false }
+  "supportForTags": { "@since": false }
 }

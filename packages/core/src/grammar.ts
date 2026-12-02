@@ -345,7 +345,7 @@ export interface ParsedDoc {
   summary?: string;
   /** `@remarks` — extended prose. */
   remarks?: string;
-  /** `@privateRemarks` — internal-only prose. */
+  /** Legacy internal-only prose retained for model compatibility. */
   privateRemarks?: string;
   /** `@since` — version introduced. */
   since?: string;
@@ -1044,7 +1044,7 @@ function applyPrivateProseBlock(
   configuration: CssDocConfiguration,
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
-  if (canonicalName === "remarks" || canonicalName === "privateRemarks") return;
+  if (canonicalName === "remarks") return;
   if (canonicalName === "usage") ownership.usage = undefined;
   let safeRest = body.header
     .slice(tag.tagName.length + 1)
@@ -1266,9 +1266,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   remarks: (doc, rest) => {
     doc.remarks = normalizeMultilineDescription(rest);
-  },
-  privateRemarks: (doc, rest) => {
-    doc.privateRemarks = normalizeMultilineDescription(rest);
   },
   todo: (doc, rest) => {
     const todo = rest.trim();

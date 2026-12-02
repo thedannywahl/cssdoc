@@ -148,7 +148,6 @@ function proseBody(
     mode: "plain",
     ...(remarkKind ? { remarkKind, enabled: configuration.isRemarkKindEnabled(remarkKind) } : {}),
     ...(PRIVATE.test(header) ||
-    tag === "privateRemarks" ||
     tag === "todo" ||
     (remarkKind !== undefined && configuration.remarkVisibilityFor(remarkKind) === "private")
       ? { private: true }

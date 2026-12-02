@@ -490,7 +490,7 @@ export interface CssDocEntry {
   summary?: string;
   /** Extended prose from `@remarks`. */
   remarks?: string;
-  /** Internal-only prose from `@privateRemarks` (emitters may choose to omit it from public output). */
+  /** Legacy internal-only prose, omitted from public output. */
   privateRemarks?: string;
   /** Release maturity from `@stage` or a legacy maturity flag tag. */
   releaseStage?: CssReleaseStage;

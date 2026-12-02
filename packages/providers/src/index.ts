@@ -117,7 +117,6 @@ const RECORD_SUMMARY_TAGS: ReadonlySet<string> = new Set(["component", "utility"
 const PROSE_ONLY_TAGS: ReadonlySet<string> = new Set([
   "summary",
   "deprecated",
-  "privateRemarks",
   "usage",
   "compat",
   "a11y",

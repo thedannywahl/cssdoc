@@ -43,7 +43,7 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
     },
   ],
   "supportForTags": {
-    "@privateRemarks": false,
+    "@since": false,
   },
   "prose": {
     "mode": "auto",

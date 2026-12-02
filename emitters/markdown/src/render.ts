@@ -195,7 +195,7 @@ export interface RenderEntryOptions {
   /** Reorder (or drop) the `##` sections; defaults to {@link DEFAULT_SECTION_ORDER}. */
   sectionOrder?: readonly SectionKey[];
   /**
-   * Emit the `## Annotations` section. Annotations are internal guidance (like `@privateRemarks`);
+   * Emit the `## Annotations` section. Annotations are internal guidance (like private remarks);
    * defaults to `false` so public emitters omit them by default.
    */
   includeAnnotations?: boolean;

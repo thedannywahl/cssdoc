@@ -187,8 +187,8 @@ test("loadFile applies tagDefinitions, extends, and supportForTags to a configur
   // From this file:
   expect(configuration.tryGetTagDefinition("@pattern")?.recordKind).toBe("component");
   // supportForTags disabled a standard tag:
-  const privateRemarks = configuration.tryGetTagDefinition("@privateRemarks")!;
-  expect(configuration.isTagSupported(privateRemarks)).toBe(false);
+  const since = configuration.tryGetTagDefinition("@since")!;
+  expect(configuration.isTagSupported(since)).toBe(false);
 });
 
 test("the resulting configuration drives parseCssDocs (custom tag captured, custom record opens)", () => {

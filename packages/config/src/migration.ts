@@ -225,7 +225,11 @@ const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
   responsive: "media",
 };
 /** Tags whose replacement can't carry the same tag-scoped rule settings. */
-const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set(["visibility", "defaultvalue"]);
+const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
+  "visibility",
+  "defaultvalue",
+  "privateremarks",
+]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 /** Exact legacy directive renames, indexed without inherited object properties. */
@@ -1161,7 +1165,38 @@ function migrateRuleSettings(
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
   content = migrateLegacyTagSeverityKeys(content, updated, path, issues);
+  reportRemovedPrivateRemarksSettings(content, updated, path, issues);
   return content;
+}
+
+/** Reports legacy private-remarks tag configuration that can't map to all remarks safely. */
+function reportRemovedPrivateRemarksSettings(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  const prose = isRecord(config.prose) ? config.prose : {};
+  for (const [object, objectPath] of [
+    [config.supportForTags, ["supportForTags"]],
+    [prose.tags, ["prose", "tags"]],
+  ] as const) {
+    if (!isRecord(object)) continue;
+    for (const key of Object.keys(object)) {
+      const bare = key.startsWith("@") ? key.slice(1) : key;
+      if (bare.toLowerCase() !== "privateremarks") continue;
+      const range = sourceKeyRange(source, [...objectPath, key]);
+      if (!range) throw new Error(`Cannot map tag setting ${JSON.stringify(key)} in ${path}.`);
+      issues.push(
+        migrationIssue(
+          path,
+          "ambiguous-rule-mapping",
+          `"${key}" configures a removed tag; review its settings for private remarks.`,
+          range,
+        ),
+      );
+    }
+  }
 }
 
 /** Reports a removed tag's settings without deleting or guessing their replacement. */

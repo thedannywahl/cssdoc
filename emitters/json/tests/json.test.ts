@@ -439,9 +439,9 @@ test("public JSON removes private examples while preserving public labels", () =
   expect(readFileSync(output.recordPaths[0], "utf8")).not.toContain("Sensitive");
 });
 
-test("public JSON omits legacy private remarks and to-dos without mutating the model", () => {
+test("public JSON omits private remarks and to-dos without mutating the model", () => {
   const entries = parseCssDocs(`/** @component button
- * @privateRemarks Internal design detail.
+ * @remarks {@private} - Internal design detail.
  * @todo Internal work item.
  * @todo - Another internal work item.
  */

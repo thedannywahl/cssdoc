@@ -85,6 +85,7 @@ test.each([
   "@tokens --size",
   "@visibility internal",
   "@defaultValue 4px",
+  "@privateRemarks - Internal detail.",
 ])("the removed synonym %s is diagnosed instead of changing the record", (legacy) => {
   const css = `/** @component card\n * ${legacy}\n */\n.card {}`;
   expect(parseCssDocs(css)[0]).toMatchObject({ group: undefined, decorators: [] });
