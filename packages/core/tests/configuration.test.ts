@@ -15,8 +15,7 @@ test("disabling standard tags preserves custom tags and permits selective re-ena
   expect(configuration.tagDefinitions).toContain(custom);
   expect(configuration.isTagSupported(custom)).toBe(true);
   expect(configuration.isTagSupported(component)).toBe(false);
-  const css =
-    "/** @component card\n * @summary Details.\n * @fixture-token --card-color\n */ .card {}";
+  const css = "/** @component card - Details.\n * @fixture-token --card-color\n */ .card {}";
   expect(parseCssDocs(css, { configuration })).toEqual([]);
 
   configuration.setSupportForTags([component, summary], true);

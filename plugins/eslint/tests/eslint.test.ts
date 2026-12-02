@@ -63,7 +63,7 @@ test("the two severity rules share one lint pass and release it after each run",
   try {
     const linter = new Linter();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledOnce();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
     expect(spy).toHaveBeenCalledTimes(2);
   } finally {
@@ -136,7 +136,7 @@ test("the rule accepts tag-scoped severities in host options", () => {
     },
   ];
   const messages = new Linter().verify(
-    "/**\n * @component card\n * @summary - A card.\n */\n.card {}\n.card--busy {}\n.card::part(label) {}",
+    "/**\n * @component card - A card.\n */\n.card {}\n.card--busy {}\n.card::part(label) {}",
     config,
     "test.css",
   );

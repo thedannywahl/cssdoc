@@ -602,7 +602,7 @@ test("renderPage lists a nested @variant group's alternatives under a '(choose o
 
 test("renderPage escapes HTML-unsafe prose", () => {
   const [entry] = parseCssDocs(
-    `/**\n * @component x\n * @summary A <b> & "y" tag &amp; <i>"z"</i>.\n */\n.x { color: red; }`,
+    `/**\n * @component x - A <b> & "y" tag &amp; <i>"z"</i>.\n */\n.x { color: red; }`,
   );
   const html = renderPage(entry);
   expect(html).toContain('A &#x3C;b> &#x26; "y" tag &#x26; &#x3C;i>"z"&#x3C;/i>.');

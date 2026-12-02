@@ -22,7 +22,7 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
     const config = join(out, "cssdoc.json");
     writeFileSync(
       css,
-      "/** @component button\n * @summary Primary action.\n * @example - Example content.\n */ .button {}",
+      "/** @component button - Primary action.\n * @example - Example content.\n */ .button {}",
     );
     writeFileSync(join(out, "excluded.css"), "/** @component excluded */ .excluded {}");
     writeFileSync(

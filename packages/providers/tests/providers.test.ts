@@ -3148,7 +3148,7 @@ test("structure-unknown-selector resolves a cross-file sibling via siblingIndex,
     { modifierConvention: "rscss" },
   );
   const project = createIndex(
-    "/**\n * @component close-button\n * @summary A dismiss control.\n */\n.vendor-close-button {}",
+    "/**\n * @component close-button - A dismiss control.\n */\n.vendor-close-button {}",
     { modifierConvention: "rscss" },
   );
 
@@ -3781,7 +3781,7 @@ test("var(--…) completions include declared custom properties", () => {
 
 test("rule severities: unknown-modifier defaults to warn (BEM), and is off/error configurable", () => {
   const bem = createIndex(
-    `/**\n * @component card\n * @summary A surface.\n */\n.card { color: red; }\n.card--featured { color: blue; }`,
+    `/**\n * @component card - A surface.\n */\n.card { color: red; }\n.card--featured { color: blue; }`,
   );
   const usage = [{ base: "card", tokens: ["card", "card--danger"], token: "card--danger" }];
 

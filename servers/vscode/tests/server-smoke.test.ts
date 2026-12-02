@@ -562,7 +562,7 @@ test("the server applies per-folder project sources and reloads them on change",
   for (const dir of [first, second]) {
     writeFileSync(
       join(dir, "widget.scss"),
-      "/**\n * @component widget\n * @summary Scoped settings\n */\n.widget {}\n",
+      "/**\n * @component widget - Scoped settings\n */\n.widget {}\n",
     );
   }
   const config = (dir: string, glob: string): void =>
@@ -642,7 +642,7 @@ test("the server discovers CSS and keeps workspace folders independent", async (
     writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1}');
     writeFileSync(
       join(dir, "widget.css"),
-      `/**\n * @component widget\n * @summary ${summary}\n */\n.widget {}\n`,
+      `/**\n * @component widget - ${summary}\n */\n.widget {}\n`,
     );
   }
   const { server, request } = ipcServer();
@@ -690,7 +690,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
   const cssUri = pathToFileURL(css).href;
   const htmlUri = pathToFileURL(join(fixture, "page.html")).href;
   const text = (summary: string): string =>
-    `/**\n * @component widget\n * @summary ${summary}\n */\n.widget {}\n`;
+    `/**\n * @component widget - ${summary}\n */\n.widget {}\n`;
   const { server, request } = ipcServer();
   const hover = async (): Promise<string | undefined> =>
     hoverText(
@@ -742,11 +742,11 @@ test("the server retains an open document's project as workspace folders change"
   writeFileSync(join(other, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     join(added, "widget.css"),
-    "/**\n * @component widget\n * @summary Added workspace\n */\n.widget {}\n",
+    "/**\n * @component widget - Added workspace\n */\n.widget {}\n",
   );
   writeFileSync(
     join(other, "widget.css"),
-    "/**\n * @component widget\n * @summary Other workspace\n */\n.widget {}\n",
+    "/**\n * @component widget - Other workspace\n */\n.widget {}\n",
   );
   const { server, request } = ipcServer();
   const uri = pathToFileURL(join(added, "page.html")).href;
@@ -811,7 +811,7 @@ test("the server loads a nested document's provider config without a local style
   mkdirSync(vendor);
   writeFileSync(
     join(vendor, "widget.css"),
-    "/**\n * @component widget\n * @summary Provider widget\n */\n.widget {}\n",
+    "/**\n * @component widget - Provider widget\n */\n.widget {}\n",
   );
   writeFileSync(
     join(consumer, "cssdoc.json"),
@@ -898,12 +898,9 @@ test("definitions from a multi-file index retain their source URI and local line
   writeFileSync(join(fixture, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     alpha,
-    "/**\n * @component alpha\n * @summary First component.\n */\n.alpha { color: red; }\n",
+    "/**\n * @component alpha - First component.\n */\n.alpha { color: red; }\n",
   );
-  writeFileSync(
-    beta,
-    "/**\n * @component beta\n * @summary Second component.\n */\n.beta { color: blue; }\n",
-  );
+  writeFileSync(beta, "/**\n * @component beta - Second component.\n */\n.beta { color: blue; }\n");
   const { server, request } = ipcServer();
   try {
     await request("initialize", {
@@ -935,7 +932,7 @@ test("definitions from a multi-file index retain their source URI and local line
       });
       expect(reply.result).toMatchObject({
         uri: pathToFileURL(file).href,
-        range: { start: { line: 4 } },
+        range: { start: { line: 3 } },
       });
     }
   } finally {

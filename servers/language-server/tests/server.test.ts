@@ -196,7 +196,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -649,7 +649,7 @@ test("the source server handles LSP requests and document lifecycle over streams
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const file = join(dir, "button.css");
   const css =
-    "/** @component button\n * @summary Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
+    "/** @component button - Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -680,12 +680,12 @@ test("the source server handles LSP requests and document lifecycle over streams
 
     const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
       textDocument: { uri },
-      position: { line: 4, character: 2 },
+      position: { line: 3, character: 2 },
     });
     expect(hover.contents.value).toContain("Primary action.");
     const definition = await client.sendRequest<{ uri: string }>("textDocument/definition", {
       textDocument: { uri },
-      position: { line: 4, character: 2 },
+      position: { line: 3, character: 2 },
     });
     expect(definition.uri).toBe(uri);
     const tokens = await client.sendRequest<{ data: number[] }>(
@@ -706,7 +706,7 @@ test("the source server handles LSP requests and document lifecycle over streams
       "textDocument/hover",
       {
         textDocument: { uri },
-        position: { line: 4, character: 2 },
+        position: { line: 3, character: 2 },
       },
     );
     expect(updated.contents.value).toContain("Updated action.");
@@ -793,7 +793,7 @@ test("the source server applies workspace settings and registers watchers", asyn
 test("the source server handles non-file documents and invalid pushed configuration", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
   const file = join(dir, "card.css");
-  const css = "/** @component card\n * @summary A card.\n */\n.card {}";
+  const css = "/** @component card - A card.\n */\n.card {}";
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -829,7 +829,7 @@ test("the source server handles non-file documents and invalid pushed configurat
     });
     const hover = await client.sendRequest<{ contents: { kind: string; value: string } }>(
       "textDocument/hover",
-      { textDocument: { uri }, position: { line: 3, character: 2 } },
+      { textDocument: { uri }, position: { line: 2, character: 2 } },
     );
     expect(hover.contents.kind).toBe("plaintext");
     expect(hover.contents.value).toContain("A card.");
@@ -843,17 +843,17 @@ test("the source server handles non-file documents and invalid pushed configurat
 test.each([
   [
     "styles.scss",
-    "/** @component card\n * @summary From SCSS.\n */\n.card { &:hover { color: red; } }",
+    "/** @component card - From SCSS.\n */\n.card { &:hover { color: red; } }",
     "From SCSS.",
   ],
   [
     "styles.less",
-    "/** @component card\n * @summary From Less.\n */\n.card { &:hover { color: red; } }",
+    "/** @component card - From Less.\n */\n.card { &:hover { color: red; } }",
     "From Less.",
   ],
   [
     "component.vue",
-    "<style>/** @component card\n * @summary From Vue.\n */\n.card { color: red; }</style>",
+    "<style>/** @component card - From Vue.\n */\n.card { color: red; }</style>",
     "From Vue.",
   ],
 ] as const)("indexes %s for host-document hover and definition", async (name, css, summary) => {

@@ -59,15 +59,15 @@ test("reports unknown and removed release stages while accepting configured stag
   configuration.addReleaseStages(["preview"]);
   configuration.removeReleaseStages(["experimental"]);
   const configuredIndex = createIndex(
-    "/** @component preview-card\n * @summary Preview.\n * @stage preview\n */\n.preview-card {}",
+    "/** @component preview-card - Preview.\n * @stage preview\n */\n.preview-card {}",
     { configuration },
   );
   const unknownIndex = createIndex(
-    "/** @component future-card\n * @summary Future.\n * @stage future\n */\n.future-card {}",
+    "/** @component future-card - Future.\n * @stage future\n */\n.future-card {}",
     { configuration },
   );
   const removedIndex = createIndex(
-    "/** @component old-card\n * @summary Old.\n * @stage experimental\n */\n.old-card {}",
+    "/** @component old-card - Old.\n * @stage experimental\n */\n.old-card {}",
     { configuration },
   );
 

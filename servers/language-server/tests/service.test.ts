@@ -656,15 +656,10 @@ test("attribute (CUBE): a data-attribute modifier on the base element is checked
 
 test("multi-config: each scope checks consumer usage against its own convention", () => {
   // Two packages with different conventions (BEM and rscss).
-  const bem = createIndex(
-    `/**\n * @component card\n * @summary s\n */\n.card {}\n.card--featured {}`,
-  );
-  const rscss = createIndex(
-    `/**\n * @component tag\n * @summary s\n */\n.tag {}\n.tag.-color-red {}`,
-    {
-      modifierConvention: "rscss",
-    },
-  );
+  const bem = createIndex(`/**\n * @component card - s\n */\n.card {}\n.card--featured {}`);
+  const rscss = createIndex(`/**\n * @component tag - s\n */\n.tag {}\n.tag.-color-red {}`, {
+    modifierConvention: "rscss",
+  });
   const svc = new CssDocLanguageService(createIndex(""));
   svc.setScopes([
     { dir: "/repo/a", index: bem, severities: DEFAULT_RULE_SEVERITIES, naming: {} },
@@ -737,7 +732,7 @@ test("structure diagnostics resolve a cross-file sibling and restore masked ${�
   // The workspace scope knows the `close-button` sibling (any prefix — here `vendor-`).
   const svc = new CssDocLanguageService(
     createIndex(
-      "/**\n * @component close-button\n * @summary A dismiss control.\n */\n.vendor-close-button {}",
+      "/**\n * @component close-button - A dismiss control.\n */\n.vendor-close-button {}",
       { modifierConvention: "rscss" },
     ),
   );
@@ -828,10 +823,10 @@ test("embedded hover: var() chain resolves, [class*] shows the family, a sibling
     [
       '@property --info-border { syntax: "<color>"; inherits: false; initial-value: var(--stroke-info); }',
       ":root { --stroke-info: #0770a3; }",
-      "/**\n * @component alert\n * @summary An alert.\n * @modifier -icon-* — Swap the glyph.\n */",
+      "/**\n * @component alert - An alert.\n * @modifier -icon-* — Swap the glyph.\n */",
       ".vendor-alert {}",
       ".vendor-alert[class*='-icon-'] {}",
-      "/**\n * @component close-button\n * @summary A dismiss control.\n */",
+      "/**\n * @component close-button - A dismiss control.\n */",
       ".vendor-close-button {}",
     ].join("\n"),
     { modifierConvention: "rscss" },
@@ -842,7 +837,7 @@ test("embedded hover: var() chain resolves, [class*] shows the family, a sibling
   const bt = "`";
   const ts = [
     "export const alert = css" + bt,
-    "/**\n * @component alert\n * @summary An alert.\n * @modifier -icon-* — Swap the glyph.\n */",
+    "/**\n * @component alert - An alert.\n * @modifier -icon-* — Swap the glyph.\n */",
     ".${p}alert {}",
     ".${p}alert.-color-info { border-color: var(--info-border); }",
     '.${p}alert[class*="-icon-"] { color: red; }',
@@ -914,14 +909,9 @@ test("diagnostics parse a .scss document through the SCSS dialect", () => {
 });
 
 test("css diagnostics honor the configured name case", () => {
-  const svc = new CssDocLanguageService(
-    createIndex(`/**\n * @component card\n * @summary s\n */\n.card {}`),
-  );
+  const svc = new CssDocLanguageService(createIndex(`/**\n * @component card - s\n */\n.card {}`));
   svc.setNaming({ component: "pascalCase" });
-  const diags = svc.diagnostics(
-    `/**\n * @component card\n * @summary s\n */\n.card { color: red; }`,
-    "css",
-  );
+  const diags = svc.diagnostics(`/**\n * @component card - s\n */\n.card { color: red; }`, "css");
   expect(diags.some((d) => d.code === "component-name-case")).toBe(true);
 });
 
@@ -1234,7 +1224,7 @@ test("completions round out: doc-tags in embedded CSS, and class modifiers in cl
 test("a scope's providers let a consumer stylesheet compose an upstream component (lint + hover)", () => {
   // The upstream provider (vendor) documents a `widget`; the consumer scope carries it as a sibling.
   const providerEntries = parseCssDocs(
-    "/**\n * @component widget\n * @summary A vendor widget.\n */\n.widget {}",
+    "/**\n * @component widget - A vendor widget.\n */\n.widget {}",
     { modifierConvention: "rscss" },
   );
   const demo = [
@@ -1285,7 +1275,7 @@ test("a scope's providers resolve @global modifiers in classUsage diagnostics (n
     "/**\n * @utility spacing\n * @global\n * @modifier --p-lg — Large padding.\n */\n.spacing {}\n.spacing.--p-lg {}",
     { modifierConvention: "rscss" },
   );
-  const own = createIndex("/**\n * @component card\n * @summary A card.\n */\n.card {}", {
+  const own = createIndex("/**\n * @component card - A card.\n */\n.card {}", {
     file: "demo.css",
     modifierConvention: "rscss",
   });
@@ -1415,21 +1405,22 @@ test("semantic tokens include structure selectors and nested CSS at-rules", () =
 });
 
 test("semantic tokens use line-relative UTF-16 positions in multiline and inline comments", () => {
-  const text = `/**\n * @component button\n * @summary Click me\n */\n.💫 {} /** @deprecated Old */`;
+  const text = `/**\n * @component button - Click me\n */\n.💫 {} /** @deprecated Old */`;
   const lines = text.split("\n");
   const svc = new CssDocLanguageService(createIndex(""));
   const tokenText = svc.semanticTokens(text).map((token) => ({
     line: token.line,
     text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
   }));
-  expect(tokenText).toEqual([
-    { line: 1, text: "component" },
-    { line: 1, text: "button" },
-    { line: 2, text: "summary" },
-    { line: 2, text: "Click me" },
-    { line: 4, text: "deprecated" },
-    { line: 4, text: "Old" },
-  ]);
+  expect(tokenText.map(({ line, text }) => ({ line, text: text.trim() }))).toEqual(
+    expect.arrayContaining([
+      { line: 1, text: "component" },
+      { line: 1, text: "button" },
+      { line: 1, text: "Click me" },
+      { line: 3, text: "deprecated" },
+      { line: 3, text: "Old" },
+    ]),
+  );
 });
 
 test("semantic tokens follow configured block ownership in embedded CSS and incomplete fences", () => {

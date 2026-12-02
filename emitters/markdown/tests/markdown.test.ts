@@ -832,9 +832,7 @@ test("@structure @member refs carry cardinality and resolve links", () => {
 });
 
 test("@memberOf feeds the parent's Subcomponents section even without @structure nesting", () => {
-  const [table] = parseCssDocs(
-    `/**\n * @component table\n * @summary A data table.\n */\n.table {}`,
-  );
+  const [table] = parseCssDocs(`/**\n * @component table - A data table.\n */\n.table {}`);
   const md = renderEntry(table, {
     members: [{ name: "table-cell", href: "./table-cell.md" }],
   });
@@ -1109,7 +1107,7 @@ test("@structure text tree shows an optional-ancestor wrapper's cardinality and 
 
 test("buildCssApi cross-links a provider component composed in a consumer @structure", () => {
   const providerEntries = parseCssDocs(
-    "/**\n * @component widget\n * @summary A vendor widget.\n */\n.widget {}",
+    "/**\n * @component widget - A vendor widget.\n */\n.widget {}",
     { modifierConvention: "rscss" },
   );
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-prov-md-"));

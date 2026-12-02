@@ -412,10 +412,10 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
   );
   writeFileSync(
     join(dir, "vendor", "vendor.css"),
-    "/**\n * @component widget\n * @summary A widget.\n */\n.widget {}\n.widget.-size-sm {}",
+    "/**\n * @component widget - A widget.\n */\n.widget {}\n.widget.-size-sm {}",
   );
   // A published model.json snapshot — no source, no convention needed.
-  const model = parseCssDocs("/**\n * @component chip\n * @summary A chip.\n */\n.chip {}");
+  const model = parseCssDocs("/**\n * @component chip - A chip.\n */\n.chip {}");
   writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
   writeFileSync(
     join(dir, "cssdoc.json"),
@@ -447,7 +447,7 @@ test("resolveProviders validates complete models before prefix rewriting", () =>
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-model-"));
   try {
     const entry: CssDocEntry = {
-      ...parseCssDocs("/** @component widget\n * @summary - A provider widget.\n */ .widget {}")[0],
+      ...parseCssDocs("/** @component widget - A provider widget.\n */ .widget {}")[0],
       global: true,
       modifiers: [
         {
@@ -677,7 +677,7 @@ test("resolveProviders expands stylesheet globs and reports unmatched patterns",
 test("resolveProviders' prefix rewrite is verbatim — no separator assumed or added", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-prov-prefix-"));
   const model = parseCssDocs(
-    "/**\n * @component alert\n * @summary An alert.\n * @modifier -color-danger — Danger.\n */\n.vendor-alert { color: var(--vendor-alert-color); }\n.vendor-alert.-color-danger {}",
+    "/**\n * @component alert - An alert.\n * @modifier -color-danger — Danger.\n */\n.vendor-alert { color: var(--vendor-alert-color); }\n.vendor-alert.-color-danger {}",
   );
   writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
 
