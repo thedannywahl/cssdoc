@@ -97,6 +97,26 @@ test("public JSON projects private links before aggregate, record, and index out
   ).toThrow(/Cannot establish reference visibility/u);
 });
 
+test("public JSON omits inherited private-base prose while internal output retains it", () => {
+  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
+ * @example - Secret example.
+ */ .base {}
+/** @component child
+ * @extends base
+ */ .child {}`);
+  const publicEntries = parseModel(renderJson(entries));
+  expect(publicEntries).toHaveLength(1);
+  expect(publicEntries[0].name).toBe("child");
+  expect(publicEntries[0].summary).toBeUndefined();
+  expect(publicEntries[0].examples).toEqual([]);
+  expect(JSON.stringify(publicEntries)).not.toContain("Secret");
+  const internalEntries = parseModel(renderJson(entries, { includePrivate: true }));
+  expect(internalEntries.find(({ name }) => name === "child")?.summary).toBe("Secret summary.");
+  expect(internalEntries.find(({ name }) => name === "child")?.examples[0].text).toBe(
+    "Secret example.",
+  );
+});
+
 test("public JSON projects metadata-free legacy examples", () => {
   const css = `/** @component visible
  * @example See {@link component:card}.
