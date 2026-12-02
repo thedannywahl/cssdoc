@@ -863,6 +863,20 @@ test("reports removed summary-conflict directives without changing their scope",
   ).toBe(true);
 });
 
+test("reports removed tags in scoped directives without broadening the suppression", () => {
+  const source = "/* cssdoc-disable empty-prose(@summary, modifier) */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(result.content).toBe(source);
+  const issue = result.report.files[0]?.issues.find((item) =>
+    item.reason.includes('Directive tag "@summary"'),
+  );
+  expect(issue?.code).toBe("unsupported-legacy-syntax");
+  expect(source.slice(issue?.range?.start, issue?.range?.end)).toBe("@summary");
+});
+
 test.each([
   "summary",
   "privateRemarks",

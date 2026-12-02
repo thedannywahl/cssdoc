@@ -1630,6 +1630,18 @@ function inspectDirectiveRules(source: string): {
       });
     }
   }
+  for (const token of highlightDirectives(source, true)) {
+    if (token.role !== "directiveTag") continue;
+    const tag = source.slice(token.start, token.end);
+    const bare = tag.startsWith("@") ? tag.slice(1) : tag;
+    if (!LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) continue;
+    issues.push({
+      code: "unsupported-legacy-syntax",
+      reason: `Directive tag "${tag}" was removed; review the suppression scope.`,
+      start: token.start,
+      end: token.end,
+    });
+  }
   return { edits, issues };
 }
 
