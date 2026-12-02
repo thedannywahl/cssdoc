@@ -1,6 +1,5 @@
 /**
- * @component button
- * @summary A button.
+ * @component button - A button.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button {
