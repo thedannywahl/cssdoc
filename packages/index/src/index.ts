@@ -30,6 +30,7 @@ import {
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   containsStyleRule,
+  docCommentPreludeRange,
   isCssDocComment,
   ModifierMatcher,
   parseCssDocs,
@@ -344,6 +345,8 @@ export interface RecordInfo {
   span?: SourceSpan;
   /** The doc comment span (for diagnostics and directives). */
   docCommentSpan?: SourceSpan;
+  /** First nonempty authored text before the comment's first tag, when present. */
+  docPreludeSpan?: SourceSpan;
   /** Source-preserving doc-comment blocks, including unknown and disabled tags. */
   authoredDocTags?: readonly AuthoredDocTag[];
   /** The rule span (for definitions). */
@@ -1339,10 +1342,19 @@ function createBuild(
   );
   const docSpan = spanOf(node);
   const sourceBase = docSpan?.start;
+  const prelude = docCommentPreludeRange(raw, doc.blocks);
   return {
     entry,
     span: docSpan,
     docCommentSpan: docSpan,
+    ...(prelude && sourceBase
+      ? {
+          docPreludeSpan: {
+            start: sourcePositionAt(raw, prelude.start, sourceBase),
+            end: sourcePositionAt(raw, prelude.end, sourceBase),
+          },
+        }
+      : {}),
     authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration, entry),
     memberSpans: new Map(),
     cssPropertyRegistrations: new Map(),
@@ -1384,6 +1396,7 @@ function sourceSpansFromBuild(build: Build | undefined) {
   return {
     span: build?.span,
     docCommentSpan: build?.docCommentSpan,
+    docPreludeSpan: build?.docPreludeSpan,
     authoredDocTags: build?.authoredDocTags,
     selectorSources: build?.selectorSources,
     ruleSpan: build?.ruleSpan,

@@ -1759,6 +1759,18 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     }),
   );
   return [
+    ...index.records.flatMap((recordInfo) =>
+      recordInfo.docPreludeSpan
+        ? [
+            grammarDiagnostic(
+              "unattached-prose",
+              "Text before the first block tag isn't attached to documentation.",
+              recordInfo.entry.name,
+              recordInfo.docPreludeSpan,
+            ),
+          ]
+        : [],
+    ),
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
     ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(consumedTokenSurfaceDiagnostics),

@@ -748,6 +748,14 @@
             null
           ]
         },
+        "unattached-prose": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ]
+        },
         "surface-not-found": {
           "enum": [
             "off",
@@ -1216,6 +1224,14 @@
                 ]
               },
               "empty-prose": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
+              "unattached-prose": {
                 "enum": [
                   "off",
                   "warn",
@@ -1720,6 +1736,14 @@
                   null
                 ]
               },
+              "unattached-prose": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ]
+              },
               "surface-not-found": {
                 "enum": [
                   "off",
@@ -2188,6 +2212,14 @@
                       ]
                     },
                     "empty-prose": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ]
+                    },
+                    "unattached-prose": {
                       "enum": [
                         "off",
                         "warn",

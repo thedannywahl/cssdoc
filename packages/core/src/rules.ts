@@ -35,6 +35,7 @@ export const RULE_CATALOG = {
   "invalid-inline-tag": { severity: "warn", applicability: "authoring" },
   "unknown-inline-tag": { severity: "warn", applicability: "authoring" },
   "empty-prose": { severity: "warn", applicability: "authoring" },
+  "unattached-prose": { severity: "warn", applicability: "authoring" },
   "surface-not-found": { severity: "warn", applicability: "authoring" },
   "ambiguous-surface": { severity: "warn", applicability: "authoring" },
   "undocumented-surface": { severity: "warn", applicability: "authoring" },

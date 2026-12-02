@@ -162,6 +162,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "A tag that allows one occurrence appears more than once, including through an alias.",
   ],
   "empty-prose": ["doc-comments", "A prose tag has no description."],
+  "unattached-prose": ["doc-comments", "Text appears before the first block tag."],
   "inheritance-cycle": [
     "structure-and-record-relationships",
     "An annotation inheritance chain resolves back to an earlier annotation.",

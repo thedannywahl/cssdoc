@@ -570,6 +570,38 @@ test("authored grammar and surface diagnostics retain their canonical tag withou
   ]);
 });
 
+test("reports prose before the first block tag with its source location", () => {
+  const sourceIndex = createIndex(
+    "/**\r\n * Introductory text.\r\n * @component card - Card.\r\n */\r\n.card {}",
+  );
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "unattached-prose");
+  expect(diagnostics).toMatchObject([
+    {
+      span: { start: { line: 2, column: 4 }, end: { line: 2, column: 22 } },
+    },
+  ]);
+  expect(
+    lintModel(sourceIndex, resolveRuleSeverities({ "unattached-prose": "off" })).filter(
+      ({ rule }) => rule === "unattached-prose",
+    ),
+  ).toEqual([]);
+  expect(
+    lintModel(createIndex("/** @component card - Card. */\n.card {}")).filter(
+      ({ rule }) => rule === "unattached-prose",
+    ),
+  ).toEqual([]);
+  expect(
+    lintModel(createIndex("/** First line.\n * @component card - Card.\n */\n.card {}")).filter(
+      ({ rule }) => rule === "unattached-prose",
+    ),
+  ).toMatchObject([{ span: { start: { line: 1, column: 5 }, end: { line: 1, column: 16 } } }]);
+  expect(
+    lintModel(createIndex("/**\n *\n * @component card - Card.\n */\n.card {}")).filter(
+      ({ rule }) => rule === "unattached-prose",
+    ),
+  ).toEqual([]);
+});
+
 test("modifier header metadata requires appropriate arguments and a deprecation marker", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @modifier .button--a {@interaction unexpected} - A.

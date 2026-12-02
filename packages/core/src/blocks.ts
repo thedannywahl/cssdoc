@@ -62,6 +62,29 @@ export interface DocCommentSegment {
 }
 
 /**
+ * Find the first nonempty authored line before the first block tag.
+ *
+ * @param raw - The original doc comment.
+ * @param blocks - Blocks collected from the comment.
+ * @returns A source-relative range, or `undefined` if no leading prose exists.
+ */
+export function docCommentPreludeRange(
+  raw: string,
+  blocks: readonly DocCommentBlock[],
+): { start: number; end: number } | undefined {
+  const firstTag = blocks[0]?.start;
+  if (firstTag === undefined) return undefined;
+  for (const line of frameCommentLines(raw, "framed")) {
+    if (line.start >= firstTag) break;
+    const text = line.text.slice(0, firstTag - line.start);
+    const start = text.length - text.trimStart().length;
+    const end = text.trimEnd().length;
+    if (start < end) return { start: line.start + start, end: line.start + end };
+  }
+  return undefined;
+}
+
+/**
  * Find fenced code lines in collected doc blocks, independently of prose mode.
  *
  * @param blocks - Blocks produced by {@link collectDocCommentBlocks}.
