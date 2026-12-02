@@ -54,6 +54,15 @@ test("hovers escape authored HTML while preserving trusted markup and Markdown c
   expect(func.completions(index)[0].documentation).toContain("&lt;img");
 });
 
+test("record hovers render missing prose references as labels", () => {
+  const index = createIndex("/** @component button - See {@link elsewhere}. */ .button {}");
+
+  const hover = hoverForClass("button", "button", index)?.contents;
+
+  expect(hover).toContain("See elsewhere.");
+  expect(hover).not.toContain("{@link");
+});
+
 test("reports unknown and removed release stages while accepting configured stages", () => {
   const configuration = new CssDocConfiguration();
   configuration.addReleaseStages(["preview"]);

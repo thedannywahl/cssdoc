@@ -156,7 +156,7 @@ test("public JSON projects metadata-free legacy examples", () => {
   expect(JSON.stringify(visible)).not.toContain("component:card");
 });
 
-test("public JSON excludes private numeric annotations and references", () => {
+test("public JSON omits private annotation prose while preserving reference identity", () => {
   const entries = parseCssDocs(`/** @component card
  * @annotation 1 - Public explanation.
  * @annotation 2 {@private} - Private explanation.
@@ -165,7 +165,7 @@ test("public JSON excludes private numeric annotations and references", () => {
  */ .card {}`);
   const output = parseModel(renderJson(entries))[0];
   expect(output.annotations).toEqual([{ ref: 1, text: "Public explanation." }]);
-  expect(output.refs).toEqual([1]);
+  expect(output.refs).toEqual([1, { ref: 2, attachment: "record" }]);
   expect(JSON.stringify(output)).not.toContain("Private");
   expect(renderJson(entries, { includePrivate: true })).toContain("Private reference.");
 });
