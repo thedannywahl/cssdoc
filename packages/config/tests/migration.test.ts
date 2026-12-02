@@ -847,6 +847,22 @@ test("reports removed summary-conflict rule settings in global and override scop
   ).toHaveLength(2);
 });
 
+test("reports removed summary-conflict directives without changing their scope", () => {
+  const source = "/* cssdoc-disable record-summary-conflict */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(result.content).toBe(source);
+  expect(
+    result.report.files[0]?.issues.some(
+      (issue) =>
+        issue.code === "unsupported-legacy-syntax" &&
+        issue.reason.includes("record-summary-conflict"),
+    ),
+  ).toBe(true);
+});
+
 test.each([
   "summary",
   "privateRemarks",
@@ -1527,6 +1543,54 @@ test.each(["eslint", "stylelint"] as const)(
     expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe('"unknown-modifier"');
   },
 );
+
+test.each(["eslint", "stylelint"] as const)(
+  "reports removed summary settings in %s tag-scoped host options",
+  (host) => {
+    const source = JSON.stringify({
+      rules: {
+        "cssdoc/valid-doc-comments": [
+          host === "eslint" ? "warn" : true,
+          {
+            ruleSeveritiesByTag: {
+              summary: { "empty-prose": "error" },
+              component: { "record-summary-conflict": "off" },
+            },
+          },
+        ],
+      },
+    });
+    const result = migrateCssDocHostConfigText(source, {
+      host,
+      sourceVersion: "0.20.x",
+      path: host === "eslint" ? "eslint.config.json" : ".stylelintrc.json",
+    });
+    expect(result.content).toBe(source);
+    const issues = result.report.files[0]?.issues ?? [];
+    expect(result.report.files[0]?.status).toBe("needs-review");
+    expect(issues.some((issue) => issue.reason.includes('"summary"'))).toBe(true);
+    expect(issues.some((issue) => issue.reason.includes('"record-summary-conflict"'))).toBe(true);
+  },
+);
+
+test("reports a removed summary-conflict host rule once", () => {
+  const source = JSON.stringify({
+    rules: {
+      "cssdoc/valid-doc-comments": [true, { rules: { "record-summary-conflict": "error" } }],
+    },
+  });
+  const result = migrateCssDocHostConfigText(source, {
+    host: "stylelint",
+    sourceVersion: "0.20.x",
+    path: ".stylelintrc.json",
+  });
+  expect(result.content).toBe(source);
+  expect(
+    result.report.files[0]?.issues.filter((issue) =>
+      issue.reason.includes('"record-summary-conflict"'),
+    ),
+  ).toHaveLength(1);
+});
 
 test("reports dynamic host configs without changing their source", () => {
   const source = "export default { rules: buildCssDocRules() };";

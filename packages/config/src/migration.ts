@@ -3560,6 +3560,23 @@ function migrateHostRuleOptions(
   return content;
 }
 
+/** Reports host tag scopes that have no equivalent in the 1.0 grammar. */
+function reportRemovedHostTagSettings(
+  source: string,
+  options: Record<string, unknown>,
+  optionsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  if (!isRecord(options.ruleSeveritiesByTag)) return;
+  for (const key of Object.keys(options.ruleSeveritiesByTag)) {
+    const bare = key.startsWith("@") ? key.slice(1) : key;
+    if (LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) {
+      reportRemovedTagSetting(source, key, optionsPath, path, issues);
+    }
+  }
+}
+
 /** Reports unknown or usage-only names in supported host rule-option maps. */
 function reportUnknownHostRuleOptions(
   source: string,
@@ -3569,8 +3586,11 @@ function reportUnknownHostRuleOptions(
   issues: CssDocConfigMigrationIssue[],
 ): void {
   for (const { options, path: optionsPath } of locations) {
+    reportRemovedSummaryConflictRule(source, options, optionsPath, path, issues);
+    reportRemovedHostTagSettings(source, options, optionsPath, path, issues);
     if (!isRecord(options.rules)) continue;
     for (const rule of Object.keys(options.rules)) {
+      if (rule === "record-summary-conflict") continue;
       if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
       issues.push(
         migrationIssue(
