@@ -37,6 +37,7 @@ import {
   type Diagnostic,
   type HoverDetail,
   type HoverPresentation,
+  type HoverReferenceContext,
   type HoverSectionOrder,
   type HoverSections,
   type NamingRules,
@@ -925,6 +926,8 @@ export interface ConfigScope {
     source: string,
     index: CssDocIndex,
   ) => { siblingIndex: CssDocIndex; referenceLookup: ReferenceLookup; complete: boolean };
+  /** Project-aware destinations and original scopes for hover references. */
+  hoverReferences?: () => HoverReferenceContext;
   /** Whether configured provider records are complete enough to report definitive misses. */
   providerScopeComplete?: boolean;
   /** A provider component's doc-page URL, from its `baseHref` (for cross-links). */
@@ -1379,6 +1382,9 @@ export class CssDocLanguageService {
       this.hoverSectionOrder,
       exampleFilter,
       this.hoverPresentation,
+      scope.index === governing.siblingIndex && !governing.index.componentForClass(base)
+        ? undefined
+        : scope.hoverReferences?.(),
     );
     return hover ? { contents: hover.contents } : undefined;
   }
@@ -1425,6 +1431,7 @@ export class CssDocLanguageService {
         this.hoverSectionOrder,
         exampleFilter,
         this.hoverPresentation,
+        this.scopeForPath(path).hoverReferences?.(),
       );
       return h ? card(h.contents) : undefined;
     };

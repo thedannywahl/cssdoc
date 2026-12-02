@@ -367,6 +367,10 @@ class LanguageServer {
           : this.projectDefinitionIndexes(group),
       siblingIndex,
       lintContext: (path, source, current) => this.projectContext(group, path, source, current),
+      hoverReferences:
+        group.configFile.fileNotFound || group.configFile.hasErrors
+          ? undefined
+          : () => this.projectHoverReferences(group),
       providerScopeComplete: !group.configFile.hasErrors && providers.complete,
       providerHref: providers.href,
       severities: resolveRuleSeverities(defaultPolicy.rules),
@@ -383,6 +387,18 @@ class LanguageServer {
       },
       naming: resolveNaming(defaultPolicy.naming),
       structureIgnore: defaultPolicy.structureIgnore,
+    };
+  }
+
+  private projectHoverReferences(group: ScopeGroup) {
+    const project = this.loadProject(group.configFile, this.documentOverrides());
+    this.reportProjectErrors(group.configFile.filePath, project.messages);
+    return {
+      baseHref: group.configFile.render.baseHref ?? "/",
+      extension: ".md",
+      destinations: group.configFile.render.destinations,
+      providers: project.providers,
+      lookupFor: project.lookupFor,
     };
   }
 

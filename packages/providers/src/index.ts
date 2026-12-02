@@ -48,8 +48,6 @@ import {
   stateUsage,
   type HoverReferenceContext,
 } from "./aspects.ts";
-
-export type { HoverReferenceContext } from "./aspects.ts";
 import {
   DEFAULT_RULE_SEVERITIES,
   type Completion,
@@ -67,6 +65,8 @@ import {
   type UsageOptions,
   hasExplicitRuleSeverity,
 } from "./types.ts";
+
+export type { HoverReferenceContext } from "./aspects.ts";
 
 /** SemVer 2.0.0, including valid prerelease and build identifiers. */
 const SEMVER_VERSION: RegExp =

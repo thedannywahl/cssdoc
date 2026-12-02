@@ -196,7 +196,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -305,6 +305,54 @@ test("unselected documents use an incomplete reference scope", async () => {
     });
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("hover links inherited provider prose using the consumer's configured prefix", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-hover-reference-"));
+  const uri = pathToFileURL(join(dir, "page.html")).href;
+  writeFileSync(
+    join(dir, "cssdoc.json"),
+    JSON.stringify({
+      configVersion: 1,
+      sources: ["consumer.css"],
+      providers: [{ id: "ui", path: "./provider.css", baseHref: "https://example.test/docs/" }],
+    }),
+  );
+  writeFileSync(
+    join(dir, "consumer.css"),
+    "/** @component child\n * @extends provider(ui)::component:base\n */ .child {}",
+  );
+  writeFileSync(
+    join(dir, "provider.css"),
+    "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
+  );
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "html", version: 1, text: '<div class="child"></div>' },
+    });
+    const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
+      textDocument: { uri },
+      position: { line: 0, character: 13 },
+    });
+    expect(hover.contents.value).toContain("[Button](https://example.test/docs/button.md)");
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
