@@ -463,6 +463,19 @@ const CROSS_HOST_FILES = [
     expectedRules: ["cssdoc-directive"],
     expectedSeverities: ["error"],
   },
+  {
+    path: "directive-scoped.css",
+    source: [
+      "/** @component card",
+      " * @summary - A card.",
+      " */",
+      ".card {}",
+      "/* cssdoc-disable-next-line undocumented-surface(modifier) */",
+      ".card--busy, .card__part {}",
+    ].join("\n"),
+    expectedRules: ["undocumented-surface"],
+    expectedSeverities: ["warning"],
+  },
 ] as const;
 
 const CROSS_HOST_CONFIG = {
@@ -688,6 +701,9 @@ test("CLI, language service, Stylelint, and ESLint agree on a shared configured 
       }),
     );
 
+    expect(
+      hostResults.find(({ path }) => path === "directive-scoped.css")?.hosts[0][1][0].message,
+    ).toContain('Part ".card__part"');
     for (const { path, hosts } of hostResults) {
       const expected = signatures(hosts[0][1]);
       for (const [host, diagnostics] of hosts.slice(1)) {
