@@ -3107,12 +3107,19 @@ function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
   };
 }
 
-/** Reports migrated surface subjects that the 1.0 parser cannot recognize. */
-function migratedSurfaceIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
+/** Reports source-local grammar errors without assuming project reference completeness. */
+function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
   const index = createIndex(source);
+  const grammarErrors = new Set([
+    "malformed-tag-header",
+    "missing-prose-divider",
+    "duplicate-singleton-tag",
+    "duplicate-singleton-metadata",
+    "invalid-surface-subject",
+  ]);
   return lintModel(index).flatMap((diagnostic) => {
-    if (diagnostic.rule !== "invalid-surface-subject" || diagnostic.span === undefined) return [];
-    const range = sourceRangeForSpan(source, diagnostic.span);
+    if (!grammarErrors.has(diagnostic.rule)) return [];
+    const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) {
       throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
     }
@@ -3260,7 +3267,7 @@ export function migrateCssDocDirectivesText(
     path,
   );
   const issues = syntax.parseable
-    ? [...migrated.issues, ...migratedSurfaceIssues(migrated.content, path)]
+    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path)]
     : migrated.issues;
   return migrationOutcome(source, migrated.content, path, sourceVersion, beforeSha256, issues);
 }

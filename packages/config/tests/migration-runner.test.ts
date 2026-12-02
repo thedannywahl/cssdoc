@@ -592,7 +592,9 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     const issueCodes = sourceFile?.issues.map(({ code }) => code);
     expect(issueCodes).toContain("ambiguous-legacy-syntax");
     expect(issueCodes).toContain("manual-integration-update");
-    expect(issueCodes).not.toContain("unsupported-legacy-syntax");
+    expect(sourceFile?.issues.some(({ reason }) => reason.includes("missing-prose-divider"))).toBe(
+      true,
+    );
     expect(
       sourceFile?.issues.some(({ reason }) => reason.includes('remark kind "troubleshooting"')),
     ).toBe(true);

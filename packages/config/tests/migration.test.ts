@@ -155,6 +155,30 @@ test("maps post-migration surface issues after earlier edits and keeps them on r
   ).toEqual(result.report);
 });
 
+test("reports source-local 1.0 grammar errors without treating unresolved references as missing", () => {
+  const source = [
+    "/** @component tab",
+    " * @summary A tab.",
+    " * @since 1.0",
+    " * @since 2.0",
+    " * @see {@link other-file}",
+    " */",
+    ".tab {}",
+  ].join("\r\n");
+  const options = { sourceVersion: "0.20.x", path: "tab.css" } as const;
+  const result = migrateCssDocDirectivesText(source, options);
+  const file = result.report.files[0];
+  expect(file.issues).toHaveLength(1);
+  expect(file.issues[0].code).toBe("unsupported-legacy-syntax");
+  expect(file.issues[0].reason).toContain("duplicate-singleton-tag");
+  expect(result.content.slice(file.issues[0].range?.start, file.issues[0].range?.end)).toContain(
+    "@since 2.0",
+  );
+  expect(
+    migrateCssDocDirectivesText(result.content, { ...options, previousFile: file }).report,
+  ).toEqual(result.report);
+});
+
 test("does not report a valid migrated surface subject", () => {
   const source = `/** @component tab
  * @part .tab__icon icon - Icon.
@@ -1078,10 +1102,10 @@ test("reports a legacy summary when the record already has a summary", () => {
   });
 
   expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
-  });
+  expect(result.report.files[0].status).toBe("needs-review");
+  expect(
+    result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
+  ).toBe(true);
 });
 
 test("reports legacy property syntax and defaults without conflating registered initial values", () => {
@@ -1124,10 +1148,10 @@ test("reports multiline legacy summaries without moving or dropping their prose"
   });
 
   expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
-  });
+  expect(result.report.files[0].status).toBe("needs-review");
+  expect(
+    result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
+  ).toBe(true);
   expect(result.report.files[0]?.issues[0]?.reason).toContain("spans multiple lines");
 });
 
