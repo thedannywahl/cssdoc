@@ -93,7 +93,7 @@ function runOxlint(): OxlintDiagnostic[] {
 
 function runEslint(): string[] {
   const code = `export const Button = () => <button className="button -bogus" />;\n`;
-  const linter = new Linter();
+  const linter = new Linter({ cwd: FIXTURE_DIR });
   return linter
     .verify(
       code,
@@ -107,14 +107,11 @@ function runEslint(): string[] {
           },
           plugins: { cssdoc: plugin },
           rules: {
-            "cssdoc/valid-class-usage": [
-              "error",
-              { css: [resolve(FIXTURE_DIR, "components.css")], modifierConvention: "rscss" },
-            ],
+            "cssdoc/valid-class-usage": "error",
           },
         },
       ],
-      "test.jsx",
+      resolve(FIXTURE_DIR, "test.jsx"),
     )
     .map((m) => m.message);
 }

@@ -65,18 +65,14 @@ test("plugin.configs.classUsage() returns config for JS and HTML files", () => {
   expect(result[1].files).toContain("**/*.html");
 });
 
-test("plugin.configs.classUsage() with options passes css option to rules", () => {
-  const result = plugin.configs.classUsage({ css: ["dist/components.css"] });
+test("plugin.configs.classUsage() enables class usage checks", () => {
+  const result = plugin.configs.classUsage();
   const rules = record(result[0].rules);
-  const classUsageRule = rules["cssdoc/valid-class-usage"];
-  expect(Array.isArray(classUsageRule)).toBe(true);
-  if (!Array.isArray(classUsageRule)) throw new TypeError("Expected rule options");
-  const ruleConfig = record(classUsageRule[1]);
-  expect(ruleConfig.css).toEqual(["dist/components.css"]);
+  expect(rules["cssdoc/valid-class-usage"]).toBe("warn");
 });
 
 test("plugin.configs.full() combines recommended and classUsage", () => {
-  const result = plugin.configs.full({ css: ["dist/components.css"] });
+  const result = plugin.configs.full();
   // Should have recommended config + classUsage configs (3 total: 1 from recommended + 2 from classUsage)
   expect(result).toHaveLength(3);
 });
@@ -280,31 +276,8 @@ test.each(["doc-errors", "doc-warnings"])("%s schema has all expected properties
   expect(properties.structureIgnore).toBeDefined();
 });
 
-test("valid-class-usage schema has proper structure", () => {
-  const rule = plugin.rules["valid-class-usage"];
-  const schema = record(rule.meta.schema[0]);
-  expect(schema.type).toBe("object");
-  expect(schema.properties).toBeDefined();
-  expect(schema.additionalProperties).toBe(false);
-});
-
-test("valid-class-usage schema requires css option", () => {
-  const rule = plugin.rules["valid-class-usage"];
-  const schema = record(rule.meta.schema[0]);
-  expect(schema.required).toContain("css");
-});
-
-test("valid-class-usage schema has css property definition", () => {
-  const rule = plugin.rules["valid-class-usage"];
-  const cssProp = record(record(record(rule.meta.schema[0]).properties).css);
-  expect(cssProp.type).toBe("array");
-  expect(cssProp.items).toBeDefined();
-});
-
-test("valid-class-usage schema has modifierConvention property", () => {
-  const rule = plugin.rules["valid-class-usage"];
-  const properties = record(record(rule.meta.schema[0]).properties);
-  expect(properties.modifierConvention).toBeDefined();
+test("valid-class-usage takes no separate project options", () => {
+  expect(plugin.rules["valid-class-usage"].meta.schema).toEqual([]);
 });
 
 // ── Plugin Rules Export ─────────────────────────────────────────────────────────────────────────

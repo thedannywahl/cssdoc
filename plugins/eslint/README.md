@@ -56,8 +56,9 @@ presets were removed: use `recommended` and set your chosen severities in `cssdo
 
 ## Checking class usage (JSX + HTML)
 
-Point `valid-class-usage` at your compiled CSS with the `css` option. It resolves the base component
-class among an element's tokens, then validates each `-modifier` against that component:
+`valid-class-usage` loads the nearest `cssdoc.json` project, including its configured sources and
+providers. It resolves the base component class among an element's tokens, then validates each
+modifier against that component:
 
 ```js
 // eslint.config.js
@@ -69,21 +70,21 @@ export default [
     files: ["**/*.jsx", "**/*.tsx"],
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { cssdoc },
-    rules: { "cssdoc/valid-class-usage": ["warn", { css: ["dist/components.css"] }] },
+    rules: { "cssdoc/valid-class-usage": "warn" },
   },
   {
     files: ["**/*.html"],
     languageOptions: { parser: html },
     plugins: { cssdoc },
-    rules: { "cssdoc/valid-class-usage": ["warn", { css: ["dist/components.css"] }] },
+    rules: { "cssdoc/valid-class-usage": "warn" },
   },
 ];
 ```
 
 A `-modifier` on an element with no documented component among its classes is left alone, so unrelated
 utility classes never trip the rule.
-The nearest `cssdoc.json` supplies the tag vocabulary and default modifier convention for the CSS
-index; an explicit `modifierConvention` rule option takes precedence.
+The project configuration supplies the tag vocabulary and modifier convention. Without a governing
+configuration, the rule doesn't report class usage diagnostics.
 
 ## Running under oxlint
 
@@ -97,7 +98,7 @@ name, so no alias is required:
 {
   "jsPlugins": [{ "name": "cssdoc", "specifier": "@cssdoc/eslint-plugin" }],
   "rules": {
-    "cssdoc/valid-class-usage": ["error", { "css": ["dist/components.css"] }],
+    "cssdoc/valid-class-usage": "error",
   },
 }
 ```
@@ -107,10 +108,8 @@ Two things to know:
 - **The HTML half doesn't run under oxlint.** oxlint has no HTML language, so `Document()` (the
   `@html-eslint/parser` visitor `valid-class-usage` uses for `.html` files) never fires. Check HTML
   usage with `@cssdoc/eslint-plugin` under ESLint itself, or with the editor extension.
-- **Point `css` at an unminified build.** `valid-class-usage` reads the doc comments in the CSS files
-  named by `css` at lint time — a minified/stripped `dist/*.css` bundle has none, so the option needs
-  an unminified build (or the source stylesheets themselves). This applies under ESLint too, not just
-  oxlint.
+- **Keep doc comments in project sources.** Default discovery uses authored CSS. If `sources` points
+  at a compiled bundle instead, ensure the build preserves doc comments.
 
 The CSS doc-hygiene rules can't run under oxlint
 at all; see [the linting guide](https://cssdoc.dev/guide/linting) for why, and for the equivalent

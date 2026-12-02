@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,13 +22,14 @@ const CSS = `
 const dir = mkdtempSync(join(tmpdir(), "cssdoc-usage-"));
 const cssPath = join(dir, "components.css");
 writeFileSync(cssPath, CSS);
+writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "modifierConvention": "rscss"}');
 
 const rules = {
-  "cssdoc/valid-class-usage": ["warn", { css: [cssPath], modifierConvention: "rscss" }],
+  "cssdoc/valid-class-usage": "warn",
 } satisfies Linter.RulesRecord;
 
 const lintJsx = (code: string): string[] => {
-  const linter = new Linter();
+  const linter = new Linter({ cwd: dir });
   return linter
     .verify(
       code,
@@ -44,13 +45,13 @@ const lintJsx = (code: string): string[] => {
           rules,
         },
       ],
-      "test.jsx",
+      join(dir, "test.jsx"),
     )
     .map((m) => m.message);
 };
 
 const lintHtml = (code: string): string[] => {
-  const linter = new Linter();
+  const linter = new Linter({ cwd: dir });
   return linter
     .verify(
       code,
@@ -62,7 +63,7 @@ const lintHtml = (code: string): string[] => {
           rules,
         },
       ],
-      "test.html",
+      join(dir, "test.html"),
     )
     .map((m) => m.message);
 };
@@ -100,7 +101,7 @@ test("class usage honors the governing tag vocabulary and updates it after confi
             files: ["**/*.jsx"],
             languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
             plugins: { cssdoc: plugin },
-            rules: { "cssdoc/valid-class-usage": ["warn", { css: [stylesheet] }] },
+            rules: { "cssdoc/valid-class-usage": "warn" },
           },
         ],
         join(root, "page.jsx"),
@@ -108,6 +109,98 @@ test("class usage honors the governing tag vocabulary and updates it after confi
     expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(true);
     writeFileSync(configPath, config("alternate-variant"));
     expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("class usage follows project sources, providers, and file changes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-project-"));
+  const configPath = join(root, "cssdoc.json");
+  const buttonPath = join(root, "button.css");
+  const cardPath = join(root, "card.css");
+  const providerPath = join(root, "provider.css");
+  const deprecated = (name: string) =>
+    `/** @component ${name}\n * @modifier -old {@deprecated}\n */\n.${name} {}\n.${name}.-old {}`;
+  try {
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        modifierConvention: "rscss",
+        sources: ["button.css"],
+        providers: [{ id: "ui", path: "./provider.css" }],
+      }),
+    );
+    writeFileSync(buttonPath, deprecated("button"));
+    writeFileSync(cardPath, deprecated("card"));
+    writeFileSync(providerPath, deprecated("widget"));
+    const linter = new Linter({ cwd: root });
+    const verify = (name: string) =>
+      linter.verify(
+        `export const x = <div className="${name} -old" />;`,
+        [
+          {
+            files: ["**/*.jsx"],
+            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+            plugins: { cssdoc: plugin },
+            rules: { "cssdoc/valid-class-usage": "warn" },
+          },
+        ],
+        join(root, "page.jsx"),
+      );
+    expect(
+      verify("button").some((message) => message.message.includes("deprecated-modifier")),
+    ).toBe(true);
+    expect(verify("card")).toEqual([]);
+    expect(
+      verify("widget").some((message) => message.message.includes("deprecated-modifier")),
+    ).toBe(true);
+    writeFileSync(buttonPath, "/** @component button */ .button {} .button.-old {}");
+    expect(verify("button")).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("class usage uses the nearest project and reports project loading errors", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-nested-"));
+  const nested = join(root, "nested");
+  try {
+    mkdirSync(nested);
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion": 1}');
+    writeFileSync(join(nested, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(
+      join(root, "button.css"),
+      "/** @component button\n * @modifier .button--old {@deprecated}\n */ .button {} .button--old {}",
+    );
+    writeFileSync(
+      join(nested, "card.css"),
+      "/** @component card\n * @modifier .card--old {@deprecated}\n */ .card {} .card--old {}",
+    );
+    const linter = new Linter({ cwd: root });
+    const verify = (name: string) =>
+      linter.verify(
+        `export const x = <div className="${name} ${name}--old" />;`,
+        [
+          {
+            files: ["**/*.jsx"],
+            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+            plugins: { cssdoc: plugin },
+            rules: { "cssdoc/valid-class-usage": "warn" },
+          },
+        ],
+        join(nested, "page.jsx"),
+      );
+    expect(verify("button")).toEqual([]);
+    expect(verify("card").some((message) => message.message.includes("deprecated-modifier"))).toBe(
+      true,
+    );
+    writeFileSync(
+      join(nested, "cssdoc.json"),
+      '{"configVersion": 1, "providers": [{"id": "missing", "path": "./missing.css"}]}',
+    );
+    expect(() => verify("card")).toThrow(/missing\.css/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -161,11 +254,15 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
   const constrainedDir = mkdtempSync(join(tmpdir(), "cssdoc-element-"));
   const constrainedCss = join(constrainedDir, "components.css");
   writeFileSync(constrainedCss, constrained);
+  writeFileSync(
+    join(constrainedDir, "cssdoc.json"),
+    '{"configVersion": 1, "modifierConvention": "rscss"}',
+  );
   const constrainedRules = {
-    "cssdoc/valid-class-usage": ["warn", { css: [constrainedCss], modifierConvention: "rscss" }],
+    "cssdoc/valid-class-usage": "warn",
   } satisfies Linter.RulesRecord;
 
-  const linter = new Linter();
+  const linter = new Linter({ cwd: constrainedDir });
   const jsxMsgs = linter
     .verify(
       `export const x = <div className="button" />;`,
@@ -181,7 +278,7 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
           rules: constrainedRules,
         },
       ],
-      "test.jsx",
+      join(constrainedDir, "test.jsx"),
     )
     .map((m) => m.message);
   expect(jsxMsgs.some((m) => m.includes("disallowed-element") && m.includes("<div>"))).toBe(true);
@@ -197,7 +294,7 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
           rules: constrainedRules,
         },
       ],
-      "test.html",
+      join(constrainedDir, "test.html"),
     )
     .map((m) => m.message);
   expect(htmlMsgs.some((m) => m.includes("disallowed-element") && m.includes("<div>"))).toBe(true);
@@ -215,16 +312,20 @@ const CUBE_CSS = `
 const cubeDir = mkdtempSync(join(tmpdir(), "cssdoc-cube-"));
 const cubeCssPath = join(cubeDir, "cube.css");
 writeFileSync(cubeCssPath, CUBE_CSS);
+writeFileSync(
+  join(cubeDir, "cssdoc.json"),
+  JSON.stringify({
+    configVersion: 1,
+    modifierConvention: { structure: "attribute", separator: "data-" },
+  }),
+);
 
 const cubeRules = {
-  "cssdoc/valid-class-usage": [
-    "warn",
-    { css: [cubeCssPath], modifierConvention: { structure: "attribute", separator: "data-" } },
-  ],
+  "cssdoc/valid-class-usage": "warn",
 } satisfies Linter.RulesRecord;
 
 const lintJsxCube = (code: string): string[] => {
-  const linter = new Linter();
+  const linter = new Linter({ cwd: cubeDir });
   return linter
     .verify(
       code,
@@ -240,7 +341,7 @@ const lintJsxCube = (code: string): string[] => {
           rules: cubeRules,
         },
       ],
-      "test.jsx",
+      join(cubeDir, "test.jsx"),
     )
     .map((m) => m.message);
 };
@@ -267,18 +368,23 @@ test("JSX attribute usage ignores dynamic and unrelated attributes and undocumen
   ).toEqual([]);
 });
 
-test("an empty stylesheet list disables usage diagnostics", () => {
-  const messages = new Linter().verify(
-    `export const x = <div className="card -unknown" />;`,
-    [
-      {
-        files: ["**/*.jsx"],
-        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-        plugins: { cssdoc: plugin },
-        rules: { "cssdoc/valid-class-usage": ["warn", { css: [] }] },
-      },
-    ],
-    "test.jsx",
-  );
-  expect(messages).toEqual([]);
+test("no governing configuration leaves class usage unchecked", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-unconfigured-"));
+  try {
+    const messages = new Linter({ cwd: root }).verify(
+      `export const x = <div className="card -unknown" />;`,
+      [
+        {
+          files: ["**/*.jsx"],
+          languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+          plugins: { cssdoc: plugin },
+          rules: { "cssdoc/valid-class-usage": "warn" },
+        },
+      ],
+      join(root, "test.jsx"),
+    );
+    expect(messages).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

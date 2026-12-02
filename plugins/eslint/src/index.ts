@@ -5,7 +5,7 @@
  *   stylesheet's own doc-comment hygiene via `@cssdoc/lint-core`.
  * - `cssdoc/valid-class-usage` (on JS/JSX and HTML) checks that the classes consumers apply — including
  *   chained modifiers like `class="btn -color-secondary"` — match the documented CSS surface, via
- *   `@cssdoc/providers`. Point it at your CSS with the `css` option. In JSX it reads dynamic bindings
+ *   `@cssdoc/providers`. It uses the nearest configured CSSDoc project. In JSX it reads dynamic bindings
  *   best-effort (string/template literals in `className={…}`, arrays, and quoted object keys), the same
  *   forms the editor checks.
  *
@@ -21,27 +21,26 @@
  *     files: ["**\/*.jsx", "**\/*.tsx"],
  *     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
  *     plugins: { cssdoc },
- *     rules: { "cssdoc/valid-class-usage": ["warn", { css: ["dist/components.css"] }] },
+ *     rules: { "cssdoc/valid-class-usage": "warn" },
  *   },
  *   {
  *     files: ["**\/*.html"],
  *     languageOptions: { parser: html },
  *     plugins: { cssdoc },
- *     rules: { "cssdoc/valid-class-usage": ["warn", { css: ["dist/components.css"] }] },
+ *     rules: { "cssdoc/valid-class-usage": "warn" },
  *   },
  * ];
  * ```
  *
  * @module \@cssdoc/eslint-plugin
  */
-import { readFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 
 import type { CssDocConfigFile } from "@cssdoc/config";
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
-import type { ModifierConventionInput } from "@cssdoc/core";
+import { ModifierMatcher, type ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
-import { type CssDocIndex, createIndex } from "@cssdoc/index";
+import { CssDocIndex } from "@cssdoc/index";
 import {
   type NamingRules,
   type RuleName,
@@ -156,7 +155,7 @@ interface RuleModule {
 // Functions have `name` metadata, so callable presets also satisfy ESLint's config shape.
 /** Describes a callable preset that creates ESLint flat configs. */
 interface ConfigFactory {
-  (options?: { css?: string[] }): Linter.Config[];
+  (): Linter.Config[];
   readonly name: string;
 }
 
@@ -292,39 +291,25 @@ function docCommentsRule(severity: "error" | "warning"): RuleModule {
 
 // ── cssdoc/valid-class-usage (consumer-side, JSX + HTML) ──────────────────────────────────────────
 
-/** Holds CSS paths and modifier convention for usage validation. */
-interface ClassUsageOptions {
-  css?: string[];
-  modifierConvention?: ModifierConventionInput;
-}
-
-/** Indexes are scoped to the loaded configuration as well as the CSS set and convention. */
-const indexCache = new WeakMap<CssDocConfigFile, Map<string, CssDocIndex>>();
-
-/** Builds or reuses the documented CSS index for resolved stylesheet paths. */
-function indexFor(
-  cssPaths: string[],
-  cwd: string,
-  config: CssDocConfigFile,
-  modifierConvention?: ModifierConventionInput,
-): CssDocIndex {
-  const resolved = cssPaths.map((p) => resolve(cwd, p)).toSorted();
-  const key = `${JSON.stringify(modifierConvention ?? null)}|${resolved.join("|")}`;
-  let scoped = indexCache.get(config);
-  if (!scoped) {
-    scoped = new Map();
-    indexCache.set(config, scoped);
-  }
-  let index = scoped.get(key);
-  if (!index) {
-    const source = resolved.map((p) => readFileSync(p, "utf8")).join("\n");
-    index = createIndex(source, {
-      configuration: config.toConfiguration(),
-      modifierConvention,
-    });
-    scoped.set(key, index);
-  }
-  return index;
+/** Builds a usage index from the configured project and its providers. */
+function usageIndex(config: CssDocConfigFile): CssDocIndex {
+  const project = loadProject(config);
+  if (project.messages.length > 0) throw new Error(project.messages.join("\n"));
+  const configuration = config.toConfiguration();
+  const indexes = [
+    ...project.workspace.sources.map((source) => source.index),
+    ...[...project.providers.values()].flatMap((scope) =>
+      scope.sources.map((source) => source.index),
+    ),
+  ];
+  return new CssDocIndex(
+    indexes.flatMap((index) => index.records),
+    undefined,
+    new ModifierMatcher(configuration.modifierConvention),
+    new Map(indexes.flatMap((index) => [...index.customPropertyValues])),
+    configuration.globalPrecedence,
+    configuration.releaseStageNames,
+  );
 }
 
 /** Stores a class-usage diagnostic and its source offsets. */
@@ -480,29 +465,13 @@ const validClassUsage: RuleModule = {
   meta: {
     type: "problem",
     docs: { description: "Check that applied CSS classes/modifiers match the documented surface." },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          css: { type: "array", items: { type: "string" } },
-          modifierConvention: { type: ["string", "object"] },
-        },
-        required: ["css"],
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
   },
   create(rawContext): Record<string, (node: JSSyntaxElement) => void> {
     const context = ruleContext(rawContext);
-    const options = (context.options[0] ?? {}) as ClassUsageOptions;
-    if (!options.css?.length) return {};
     const config = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
-    const index = indexFor(
-      options.css,
-      context.cwd ?? process.cwd(),
-      config,
-      options.modifierConvention,
-    );
+    if (config.fileNotFound) return {};
+    const index = usageIndex(config);
     const isAttribute = index.matcher.convention.structure === "attribute";
 
     // Attribute conventions (e.g. CUBE `data-variant="ghost"`): inspect JSX element attributes.
@@ -734,7 +703,7 @@ plugin.configs.recommended = [
  *
  * export default [
  *   ...cssdoc.configs.recommended,
- *   ...cssdoc.configs.classUsage({ css: ["dist/components.css"] }),
+ *   ...cssdoc.configs.classUsage(),
  *   {
  *     files: ["**\/*.html"],
  *     languageOptions: { parser: html },
@@ -742,17 +711,17 @@ plugin.configs.recommended = [
  * ];
  * ```
  */
-function classUsage(options?: { css?: string[] }): Linter.Config[] {
+function classUsage(): Linter.Config[] {
   return [
     {
       files: ["**/*.{js,jsx,ts,tsx}"],
       plugins: { cssdoc: plugin },
-      rules: { "cssdoc/valid-class-usage": ["warn", options] },
+      rules: { "cssdoc/valid-class-usage": "warn" },
     },
     {
       files: ["**/*.html"],
       plugins: { cssdoc: plugin },
-      rules: { "cssdoc/valid-class-usage": ["warn", options] },
+      rules: { "cssdoc/valid-class-usage": "warn" },
     },
   ];
 }
@@ -767,12 +736,12 @@ function classUsage(options?: { css?: string[] }): Linter.Config[] {
  * import cssdoc from "@cssdoc/eslint-plugin";
  *
  * export default [
- *   ...cssdoc.configs.full({ css: ["dist/components.css"] }),
+ *   ...cssdoc.configs.full(),
  * ];
  * ```
  */
-function full(options?: { css?: string[] }): Linter.Config[] {
-  return [...plugin.configs.recommended, ...plugin.configs.classUsage(options)];
+function full(): Linter.Config[] {
+  return [...plugin.configs.recommended, ...plugin.configs.classUsage()];
 }
 
 export default plugin;
