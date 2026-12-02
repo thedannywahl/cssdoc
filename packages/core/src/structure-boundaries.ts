@@ -130,13 +130,21 @@ function isAtRuleCssBlock(text: string, openAt: number): boolean {
   return !(tag?.endsWith(BRACE_CLOSE_CHAR) && !tag.includes(BRACE_OPEN_CHAR, 1));
 }
 
+/** Classifies the first CSS block or statement boundary on a scanned line. */
+function isAtRuleBoundary(text: string, result: StructureScanResult): boolean | undefined {
+  if (result.statementAt !== undefined && result.statementAt < (result.openAt ?? Infinity)) {
+    return true;
+  }
+  return result.openAt === undefined ? undefined : isAtRuleCssBlock(text, result.openAt);
+}
+
 /**
- * Check whether a top-level at-rule opens a CSS block rather than header metadata.
+ * Check whether a top-level at-rule has a CSS block or statement terminator.
  *
  * @param line - The potential at-rule line.
  * @param lines - The framed comment lines.
  * @param lineIndex - The index of the potential at-rule line.
- * @returns Whether it opens a CSS block.
+ * @returns Whether it has a CSS block or statement terminator.
  */
 export function opensStructureAtRule(
   line: string,
@@ -148,7 +156,8 @@ export function opensStructureAtRule(
     const text = index === lineIndex ? line : lines[index].text;
     if (!continuesAtRuleHeader(index, lineIndex, text, state)) return false;
     const result = scanStructure(text, state, false);
-    if (result.openAt !== undefined) return isAtRuleCssBlock(text, result.openAt);
+    const boundary = isAtRuleBoundary(text, result);
+    if (boundary !== undefined) return boundary;
   }
   return false;
 }
@@ -265,8 +274,19 @@ interface StructureScanResult {
   opened: boolean;
   divider: boolean;
   openAt?: number;
+  statementAt?: number;
   dividerAt?: number;
   dividerLength?: number;
+}
+
+/** Records a top-level statement terminator outside strings and nested constructs. */
+function recordStatementBoundary(
+  char: string,
+  index: number,
+  state: StructureBoundaryState,
+  result: StructureScanResult,
+): void {
+  if (char === ";" && state.stack.length === 0) result.statementAt ??= index;
 }
 
 /** Scans one structure character and updates the shared boundary result. */
@@ -290,6 +310,7 @@ function scanStructureCharacter(
   }
   const started = startCssQuoteOrComment(line, index, state);
   if (started) return started - 1;
+  recordStatementBoundary(line[index], index, state, result);
   if (updateStructureNesting(line[index], state)) {
     result.opened = true;
     result.openAt ??= index;

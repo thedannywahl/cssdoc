@@ -537,6 +537,22 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
+test("missing remark dividers take precedence over unknown kinds", () => {
+  const sourceIndex = createIndex(`/**
+ * @component card
+ * @remarks no divider
+ * @remarks mystery - Description.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) =>
+    ["missing-prose-divider", "unknown-remark-kind"].includes(rule),
+  );
+  expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
+    ["missing-prose-divider", 3],
+    ["unknown-remark-kind", 4],
+  ]);
+});
+
 test("empty prose diagnostics respect their tag-scoped severities at tag boundaries", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @remarks -

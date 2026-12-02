@@ -974,6 +974,29 @@ test("a documentation at-rule without a CSS block doesn't swallow the next tag",
   ]);
 });
 
+test("top-level CSS statements stay in structures while documentation dividers start tags", () => {
+  const raw = [
+    "/**",
+    " * @structure",
+    " * @layer base;",
+    ' * @media (feature: "a;b");',
+    " * @property --size;",
+    " * @property --size - Documented property.",
+    " * @layer theme - Documented layer.",
+    " */",
+  ].join("\n");
+  expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
+    '@structure\n@layer base;\n@media (feature: "a;b");\n@property --size;',
+    "@property --size - Documented property.",
+    "@layer theme - Documented layer.",
+  ]);
+  expect(
+    collectDocCommentBlocks('/**\n * @structure\n * @media (feature: "a;b")\n */').map(
+      (block) => block.text,
+    ),
+  ).toEqual(["@structure", '@media (feature: "a;b")']);
+});
+
 test("fences protect tag boundaries and record discovery until a matching closer", () => {
   const raw = [
     "/**",
