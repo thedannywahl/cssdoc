@@ -55,6 +55,19 @@ test("renders public summary links with configured digest destinations", () => {
   expect(out).not.toContain("component:secret");
 });
 
+test("renders structured links in digest member descriptions", () => {
+  const index = createIndex(`/** @component card
+ * @modifier .card--busy - See {@link component:other | Other}.
+ * @part .card__icon - Use {@link component:other | Icon guide}.
+ */ .card {}
+.card--busy {}
+.card__icon {}
+/** @component other */ .other {}`);
+  const digest = renderLlms(index.entries);
+  expect(digest).toContain("[Other](./other.md)");
+  expect(digest).toContain("[Icon guide](./other.md)");
+});
+
 test("includes documentation names and CSS selectors in the digest", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.

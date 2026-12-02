@@ -19,6 +19,7 @@ import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   entriesForProject,
+  linkedProseBody,
   mapProseReferences,
   markdownReference,
   projectPublicSnapshot,
@@ -86,19 +87,24 @@ function modifierTag(
   note: string | undefined,
   targeted: readonly TargetedModifierRemark[],
   kind: "deprecation" | "alias",
+  description: (text: string | undefined) => string,
 ): string {
   const via = canonical
     ? `→ \`${explicitModifierTarget(target) ?? `-${stripDash(canonical)}`}\``
-    : clean(note);
+    : description(note);
   const details = [
     via,
-    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => clean(text)),
+    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => description(text)),
   ].filter(Boolean);
   return `${label}${details.length > 0 ? ` ${details.join("; ")}` : ""}`;
 }
 
 /** Collects deprecation and alias markers for a modifier. */
-function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string[] {
+function modifierTags(
+  m: CssModifier,
+  targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
+): string[] {
   const tags: string[] = [];
   if (m.deprecated) {
     tags.push(
@@ -109,27 +115,40 @@ function modifierTags(m: CssModifier, targeted: readonly TargetedModifierRemark[
         m.deprecated.note,
         targeted,
         "deprecation",
+        description,
       ),
     );
   }
   if (m.alias) {
     tags.push(
-      modifierTag("alias", m.alias.canonical, m.alias.target, m.alias.note, targeted, "alias"),
+      modifierTag(
+        "alias",
+        m.alias.canonical,
+        m.alias.target,
+        m.alias.note,
+        targeted,
+        "alias",
+        description,
+      ),
     );
   }
   return tags;
 }
 
 /** Renders one modifier and its optional relationship or description. */
-function modifier(m: CssModifier, targeted: readonly TargetedModifierRemark[]): string {
+function modifier(
+  m: CssModifier,
+  targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
+): string {
   const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
-  const tags = modifierTags(m, targeted);
-  if (tags.length === 0 && m.description) tags.push(clean(m.description));
+  const tags = modifierTags(m, targeted, description);
+  if (tags.length === 0 && m.description) tags.push(description(m.description));
   if (m.affects?.length) {
     tags.push(
       ...m.affects.map(
         (effect) =>
-          `affects \`${effect.target}\`${effect.description ? ` — ${clean(effect.description)}` : ""}`,
+          `affects \`${effect.target}\`${effect.description ? ` — ${description(effect.description)}` : ""}`,
       ),
     );
   }
@@ -140,10 +159,13 @@ function modifier(m: CssModifier, targeted: readonly TargetedModifierRemark[]): 
 }
 
 /** Renders a part's documentation name and its CSS selector, when explicit. */
-function part(p: CssDocEntry["parts"][number]): string {
+function part(
+  p: CssDocEntry["parts"][number],
+  description: (text: string | undefined) => string,
+): string {
   const label = p.selector ? `\`${p.name}\` (\`${p.selector}\`)` : `\`.${p.name}\``;
-  const description = clean(p.description);
-  return description ? `${label} (${description})` : label;
+  const details = description(p.description);
+  return details ? `${label} (${details})` : label;
 }
 
 /**
@@ -213,7 +235,7 @@ function renderDigestEntry(
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
   const targeted = resolveTargetedModifierRemarks(e, { includePrivate }).byModifier;
-  appendDigestFacets(e, lines, targeted);
+  appendDigestFacets(e, lines, targeted, references);
 }
 
 /** Keeps structured summary references intact while compacting digest prose. */
@@ -230,13 +252,32 @@ function digestSummary(entry: CssDocEntry, references: ReferenceRenderContext): 
   );
 }
 
+/** Renders links only when the model field has a unique source-prose match. */
+function digestDescription(
+  entry: CssDocEntry,
+  text: string | undefined,
+  references: ReferenceRenderContext,
+): string {
+  const body = linkedProseBody(entry, text);
+  if (!body?.links) return clean(text);
+  return clean(
+    mapProseReferences(
+      body.text,
+      body.links,
+      (fragment) => fragment,
+      (link) => markdownReference(link, references),
+    ),
+  );
+}
+
 /** Appends all populated facets for one record. */
 function appendDigestFacets(
   e: CssDocEntry,
   lines: string[],
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  references: ReferenceRenderContext,
 ): void {
-  appendDigestCommonFacets(e, lines, targeted);
+  appendDigestCommonFacets(e, lines, targeted, references);
   appendDigestCssFacets(e, lines);
   lines.push("");
 }
@@ -246,13 +287,15 @@ function appendDigestCommonFacets(
   e: CssDocEntry,
   lines: string[],
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  references: ReferenceRenderContext,
 ): void {
+  const description = (text: string | undefined) => digestDescription(e, text, references);
   const annotations = e.annotations ?? [];
   const refs = e.refs ?? [];
   appendDigestFacet(
     lines,
     "Modifiers",
-    e.modifiers.map((item) => modifier(item, targeted.get(item.name) ?? [])),
+    e.modifiers.map((item) => modifier(item, targeted.get(item.name) ?? [], description)),
   );
   appendDigestFacet(
     lines,
@@ -264,13 +307,17 @@ function appendDigestCommonFacets(
     "Refs",
     refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``),
   );
-  appendDigestFacet(lines, "Parts", e.parts.map(part));
+  appendDigestFacet(
+    lines,
+    "Parts",
+    e.parts.map((item) => part(item, description)),
+  );
   appendDigestFacet(
     lines,
     "Shadow parts",
     e.shadowParts.map((p) =>
-      clean(p.description)
-        ? `\`::part(${p.name})\` (${clean(p.description)})`
+      description(p.description)
+        ? `\`::part(${p.name})\` (${description(p.description)})`
         : `\`::part(${p.name})\``,
     ),
   );
@@ -278,9 +325,16 @@ function appendDigestCommonFacets(
     lines,
     "Pseudo-elements",
     e.pseudoElements.map((p) =>
-      clean(p.description) ? `\`::${p.name}\` (${clean(p.description)})` : `\`::${p.name}\``,
+      description(p.description)
+        ? `\`::${p.name}\` (${description(p.description)})`
+        : `\`::${p.name}\``,
     ),
   );
+  appendDigestStatesAndSlots(e, lines);
+}
+
+/** Appends state and slot facets. */
+function appendDigestStatesAndSlots(e: CssDocEntry, lines: string[]): void {
   appendDigestFacet(
     lines,
     "States",
