@@ -1914,6 +1914,96 @@ function reindexExampleProse(
   });
 }
 
+/** Identifies remark bodies with an independently configurable kind. */
+function isNamedRemark(body: NonNullable<CssDocEntry["prose"]>[number]): boolean {
+  return body.tag === "remarks" && body.remarkKind !== undefined;
+}
+
+/** Groups named remark occurrences in source order. */
+function remarksByKind(
+  bodies: NonNullable<CssDocEntry["prose"]>,
+): Map<string, Array<NonNullable<CssDocEntry["prose"]>[number]>> {
+  const groups = new Map<string, Array<NonNullable<CssDocEntry["prose"]>[number]>>();
+  for (const body of bodies) {
+    if (!isNamedRemark(body)) continue;
+    const kind = body.remarkKind!;
+    const group = groups.get(kind) ?? [];
+    group.push(body);
+    groups.set(kind, group);
+  }
+  return groups;
+}
+
+/** Merges named remarks independently of the general prose policy. */
+function mergeRemarkProse(
+  local: NonNullable<CssDocEntry["prose"]>,
+  inherited: NonNullable<CssDocEntry["prose"]>,
+  configuration: CssDocConfiguration,
+): Array<NonNullable<CssDocEntry["prose"]>[number]> {
+  const localKinds = remarksByKind(local);
+  const inheritedKinds = remarksByKind(inherited);
+  const ordinary = mergeInheritedArray(
+    local.filter((body) => !isNamedRemark(body)),
+    inherited.filter((body) => !isNamedRemark(body)),
+    configuration.inheritancePolicy("prose", true),
+  );
+  const remaining = new Set(ordinary);
+  const kinds = new Set<string>();
+  const result: Array<NonNullable<CssDocEntry["prose"]>[number]> = [];
+  const order = mergeInheritedArray(
+    local,
+    inherited,
+    configuration.inheritancePolicy("prose", true),
+  );
+  for (const body of [...order, ...local, ...inherited]) {
+    if (!isNamedRemark(body)) {
+      if (remaining.delete(body)) result.push(body);
+      continue;
+    }
+    const kind = body.remarkKind!;
+    if (kinds.has(kind)) continue;
+    kinds.add(kind);
+    result.push(
+      ...mergeInheritedArray(
+        localKinds.get(kind) ?? [],
+        inheritedKinds.get(kind) ?? [],
+        configuration.inheritancePolicy("prose", true, kind),
+      ),
+    );
+  }
+  return result;
+}
+
+/** Retains inherited field prose only when its field may be inherited. */
+function shouldInheritProse(
+  body: NonNullable<CssDocEntry["prose"]>[number],
+  entry: CssDocEntry,
+  configuration: CssDocConfiguration,
+): boolean {
+  return (
+    isNamedRemark(body) ||
+    !body.field ||
+    (entry[body.field] === undefined &&
+      configuration.inheritancePolicy(body.field, false) !== "local-only")
+  );
+}
+
+/** Keeps the inherited legacy remarks field aligned with the selected remark bodies. */
+function reconcileInheritedRemarks(
+  copy: CssDocEntry,
+  entry: CssDocEntry,
+  inherited: NonNullable<CssDocEntry["prose"]>,
+  selected: NonNullable<CssDocEntry["prose"]>,
+): void {
+  if (
+    entry.remarks === undefined &&
+    inherited.some((body) => body.field === "remarks") &&
+    !selected.some((body) => body.field === "remarks")
+  ) {
+    delete copy.remarks;
+  }
+}
+
 /** Merges prose while preserving privacy and the selected example identities. */
 function inheritProse(
   copy: CssDocEntry,
@@ -1925,21 +2015,28 @@ function inheritProse(
   if (!entry.prose && !inherited.prose) return;
   const local = reindexExampleProse(entry.prose ?? [], indices.local);
   const inheritedBodies = reindexExampleProse(inherited.prose ?? [], indices.inherited)
-    .filter((body) => !body.field || entry[body.field] === undefined)
-    .map((body) => ({
-      ...body,
-      inheritedFrom: body.inheritedFrom ?? {
+    .filter((body) => shouldInheritProse(body, entry, configuration))
+    .map((body) => {
+      const inheritedBody = { ...body };
+      if (inheritedBody.field === "remarks" && entry.remarks !== undefined) {
+        delete inheritedBody.field;
+      }
+      inheritedBody.inheritedFrom ??= {
         name: inherited.name,
         ...(inherited.source?.file ? { file: inherited.source.file } : {}),
-      },
-    }));
-  const prose = mergeInheritedArray(
-    local,
-    inheritedBodies,
-    configuration.inheritancePolicy("prose", true),
-  );
+      };
+      return inheritedBody;
+    });
+  const prose = mergeRemarkProse(local, inheritedBodies, configuration);
+  reconcileInheritedRemarks(copy, entry, inheritedBodies, prose);
   for (const body of inheritedBodies) {
-    if (body.private && body.field && copy[body.field] !== undefined && !prose.includes(body)) {
+    if (
+      body.private &&
+      body.field &&
+      body.remarkKind === undefined &&
+      copy[body.field] !== undefined &&
+      !prose.includes(body)
+    ) {
       prose.push(body);
     }
   }

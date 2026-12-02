@@ -22,6 +22,7 @@ by the schema.
 | [`stages`](#stages)                         | `object`                                                 | Built-ins  | Add or remove release-stage names across config layers.                                      |
 | [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
 | [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
+| [`inheritance`](#documentation-inheritance) | `object \| null`                                         | Per field  | Set documentation inheritance policies by field or remark kind.                              |
 | [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
 | [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                                  |
 | [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                                    |
@@ -33,6 +34,14 @@ by the schema.
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
+
+### Documentation inheritance
+
+`inheritance.remarkKinds` selects how each named `@remarks` kind combines with a base record's
+remarks. `append` puts the base first, `prepend` puts the local remarks first, `local-if-present`
+uses the local remarks when present, and `local-only` never inherits that kind. The default is
+`append`; these policies apply independently of `inheritance.fields.prose`. Set an entry to `null`
+to restore its default.
 
 ### `configVersion`
 

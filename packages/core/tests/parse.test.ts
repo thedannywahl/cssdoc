@@ -1365,6 +1365,83 @@ test("inherited private prose is retained for authors but excluded from public o
   expect(projectPublicEntry(override).remarks).toBe("Public override.");
 });
 
+test.each([
+  ["append", ["Base usage.", "Child usage."]],
+  ["prepend", ["Child usage.", "Base usage."]],
+  ["local-if-present", ["Child usage."]],
+  ["local-only", ["Child usage."]],
+] as const)("inherits each remark kind with its %s policy", (policy, expected) => {
+  const config = new CssDocConfiguration();
+  config.setInheritanceSettings({ remarkKinds: { usage: policy } });
+  const entries = parseCssDocs(
+    `/** @component base
+ * @remarks usage - Base usage.
+ * @remarks accessibility - Base accessibility.
+ */
+.base {}
+/** @component child
+ * @extends base
+ * @remarks usage - Child usage.
+ */
+.child {}`,
+    { configuration: config },
+  );
+  const child = entries[1];
+  const remarks = child.prose?.filter((body) => body.tag === "remarks") ?? [];
+  expect(remarks.filter((body) => body.remarkKind === "usage").map((body) => body.text)).toEqual(
+    expected,
+  );
+  expect(
+    remarks.filter((body) => body.remarkKind === "accessibility").map((body) => body.text),
+  ).toEqual(["Base accessibility."]);
+  expect(child.remarks).toBe("Child usage.");
+});
+
+test("local-only remark kinds don't revive a removed legacy remarks field", () => {
+  const config = new CssDocConfiguration();
+  config.setInheritanceSettings({ remarkKinds: { usage: "local-only" } });
+  const [, child] = parseCssDocs(
+    `/** @component base
+ * @remarks usage {@private} - Secret usage.
+ * @remarks accessibility - Public accessibility.
+ */
+.base {}
+/** @component child
+ * @extends base
+ */
+.child {}`,
+    { configuration: config },
+  );
+  expect(child.remarks).toBeUndefined();
+  expect(child.prose?.filter((body) => body.tag === "remarks").map((body) => body.text)).toEqual([
+    "Public accessibility.",
+  ]);
+  expect(JSON.stringify(projectPublicEntry(child))).not.toContain("Secret usage.");
+});
+
+test("remark-kind policies apply independently of the general prose policy", () => {
+  const config = new CssDocConfiguration();
+  config.setInheritanceSettings({
+    fields: { prose: "local-only" },
+    remarkKinds: { usage: "append" },
+  });
+  const [, child] = parseCssDocs(
+    `/** @component base
+ * @remarks usage - Base usage.
+ */
+.base {}
+/** @component child
+ * @extends base
+ * @remarks usage - Child usage.
+ */
+.child {}`,
+    { configuration: config },
+  );
+  expect(
+    child.prose?.filter((body) => body.remarkKind === "usage").map((body) => body.text),
+  ).toEqual(["Base usage.", "Child usage."]);
+});
+
 test("framing removes only one space after a marker and preserves tabs", () => {
   const raw = "/**\n\t*   spaced\n *\ttabbed\n */";
   const lines = frameCommentLines(raw, "framed");
