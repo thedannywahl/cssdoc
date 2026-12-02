@@ -4,7 +4,7 @@
  * an emitter turn that model into whatever output you need (markdown, JSON, a component gallery).
  *
  * The core makes no assumptions about any project, class prefix, or framework. It:
- * - reads `/** … *\/` doc comments in the {@link parseDocComment | grammar} (`@component`, `@summary`,
+ * - reads `/** … *\/` doc comments in the {@link parseDocComment | grammar} (`@component`, `@remarks`,
  *   `@modifier`, `@part`, `@property`/`@csspart`/`@cssstate`, `@example`, `@remarks`, and a
  *   `deprecated` tag), adopting the Custom Elements Manifest tag names where they exist;
  * - AST-extracts the machine facts (base class, `-modifier` families, sub-element parts, consumed and

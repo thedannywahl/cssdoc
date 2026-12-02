@@ -24,13 +24,12 @@
  * A block looks like:
  * ```css
  * /**
- *  * @component x-banner
- *  * @summary A dismissible announcement banner.
+ *  * @component x-banner - A dismissible announcement banner.
  *  * @selector :host
  *  * @modifier [data-size="compact"] — Compressed layout.
  *  * @part [data-slot="action"] {@as cta} — Optional call-to-action area.
  *  * @part #dismiss — The dismiss button.
- *  * @property --banner-bg <color> — Background colour.
+ *  * @property --banner-bg {@syntax "<color>"} — Background colour.
  *  *\/
  * ```
  *
