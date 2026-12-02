@@ -62,6 +62,7 @@ import {
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
   resolveTargetedModifierRemarks,
+  targetedModifierRemarkSpans,
   validateSelectorMemberSubject,
 } from "@cssdoc/index";
 import {
@@ -2040,11 +2041,7 @@ function recordRemarks(
   references: ReferenceRenderContext,
 ): string | undefined {
   const targeted = resolveTargetedModifierRemarks(entry);
-  const spans = new Set(
-    [...targeted.byModifier.values()].flatMap((remarks) =>
-      remarks.map(({ span }) => `${span.start}:${span.end}`),
-    ),
-  );
+  const spans = targetedModifierRemarkSpans(targeted.byModifier);
   const bodies =
     entry.prose?.filter(
       (item) =>

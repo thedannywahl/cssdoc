@@ -99,6 +99,7 @@ export {
   resolveSupportsMemberReference,
   normalizeSelectorMemberSubject,
   resolveTargetedModifierRemarks,
+  targetedModifierRemarkSpans,
   validateSelectorMemberSubject,
 } from "./reference.ts";
 export type { TargetedModifierRemark, TargetedModifierRemarks } from "./reference.ts";

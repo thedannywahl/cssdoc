@@ -89,6 +89,17 @@ export interface TargetedModifierRemarks {
   omitRecordRemarks: boolean;
 }
 
+/** Lists source spans consumed by targeted modifier guidance. */
+export function targetedModifierRemarkSpans(
+  byModifier: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+): ReadonlySet<string> {
+  return new Set(
+    [...byModifier.values()].flatMap((remarks) =>
+      remarks.map(({ span }) => `${span.start}:${span.end}`),
+    ),
+  );
+}
+
 /** Extracts a `{@for}` selector from one parsed remarks header. */
 function targetedModifierSubject(
   header: string,

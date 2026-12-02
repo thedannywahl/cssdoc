@@ -23,6 +23,7 @@ import {
   linkedProseBody,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
+  targetedModifierRemarkSpans,
   type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
@@ -259,11 +260,7 @@ function renderProjectedPage(
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
-  const targetedSpans = new Set(
-    [...targeted.byModifier.values()].flatMap((remarks) =>
-      remarks.map(({ span }) => `${span.start}:${span.end}`),
-    ),
-  );
+  const targetedSpans = targetedModifierRemarkSpans(targeted.byModifier);
   const parts = pageIntro(
     entry,
     options.indexHref,

@@ -26,6 +26,7 @@ import {
   projectRenderSnapshot,
   linkedProseBody,
   resolveTargetedModifierRemarks,
+  targetedModifierRemarkSpans,
   type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
@@ -792,21 +793,10 @@ function collectRemarkSections(
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
 ): Map<string | undefined, RemarkSectionBody[]> {
   const sections = new Map<string | undefined, RemarkSectionBody[]>();
-  collectProseRemarks(entry, sections, targetedRemarkSpans(targeted));
+  collectProseRemarks(entry, sections, targetedModifierRemarkSpans(targeted));
   collectLegacyRemarks(entry, sections);
   sortRemarkSections(sections);
   return sections;
-}
-
-/** Lists source spans consumed by modifier-row guidance. */
-function targetedRemarkSpans(
-  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
-): ReadonlySet<string> {
-  return new Set(
-    [...targeted.values()].flatMap((remarks) =>
-      remarks.map(({ span }) => `${span.start}:${span.end}`),
-    ),
-  );
 }
 
 /** Adds one body to its remark-kind section. */
