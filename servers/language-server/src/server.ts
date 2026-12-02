@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -106,6 +106,11 @@ class LanguageServer {
   private readonly configFiles = new Map<string, CssDocConfigFile>();
 
   private readonly scopeCache = new Map<string, ConfigScope>();
+
+  private readonly providerInputs = new Map<
+    string,
+    { sourcePaths: readonly string[]; complete: boolean }
+  >();
 
   private readonly loadProject = createProjectLoader();
 
@@ -275,6 +280,7 @@ class LanguageServer {
   private readonly resetScopes = (): void => {
     this.scopeKeys.clear();
     this.scopeCache.clear();
+    this.providerInputs.clear();
     this.configFiles.clear();
     this.reportedConfigErrors.clear();
     this.reportedProjectErrors.clear();
@@ -332,6 +338,9 @@ class LanguageServer {
     }
     for (const path of this.reportedConfigErrors.keys()) {
       if (!activeConfigs.has(path)) this.reportedConfigErrors.delete(path);
+    }
+    for (const path of this.providerInputs.keys()) {
+      if (!activeConfigs.has(path)) this.providerInputs.delete(path);
     }
   };
 
@@ -425,13 +434,26 @@ class LanguageServer {
   private groupProviders(group: ScopeGroup): ReturnType<typeof resolveProviders> {
     const options = this.optionsFor(group.workspaceRoot);
     try {
-      return resolveProviders(group.configFile, {
+      const providers = resolveProviders(group.configFile, {
         expandGlobs: options.providerGlobs,
         circularReferenceMode: options.circularReferenceMode,
       });
+      this.providerInputs.set(group.configFile.filePath, {
+        sourcePaths: providers.sourcePaths,
+        complete: providers.complete,
+      });
+      return providers;
     } catch (error) {
       this.connection.console.error(`Cannot resolve providers for ${group.dir}: ${String(error)}`);
-      return { entries: [], complete: false, messages: [], byId: new Map(), href: () => undefined };
+      this.providerInputs.delete(group.configFile.filePath);
+      return {
+        entries: [],
+        sourcePaths: [],
+        complete: false,
+        messages: [],
+        byId: new Map(),
+        href: () => undefined,
+      };
     }
   }
 
@@ -682,14 +704,30 @@ class LanguageServer {
   }
 
   private configUsesProvider(config: CssDocConfigFile, path: string): boolean {
-    return config.providers.some(
-      (provider) =>
-        !provider.path.startsWith(".") ||
-        matchesGlob(
-          path.split(sep).join("/"),
-          resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
-        ),
+    const inputs = this.providerInputs.get(config.filePath);
+    return config.providers.some((provider) =>
+      provider.path.startsWith(".")
+        ? matchesGlob(
+            path.split(sep).join("/"),
+            resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
+          )
+        : this.packageProviderUsesPath(inputs, path),
     );
+  }
+
+  private packageProviderUsesPath(
+    inputs: { sourcePaths: readonly string[]; complete: boolean } | undefined,
+    path: string,
+  ): boolean {
+    if (!inputs?.complete || inputs.sourcePaths.includes(path)) return true;
+    try {
+      return inputs.sourcePaths.includes(realpathSync(path));
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        this.connection.console.warn(`Cannot resolve changed path ${path}: ${String(error)}`);
+      }
+      return true;
+    }
   }
 
   private mayBeConfig(path: string): boolean {
@@ -732,8 +770,8 @@ class LanguageServer {
       this.refreshWatcherRegistration = false;
       this.refreshPaths.clear();
       if (needsDiscovery) this.discover();
-      if (needsWatcherRegistration) void this.registerWatchers();
       const affectedScopes = this.rebuild(pathsToRefresh);
+      if (needsWatcherRegistration) void this.registerWatchers();
       for (const doc of this.documents.all()) {
         const path = fsPathOf(doc.uri);
         if (refreshAll || (path && affectedScopes.has(this.scopeKeyForPath(path)))) {
@@ -792,6 +830,9 @@ class LanguageServer {
     for (const pattern of config.sources ?? ["**/*.css"]) addConfigPattern(pattern);
     for (const provider of config.providers) {
       if (provider.path.startsWith(".")) addConfigPattern(provider.path);
+    }
+    for (const path of this.providerInputs.get(config.filePath)?.sourcePaths ?? []) {
+      this.addWatcherPattern(patterns, dirname(path), basename(path));
     }
     this.addExtendedConfigPatterns(patterns, root, config);
   };
@@ -1067,6 +1108,7 @@ class LanguageServer {
       for (const path of this.documentOverrides().keys()) this.loadProject.forgetOverride(path);
       this.configFiles.clear();
       this.scopeCache.clear();
+      this.providerInputs.clear();
       this.refreshPaths.clear();
       this.reportedConfigErrors.clear();
       this.reportedProjectErrors.clear();

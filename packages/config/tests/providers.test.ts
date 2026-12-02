@@ -223,6 +223,7 @@ test("keeps provider identity and availability separate", () => {
   writeFileSync(join(dir, "button.css"), "/** @component button */ .button {}");
   const result = resolveProviders(config);
   expect(result.complete).toBe(false);
+  expect(result.sourcePaths).toEqual([join(dir, "button.css")]);
   expect(result.byId.get("first")?.entries.map((entry) => entry.name)).toEqual(["button"]);
   expect(result.byId.get("second")?.entries.map((entry) => entry.name)).toEqual(["button"]);
   expect(result.byId.get("first")?.complete).toBe(true);
@@ -247,6 +248,7 @@ test("reports package resolution failures and leaves globs literal when disabled
   expect(expanded.complete).toBe(false);
   const literal = resolveProviders(config, { expandGlobs: false });
   expect(literal.entries).toEqual([]);
+  expect(literal.sourcePaths).toEqual([join(dir, "generated", "*.css")]);
   expect(literal.messages).toHaveLength(2);
   expect(literal.messages[1]).toContain("Cannot load provider");
   expect(literal.complete).toBe(false);

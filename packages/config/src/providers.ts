@@ -57,6 +57,8 @@ const isErrorInstance = (error: unknown): error is Error => error instanceof Err
 export interface ResolvedProviders {
   /** Every component/record the declared providers document. */
   entries: CssDocEntry[];
+  /** Absolute paths resolved for provider inputs, including files that failed to load. */
+  sourcePaths: readonly string[];
   /** Whether every declared provider path was resolved and loaded successfully. */
   complete: boolean;
   /** The doc-page URL for a class, from the owning provider's `baseHref` (`undefined` if none). */
@@ -263,6 +265,7 @@ interface ProviderResolutionContext {
   circularReferenceMode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>;
   seen: Map<string, Set<string>>;
   hrefByClass: Map<string, string>;
+  sourcePaths: Set<string>;
   load: (path: string) => CssDocEntry[];
 }
 
@@ -289,6 +292,7 @@ function collectProvider(
     collection,
   );
   for (const path of paths) {
+    context.sourcePaths.add(path);
     if (skipRepeatedProvider(path, seenPaths, context.circularReferenceMode, collection.messages)) {
       skipped = true;
       continue;
@@ -324,6 +328,7 @@ function resolveProvidersWithLoader(
   const entries: CssDocEntry[] = [];
   const messages: string[] = [];
   const hrefByClass = new Map<string, string>();
+  const sourcePaths = new Set<string>();
   const context: ProviderResolutionContext = {
     expandGlobs: options?.expandGlobs !== false,
     circularReferenceMode: options?.circularReferenceMode ?? "warn",
@@ -331,6 +336,7 @@ function resolveProvidersWithLoader(
     from: dirname(configFile.filePath),
     seen: new Map(),
     hrefByClass,
+    sourcePaths,
     load,
   };
   const byId = new Map<string, ResolvedProvider>();
@@ -355,6 +361,7 @@ function resolveProvidersWithLoader(
 
   return {
     entries,
+    sourcePaths: [...sourcePaths],
     messages,
     complete,
     byId,

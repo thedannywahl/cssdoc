@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -691,6 +691,84 @@ test.each(["css", "json"])(
     }
   },
 );
+
+test("package provider changes refresh only consumers and register the resolved input", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-package-provider-scope-"));
+  const alphaDir = join(dir, "alpha");
+  const betaDir = join(dir, "beta");
+  const packageDir = join(dir, "node_modules", "vendor");
+  mkdirSync(alphaDir);
+  mkdirSync(betaDir);
+  mkdirSync(packageDir, { recursive: true });
+  const provider = join(packageDir, "model.css");
+  writeFileSync(join(packageDir, "package.json"), '{"name":"vendor","main":"model.css"}');
+  writeFileSync(provider, "/** @component widget */ .widget {}");
+  const alphaConfig = join(alphaDir, "cssdoc.json");
+  const betaConfig = join(betaDir, "cssdoc.json");
+  writeFileSync(alphaConfig, '{"configVersion":1,"sources":[],"providers":[{"path":"vendor"}]}');
+  writeFileSync(betaConfig, '{"configVersion":1,"sources":[]}');
+  const resolve = vi.spyOn(configApi, "resolveProviders");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const registrations: unknown[] = [];
+  client.onRequest("client/registerCapability", (params) => {
+    registrations.push(params);
+    return null;
+  });
+  client.onRequest("client/unregisterCapability", () => null);
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {
+        workspace: {
+          didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true },
+        },
+      },
+    });
+    await client.sendNotification("initialized", {});
+    await vi.waitFor(() =>
+      expect(JSON.stringify(registrations)).toContain(pathToFileURL(realpathSync(packageDir)).href),
+    );
+    expect(JSON.stringify(registrations)).toContain("model.css");
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: pathToFileURL(provider).href,
+        languageId: "css",
+        version: 1,
+        text: "/** @component widget */ .widget {}",
+      },
+    });
+    await delay(250);
+    const expectRefresh = async (method: string, params: object): Promise<void> => {
+      resolve.mockClear();
+      await client.sendNotification(method, params);
+      await vi.waitFor(() =>
+        expect(resolve).toHaveBeenCalledWith(
+          expect.objectContaining({ filePath: alphaConfig }),
+          expect.anything(),
+        ),
+      );
+      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+    };
+    writeFileSync(provider, "/** @component updated */ .updated {}");
+    await expectRefresh("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(provider).href, type: 2 }],
+    });
+    await expectRefresh("textDocument/didSave", {
+      textDocument: { uri: pathToFileURL(provider).href },
+    });
+    await client.sendRequest("shutdown");
+  } finally {
+    resolve.mockRestore();
+    disposeServer(client, dir);
+  }
+});
 
 test("unselected documents use an incomplete reference scope", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-unselected-"));

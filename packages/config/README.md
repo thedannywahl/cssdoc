@@ -190,6 +190,7 @@ own configuration; JSON providers require a versioned model snapshot.
 The loader validates every entry with the ArkType definitions in `@cssdoc/core/schema` before applying
 prefix rewrites or registering cross-links. Invalid models contribute no entries or links and
 produce a message with the provider path and schema error location. Other providers still load.
+The result's `sourcePaths` lists resolved absolute inputs, including inputs that failed to load.
 `resolveProvidersOrThrow(configFile)` rejects a resolution with any messages, for hosts that can't
 lint reliably with an incomplete provider set.
 
