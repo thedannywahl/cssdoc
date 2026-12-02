@@ -59,6 +59,55 @@ test("migrates an archived 0.18 layout guide scenario", () => {
   expect(resumed.report).toEqual(migrated.report);
 });
 
+test("reports ambiguous legacy prose after structure and migrates a following stage", () => {
+  const path = fileURLToPath(
+    new URL("../../../docs/archive/0.18/guide/authoring.md", import.meta.url),
+  );
+  const markdown = readFileSync(path, "utf8");
+  const section = markdown.indexOf("## A fuller example");
+  const opening = markdown.indexOf("```css\n", section);
+  const closing = markdown.indexOf("\n```", opening + "```css\n".length);
+  expect(section).toBeGreaterThanOrEqual(0);
+  expect(opening).toBeGreaterThan(section);
+  expect(closing).toBeGreaterThan(opening);
+  const source = markdown.slice(opening + "```css\n".length, closing);
+  const options = { sourceVersion: "0.18.x", path: "tabs.css" } as const;
+  const result = migrateCssDocDirectivesText(source, options);
+  expect(result.content).toContain("@a11y Tabs use roving tabindex;");
+  expect(result.content).toContain("@stage beta");
+  expect(parseCssDocs(result.content)[0].releaseStage).toBe("beta");
+  const issue = result.report.files[0].issues.find((item) =>
+    item.reason.includes("legacy @a11y tag may be a CSS at-rule"),
+  );
+  if (issue?.range === undefined) throw new Error("Missing source-mapped legacy @a11y issue");
+  expect(result.content.slice(issue.range.start, issue.range.end)).toBe("@a11y");
+  const resumed = migrateCssDocDirectivesText(result.content, {
+    ...options,
+    previousFile: result.report.files[0],
+  });
+  expect(resumed.content).toBe(result.content);
+  expect(resumed.report).toEqual(result.report);
+});
+
+test.each(["\n", "\r\n"])("does not rewrite ambiguous CSS at-rules in structure with %j", (eol) => {
+  const source = [
+    "/** @component box",
+    " * @structure",
+    " * .box {}",
+    " * @a11y mode;",
+    " */",
+    ".box {}",
+  ].join(eol);
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "box.css",
+  });
+  expect(result.content).toContain("@a11y mode;");
+  const issue = result.report.files[0].issues.find((item) => item.reason.includes("legacy @a11y"));
+  if (issue?.range === undefined) throw new Error("Missing source-mapped legacy @a11y issue");
+  expect(result.content.slice(issue.range.start, issue.range.end)).toBe("@a11y");
+});
+
 test.each(["0.18.x", "0.19.x"] as const)(
   "migrates %s record, selector, stage, and visibility aliases",
   (sourceVersion) => {

@@ -3,7 +3,10 @@ import { createHash } from "node:crypto";
 import {
   AUTHOR_RULE_NAMES,
   type AuthorRuleId,
+  blockSourceRange,
   collectDocCommentBlocks,
+  CssDocConfiguration,
+  CssDocTagDefinition,
   type DocCommentBlock,
   RECORD_TAGS,
 } from "@cssdoc/core/lite";
@@ -3387,6 +3390,53 @@ const PRE_020_TAG_REPLACEMENTS: Readonly<Record<string, string>> = {
   public: "@visibility public",
 };
 
+/** Makes removed tag names visible to the shared structure-boundary scanner. */
+function pre020Configuration(): CssDocConfiguration {
+  const configuration = new CssDocConfiguration();
+  for (const name of [
+    ...Object.keys(PRE_020_TAG_REPLACEMENTS),
+    ...Object.keys(LEGACY_REMARK_TAGS),
+  ]) {
+    if (configuration.tryGetTagDefinition(name) === undefined) {
+      configuration.addTagDefinition(
+        new CssDocTagDefinition({ tagName: name, syntaxKind: "block" }),
+      );
+    }
+  }
+  return configuration;
+}
+
+/** Reports legacy-looking lines retained inside structure rather than guessing whether they are CSS. */
+function inspectPre020Structure(
+  block: DocCommentBlock,
+  commentStart: number,
+  issues: SourceMigrationIssue[],
+): void {
+  if (firstHeaderToken(block.text.split("\n", 1)[0].trimEnd()).toLowerCase() !== "@structure") {
+    return;
+  }
+  let offset = 0;
+  for (const line of block.text.split("\n")) {
+    const trimmed = line.trimStart().trimEnd();
+    const token = firstHeaderToken(trimmed);
+    const name = token.slice(1).toLowerCase();
+    if (
+      token.startsWith("@") &&
+      (Object.hasOwn(PRE_020_TAG_REPLACEMENTS, name) || Object.hasOwn(LEGACY_REMARK_TAGS, name))
+    ) {
+      const start = offset + line.length - line.trimStart().length;
+      const range = blockSourceRange(block, start, start + token.length);
+      issues.push({
+        code: "ambiguous-legacy-syntax",
+        reason: `The legacy ${token} tag may be a CSS at-rule in @structure; review and migrate it manually if it is documentation.`,
+        start: commentStart + range.start,
+        end: commentStart + range.end,
+      });
+    }
+    offset += line.length + 1;
+  }
+}
+
 /** Applies a legacy alias rewrite while retaining its comment-relative source range. */
 function inspectPre020Block(
   source: string,
@@ -3442,6 +3492,7 @@ function inspectPre020Tags(source: string): {
 } {
   const edits: SourceMigrationEdit[] = [];
   const issues: SourceMigrationIssue[] = [];
+  const configuration = pre020Configuration();
   try {
     parsePostcss(source).walkComments((comment) => {
       const start = comment.source?.start?.offset;
@@ -3449,7 +3500,7 @@ function inspectPre020Tags(source: string): {
       if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
       const raw = source.slice(start, end);
       if (!raw.startsWith("/**")) return;
-      const blocks = collectDocCommentBlocks(raw);
+      const blocks = collectDocCommentBlocks(raw, configuration);
       const names = blocks.map((block) =>
         firstHeaderToken(block.text.split("\n", 1)[0].trimEnd()).slice(1).toLowerCase(),
       );
@@ -3464,6 +3515,7 @@ function inspectPre020Tags(source: string): {
       }
       let inRecord = false;
       for (const block of blocks) {
+        inspectPre020Structure(block, start, issues);
         inRecord = inspectPre020Block(
           source,
           start,
