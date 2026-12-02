@@ -2,12 +2,14 @@ import vue from "@vitejs/plugin-vue";
 import { configDefaults, defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
+import { fileLineLint, readFileLinePolicy } from "./scripts/file-line-policy.mts";
 import { baseConfig, docsLint } from "./vite.shared.ts";
 
 // Coding agents create git worktrees here; each holds a full copy of the repo whose stale source would
 // otherwise be linted, formatted, and (via Vitest's file discovery) test-run. Ignore both the bare and
 // `.claude/`-nested locations across every tool.
 const WORKTREE_IGNORE = ["**/.worktrees/**", "**/.claude/worktrees/**"];
+const fileLines = fileLineLint(readFileLinePolicy());
 
 const config: UserConfig = mergeConfig(
   baseConfig,
@@ -119,7 +121,7 @@ const config: UserConfig = mergeConfig(
         { name: "tsdoc-public", specifier: "eslint-plugin-tsdoc-require-2" },
         { name: "tsdoc-internal", specifier: "./scripts/oxlint-tsdoc-internal.mjs" },
       ],
-      rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+      rules: { "vite-plus/prefer-vite-plus-imports": "error", "max-lines": fileLines.rule },
       overrides: [
         {
           files: ["docs/**"],
@@ -166,6 +168,7 @@ const config: UserConfig = mergeConfig(
             "jsdoc/require-yields": "error",
           },
         },
+        ...fileLines.overrides,
       ],
     },
     // Repo orchestration lives here as `vp run <task>` tasks (invoked by CI and locally) rather than in

@@ -43,6 +43,8 @@ needs beyond it; open the linked docs only when a task calls for them.
 
 ## How to work here.
 
+- **Module structure:** follow the workspace conventions in `AGENTS.md` when adding or splitting
+  modules and tests.
 - **AST-first is the core design principle.** Modifiers, parts, consumed and declared custom
   properties, and deprecated-alias links are extracted from the CSS selectors themselves — they can't
   drift. Authored doc-comments supply **only prose**. Never re-derive from a selector something the

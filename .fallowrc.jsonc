@@ -82,6 +82,7 @@
     "scripts/fallow-runtime.mts",
     "scripts/fallow-audit.mts",
     "scripts/check-fallow-health-inputs.mts",
+    "scripts/file-line-policy.mts",
     "scripts/check-coverage-ratchet.mts",
     "scripts/check-diff-coverage.mts",
     "scripts/summarize-coverage.mts",
@@ -214,10 +215,24 @@
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
     "complexity-crap": "warn",
+    "complexity-file-lines": "warn",
   },
   "health": {
     "maxCyclomatic": 15,
     "maxCognitive": 10,
+    "maxFileLines": 800,
+    "thresholdOverrides": [
+      {
+        "files": ["**/tests/**", "**/*.test.*"],
+        "maxFileLines": 1500,
+        "reason": "Test files grow by adding behavior cases.",
+      },
+      {
+        "files": ["**/generated/**"],
+        "maxFileLines": 0,
+        "reason": "Generated files are owned by their generators.",
+      },
+    ],
     "cyclomaticPolicy": "literal-membership",
   },
   "boundaries": {

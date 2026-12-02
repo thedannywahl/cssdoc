@@ -4,6 +4,22 @@ Custom agent personas for the cssdoc workspace. Start from `CLAUDE.md` for orien
 for the full package map. cssdoc is tiered like the TypeScript and CSS/HTML language services — a
 model, host-agnostic providers over it, and thin adapters.
 
+## Module structure
+
+- Keep one domain concept per module. Treat section dividers in files over 400 lines as a request to
+  split them during review.
+- When a domain splits into three or more modules, use a `src/<domain>/` folder with kebab-case
+  filenames. Class-named files mirroring TSDoc counterparts may use PascalCase.
+- Only package entry points declared in `package.json` re-export; internal imports name the owning
+  module. Name shared modules for their role rather than using `utils.ts` or `helpers.ts`.
+- Tests mirror the source module or domain folder and split with the source.
+- Preserve the public API when moving code. Build before and after, compare emitted declarations,
+  and run the package type checks.
+- Keep split files in their Fallow boundary zones and update public files where needed. Core shared
+  modules must not add Markdown engines to the lite bundle.
+- Recheck Fallow clone fingerprints after moves; re-review changed exceptions or remove them when
+  duplication disappears. Don't replace fingerprint exceptions with path-based ignores.
+
 ## Parser / core
 
 Owner of the model and the doc-comment grammar.
