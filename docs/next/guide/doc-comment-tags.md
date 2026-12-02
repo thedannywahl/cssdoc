@@ -124,6 +124,11 @@ In the JSON model, each example is an object containing `text` and optional `lab
 `private`, `prose`, and `inheritedFrom` fields. Labels and privacy travel with their example
 when documentation is inherited.
 
+The repeatable `see`, `compat`, and `tokenProse` model fields also contain objects with `text`
+and optional `private` and `inheritedFrom` fields. Related records carry the same optional
+privacy and origin metadata. Single-value inherited prose records its origin in `inheritedFields`.
+Public projections omit private items and fields.
+
 See [example filtering](/guide/config-reference#example-filtering) to choose which labels appear
 in Markdown, HTML, or editor hovers.
 

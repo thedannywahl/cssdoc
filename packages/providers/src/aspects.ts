@@ -2106,7 +2106,7 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "see",
     "references",
     "See also",
-    entry.see.map((item) => `- ${escapeHoverProse(item)}`),
+    entry.see.map((item) => `- ${escapeHoverProse(item.text)}`),
   );
   setHoverList(
     context,

@@ -14,25 +14,63 @@ function mergeInheritedArray<T>(
   return local.length > 0 ? [...local] : [...inherited];
 }
 
+/** Keeps authored private fields private through later inheritance. */
+function inheritedFieldPrivate(
+  inherited: CssDocEntry,
+  field: NonNullable<CssDocEntry["privateFields"]>[number],
+): boolean {
+  return (
+    inherited.privateFields?.includes(field) ||
+    (inherited.visibility === "internal" && !inherited.inheritedFields?.[field])
+  );
+}
+
+/** Retains privacy for an inherited single-value field. */
+function retainFieldPrivacy(
+  copy: CssDocEntry,
+  inherited: CssDocEntry,
+  field: NonNullable<CssDocEntry["privateFields"]>[number],
+): void {
+  if (inheritedFieldPrivate(inherited, field)) {
+    copy.privateFields = [...(copy.privateFields ?? []), field];
+  }
+}
+
 /** Copies one inherited single-value field only when the local field is absent. */
 function inheritSingleField(
   copy: CssDocEntry,
   inherited: CssDocEntry,
-  field: "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+  field: NonNullable<CssDocEntry["privateFields"]>[number],
   configuration: CssDocConfiguration,
 ): void {
   if (copy[field] !== undefined) return;
   if (configuration.inheritancePolicy(field, false) === "local-only") return;
   copy[field] = inherited[field];
   if (copy[field] === undefined) return;
-  const source = inherited.inheritedFields?.[field] ?? {
+  const parentSource = {
     name: inherited.name,
     ...(inherited.source?.file ? { file: inherited.source.file } : {}),
   };
+  const source = inherited.inheritedFields?.[field] ?? parentSource;
   copy.inheritedFields = { ...copy.inheritedFields, [field]: source };
-  copy.inheritedFrom = {
-    name: inherited.name,
-    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+  retainFieldPrivacy(copy, inherited, field);
+  copy.inheritedFrom = parentSource;
+}
+
+/** Retains an item's first origin and the privacy of its authored source. */
+function inheritedItem<
+  T extends {
+    private?: boolean;
+    inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+  },
+>(item: T, entry: CssDocEntry): T {
+  return {
+    ...item,
+    inheritedFrom: item.inheritedFrom ?? {
+      name: entry.name,
+      ...(entry.source?.file ? { file: entry.source.file } : {}),
+    },
+    ...(entry.visibility === "internal" && !item.inheritedFrom ? { private: true } : {}),
   };
 }
 
@@ -47,10 +85,17 @@ function inheritExamples(
     ...(inherited.source?.file ? { file: inherited.source.file } : {}),
   };
   const examples = inherited.examples.map((example) => ({
-    ...example,
-    inheritedFrom: example.inheritedFrom ?? source,
+    ...inheritedItem(example, inherited),
     ...(example.prose
-      ? { prose: { ...example.prose, inheritedFrom: example.prose.inheritedFrom ?? source } }
+      ? {
+          prose: {
+            ...example.prose,
+            inheritedFrom: example.prose.inheritedFrom ?? source,
+            ...(inherited.visibility === "internal" && !example.inheritedFrom
+              ? { private: true }
+              : {}),
+          },
+        }
       : {}),
   }));
   copy.examples = mergeInheritedArray(
@@ -167,6 +212,9 @@ function inheritProse(
     .filter((body) => shouldInheritProse(body, entry, configuration))
     .map((body) => {
       const inheritedBody = { ...body };
+      if (inherited.visibility === "internal" && !body.inheritedFrom) {
+        inheritedBody.private = true;
+      }
       if (inheritedBody.field === "remarks" && entry.remarks !== undefined) {
         delete inheritedBody.field;
       }
@@ -218,12 +266,16 @@ export function mergeInheritedEntry(
   }
   for (const field of ["compat", "see", "tokenProse"] as const) {
     const policy = configuration.inheritancePolicy(field, true);
-    copy[field] = mergeInheritedArray(copy[field] ?? [], inherited[field] ?? [], policy);
+    copy[field] = mergeInheritedArray(
+      copy[field] ?? [],
+      (inherited[field] ?? []).map((item) => inheritedItem(item, inherited)),
+      policy,
+    );
   }
   inheritExamples(copy, inherited, configuration);
   copy.related = mergeInheritedArray(
     copy.related,
-    inherited.related,
+    inherited.related.map((item) => inheritedItem(item, inherited)),
     configuration.inheritancePolicy("related", true),
   );
   inheritProse(copy, entry, inherited, configuration);

@@ -12,6 +12,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
     "1.0.0-preview.6": "ab28c7269a643e48ed5169f5d090754e42e00b0451807610b376a10d9f2308d7",
     "1.0.0-preview.7": "ab27bb042ec0fcbc6cc11749587f6add8029721f6ca85f5fc433f03436298717",
+    "1.0.0-preview.8": "5559ecec2cfec134dd47eb533c1eb6bc11302360b2e17d6a57a810d49f9ca773",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),

@@ -4007,7 +4007,7 @@ test("@token accepts general prose and shares list descriptions across consumed 
   margin: var(--space-small);
 }`);
 
-  expect(card.tokenProse).toEqual(["General guidance for this component's tokens."]);
+  expect(card.tokenProse).toEqual([{ text: "General guidance for this component's tokens." }]);
   expect(card.cssPropertiesConsumed).toEqual([
     { name: "--color-bg", description: "Theme values." },
     { name: "--space-small", description: "Theme values." },
@@ -4028,7 +4028,7 @@ test("@usage, @compat, and @related populate their fields", () => {
   ].join("\n");
   const [card] = parseCssDocs(css);
   expect(card.usage).toBe("Include the sheet, then apply the class.");
-  expect(card.compat).toEqual(["Uses @scope.", "Anchor positioning enhanced."]);
+  expect(card.compat).toEqual([{ text: "Uses @scope." }, { text: "Anchor positioning enhanced." }]);
   expect(card.related).toEqual([
     { name: "button", description: "The action inside a card." },
     { name: "dialog", description: undefined },

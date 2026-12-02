@@ -1143,9 +1143,9 @@ function entryDocumentationFields(doc: ParsedDoc) {
     structureVariants: doc.structureVariants,
     structureDescription: doc.structureDescription,
     deprecated: doc.deprecated,
-    see: doc.see,
+    see: doc.see.map((text) => ({ text })),
     usage: doc.usage,
-    tokenProse: doc.tokenProse,
+    tokenProse: doc.tokenProse.map((text) => ({ text })),
   };
 }
 
@@ -1221,7 +1221,7 @@ function assembleEntry(
     annotations: entryAnnotations(doc, acc),
     refs: [...doc.refs, ...acc.refs, ...(doc.namedRefs ?? [])],
     decorators: entryDecorators(doc),
-    compat: doc.compat,
+    compat: doc.compat.map((text) => ({ text })),
     related: doc.related,
     ...(doc.memberOf ? { memberOf: doc.memberOf } : {}),
     ...(members.length > 0 ? { members } : {}),

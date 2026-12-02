@@ -125,6 +125,89 @@ test("retains example privacy, labels, and original scope through multiple inher
   expect(child.examples.filter((example) => example.private)).toHaveLength(2);
 });
 
+test("projects inherited prose items in their original scopes after private items are removed", () => {
+  const [base, middle, leaf] = parseCssDocs(
+    "/** @component base */ .base {} /** @component middle */ .middle {} /** @component leaf */ .leaf {}",
+    { deferInheritance: true },
+  );
+  const link = "See {@link secret | detail}.";
+  const original = {
+    ...base,
+    source: { file: "base.css" },
+    summary: "Public ancestor",
+    see: [{ text: link }],
+    compat: [{ text: link }],
+    tokenProse: [{ text: link }],
+    related: [{ name: "other", description: link }],
+  };
+  const config = new CssDocConfiguration();
+  const privateMiddle = mergeInheritedEntry(
+    {
+      ...middle,
+      visibility: "internal" as const,
+      source: { file: "middle.css" },
+      usage: "Private middle",
+    },
+    original,
+    config,
+  );
+  const child = mergeInheritedEntry(leaf, privateMiddle, config);
+  for (const field of ["see", "compat", "tokenProse"] as const) {
+    child[field].unshift({ text: "Private item", private: true });
+  }
+  child.related.unshift({ name: "private", description: "Private item", private: true });
+  const privateIndex = createIndex("/** @component secret {@private} */ .secret {}");
+  const contexts: Array<{ path: string; inheritedFromFile?: string }> = [];
+  const [projected] = projectPublicModel([child], {
+    lookupFor: ({ path, inheritedFromFile }) => {
+      contexts.push({ path, inheritedFromFile });
+      return { workspace: { complete: true, sources: [{ index: privateIndex }] } };
+    },
+  });
+  expect(projected.summary).toBe("Public ancestor");
+  expect(projected.usage).toBeUndefined();
+  expect(projected.see).toMatchObject([
+    { text: "See detail.", inheritedFrom: { file: "base.css" } },
+  ]);
+  expect(projected.compat[0].text).toBe("See detail.");
+  expect(projected.tokenProse[0].text).toBe("See detail.");
+  expect(projected.related[0].description).toBe("See detail.");
+  for (const path of ["see[1]", "compat[1]", "tokenProse[1]", "related[1].description"]) {
+    expect(contexts).toContainEqual({ path, inheritedFromFile: "base.css" });
+  }
+  expect(JSON.stringify(projected)).not.toContain("Private");
+});
+
+test("does not publish prose authored on an internal base, even through a public intermediate", () => {
+  const [base, middle, leaf] = parseCssDocs(
+    "/** @component base */ .base {} /** @component middle */ .middle {} /** @component leaf */ .leaf {}",
+    { deferInheritance: true },
+  );
+  const internal = {
+    ...base,
+    visibility: "internal" as const,
+    summary: "Private summary",
+    usage: "Private usage",
+    see: [{ text: "Private see" }],
+    compat: [{ text: "Private compat" }],
+    tokenProse: [{ text: "Private token" }],
+    related: [{ name: "private-related", description: "Private relation" }],
+  };
+  const config = new CssDocConfiguration();
+  const child = mergeInheritedEntry(leaf, mergeInheritedEntry(middle, internal, config), config);
+  const [projected] = projectPublicModel([child], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [] } }),
+  });
+  expect(projected.summary).toBeUndefined();
+  expect(projected.usage).toBeUndefined();
+  expect(projected.see).toEqual([]);
+  expect(projected.compat).toEqual([]);
+  expect(projected.tokenProse).toEqual([]);
+  expect(projected.related).toEqual([]);
+  expect(JSON.stringify(projected)).not.toContain("Private");
+  expect(child.see[0].inheritedFrom?.name).toBe("base");
+});
+
 test("projects private links throughout members and structure without mutating the model", () => {
   const index = createIndex(`/** @component panel */ .panel {}
 /** @component secret {@private} */ .secret {}`);

@@ -175,7 +175,7 @@ interface CssDocEntry {
     deprecated?: { canonical: string };
   }[];
   parts: { name: string; description?: string }[];
-  tokenProse: string[];
+  tokenProse: CssDocText[];
   cssPropertiesConsumed: { name: string; description?: string }[];
   cssPropertiesDeclared: {
     name: string;
@@ -188,12 +188,12 @@ interface CssDocEntry {
     defaultValue?: string;
     description?: string;
   }[];
-  examples: string[];
+  examples: CssDocExample[];
   demo?: string;
   deprecated?: string;
-  see: string[];
+  see: CssDocText[];
   usage?: string;
-  compat: string[];
+  compat: CssDocText[];
   related: { name: string; description?: string }[];
   source?: { file?: string; line?: number; column?: number };
 }

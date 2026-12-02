@@ -127,6 +127,7 @@ export type {
   CssCondition,
   CssDocEntry,
   CssDocExample,
+  CssDocText,
   CssElementConstraints,
   CssElementDeclaration,
   CssElementProfile,

@@ -354,6 +354,10 @@ export interface CssRelated {
   name: string;
   /** Prose from the `@related` tag, when authored. */
   description?: string;
+  /** Whether this relation is private authoring content. */
+  private?: boolean;
+  /** Original source record when this relation was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
 }
 
 /**
@@ -433,6 +437,16 @@ export interface CssDocExample {
   prose?: Omit<DocCommentProse, "exampleIndex">;
 }
 
+/** A repeatable prose item with privacy and original-source metadata. */
+export interface CssDocText {
+  /** Authored prose. */
+  text: string;
+  /** Whether the text is private authoring content. */
+  private?: boolean;
+  /** Original source record when this text was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+}
+
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */
 export interface CssDocEntry {
   /** The canonical record name from a record-opening tag, e.g. `button`. */
@@ -452,6 +466,10 @@ export interface CssDocEntry {
       "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
       NonNullable<CssDocEntry["inheritedFrom"]>
     >
+  >;
+  /** Single-value prose fields that contain private authoring content. */
+  privateFields?: Array<
+    "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription"
   >;
   /** Source-preserving prose and its effective full-core interpretation. */
   prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
@@ -503,7 +521,7 @@ export interface CssDocEntry {
    */
   todos: string[];
   /** General prose from unqualified `@token` tags, separate from named consumed tokens. */
-  tokenProse: string[];
+  tokenProse: CssDocText[];
   /**
    * Design tokens this component consumes: every `--*` custom property referenced via `var(...)` inside
    * its rules, each annotated with `@token` prose where authored. Authored tags don't add consumed
@@ -540,7 +558,7 @@ export interface CssDocEntry {
   /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
   deprecated?: string;
   /** `@see <ref>` cross-references. */
-  see: string[];
+  see: CssDocText[];
   /** Usage prose from `@usage` — how to include the stylesheet / use the component. */
   usage?: string;
   /** Local annotation legend rows from `@annotations`, in author order. */
@@ -550,7 +568,7 @@ export interface CssDocEntry {
   /** Record-level object-model decorators. */
   decorators: CssDecorator[];
   /** Browser-support / feature-compatibility notes from `@compat`. */
-  compat: string[];
+  compat: CssDocText[];
   /** Related components from `@related`. */
   related: CssRelated[];
   /**

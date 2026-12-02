@@ -374,7 +374,7 @@ test("renders declaration, state, and member facets with missing and supplied de
   );
   entry.scopes.push({ prelude: "(.card)", description: "Scoped card rules" });
   entry.accessibility = "Provide a label.";
-  entry.see.push("Card guide");
+  entry.see.push({ text: "Card guide" });
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
   for (const expected of [
     "::part(label)",

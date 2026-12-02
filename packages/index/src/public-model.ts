@@ -202,6 +202,26 @@ function projectProseBodies(
   }));
 }
 
+/** Projects repeatable prose with its original index and source. */
+function projectTextItems(
+  items: CssDocEntry["see"],
+  original: CssDocEntry["see"],
+  field: "see" | "compat" | "tokenProse",
+  project: ReturnType<typeof proseProjector>,
+): CssDocEntry["see"] {
+  const indices = publicItemIndices(original);
+  return items.map((item, i) => ({
+    ...item,
+    text: project(
+      item.text,
+      `${field}[${i}]`,
+      undefined,
+      `${field}[${indices[i]}]`,
+      item.inheritedFrom,
+    )!,
+  }));
+}
+
 /** Projects entry-level prose and nested structure prose into the public snapshot. */
 function projectEntryProse(
   entry: CssDocEntry,
@@ -212,8 +232,9 @@ function projectEntryProse(
   { structure, variant }: ReturnType<typeof memberProjectors>,
 ) {
   return {
-    see: entry.see.map((text, i) => project(text, `see[${i}]`)!),
-    compat: entry.compat.map((text, i) => project(text, `compat[${i}]`)!),
+    tokenProse: projectTextItems(entry.tokenProse, original.tokenProse, "tokenProse", project),
+    see: projectTextItems(entry.see, original.see, "see", project),
+    compat: projectTextItems(entry.compat, original.compat, "compat", project),
     examples: projectExamples(entry, original, exampleIndices, project),
     ...(entry.prose ? { prose: projectProseBodies(entry, proseIndices, project) } : {}),
     ...(entry.structure
@@ -239,6 +260,11 @@ function projectEntryProse(
   };
 }
 
+/** Retains original indices after removing private items. */
+function publicItemIndices(items: ReadonlyArray<{ private?: boolean }>): number[] {
+  return items.flatMap((item, index) => (item.private ? [] : [index]));
+}
+
 /** Removes private annotations and private references while retaining public reference IDs. */
 function projectPublicReferences(entry: CssDocEntry) {
   return {
@@ -248,8 +274,14 @@ function projectPublicReferences(entry: CssDocEntry) {
 }
 
 /** Projects the prose-bearing member collections of an entry. */
-function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof memberProjectors>) {
+function projectPublicMembers(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  members: ReturnType<typeof memberProjectors>,
+  project: ReturnType<typeof proseProjector>,
+) {
   const { described, modifier, part } = members;
+  const relatedIndices = publicItemIndices(original.related);
   return {
     modifiers: entry.modifiers.map((item, i) => modifier(item, `modifiers[${i}]`)),
     parts: entry.parts.map((item, i) => part(item, `parts[${i}]`)),
@@ -268,7 +300,16 @@ function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof mem
     layers: entry.layers.map((item, i) => described(item, `layers[${i}]`)),
     conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
     scopes: entry.scopes.map((item, i) => described(item, `scopes[${i}]`)),
-    related: entry.related.map((item, i) => described(item, `related[${i}]`)),
+    related: entry.related.map((item, i) => ({
+      ...item,
+      description: project(
+        item.description,
+        `related[${i}].description`,
+        undefined,
+        `related[${relatedIndices[i]}].description`,
+        item.inheritedFrom,
+      ),
+    })),
     ...(entry.elements?.declarations
       ? {
           elements: {
@@ -319,7 +360,6 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
       fieldOrigin(original, "remarks"),
     ),
     usage: project(entry.usage, "usage", undefined, "usage", fieldOrigin(original, "usage")),
-    tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
     accessibility: project(
       entry.accessibility,
       "accessibility",
@@ -341,7 +381,7 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
       "structureDescription",
       fieldOrigin(original, "structureDescription"),
     ),
-    ...projectPublicMembers(entry, members),
+    ...projectPublicMembers(entry, original, members, project),
     ...projectPublicReferences(entry),
     ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members),
   };

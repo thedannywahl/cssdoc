@@ -79,35 +79,38 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
  */
 export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   const projected = projectPublicExamples(entry);
-  const privateFields = new Set(
-    entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])),
-  );
+  const privateFields = new Set([
+    ...(entry.privateFields ?? []),
+    ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),
+  ]);
   if (
     projected.privateRemarks === undefined &&
     projected.todos.length === 0 &&
-    privateFields.size === 0
+    privateFields.size === 0 &&
+    ![projected.compat, projected.see, projected.tokenProse, projected.related].some((items) =>
+      items.some((item) => item.private),
+    )
   ) {
     return projected;
   }
-  const { privateRemarks: _privateRemarks, ...rest } = projected;
-  return {
+  const { privateRemarks: _privateRemarks, privateFields: _privateFields, ...rest } = projected;
+  const result = {
     ...rest,
     inheritedFields: publicFieldOrigins(projected, privateFields),
     todos: [],
-    ...(privateFields.has("summary") ? { summary: undefined } : {}),
-    ...(privateFields.has("remarks") ? { remarks: undefined } : {}),
-    ...(privateFields.has("usage") ? { usage: undefined } : {}),
+    compat: projected.compat.filter((item) => !item.private),
+    see: projected.see.filter((item) => !item.private),
+    tokenProse: projected.tokenProse.filter((item) => !item.private),
+    related: projected.related.filter((item) => !item.private),
   };
+  for (const field of privateFields) delete result[field];
+  return result;
 }
 
 /** Removes provenance for fields omitted from the public entry. */
 function publicFieldOrigins(entry: CssDocEntry, privateFields: ReadonlySet<string>) {
-  const { summary, remarks, usage, ...otherOrigins } = entry.inheritedFields ?? {};
-  const inheritedFields = {
-    ...otherOrigins,
-    ...(!privateFields.has("summary") && summary ? { summary } : {}),
-    ...(!privateFields.has("remarks") && remarks ? { remarks } : {}),
-    ...(!privateFields.has("usage") && usage ? { usage } : {}),
-  };
+  const inheritedFields = Object.fromEntries(
+    Object.entries(entry.inheritedFields ?? {}).filter(([field]) => !privateFields.has(field)),
+  );
   return Object.keys(inheritedFields).length > 0 ? inheritedFields : undefined;
 }

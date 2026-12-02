@@ -817,13 +817,13 @@ function collectLegacyRemarks(
   if (entry.remarks && !entry.prose?.some((body) => body.field === "remarks")) {
     addRemarkBody(sections, undefined, { text: entry.remarks, mode: "markdown" });
   }
-  for (const text of entry.compat) {
+  for (const { text } of entry.compat) {
     addRemarkBody(sections, "compat", { text, mode: "markdown", listItem: true });
   }
   if (entry.accessibility) {
     addRemarkBody(sections, "a11y", { text: entry.accessibility, mode: "markdown" });
   }
-  for (const text of entry.see) {
+  for (const { text } of entry.see) {
     addRemarkBody(sections, "see", { text, mode: "plain", listItem: true });
   }
 }
@@ -1404,7 +1404,7 @@ function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   if (consumed.length === 0 && entry.tokenProse.length === 0) return;
   const lines = fragments.tokensConsumed;
   lines.push("## Tokens consumed", "");
-  for (const prose of entry.tokenProse) lines.push(escProse(prose), "");
+  for (const prose of entry.tokenProse) lines.push(escProse(prose.text), "");
   if (consumed.length === 0) return;
   const hasDescriptions = consumed.some((token) => token.description);
   if (options.resolveToken) {

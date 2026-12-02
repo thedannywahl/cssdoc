@@ -49,9 +49,9 @@ test("renders member, declaration, and modifier facets with optional details", (
   entry.layers.push({ name: "components" });
   entry.conditions.push({ type: "container", containerName: "card", query: "(width > 20px)" });
   entry.scopes.push({ prelude: "(.card)", description: "Card content." });
-  entry.compat.push("Modern browsers");
+  entry.compat.push({ text: "Modern browsers" });
   entry.accessibility = "Add a label.";
-  entry.see.push("Card guide");
+  entry.see.push({ text: "Card guide" });
   const page = renderEntry(entry, {
     includePrivate: true,
     classNames: { stage: { preview: "release-preview" } },
