@@ -355,6 +355,26 @@ test("CSS-in-JS tag scanning preserves member, call, and boundary behavior", () 
   }
 });
 
+test.each([
+  "const matcher = /`/; const styles = css`.real {}`;",
+  "const matcher = /[`]/; const styles = css`.real {}`;",
+  "const matcher = /\\//; const styles = css`.real {}`;",
+])("a JavaScript regular-expression literal does not hide a later CSS template: %s", (source) => {
+  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([".real {}"]);
+});
+
+test("division operators do not consume later CSS templates as regular expressions", () => {
+  const source = "const quotient = left / right; const styles = css`.real {}`;";
+  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([".real {}"]);
+});
+
+test("keyword-named properties do not make a division slash look like a regular expression", () => {
+  const source = "const quotient = object.return / css`.ignored {}` / right;";
+  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([
+    ".ignored {}",
+  ]);
+});
+
 test("CSS-in-JS interpolation masking preserves nested strings and template offsets", () => {
   const source = 'const x = css`a { color: ${fn({ v: "}" }, `nested ${x}`)}; }`;';
   const [block] = extractCssBlocks(source, { host: "js" });

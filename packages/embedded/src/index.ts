@@ -215,6 +215,82 @@ function skipTemplate(src: string, start: number): number {
   return i;
 }
 
+/** Skips a JavaScript regular-expression literal, returning undefined for division or an unclosed literal. */
+function skipRegexLiteral(src: string, start: number): number | undefined {
+  let inCharacterClass = false;
+  for (let i = start + 1; i < src.length; i++) {
+    const character = src[i];
+    if (character === LINE_FEED_CHAR || character === CARRIAGE_RETURN_CHAR) return undefined;
+    switch (character) {
+      case BACKSLASH_CHAR:
+        i++;
+        break;
+      case "[":
+        inCharacterClass = true;
+        break;
+      case "]":
+        inCharacterClass = false;
+        break;
+      case FORWARD_SLASH_CHAR:
+        if (!inCharacterClass) return regexLiteralEnd(src, i);
+        break;
+      default:
+        break;
+    }
+  }
+  return undefined;
+}
+
+/** Returns the end of a regular-expression literal after its closing slash and flags. */
+function regexLiteralEnd(src: string, slash: number): number {
+  let end = slash + 1;
+  while (isIdentifierPart(src.codePointAt(end))) end += codePointWidth(src.codePointAt(end));
+  return end;
+}
+
+/** Whether a character can continue a JavaScript identifier. */
+function isIdentifierPart(code: number | undefined): boolean {
+  return (
+    code !== undefined &&
+    (code >= 128 || code === 36 || code === 95 || isAsciiLetter(code) || isAsciiDigit(code))
+  );
+}
+
+/** Whether a code point is an ASCII letter. */
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+/** Whether a code point is an ASCII digit. */
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+/** Returns the UTF-16 width of a code point. */
+function codePointWidth(code: number | undefined): number {
+  return code !== undefined && code > 0xff_ff ? 2 : 1;
+}
+
+/** Whether a preceding keyword can be followed by a regular-expression expression. */
+function regexMayFollowKeyword(word: string): boolean {
+  return [
+    "await",
+    "case",
+    "delete",
+    "do",
+    "else",
+    "in",
+    "instanceof",
+    "new",
+    "of",
+    "return",
+    "throw",
+    "typeof",
+    "void",
+    "yield",
+  ].includes(word);
+}
+
 /** Skips a block comment and records doc-comment ranges. */
 function scanBlockComment(src: string, start: number, comments: Mask[]): number {
   let end = start + 2;
@@ -281,6 +357,98 @@ function scanTaggedTemplate(
   return region.end;
 }
 
+/** Tracks the lexical context that determines whether a slash can begin a regexp. */
+interface JsScanContext {
+  tagRe: RegExp;
+  regions: Region[];
+  masks: Mask[];
+  comments: Mask[];
+  regexMayStart: boolean;
+}
+
+/** Punctuation after which an expression, and therefore a regexp, may begin. */
+const REGEX_PREFIX_PUNCTUATION = new Set([
+  "(",
+  "[",
+  "{",
+  ",",
+  ";",
+  ":",
+  "?",
+  "=",
+  "!",
+  "~",
+  "+",
+  "-",
+  "*",
+  "%",
+  "&",
+  "|",
+  "^",
+  "<",
+  ">",
+]);
+
+/** Skips a comment or regular expression, or treats the slash as a division operator. */
+function scanJsSlash(src: string, index: number, context: JsScanContext): number {
+  const commentEnd = skipJsLexeme(src, index, context.comments);
+  if (commentEnd !== undefined) return commentEnd;
+  const regexEnd = context.regexMayStart ? skipRegexLiteral(src, index) : undefined;
+  if (regexEnd !== undefined) {
+    context.regexMayStart = false;
+    return regexEnd - 1;
+  }
+  context.regexMayStart = true;
+  return index;
+}
+
+/** Updates whether the next slash may open a regexp after a word or punctuation token. */
+function updateRegexContext(src: string, index: number, context: JsScanContext): number {
+  const code = src.codePointAt(index);
+  if (code !== undefined && isIdentifierStart(code)) {
+    let end = index;
+    while (isIdentifierPart(src.codePointAt(end))) {
+      end += codePointWidth(src.codePointAt(end));
+    }
+    const isPropertyName = src[index - 1] === ".";
+    context.regexMayStart = !isPropertyName && regexMayFollowKeyword(src.slice(index, end));
+    return end - 1;
+  }
+  if (isJsWhitespace(src[index])) return index;
+  context.regexMayStart = REGEX_PREFIX_PUNCTUATION.has(src[index]);
+  return index;
+}
+
+/** Whether a Unicode code point can start a JavaScript identifier. */
+function isIdentifierStart(code: number): boolean {
+  return isIdentifierPart(code) && !(code >= 48 && code <= 57);
+}
+
+/** Whether a source character is JavaScript whitespace relevant to this scanner. */
+function isJsWhitespace(character: string | undefined): boolean {
+  return (
+    character === " " ||
+    character === "\t" ||
+    character === LINE_FEED_CHAR ||
+    character === CARRIAGE_RETURN_CHAR
+  );
+}
+
+/** Processes one JS token and returns its final source index. */
+function scanJsToken(src: string, index: number, context: JsScanContext): number {
+  const character = src[index];
+  if (character === FORWARD_SLASH_CHAR) return scanJsSlash(src, index, context);
+  if (character === QUOTE_SINGLE_CHAR || character === QUOTE_DOUBLE_CHAR) {
+    context.regexMayStart = false;
+    return skipString(src, index, character);
+  }
+  if (character === BACKTICK_CHAR) {
+    context.regexMayStart = false;
+    return scanTaggedTemplate(src, index, context.tagRe, context.regions, context.masks);
+  }
+  return updateRegexContext(src, index, context);
+}
+
 /** Find embedded CSS regions in JS/TS: tagged-template literals whose tag is in {@link EmbeddedOptions.tags}. */
 function scanJs(
   src: string,
@@ -295,13 +463,9 @@ function scanJs(
     `${JAVASCRIPT_TAGGED_TEMPLATE_BOUNDARY.source}(?:${tags.map((tag) => RegExp.escape(tag)).join("|")})${JAVASCRIPT_TAGGED_TEMPLATE_CHAIN_SEGMENT.source}*\\s*$`,
     "u",
   );
+  const context: JsScanContext = { tagRe, regions, masks, comments, regexMayStart: true };
   for (let i = 0; i < src.length; i++) {
-    const skipped = skipJsLexeme(src, i, comments);
-    if (skipped !== undefined) {
-      i = skipped;
-      continue;
-    }
-    if (src[i] === BACKTICK_CHAR) i = scanTaggedTemplate(src, i, tagRe, regions, masks);
+    i = scanJsToken(src, i, context);
   }
   return { regions, masks, comments };
 }
