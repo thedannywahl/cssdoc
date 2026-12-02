@@ -1123,19 +1123,25 @@ function entryHeaderFields(doc: ParsedDoc) {
 
 /** Selects prose and structure fields for a record entry. */
 function entryDocumentationFields(doc: ParsedDoc) {
+  const exampleBodies = new Map<number, (typeof doc.prose)[number]>();
+  const prose: Array<(typeof doc.prose)[number]> = [];
+  for (const body of doc.prose) {
+    if (body.exampleIndex === undefined) prose.push(body);
+    else if (!exampleBodies.has(body.exampleIndex)) exampleBodies.set(body.exampleIndex, body);
+  }
+  const privateExamples = new Set(doc.privateExamples);
   const examples = doc.examples.map((text, index) => {
-    const body = doc.prose.find((item) => item.exampleIndex === index);
+    const body = exampleBodies.get(index);
     const labels = doc.exampleLabels?.[index];
-    const isPrivate = doc.privateExamples?.includes(index) || body?.private;
-    const prose = body && (({ exampleIndex: _exampleIndex, ...rest }) => rest)(body);
+    const isPrivate = privateExamples.has(index) || body?.private;
+    const exampleProse = body && (({ exampleIndex: _exampleIndex, ...rest }) => rest)(body);
     return {
       text,
       ...(labels ? { labels } : {}),
       ...(isPrivate ? { private: true } : {}),
-      ...(prose ? { prose } : {}),
+      ...(exampleProse ? { prose: exampleProse } : {}),
     };
   });
-  const prose = doc.prose.filter((body) => body.exampleIndex === undefined);
   return {
     examples,
     ...(prose.length > 0 ? { prose } : {}),
