@@ -3,11 +3,12 @@
  * `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` report the same rules, spans, and messages
  * for the same `(css, cssdoc.jsonc)` input, normalizing each host's message decoration.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { CssDocConfigFile } from "@cssdoc/config";
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
 import { createIndex } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
@@ -570,8 +571,8 @@ const CROSS_HOST_CONFIG = {
   ],
 };
 
-function createCrossHostService(dir: string): CssDocLanguageService {
-  const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+function createCrossHostService(dir: string, configName = "cssdoc.json"): CssDocLanguageService {
+  const config = CssDocConfigFile.loadFile(join(dir, configName));
   if (config.hasErrors) throw new Error(config.getErrorSummary());
   const configuration = config.toConfiguration();
   const index = createIndex("", { configuration });
@@ -723,7 +724,7 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
   }
 });
 
-type DiagnosticSignature = Pick<Diagnostic, "rule" | "line" | "severity">;
+type DiagnosticSignature = Pick<Diagnostic, "rule" | "line" | "severity" | "span">;
 
 function signatures(diagnostics: readonly DiagnosticSignature[]) {
   return [...diagnostics]
@@ -740,6 +741,10 @@ function languageServiceSignatures(
     rule: String(item.code),
     line: item.range.start.line + 1,
     severity: item.severity === 1 ? "error" : "warning",
+    span: {
+      start: { line: item.range.start.line + 1, column: item.range.start.character + 1 },
+      end: { line: item.range.end.line + 1, column: item.range.end.character + 1 },
+    },
   }));
 }
 
@@ -800,3 +805,60 @@ test("CLI, language service, Stylelint, and ESLint agree on a shared configured 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.each([
+  ["button", "cssdoc.json", "button.css"],
+  ["tabs-bem", "cssdoc.json", "tabs.css"],
+  ["tabs-bare", "cssdoc.jsonc", "tabs.css"],
+  ["tabs-rscss", "cssdoc.json", "tabs.css"],
+  ["x-banner", "cssdoc.jsonc", "banner.css"],
+] as const)(
+  "lint hosts agree on the shared %s scenario and a malformed variant",
+  async (scenario, configName, cssName) => {
+    const original = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-scenario-hosts-"));
+    try {
+      cpSync(original, dir, { recursive: true });
+      const path = join(dir, cssName);
+      const clean = readFileSync(path, "utf8");
+      const componentLineEnd = clean.indexOf("\n", clean.indexOf("@component "));
+      expect(componentLineEnd).toBeGreaterThan(0);
+      const malformed = `${clean.slice(0, componentLineEnd)}\n * @remarks Missing divider.${clean.slice(componentLineEnd)}`;
+      expect(malformed).not.toBe(clean);
+      const verifyScenario = async (
+        source: string,
+        expectedRules: readonly string[],
+      ): Promise<void> => {
+        writeFileSync(path, source);
+        const project = loadProject(CssDocConfigFile.loadFile(join(dir, configName)));
+        expect(project.messages).toEqual([]);
+        expect(project.workspace.sources).toHaveLength(1);
+        const service = createCrossHostService(dir, configName);
+        const fixture: Fixture = { name: scenario, css: source, filename: path };
+        const cliResults = lintFiles([cssName], dir);
+        expect(cliResults).toHaveLength(1);
+        const cliResult = cliResults.at(0);
+        if (!cliResult) throw new Error(`Missing CLI result for ${cssName}.`);
+        const hosts = [
+          runEslint(fixture),
+          await runStylelint(fixture),
+          cliResult.violations,
+          languageServiceSignatures(service, source, path),
+        ];
+        const expected = signatures(hosts[0]);
+        expect(expected.map(({ rule }) => rule)).toEqual(expectedRules);
+        expect(hosts[1]).toEqual(hosts[0]);
+        for (const diagnostics of hosts.slice(1)) {
+          expect(signatures(diagnostics)).toEqual(expected);
+          expect(diagnostics.map(({ severity, span }) => ({ severity, span }))).toEqual(
+            hosts[0].map(({ severity, span }) => ({ severity, span })),
+          );
+        }
+      };
+      await verifyScenario(clean, []);
+      await verifyScenario(malformed, ["missing-prose-divider"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
