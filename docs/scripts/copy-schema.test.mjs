@@ -18,13 +18,34 @@ import { expect, test } from "vite-plus/test";
 
 import { docsVersions } from "../.vitepress/versions-node.ts";
 import { createIndex as index019, lintModel as lint019 } from "../archive/0.19/snapshot/runtime.js";
-import { publishSchemas } from "./copy-schema.mts";
+import { publishNextRedirect, publishSchemas } from "./copy-schema.mts";
 
 /** Validate the serialized model, which omits undefined properties. */
 const serialized = (value) => {
   const json = JSON.stringify(value);
   return JSON.parse(json);
 };
+
+test("the next URL follows preview and promotion without shadowing a next route", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-next-redirect-"));
+  const { next } = docsVersions;
+  try {
+    docsVersions.next = "1.0.0";
+    publishNextRedirect(dir);
+    const redirect = join(dir, "next/index.html");
+    expect(readFileSync(redirect, "utf8")).toContain("url=../1.0.0/");
+    delete docsVersions.next;
+    publishNextRedirect(dir);
+    expect(readFileSync(redirect, "utf8")).toContain(`url=../${docsVersions.latest}/`);
+    docsVersions.next = "next";
+    publishNextRedirect(dir);
+    expect(existsSync(redirect)).toBe(false);
+  } finally {
+    if (next === undefined) delete docsVersions.next;
+    else docsVersions.next = next;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("publishes release schemas, preview schemas, and latest-stable aliases", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-schemas-"));

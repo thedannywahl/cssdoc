@@ -14,6 +14,7 @@ docs/next/reference
 docs/public/cssdoc.schema.json
 docs/public/model.schema.json
 docs/public/schemas/
+docs/public/next/index.html
 # Vendored into the extension at build time from @cssdoc/tmlanguage.
 servers/vscode/syntaxes
 .DS_Store
