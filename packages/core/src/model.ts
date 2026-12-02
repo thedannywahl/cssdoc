@@ -574,7 +574,7 @@ export interface CssDocEntry {
   refs: Array<number | string | CssAnnotationReference>;
   /** Record-level object-model decorators. */
   decorators: CssDecorator[];
-  /** Browser-support / feature-compatibility notes from `@compat`. */
+  /** Browser-support / feature-compatibility notes retained for existing models. */
   compat: CssDocText[];
   /** Related components from `@related`. */
   related: CssRelated[];

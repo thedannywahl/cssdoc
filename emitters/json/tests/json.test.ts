@@ -23,7 +23,7 @@ const CSS = `
  * @cssstate loading — Awaiting a response.
  * @token --r — The corner radius token.
  * @usage Import the sheet and apply the class.
- * @compat Uses :state(); needs a recent browser.
+ * @remarks compat - Uses :state(); needs a recent browser.
  * @related link — A textual action.
  */
 .button { border-radius: var(--r); }
@@ -194,7 +194,9 @@ test("renderJson produces valid JSON of the model", () => {
   expect(button.refs).toEqual([1]);
   expect(button.decorators).toEqual(["sealed"]);
   expect(button.usage).toBe("Import the sheet and apply the class.");
-  expect(button.compat).toEqual([{ text: "Uses :state(); needs a recent browser." }]);
+  expect(button.prose?.find((body) => body.remarkKind === "compat")?.text).toBe(
+    "Uses :state(); needs a recent browser.",
+  );
   expect(button.related).toEqual([{ name: "link", description: "A textual action." }]);
 });
 

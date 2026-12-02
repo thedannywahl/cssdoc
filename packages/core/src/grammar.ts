@@ -470,7 +470,7 @@ export interface ParsedDoc {
   privateAnnotationIds: Set<string | number>;
   /** Record-level object-model decorators. */
   decorators: DocDecorators;
-  /** `@compat` browser-support / feature-compatibility notes. */
+  /** Browser-support / feature-compatibility notes from existing models. */
   compat: string[];
   /** `@related` component cross-references. */
   related: CssRelated[];
@@ -1440,9 +1440,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   frozen: (doc) => {
     doc.decorators.frozen = true;
-  },
-  compat: (doc, rest) => {
-    doc.compat.push(rest.trim());
   },
   related: (doc, rest) => {
     const { head, description } = splitDesc(rest);

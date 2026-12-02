@@ -640,10 +640,6 @@ ElementTag :
 UsageTag :
     `@usage` WhiteSpace Separator WhiteSpace? Description
 
-// A browser-support or feature-compatibility note.
-CompatTag :
-    `@compat` WhiteSpace Separator WhiteSpace? Description
-
 // A related component cross-reference, named by its record name.
 RelatedTag :
     `@related` WhiteSpace RecordName
@@ -723,7 +719,6 @@ BlockTag :
     ElementTag
     ExampleTag
     UsageTag
-    CompatTag
     RelatedTag
     ExtendsTag
     MemberOfTag

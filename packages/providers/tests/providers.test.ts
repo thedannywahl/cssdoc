@@ -89,18 +89,21 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test.each(["accessibility", "a11y"])("the removed %s tag is diagnosed instead of parsed", (tag) => {
-  const idx = createIndex(`/** @component card
+test.each(["accessibility", "a11y", "compat"])(
+  "the removed %s tag is diagnosed instead of parsed",
+  (tag) => {
+    const idx = createIndex(`/** @component card
  * @${tag} - Legacy guidance.
  */ .card {}`);
-  expect(idx.entries[0]?.accessibility).toBeUndefined();
-  expect(lintModel(idx)).toContainEqual(
-    expect.objectContaining({
-      rule: "unknown-block-tag",
-      message: `Unknown block tag "@${tag}".`,
-    }),
-  );
-});
+    expect(idx.entries[0]?.accessibility).toBeUndefined();
+    expect(lintModel(idx)).toContainEqual(
+      expect.objectContaining({
+        rule: "unknown-block-tag",
+        message: `Unknown block tag "@${tag}".`,
+      }),
+    );
+  },
+);
 
 test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
   const source = `/**

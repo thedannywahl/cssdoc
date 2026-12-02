@@ -4061,13 +4061,13 @@ test("@token accepts general prose and shares list descriptions across consumed 
   ]);
 });
 
-test("@usage, @compat, and @related populate their fields", () => {
+test("@usage, compatibility remarks, and @related populate their fields", () => {
   const css = [
     "/**",
     " * @component card",
     " * @usage Include the sheet, then apply the class.",
-    " * @compat Uses @scope.",
-    " * @compat Anchor positioning enhanced.",
+    " * @remarks compat - Uses @scope.",
+    " * @remarks compat - Anchor positioning enhanced.",
     " * @related button — The action inside a card.",
     " * @related dialog",
     " */",
@@ -4075,7 +4075,9 @@ test("@usage, @compat, and @related populate their fields", () => {
   ].join("\n");
   const [card] = parseCssDocs(css);
   expect(card.usage).toBe("Include the sheet, then apply the class.");
-  expect(card.compat).toEqual([{ text: "Uses @scope." }, { text: "Anchor positioning enhanced." }]);
+  expect(
+    card.prose?.filter((body) => body.remarkKind === "compat").map((body) => body.text),
+  ).toEqual(["Uses @scope.", "Anchor positioning enhanced."]);
   expect(card.related).toEqual([
     { name: "button", description: "The action inside a card." },
     { name: "dialog", description: undefined },

@@ -579,8 +579,8 @@ const RICH_CSS = `
  * @token --color-bg — The surface background.
  * @token --color-fg-indirect — Set on the element by script.
  * @usage Include the sheet, then apply the class.
- * @compat Uses \`@scope\`; needs a recent browser.
- * @compat Anchor positioning is progressively enhanced.
+ * @remarks compat - Uses \`@scope\`; needs a recent browser.
+ * @remarks compat - Anchor positioning is progressively enhanced.
  * @related button — The action inside a card.
  */
 .card { background: var(--color-bg); color: var(--color-fg); }
@@ -629,7 +629,8 @@ test("renders Usage (with importSnippet), Browser support, and Related sections"
   expect(md).toContain("Include the sheet, then apply the class.");
   expect(md).toContain('```css\n@import "cards.css";\n```');
   expect(md).toContain("## Browser support");
-  expect(md).toContain("- Uses `@scope`; needs a recent browser.");
+  expect(md).toContain("Uses `@scope`; needs a recent browser.");
+  expect(md).toContain("Anchor positioning is progressively enhanced.");
   expect(md).toContain("## Related");
   expect(md).toContain("- [button](./button.md) — The action inside a card.");
 });
@@ -1526,13 +1527,13 @@ test("multiline @remarks with bullet list renders list items as separate Markdow
   expect(md).toContain("🚫 Don't use when:\n\n- Building a Modal");
 });
 
-test("multiline @accessibility with bullet list renders list items as separate Markdown lines", () => {
+test("multiline accessibility remarks render list items as separate Markdown lines", () => {
   const [entry] = parseCssDocs(
     [
       "/**",
       " * @component wrapper",
       " * @summary App-shell row.",
-      " * @accessibility",
+      " * @remarks a11y -",
       " * Guidance:",
       " * - Map the main area to a landmark",
       " * - Give ContentTabList role=navigation",
