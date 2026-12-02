@@ -812,6 +812,7 @@ test.each([
   "a11y",
   "accessibility",
   "see",
+  "todo",
 ])("reports removed %s tag settings without discarding them", (tag) => {
   const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
   const result = migrateConfigText(source, migrationOptions);
@@ -822,7 +823,7 @@ test.each([
   });
 });
 
-test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility", "see"])(
+test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility", "see", "todo"])(
   "reports removed %s configuration without changing its settings",
   (tag) => {
     const source = `{
@@ -1071,6 +1072,17 @@ test.each([
 
   expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test("migrated to-do remarks retain private provenance", () => {
+  const source = "/** @component card\n * @todo Internal work.\n */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(parseCssDocs(result.content)[0].prose).toContainEqual(
+    expect.objectContaining({ remarkKind: "todo", text: "Internal work.", private: true }),
+  );
 });
 
 test.each([

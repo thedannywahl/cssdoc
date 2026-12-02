@@ -21,7 +21,7 @@ test("hovers escape authored HTML while preserving trusted markup and Markdown c
   const index = createIndex(`/** @component card - Summary ${image} \`<inline>\`.
  * @remarks - Remarks ${image}.
  * @remarks a11y - Accessibility ${image}.
- * @todo - Todo ${image}.
+ * @remarks todo - Todo ${image}.
  * @modifier card--busy - Modifier ${image}.
  * @property --size - Property ${image}.
  * @function --scale - Function ${image}.
@@ -131,8 +131,9 @@ test("full record hover renders the available CSS facets", () => {
  * @layer cards - Layer.
  * @media (hover: hover) - Hovering.
  * @remarks see - https://example.com
- * @todo Review.
+ * @remarks todo - Review.
  */
+/* @todo Check inline work. */
 .card:state(pending)::part(icon)::before {}
 @function --scale(--value) { result: var(--value); }
 @keyframes fade {}

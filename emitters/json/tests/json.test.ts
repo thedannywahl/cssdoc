@@ -446,8 +446,8 @@ test("public JSON removes private examples while preserving public labels", () =
 test("public JSON omits private remarks and to-dos without mutating the model", () => {
   const entries = parseCssDocs(`/** @component button
  * @remarks {@private} - Internal design detail.
- * @todo Internal work item.
- * @todo - Another internal work item.
+ * @remarks todo - Internal work item.
+ * @remarks todo - Another internal work item.
  */
 .button {}`);
   const original = JSON.stringify(entries);

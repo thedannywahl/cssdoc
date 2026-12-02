@@ -523,7 +523,7 @@ export interface CssDocEntry {
   /** Allowed HTML elements from `@element` (default + optional named profiles). */
   elements?: CssElementConstraints;
   /**
-   * Internal to-do notes, from `@todo` tags and `/* @todo … *\/` inline comments. Development notes,
+   * Internal to-do notes from `/* @todo … *\/` inline comments. Development notes,
    * not public API — emitters may omit them (like {@link CssDocEntry.privateRemarks}).
    */
   todos: string[];

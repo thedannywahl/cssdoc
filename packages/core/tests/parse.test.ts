@@ -2404,13 +2404,13 @@ test("inlineComments: ignore still parses explicit-gated inline legends (@annota
   expect(card.modifiers.find((m) => m.name === "-z")?.description).toBeUndefined();
 });
 
-test("@todo (block tag + inline comment) collects record to-dos, distinct from descriptions", () => {
+test("inline @todo comments collect record to-dos, distinct from descriptions", () => {
   const [alert] = parseCssDocs(
     [
       "/**",
       " * @component alert",
       " * @summary An alert.",
-      " * @todo migrate to logical properties",
+      " * @remarks todo - migrate to logical properties",
       " */",
       "/* Describes nothing — the base rule defines no member. */",
       ".alert {}",
@@ -2419,7 +2419,14 @@ test("@todo (block tag + inline comment) collects record to-dos, distinct from d
     ].join("\n"),
     { modifierConvention: "rscss" },
   );
-  expect(alert.todos).toEqual(["migrate to logical properties", "make -x responsive"]);
+  expect(alert.todos).toEqual(["make -x responsive"]);
+  expect(alert.prose).toContainEqual(
+    expect.objectContaining({
+      remarkKind: "todo",
+      text: "migrate to logical properties",
+      private: true,
+    }),
+  );
   // A `@todo` comment is a note, not the member's description; the base-rule comment attaches to nothing.
   expect(alert.modifiers.find((m) => m.name === "-x")?.description).toBeUndefined();
 });

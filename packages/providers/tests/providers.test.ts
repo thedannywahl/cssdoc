@@ -89,7 +89,7 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test.each(["accessibility", "a11y", "compat", "usage", "see"])(
+test.each(["accessibility", "a11y", "compat", "usage", "see", "todo"])(
   "the removed %s tag is diagnosed instead of parsed",
   (tag) => {
     const idx = createIndex(`/** @component card
@@ -1216,14 +1216,12 @@ test("public record hovers omit private remarks, examples, and to-dos", () => {
  * @remarks {@private} - Private guidance.
  * @remarks todo - Private task.
  * @example docs {@private} - Private example.
- * @todo Legacy private task.
  */ .card {}`);
   const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
   expect(hover).toContain("Public.");
   expect(hover).not.toContain("Private guidance");
   expect(hover).not.toContain("Private task");
   expect(hover).not.toContain("Private example");
-  expect(hover).not.toContain("Legacy private task");
 });
 
 test("record hovers retain multiple public remark kinds and render their links", () => {
@@ -3096,13 +3094,13 @@ test("structure-unknown-selector accepts an optional-ancestor wrapper root (self
   expect(rule(bad).join(" ")).toContain(".mystery-wrapper");
 });
 
-test("hover shows a To do section (@todo) and an inline-comment modifier description", () => {
+test("hover shows private to-do remarks and an inline-comment modifier description", () => {
   const idx = createIndex(
     [
       "/**",
       " * @component alert",
       " * @summary An alert.",
-      " * @todo drop the legacy fallback",
+      " * @remarks todo - drop the legacy fallback",
       " */",
       ".alert {}",
       "/* Removes the elevation shadow. */",
@@ -3116,7 +3114,6 @@ test("hover shows a To do section (@todo) and an inline-comment modifier descrip
       extension: ".md",
       view: "author",
     })?.contents ?? "";
-  expect(card).toContain("To do");
   expect(card).toContain("drop the legacy fallback");
   expect(card).toContain("Private, not published");
   // The inline `/* … */` comment reaches the modifier's own hover.

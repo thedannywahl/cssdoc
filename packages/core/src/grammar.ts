@@ -391,7 +391,7 @@ export interface ParsedDoc {
    * Set only for non-class wrappers (attribute, ID, `:host`). Class wrappers omit the entry.
    */
   wrapperSelectors: Map<string, string>;
-  /** `@todo` notes (internal development notes). */
+  /** Internal development notes from inline CSS comments. */
   todos: string[];
   /** `@property` declarations. */
   cssProperties: DocCssProperty[];
@@ -1076,7 +1076,7 @@ function applyProseBlock(
   ) {
     return;
   }
-  if (body?.private && canonicalName !== "todo") {
+  if (body?.private) {
     applyPrivateProseBlock(doc, block, tag, body, ownership, parse, configuration);
     return;
   }
@@ -1263,10 +1263,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   remarks: (doc, rest) => {
     doc.remarks = normalizeMultilineDescription(rest);
-  },
-  todo: (doc, rest) => {
-    const todo = rest.trim();
-    if (todo) doc.todos.push(todo);
   },
   since: (doc, rest) => {
     doc.since = splitQuery(rest).query;

@@ -100,13 +100,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     allowMultiple: true,
     description: "Repeatable extended prose beyond the record summary.",
   },
-  // An internal development note; also recognized in `/* @todo … */` inline comments.
-  {
-    name: "todo",
-    kind: "block",
-    allowMultiple: true,
-    description: "An internal to-do note.",
-  },
   {
     name: "deprecated",
     kind: "block",
