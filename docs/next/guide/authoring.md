@@ -1,5 +1,9 @@
 # Document a component
 
+<script setup>
+import { data as buttonMarkdown } from "../../.vitepress/button-example.data";
+</script>
+
 Give people enough information to use and customize a CSS component. Start with a summary, then
 describe the modifiers and custom properties you expect people to use.
 
@@ -21,6 +25,12 @@ cssdoc finds the quiet modifier in the selector and the custom property in the `
 `@modifier` adds usage guidance to the modifier, and `@token` describes a custom property the
 component reads. The token must occur in a `var()` reference; both descriptions appear alongside their
 names in the generated docs.
+
+<details>
+<summary>Show the generated Markdown</summary>
+
+<pre><code>{{ buttonMarkdown }}</code></pre>
+</details>
 
 ## Next steps
 

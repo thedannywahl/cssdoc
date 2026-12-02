@@ -6,6 +6,7 @@ import { parseSidebar } from "@cssdoc/markdown";
 import vue from "@vitejs/plugin-vue";
 import { build } from "vite-plus";
 
+import { renderButtonExample } from "../.vitepress/button-example.data.ts";
 import lintReference from "../.vitepress/lint-rule-reference.data.ts";
 import patternReference from "../.vitepress/pattern-reference.data.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget.ts";
@@ -26,6 +27,11 @@ export async function snapshotRelease(
   freezeExampleSchemas(examples, release.version);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
+  const button = readFileSync(join(examples, "button/button.css"), "utf8");
+  writeFileSync(
+    join(data, "button-example.ts"),
+    `export const data = ${JSON.stringify(renderButtonExample(button))};\n`,
+  );
   writeFileSync(
     join(data, "sidebar.json"),
     `${JSON.stringify(
@@ -117,6 +123,7 @@ function freezeMarkdown(
   forSnapshotFiles(directory, (file) => {
     if (file.endsWith(".md")) {
       let content = readFileSync(file, "utf8")
+        .replaceAll("../../.vitepress/button-example.data", "../snapshot/button-example")
         .replaceAll("../../.vitepress/lint-rule-reference.data", "../snapshot/lint-rule-reference")
         .replaceAll("../../.vitepress/pattern-reference.data", "../snapshot/pattern-reference")
         .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)

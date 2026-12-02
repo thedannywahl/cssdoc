@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
+import buttonExample from "../.vitepress/button-example.data.ts";
 import { snapshotRelease } from "./snapshot-release.mts";
 
 test("builds a self-contained release playground and freezes API, reference data, and snippets", async () => {
@@ -21,6 +22,11 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/guide/authoring.md")).toContain(`\`\`\`css\n${example}\n\`\`\``);
     expect(read("docs/guide/authoring.md")).not.toContain("<<<");
     expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
+    expect(read("docs/guide/authoring.md")).toContain("../snapshot/button-example");
+    expect(read("docs/guide/authoring.md")).not.toContain(".vitepress/button-example");
+    expect(read("docs/snapshot/button-example.ts")).toBe(
+      `export const data = ${JSON.stringify(buttonExample.load())};\n`,
+    );
     expect(read("docs/guide/config-reference.md")).not.toContain("<<<");
     expect(read("docs/guide/config-reference.md")).not.toContain("schemas/next/");
     expect(read("docs/guide/config.md")).toContain("schemas/1.0.0/cssdoc.schema.json");
