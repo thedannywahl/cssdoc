@@ -89,7 +89,11 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
-    const modes = explicitMode ? [explicitMode] : [...new Set(bodies.map((body) => body.mode))];
+    const fieldBodies = bodies.filter((body) => body.field === sourcePath);
+    const matchingBodies = fieldBodies.length > 0 ? fieldBodies : bodies;
+    const modes = explicitMode
+      ? [explicitMode]
+      : [...new Set(matchingBodies.map((body) => body.mode))];
     if (modes.length === 0) modes.push("markdown");
     const results = modes.map(
       (mode) => projectStructured(text, mode, sourcePath, path, origin, original, options).text,

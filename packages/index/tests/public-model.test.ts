@@ -53,6 +53,28 @@ test("projects local and inherited fields in their own reference scopes", () => 
   );
 });
 
+test("projects identical single-value prose using each field's own mode", () => {
+  const [entry] = parseCssDocs(
+    "/** @component reader - summary\n * @remarks - remarks\n */ .reader {}",
+  );
+  const text = "`{@link secret | detail}`";
+  entry.summary = text;
+  entry.remarks = text;
+  const summary = entry.prose?.find((body) => body.field === "summary");
+  const remarks = entry.prose?.find((body) => body.field === "remarks");
+  if (!summary || !remarks) throw new Error("Missing field prose");
+  summary.text = text;
+  summary.mode = "plain";
+  remarks.text = text;
+  remarks.mode = "markdown";
+  const secret = createIndex("/** @component secret {@private} */ .secret {}");
+  const [projected] = projectPublicModel([entry], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
+  });
+  expect(projected.summary).toBe("`detail`");
+  expect(projected.remarks).toBe(text);
+});
+
 test("passes provider identity through transitive inherited prose projection", () => {
   const [base, middle, leaf] = parseCssDocs(
     `/** @component base - See {@link secret | detail}.
