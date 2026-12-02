@@ -75,9 +75,9 @@ function expectBannerReview(
       migratedBanner.slice(issue.range?.start, issue.range?.end).trim(),
     ),
   ).toEqual([
-    "@cssproperty --banner-bg <color> — Background colour.",
-    "@cssproperty --banner-fg <color> — Foreground (text) colour.",
-    "@cssproperty --banner-radius <length> — Corner radius.",
+    "@property --banner-bg <color> — Background colour.",
+    "@property --banner-fg <color> — Foreground (text) colour.",
+    "@property --banner-radius <length> — Corner radius.",
   ]);
 }
 

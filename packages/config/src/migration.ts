@@ -214,6 +214,15 @@ const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
 };
 /** Legacy prose-only tags that only need the 1.0 divider. */
 const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["deprecated"]);
+
+/** Legacy synonyms replaced by their canonical 1.0 names. */
+const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
+  category: "group",
+  noextend: "preventExtensions",
+  cssproperty: "property",
+  animation: "keyframes",
+  responsive: "media",
+};
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 /** Exact legacy directive renames, indexed without inherited object properties. */
@@ -1690,8 +1699,9 @@ function inspectLegacyUnsupportedTags(
 
 /** Returns the safe 1.0 header replacement for a legacy prose tag. */
 function legacyProseTagReplacement(tag: AuthoredDocTag): string | undefined {
-  if (!tag.argument.trim() && !tag.proseText.trim()) return undefined;
   const name = tag.name.toLowerCase();
+  if (Object.hasOwn(LEGACY_TAG_RENAMES, name)) return `@${LEGACY_TAG_RENAMES[name]}`;
+  if (!tag.argument.trim() && !tag.proseText.trim()) return undefined;
   const remarkKind = LEGACY_REMARK_TAGS[name];
   if (remarkKind !== undefined) return appendLegacyDivider(`@remarks ${remarkKind}`, tag);
   if (name === "privateremarks") return appendLegacyDivider("@remarks {@private}", tag);

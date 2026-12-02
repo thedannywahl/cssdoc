@@ -1019,6 +1019,45 @@ test.each([
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
+test.each([
+  ["@category controls", "@group controls"],
+  ["@noextend", "@preventExtensions"],
+  ["@cssproperty --color - Color.", "@property --color - Color."],
+  ["@animation pulse - Pulse.", "@keyframes pulse - Pulse."],
+  ["@responsive screen - Screen.", "@media screen - Screen."],
+])("renames legacy tag %s without changing its body", (legacy, expected) => {
+  const source = `/**\r\n * @component card\r\n * ${legacy}\r\n */\r\n.card {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(result.content).toBe(source.replace(legacy, expected));
+  const repeated = migrateCssDocDirectivesText(result.content, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(repeated.content).toBe(result.content);
+});
+
+test("does not rename legacy tag examples inside fenced prose", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @remarks -",
+    " * ```css",
+    " * @cssproperty --example - An example.",
+    " * ```",
+    " * @category controls",
+    " */",
+    ".card {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+  expect(result.content).toBe(source.replace("@category", "@group"));
+});
+
 test.each(["Tabs switch between panels.", "- Tabs switch between panels."])(
   "moves a single-line legacy summary into the record header: %s",
   (body) => {
@@ -1123,7 +1162,7 @@ test("reports legacy property syntax and defaults without conflating registered 
     path: "card.css",
   });
 
-  expect(result.content).toBe(source);
+  expect(result.content).toBe(source.replace("@cssproperty", "@property"));
   expect(result.report.files[0]?.status).toBe("needs-review");
   expect(result.report.files[0]?.issues.map((issue) => issue.reason)).toEqual(
     expect.arrayContaining([

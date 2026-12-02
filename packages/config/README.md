@@ -135,6 +135,8 @@ Import the migration APIs from `@cssdoc/config/migrate`.
 The supported source versions are `0.18.x`, `0.19.x`, and `0.20.x`. Older releases are rejected.
 For 0.18 and 0.19 source, the directive migrator also converts legacy record, selector, stage, and
 visibility aliases. It flags `@layout` and ambiguous metadata for review.
+For all supported source versions, it renames `@category`, `@noextend`, `@cssproperty`,
+`@animation`, and `@responsive` to their 1.0 names.
 
 `migrateConfigText(source, { sourceVersion: "0.20.x", path })` returns proposed JSONC and a
 versioned report without writing files. It adds `configVersion: 1` as the first property, pins
