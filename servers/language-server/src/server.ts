@@ -340,12 +340,17 @@ class LanguageServer {
     const configChanged = event.changes.some(
       ({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"),
     );
-    if (configChanged) this.configFiles.clear();
     const paths = event.changes.flatMap(({ uri }) => {
       const path = fsPathOf(uri);
       return path ? [path] : [];
     });
-    this.scheduleRefresh(true, paths.length > 0 ? paths : undefined, configChanged);
+    const providerChanged = paths.some((path) => this.mayBeProvider(path));
+    if (configChanged) this.configFiles.clear();
+    this.scheduleRefresh(
+      true,
+      !providerChanged && paths.length > 0 ? paths : undefined,
+      configChanged,
+    );
   };
 
   private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
@@ -980,10 +985,10 @@ class LanguageServer {
       if (path?.endsWith(".json") || path?.endsWith(".jsonc")) {
         this.configFiles.clear();
         this.scheduleRefresh(true, undefined, true);
-      } else if (path && this.cssPaths.includes(path)) {
-        this.scheduleRefresh(false, [path]);
       } else if (path && this.mayBeProvider(path)) {
         this.scheduleRefresh();
+      } else if (path && this.cssPaths.includes(path)) {
+        this.scheduleRefresh(false, [path]);
       } else if (path && this.mayBeProjectSource(path)) {
         this.scheduleRefresh(true, [path]);
       }

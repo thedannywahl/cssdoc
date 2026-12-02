@@ -197,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -359,6 +359,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
   );
   writeFileSync(join(dir, "vendor.css"), "/** @component widget */ .widget {}");
   const discover = vi.spyOn(configApi, "discoverProjectSources");
+  const resolve = vi.spyOn(configApi, "resolveProviders");
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
   const client = createMessageConnection(
@@ -408,9 +409,20 @@ test("saving unrelated documents skips discovery but sources and providers refre
     await vi.waitFor(() =>
       expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );
+    resolve.mockClear();
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: providerUri, type: 2 }],
+    });
+    await vi.waitFor(() =>
+      expect(resolve).toHaveBeenCalledWith(
+        expect.objectContaining({ filePath: configPath }),
+        expect.anything(),
+      ),
+    );
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
+    resolve.mockRestore();
     disposeServer(client, dir);
   }
 });
