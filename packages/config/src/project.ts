@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 
-import type { CssDocEntry } from "@cssdoc/core";
+import type { CssDocConfiguration, CssDocEntry } from "@cssdoc/core";
 import {
   CssDocIndex,
   mergeProjectInheritance,
@@ -21,6 +21,8 @@ import {
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {
+  /** Configuration used to parse and resolve the project's source files. */
+  configuration: CssDocConfiguration;
   /** Link syntax errors in workspace records. */
   linkErrors: ReadonlyArray<EntryLinkDiagnostic & { record: RecordInfo }>;
   /** Lookup appropriate to a prose body's original author. */
@@ -172,5 +174,5 @@ function resolveProject(config: CssDocConfigFile, inputs: ProjectInputs): CssDoc
     return copySource(source, records);
   });
   workspace = { ...workspace, sources: resolvedSources };
-  return { ...inputs, workspace, linkErrors, lookupFor };
+  return { ...inputs, workspace, configuration, linkErrors, lookupFor };
 }

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -6,10 +6,82 @@ import { parseReference } from "@cssdoc/core";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
+import { buildHtml } from "../../../emitters/html/src/index.ts";
+import { buildCssApi } from "../../../emitters/markdown/src/build.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
 import { createProjectLoader, loadProject } from "../src/project.ts";
 import * as utf8 from "../src/read-utf8.ts";
+
+test("Markdown and HTML builds use the resolved project and source-qualified destinations", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-build-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    const styles = join(root, "styles");
+    mkdirSync(styles);
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["styles/*.css"]}');
+    writeFileSync(
+      join(styles, "first.css"),
+      `/** @component shared - First and {@link secret}. */ .shared {}
+/** @component secret {@private} */ .secret {}`,
+    );
+    writeFileSync(
+      join(styles, "second.css"),
+      `/** @component shared - Second. */ .shared {}
+/** @component child
+ * @extends source("styles/first.css")::component:shared
+ */ .child {}`,
+    );
+    const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    const destinations = {
+      'source("styles/first.css")::component:shared': "first/shared",
+      'source("styles/second.css")::component:shared': "second/shared",
+    };
+    expect(() => buildCssApi({ project, css: "", outDir: join(root, "bad") })).toThrow(
+      /either a project/u,
+    );
+    expect(() => buildHtml({ project, entries: [], outDir: join(root, "bad") })).toThrow(
+      /either a project/u,
+    );
+    const markdown = buildCssApi({ project, destinations, outDir: join(root, "markdown") });
+    const html = buildHtml({ project, destinations, outDir: join(root, "html") });
+    expect(markdown.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
+    expect(html.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
+    expect(readFileSync(join(root, "markdown", "first", "shared.md"), "utf8")).toContain(
+      "First and reference.",
+    );
+    const markdownChild = readFileSync(join(root, "markdown", "child.md"), "utf8");
+    expect(markdownChild).toContain("First and reference.");
+    expect(markdownChild).not.toContain("secret");
+    expect(readFileSync(join(root, "html", "first", "shared.html"), "utf8")).toContain(
+      "First and reference.",
+    );
+    const htmlChild = readFileSync(join(root, "html", "child.html"), "utf8");
+    expect(htmlChild).toContain("First and reference.");
+    expect(htmlChild).not.toContain("secret");
+    expect(readFileSync(join(root, "markdown", "second", "shared.md"), "utf8")).toContain(
+      "Second.",
+    );
+    expect(readFileSync(join(root, "html", "second", "shared.html"), "utf8")).toContain("Second.");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project builds report source failures instead of publishing a partial model", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-build-error-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(join(root, "broken.css"), ".broken {");
+    const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    const outDir = join(root, "output");
+    expect(() => buildCssApi({ project, outDir })).toThrow(/broken\.css/u);
+    expect(() => buildHtml({ project, outDir })).toThrow(/broken\.css/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("cached projects refresh sources and isolate returned indexes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-cache-"));

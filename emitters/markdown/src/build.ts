@@ -18,9 +18,11 @@ import {
 import { type CssDialect, resolveParser } from "@cssdoc/dialects";
 import { parseCssDocsFromSource } from "@cssdoc/embedded";
 import {
+  entriesForProject,
   projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
+  type ResolvedProject,
 } from "@cssdoc/index";
 import { preflightOutputDestinations } from "@cssdoc/index/output";
 import { DOT_CHAR } from "@cssdoc/regex";
@@ -100,8 +102,10 @@ export function parseSidebar(value: unknown): SidebarItem[] {
 export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptions {
   /** Resolve private-link visibility for prose in its original source. */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
-  /** The CSS source (one string, or several concatenated). */
-  css: string | string[];
+  /** The CSS source (one string, or several concatenated); omit when passing a project. */
+  css?: string | string[];
+  /** Resolved authoring project from `@cssdoc/config`. */
+  project?: ResolvedProject;
   /** The output directory (created if missing). */
   outDir: string;
   /** The tag configuration to parse with (e.g. from `@cssdoc/config`). */
@@ -178,22 +182,12 @@ export function buildSidebar(
  * ```
  */
 export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
-  const css = Array.isArray(options.css) ? options.css.join("\n") : options.css;
-  const parse =
-    options.dialect && options.dialect !== "css" ? resolveParser(options.dialect) : undefined;
-  const parsed =
-    options.lang && options.lang !== "css"
-      ? parseCssDocsFromSource(css, {
-          host: options.lang,
-          configuration: options.configuration,
-          parse,
-        })
-      : parseCssDocs(css, { configuration: options.configuration, parse });
-  const originalEntries = parsed;
+  const originalEntries = entriesFromBuildInput(options);
   const projectedEntries = projectPublicSnapshot(originalEntries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
-    lookupFor: options.lookupFor,
+    lookupFor: options.project?.lookupFor ?? options.lookupFor,
+    configuration: options.project?.configuration ?? options.configuration,
     literalText: (text) => literalMarkdownText(text),
   });
   const entries = projectedEntries
@@ -239,6 +233,40 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   );
 
   return { entries, pages, indexPath, sidebarPath };
+}
+
+/** Selects project records or parses the legacy source input. */
+function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
+  if (options.project) {
+    validateProjectInput(options);
+    return entriesForProject(options.project);
+  }
+  if (options.css === undefined) throw new TypeError("A project or CSS source is required.");
+  const css = Array.isArray(options.css) ? options.css.join("\n") : options.css;
+  const parse =
+    options.dialect && options.dialect !== "css" ? resolveParser(options.dialect) : undefined;
+  const parsed =
+    options.lang && options.lang !== "css"
+      ? parseCssDocsFromSource(css, {
+          host: options.lang,
+          configuration: options.configuration,
+          parse,
+        })
+      : parseCssDocs(css, { configuration: options.configuration, parse });
+  return parsed;
+}
+
+/** Rejects parser inputs that would be ignored when a resolved project is supplied. */
+function validateProjectInput(options: BuildCssApiOptions): void {
+  if (
+    options.css !== undefined ||
+    options.lookupFor !== undefined ||
+    options.configuration !== undefined ||
+    options.lang !== undefined ||
+    options.dialect !== undefined
+  ) {
+    throw new TypeError("Pass either a project or CSS and parser options, not both.");
+  }
 }
 
 /** Stores a component display name and its generated or provider page URL. */

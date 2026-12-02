@@ -19,6 +19,19 @@ buildHtml({
 
 `renderPage(entry)` and `renderIndex(entries)` return HTML strings if you'd rather place the output
 yourself. All prose is HTML-escaped; each page is a complete document (dark-mode aware).
+
+For a multi-source project, pass the resolved project instead of `css`:
+
+```ts
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import { buildHtml } from "@cssdoc/html";
+
+const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
+buildHtml({ project, outDir: "docs/api/html" });
+```
+
+The build reports project loading errors rather than writing incomplete output.
+
 Remarks and examples with recorded plain prose modes retain Markdown punctuation as literal text.
 GitHub-flavored Markdown output passes through `hast-util-sanitize`; authored HTML remains escaped text.
 

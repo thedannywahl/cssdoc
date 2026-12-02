@@ -27,7 +27,7 @@ export const TYPEDOC_SIDEBAR_FILE = "typedoc-sidebar.json";
 const REMARK_SECTION_KEY = /^remarks:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Options for {@link emitCssApi}. */
-export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "css" | "outDir"> {
+export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "css" | "outDir" | "project"> {
   /** The TypeDoc output root (where `typedoc-sidebar.json` lives). */
   outputDirectory: string;
   /** CSS source file paths (resolved against `cwd`). */

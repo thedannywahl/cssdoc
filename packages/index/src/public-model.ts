@@ -27,6 +27,35 @@ export interface PublicProseContext {
   inheritedFromProvider?: string;
 }
 
+/** A resolved authoring project suitable for public output. */
+export interface ResolvedProject extends ReferenceLookup {
+  /** Errors encountered while loading source or provider files. */
+  messages: readonly string[];
+  /** Configuration used to parse the project's source files. */
+  configuration?: CssDocConfiguration;
+  /** Select the lookup belonging to each prose body's author. */
+  lookupFor: (context: PublicProseContext) => ReferenceLookup;
+}
+
+/**
+ * Collect a project's records without silently publishing an incomplete project.
+ *
+ * @param project - Resolved project returned by the project loader.
+ * @returns Authoring entries, which still require public projection.
+ */
+export function entriesForProject(project: ResolvedProject): CssDocEntry[] {
+  if (project.messages.length > 0) {
+    throw new Error(`Cannot build incomplete cssdoc project:\n${project.messages.join("\n")}`);
+  }
+  if (
+    !project.workspace.complete ||
+    [...(project.providers?.values() ?? [])].some((scope) => !scope.complete)
+  ) {
+    throw new Error("Cannot build incomplete cssdoc project: a reference scope is incomplete.");
+  }
+  return project.workspace.sources.flatMap((source) => source.index.entries);
+}
+
 /** Options for projecting a public model. */
 export interface PublicModelOptions {
   /** Resolve each field in the lookup belonging to its original source. */

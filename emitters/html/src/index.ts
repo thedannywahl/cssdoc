@@ -18,10 +18,12 @@ import {
 import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
+  entriesForProject,
   projectPublicSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type ResolvedProject,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
 import { preflightOutputDestinations } from "@cssdoc/index/output";
@@ -506,6 +508,8 @@ export function renderIndex(
 
 /** Options for {@link buildHtml}. */
 export interface BuildHtmlOptions extends ModelInput {
+  /** Resolved authoring project from `@cssdoc/config`. */
+  project?: ResolvedProject;
   /** Output directory, created if needed. Existing generated files are overwritten. */
   outDir: string;
   /** Index title; defaults to `CSS API reference`. */
@@ -542,11 +546,12 @@ export interface BuildHtmlResult {
  * records on failure.
  */
 export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
-  const originalEntries = resolveEntries(options);
+  const originalEntries = entriesFromBuildInput(options);
   const projectedEntries = projectPublicSnapshot(originalEntries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
-    lookupFor: options.lookupFor,
+    lookupFor: options.project?.lookupFor ?? options.lookupFor,
+    configuration: options.project?.configuration ?? options.configuration,
     literalText: (text) => esc(text),
   });
   const entries = projectedEntries
@@ -587,4 +592,20 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     }),
   );
   return { entries, pages, indexPath };
+}
+
+/** Selects project records or resolves the source input. */
+function entriesFromBuildInput(options: BuildHtmlOptions): CssDocEntry[] {
+  if (
+    options.project &&
+    (options.css !== undefined ||
+      options.entries !== undefined ||
+      options.lookupFor !== undefined ||
+      options.configuration !== undefined ||
+      options.lang !== undefined ||
+      options.dialect !== undefined)
+  ) {
+    throw new TypeError("Pass either a project or source entries and parser options, not both.");
+  }
+  return options.project ? entriesForProject(options.project) : resolveEntries(options);
 }

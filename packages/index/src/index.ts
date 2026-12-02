@@ -105,8 +105,8 @@ export {
   resolveProseLinks,
 } from "./projection.ts";
 export type { EntryLinkDiagnostic, InvalidProseLink, ResolvedProseLink } from "./projection.ts";
-export { projectPublicModel } from "./public-model.ts";
-export type { PublicModelOptions, PublicProseContext } from "./public-model.ts";
+export { entriesForProject, projectPublicModel } from "./public-model.ts";
+export type { PublicModelOptions, PublicProseContext, ResolvedProject } from "./public-model.ts";
 
 /**
  * Project a closed model snapshot for a renderer, retaining private content only when requested.

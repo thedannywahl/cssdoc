@@ -27,6 +27,18 @@ buildCssApi({
 Writes one page per record, an `index.md`, and a `css-sidebar.json`. For string output without the
 filesystem, use `renderEntry(entry)` and `renderIndex(entries)`.
 
+To build the same multi-source project used by linting, pass a resolved project instead of `css`:
+
+```ts
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import { buildCssApi } from "@cssdoc/markdown";
+
+const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
+buildCssApi({ project, outDir: "docs/api/css" });
+```
+
+The build reports project loading errors rather than writing incomplete output.
+
 Use `parseSidebar(JSON.parse(json))` to validate an existing sidebar before merging it. It checks
 nested nodes and optional fields, preserves extra theme metadata, and throws `TypeError` for malformed
 data.
