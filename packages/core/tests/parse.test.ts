@@ -1285,7 +1285,7 @@ test("the parser preserves list markers in framed and unframed examples", () => 
   ]);
 });
 
-test("documentation inheritance fills public base prose and keeps private bases out", () => {
+test("documentation inheritance retains private base prose only in internal output", () => {
   const entries = parseCssDocs(
     `/**
  * @component base - Base summary.
@@ -1298,8 +1298,8 @@ test("documentation inheritance fills public base prose and keeps private bases 
  */
 .child {}
 /**
- * @component secret {@private}
- * @summary - Secret summary.
+ * @component secret {@private} - Secret summary.
+ * @example - Secret example.
  */
 .secret {}
 /**
@@ -1315,9 +1315,44 @@ test("documentation inheritance fills public base prose and keeps private bases 
     summary: "Base summary.",
     remarks: "Base details.",
   });
-  expect(entries.find((entry) => entry.name === "public-child")).not.toHaveProperty(
-    "inheritedFrom",
-  );
+  const child = entries.find((entry) => entry.name === "public-child")!;
+  expect(child).toMatchObject({
+    inheritedFrom: { name: "secret" },
+    summary: "Secret summary.",
+    privateFields: ["summary"],
+    examples: [{ text: "Secret example.", private: true }],
+  });
+  const projected = projectPublicEntry(child);
+  expect(projected.summary).toBeUndefined();
+  expect(projected.examples).toEqual([]);
+  expect(JSON.stringify(projected)).not.toContain("Secret");
+});
+
+test("public ancestor prose stays public when inherited through an internal record", () => {
+  const entries = parseCssDocs(`/** @component base - Public summary.
+ * @example - Public example.
+ */ .base {}
+/** @component middle {@private}
+ * @extends base
+ * @example - Private example.
+ */ .middle {}
+/** @component leaf
+ * @extends middle
+ */ .leaf {}`);
+  const leaf = entries.find((entry) => entry.name === "leaf")!;
+  expect(
+    leaf.examples.map(({ text, private: isPrivate, inheritedFrom }) => ({
+      text,
+      isPrivate,
+      origin: inheritedFrom?.name,
+    })),
+  ).toEqual([
+    { text: "Public example.", isPrivate: undefined, origin: "base" },
+    { text: "Private example.", isPrivate: true, origin: "middle" },
+  ]);
+  const projected = projectPublicEntry(leaf);
+  expect(projected.summary).toBe("Public summary.");
+  expect(projected.examples.map(({ text }) => text)).toEqual(["Public example."]);
 });
 
 test("unresolved inheritance chains and cycles retain only local documentation", () => {

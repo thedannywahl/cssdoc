@@ -1903,7 +1903,7 @@ function resolveDocumentationInheritance(
 
   const resolve = (entry: CssDocEntry): CssDocEntry | undefined => {
     if (resolved.has(entry)) return resolved.get(entry);
-    if (resolving.has(entry) || entry.visibility === "internal") return undefined;
+    if (resolving.has(entry)) return undefined;
     if (!entry.extends?.trim()) {
       resolved.set(entry, entry);
       return entry;
@@ -1924,7 +1924,7 @@ function resolveDocumentationInheritance(
   return entries.map((entry) => resolve(entry) ?? entry);
 }
 
-/** Resolves an unambiguous public inheritance source. */
+/** Resolves an unambiguous inheritance source. */
 function inheritanceBase(
   entry: CssDocEntry,
   entriesByName: ReadonlyMap<string, CssDocEntry[]>,
@@ -1934,8 +1934,7 @@ function inheritanceBase(
   if (!source) return undefined;
   const bases = entriesByName.get(source) ?? [];
   if (bases.length !== 1 || bases[0].name === entry.name) return undefined;
-  const base = resolve(bases[0]);
-  return base?.visibility === "internal" ? undefined : base;
+  return resolve(bases[0]);
 }
 
 /**
