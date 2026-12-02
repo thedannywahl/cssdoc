@@ -82,6 +82,8 @@ export default [
 
 A `-modifier` on an element with no documented component among its classes is left alone, so unrelated
 utility classes never trip the rule.
+The nearest `cssdoc.json` supplies the tag vocabulary and default modifier convention for the CSS
+index; an explicit `modifierConvention` rule option takes precedence.
 
 ## Running under oxlint
 

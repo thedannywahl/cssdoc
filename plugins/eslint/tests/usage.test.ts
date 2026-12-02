@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -74,6 +74,44 @@ test("JSX className: flags an unknown modifier and a deprecated one on the compo
   expect(
     messages.some((m) => m.includes("deprecated-modifier") && m.includes("-color-secondary")),
   ).toBe(true);
+});
+
+test("class usage honors the governing tag vocabulary and updates it after config changes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-config-"));
+  const stylesheet = join(root, "button.css");
+  const configPath = join(root, "cssdoc.json");
+  const config = (alias: string) =>
+    JSON.stringify({
+      configVersion: 1,
+      modifierConvention: "rscss",
+      tagDefinitions: [{ tagName: alias, syntaxKind: "modifier", aliasFor: "modifier" }],
+    });
+  try {
+    writeFileSync(
+      stylesheet,
+      "/** @component button\n * @variant -old {@deprecated}\n */\n.button {}\n.button.-old {}",
+    );
+    writeFileSync(configPath, config("variant"));
+    const linter = new Linter({ cwd: root });
+    const verify = () =>
+      linter.verify(
+        'export const x = <button className="button -old" />;',
+        [
+          {
+            files: ["**/*.jsx"],
+            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+            plugins: { cssdoc: plugin },
+            rules: { "cssdoc/valid-class-usage": ["warn", { css: [stylesheet] }] },
+          },
+        ],
+        join(root, "page.jsx"),
+      );
+    expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(true);
+    writeFileSync(configPath, config("alternate-variant"));
+    expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("JSX className: a valid modifier chain produces no messages", () => {

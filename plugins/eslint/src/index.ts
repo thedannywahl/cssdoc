@@ -37,6 +37,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+import type { CssDocConfigFile } from "@cssdoc/config";
 import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
@@ -243,22 +244,31 @@ interface ClassUsageOptions {
   modifierConvention?: ModifierConventionInput;
 }
 
-/** Per-(css-set + convention) index cache, so the model is parsed once per lint run, not once per file. */
-const indexCache = new Map<string, CssDocIndex>();
+/** Indexes are scoped to the loaded configuration as well as the CSS set and convention. */
+const indexCache = new WeakMap<CssDocConfigFile, Map<string, CssDocIndex>>();
 
 /** Builds or reuses the documented CSS index for resolved stylesheet paths. */
 function indexFor(
   cssPaths: string[],
   cwd: string,
+  config: CssDocConfigFile,
   modifierConvention?: ModifierConventionInput,
 ): CssDocIndex {
   const resolved = cssPaths.map((p) => resolve(cwd, p)).toSorted();
   const key = `${JSON.stringify(modifierConvention ?? null)}|${resolved.join("|")}`;
-  let index = indexCache.get(key);
+  let scoped = indexCache.get(config);
+  if (!scoped) {
+    scoped = new Map();
+    indexCache.set(config, scoped);
+  }
+  let index = scoped.get(key);
   if (!index) {
     const source = resolved.map((p) => readFileSync(p, "utf8")).join("\n");
-    index = createIndex(source, { modifierConvention });
-    indexCache.set(key, index);
+    index = createIndex(source, {
+      configuration: config.toConfiguration(),
+      modifierConvention,
+    });
+    scoped.set(key, index);
   }
   return index;
 }
@@ -432,7 +442,13 @@ const validClassUsage: RuleModule = {
     const context = ruleContext(rawContext);
     const options = (context.options[0] ?? {}) as ClassUsageOptions;
     if (!options.css?.length) return {};
-    const index = indexFor(options.css, context.cwd ?? process.cwd(), options.modifierConvention);
+    const config = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
+    const index = indexFor(
+      options.css,
+      context.cwd ?? process.cwd(),
+      config,
+      options.modifierConvention,
+    );
     const isAttribute = index.matcher.convention.structure === "attribute";
 
     // Attribute conventions (e.g. CUBE `data-variant="ghost"`): inspect JSX element attributes.
