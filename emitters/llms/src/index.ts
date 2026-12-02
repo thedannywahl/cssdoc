@@ -16,7 +16,7 @@ import {
   literalMarkdownText,
 } from "@cssdoc/core";
 import { markdownCodeRanges, sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
+import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
   entriesForProject,
   formatModifierRelationship,
@@ -413,17 +413,7 @@ export function writeLlms(options: WriteLlmsOptions): {
   /** Path where the digest was written. */
   outFile: string;
 } {
-  if (
-    options.project &&
-    (options.css !== undefined ||
-      options.sourceKey !== undefined ||
-      options.entries !== undefined ||
-      options.lang !== undefined ||
-      options.dialect !== undefined)
-  ) {
-    throw new TypeError("Pass either a project or source entries and parser options, not both.");
-  }
-  const digest = renderLlms(options.project ?? resolveEntries(options), options);
+  const digest = renderLlms(resolveProjectModelInput(options), options);
   const outFile = options.outFile ?? "llms.txt";
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, digest);

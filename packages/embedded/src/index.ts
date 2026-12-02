@@ -97,6 +97,30 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
 
+/**
+ * Select a resolved project or parse source input, rejecting conflicting options.
+ *
+ * @param input - A project or model input.
+ * @returns The project or the parsed model.
+ * @throws If project and source input are supplied together.
+ */
+export function resolveProjectModelInput<T extends object>(
+  input: ModelInput & { project?: T },
+): T | CssDocEntry[] {
+  if (
+    input.project !== undefined &&
+    input.project !== null &&
+    (input.css !== undefined ||
+      input.sourceKey !== undefined ||
+      input.entries !== undefined ||
+      input.lang !== undefined ||
+      input.dialect !== undefined)
+  ) {
+    throw new TypeError("Pass either a project or source entries and parser options, not both.");
+  }
+  return input.project ?? resolveModelInput(input);
+}
+
 /** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */
 export interface EmbeddedOptions {
   /** Which host scanner to run. `"auto"` (default) picks by {@link EmbeddedOptions.filename}, else runs all. */

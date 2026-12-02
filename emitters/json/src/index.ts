@@ -14,7 +14,7 @@ import {
   type CssDocEntry,
   resolveEntryDestination,
 } from "@cssdoc/core";
-import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
+import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
   entriesForProject,
   projectPublicSnapshot,
@@ -131,7 +131,7 @@ export interface WriteJsonResult {
  * or a filesystem operation fails. Embedded-source parsing returns no records on failure.
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
-  const entries = projectEntries(jsonInput(options), options).toSorted((a, b) =>
+  const entries = projectEntries(resolveProjectModelInput(options), options).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
   preflightOutputDestinations(
@@ -178,19 +178,4 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   }
 
   return result;
-}
-
-/** Selects a project or source input, rejecting conflicting options. */
-function jsonInput(options: WriteJsonOptions): readonly CssDocEntry[] | ResolvedProject {
-  if (
-    options.project &&
-    (options.css !== undefined ||
-      options.sourceKey !== undefined ||
-      options.entries !== undefined ||
-      options.lang !== undefined ||
-      options.dialect !== undefined)
-  ) {
-    throw new TypeError("Pass either a project or source entries and parser options, not both.");
-  }
-  return options.project ?? resolveEntries(options);
 }
