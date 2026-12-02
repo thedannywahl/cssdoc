@@ -51,8 +51,9 @@ test("resolves inheritance and links across source files and provider scopes", (
     };
     expect(project.messages).toEqual([]);
     expect(project.linkErrors).toEqual([]);
-    expect(project.inheritance.get(record("child"))).toBe("resolved");
-    expect(project.inheritance.get(record("broken"))).toBe("missing");
+    expect(record("child").entry.inheritance).toEqual({ status: "resolved" });
+    expect(record("broken").entry.inheritance).toEqual({ status: "missing" });
+    expect(record("target").entry.inheritance).toBeUndefined();
     expect(record("child").entry.prose?.[0].links).toMatchObject([
       { label: "target", status: "resolved" },
     ]);

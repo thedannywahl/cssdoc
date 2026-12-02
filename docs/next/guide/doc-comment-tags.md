@@ -466,6 +466,8 @@ options.
 Inside prose, use `{@link <reference>}` or `{@link <reference> | Label}`. Links can target records,
 typed members, or a JSON-quoted external URL such as `{@link url("https://example.com") | Guide}`.
 Use `@extends <reference>` for record-level prose inheritance.
+Project-loaded models record the outcome in `inheritance.status`; unresolved chains retain only
+their local documentation.
 
 Shared references can qualify a record by kind, source, or provider:
 `component:button`, `source("src/button.css")::component:button`, and

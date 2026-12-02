@@ -98,6 +98,9 @@ function resolveEdge(
   if (match.candidate.providerId === undefined) {
     const ancestor = resolve(match.candidate.record);
     if (ancestor.status !== "resolved") return ancestor;
+  } else {
+    const status = match.candidate.record.entry.inheritance?.status;
+    if (status !== undefined && status !== "resolved") return { status };
   }
   return { status: "resolved", base: match.candidate };
 }

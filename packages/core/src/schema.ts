@@ -236,6 +236,10 @@ const model = scope(
       "+": "reject",
       name: "string",
       "extends?": "string",
+      "inheritance?": {
+        "+": "reject",
+        status: "'resolved' | 'missing' | 'ambiguous' | 'cycle' | 'unavailable'",
+      },
       "inheritedFrom?": "InheritedProseSource",
       "inheritedFields?": "InheritedFields",
       "privateFields?":

@@ -862,6 +862,14 @@ test("inheritance graph treats provider snapshots as resolved leaves", () => {
     status: "resolved",
     base: { providerId: "ui", record: { entry: { name: "base" } } },
   });
+  const providerBase = provider.recordInfo("base");
+  if (!providerBase) throw new Error("Missing provider base");
+  providerBase.entry.inheritance = { status: "missing" };
+  const broken = resolveInheritanceGraph({
+    workspace: { complete: true, sources: [{ index }] },
+    providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
+  });
+  expect(broken.get(child)).toEqual({ status: "missing" });
 });
 
 test("resolves inherited prose links using each original provider context", () => {

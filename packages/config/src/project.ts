@@ -3,7 +3,6 @@ import {
   mergeProjectInheritance,
   resolveEntryProseLinks,
   type EntryLinkDiagnostic,
-  type InheritanceResolution,
   type PublicProseContext,
   type RecordInfo,
   type ReferenceLookup,
@@ -15,8 +14,6 @@ import { loadProjectInputs, type ProjectInputs } from "./project-inputs.ts";
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {
-  /** Inheritance outcome for each workspace record. */
-  inheritance: ReadonlyMap<RecordInfo, InheritanceResolution["status"]>;
   /** Link syntax errors in workspace records. */
   linkErrors: ReadonlyArray<EntryLinkDiagnostic & { record: RecordInfo }>;
   /** Lookup appropriate to a prose body's original author. */
@@ -52,13 +49,16 @@ export function loadProject(config: CssDocConfigFile): CssDocProject {
   const inputs = loadProjectInputs(config);
   const configuration = config.toConfiguration();
   const merged = mergeProjectInheritance(inputs, configuration);
-  const statuses = new Map<RecordInfo, InheritanceResolution["status"]>();
   const sources = inputs.workspace.sources.map((source) => {
     const records = source.index.records.map((record) => {
       const result = merged.get(record);
       if (!result) throw new Error(`Missing inheritance result for "${record.entry.name}".`);
-      const copy = { ...record, entry: result.entry };
-      statuses.set(copy, result.resolution.status);
+      const copy = {
+        ...record,
+        entry: record.entry.extends?.trim()
+          ? { ...result.entry, inheritance: { status: result.resolution.status } }
+          : result.entry,
+      };
       return copy;
     });
     return copySource(source, records);
@@ -80,15 +80,11 @@ export function loadProject(config: CssDocConfigFile): CssDocProject {
     const records = source.index.records.map((record) => {
       const result = resolveEntryProseLinks(record.entry, lookupFor, configuration);
       const copy = { ...record, entry: result.entry };
-      const status = statuses.get(record);
-      if (!status) throw new Error(`Missing inheritance status for "${record.entry.name}".`);
-      statuses.delete(record);
-      statuses.set(copy, status);
       linkErrors.push(...result.invalid.map((diagnostic) => ({ ...diagnostic, record: copy })));
       return copy;
     });
     return copySource(source, records);
   });
   workspace = { ...workspace, sources: resolvedSources };
-  return { ...inputs, workspace, inheritance: statuses, linkErrors, lookupFor };
+  return { ...inputs, workspace, linkErrors, lookupFor };
 }

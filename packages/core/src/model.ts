@@ -453,6 +453,11 @@ export interface CssDocEntry {
   name: string;
   /** Record name whose documentation this record extends. */
   extends?: string;
+  /** Outcome of project-wide documentation inheritance resolution. */
+  inheritance?: {
+    /** Resolution outcome, including incomplete and cyclic chains. */
+    status: "resolved" | "missing" | "ambiguous" | "cycle" | "unavailable";
+  };
   /** Original record when this entry's documentation was inherited. */
   inheritedFrom?: {
     /** Canonical name of the source record. */
