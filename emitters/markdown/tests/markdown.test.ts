@@ -36,8 +36,7 @@ import { cell, escProse } from "../src/render.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button { background: var(--color-bg); }
@@ -572,8 +571,7 @@ test("renderEntry uses the resolveToken hook for the Tokens consumed table", () 
 
 const RICH_CSS = `
 /**
- * @component card
- * @summary A surface container.
+ * @component card - A surface container.
  * @annotation 1 - Focus ring stays visible.
  * @ref 1
  * @token — Theme defaults apply to this component.
@@ -699,8 +697,7 @@ test("@structure renders slot content, cardinality, and a linked Subcomponents s
   const [alert] = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @slot — The message.",
       " * @structure",
       " * .alert {",
@@ -738,8 +735,7 @@ test("@structure bounded `:max-<n>`/`:one-or-more:max-<n>` cardinality renders a
   const [group] = parseCssDocs(
     [
       "/**",
-      " * @component button-group",
-      " * @summary A row of buttons.",
+      " * @component button-group - A row of buttons.",
       " * @structure",
       " * .button-group {",
       " *   @component button:one-or-more:max-2 {}",
@@ -758,8 +754,7 @@ test("@structure a nested @variant group renders as a grouped sub-list and still
   const [row] = parseCssDocs(
     [
       "/**",
-      " * @component action-row",
-      " * @summary A single action, or a small group of them.",
+      " * @component action-row - A single action, or a small group of them.",
       " * @slot — The row's content.",
       " * @structure",
       " * .action-row {",
@@ -794,8 +789,7 @@ test("@structure @component refs carry cardinality and resolve links", () => {
   const [layout] = parseCssDocs(
     [
       "/**",
-      " * @component drawer-layout",
-      " * @summary A drawer layout.",
+      " * @component drawer-layout - A drawer layout.",
       " * @structure",
       " * .drawer-layout {",
       " *   @component close-button:optional {}",
@@ -817,8 +811,7 @@ test("@structure @member refs carry cardinality and resolve links", () => {
   const [layout] = parseCssDocs(
     [
       "/**",
-      " * @component drawer-layout",
-      " * @summary A drawer layout.",
+      " * @component drawer-layout - A drawer layout.",
       " * @structure",
       " * .drawer-layout {",
       " *   @member tray:optional {}",
@@ -853,8 +846,7 @@ test("@memberOf private renders an 'only used within' note on the member's own p
   const [item] = parseCssDocs(
     [
       "/**",
-      " * @component side-nav-bar-item",
-      " * @summary A side nav item.",
+      " * @component side-nav-bar-item - A side nav item.",
       " * @memberOf side-nav-bar {@restricted}",
       " */",
       ".side-nav-bar-item {}",
@@ -872,8 +864,7 @@ test("@structure comma-separated selector list resolves every alternative in the
   const [table] = parseCssDocs(
     [
       "/**",
-      " * @component table",
-      " * @summary A data table.",
+      " * @component table - A data table.",
       " * @structure",
       " * .table {",
       " *   .table-col-header, .table-row-header:one-or-more {}",
@@ -901,8 +892,7 @@ test(":is() co-location renders `+ componentName (component)` in text tree and a
   const [shell] = parseCssDocs(
     [
       "/**",
-      " * @component shell",
-      " * @summary A shell.",
+      " * @component shell - A shell.",
       " * @structure",
       " * .shell {",
       " *   .tabs-list:optional:is(.pfx-card) {}",
@@ -924,8 +914,7 @@ test(":is() co-location with unresolved class renders bare class name in text tr
   const [shell] = parseCssDocs(
     [
       "/**",
-      " * @component shell",
-      " * @summary A shell.",
+      " * @component shell - A shell.",
       " * @structure",
       " * .shell {",
       " *   .tabs-list:optional:is(.pfx-card) {}",
@@ -972,8 +961,7 @@ test("@structure @variant blocks render one combined diagram with a labelled sub
   const [progress] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant wrapped {",
       " *   label { progress {} }",
@@ -998,8 +986,7 @@ test('structureVariantView: "sections" renders one labelled subsection per @vari
   const [progress] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant wrapped {",
       " *   label { progress {} }",
@@ -1026,8 +1013,7 @@ test("@structure @variant: Subcomponents scans across all variants", () => {
   const [shell] = parseCssDocs(
     [
       "/**",
-      " * @component shell",
-      " * @summary A shell.",
+      " * @component shell - A shell.",
       " * @structure",
       " * @variant a {",
       " *   .tabs-list:is(.pfx-card) {}",
@@ -1056,8 +1042,7 @@ test("@example: fenced code and prose retain their Markdown interpretation", () 
   const fenced = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @example -",
       " * Prose before.",
       " * ```html",
@@ -1074,15 +1059,9 @@ test("@example: fenced code and prose retain their Markdown interpretation", () 
   expect(md).not.toContain("```html\nProse before."); // not the old whole-example wrap
 
   const bare = parseCssDocs(
-    [
-      "/**",
-      " * @component b",
-      " * @summary B.",
-      " * @example -",
-      ' * <b class="b"></b>',
-      " */",
-      ".b {}",
-    ].join("\n"),
+    ["/**", " * @component b - B.", " * @example -", ' * <b class="b"></b>', " */", ".b {}"].join(
+      "\n",
+    ),
   )[0];
   expect(renderEntry(bare)).toContain('&lt;b class="b">&lt;/b>');
 });
@@ -1091,8 +1070,7 @@ test("renders a Pseudo-elements section from derived + @pseudo pseudo-elements",
   const [alert] = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @pseudo ::before — The status bar.",
       " */",
       ".alert {}",
@@ -1112,8 +1090,7 @@ test("@structure text tree shows an optional-ancestor wrapper's cardinality and 
   const [badge] = parseCssDocs(
     [
       "/**",
-      " * @component badge",
-      " * @summary A badge.",
+      " * @component badge - A badge.",
       " * @slot — The target being badged.",
       " * @wrapper .badge-wrapper — Optional; anchors the badge over a target.",
       " * @structure",
@@ -1139,8 +1116,7 @@ test("buildCssApi cross-links a provider component composed in a consumer @struc
   buildCssApi({
     css: [
       "/**",
-      " * @component panel",
-      " * @summary A panel.",
+      " * @component panel - A panel.",
       " * @structure",
       " * .panel { .widget {} }",
       " */",
@@ -1165,13 +1141,11 @@ test("buildCssApi cross-links @memberOf into the parent's Subcomponents section"
   buildCssApi({
     css: [
       "/**",
-      " * @component table",
-      " * @summary A data table.",
+      " * @component table - A data table.",
       " */",
       ".table {}",
       "/**",
-      " * @component table-cell",
-      " * @summary A table cell.",
+      " * @component table-cell - A table cell.",
       " * @memberOf table",
       " */",
       ".table-cell {}",
@@ -1190,19 +1164,16 @@ test("buildCssApi cross-links @member lists into the parent's Subcomponents sect
   buildCssApi({
     css: [
       "/**",
-      " * @component tabs",
-      " * @summary Tabs.",
+      " * @component tabs - Tabs.",
       " * @member tab, panel",
       " */",
       ".tabs {}",
       "/**",
-      " * @component tab",
-      " * @summary A tab.",
+      " * @component tab - A tab.",
       " */",
       ".tab {}",
       "/**",
-      " * @component panel",
-      " * @summary A panel.",
+      " * @component panel - A panel.",
       " */",
       ".panel {}",
     ].join("\n"),
@@ -1268,8 +1239,7 @@ test("buildSidebar groups records by kind and lists Overview first", () => {
 // Two mixed-kind records (a utility and a component) share `@group Plugins`; `button` stays ungrouped.
 const GROUP_CSS = `
 /**
- * @component button
- * @summary Primary action.
+ * @component button - Primary action.
  */
 .button {}
 
@@ -1317,8 +1287,7 @@ test("renderIndex groups records by @group and drops empty kind groups", () => {
 
 const STATUS_CSS = `
 /**
- * @component legacy-box
- * @summary Old container.
+ * @component legacy-box - Old container.
  * @stage experimental
  * @deprecated Use \`.card\` instead.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
@@ -1510,8 +1479,7 @@ test("multiline @remarks with bullet list renders list items as separate Markdow
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component wrapper",
-      " * @summary App-shell row.",
+      " * @component wrapper - App-shell row.",
       " * @remarks",
       " * ✅ Use when:",
       " * - Building a full product page",
@@ -1532,8 +1500,7 @@ test("multiline accessibility remarks render list items as separate Markdown lin
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component wrapper",
-      " * @summary App-shell row.",
+      " * @component wrapper - App-shell row.",
       " * @remarks a11y -",
       " * Guidance:",
       " * - Map the main area to a landmark",

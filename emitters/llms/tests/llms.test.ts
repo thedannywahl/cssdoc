@@ -10,8 +10,7 @@ import { renderLlms, writeLlms } from "../src/index.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @annotation 1 - Focus ring remains visible.
  * @ref 1
  * @modifier -color-secondary — A lower-emphasis action.

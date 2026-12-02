@@ -13,8 +13,7 @@ import { cssDocEntrySchema, cssDocSchema, renderJson, writeJson } from "../src/i
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @annotation 1 - Keep the focus ring visible.
  * @ref 1
  * @sealed
@@ -243,8 +242,7 @@ test('lang: "js" extracts and emits records from a tagged template', () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-js-"));
   const ts = `import styled from "styled-components";
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  */
 const Button = styled.button\`color: red;\`;`;
   const result = writeJson({ css: ts, lang: "js", outDir });
@@ -384,8 +382,7 @@ test("the model schema rejects the removed record kind", () => {
 test("@member lists round-trip through JSON and validate against the schema", () => {
   const css = `
 /**
- * @component tabs
- * @summary Tabs.
+ * @component tabs - Tabs.
  * @member tab, panel
  */
 .tabs {}
@@ -516,8 +513,7 @@ test("record header privacy applies regardless of legacy visibility tags", () =>
 test("structureVariants (from @variant blocks) round-trips through JSON and validates against the schema", () => {
   const VARIANT_CSS = `
 /**
- * @component progress
- * @summary An upload progress control.
+ * @component progress - An upload progress control.
  * @structure
  * @variant wrapped {
  *   label { progress {} }
@@ -546,8 +542,7 @@ test("structureVariants (from @variant blocks) round-trips through JSON and vali
 test("bounded max-N cardinality and a nested @variant group round-trip through JSON and validate against the schema", () => {
   const ACTION_ROW_CSS = `
 /**
- * @component action-row
- * @summary A single action, or a small group of them.
+ * @component action-row - A single action, or a small group of them.
  * @structure
  * .action-row {
  *   slot {}

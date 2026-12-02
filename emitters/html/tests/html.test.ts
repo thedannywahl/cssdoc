@@ -11,8 +11,7 @@ import { renderProse } from "../src/prose.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @annotation 1 - Keyboard focus stays visible.
  * @ref 1
  * @modifier -color-secondary — A lower-emphasis action.
@@ -557,8 +556,7 @@ test("renderPage renders each @variant block under its own labelled heading", ()
   const [progress] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant wrapped {",
       " *   label { progress {} }",
@@ -580,8 +578,7 @@ test("renderPage lists a nested @variant group's alternatives under a '(choose o
   const [row] = parseCssDocs(
     [
       "/**",
-      " * @component action-row",
-      " * @summary A single action, or a small group of them.",
+      " * @component action-row - A single action, or a small group of them.",
       " * @structure",
       " * .action-row {",
       " *   @variant single {",
