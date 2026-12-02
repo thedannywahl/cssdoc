@@ -1,4 +1,5 @@
 import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
+import * as dialectApi from "@cssdoc/dialects";
 import * as indexApi from "@cssdoc/index";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { lintCssDocs } from "@cssdoc/lint-core";
@@ -28,7 +29,7 @@ const summaryWarnSeverities = resolveRuleSeverities({ "missing-summary": "warn" 
 // Single-line helper: cursor at `character` on line 0.
 const positionAt = (character: number) => ({ line: 0, character });
 
-test("open document indexes are reused and invalidated by edits, configuration, and close", () => {
+test("open document analysis is reused and invalidated by edits, configuration, and close", () => {
   const index = createIndex("");
   const svc = new CssDocLanguageService(index);
   const path = "/app/card.css";
@@ -43,22 +44,39 @@ test("open document indexes are reused and invalidated by edits, configuration, 
   svc.setScopes([scope]);
   svc.openDocument(path);
   const create = vi.spyOn(indexApi, "createIndex");
+  const valueSites = vi.spyOn(indexApi, "cssValueSites");
+  const originalResolveParser = dialectApi.resolveParser;
+  const parse = vi.fn<dialectApi.CssParse>(originalResolveParser("css"));
+  const resolveParser = vi.spyOn(dialectApi, "resolveParser").mockReturnValue(parse);
   try {
-    const source = "/** @component card - Card. */ .card {}";
+    const source = `/** @component card - Card. */
+@property --size { syntax: "<length>"; inherits: false; initial-value: 1px; }
+.card { --size: blue; }`;
     const first = svc.diagnostics(source, "css", path);
+    expect(first.some((diagnostic) => diagnostic.code === "invalid-property-value")).toBe(true);
     expect(svc.diagnostics(source, "css", path)).toEqual(first);
     expect(create).toHaveBeenNthCalledWith(1, source, expect.anything());
-    svc.diagnostics(`${source}\n.extra {}`, "css", path);
+    expect(valueSites.mock.calls.filter(([input]) => input === source)).toHaveLength(1);
+    expect(parse.mock.calls.filter(([input]) => input === source)).toHaveLength(1);
+    const edited = source.replace("blue", "2px");
+    expect(
+      svc.diagnostics(edited, "css", path).some((d) => d.code === "invalid-property-value"),
+    ).toBe(false);
     expect(create).toHaveBeenCalledTimes(2);
+    expect(valueSites).toHaveBeenCalledTimes(2);
     svc.setScopes([{ ...scope, configuration: new CssDocConfiguration() }]);
-    svc.diagnostics(`${source}\n.extra {}`, "css", path);
+    svc.diagnostics(edited, "css", path);
     expect(create).toHaveBeenCalledTimes(3);
+    expect(valueSites).toHaveBeenCalledTimes(3);
     svc.closeDocument(path);
     svc.openDocument(path);
-    svc.diagnostics(`${source}\n.extra {}`, "css", path);
+    svc.diagnostics(edited, "css", path);
     expect(create).toHaveBeenCalledTimes(4);
+    expect(valueSites).toHaveBeenCalledTimes(4);
   } finally {
     create.mockRestore();
+    valueSites.mockRestore();
+    resolveParser.mockRestore();
   }
 });
 

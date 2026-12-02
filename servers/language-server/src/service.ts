@@ -32,9 +32,11 @@ import {
 import {
   type ClassUsage,
   type CssDocIndex,
+  type CssValueSites,
   type ReferenceLookup,
   type SourceSpan,
   createIndex,
+  cssValueSites,
 } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import {
@@ -1003,6 +1005,7 @@ export class CssDocLanguageService {
         dialect: CssDialect;
         configuration: CssDocConfiguration | undefined;
         index: CssDocIndex;
+        valueSites: CssValueSites;
       }
     | undefined
   >();
@@ -1042,20 +1045,24 @@ export class CssDocLanguageService {
     dialect: CssDialect,
     configuration: CssDocConfiguration | undefined,
     parse: CssParse,
-  ): CssDocIndex {
+  ): { index: CssDocIndex; valueSites: CssValueSites } {
     const cached = path === undefined ? undefined : this.documentIndexes.get(path);
     if (
       cached?.text === text &&
       cached.dialect === dialect &&
       cached.configuration === configuration
     ) {
-      return cached.index;
+      return cached;
     }
-    const index = createIndex(text, { configuration, parse });
+    let root: ReturnType<CssParse> | undefined;
+    const parseOnce: CssParse = (input) =>
+      input === text ? (root ??= parse(input)) : parse(input);
+    const index = createIndex(text, { configuration, parse: parseOnce });
+    const valueSites = cssValueSites(text, { parse: parseOnce });
     if (path !== undefined && this.documentIndexes.has(path)) {
-      this.documentIndexes.set(path, { text, dialect, configuration, index });
+      this.documentIndexes.set(path, { text, dialect, configuration, index, valueSites });
     }
-    return index;
+    return { index, valueSites };
   }
 
   /** Set the component-hover detail level (`compact` | `full` | `custom`), section map, and order. */
@@ -1824,7 +1831,13 @@ export class CssDocLanguageService {
       const severities = severitiesForPath(scope, path);
       const policy = lintPolicyForPath(scope, path);
       const parse = resolveParser(dialect);
-      const index = this.documentIndex(text, path, dialect, scope.configuration, parse);
+      const { index, valueSites } = this.documentIndex(
+        text,
+        path,
+        dialect,
+        scope.configuration,
+        parse,
+      );
       const context = scope.lintContext?.(path, source, index);
       const diags = lintIndexedCssDocs(text, {
         index,
@@ -1837,7 +1850,7 @@ export class CssDocLanguageService {
         ruleOptions: policy.ruleOptions,
         ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
         providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
-        parse,
+        valueSites,
       });
       return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
     } catch (error) {

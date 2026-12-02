@@ -19,6 +19,7 @@ import {
   cssValueSites,
   indexFromEntries,
   type CssDocIndex,
+  type CssValueSites,
   type ReferenceLookup,
   type SourceSpan,
 } from "@cssdoc/index";
@@ -138,6 +139,8 @@ export interface IndexedLintOptions {
   providerScopeComplete?: boolean;
   /** Parser used for the indexed CSS. */
   parse?: CssParse;
+  /** Precomputed value sites for the same source and parser as the index. */
+  valueSites?: CssValueSites;
 }
 
 /** Rules that cannot conclude a missing reference when a provider failed to load. */
@@ -156,7 +159,7 @@ const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
  */
 export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Diagnostic[] {
   const { index, siblingIndex, severities, naming, parse } = options;
-  const { assignments, usages } = cssValueSites(css, { parse });
+  const { assignments, usages } = options.valueSites ?? cssValueSites(css, { parse });
   const model = lintModel(
     index,
     severities,
