@@ -90,3 +90,11 @@ recovery journals as the CLI. `parseCssDocConfigMigrationReport` validates a sav
 When migrating `structureIgnore` through an `extends` chain, use the file runner with the inherited
 configs selected as inputs. With the text API, supply the effective legacy inherited list as
 `inheritedStructureIgnore`; otherwise the migration reports the setting for review.
+
+`migrateConfigText` preserves JSONC comments, adds `configVersion`, updates cssdoc-hosted schema
+URLs, and leaves custom schema URLs intact. Pass a validated previous report entry as `previousFile`
+to retain unresolved issues on a rerun or detect a file changed since migration. File runners persist
+reports and pending journals, reconcile hashes on resume, and leave invalid UTF-8 inputs unchanged.
+After a manual edit, `recordCssDocConfigMigrationResolution` updates the report with the edited
+contents, resolved issue IDs, and a range or `null` for each remaining issue; persist that report
+before resuming the runner.

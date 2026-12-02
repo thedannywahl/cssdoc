@@ -54,11 +54,16 @@ replace inherited lists; `[]` selects no files, and `null` restores default disc
 includes CSS files but skips hidden directories, `node_modules`, `dist`, `build`, and subtrees with
 their own cssdoc config. Explicit globs can select files in those directories.
 
-The `discoverProjectSources` API reads this setting. `loadProjectInputs` indexes those files and
-named providers separately and reports loading errors. It defers inheritance in project files
-but doesn't yet resolve project-wide references. Existing lint and build hosts don't yet use these
-APIs to select inputs. A missing or invalid governing config produces an incomplete scope rather
-than a complete project.
+The `discoverProjectSources` API reads this setting. `loadProject` indexes the selected files and
+providers and resolves project-wide inheritance and references. Lint hosts, the language server, and
+the TypeDoc plugin use the configured project scope. A missing or invalid governing config produces
+an incomplete scope rather than a complete project.
+
+For programmatic use, `CssDocConfigFile.loadForFolder` searches for the nearest config. A missing
+file returns a `fileNotFound` instance; invalid files collect errors accessible through
+`getErrorSummary()`. `createConfigLoader()` caches valid configurations, refreshes them when a
+config or inherited layer changes, and throws for an invalid config. It also discovers newly added
+or removed nearer configs.
 
 ## Editor validation
 
@@ -147,7 +152,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 `extends` accepts paths to other config files or package specifiers resolved from the declaring file.
 Extended configs apply first; fields in the current file override them. Rule severities, naming,
 `ruleOptions`, and render settings merge with the current file taking precedence. Structure-ignore
-patterns are unioned, while rule overrides are appended and evaluated in order. `providers` belong to
+arrays replace inherited arrays, while rule overrides are appended and evaluated in order. `providers` belong to
 the current config and aren't inherited. A shared ancestor in an inheritance diamond applies once,
 before its descendants. Missing extended files and circular references produce configuration errors.
 For each layer, matching file overrides apply after that layer's general rules; later layers then
@@ -679,8 +684,11 @@ absolute paths and traversal segments are rejected.
 | `prefix`   | object | Rewrite the provider's base-class prefix before records are merged. |
 
 Provider IDs are validated when supplied. `resolveProviders` exposes records and availability by ID
-through `byId`; `loadProjectInputs` exposes provider-qualified lookup scopes. Existing hosts don't yet
-use those scopes for project-wide resolution.
+through `byId`, and `sourcePaths` lists resolved absolute inputs, including inputs that failed to
+load. Invalid models contribute no entries and produce an error message; other providers still load.
+`resolveProvidersOrThrow` rejects any resolution with messages. `loadProject` resolves
+provider-qualified references and returns an authoring view; apply public projection with the
+project's `lookupFor` before publishing records.
 
 `prefix` requires `from` and accepts `to` and `isRegExp`. `from` is a literal prefix unless
 `isRegExp` is `true`, in which case it is a regular-expression source anchored at the start of the class
