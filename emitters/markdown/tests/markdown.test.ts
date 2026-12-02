@@ -1130,6 +1130,7 @@ test("buildCssApi cross-links a provider component composed in a consumer @struc
       " */",
       ".panel {}",
     ].join("\n"),
+    sourceKey: "fixture.css",
     outDir,
     baseHref: "/api/",
     providers: {
@@ -1159,6 +1160,7 @@ test("buildCssApi cross-links @memberOf into the parent's Subcomponents section"
       " */",
       ".table-cell {}",
     ].join("\n"),
+    sourceKey: "fixture.css",
     outDir,
     baseHref: "/api/",
   });
@@ -1188,6 +1190,7 @@ test("buildCssApi cross-links @member lists into the parent's Subcomponents sect
       " */",
       ".panel {}",
     ].join("\n"),
+    sourceKey: "fixture.css",
     outDir,
     baseHref: "/api/",
   });
@@ -1199,7 +1202,7 @@ test("buildCssApi cross-links @member lists into the parent's Subcomponents sect
 
 test("buildCssApi writes per-record pages, an index, and a compatible sidebar", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-"));
-  const result = buildCssApi({ css: CSS, outDir, baseHref: "/api/css/" });
+  const result = buildCssApi({ css: CSS, sourceKey: "fixture.css", outDir, baseHref: "/api/css/" });
 
   expect(result.entries.map((e) => e.name)).toEqual(["button", "spacing"]);
   expect(result.pages).toHaveLength(2);
@@ -1232,12 +1235,12 @@ test("buildCssApi omits internal records by default and includes them on request
  */
 .author-note {}
 `;
-  const result = buildCssApi({ css, outDir });
+  const result = buildCssApi({ css, sourceKey: "fixture.css", outDir });
   expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);
   expect(result.pages.map((path) => path.split("/").at(-1))).toEqual(["public-card.md"]);
   expect(readFileSync(result.indexPath, "utf8")).not.toContain("author-note");
 
-  const internal = buildCssApi({ css, outDir, includeInternal: true });
+  const internal = buildCssApi({ css, sourceKey: "fixture.css", outDir, includeInternal: true });
   expect(internal.entries.map((entry) => entry.name)).toEqual(["author-note", "public-card"]);
   expect(readFileSync(join(outDir, "author-note.md"), "utf8")).toContain("`internal`");
 });

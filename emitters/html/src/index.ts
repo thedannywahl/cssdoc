@@ -12,6 +12,7 @@ import {
   type ExampleFilter,
   type StructureNode,
   resolveEntryDestination,
+  isPortableSourceKey,
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
@@ -24,6 +25,7 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
   type ResolvedProject,
+  type CssDocIndex,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
 import { preflightOutputDestinations } from "@cssdoc/index/output";
@@ -507,9 +509,13 @@ export function renderIndex(
 }
 
 /** Options for {@link buildHtml}. */
-export interface BuildHtmlOptions extends ModelInput {
+export interface BuildHtmlOptions extends Omit<ModelInput, "css"> {
+  /** One CSS source; omit when passing a project or entries. */
+  css?: string;
   /** Resolved authoring project from `@cssdoc/config`. */
   project?: ResolvedProject;
+  /** A prebuilt authoring index. */
+  index?: CssDocIndex;
   /** Output directory, created if needed. Existing generated files are overwritten. */
   outDir: string;
   /** Index title; defaults to `CSS API reference`. */
@@ -596,16 +602,54 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
 
 /** Selects project records or resolves the source input. */
 function entriesFromBuildInput(options: BuildHtmlOptions): CssDocEntry[] {
+  if (options.project) {
+    validateProjectInput(options);
+    return entriesForProject(options.project);
+  }
+  if (options.index) {
+    validateIndexInput(options);
+    return [...options.index.entries];
+  }
+  if (options.entries && (options.css !== undefined || options.sourceKey !== undefined)) {
+    throw new TypeError("Pass either entries or a CSS source, not both.");
+  }
+  if (options.entries === undefined && options.css === undefined) {
+    throw new TypeError("A project, index, entries, or CSS source is required.");
+  }
+  if (options.css !== undefined) {
+    if (typeof options.css !== "string") throw new TypeError("CSS must be a single source string.");
+    if (!isPortableSourceKey(options.sourceKey)) {
+      throw new TypeError("A portable sourceKey is required with CSS.");
+    }
+  }
+  return resolveEntries(options);
+}
+
+/** Rejects source inputs that would be ignored by a resolved project. */
+function validateProjectInput(options: BuildHtmlOptions): void {
   if (
-    options.project &&
-    (options.css !== undefined ||
-      options.entries !== undefined ||
-      options.lookupFor !== undefined ||
-      options.configuration !== undefined ||
-      options.lang !== undefined ||
-      options.dialect !== undefined)
+    options.css !== undefined ||
+    options.index !== undefined ||
+    options.sourceKey !== undefined ||
+    options.entries !== undefined ||
+    options.lookupFor !== undefined ||
+    options.configuration !== undefined ||
+    options.lang !== undefined ||
+    options.dialect !== undefined
   ) {
     throw new TypeError("Pass either a project or source entries and parser options, not both.");
   }
-  return options.project ? entriesForProject(options.project) : resolveEntries(options);
+}
+
+/** Rejects source inputs that would be ignored by a prebuilt index. */
+function validateIndexInput(options: BuildHtmlOptions): void {
+  if (
+    options.entries !== undefined ||
+    options.css !== undefined ||
+    options.sourceKey !== undefined ||
+    options.lang !== undefined ||
+    options.dialect !== undefined
+  ) {
+    throw new TypeError("Pass either an index or source entries and parser options, not both.");
+  }
 }

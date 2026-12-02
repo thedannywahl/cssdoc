@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 
 import {
   literalMarkdownText,
+  isPortableSourceKey,
   parseCssDocs,
   resolveEntryDestination,
   type CssDocConfiguration,
@@ -23,6 +24,7 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
   type ResolvedProject,
+  type CssDocIndex,
 } from "@cssdoc/index";
 import { preflightOutputDestinations } from "@cssdoc/index/output";
 import { DOT_CHAR } from "@cssdoc/regex";
@@ -102,10 +104,14 @@ export function parseSidebar(value: unknown): SidebarItem[] {
 export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptions {
   /** Resolve private-link visibility for prose in its original source. */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
-  /** The CSS source (one string, or several concatenated); omit when passing a project. */
-  css?: string | string[];
+  /** One CSS source; omit when passing a project. */
+  css?: string;
+  /** Portable key for the CSS source, required with `css`. */
+  sourceKey?: string;
   /** Resolved authoring project from `@cssdoc/config`. */
   project?: ResolvedProject;
+  /** A prebuilt authoring index. */
+  index?: CssDocIndex;
   /** The output directory (created if missing). */
   outDir: string;
   /** The tag configuration to parse with (e.g. from `@cssdoc/config`). */
@@ -178,7 +184,7 @@ export function buildSidebar(
  * import { buildCssApi } from "@cssdoc/markdown";
  * import { readFileSync } from "node:fs";
  *
- * buildCssApi({ css: readFileSync("dist/components.css", "utf8"), outDir: "docs/api/css" });
+ * buildCssApi({ css: readFileSync("src/components.css", "utf8"), sourceKey: "src/components.css", outDir: "docs/api/css" });
  * ```
  */
 export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
@@ -241,8 +247,35 @@ function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
     validateProjectInput(options);
     return entriesForProject(options.project);
   }
-  if (options.css === undefined) throw new TypeError("A project or CSS source is required.");
-  const css = Array.isArray(options.css) ? options.css.join("\n") : options.css;
+  if (options.index) {
+    validateIndexInput(options);
+    return [...options.index.entries];
+  }
+  return parseSourceInput(options);
+}
+
+/** Rejects source inputs that would be ignored by a prebuilt index. */
+function validateIndexInput(options: BuildCssApiOptions): void {
+  if (
+    options.css !== undefined ||
+    options.sourceKey !== undefined ||
+    options.lang !== undefined ||
+    options.dialect !== undefined
+  ) {
+    throw new TypeError("Pass either an index or CSS source and parser options, not both.");
+  }
+}
+
+/** Parses a single, identified source. */
+function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
+  if (options.css === undefined) {
+    throw new TypeError("A project, index, or CSS source is required.");
+  }
+  if (typeof options.css !== "string") throw new TypeError("CSS must be a single source string.");
+  if (!isPortableSourceKey(options.sourceKey)) {
+    throw new TypeError("A portable sourceKey is required with CSS.");
+  }
+  const { css } = options;
   const parse =
     options.dialect && options.dialect !== "css" ? resolveParser(options.dialect) : undefined;
   const parsed =
@@ -250,9 +283,14 @@ function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
       ? parseCssDocsFromSource(css, {
           host: options.lang,
           configuration: options.configuration,
+          fileName: options.sourceKey,
           parse,
         })
-      : parseCssDocs(css, { configuration: options.configuration, parse });
+      : parseCssDocs(css, {
+          configuration: options.configuration,
+          fileName: options.sourceKey,
+          parse,
+        });
   return parsed;
 }
 
@@ -260,6 +298,8 @@ function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
 function validateProjectInput(options: BuildCssApiOptions): void {
   if (
     options.css !== undefined ||
+    options.index !== undefined ||
+    options.sourceKey !== undefined ||
     options.lookupFor !== undefined ||
     options.configuration !== undefined ||
     options.lang !== undefined ||

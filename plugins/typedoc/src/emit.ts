@@ -6,7 +6,7 @@
  * @module
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import type { CssDocConfigFile } from "@cssdoc/config";
 import type { CssDocConfiguration } from "@cssdoc/core";
@@ -27,11 +27,9 @@ export const TYPEDOC_SIDEBAR_FILE = "typedoc-sidebar.json";
 const REMARK_SECTION_KEY = /^remarks:[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 
 /** Options for {@link emitCssApi}. */
-export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "css" | "outDir"> {
+export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "outDir"> {
   /** The TypeDoc output root (where `typedoc-sidebar.json` lives). */
   outputDirectory: string;
-  /** CSS source file paths (resolved against `cwd`); omit when passing a project. */
-  css?: string[];
   /** Subdirectory under the output root for the CSS pages (default `"css"`). */
   outSubdir?: string;
   /** The sidebar section label (default `"CSS"`). */
@@ -57,8 +55,6 @@ export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "css" | "out
    * `globalPrecedence` setting (default `"base"`).
    */
   globalPrecedence?: "base" | "global";
-  /** Base directory the `css` paths are resolved against (default `process.cwd()`). */
-  cwd?: string;
   /** Explicit portable output slugs keyed by record reference. */
   destinations?: Readonly<Record<string, string>>;
 }
@@ -116,7 +112,7 @@ export function emitCssApi(options: EmitCssApiOptions): BuildCssApiResult & {
 /** Resolves TypeDoc options and config-file defaults into Markdown builder options. */
 function cssBuildOptions(options: EmitCssApiOptions) {
   if (options.project && options.css !== undefined) {
-    throw new TypeError("Pass either a project or CSS source paths, not both.");
+    throw new TypeError("Pass either a project or CSS source, not both.");
   }
   const outSubdir = options.outSubdir ?? "css";
   const label = options.label ?? "CSS";
@@ -125,11 +121,8 @@ function cssBuildOptions(options: EmitCssApiOptions) {
     outSubdir,
   );
   const { structureView, structureVariantView, groups, exampleFilter } = renderDefaults(options);
-  const cwd = options.cwd ?? process.cwd();
-  const css = options.css?.map((file) => readFileSync(resolve(cwd, file), "utf8"));
   const buildOptions = {
     ...options,
-    css,
     outDir: join(options.outputDirectory, outSubdir),
     baseHref,
     configuration: options.project ? options.configuration : configuration,

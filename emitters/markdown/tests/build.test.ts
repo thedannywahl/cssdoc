@@ -10,9 +10,33 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { buildCssApi } from "../src/build.ts";
+
+test("single-source builds require a portable source key and reject source arrays", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-source-"));
+  try {
+    const css = "/** @component card */ .card {}";
+    expect(() => buildCssApi({ css, outDir })).toThrow(/portable sourceKey/u);
+    expect(() => buildCssApi({ css, sourceKey: "../card.css", outDir })).toThrow(
+      /portable sourceKey/u,
+    );
+    expect(() => {
+      Reflect.apply(buildCssApi, undefined, [{ css: [css, css], sourceKey: "card.css", outDir }]);
+    }).toThrow(/single source string/u);
+    const result = buildCssApi({ css, sourceKey: "src/card.css", outDir });
+    expect(result.entries[0].source?.file).toBe("src/card.css");
+    const index = createIndex(css, { file: "src/card.css" });
+    expect(buildCssApi({ index, outDir }).entries[0].source?.file).toBe("src/card.css");
+    expect(() => buildCssApi({ index, css, sourceKey: "card.css", outDir })).toThrow(
+      /either an index/u,
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
 
 test("Markdown builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
@@ -21,9 +45,14 @@ test("Markdown builds preserve public projection and explicitly included private
  * @example docs {@private} - Secret example.
  */ .child {}`;
   try {
-    const publicBuild = buildCssApi({ css, outDir });
+    const publicBuild = buildCssApi({ css, sourceKey: "fixture.css", outDir });
     expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-    const privateBuild = buildCssApi({ css, outDir, includePrivate: true });
+    const privateBuild = buildCssApi({
+      css,
+      sourceKey: "fixture.css",
+      outDir,
+      includePrivate: true,
+    });
     expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
@@ -35,6 +64,7 @@ test("preflights duplicate Markdown output destinations before writing", () => {
   expect(() =>
     buildCssApi({
       css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      sourceKey: "fixture.css",
       outDir,
       destinations: {
         first: "shared",
@@ -51,6 +81,7 @@ test("writes nested destinations and retains renamed top-level pages", () => {
   try {
     buildCssApi({
       css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      sourceKey: "fixture.css",
       outDir,
       destinations: { first: "forms/first", second: "renamed" },
     });
@@ -68,6 +99,7 @@ test("preflights obstructed nested paths before writing any pages", () => {
     expect(() =>
       buildCssApi({
         css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { button: "forms/button" },
       }),
@@ -85,6 +117,7 @@ test("rejects case-insensitive collisions before writing", () => {
     expect(() =>
       buildCssApi({
         css: "/** @component index */ .index {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { index: "INDEX" },
       }),
@@ -101,6 +134,7 @@ test("rejects programmatic destinations outside the output directory", () => {
     expect(() =>
       buildCssApi({
         css: "/** @component button */ .button {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { button: "../escape" },
       }),
@@ -119,6 +153,7 @@ test("rejects nonportable programmatic destinations before writing", () => {
       expect(() =>
         buildCssApi({
           css: "/** @component button */ .button {}",
+          sourceKey: "fixture.css",
           outDir,
           destinations: { button: destination },
         }),
@@ -129,6 +164,7 @@ test("rejects nonportable programmatic destinations before writing", () => {
     expect(() =>
       buildCssApi({
         css: "/** @component button */ .button {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { missing: "NUL" },
       }),
@@ -145,6 +181,7 @@ test("rejects planned file and directory collisions without changing existing ou
     expect(() =>
       buildCssApi({
         css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { first: "forms", second: "forms.md/button" },
       }),
@@ -164,13 +201,14 @@ test("rejects symlinked parents and reserved sidebar collisions before writing",
     expect(() =>
       buildCssApi({
         css: "/** @component button */ .button {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { button: "forms/button" },
       }),
     ).toThrow(/symbolic link/u);
-    expect(() => buildCssApi({ css: "", outDir, sidebarFileName: "index.md" })).toThrow(
-      /collision/u,
-    );
+    expect(() =>
+      buildCssApi({ css: "", sourceKey: "fixture.css", outDir, sidebarFileName: "index.md" }),
+    ).toThrow(/collision/u);
     expect(readdirSync(outDir)).toEqual(["forms"]);
     expect(readdirSync(target)).toEqual([]);
   } finally {
@@ -179,14 +217,12 @@ test("rejects symlinked parents and reserved sidebar collisions before writing",
   }
 });
 
-test("builds sorted pages from multiple SCSS sources", () => {
+test("builds sorted pages from an SCSS source", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-scss-pages-"));
   try {
     const result = buildCssApi({
-      css: [
-        "$color: red;\n/** @component zeta */\n.zeta { color: $color; }",
-        "/** @component alpha */\n.alpha { color: $color; }",
-      ],
+      css: "$color: red;\n/** @component zeta */\n.zeta { color: $color; }\n/** @component alpha */\n.alpha { color: $color; }",
+      sourceKey: "fixture.scss",
       dialect: "scss",
       outDir,
       sidebarFileName: "custom-sidebar.json",
@@ -211,6 +247,7 @@ $color: red;
  */
 .panel { color: $color; }
 </style>`,
+      sourceKey: "fixture.html",
       lang: "html",
       dialect: "scss",
       outDir,
@@ -234,6 +271,7 @@ test("does not duplicate a member declared from both sides", () => {
 /** @component tab
  * @memberOf panel
  */ .tab {}`,
+      sourceKey: "fixture.css",
       outDir,
       baseHref: "/api/",
     });

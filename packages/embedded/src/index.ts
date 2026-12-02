@@ -15,6 +15,7 @@ import {
   type CssDocConfiguration,
   type CssDocEntry,
   type ParseOptions,
+  isPortableSourceKey,
   parseCssDocs,
 } from "@cssdoc/core";
 import {
@@ -60,6 +61,8 @@ export interface ModelInput {
   entries?: CssDocEntry[];
   /** Tag configuration used when parsing CSS. */
   configuration?: CssDocConfiguration;
+  /** Portable source key recorded on parsed entries. */
+  sourceKey?: string;
   /** Non-CSS hosts extract embedded CSS first. Defaults to CSS. */
   lang?: EmbeddedHost | "css";
   /** Stylesheet dialect used to select the parser. Defaults to CSS. */
@@ -74,11 +77,22 @@ export interface ModelInput {
  */
 export function resolveModelInput(input: ModelInput): CssDocEntry[] {
   if (input.entries) return input.entries;
+  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
+    throw new TypeError("sourceKey must be a portable source key.");
+  }
+  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
+    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
+  }
   const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
   const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
   return input.lang && input.lang !== "css"
-    ? parseCssDocsFromSource(css, { host: input.lang, configuration: input.configuration, parse })
-    : parseCssDocs(css, { configuration: input.configuration, parse });
+    ? parseCssDocsFromSource(css, {
+        host: input.lang,
+        configuration: input.configuration,
+        fileName: input.sourceKey,
+        parse,
+      })
+    : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
 
 /** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */

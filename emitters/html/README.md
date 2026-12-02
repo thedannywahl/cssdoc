@@ -11,13 +11,15 @@ import { readFileSync } from "node:fs";
 import { buildHtml } from "@cssdoc/html";
 
 buildHtml({
-  css: readFileSync("dist/components.css", "utf8"),
+  css: readFileSync("src/components.css", "utf8"),
+  sourceKey: "src/components.css",
   outDir: "docs/api/html",
   title: "CSS API reference",
 });
 ```
 
-`renderPage(entry)` and `renderIndex(entries)` return HTML strings if you'd rather place the output
+The single-source input requires a portable `sourceKey`. `renderPage(entry)` and
+`renderIndex(entries)` return HTML strings if you'd rather place the output
 yourself. All prose is HTML-escaped; each page is a complete document (dark-mode aware).
 
 For a multi-source project, pass the resolved project instead of `css`:
@@ -30,7 +32,8 @@ const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
 buildHtml({ project, outDir: "docs/api/html" });
 ```
 
-The build reports project loading errors rather than writing incomplete output.
+The build reports project loading errors rather than writing incomplete output. You can also pass a
+prebuilt authoring index as `index`.
 
 Remarks and examples with recorded plain prose modes retain Markdown punctuation as literal text.
 GitHub-flavored Markdown output passes through `hast-util-sanitize`; authored HTML remains escaped text.

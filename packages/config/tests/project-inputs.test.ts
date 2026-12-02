@@ -58,12 +58,18 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(() => writeJson({ project, entries: [], outDir: join(root, "bad") })).toThrow(
       /either a project/u,
     );
+    expect(() =>
+      writeJson({ project, sourceKey: "unused.css", outDir: join(root, "bad") }),
+    ).toThrow(/either a project/u);
     expect(() => renderJson(project, { lookupFor: project.lookupFor })).toThrow(
       /either a project/u,
     );
     expect(() => writeLlms({ project, css: "", outFile: join(root, "bad") })).toThrow(
       /either a project/u,
     );
+    expect(() =>
+      writeLlms({ project, sourceKey: "unused.css", outFile: join(root, "bad") }),
+    ).toThrow(/either a project/u);
     expect(() => renderLlms(project, { lookupFor: project.lookupFor })).toThrow(
       /either a project/u,
     );

@@ -306,6 +306,7 @@ export function writeLlms(options: WriteLlmsOptions): {
   if (
     options.project &&
     (options.css !== undefined ||
+      options.sourceKey !== undefined ||
       options.entries !== undefined ||
       options.lang !== undefined ||
       options.dialect !== undefined)

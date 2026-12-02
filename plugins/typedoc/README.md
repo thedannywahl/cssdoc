@@ -56,6 +56,7 @@ emitCssApi({
 
 `emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
 and destinations. A resolved project keeps the same source scope and privacy context as linting.
+For a single source, pass its text as `css` and its portable path as `sourceKey`.
 
 Existing sidebars are validated before merging. Malformed nodes cause a `TypeError`, leaving the
 sidebar file unchanged.

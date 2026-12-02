@@ -34,6 +34,11 @@ test("shared model input preserves source joining, embedded dialects, and entry 
     dialect: "scss",
   });
   expect(embedded.map((entry) => entry.name)).toEqual(["card"]);
+  expect(
+    resolveModelInput({ css: css.join("\n"), sourceKey: "src/card.css" })[0].source?.file,
+  ).toBe("src/card.css");
+  expect(() => resolveModelInput({ css, sourceKey: "src/card.css" })).toThrow(/one CSS source/u);
+  expect(() => resolveModelInput({ css: "", sourceKey: "../card.css" })).toThrow(/portable/u);
 });
 
 test("projection dialect prefers scss over less regardless of region order", () => {

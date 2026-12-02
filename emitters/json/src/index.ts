@@ -185,6 +185,7 @@ function jsonInput(options: WriteJsonOptions): readonly CssDocEntry[] | Resolved
   if (
     options.project &&
     (options.css !== undefined ||
+      options.sourceKey !== undefined ||
       options.entries !== undefined ||
       options.lang !== undefined ||
       options.dialect !== undefined)

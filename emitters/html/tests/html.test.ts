@@ -119,6 +119,33 @@ test("inherited internal-base documentation appears only in explicitly private H
   expect(internal).toContain("Secret example.");
 });
 
+test("HTML single-source builds require a portable source key and reject arrays", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-source-"));
+  try {
+    const css = "/** @component card */ .card {}";
+    expect(() => buildHtml({ outDir })).toThrow(/source is required/u);
+    expect(() => buildHtml({ css, outDir })).toThrow(/portable sourceKey/u);
+    expect(() => buildHtml({ css, sourceKey: "../card.css", outDir })).toThrow(
+      /portable sourceKey/u,
+    );
+    expect(() => {
+      Reflect.apply(buildHtml, undefined, [{ css: [css, css], sourceKey: "card.css", outDir }]);
+    }).toThrow(/single source string/u);
+    expect(() => buildHtml({ entries: [], css, sourceKey: "card.css", outDir })).toThrow(
+      /either entries or a CSS source/u,
+    );
+    const result = buildHtml({ css, sourceKey: "src/card.css", outDir });
+    expect(result.entries[0].source?.file).toBe("src/card.css");
+    const index = createIndex(css, { file: "src/card.css" });
+    expect(buildHtml({ index, outDir }).entries[0].source?.file).toBe("src/card.css");
+    expect(() => buildHtml({ index, css, sourceKey: "card.css", outDir })).toThrow(
+      /either an index/u,
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("HTML builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
   const css = `/** @component child
@@ -126,9 +153,9 @@ test("HTML builds preserve public projection and explicitly included private exa
  * @example docs {@private} - Secret example.
  */ .child {}`;
   try {
-    const publicBuild = buildHtml({ css, outDir });
+    const publicBuild = buildHtml({ css, sourceKey: "fixture.css", outDir });
     expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-    const privateBuild = buildHtml({ css, outDir, includePrivate: true });
+    const privateBuild = buildHtml({ css, sourceKey: "fixture.css", outDir, includePrivate: true });
     expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
@@ -200,6 +227,7 @@ test("preflights duplicate HTML output destinations before writing", () => {
   expect(() =>
     buildHtml({
       css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      sourceKey: "fixture.css",
       outDir,
       destinations: {
         first: "shared",
@@ -216,6 +244,7 @@ test("writes nested HTML destinations with a working index link", () => {
   try {
     buildHtml({
       css: "/** @component button */ .button {}",
+      sourceKey: "fixture.css",
       outDir,
       destinations: { button: "forms/button" },
     });
@@ -233,6 +262,7 @@ test("rejects obstructed and case-colliding HTML destinations before writing", (
     expect(() =>
       buildHtml({
         css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { button: "forms/button" },
       }),
@@ -240,6 +270,7 @@ test("rejects obstructed and case-colliding HTML destinations before writing", (
     expect(() =>
       buildHtml({
         css: "/** @component index */ .index {}",
+        sourceKey: "fixture.css",
         outDir,
         destinations: { index: "INDEX" },
       }),
@@ -262,7 +293,12 @@ test("buildHtml selects examples without filtering the returned model", () => {
  */
 .button {}
 `;
-  const { entries, pages } = buildHtml({ css, outDir, exampleFilter: { labels: ["demo"] } });
+  const { entries, pages } = buildHtml({
+    css,
+    sourceKey: "fixture.css",
+    outDir,
+    exampleFilter: { labels: ["demo"] },
+  });
   const html = readFileSync(pages[0], "utf8");
   expect(html).toContain("&#x3C;button>Shared&#x3C;/button>");
   expect(html).not.toContain("Audit fixture");
@@ -518,7 +554,7 @@ test("HTML navigation links reject unsafe destinations", () => {
 
 test("buildHtml writes a page per record and an index linking to them", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-"));
-  const result = buildHtml({ css: CSS, outDir });
+  const result = buildHtml({ css: CSS, sourceKey: "fixture.css", outDir });
   expect(result.pages).toHaveLength(1);
   const index = readFileSync(result.indexPath, "utf8");
   expect(index).toContain(`href="button.html"`);
@@ -537,12 +573,12 @@ test("buildHtml omits internal records by default and includes them on request",
  */
 .author-note {}
 `;
-  const result = buildHtml({ css, outDir });
+  const result = buildHtml({ css, sourceKey: "fixture.css", outDir });
   expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);
   expect(result.pages).toHaveLength(1);
   expect(readFileSync(result.indexPath, "utf8")).not.toContain("author-note");
 
-  const internal = buildHtml({ css, outDir, includeInternal: true });
+  const internal = buildHtml({ css, sourceKey: "fixture.css", outDir, includeInternal: true });
   expect(internal.entries.map((entry) => entry.name)).toEqual(["author-note", "public-card"]);
   expect(readFileSync(join(outDir, "author-note.html"), "utf8")).toContain("internal");
 });

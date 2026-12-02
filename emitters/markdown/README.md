@@ -18,13 +18,15 @@ import { readFileSync } from "node:fs";
 import { buildCssApi } from "@cssdoc/markdown";
 
 buildCssApi({
-  css: readFileSync("dist/components.css", "utf8"),
+  css: readFileSync("src/components.css", "utf8"),
+  sourceKey: "src/components.css",
   outDir: "docs/api/css",
   baseHref: "/api/css/",
 });
 ```
 
-Writes one page per record, an `index.md`, and a `css-sidebar.json`. For string output without the
+The single-source input requires a portable `sourceKey`. Writes one page per record, an `index.md`,
+and a `css-sidebar.json`. For string output without the
 filesystem, use `renderEntry(entry)` and `renderIndex(entries)`.
 
 To build the same multi-source project used by linting, pass a resolved project instead of `css`:
@@ -37,7 +39,8 @@ const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
 buildCssApi({ project, outDir: "docs/api/css" });
 ```
 
-The build reports project loading errors rather than writing incomplete output.
+The build reports project loading errors rather than writing incomplete output. You can also pass a
+prebuilt authoring index as `index`.
 
 Use `parseSidebar(JSON.parse(json))` to validate an existing sidebar before merging it. It checks
 nested nodes and optional fields, preserves extra theme metadata, and throws `TypeError` for malformed
@@ -61,6 +64,7 @@ token IR:
 ```ts
 buildCssApi({
   css,
+  sourceKey: "src/components.css",
   outDir,
   resolveToken: (name) => {
     const token = tokenByName.get(name);

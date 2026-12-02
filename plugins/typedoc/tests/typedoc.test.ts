@@ -27,6 +27,24 @@ test("TypeDoc validates the registered modifier precedence option", async () => 
   );
 });
 
+test("emitCssApi rejects legacy path arrays", () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-source-"));
+  try {
+    expect(() => {
+      Reflect.apply(emitCssApi, undefined, [{ outputDirectory: out, css: ["components.css"] }]);
+    }).toThrow(/single source string/u);
+    writeFileSync(join(out, "cssdoc.json"), '{"configVersion": 1}');
+    writeFileSync(join(out, "components.css"), CSS);
+    const project = loadProject(CssDocConfigFile.loadFile(join(out, "cssdoc.json")));
+    const { index } = project.workspace.sources[0];
+    expect(emitCssApi({ outputDirectory: out, index }).entries[0].source?.file).toBe(
+      "components.css",
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("emitCssApi rejects malformed nested sidebar nodes without overwriting the sidebar", () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-invalid-sidebar-"));
   try {
@@ -35,7 +53,13 @@ test("emitCssApi rejects malformed nested sidebar nodes without overwriting the 
     const original = JSON.stringify([{ text: "Modules", items: [{ text: 9 }] }]);
     writeFileSync(cssPath, CSS);
     writeFileSync(sidebarPath, original);
-    expect(() => emitCssApi({ outputDirectory: out, css: [cssPath] })).toThrow("Invalid sidebar");
+    expect(() =>
+      emitCssApi({
+        outputDirectory: out,
+        css: readFileSync(cssPath, "utf8"),
+        sourceKey: "fixture.css",
+      }),
+    ).toThrow("Invalid sidebar");
     expect(readFileSync(sidebarPath, "utf8")).toBe(original);
   } finally {
     rmSync(out, { recursive: true, force: true });
@@ -67,9 +91,9 @@ test("emitCssApi forwards a resolved project and source-qualified destinations",
     const sidebar = JSON.stringify(cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE)));
     expect(sidebar).toContain("css/first/shared.md");
     expect(sidebar).toContain("css/second/shared.md");
-    expect(() => emitCssApi({ outputDirectory: out, project, css: ["missing.css"] })).toThrow(
-      /either a project/u,
-    );
+    expect(() =>
+      emitCssApi({ outputDirectory: out, project, css: "", sourceKey: "fixture.css" }),
+    ).toThrow(/either a project/u);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -116,7 +140,8 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
   );
   const options = {
     outputDirectory: out,
-    css: [cssPath],
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
     configFile: CssDocConfigFile.loadFile(configPath),
   };
   const [page] = emitCssApi(options).pages;
@@ -168,7 +193,8 @@ test("emitCssApi renders CSS pages and merges them into an existing typedoc-side
 
   const result = emitCssApi({
     outputDirectory: out,
-    css: [cssPath],
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
     baseHref: "/api/css/",
   });
 
@@ -184,7 +210,11 @@ test("emitCssApi still emits pages when no typedoc-sidebar.json is present", () 
   const out = mkdtempSync(join(tmpdir(), "cssdoc-td-"));
   const cssPath = join(out, "c.css");
   writeFileSync(cssPath, CSS);
-  const result = emitCssApi({ outputDirectory: out, css: [cssPath] });
+  const result = emitCssApi({
+    outputDirectory: out,
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
+  });
   expect(result.sidebarMerged).toBe(false);
   expect(existsSync(join(out, "css", "button.md"))).toBe(true);
 });
@@ -210,7 +240,8 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
     writeFileSync(join(out, TYPEDOC_SIDEBAR_FILE), "[]");
     const result = emitCssApi({
       outputDirectory: out,
-      css: [source],
+      css: readFileSync(source, "utf8"),
+      sourceKey: "fixture.html",
       lang: "html",
       title: "Component catalog",
       intro: "Catalog introduction.",
@@ -257,7 +288,11 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
     configPath,
     JSON.stringify({ configVersion: 1, render: { includeInternal: true } }),
   );
-  const options = { outputDirectory: out, css: [cssPath] };
+  const options = {
+    outputDirectory: out,
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
+  };
 
   emitCssApi(options);
   expect(existsSync(join(out, "css", "author-note.md"))).toBe(false);
@@ -291,7 +326,8 @@ test("emitCssApi forwards classNames for deprecation and custom release-stage ma
 
   emitCssApi({
     outputDirectory: out,
-    css: [cssPath],
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
     classNames: {
       deprecated: "vendor-pill -color-warning",
       stage: { preview: "vendor-pill -color-info" },
@@ -329,7 +365,13 @@ test("emitCssApi forwards groups so the CSS sidebar orders custom groups", () =>
     JSON.stringify([{ text: "Modules", items: [] }], null, 2),
   );
 
-  emitCssApi({ outputDirectory: out, css: [cssPath], baseHref: "/api/css/", groups: ["Plugins"] });
+  emitCssApi({
+    outputDirectory: out,
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
+    baseHref: "/api/css/",
+    groups: ["Plugins"],
+  });
 
   const cssItems = cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE));
   // Without forwarding, `groups` would no-op and Plugins would sort after Components (default order).
@@ -364,7 +406,12 @@ test("emitCssApi forwards structureVariantView so @variant blocks render as labe
   const cssPath = join(out, "progress.css");
   writeFileSync(cssPath, VARIANT_CSS);
 
-  emitCssApi({ outputDirectory: out, css: [cssPath], structureVariantView: "sections" });
+  emitCssApi({
+    outputDirectory: out,
+    css: readFileSync(cssPath, "utf8"),
+    sourceKey: "fixture.css",
+    structureVariantView: "sections",
+  });
 
   const page = readFileSync(join(out, "css", "progress.md"), "utf8");
   // Without forwarding, `structureVariantView` would no-op and default to the combined-diagram view.
