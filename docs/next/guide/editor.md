@@ -128,6 +128,8 @@ settings if you want to try them.
 - Check that `cssdoc-language-server` is on the editor's `PATH` and that the client sends the intended
   project directory as a workspace folder.
 - Make sure the stylesheet is included in the server's index and that its nearest cssdoc config is
-  valid. Check the language server log for discovery and provider errors.
+  valid. The server shows an error when a config is invalid and continues with partial settings,
+  so editor results may differ from command-line checks until you fix it. Check the language
+  server log for discovery and provider errors.
 - If your client doesn't support watched-file registration, save an open document or restart the
   server after changing files outside the editor.

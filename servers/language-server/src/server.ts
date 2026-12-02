@@ -21,6 +21,8 @@ import {
   CompletionItemTag,
   DiagnosticSeverity,
   DidChangeWatchedFilesNotification,
+  MessageType,
+  ShowMessageNotification,
   type InitializeResult,
   type InlayHintParams,
   ProposedFeatures,
@@ -67,6 +69,8 @@ class LanguageServer {
   private readonly hoverFilters = new Map<string, ExampleFilter | null>();
 
   private readonly configFiles = new Map<string, CssDocConfigFile>();
+
+  private readonly reportedConfigErrors = new Map<string, string>();
 
   private cssPaths: string[] = [];
 
@@ -128,12 +132,27 @@ class LanguageServer {
     if (!path) return null;
     if (this.hoverFilters.has(uri)) return this.hoverFilters.get(uri) ?? null;
     const config = this.configForFolder(dirname(path));
-    if (config.hasErrors) this.connection.console.warn(config.getErrorSummary());
+    this.reportConfigErrors(config);
     const configuredFilter = config.render.exampleFilters?.hover;
     const filter = configuredFilter === "all" ? null : (configuredFilter ?? null);
     this.hoverFilters.set(uri, filter);
     return filter;
   };
+
+  private reportConfigErrors(config: CssDocConfigFile): void {
+    if (!config.hasErrors) {
+      this.reportedConfigErrors.delete(config.filePath);
+      return;
+    }
+    const summary = config.getErrorSummary();
+    if (this.reportedConfigErrors.get(config.filePath) === summary) return;
+    this.reportedConfigErrors.set(config.filePath, summary);
+    this.connection.console.warn(summary);
+    void this.connection.sendNotification(ShowMessageNotification.type, {
+      type: MessageType.Error,
+      message: `CSSDoc configuration has errors. Editor results may use partial settings:\n${summary}`,
+    });
+  }
 
   private readonly readSafe = (p: string): string => {
     try {
@@ -204,6 +223,10 @@ class LanguageServer {
       this.addScopeGroup(groups, this.configForFolder(process.cwd()));
     }
     this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
+    const activeConfigs = new Set([...groups.values()].map((group) => group.configFile.filePath));
+    for (const path of this.reportedConfigErrors.keys()) {
+      if (!activeConfigs.has(path)) this.reportedConfigErrors.delete(path);
+    }
   };
 
   private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
@@ -266,9 +289,7 @@ class LanguageServer {
   }
 
   private createScope(group: ScopeGroup): ConfigScope {
-    if (group.configFile.hasErrors) {
-      this.connection.console.warn(group.configFile.getErrorSummary());
-    }
+    this.reportConfigErrors(group.configFile);
     const configuration = group.configFile.toConfiguration();
     const index = this.groupIndex(group, configuration);
     const providers = this.groupProviders(group);
@@ -596,6 +617,7 @@ class LanguageServer {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
       this.configFiles.clear();
+      this.reportedConfigErrors.clear();
       this.watcherGeneration++;
       this.configurationGeneration++;
     });

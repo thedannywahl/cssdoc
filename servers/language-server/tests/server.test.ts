@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -499,8 +499,10 @@ test.each([
 test("the source server reports invalid config and stylesheet indexing errors", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-errors-"));
   const file = join(dir, "broken.css");
-  writeFileSync(join(dir, "cssdoc.json"), "{ invalid json");
+  const config = join(dir, "cssdoc.json");
+  writeFileSync(config, "{ invalid json");
   writeFileSync(file, "/** @component card */\n.card {");
+  const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
   const client = createMessageConnection(
@@ -508,8 +510,12 @@ test("the source server reports invalid config and stylesheet indexing errors", 
     new StreamMessageWriter(transport.streams.input),
   );
   const messages: string[] = [];
+  const shown: Array<{ type: number; message: string }> = [];
   client.onNotification("window/logMessage", (params: { message: string }) => {
     messages.push(params.message);
+  });
+  client.onNotification("window/showMessage", (params: { type: number; message: string }) => {
+    shown.push(params);
   });
   client.listen();
   try {
@@ -522,9 +528,29 @@ test("the source server reports invalid config and stylesheet indexing errors", 
     await vi.waitFor(() => {
       expect(messages.some((message) => message.includes("Cannot index CSS"))).toBe(true);
       expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
+      expect(shown).toHaveLength(1);
     });
+    expect(shown[0].type).toBe(1);
+    expect(shown[0].message).toContain("partial settings");
+    expect(shown[0].message).toContain("cssdoc.json");
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
+    });
+    await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(2));
+    expect(shown).toHaveLength(1);
+    writeFileSync(config, '{"configVersion": 1}');
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
+    });
+    await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(3));
+    writeFileSync(config, "{ invalid json");
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
+    });
+    await vi.waitFor(() => expect(shown).toHaveLength(2));
     await client.sendRequest("shutdown");
   } finally {
+    loadFile.mockRestore();
     disposeServer(client, dir);
   }
 });
