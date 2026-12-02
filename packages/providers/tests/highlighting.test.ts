@@ -1,7 +1,51 @@
 import { CssDocConfiguration } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
-import { highlightDocComment } from "../src/highlighting.ts";
+import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
+
+test("highlights undivided subjects and header-only metadata without overlap", () => {
+  const source = "/** @memberOf panel {@restricted} */";
+  const spans = highlightDocComment(source);
+  expect(spans.map(({ role, start, end }) => [role, source.slice(start, end)])).toEqual([
+    ["blockTag", "@memberOf"],
+    ["argument", "panel"],
+    ["inlinePunctuation", "{"],
+    ["inlineTag", "@restricted"],
+    ["inlinePunctuation", "}"],
+  ]);
+  expect(spans.every((span, i) => i === 0 || spans[i - 1].end <= span.start)).toBe(true);
+});
+
+test("highlights prose custom properties outside inline code", () => {
+  const source = "/** @remarks - Uses --card-gap and `--hidden-token`. */";
+  const spans = highlightDocComment(source).filter(({ role }) => role === "property");
+  expect(spans.map(({ start, end }) => source.slice(start, end))).toEqual(["--card-gap"]);
+});
+
+test("keeps fenced examples and source strings out of document highlights", () => {
+  const source = [
+    '.x { content: "/** @component fake */"; }',
+    "/* cssdoc-disable missing-summary - mentions --internal */",
+    "/** @example -",
+    " * ```css",
+    " * --hidden: red;",
+    " * ```",
+    " * @remarks - 😀 Uses --visible.",
+    " */",
+  ].join("\r\n");
+  const spans = highlightDocComments(source);
+  expect(
+    spans
+      .filter(({ role }) => role === "blockTag")
+      .map(({ start, end }) => source.slice(start, end)),
+  ).toEqual(["@example", "@remarks"]);
+  expect(
+    spans
+      .filter(({ role }) => role === "property")
+      .map(({ start, end }) => source.slice(start, end)),
+  ).toEqual(["--visible"]);
+  expect(spans.every((span, i) => i === 0 || spans[i - 1].end <= span.start)).toBe(true);
+});
 
 test.each(["plain", "markdown"] as const)(
   "highlights unscoped inline links while excluding fenced code in %s mode",

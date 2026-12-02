@@ -39,6 +39,18 @@ test("highlights scoped tag names separately from the rule and reason", () => {
   ]);
 });
 
+test("keeps doc-comment highlights when a separate directive is present", () => {
+  const text = "/* cssdoc-disable missing-summary - generated */\n/** @component card - Card. */";
+  expect(label(text)).toContainEqual({ type: "keyword", text: "cssdoc-disable" });
+  expect(label(text)).toContainEqual({ type: "tag", text: "@component" });
+  expect(label(text)).toContainEqual({ type: "record", text: "card" });
+});
+
+test("does not highlight directive reason prose as a doc-comment property", () => {
+  const text = "/* cssdoc-disable missing-summary - mentions --internal-token */";
+  expect(label(text)).not.toContainEqual({ type: "property", text: "--internal-token" });
+});
+
 test("categorizes cssdoc doc-comment tags", () => {
   const src =
     "@component tabs\n@part .list\n@slot label\n@cssproperty --tabs-gap\n@modifier -x\n@a11y ok";
@@ -122,20 +134,18 @@ test("highlights a dotted @component name as one qualified record token", () => 
   expect(toks).toContainEqual({ type: "record", text: "menu.item" });
 });
 
-test.each(["memberOf", "member"])("highlights @%s names and private keywords", (tag) => {
-  expect(label(`@${tag} side-nav-bar private`)).toEqual([
+test.each(["memberOf", "member"])("highlights @%s names and restriction metadata", (tag) => {
+  expect(label(`@${tag} side-nav-bar {@restricted}`)).toEqual([
     { type: "tag", text: `@${tag}` },
     { type: "record", text: "side-nav-bar" },
-    { type: "keyword", text: "private" },
+    { type: "punct", text: "{" },
+    { type: "tag", text: "@restricted" },
+    { type: "punct", text: "}" },
   ]);
   expect(label(`@${tag} panel`)).toEqual([
     { type: "tag", text: `@${tag}` },
     { type: "record", text: "panel" },
   ]);
-  expect(label(`@${tag} panel private-extra`)).not.toContainEqual({
-    type: "keyword",
-    text: "private",
-  });
 });
 
 test("does not highlight private in prose or the removed @members tag", () => {

@@ -256,6 +256,7 @@ function semanticHighlightType(role: DocHighlight["role"]): number {
       return SEMANTIC_TYPES.decorator;
     case "inlineContent":
     case "argument":
+    case "property":
     case "structureSelector":
       return SEMANTIC_TYPES.variable;
     case "markdown":

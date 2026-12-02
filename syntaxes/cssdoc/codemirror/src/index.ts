@@ -1,13 +1,10 @@
 /**
  * `@cssdoc/codemirror` — a CodeMirror 6 extension that highlights cssdoc doc-comment tags inside CSS
  * comments, the way TSDoc highlights JSDoc tags inside `/** … *\/` comments. It's the CodeMirror
- * counterpart to the TextMate grammar in `@cssdoc/tmlanguage`, sharing the same tag vocabulary and
- * regex patterns from `@cssdoc/regex`.
+ * counterpart to the TextMate grammar in `@cssdoc/tmlanguage`, using the shared provider highlights.
  *
  * The extension scans CSS comment nodes in the visible syntax tree. Colours ship as a base theme and
  * can be overridden.
- *
- * Uses tier-organized regex patterns from `@cssdoc/regex` for consistency and maintainability.
  *
  * @example
  * ```ts
@@ -29,24 +26,13 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
+import type { CssDocConfiguration } from "@cssdoc/core/lite";
 import {
-  collectDocCommentBlocks,
-  docCommentFenceRanges,
-  type CssDocConfiguration,
-} from "@cssdoc/core/lite";
-import { highlightDirectives, highlightDocComment } from "@cssdoc/providers/highlighting";
-import {
-  ALPHANUMERIC_EXTENDED,
-  SPACE_TAB,
-  WORD_BOUNDARY,
-  TOKEN_CUSTOM_PROPERTY,
-  TOKENIZER_RECORD_TAG,
-  TOKENIZER_MODIFIER_TAG,
-  TOKENIZER_PART_TAG,
-  TOKENIZER_PROPERTY_TAG,
-  TOKENIZER_REF_TAG,
-} from "@cssdoc/regex";
-import { CSSDOC_TAGS, cssdocTagNamesByArgument, cssdocTagNamesByKind } from "@cssdoc/spec";
+  highlightDirectives,
+  highlightDocComment,
+  highlightDocComments,
+} from "@cssdoc/providers/highlighting";
+import { cssdocTagNamesByArgument, cssdocTagNamesByKind } from "@cssdoc/spec";
 
 /** Semantic token kind a doc-comment span maps to. Each becomes a `cm-cssdoc-<kind>` class. */
 export type CssdocTokenType =
@@ -76,148 +62,25 @@ export interface CssdocToken {
   type: CssdocTokenType;
 }
 
-// The tag groups the matcher needs, all derived from the canonical vocabulary in @cssdoc/spec.
-/** Joins tag names into a regex alternation source. */
-const alt = (names: readonly string[]): string => names.join("|");
 /** Stores the canonical record tag vocabulary. */
 const RECORD_TAGS = cssdocTagNamesByKind("record");
-/** Stores tags whose argument is a modifier name. */
-const MODIFIER_TAGS = cssdocTagNamesByArgument("modifier-name");
 /** Stores tags whose argument names a part or selector. */
-const PART_TAGS = [...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"];
+const PART_TAGS = new Set([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
 /** Stores tags whose argument names a custom property. */
-const PROPERTY_TAGS = [
+const PROPERTY_TAGS = new Set([
   ...cssdocTagNamesByArgument("custom-property"),
   ...cssdocTagNamesByArgument("custom-property-list"),
-];
-/** Stores supported block tags without a specialized argument kind. */
-const PLAIN_TAGS = CSSDOC_TAGS.filter(
-  (t) =>
-    t.kind !== "inline" &&
-    t.kind !== "record" &&
-    !t.argument &&
-    t.name !== "selector" &&
-    t.name !== "pseudo",
-).map((t) => t.name);
-
-/**
- * Pattern source to find and replace tag name placeholders in tokenizer patterns.
- * Tokenizer patterns from \@cssdoc/regex use `@\w+` as placeholders in their source strings,
- * which appears as `@\\w+` after escaping. This gets replaced with specific tag alternations
- * (INLINE_TAGS, RECORD_TAGS, etc.).
- */
-const TAG_NAME_PLACEHOLDER_PATTERN = /@\\w\+/g;
-
-/**
- * Create a tag alternation pattern for injecting into tokenizer patterns.
- * Produces a pattern like `@(?:component|variant|...)` from a list of tag names.
- */
-const createTagAlternation = (tags: readonly string[]): string => `@(?:${alt(tags)})`;
-
-/**
- * Inject tag alternations into generic tokenizer patterns.
- * Tokenizer patterns from \@cssdoc/regex use TAG_NAME_PLACEHOLDER as placeholders, which get
- * replaced with specific tag alternations (INLINE_TAGS, RECORD_TAGS, etc.).
- */
-const injectTags = (pattern: string, tags: readonly string[]): string =>
-  pattern.replaceAll(TAG_NAME_PLACEHOLDER_PATTERN, createTagAlternation(tags));
-
-// One left-to-right alternation, so matches never overlap. The `d` flag exposes per-group offsets.
-// Token patterns follow structures defined in @cssdoc/regex/TOKENIZER_* patterns.
-/** Matches recognized doc-comment tags, names, references, and custom properties. */
-const TOKEN = new RegExp(
-  [
-    injectTags(TOKENIZER_RECORD_TAG.source, RECORD_TAGS),
-    ...(MODIFIER_TAGS.length > 0 ? [injectTags(TOKENIZER_MODIFIER_TAG.source, MODIFIER_TAGS)] : []),
-    injectTags(TOKENIZER_PART_TAG.source, PART_TAGS),
-    injectTags(TOKENIZER_PROPERTY_TAG.source, PROPERTY_TAGS),
-    injectTags(TOKENIZER_REF_TAG.source, ["ref"]),
-    `(?<membertag>@(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(?<membername>${ALPHANUMERIC_EXTENDED.source}+)(?:${SPACE_TAB.source}+(?<memberprivate>private)(?!${ALPHANUMERIC_EXTENDED.source}))?)?`,
-    // bare block and record tags
-    `(?<btag>@(?:${alt(PLAIN_TAGS)})${WORD_BOUNDARY.source})`,
-    // a custom property named anywhere in the comment
-    `(?<cprop>${TOKEN_CUSTOM_PROPERTY.source})`,
-  ].join("|"),
-  "dg",
-);
-
-/** Maps token-regex capture groups to CodeMirror token categories. */
-const GROUP_TYPE: Record<string, CssdocTokenType> = {
-  rtag: "tag",
-  rname: "record",
-  mtag: "tag",
-  mname: "modifier",
-  ptag: "tag",
-  pname: "part",
-  proptag: "tag",
-  propname: "property",
-  reftag: "tag",
-  refnum: "ref",
-  membertag: "tag",
-  membername: "record",
-  memberprivate: "keyword",
-  btag: "tag",
-  cprop: "property",
-};
-
+]);
 /** Aliases the source-mapped highlight type from the shared provider. */
 type DocHighlight = ReturnType<typeof highlightDocComment>[number];
-/** Stores an inclusive-start, exclusive-end text range. */
-type HighlightRange = { start: number; end: number };
-/** Lists regex capture groups that represent block-tag openings. */
-const BLOCK_TAG_GROUPS = ["rtag", "mtag", "ptag", "proptag", "reftag", "membertag", "btag"];
-
-/** Checks whether a position is protected from fallback token matching. */
-function protectedHighlight(range: DocHighlight, offset: number): boolean {
-  return (
-    (range.role.startsWith("inline") ||
-      range.role.startsWith("structure") ||
-      range.role === "markdown") &&
-    offset >= range.start &&
-    offset < range.end
-  );
-}
-
-/** Converts matched named capture ranges into typed editor tokens. */
-function groupTokens(groups: Record<string, [number, number] | undefined>): CssdocToken[] {
-  const out: CssdocToken[] = [];
-  for (const key of Object.keys(groups)) {
-    const gi = groups[key];
-    if (gi !== undefined && gi[0] !== gi[1] && GROUP_TYPE[key]) {
-      out.push({ from: gi[0], to: gi[1], type: GROUP_TYPE[key] });
-    }
-  }
-  return out;
-}
-
-/** Finds tag tokens while excluding fences and protected highlights. */
-function tokenizeTagMatches(
-  text: string,
-  highlights: DocHighlight[],
-  allowedTags: Set<number>,
-  fences: HighlightRange[],
-): CssdocToken[] {
-  const out: CssdocToken[] = [];
-  for (const m of text.matchAll(TOKEN)) {
-    const groups = m.indices?.groups;
-    if (!groups) continue;
-    if (fences.some((range) => m.index >= range.start && m.index < range.end)) continue;
-    if (highlights.some((range) => protectedHighlight(range, m.index))) continue;
-    const blockTag = BLOCK_TAG_GROUPS.map((key) => groups[key]).find(
-      (range) => range !== undefined,
-    );
-    if (blockTag !== undefined && !allowedTags.has(blockTag[0])) continue;
-    out.push(...groupTokens(groups));
-  }
-  return out;
-}
 
 /** Selects the editor token category for a block-tag argument. */
 function argumentTokenType(tag: string): CssdocTokenType {
-  if (RECORD_TAGS.includes(tag)) return "record";
+  if (RECORD_TAGS.includes(tag) || tag === "member" || tag === "memberOf") return "record";
   if (tag === "modifier") return "modifier";
-  if (tag === "part" || tag === "selector") return "part";
-  if (tag === "cssproperty" || tag === "property") return "property";
+  if (PART_TAGS.has(tag)) return "part";
+  if (PROPERTY_TAGS.has(tag)) return "property";
+  if (tag === "ref") return "ref";
   return "keyword";
 }
 
@@ -252,29 +115,18 @@ function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefine
   if (highlight.role === "markdown") return markdownTokenType(highlight.markdownKind);
   switch (highlight.role) {
     case "inlineTag":
+    case "blockTag":
       return "tag";
     case "inlinePunctuation":
     case "divider":
       return "punct";
     case "inlineContent":
       return "link";
+    case "property":
+      return "property";
     default:
       return undefined;
   }
-}
-
-/** Fills unclaimed portions of a tag argument with its semantic token type. */
-function appendArgumentTokens(highlight: DocHighlight, out: CssdocToken[]): void {
-  const type = argumentTokenType(highlight.tag);
-  let cursor = highlight.start;
-  const overlaps = out
-    .filter((token) => token.from < highlight.end && token.to > highlight.start)
-    .toSorted((a, b) => a.from - b.from);
-  for (const token of overlaps) {
-    if (cursor < token.from) out.push({ from: cursor, to: token.from, type });
-    cursor = Math.max(cursor, token.to);
-  }
-  if (cursor < highlight.end) out.push({ from: cursor, to: highlight.end, type });
 }
 
 /**
@@ -289,33 +141,20 @@ export const tokenizeComment = (
   configuration?: CssDocConfiguration,
 ): CssdocToken[] => {
   const directives = highlightDirectives(text, true);
-  if (directives.length > 0) {
-    return directives.map((range) => ({
-      from: range.start,
-      to: range.end,
-      type: range.role === "directive" ? "keyword" : range.role === "directiveTag" ? "tag" : "rule",
-    }));
-  }
-  const highlights = highlightDocComment(text, configuration);
-  const blockTags = highlights.filter((highlight) => highlight.role === "blockTag");
-  const allowedTags = new Set(blockTags.map((tag) => tag.start));
-  const blocks = collectDocCommentBlocks(text, configuration);
-  const fences = [
-    ...docCommentFenceRanges(blocks),
-    ...highlights.filter((highlight) => highlight.role === "code"),
-  ];
-  const out = tokenizeTagMatches(text, highlights, allowedTags, fences);
-  for (const tag of blockTags) {
-    if (!out.some((token) => token.type === "tag" && token.from === tag.start)) {
-      out.push({ from: tag.start, to: tag.end, type: "tag" });
-    }
-  }
+  const highlights =
+    directives.length > 0
+      ? highlightDocComments(text, configuration)
+      : highlightDocComment(text, configuration);
+  const out: CssdocToken[] = directives.map((range) => ({
+    from: range.start,
+    to: range.end,
+    type: range.role === "directive" ? "keyword" : range.role === "directiveTag" ? "tag" : "rule",
+  }));
   for (const highlight of highlights) {
-    if (highlight.role === "argument") {
-      appendArgumentTokens(highlight, out);
-      continue;
-    }
-    const type = highlightTokenType(highlight);
+    const type =
+      highlight.role === "argument"
+        ? argumentTokenType(highlight.tag)
+        : highlightTokenType(highlight);
     if (type) out.push({ from: highlight.start, to: highlight.end, type });
   }
   return out.toSorted((a, b) => a.from - b.from);

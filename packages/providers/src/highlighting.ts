@@ -2,8 +2,10 @@ import {
   CssDocConfiguration,
   blockSourceRange,
   fencedProseRanges,
+  scanInlineMetadata,
   scanInlineTagsOutsideCode,
   type DocCommentBlock,
+  type CssDocTagDefinition,
   type InlineTag,
 } from "@cssdoc/core/lite";
 import {
@@ -14,6 +16,7 @@ import {
 } from "@cssdoc/core/prose";
 import {
   CSSDOC_LEADING_TAG,
+  TOKEN_CUSTOM_PROPERTY,
   LINE_ENDING as REGEX_LINE_ENDING,
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
@@ -25,6 +28,24 @@ import { tokenize, tokenTypes } from "./css-tokenizer.ts";
 const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
 /** Matches source line endings in comment blocks. */
 const LINE_ENDING: RegExp = REGEX_LINE_ENDING;
+/** Finds custom properties in prose without changing the shared pattern's cursor. */
+const CUSTOM_PROPERTIES = new RegExp(TOKEN_CUSTOM_PROPERTY, "gu");
+/** Tags whose first line contains a subject even without a prose divider. */
+const SUBJECT_TAGS = new Set([
+  "selector",
+  "modifier",
+  "part",
+  "wrapper",
+  "csspart",
+  "cssstate",
+  "cssproperty",
+  "pseudo",
+  "slot",
+  "token",
+  "member",
+  "memberOf",
+  "ref",
+]);
 
 export { highlightDirectives } from "./directives.ts";
 export type { DirectiveHighlight } from "./directives.ts";
@@ -39,6 +60,7 @@ export interface DocHighlight {
   role:
     | "blockTag"
     | "argument"
+    | "property"
     | "divider"
     | "inlineTag"
     | "inlinePunctuation"
@@ -288,7 +310,34 @@ export function highlightDocComment(
   for (const [index, block] of doc.blocks.entries()) {
     highlightBlock(result, text, doc, index, block, configuration);
   }
+  for (const match of text.matchAll(CUSTOM_PROPERTIES)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (result.some((span) => span.start < end && span.end > start)) continue;
+    result.push({ start, end, role: "property", tag: "" });
+  }
   return result.toSorted((a, b) => a.start - b.start);
+}
+
+/**
+ * Highlight doc comments within a CSS source, retaining source-relative offsets.
+ *
+ * @param source - CSS text containing comments.
+ * @param configuration - Active tag vocabulary.
+ * @returns Highlights from doc comments in source order.
+ */
+export function highlightDocComments(
+  source: string,
+  configuration?: CssDocConfiguration,
+): DocHighlight[] {
+  const result: DocHighlight[] = [];
+  tokenize(source, (type, start, end) => {
+    if (type !== tokenTypes.Comment || !source.startsWith("/**", start)) return;
+    for (const span of highlightDocComment(source.slice(start, end), configuration)) {
+      result.push({ ...span, start: span.start + start, end: span.end + start });
+    }
+  });
+  return result;
 }
 
 /** Highlights Markdown and inline tags in prose outside parsed tag blocks. */
@@ -353,16 +402,7 @@ function highlightBlock(
   const body = doc.prose.find((item) => item.span.start >= block.start && item.span.start < next);
   const proseStart = body && body.text ? textOffset(block, body.span.start) : block.text.length;
   const structureStart = structureOffset(block, definition.canonicalName);
-  if (body) {
-    addHeaderHighlights(
-      result,
-      block,
-      match[0].length,
-      body,
-      configuration,
-      definition.canonicalName,
-    );
-  }
+  addBlockHeader(result, block, match[0].length, body, configuration, definition);
   addBlockProse(
     result,
     block,
@@ -375,6 +415,24 @@ function highlightBlock(
   );
   if (definition.canonicalName === "structure") {
     addStructureHighlights(result, block, structureStart);
+  }
+}
+
+/** Highlights a block header with or without a prose divider. */
+function addBlockHeader(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  tagEnd: number,
+  body: ReturnType<typeof parseDocCommentProse>["prose"][number] | undefined,
+  configuration: CssDocConfiguration,
+  definition: CssDocTagDefinition,
+): void {
+  const tag = definition.canonicalName;
+  if (body) {
+    addHeaderHighlights(result, block, tagEnd, body, configuration, tag);
+  } else if (definition.syntaxKind === "record" || SUBJECT_TAGS.has(tag)) {
+    const headerEnd = LINE_ENDING.exec(block.text)?.index ?? block.text.length;
+    addHeaderSegments(result, block, tagEnd, headerEnd, configuration, tag);
   }
 }
 
@@ -395,8 +453,31 @@ function addHeaderHighlights(
   tag: string,
 ): void {
   const headerEnd = body.header.length;
+  addHeaderSegments(result, block, tagEnd, headerEnd, configuration, tag);
+  appendMapped(result, block, headerEnd, headerEnd + 1, "divider", tag);
+}
+
+/** Highlights header subjects outside inline metadata. */
+function addHeaderSegments(
+  result: DocHighlight[],
+  block: DocCommentBlock,
+  tagEnd: number,
+  headerEnd: number,
+  configuration: CssDocConfiguration,
+  tag: string,
+): void {
   const header = block.text.slice(tagEnd, headerEnd);
-  const inline = scanInlineTagsOutsideCode(header, [], configuration);
+  const inline = scanInlineMetadata(header, configuration);
+  const proseInline = scanInlineTagsOutsideCode(header, [], configuration);
+  for (const metadata of inline) {
+    if (proseInline.some((item) => item.start === metadata.start)) continue;
+    addInlineTagHighlights(
+      result,
+      header,
+      (from, to) => mappedRanges(block, tagEnd + from, tagEnd + to),
+      metadata,
+    );
+  }
   let cursor = 0;
   for (const boundary of [...inline, { start: header.length, end: header.length }]) {
     const start = trimHeaderStart(header, cursor, boundary.start);
@@ -404,7 +485,6 @@ function addHeaderHighlights(
     appendMapped(result, block, tagEnd + start, tagEnd + end, "argument", tag);
     cursor = boundary.end;
   }
-  appendMapped(result, block, headerEnd, headerEnd + 1, "divider", tag);
 }
 
 /** Advances past whitespace at the start of a header segment. */
