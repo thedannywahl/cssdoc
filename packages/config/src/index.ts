@@ -47,4 +47,5 @@ export {
   projectLintContext,
   type CssDocProject,
   type ProjectLintContext,
+  type ProjectLoader,
 } from "./project.ts";

@@ -128,17 +128,25 @@ export function loadProject(
  * Create a project loader that reuses unchanged source parses.
  *
  * Discovery, provider resolution, and cross-source resolution are rerun for each call. Optional
- * source overrides use absolute paths, apply only to discovered sources, and aren't cached.
+ * source overrides use absolute paths and apply only to discovered sources. Call `forgetOverride`
+ * when a live source closes to release its cached text and index.
  * Callers should reload the config after its file or any inherited layer changes.
  *
  * @returns A loader whose bounded cache is private to the caller.
  */
-export function createProjectLoader(): (
-  config: CssDocConfigFile,
-  overrides?: ReadonlyMap<string, string>,
-) => CssDocProject {
+export function createProjectLoader(): ProjectLoader {
   const loadInputs = createProjectInputLoader();
-  return (config, overrides) => resolveProject(config, loadInputs(config, overrides));
+  const load: ProjectLoader = (config, overrides) =>
+    resolveProject(config, loadInputs(config, overrides));
+  load.forgetOverride = loadInputs.forgetOverride;
+  return load;
+}
+
+/** A project loader with explicit cleanup for cached live document overrides. */
+export interface ProjectLoader {
+  (config: CssDocConfigFile, overrides?: ReadonlyMap<string, string>): CssDocProject;
+  /** Release one cached override when its document closes. */
+  forgetOverride: (path: string) => void;
 }
 
 /** Resolves inheritance and links for independently indexed project inputs. */

@@ -155,22 +155,49 @@ function copySource(source: ReferenceSource): ReferenceSource {
   };
 }
 
+/** A source loader with explicit cleanup for cached live document overrides. */
+interface ProjectInputLoader {
+  (config: CssDocConfigFile, overrides?: ReadonlyMap<string, string>): ProjectInputs;
+  forgetOverride: (path: string) => void;
+}
+
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
-export function createProjectInputLoader(): (
-  config: CssDocConfigFile,
-  overrides?: ReadonlyMap<string, string>,
-) => ProjectInputs {
+export function createProjectInputLoader(): ProjectInputLoader {
   const loadProviders = createProviderResultLoader();
   const cache = new Map<
     string,
     { config: CssDocConfigFile; version: string; source: ReferenceSource }
   >();
-  return (config, overrides) =>
+  const live = new Map<
+    string,
+    { config: CssDocConfigFile; text: string; source: ReferenceSource }
+  >();
+  const loadLiveSource = (
+    path: string,
+    root: string,
+    configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
+    config: CssDocConfigFile,
+    text: string,
+  ): ReferenceSource => {
+    const cached = live.get(path);
+    if (cached?.config === config && cached.text === text) {
+      live.delete(path);
+      live.set(path, cached);
+      return copySource(cached.source);
+    }
+    const source = indexProjectSource(path, root, configuration, text);
+    live.set(path, { config, text, source });
+    if (live.size > 256) live.delete(live.keys().next().value!);
+    return copySource(source);
+  };
+  const load: ProjectInputLoader = (config, overrides) =>
     collectProjectInputs(
       config,
       (path, root, configuration) => {
         const override = overrides?.get(path);
-        if (override !== undefined) return indexProjectSource(path, root, configuration, override);
+        if (override !== undefined) {
+          return loadLiveSource(path, root, configuration, config, override);
+        }
         const version = configFileVersion(path);
         const cached = cache.get(path);
         if (cached?.config === config && cached.version === version) {
@@ -185,4 +212,8 @@ export function createProjectInputLoader(): (
       },
       loadProviders,
     );
+  load.forgetOverride = (path) => {
+    live.delete(path);
+  };
+  return load;
 }

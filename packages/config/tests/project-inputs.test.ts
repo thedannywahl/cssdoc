@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseReference } from "@cssdoc/core";
+import * as indexApi from "@cssdoc/index";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -517,6 +518,39 @@ test("project source overrides resolve cross-file links without changing cached 
     ).toEqual([]);
     expect(load(config).workspace.complete).toBe(false);
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("cached live source overrides are isolated, refreshed, and released", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-live-source-cache-"));
+  const create = vi.spyOn(indexApi, "createIndex");
+  try {
+    const configPath = join(root, "cssdoc.json");
+    const source = join(root, "card.css");
+    const text = "/** @component card - Live. */ .card {}";
+    writeFileSync(configPath, '{"configVersion": 1}');
+    writeFileSync(source, "/** @component disk */ .disk {}");
+    const config = CssDocConfigFile.loadFile(configPath);
+    const overrides = new Map([[source, text]]);
+    const load = createProjectLoader();
+    const first = load(config, overrides);
+    first.workspace.sources[0].index.entries[0].summary = "Mutated";
+    expect(load(config, overrides).workspace.sources[0].index.entries[0].summary).toBe("Live. ");
+    expect(create.mock.calls.filter(([input]) => input === text)).toHaveLength(1);
+
+    const edited = "/** @component edited */ .edited {}";
+    overrides.set(source, edited);
+    expect(load(config, overrides).workspace.sources[0].index.entries[0].name).toBe("edited");
+    expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(1);
+    load.forgetOverride(source);
+    load(config, overrides);
+    expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(2);
+    load(CssDocConfigFile.loadFile(configPath), overrides);
+    expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(3);
+    expect(load(config).workspace.sources[0].index.entries[0].name).toBe("disk");
+  } finally {
+    create.mockRestore();
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -998,7 +998,10 @@ class LanguageServer {
       this.hoverFilters.delete(e.document.uri);
       void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
       const path = fsPathOf(e.document.uri);
-      if (path) this.service.closeDocument(path);
+      if (path) {
+        this.service.closeDocument(path);
+        this.loadProject.forgetOverride(path);
+      }
       if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) {
         this.scheduleRefresh(true, [path]);
       }
@@ -1007,6 +1010,7 @@ class LanguageServer {
     this.connection.onShutdown(() => {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
+      for (const path of this.documentOverrides().keys()) this.loadProject.forgetOverride(path);
       this.configFiles.clear();
       this.scopeCache.clear();
       this.refreshPaths.clear();

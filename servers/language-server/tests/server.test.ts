@@ -197,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -222,6 +222,9 @@ test("project diagnostics resolve source-qualified references against unsaved si
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(child, childText);
   writeFileSync(base, "/** @component base */\n.base {}");
+  const projectLoader = configApi.createProjectLoader();
+  const forget = vi.spyOn(projectLoader, "forgetOverride");
+  const createLoader = vi.spyOn(configApi, "createProjectLoader").mockReturnValue(projectLoader);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
   const client = createMessageConnection(
@@ -266,9 +269,12 @@ test("project diagnostics resolve source-qualified references against unsaved si
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
     );
+    expect(forget).toHaveBeenCalledWith(base);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: childUri } });
     await client.sendRequest("shutdown");
   } finally {
+    createLoader.mockRestore();
+    forget.mockRestore();
     disposeServer(client, dir);
   }
 });
