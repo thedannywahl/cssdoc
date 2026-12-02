@@ -4,9 +4,23 @@
   "minimumVersion": "3.50.0",
   "failOnParseError": true,
   "includeEntryExports": true,
-  // These tools are loaded by Fallow's native integration rather than source imports.
-  "ignoreDependencies": ["fallow-similar-code", "@fallow-cli/fallow-cov"],
+  // Tools use native integrations; historical Markdown packages are used only by the migration test.
+  "ignoreDependencies": [
+    "fallow-similar-code",
+    "@fallow-cli/fallow-cov",
+    "@cssdoc/markdown-018",
+    "@cssdoc/markdown-020",
+  ],
   "ignoreExports": [
+    // Used internally in production and imported by tests or the release snapshot script.
+    {
+      "file": "emitters/markdown/src/prose.ts",
+      "exports": ["plainProse"],
+    },
+    {
+      "file": "docs/.vitepress/button-example.data.ts",
+      "exports": ["renderButtonExample"],
+    },
     {
       "file": "packages/regex/vite.mutation.config.ts",
       "exports": ["default"],
@@ -284,8 +298,8 @@
       },
       {
         "name": "config-project",
-        "patterns": ["packages/config/src/project-inputs.ts"],
-        "publicFiles": ["packages/config/src/project-inputs.ts"],
+        "patterns": ["packages/config/src/project-inputs.ts", "packages/config/src/project.ts"],
+        "publicFiles": ["packages/config/src/project-inputs.ts", "packages/config/src/project.ts"],
       },
       {
         "name": "config",
@@ -298,6 +312,7 @@
           "packages/config/src/project-sources.ts",
           "packages/config/src/providers.ts",
           "packages/config/src/read-utf8.ts",
+          "packages/config/src/config-loader.ts",
         ],
       },
       {

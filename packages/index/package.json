@@ -34,12 +34,10 @@
   "dependencies": {
     "@cssdoc/core": "workspace:*",
     "@cssdoc/regex": "workspace:*",
-    "css-tree": "catalog:",
     "postcss": "catalog:",
     "postcss-value-parser": "catalog:"
   },
   "devDependencies": {
-    "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
