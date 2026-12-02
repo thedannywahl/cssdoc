@@ -65,6 +65,22 @@ test("renders structured links in digest member descriptions", () => {
   expect(digest).toContain("[Icon guide](./other.md)");
 });
 
+test("retains modifier descriptions and links alongside relationship markers", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card--old {@deprecated} {@replacement .card--new} - See {@link url("https://example.com") | guide}.
+ * @modifier .card--alt {@alias .card--new} - Alternate style.
+ */
+.card {}
+.card--old {}
+.card--alt {}
+.card--new {}`);
+  const digest = renderLlms([entry]);
+  expect(digest).toContain("deprecated → `.card--new`");
+  expect(digest).toContain("See [guide](https://example.com).");
+  expect(digest).toContain("alias → `.card--new`");
+  expect(digest).toContain("Alternate style.");
+});
+
 test("includes consumed tokens and guidance without duplicating declarations", () => {
   const entries = parseCssDocs(`/** @component card
  * @token --card-radius - See {@link component:other | Guide}.

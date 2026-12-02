@@ -149,6 +149,22 @@ test("renders attribute alias targets as selectors", () => {
   expect(renderPage(entry)).toContain("maps to <code>[data-variant=quiet]</code>");
 });
 
+test("retains modifier descriptions and links alongside relationship markers", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card--old {@deprecated} {@replacement .card--new} - See {@link url("https://example.com") | guide}.
+ * @modifier .card--alt {@alias .card--new} - Alternate style.
+ */
+.card {}
+.card--old {}
+.card--alt {}
+.card--new {}`);
+  const html = renderPage(entry);
+  expect(html).toContain("<em>Deprecated</em> — use <code>.card--new</code>");
+  expect(html).toContain('See <a href="https://example.com">guide</a>.');
+  expect(html).toContain("<em>Alias</em> — maps to <code>.card--new</code>");
+  expect(html).toContain("Alternate style.");
+});
+
 test("private example links project to plain legacy-example text", () => {
   const css = `/** @component visible
  * @example - See {@link component:card}.

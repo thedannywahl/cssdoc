@@ -150,7 +150,7 @@ function modifier(
 ): string {
   const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
   const tags = modifierTags(m, targeted, description, references);
-  if (tags.length === 0 && m.description) tags.push(description(m.description));
+  if (m.description) tags.push(description(m.description));
   if (m.affects?.length) {
     tags.push(
       ...m.affects.map(

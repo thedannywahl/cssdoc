@@ -336,7 +336,7 @@ function modifierRow(
   references: ReferenceRenderContext,
 ): string[] {
   const details = modifierStatusDetails(modifier, targeted, references);
-  if (details.length === 0 && modifier.description) details.push(description(modifier.description));
+  if (modifier.description) details.push(description(modifier.description));
   if (modifier.affects?.length) {
     const effects = modifier.affects.map(
       (effect) =>
