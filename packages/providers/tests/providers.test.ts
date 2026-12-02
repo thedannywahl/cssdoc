@@ -89,6 +89,19 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
+test("the removed accessibility alias is diagnosed instead of parsed", () => {
+  const idx = createIndex(`/** @component card
+ * @accessibility - Legacy guidance.
+ */ .card {}`);
+  expect(idx.entries[0]?.accessibility).toBeUndefined();
+  expect(lintModel(idx)).toContainEqual(
+    expect.objectContaining({
+      rule: "unknown-block-tag",
+      message: 'Unknown block tag "@accessibility".',
+    }),
+  );
+});
+
 test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
   const source = `/**
  * @component button - A button.

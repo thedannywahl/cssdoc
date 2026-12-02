@@ -292,13 +292,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     allowMultiple: true,
     description: "Accessibility notes for the component.",
   },
-  {
-    name: "accessibility",
-    kind: "block",
-    allowMultiple: true,
-    aliasFor: "a11y",
-    description: "Alias for @a11y.",
-  },
   // Structure & demo.
   {
     name: "structure",

@@ -351,7 +351,7 @@ export interface ParsedDoc {
   since?: string;
   /** `@group` — a documentation group. */
   group?: string;
-  /** `@a11y`/`@accessibility` — accessibility guidance. */
+  /** `@a11y` — accessibility guidance. */
   accessibility?: string;
   /** Release maturity from `@stage`. */
   releaseStage?: CssReleaseStage;

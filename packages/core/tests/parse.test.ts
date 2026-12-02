@@ -3775,7 +3775,7 @@ test("legacy release-stage and visibility flags are ignored", () => {
   expect(entry.visibility).toBeUndefined();
 });
 
-test("multiline @remarks and @accessibility preserve newlines through the parser", () => {
+test("multiline @remarks and @a11y preserve newlines through the parser", () => {
   const [entry] = parseCssDocs(
     [
       "/**",
@@ -3784,7 +3784,7 @@ test("multiline @remarks and @accessibility preserve newlines through the parser
       " * ✅ Use when:",
       " * - Building a full product page",
       " * - The page uses GlobalNav",
-      " * @accessibility",
+      " * @a11y",
       " * Guidance:",
       " * - Map the main area to a landmark",
       " * - Give the nav a label",
@@ -4301,11 +4301,11 @@ test("multi-line tag descriptions: preserve Markdown list structure in @remarks"
   );
 });
 
-test("multi-line tag descriptions: preserve Markdown paragraph structure in @accessibility", () => {
+test("multi-line tag descriptions: preserve Markdown paragraph structure in @a11y", () => {
   const src = [
     "/**",
     " * @component button",
-    " * @accessibility",
+    " * @a11y",
     " * Map this element to a button role.",
     " *",
     " * - Use aria-label for icon-only buttons.",

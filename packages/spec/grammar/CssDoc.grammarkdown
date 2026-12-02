@@ -612,7 +612,6 @@ MediaTag :
 
 AccessibilityKeyword :
     `@a11y`
-    `@accessibility`
 
 // Accessibility guidance.
 AccessibilityTag :
