@@ -67,9 +67,9 @@ Start your editor from the project directory in that shell. On Windows, add the 
 `node_modules/.bin` directory to `PATH` using your shell's syntax. The server needs Node.js 26 or
 newer.
 
-The server discovers `**/*.css` in each workspace folder, excluding `node_modules`. It uses the
-nearest [cssdoc config](/guide/config) and can also index files selected by client include/exclude
-settings. Completion, hover, definitions, diagnostics, quick fixes, semantic tokens, and inlay hints
+The server uses the nearest [cssdoc config](/guide/config) and its `sources`, or discovers CSS in
+that config's directory when `sources` is omitted. Add embedded files to `sources` explicitly.
+Completion, hover, definitions, diagnostics, quick fixes, semantic tokens, and inlay hints
 depend on your client's capabilities and settings. See the
 [language server reference](/guide/language-server-reference) for settings, initialization options,
 and refresh behavior.
@@ -86,14 +86,12 @@ vim.lsp.config("cssdoc", {
     "css", "scss", "less", "html", "vue", "svelte", "astro", "markdown",
     "javascript", "javascriptreact", "typescript", "typescriptreact",
   },
-  -- Optional: include embedded stylesheets in the workspace index.
-  settings = { cssdoc = { include = { "**/*.{css,vue}" } } },
 })
 vim.lsp.enable("cssdoc")
 ```
 
 Open a supported file under a project root, then use `:checkhealth vim.lsp` to check the client.
-Remove the optional `settings` line to use the default CSS-only discovery.
+Configure `sources` in `cssdoc.jsonc` to include embedded stylesheets.
 
 ### Helix
 
@@ -119,10 +117,29 @@ with rustup, run **zed: install dev extension**, and select the `servers/zed` di
 cssdoc repository. Open a trusted project containing documented CSS.
 
 The extension uses a configured executable or one on the worktree's `PATH` before attempting to
-install its pinned language server. The pinned version must be published before automatic
-installation works. See the [extension README](https://github.com/thedannywahl/cssdoc/tree/main/servers/zed)
-for local setup and settings. Zed disables semantic tokens by default; enable them in your language
-settings if you want to try them.
+install its pinned language server. Automatic installation needs network access and Node.js 26 or
+newer, and the pinned version must be published. To select a locally built server, set its absolute
+path and arguments in `.zed/settings.json`:
+
+```json
+{
+  "lsp": {
+    "cssdoc-language-server": {
+      "binary": {
+        "path": "/absolute/path/to/cssdoc-language-server",
+        "arguments": ["--stdio"]
+      }
+    }
+  }
+}
+```
+
+Zed reads `initialization_options` and `settings` from the same entry. Settings use a nested
+`cssdoc` object; initialization options use the flat names in the language server reference.
+If startup fails, check **zed: open log**, the project trust prompt, Node.js, and the executable.
+Zed disables semantic tokens by default; set `"semantic_tokens": "combined"` for the language to
+request them alongside Tree-sitter highlighting. Zed's CSS configuration doesn't continue comment
+lines with `*` automatically.
 
 ### Troubleshooting
 
