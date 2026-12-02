@@ -1732,8 +1732,7 @@ const FIXTURE = `
 /* Component styles */
 
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button {
@@ -1746,8 +1745,7 @@ const FIXTURE = `
 .button.-size-small { font-size: 0.75rem; }
 
 /**
- * @component badge
- * @summary A small count or status dot.
+ * @component badge - A small count or status dot.
  */
 .badge-wrapper { position: relative; }
 .badge { background: var(--component-badge-color-primary); }
@@ -1810,8 +1808,7 @@ test("base class resolves under a masked `${p}` prefix, over a wrapper-first bar
   // (`.aaaabadge`). The base class must still be `.aaaabadge`, not the first bare rule `.aaaabadge-wrapper`.
   const src = [
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " */",
     ".aaaabadge-wrapper { position: relative; }",
     ".aaaabadge { background: red; }",
@@ -1826,8 +1823,7 @@ test("base class inference accepts an upper-case-led prefix / PascalCase class, 
   // className that no longer matched the CSS (and a wrong prefix for modifier derivation).
   const prefixed = [
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " * @modifier -color-danger — Danger.",
     " */",
     ".PFX-badge { background: gray; }",
@@ -1839,13 +1835,9 @@ test("base class inference accepts an upper-case-led prefix / PascalCase class, 
   expect(badge.modifiers.map((m) => m.name)).toContain("-color-danger");
 
   // A single PascalCase class resolves to itself (previously mis-inferred to `.card`).
-  const pascal = [
-    "/**",
-    " * @component card",
-    " * @summary A card.",
-    " */",
-    ".Card { display: block; }",
-  ].join("\n");
+  const pascal = ["/**", " * @component card - A card.", " */", ".Card { display: block; }"].join(
+    "\n",
+  );
   const [card] = parseCssDocs(pascal);
   expect(card.className).toBe(".Card");
 });
@@ -1854,8 +1846,7 @@ test("@selector sets className to any CSS selector", () => {
   const attr = parseCssDocs(
     [
       "/**",
-      " * @component x-banner",
-      " * @summary A dismissible banner.",
+      " * @component x-banner - A dismissible banner.",
       ' * @selector [data-slot="action"][aria-disabled="true"]',
       " */",
     ].join("\n"),
@@ -1897,8 +1888,7 @@ test("@part derives name from selector type and stores selector on the part when
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component x-banner",
-      " * @summary A dismissible banner.",
+      " * @component x-banner - A dismissible banner.",
       ' * @part [data-slot="action"] — The action area.',
       " * @part #dismiss — The dismiss button.",
       " * @part :host — The shadow host.",
@@ -1976,8 +1966,7 @@ test("inScope scan only derives parts from the final compound of a descendant ch
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component menu",
-      " * @summary A menu.",
+      " * @component menu - A menu.",
       " */",
       ".menu {}",
       "@scope (.menu) {",
@@ -2177,8 +2166,7 @@ test("@structure parses @scope at-rules as scope-boundary StructureNodes", () =>
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component menu",
-      " * @summary A menu.",
+      " * @component menu - A menu.",
       " * @structure",
       " * @scope (.menu) {",
       " *   :scope > .item {}",
@@ -2201,8 +2189,7 @@ test("@structure @variant blocks split into structureVariants, with structure ho
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant wrapped {",
       " *   label {",
@@ -2231,15 +2218,9 @@ test("@structure @variant blocks split into structureVariants, with structure ho
 
 test("@structure without @variant leaves structureVariants undefined", () => {
   const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component tabs",
-      " * @summary Tabs.",
-      " * @structure",
-      " * .tabs {}",
-      " */",
-      ".tabs {}",
-    ].join("\n"),
+    ["/**", " * @component tabs - Tabs.", " * @structure", " * .tabs {}", " */", ".tabs {}"].join(
+      "\n",
+    ),
   );
 
   expect(entry.structureVariants).toBeUndefined();
@@ -2250,8 +2231,7 @@ test("@structure @variant: an unlabeled @variant block is a variant with no name
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant {",
       " *   .modern {}",
@@ -2274,8 +2254,7 @@ test("toMermaidVariants renders each variant as a labelled subgraph, falling bac
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant {",
       " *   .modern {}",
@@ -2300,8 +2279,7 @@ test("@example unescapes `\\`` so a fence authored inside a css template becomes
   // As it reaches the parser from a projected `css` template: the fence backticks are escaped.
   const src = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @example -",
     " * Prose before.",
     " * \\`\\`\\`html",
@@ -2320,8 +2298,7 @@ test("native pseudo-elements derive from selectors (allow-list), @pseudo adds pr
   const [alert] = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @pseudo ::before — The status bar.",
       " */",
       ".alert {}",
@@ -2343,8 +2320,7 @@ test("an inline /* */ comment above a rule becomes the modifier's description (d
   const [alert] = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " */",
       ".alert {}",
       "/* Opt out of the default elevation. */",
@@ -2360,8 +2336,7 @@ test("an inline /* */ comment above a rule becomes the modifier's description (d
 test("inlineComments mode controls how an inline comment combines with @modifier prose", () => {
   const css = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @modifier -x — Tag prose.",
     " */",
     ".alert {}",
@@ -2387,8 +2362,7 @@ test("inlineComments: ignore still parses inline references, not removed legends
   const [card] = parseCssDocs(
     [
       "/**",
-      " * @component card",
-      " * @summary A card.",
+      " * @component card - A card.",
       " * @ref 2",
       " */",
       ".card {}",
@@ -2416,8 +2390,7 @@ test("inline @todo comments collect record to-dos, distinct from descriptions", 
   const [alert] = parseCssDocs(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @remarks todo - migrate to logical properties",
       " */",
       "/* Describes nothing — the base rule defines no member. */",
@@ -2443,8 +2416,7 @@ test("@structure optional-ancestor wrapper: root cardinality + @wrapper prose, i
   const [badge] = parseCssDocs(
     [
       "/**",
-      " * @component badge",
-      " * @summary A small status dot.",
+      " * @component badge - A small status dot.",
       " * @slot — The target being badged.",
       " * @wrapper .badge-wrapper — Optional; anchors the badge over a target.",
       " * @structure",
@@ -2470,8 +2442,7 @@ test("@structure optional-ancestor wrapper: root cardinality + @wrapper prose, i
 
 const CONVENTION_FIXTURE = `
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card { display: block; }
 .card--featured { box-shadow: 0 0 1px; }
@@ -2852,8 +2823,7 @@ test("parts come from scoped child selectors; consumed + declared custom propert
 
 test("parseDocComment reads the grammar, ignoring unknown tags and comment framing", () => {
   const doc = parseDocComment(`/**
- * @component alert
- * @summary An inline message.
+ * @component alert - An inline message.
  * @modifier -color-info — Informational.
  * @modifier -render-icon {@deprecated} — Use the \`-icon-<name>\` glyph form.
  * @modifier -size-small {@alias -size-sm}
@@ -3044,8 +3014,7 @@ test("@structure record refs do not redefine the record", () => {
   const [layout] = parseCssDocs(
     [
       "/**",
-      " * @component app-shell",
-      " * @summary App shell layout.",
+      " * @component app-shell - App shell layout.",
       " * @structure",
       " * .app-shell {",
       " *   @component top-nav {}",
@@ -3541,8 +3510,7 @@ test("@structure bounded cardinality also parses on `@component` at-rule refs", 
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component button-group",
-      " * @summary A row of buttons.",
+      " * @component button-group - A row of buttons.",
       " * @structure",
       " * .button-group {",
       " *   @component button:one-or-more:max-2 {}",
@@ -3607,8 +3575,7 @@ test("@structure a nested `@variant` group is a local choice between alternative
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component action-row",
-      " * @summary A single action, or a small group of them.",
+      " * @component action-row - A single action, or a small group of them.",
       " * @structure",
       " * .action-row {",
       " *   slot {}",
@@ -3655,8 +3622,7 @@ test("@structure a nested `@variant` group renders as a nested subgraph in Merma
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component action-row",
-      " * @summary A single action, or a small group of them.",
+      " * @component action-row - A single action, or a small group of them.",
       " * @structure",
       " * .action-row {",
       " *   @variant single {",
@@ -4020,8 +3986,7 @@ test("only /** doc comments open records — a plain comment mentioning @compone
   const css = [
     "/* TODO: revisit the @component button spacing */",
     "/**",
-    " * @component button",
-    " * @summary The primary action control.",
+    " * @component button - The primary action control.",
     " */",
     ".button { color: red; }",
     "/* banner: @component ghost must NOT become a record */",
@@ -4383,8 +4348,7 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
 test("multi-line tag descriptions: empty continuation lines are ignored at edges", () => {
   const src = [
     "/**",
-    " * @component test-widget",
-    " * @summary This is a summary.",
+    " * @component test-widget - This is a summary.",
     " * ",
     " * @modifier -test — First line.",
     " *   ",
