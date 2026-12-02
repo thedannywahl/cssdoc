@@ -49,7 +49,7 @@ function readmeLinkUpdate(
   const text = readFileSync(readme, "utf8");
   const lines = text.split("\n");
   const index = lines.indexOf(MARKER);
-  if (index === -1) return undefined;
+  if (index === -1) throw new Error(`Missing managed documentation link in ${readme}`);
   let linkIndex = index + 1;
   while (lines[linkIndex] === "") linkIndex++;
   if (
