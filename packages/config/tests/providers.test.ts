@@ -179,6 +179,27 @@ test("rejects provider snapshots with non-portable source provenance", () => {
         inheritedFrom: { name: "base", file: String.raw`C:\private\base.css` },
       })),
     },
+    ...(["source", "provider"] as const).map((kind) => ({
+      ...entry,
+      prose: entry.prose?.map((body) => ({
+        ...body,
+        links: [
+          {
+            start: 0,
+            end: 1,
+            label: "target",
+            status: "resolved" as const,
+            target: {
+              name: "target",
+              scope:
+                kind === "source"
+                  ? { kind, sourceKey: "../secret.css" }
+                  : { kind, providerId: "ui", sourceKey: "/private/secret.css" },
+            },
+          },
+        ],
+      })),
+    })),
   ];
   for (const record of invalid) {
     writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([record])));
