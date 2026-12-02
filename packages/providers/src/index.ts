@@ -2018,19 +2018,25 @@ export function hoverForClass(
  * @param name - The custom-property name, including its `--` prefix.
  * @param index - The index containing the property documentation.
  * @param valueIndex - The index containing values to resolve; defaults to `index`.
+ * @param references - Project visibility and destinations for prose links.
  * @returns Hover content, or `undefined` if the property is neither documented nor in the value graph.
  */
 export function hoverForCustomProperty(
   name: string,
   index: CssDocIndex,
   valueIndex: CssDocIndex = index,
+  references?: HoverReferenceContext,
 ): Hover | undefined {
-  return customProperty.hover(name, index, valueIndex);
+  return customProperty.hover(name, index, valueIndex, references);
 }
 
 /** Hover for a custom function. */
-export function hoverForFunction(name: string, index: CssDocIndex): Hover | undefined {
-  return func.hover(name, index);
+export function hoverForFunction(
+  name: string,
+  index: CssDocIndex,
+  references?: HoverReferenceContext,
+): Hover | undefined {
+  return func.hover(name, index, references);
 }
 
 /** Definition of a class token: the modifier's rule, else the component's. */

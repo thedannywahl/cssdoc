@@ -1359,7 +1359,12 @@ export class CssDocLanguageService {
     scopes: ConfigScope[],
   ): LspHover | undefined {
     for (const scope of scopes) {
-      const hover = hoverForCustomProperty(propertyName, scope.index);
+      const hover = hoverForCustomProperty(
+        propertyName,
+        scope.index,
+        scope.index,
+        this.authorHoverReferences(scope),
+      );
       if (hover) return { contents: hover.contents };
     }
     return undefined;
@@ -1444,7 +1449,12 @@ export class CssDocLanguageService {
     // the project index, so `var(--a)` → `--a: var(--b)` → … reads through to a literal.
     const prop = propertyAt(text, offset);
     if (prop) {
-      const h = hoverForCustomProperty(prop.name, index, project ?? index);
+      const h = hoverForCustomProperty(
+        prop.name,
+        index,
+        project ?? index,
+        this.authorHoverReferences(this.scopeForPath(path)),
+      );
       if (h) return card(h.contents);
     }
 

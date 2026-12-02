@@ -10,6 +10,7 @@ import {
   definitionForClass,
   hoverForClass,
   hoverForCustomProperty,
+  hoverForFunction,
   highlightDocComment,
   highlightDirectives,
   linkSyntax,
@@ -1233,6 +1234,28 @@ test("modifier hovers resolve private links only in the author view", () => {
       },
     )?.contents ?? "";
   expect(authorHover).toContain("[secret](/docs/secret.md)");
+});
+
+test("property and function hovers apply author or public reference visibility", () => {
+  const hoverIndex = createIndex(`/** @component card
+ * @property --tone - See {@link component:secret}.
+ * @function --scale - See {@link component:secret}.
+ */ .card {}
+@property --tone { syntax: "*"; inherits: true; initial-value: red; }
+@function --scale() { result: red; }
+/** @component secret {@private} */ .secret {}`);
+  const references = { baseHref: "/docs", extension: ".md", view: "author" as const };
+  for (const [publicHover, authorHover] of [
+    [
+      hoverForCustomProperty("--tone", hoverIndex),
+      hoverForCustomProperty("--tone", hoverIndex, hoverIndex, references),
+    ],
+    [hoverForFunction("--scale", hoverIndex), hoverForFunction("--scale", hoverIndex, references)],
+  ]) {
+    expect(publicHover?.contents).toContain("reference");
+    expect(publicHover?.contents).not.toContain("secret");
+    expect(authorHover?.contents).toContain("[secret](/docs/secret.md)");
+  }
 });
 
 test("filtered plain examples stay literal in hover after private examples", () => {

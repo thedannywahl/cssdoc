@@ -1990,6 +1990,20 @@ function hoverLinkedProse(
   );
 }
 
+/** Renders a projected member description using its source links and privacy marker. */
+function hoverDescription(
+  entry: RecordHoverEntry,
+  text: string,
+  references: HoverReferenceContext,
+): string {
+  const body = linkedProseBody(entry, text);
+  const rendered = escapeHoverProse(body ? hoverLinkedProse(body, references) : text);
+  const isPrivate =
+    references.view === "author" &&
+    entry.prose?.some((item) => item.text === text && item.private) === true;
+  return isPrivate ? privateHoverLabel(rendered) : rendered;
+}
+
 /** Builds the compact record hover from its summary and facet counts. */
 function compactRecordHover(
   entry: RecordHoverEntry,
@@ -2866,10 +2880,7 @@ export const modifier = {
     const entry = editorViewEntry(original, index, references);
     const m = entry?.modifiers.find(matchesToken);
     if (!entry || !m) return undefined;
-    const description = (text: string) => {
-      const body = linkedProseBody(entry, text);
-      return escapeHoverProse(body ? hoverLinkedProse(body, references) : text);
-    };
+    const description = (text: string) => hoverDescription(entry, text, references);
     const lines = [
       `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
       ...modifierHoverDetails(m, index, description),
@@ -3679,6 +3690,26 @@ function appendDocumentedPropertyValues(
   }
 }
 
+/** Builds the property card from projected documentation and resolved values. */
+function propertyHoverCard(
+  name: string,
+  declared: string | undefined,
+  resolved: string | undefined,
+  property: CssPropertyDeclared | undefined,
+  entry: RecordHoverEntry | undefined,
+  references: HoverReferenceContext,
+): Hover {
+  const lines = [
+    `${codeSpan(name)}${property?.syntax ? ` — ${linkedSyntax(property.syntax)}` : ""}`,
+  ];
+  appendDocumentedPropertyValues(lines, declared, property?.initialValue, property?.defaultValue);
+  appendPropertyHoverValue(lines, "Resolves to", resolved);
+  if (property?.description && entry) {
+    lines.push("", hoverDescription(entry, property.description, references));
+  }
+  return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
+}
+
 /** Validates one registered initial value or authored documentation default. */
 function propertyValueDiagnostic(
   property: CssPropertyDeclared,
@@ -3787,18 +3818,20 @@ export const customProperty = {
   },
 
   /** Render property documentation and resolved values, when available. */
-  hover(name: string, index: CssDocIndex, valueIndex: CssDocIndex = index): Hover | undefined {
+  hover(
+    name: string,
+    index: CssDocIndex,
+    valueIndex: CssDocIndex = index,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Hover | undefined {
     const found = findProperty(index, name);
     const { declared, resolved } = valueIndex.resolveCustomProperty(name);
     // Hover a documented `@property`, or any custom property the value graph knows.
     if (!found && declared === undefined) return undefined;
-    const p = found?.record.entry.cssPropertiesDeclared[found.index];
-    const lines = [`${codeSpan(name)}${p?.syntax ? ` — ${linkedSyntax(p.syntax)}` : ""}`];
-    appendDocumentedPropertyValues(lines, declared, p?.initialValue, p?.defaultValue);
-    // The value it computes to, following `var()` references through the sheet (dev-tools style).
-    appendPropertyHoverValue(lines, "Resolves to", resolved);
-    if (p?.description) lines.push("", escapeHoverProse(p.description));
-    return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
+    const entry = found && editorViewEntry(found.record.entry, index, references);
+    if (found && !entry) return undefined;
+    const property = found && entry ? entry.cssPropertiesDeclared[found.index] : undefined;
+    return propertyHoverCard(name, declared, resolved, property, entry, references);
   },
 
   /** Find a custom property's source location, when indexed. */
@@ -3825,14 +3858,19 @@ export const func = {
   },
 
   /** Render the first matching function's signature and description. */
-  hover(name: string, index: CssDocIndex): Hover | undefined {
-    const match = index.allFunctions().find(({ fn }) => fn.name === name);
-    if (!match) return undefined;
-    const { fn } = match;
+  hover(
+    name: string,
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Hover | undefined {
+    const owner = index.records.find((info) => info.entry.functions.some((fn) => fn.name === name));
+    const entry = owner && editorViewEntry(owner.entry, index, references);
+    const fn = entry?.functions.find((item) => item.name === name);
+    if (!fn || !entry) return undefined;
     const sig = `${codeSpan(`${fn.name}${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`)}${fn.result ? ` → ${codeSpan(fn.result)}` : ""}`;
     return {
       contents: sanitizeMarkdownLinks(
-        fn.description ? `${sig}\n\n${escapeHoverProse(fn.description)}` : sig,
+        fn.description ? `${sig}\n\n${hoverDescription(entry, fn.description, references)}` : sig,
       ),
     };
   },

@@ -379,6 +379,17 @@ test("modifier hovers use author visibility for project records and public visib
   expect(providerHover).not.toContain("hidden");
 });
 
+test("project property hovers resolve links to private project records", () => {
+  const css = `/** @component card
+ * @property --tone - See {@link component:secret}.
+ */ .card { color: var(--tone); }
+@property --tone { syntax: "*"; inherits: true; initial-value: red; }
+/** @component secret {@private} */ .secret {}`;
+  const svc = new CssDocLanguageService(createIndex(css));
+  const hover = svc.hover(css, positionAt(css.indexOf("var(--tone)") + 6), "/app/card.css", "css");
+  expect(hover?.contents).toContain("[secret](/secret.md)");
+});
+
 test("hover filters examples from providers without changing the existing section controls", () => {
   const providerEntries = parseCssDocs(`
 /** @component widget
