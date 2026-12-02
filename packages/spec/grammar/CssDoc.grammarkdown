@@ -804,3 +804,38 @@ TagList :
 // Results in a multi-line description with the list structure intact.
 DocComment :
     CommentOpen TagList CommentClose
+
+// Ordinary CSS comments can suppress authoring diagnostics by rule and optional tag scope.
+DirectiveKind :: one of
+    `cssdoc-disable` `cssdoc-enable` `cssdoc-disable-line` `cssdoc-disable-next-line` `cssdoc-expect-error`
+
+DirectiveWhiteSpace ::
+    HorizontalWhiteSpace
+    LineTerminator
+    DirectiveWhiteSpace HorizontalWhiteSpace
+    DirectiveWhiteSpace LineTerminator
+
+DirectiveTag :
+    BlockSigil? Identifier
+
+DirectiveTags :
+    DirectiveTag
+    DirectiveTags DirectiveWhiteSpace? `,` DirectiveWhiteSpace? DirectiveTag
+
+DirectiveRule :
+    Identifier
+    Identifier `(` DirectiveWhiteSpace? DirectiveTags DirectiveWhiteSpace? `)`
+
+DirectiveRules :
+    DirectiveRule
+    DirectiveRules DirectiveWhiteSpace DirectiveRule
+    DirectiveRules DirectiveWhiteSpace? `,` DirectiveWhiteSpace? DirectiveRule
+
+DirectiveReason ::
+    > nonempty comment text
+
+DirectiveComment :
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace DirectiveRules DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace `-` DirectiveWhiteSpace DirectiveReason DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace DirectiveRules DirectiveWhiteSpace `-` DirectiveWhiteSpace DirectiveReason DirectiveWhiteSpace? `*/`

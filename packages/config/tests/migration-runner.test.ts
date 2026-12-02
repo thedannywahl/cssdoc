@@ -436,7 +436,7 @@ test.each([
   });
 });
 
-test("migrates CSS directives atomically and preserves review state on rerun", () => {
+test("migrates CSS directives atomically and preserves the report on rerun", () => {
   withProject((root) => {
     const source = [
       "/* cssdoc-disable private-member-orphaned, undocumented-modifier - generated */",
@@ -452,12 +452,12 @@ test("migrates CSS directives atomically and preserves review state on rerun", (
 
     expect(result.changedFiles).toEqual(["card.css"]);
     expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
-      "restricted-member-outside-structure, undocumented-modifier - generated",
+      "restricted-member-outside-structure, undocumented-surface(modifier) - generated",
     );
     expect(result.report.files[0]).toMatchObject({
       path: "card.css",
-      status: "needs-review",
-      issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
+      status: "migrated",
+      issues: [],
     });
     const reportBeforeRerun = readFileSync(
       join(root, ".cssdoc-source-migration-report.json"),

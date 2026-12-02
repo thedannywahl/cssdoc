@@ -1637,6 +1637,7 @@ export class CssDocLanguageService {
       const index = createIndex(text, { configuration: scope.configuration, parse });
       const diags = lintIndexedCssDocs(text, {
         index,
+        configuration: scope.configuration,
         siblingIndex: scope.siblingIndex ?? scope.index,
         severities,
         naming: policy.naming,

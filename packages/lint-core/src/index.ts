@@ -114,6 +114,8 @@ export interface LintOptions {
 export interface IndexedLintOptions {
   /** Source-local index used for authoring diagnostics. */
   index: CssDocIndex;
+  /** Effective tag definitions used to validate directive scopes. */
+  configuration?: CssDocConfiguration;
   /** Project and provider records visible to relationship checks. */
   siblingIndex: CssDocIndex;
   /** Effective rule severities, including explicit-rule metadata. */
@@ -173,6 +175,7 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
     ],
     css,
     severities["cssdoc-directive"],
+    options.configuration,
   );
 }
 
@@ -309,6 +312,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     : index;
   const diagnostics = lintIndexedCssDocs(css, {
     index,
+    configuration: options.configuration,
     siblingIndex,
     severities,
     naming,

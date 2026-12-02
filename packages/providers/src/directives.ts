@@ -15,12 +15,7 @@
  *
  * @module
  */
-import {
-  AUTHOR_RULE_NAMES,
-  LEGACY_RULE_ALIASES,
-  LEGACY_SCOPED_RULE_ALIASES,
-  RULE_CATALOG,
-} from "@cssdoc/core/lite";
+import { AUTHOR_RULE_NAMES, CssDocConfiguration, RULE_CATALOG } from "@cssdoc/core/lite";
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
@@ -41,6 +36,32 @@ interface Directive {
   startLine: number;
   endLine: number;
 }
+
+/** One validated rule selection; absent tags select every diagnostic for the rule. */
+interface DirectiveSelector {
+  rule: string;
+  tags?: readonly string[];
+}
+
+/** A directive whose rule selections have been validated and canonicalized. */
+type ActiveDirective = Omit<Directive, "rules"> & { rules: DirectiveSelector[] | null };
+
+/** Source-relative validation problem in one directive entry. */
+interface DirectiveProblem {
+  start: number;
+  end: number;
+  message: string;
+}
+
+/** A valid rule selection or its validation problems. */
+type SelectorParseResult =
+  | { selector: DirectiveSelector; problems: [] }
+  | { problems: DirectiveProblem[] };
+
+/** Catalog metadata used to check tag applicability. */
+const SCOPED_RULES: Readonly<
+  Record<string, { severity: RuleSeverity; tags?: "*" | readonly string[] }>
+> = RULE_CATALOG;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches suppression directive comments and captures their kind and rule list. */
 const DIRECTIVE =
@@ -53,11 +74,7 @@ const REASON_SEPARATOR = /\s-\s/u;
 /** Matches whitespace separating directive entries. */
 const RULE_WHITESPACE = /\s/u;
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
-const AUTHOR_RULES: ReadonlySet<string> = new Set([
-  ...AUTHOR_RULE_NAMES,
-  ...Object.keys(LEGACY_SCOPED_RULE_ALIASES),
-  ...Object.keys(LEGACY_RULE_ALIASES),
-]);
+const AUTHOR_RULES: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 
 /** Splits directive entries without splitting tag lists inside parentheses. */
 function directiveRuleTokens(text: string): Array<{ start: number; end: number }> {
@@ -188,86 +205,104 @@ export function parseDirectives(source: string): Directive[] {
   return out;
 }
 
-/** Rule names that preserve the diagnostic's exact tag scope. */
-function applicableDirectiveRuleNames(rule: string, tag?: string): string[] {
-  const names = [rule];
-  for (const [legacyName, currentName] of Object.entries(LEGACY_RULE_ALIASES)) {
-    if (currentName === rule) names.push(legacyName);
+/** Validates one rule and its optional comma-separated canonical tag list. */
+function directiveSelector(raw: string, configuration: CssDocConfiguration): SelectorParseResult {
+  const open = raw.indexOf("(");
+  const rule = open === -1 ? raw : raw.slice(0, open);
+  if (!AUTHOR_RULES.has(rule)) {
+    return {
+      problems: [{ start: 0, end: Math.max(rule.length, 1), message: invalidRuleMessage(rule) }],
+    };
   }
-  if (tag !== undefined) {
-    for (const [legacyName, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
-      if (target.rule === rule && target.tags.includes(tag)) names.push(legacyName);
+  if (open === -1) return { selector: { rule }, problems: [] };
+  if (!raw.endsWith(")") || raw.includes("(", open + 1) || raw.indexOf(")") !== raw.length - 1) {
+    return {
+      problems: [{ start: open, end: raw.length, message: "Invalid directive tag scope." }],
+    };
+  }
+  const applicable = SCOPED_RULES[rule]?.tags;
+  if (applicable === undefined) {
+    return {
+      problems: [
+        { start: 0, end: rule.length, message: `Rule "${rule}" doesn't support tag scopes.` },
+      ],
+    };
+  }
+  return directiveTagScope(raw, rule, open, applicable, configuration);
+}
+
+/** Explains why a rule name cannot be used in authoring directives. */
+function invalidRuleMessage(rule: string): string {
+  if (rule === "--") return 'Use " - " to introduce a directive reason, not "--".';
+  return Object.hasOwn(RULE_CATALOG, rule)
+    ? `Rule "${rule}" doesn't apply to CSS authoring directives.`
+    : `Unknown cssdoc rule "${rule}" in directive.`;
+}
+
+/** Resolves the selected tags or returns precise source-relative errors. */
+function directiveTagScope(
+  raw: string,
+  rule: string,
+  open: number,
+  applicable: "*" | readonly string[],
+  configuration: CssDocConfiguration,
+): SelectorParseResult {
+  const contents = raw.slice(open + 1, -1);
+  const tags: string[] = [];
+  const problems: DirectiveProblem[] = [];
+  let offset = open + 1;
+  for (const piece of contents.split(",")) {
+    const text = piece.trim();
+    const start = offset + piece.indexOf(text);
+    const end = start + Math.max(text.length, 1);
+    const definition = text ? configuration.tryGetTagDefinition(text) : undefined;
+    if (!definition || definition.syntaxKind === "inline") {
+      problems.push({ start, end, message: `Unknown block tag "${text}" in directive.` });
+    } else if (applicable !== "*" && !applicable.includes(definition.canonicalName)) {
+      problems.push({
+        start,
+        end,
+        message: `Rule "${rule}" doesn't report for "@${definition.canonicalName}".`,
+      });
+    } else {
+      tags.push(definition.canonicalName);
     }
+    offset += piece.length + 1;
   }
-  return names;
+  return problems.length > 0 ? { problems } : { selector: { rule, tags }, problems: [] };
 }
 
 /** Checks whether a directive applies to a rule and, where needed, its authored-tag scope. */
-const scopesRule = (d: Directive, rule: string, tag?: string): boolean =>
+const scopesRule = (d: ActiveDirective, rule: string, tag?: string): boolean =>
   d.rules === null ||
-  applicableDirectiveRuleNames(rule, tag).some((candidate) => d.rules?.includes(candidate));
-
-/** Tracks block-wide suppression and per-rule exceptions. */
-interface BlockDirectiveState {
-  all: boolean;
-  disabled: Set<string>;
-  exceptions: Set<string>;
-}
-
-/** Applies an opening or closing block directive to the active suppression state. */
-function applyBlockDirective(state: BlockDirectiveState, directive: Directive): void {
-  if (directive.kind === "disable" && directive.rules === null) {
-    state.all = true;
-    state.exceptions.clear();
-    return;
-  }
-  if (directive.kind === "enable" && directive.rules === null) {
-    state.all = false;
-    state.disabled.clear();
-    state.exceptions.clear();
-    return;
-  }
-  updateBlockRules(state, directive);
-}
-
-/** Updates disabled-rule sets for a rule-specific block directive. */
-function updateBlockRules(state: BlockDirectiveState, directive: Directive): void {
-  for (const rule of directive.rules ?? []) {
-    if (directive.kind === "disable") {
-      if (state.all) state.exceptions.delete(rule);
-      else state.disabled.add(rule);
-    } else if (state.all) {
-      state.exceptions.add(rule);
-    } else {
-      state.disabled.delete(rule);
-    }
-  }
-}
+  d.rules.some(
+    (selector) =>
+      selector.rule === rule &&
+      (selector.tags === undefined || (tag !== undefined && selector.tags.includes(tag))),
+  );
 
 /** Determines whether a rule is disabled at a source line by block directives. */
-function blockDisabled(block: Directive[], line: number, rule: string, tag?: string): boolean {
-  const state: BlockDirectiveState = {
-    all: false,
-    disabled: new Set<string>(),
-    exceptions: new Set<string>(),
-  };
+function blockDisabled(
+  block: ActiveDirective[],
+  line: number,
+  rule: string,
+  tag?: string,
+): boolean {
+  let disabled = false;
   for (const directive of block) {
     if (directive.startLine > line) break;
-    applyBlockDirective(state, directive);
+    if (scopesRule(directive, rule, tag)) disabled = directive.kind === "disable";
   }
-  const names = applicableDirectiveRuleNames(rule, tag);
-  return state.all
-    ? !names.some((name) => state.exceptions.has(name))
-    : names.some((name) => state.disabled.has(name));
+  return disabled;
 }
 
 /** Finds a line-scoped directive that applies to a diagnostic at the given line. */
 function lineDirectiveFor(
-  perLine: Directive[],
+  perLine: ActiveDirective[],
   line: number,
   rule: string,
   tag?: string,
-): Directive | undefined {
+): ActiveDirective | undefined {
   return perLine.find((directive) => {
     if (!scopesRule(directive, rule, tag)) return false;
     if (directive.kind === "disable-line") {
@@ -284,28 +319,45 @@ function lineDirectiveFor(
  * @param diagnostics - The diagnostics to filter (author-side, with CSS spans).
  * @param source - The CSS the diagnostics came from (the same text passed to the linter).
  * @param directiveSeverity - The configured severity for directive diagnostics.
+ * @param configuration - Effective tag vocabulary for scoped directive validation.
  * @returns The surviving diagnostics.
  */
 export function applyDirectives(
   diagnostics: Diagnostic[],
   source: string,
   directiveSeverity: RuleSeverity = DEFAULT_RULE_SEVERITIES["cssdoc-directive"],
+  configuration?: CssDocConfiguration,
 ): Diagnostic[] {
   const parsed = parseDirectives(source);
   if (parsed.length === 0) return diagnostics;
+  const effectiveConfiguration = configuration ?? new CssDocConfiguration();
   const directives = parsed.map((directive) => ({
     ...directive,
     rules:
-      directive.rules === null ? null : directive.rules.filter((rule) => AUTHOR_RULES.has(rule)),
+      directive.rules === null
+        ? null
+        : directive.rules.flatMap((rule) => {
+            const result = directiveSelector(rule, effectiveConfiguration);
+            return "selector" in result ? [result.selector] : [];
+          }),
   }));
 
   const block = directives
     .filter((d) => d.kind === "disable" || d.kind === "enable")
     .toSorted((a, b) => a.startLine - b.startLine);
   const perLine = directives.filter((d) => d.kind !== "disable" && d.kind !== "enable");
-  const satisfied = new Set<Directive>();
+  const satisfied = new Set<ActiveDirective>();
   const kept = survivingDiagnostics(diagnostics, block, perLine, satisfied);
-  kept.push(...invalidRuleDiagnostics(source, perLine, block, satisfied, directiveSeverity));
+  kept.push(
+    ...invalidRuleDiagnostics(
+      source,
+      perLine,
+      block,
+      satisfied,
+      directiveSeverity,
+      effectiveConfiguration,
+    ),
+  );
   const directiveDiagnostics = unusedExpectationDiagnostics(
     perLine,
     block,
@@ -319,20 +371,33 @@ export function applyDirectives(
 /** Reports unregistered and inapplicable names without broadening directive scope. */
 function invalidRuleDiagnostics(
   source: string,
-  perLine: Directive[],
-  block: Directive[],
-  satisfied: Set<Directive>,
+  perLine: ActiveDirective[],
+  block: ActiveDirective[],
+  satisfied: Set<ActiveDirective>,
   severity: RuleSeverity,
+  configuration: CssDocConfiguration,
 ): Diagnostic[] {
   if (severity === "off") return [];
   const diagnostics: Diagnostic[] = [];
   for (const range of highlightDirectives(source)) {
     if (range.role !== "directiveRule") continue;
     const rule = source.slice(range.start, range.end);
-    if (AUTHOR_RULES.has(rule)) continue;
-    const line = lineAt(source, range.start);
-    if (suppressDirectiveDiagnostic(line, perLine, block, satisfied)) continue;
-    diagnostics.push(invalidRuleDiagnostic(source, rule, range.start, line, severity));
+    const parsed = directiveSelector(rule, configuration);
+    for (const problem of parsed.problems) {
+      const start = range.start + problem.start;
+      const line = lineAt(source, start);
+      if (suppressDirectiveDiagnostic(line, perLine, block, satisfied)) continue;
+      diagnostics.push(
+        invalidRuleDiagnostic(
+          source,
+          problem.message,
+          start,
+          problem.end - problem.start,
+          line,
+          severity,
+        ),
+      );
+    }
   }
   return diagnostics;
 }
@@ -340,25 +405,24 @@ function invalidRuleDiagnostics(
 /** Builds the source-located diagnostic for one invalid directive rule. */
 function invalidRuleDiagnostic(
   source: string,
-  rule: string,
+  message: string,
   start: number,
+  length: number,
   line: number,
   severity: RuleSeverity,
 ): Diagnostic {
+  const end = start + length;
   const column = start - source.lastIndexOf("\n", start - 1);
+  const endLine = lineAt(source, end);
+  const endColumn = end - source.lastIndexOf("\n", end - 1);
   return {
     aspect: "directive",
     rule: "cssdoc-directive",
-    message:
-      rule === "--"
-        ? 'Use " - " to introduce a directive reason, not "--".'
-        : Object.hasOwn(RULE_CATALOG, rule)
-          ? `Rule "${rule}" doesn't apply to CSS authoring directives.`
-          : `Unknown cssdoc rule "${rule}" in directive.`,
+    message,
     severity: severity === "error" ? "error" : "warning",
     span: {
       start: { line, column },
-      end: { line, column: column + rule.length },
+      end: { line: endLine, column: endColumn },
     },
   };
 }
@@ -366,9 +430,9 @@ function invalidRuleDiagnostic(
 /** Filters suppressed diagnostics and records which expectations matched a diagnostic. */
 function survivingDiagnostics(
   diagnostics: Diagnostic[],
-  block: Directive[],
-  perLine: Directive[],
-  satisfied: Set<Directive>,
+  block: ActiveDirective[],
+  perLine: ActiveDirective[],
+  satisfied: Set<ActiveDirective>,
 ): Diagnostic[] {
   const kept: Diagnostic[] = [];
   for (const diagnostic of diagnostics) {
@@ -389,9 +453,9 @@ function survivingDiagnostics(
 
 /** Creates diagnostics for unsatisfied expectations not themselves suppressed. */
 function unusedExpectationDiagnostics(
-  perLine: Directive[],
-  block: Directive[],
-  satisfied: Set<Directive>,
+  perLine: ActiveDirective[],
+  block: ActiveDirective[],
+  satisfied: Set<ActiveDirective>,
   severity: RuleSeverity,
 ): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
@@ -413,9 +477,9 @@ function unusedExpectationDiagnostics(
 /** Checks whether a directive diagnostic is suppressed by another directive. */
 function suppressDirectiveDiagnostic(
   line: number,
-  perLine: Directive[],
-  block: Directive[],
-  satisfied: Set<Directive>,
+  perLine: ActiveDirective[],
+  block: ActiveDirective[],
+  satisfied: Set<ActiveDirective>,
 ): boolean {
   const lineHit = lineDirectiveFor(perLine, line, "cssdoc-directive");
   if (lineHit) {
@@ -426,7 +490,10 @@ function suppressDirectiveDiagnostic(
 }
 
 /** Creates the diagnostic reported for an expectation with no matching problem. */
-function unusedExpectationDiagnostic(directive: Directive, severity: RuleSeverity): Diagnostic {
+function unusedExpectationDiagnostic(
+  directive: ActiveDirective,
+  severity: RuleSeverity,
+): Diagnostic {
   return {
     aspect: "directive",
     rule: "cssdoc-directive",

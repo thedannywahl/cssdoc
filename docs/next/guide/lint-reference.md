@@ -164,6 +164,10 @@ Use `cssdoc-disable` and `cssdoc-enable` to mark a region, `cssdoc-disable-line`
 line, or `cssdoc-disable-next-line` for the next one. An omitted rule list applies the directive
 to all rules. Separate multiple names with spaces or commas. Use a space, hyphen, and space
 before an optional reason.
+For rules that report on specific tags, add a parenthesized tag list to restrict suppression:
+`undocumented-surface(modifier, part)`. Tag names can include `@`, and aliases such as `@name`
+resolve to their canonical name. Unknown tags and tags that don't apply to the selected rule
+produce a `cssdoc-directive` diagnostic without broadening the suppression.
 
 The directive suppresses the missing description on the next rule. Compare the warning without the
 directive with the suppressed example:
@@ -204,11 +208,8 @@ Its configured severity controls that report, and directives can suppress it by 
 Unknown rule names and rules that don't apply to CSS authoring also produce `cssdoc-directive`
 diagnostics. Valid names in the same directive keep their scope; invalid names never suppress
 unrelated rules.
-Legacy names for undocumented surfaces, unresolved relationships, and `name-not-in-css` remain
-accepted in directives as scoped aliases. For example, `undocumented-part` suppresses only
-`undocumented-surface` on a `@part`, while `name-not-in-css` covers `surface-not-found` on
-modifiers and parts. The generic `surface-not-found` rule also checks documented `@pseudo`
-descriptions against CSS selectors.
+The migration command rewrites legacy rule names to their equivalent scoped directives.
+The `surface-not-found` rule also checks documented `@pseudo` descriptions against CSS selectors.
 
 <style module>
 .rules th,

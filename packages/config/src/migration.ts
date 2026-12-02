@@ -1394,22 +1394,13 @@ function inspectDirectiveRules(source: string): {
   for (const token of highlightDirectives(source)) {
     if (token.role !== "directiveRule") continue;
     const rule = source.slice(token.start, token.end);
-    const replacement = DIRECTIVE_RULE_RENAMES.get(rule);
+    const replacement = directiveRuleReplacement(rule);
     if (replacement !== undefined) {
       edits.push({ ...token, text: replacement });
       continue;
     }
-    if (Object.hasOwn(LEGACY_SCOPED_RULE_ALIASES, rule)) {
-      const mappedRule = LEGACY_SCOPED_RULE_ALIASES[rule].rule;
-      issues.push({
-        code: "ambiguous-rule-mapping",
-        reason: `Directive rule "${rule}" maps to "${mappedRule}" with a broader generic scope; keeping the legacy name avoids suppressing diagnostics for unrelated tags.`,
-        start: token.start,
-        end: token.end,
-      });
-      continue;
-    }
-    if (!AUTHOR_RULE_NAME_SET.has(rule)) {
+    const open = rule.indexOf("(");
+    if (!AUTHOR_RULE_NAME_SET.has(open === -1 ? rule : rule.slice(0, open))) {
       issues.push({
         code: "unsupported-legacy-syntax",
         reason: `Directive rule "${rule}" isn't a registered authoring rule; review it instead of changing its suppression scope.`,
@@ -1419,6 +1410,16 @@ function inspectDirectiveRules(source: string): {
     }
   }
   return { edits, issues };
+}
+
+/** Maps an exact legacy directive name to its equivalent 1.0 selector. */
+function directiveRuleReplacement(rule: string): string | undefined {
+  const replacement = DIRECTIVE_RULE_RENAMES.get(rule);
+  if (replacement !== undefined) return replacement;
+  const scoped = Object.hasOwn(LEGACY_SCOPED_RULE_ALIASES, rule)
+    ? LEGACY_SCOPED_RULE_ALIASES[rule]
+    : undefined;
+  return scoped ? `${scoped.rule}(${scoped.tags.join(", ")})` : undefined;
 }
 
 /** Applies non-overlapping source edits and moves unresolved ranges with earlier edits. */

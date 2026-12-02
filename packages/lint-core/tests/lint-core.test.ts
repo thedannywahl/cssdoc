@@ -153,6 +153,16 @@ test("directives: disable, disable-next-line, and expect-error suppress and veri
   expect(byRule(lintWithMissingSummary(unmet), "cssdoc-directive")).toHaveLength(1);
 });
 
+test("tag-scoped directives suppress only the matching authored diagnostic", () => {
+  const css = `/** @component card */
+.card {}
+/* cssdoc-disable-next-line undocumented-surface(modifier) */
+.card--busy, .card__part {}`;
+  const violations = lintRaw(css);
+  expect(byRule(violations, "cssdoc-directive")).toEqual([]);
+  expect(byRule(violations, "undocumented-surface").map(({ tag }) => tag)).toEqual(["part"]);
+});
+
 test("directives: a ` - <reason>` suffix is ignored for rule scoping", () => {
   const missing = "/**\n * @component chip\n */\n.chip { color: red; }";
   // The reason after ` - ` must not be treated as extra rule names — the named rule still suppresses.

@@ -23,11 +23,16 @@ test("keeps legacy rule migration and directive scopes aligned with the catalog"
       JSON.stringify({ rules: { [legacy]: "error" } }),
       migrationOptions,
     );
+    const directive = migrateCssDocDirectivesText(
+      `/* cssdoc-disable-next-line ${legacy} */\n.x {}`,
+      { sourceVersion: "0.20.x", path: "style.css" },
+    );
+    expect(directive.content).toContain(`${target.rule}(${target.tags.join(", ")})`);
+    expect(directive.report.files[0]?.issues).toEqual([]);
     for (const tag of target.tags) {
       expect(parse(config.content)).toMatchObject({
         ruleSeveritiesByTag: { [tag]: { [target.rule]: "error" } },
       });
-      const source = `/* cssdoc-disable-next-line ${legacy} */\n.x {}`;
       const diagnostic = {
         aspect: "test",
         rule: target.rule,
@@ -36,16 +41,11 @@ test("keeps legacy rule migration and directive scopes aligned with the catalog"
         tag,
         span: { start: { line: 2, column: 1 }, end: { line: 2, column: 2 } },
       };
-      expect(applyDirectives([diagnostic], source)).toEqual([]);
-      expect(applyDirectives([{ ...diagnostic, tag: "unrelated" }], source)).toHaveLength(1);
+      expect(applyDirectives([diagnostic], directive.content)).toEqual([]);
+      expect(
+        applyDirectives([{ ...diagnostic, tag: "unrelated" }], directive.content),
+      ).toHaveLength(1);
     }
-    const directive = migrateCssDocDirectivesText(`/* cssdoc-disable ${legacy} */`, {
-      sourceVersion: "0.20.x",
-      path: "style.css",
-    });
-    expect(directive.report.files[0]?.issues).toContainEqual(
-      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-    );
   }
   for (const [legacy, target] of Object.entries(LEGACY_RULE_ALIASES)) {
     const config = migrateConfigText(
@@ -135,7 +135,7 @@ test("migrates positional aliases alongside existing header metadata", () => {
   expect(rerun.report).toEqual(result.report);
 });
 
-test("migrates safe source-directive renames and reports scoped or unknown rule names", () => {
+test("migrates source-directive renames and reports unknown rule names", () => {
   const source = [
     '.x { content: "/* cssdoc-disable private-member-orphaned */"; }',
     "/* cssdoc-disable-next-line private-member-orphaned, undocumented-modifier, typo - generated */",
@@ -148,20 +148,15 @@ test("migrates safe source-directive renames and reports scoped or unknown rule 
   expect(result.content).toBe(
     [
       '.x { content: "/* cssdoc-disable private-member-orphaned */"; }',
-      "/* cssdoc-disable-next-line restricted-member-outside-structure, undocumented-modifier, typo - generated */",
+      "/* cssdoc-disable-next-line restricted-member-outside-structure, undocumented-surface(modifier), typo - generated */",
     ].join("\n"),
   );
   expect(result.report.files[0]).toMatchObject({
     status: "needs-review",
-    issues: [
-      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-      expect.objectContaining({ code: "unsupported-legacy-syntax" }),
-    ],
+    issues: [expect.objectContaining({ code: "unsupported-legacy-syntax" })],
   });
   for (const issue of result.report.files[0]?.issues ?? []) {
-    expect(result.content.slice(issue.range?.start, issue.range?.end)).toBe(
-      issue.code === "ambiguous-rule-mapping" ? "undocumented-modifier" : "typo",
-    );
+    expect(result.content.slice(issue.range?.start, issue.range?.end)).toBe("typo");
   }
 
   const rerun = migrateCssDocDirectivesText(result.content, {

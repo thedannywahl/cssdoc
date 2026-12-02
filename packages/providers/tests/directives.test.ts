@@ -1,3 +1,4 @@
+import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
 import { applyDirectives, highlightDirectives, parseDirectives } from "../src/directives.ts";
@@ -16,17 +17,25 @@ function diagnostic(rule: string, line?: number, tag?: string): Diagnostic {
   };
 }
 
-test("legacy directive aliases preserve the exact scope of generic 1.0 rules", () => {
-  const source = ["/* cssdoc-disable-next-line undocumented-part */", ".card {}"].join("\n");
+test("scoped directives preserve the exact scope of generic 1.0 rules", () => {
+  const source = ["/* cssdoc-disable-next-line undocumented-surface(part) */", ".card {}"].join(
+    "\n",
+  );
   const part = diagnostic("undocumented-surface", 2, "part");
   const modifier = diagnostic("undocumented-surface", 2, "modifier");
   expect(applyDirectives([part, modifier], source)).toEqual([modifier]);
 });
 
-test("legacy renamed-rule directives suppress only their replacement diagnostic", () => {
+test("legacy rule names require migration rather than suppressing diagnostics", () => {
   const source = ["/* cssdoc-disable-next-line private-member-orphaned */", ".tabs {}"].join("\n");
   const violation = diagnostic("restricted-member-outside-structure", 2);
-  expect(applyDirectives([violation], source)).toEqual([]);
+  expect(applyDirectives([violation], source)).toEqual([
+    violation,
+    expect.objectContaining({
+      rule: "cssdoc-directive",
+      message: 'Unknown cssdoc rule "private-member-orphaned" in directive.',
+    }),
+  ]);
 });
 
 test("suggests the supported separator for ESLint-style directive reasons", () => {
@@ -60,11 +69,11 @@ test("an invalid reason separator preserves the preceding rule scope", () => {
   expect(result).toEqual([unrelated, expect.objectContaining({ rule: "cssdoc-directive" })]);
 });
 
-test("legacy structure directive aliases stay scoped to structure references", () => {
+test("structure directive scopes stay scoped to structure references", () => {
   const source = [
-    "/* cssdoc-disable-next-line structure-unknown-record */",
+    "/* cssdoc-disable-next-line reference-not-found(structure) */",
     ".shell {}",
-    "/* cssdoc-disable-next-line structure-ambiguous-record */",
+    "/* cssdoc-disable-next-line ambiguous-reference(structure) */",
     ".other {}",
   ].join("\n");
   const diagnostics = [
@@ -113,6 +122,95 @@ test("keeps parenthesized rule scopes together when splitting directive entries"
   ).toEqual(["undocumented-surface(modifier, part)", "missing-summary"]);
 });
 
+test("scoped directives match rule and canonical tag, including aliases", () => {
+  const source = [
+    "/* cssdoc-disable-next-line undocumented-surface(@modifier, @part) */",
+    ".card {}",
+    "/* cssdoc-disable-next-line empty-prose(@name) */",
+    ".button {}",
+  ].join("\n");
+  const kept = diagnostic("undocumented-surface", 2, "csspart");
+  const untagged = diagnostic("empty-prose", 4);
+  expect(
+    applyDirectives(
+      [
+        diagnostic("undocumented-surface", 2, "modifier"),
+        diagnostic("undocumented-surface", 2, "part"),
+        kept,
+        diagnostic("empty-prose", 4, "component"),
+        untagged,
+      ],
+      source,
+    ),
+  ).toEqual([kept, untagged]);
+});
+
+test("scoped enables and disables apply in source order without affecting other tags", () => {
+  const source = [
+    "/* cssdoc-disable undocumented-surface */",
+    "/* cssdoc-enable undocumented-surface(modifier) */",
+    ".a {}",
+    "/* cssdoc-disable undocumented-surface(modifier) */",
+    ".b {}",
+    "/* cssdoc-enable */",
+    ".c {}",
+  ].join("\n");
+  const diagnostics = [
+    diagnostic("undocumented-surface", 3, "modifier"),
+    diagnostic("undocumented-surface", 3, "part"),
+    diagnostic("undocumented-surface", 5, "modifier"),
+    diagnostic("undocumented-surface", 7, "part"),
+  ];
+  expect(applyDirectives(diagnostics, source)).toEqual([diagnostics[0], diagnostics[3]]);
+});
+
+test("invalid tag scopes report their exact tokens without broadening suppression", () => {
+  const source = [
+    "/* cssdoc-disable-next-line undocumented-surface(modifier, example) */",
+    ".a {}",
+    "/* cssdoc-disable-next-line empty-prose(no-such-tag) */",
+    ".b {}",
+  ].join("\n");
+  const diagnostics = [
+    diagnostic("undocumented-surface", 2, "modifier"),
+    diagnostic("empty-prose", 4, "component"),
+  ];
+  const result = applyDirectives(diagnostics, source);
+  expect(result.slice(0, 2)).toEqual(diagnostics);
+  expect(result.slice(2).map(({ message }) => message)).toEqual([
+    'Rule "undocumented-surface" doesn\'t report for "@example".',
+    'Unknown block tag "no-such-tag" in directive.',
+  ]);
+  expect(result[2].span).toEqual({
+    start: { line: 1, column: 60 },
+    end: { line: 1, column: 67 },
+  });
+});
+
+test("scoped expectations require a diagnostic for the selected tag", () => {
+  const source = "/* cssdoc-expect-error undocumented-surface(modifier) */\n.a {}";
+  const part = diagnostic("undocumented-surface", 2, "part");
+  expect(applyDirectives([part], source)).toEqual([
+    part,
+    expect.objectContaining({
+      rule: "cssdoc-directive",
+      message: "Unused cssdoc-expect-error: no cssdoc problem was reported on the following line.",
+    }),
+  ]);
+  expect(applyDirectives([diagnostic("undocumented-surface", 2, "modifier")], source)).toEqual([]);
+});
+
+test("generic scoped rules accept configured custom block tags", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "@fixture", syntaxKind: "block" }),
+  );
+  const source = "/* cssdoc-disable-next-line empty-prose(fixture) */\n.a {}";
+  expect(
+    applyDirectives([diagnostic("empty-prose", 2, "fixture")], source, "warn", configuration),
+  ).toEqual([]);
+});
+
 test("combines global suppression with per-rule enables, disables, and reset", () => {
   const source = [
     "/* cssdoc-disable */",
@@ -123,9 +221,9 @@ test("combines global suppression with per-rule enables, disables, and reset", (
     ".c {}",
     "/* cssdoc-enable */",
     ".d {}",
-    "/* cssdoc-disable name-not-in-css */",
+    "/* cssdoc-disable surface-not-found(modifier, part) */",
     ".e {}",
-    "/* cssdoc-enable name-not-in-css */",
+    "/* cssdoc-enable surface-not-found(modifier, part) */",
     ".f {}",
   ].join("\n");
   const diagnostics = [
@@ -154,11 +252,11 @@ test("handles line directives and suppressed or unmatched expectations", () => {
     "/* cssdoc-enable cssdoc-directive */",
     "/* cssdoc-expect-error missing-summary */",
     ".b {}",
-    "/* cssdoc-expect-error name-not-in-css */",
+    "/* cssdoc-expect-error surface-not-found(modifier, part) */",
     ".c {}",
-    "/* cssdoc-disable-next-line undocumented-part */",
+    "/* cssdoc-disable-next-line undocumented-surface(part) */",
     ".d {}",
-    ".e {} /* cssdoc-disable-line undocumented-modifier */",
+    ".e {} /* cssdoc-disable-line undocumented-surface(modifier) */",
   ].join("\n");
   const diagnostics = [
     diagnostic("surface-not-found", 8, "modifier"),
