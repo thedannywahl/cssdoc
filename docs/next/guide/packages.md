@@ -81,6 +81,8 @@ non-Microsoft editors).
 
 ## Syntax highlighting
 
+See [Syntax highlighting](./syntax-highlighting) for integration examples.
+
 | Package                                                                                            | What it is                                                                 |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [`@cssdoc/tmlanguage`](https://www.npmjs.com/package/@cssdoc/tmlanguage)                           | A TextMate injection grammar for Shiki, VS Code, and other TextMate hosts. |

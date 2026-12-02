@@ -2,6 +2,10 @@
 
 ## Develop
 
+After changing the grammarkdown TextMate grammar, run
+`vp run @cssdoc/grammarkdown-tmlanguage#generate` to regenerate its committed JSON snapshot.
+The package tests check that the snapshot matches the grammar builder.
+
 ```sh
 vp install        # install dependencies
 vp run -r build   # build every package

@@ -1,0 +1,47 @@
+# Syntax highlighting
+
+The cssdoc syntax packages provide highlighting for editor integrations. Their shared tag vocabulary
+comes from `@cssdoc/spec`.
+
+## CodeMirror
+
+Add cssdoc highlighting after the CSS language extension:
+
+```ts
+import { css } from "@codemirror/lang-css";
+import { cssdocHighlight } from "@cssdoc/codemirror";
+import { EditorView, basicSetup } from "codemirror";
+
+new EditorView({
+  extensions: [basicSetup, css(), cssdocHighlight()],
+  parent: document.body,
+});
+```
+
+The extension scans comment nodes, not CSS at-rules. Pass a `CssDocConfiguration` to
+`cssdocHighlight` for custom and disabled tags. Override its base theme using `cm-cssdoc-*`
+classes; the [API](/reference/@cssdoc/codemirror/) lists the token kinds.
+
+For grammarkdown documents, use `grammarkdownHighlight()` from
+`@cssdoc/grammarkdown-codemirror` without another language extension. Its
+`tokenizeGrammarkdown(text)` helper returns token kinds and offsets without an editor. The theme
+uses `cm-grammarkdown-*` classes.
+
+## TextMate and Shiki
+
+Register both cssdoc injections with Shiki or VitePress:
+
+```ts
+import cssdoc, { cssdocAtRules } from "@cssdoc/tmlanguage";
+
+export default {
+  markdown: { languages: [cssdoc, cssdocAtRules] },
+};
+```
+
+The raw grammars are exported as `@cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json` and
+`@cssdoc/tmlanguage/cssdoc.atrules.injection.tmLanguage.json`. Their scopes are `text.cssdoc`
+and `source.css.cssdoc.atrules`; inject them into `source.css` in a TextMate host.
+
+For grammarkdown, the default export of `@cssdoc/grammarkdown-tmlanguage` is a Shiki language.
+The package also exports `grammarkdown.tmLanguage.json` with scope `source.grammarkdown`.
