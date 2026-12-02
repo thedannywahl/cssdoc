@@ -212,6 +212,12 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     options.resolveComponent ?? ((className: string) => componentByClass.get(className));
   const membersByParent = memberLookup(entries, baseHref, options.destinations);
   const renderOptions = { ...options, resolveComponent, includePrivate: true };
+  const references = {
+    baseHref,
+    extension: ".md",
+    destinations: options.destinations,
+    providers: options.project?.providers,
+  };
 
   const pages: string[] = [];
   for (const entry of entries) {
@@ -222,14 +228,18 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     mkdirSync(dirname(pagePath), { recursive: true });
     writeFileSync(
       pagePath,
-      renderEntry(entry, { ...renderOptions, members: membersByParent.get(entry.name) }),
+      renderEntry(
+        entry,
+        { ...renderOptions, members: membersByParent.get(entry.name) },
+        references,
+      ),
     );
     pages.push(pagePath);
   }
   removeStalePages(entries, options.outDir, options.destinations);
 
   const indexPath = join(options.outDir, "index.md");
-  writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }));
+  writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }, references));
 
   const sidebarPath = join(options.outDir, options.sidebarFileName ?? "css-sidebar.json");
   mkdirSync(dirname(sidebarPath), { recursive: true });

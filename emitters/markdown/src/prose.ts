@@ -1,5 +1,7 @@
+import type { CssDocProseLink } from "@cssdoc/core";
 import { literalMarkdownText } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks as sanitizeLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
+import { renderReference, type ReferenceRenderContext } from "@cssdoc/index";
 import {
   LINE_ENDING as REGEX_LINE_ENDING,
   BACKTICK_CHAR,
@@ -53,6 +55,42 @@ export function plainProse(text: string): string {
     LINE_ENDING,
     `<br>${LINE_FEED_CHAR}`,
   );
+}
+
+/** Escapes the label and destination independently for a Markdown link. */
+function markdownReference(link: CssDocProseLink, context: ReferenceRenderContext): string {
+  const { label, href } = renderReference(link, context);
+  const safeLabel = literalMarkdownText(label);
+  const safeHref = href
+    ?.replaceAll("&", "&amp;")
+    .replaceAll("(", "%28")
+    .replaceAll(")", "%29")
+    .replaceAll("<", "%3C")
+    .replaceAll(">", "%3E")
+    .replaceAll(" ", "%20");
+  return safeHref ? `[${safeLabel}](${safeHref})` : safeLabel;
+}
+
+/** Renders projected structured links without rescanning their authored prose. */
+export function linkedProse(
+  body: { text: string; mode: "plain" | "markdown"; links?: readonly CssDocProseLink[] },
+  context: ReferenceRenderContext,
+  normalize: (text: string) => string = (text) => text,
+): string {
+  let text = "";
+  let cursor = 0;
+  for (const link of body.links ?? []) {
+    if (link.start < cursor || link.end <= link.start || link.end > body.text.length) {
+      throw new Error("Invalid structured prose link range.");
+    }
+    const before = body.text.slice(cursor, link.start);
+    text += body.mode === "plain" ? plainProse(before) : before;
+    text += markdownReference(link, context);
+    cursor = link.end;
+  }
+  const after = body.text.slice(cursor);
+  text += body.mode === "plain" ? plainProse(after) : after;
+  return body.mode === "plain" ? text : safeMarkdownBlock(normalize(text));
 }
 
 /** Escapes Vue interpolation and tag-like syntax outside protected code spans. */

@@ -8,6 +8,7 @@
  */
 import {
   type CssDocEntry,
+  type CssDocProseLink,
   type CssReleaseStage,
   type CssRecordKind,
   type ExampleFilter,
@@ -15,6 +16,7 @@ import {
   cardinalityToken,
   literalMarkdownText,
   parseStructureRecordRef,
+  resolveEntryDestination,
   selectExampleIndices,
   toMermaid,
   toMermaidVariants,
@@ -25,6 +27,7 @@ import {
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type ReferenceRenderContext,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
 import {
@@ -43,6 +46,7 @@ import {
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   plainProse,
+  linkedProse,
   safeMarkdownBlock,
   safeMarkdownProse,
   sanitizeMarkdownLinks,
@@ -622,8 +626,21 @@ function subcomponentsOf(
 /** Stores the rendered lines for each reorderable page section. */
 type Fragments = Record<string, string[]>;
 
+/** Renders the effective summary with its source-preserved links. */
+function renderedSummary(
+  summary: NonNullable<CssDocEntry["prose"]>[number],
+  text: string,
+  references: ReferenceRenderContext,
+): string {
+  return linkedProse({ ...summary, text: summary.links?.length ? summary.text : text }, references);
+}
+
 /** Builds the page title, class line, notices, and metadata. */
-function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] {
+function entryHeader(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  references: ReferenceRenderContext,
+): string[] {
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
@@ -637,10 +654,7 @@ function entryHeader(entry: CssDocEntry, options: RenderEntryOptions): string[] 
     "",
   );
   if (entry.summary && summary) {
-    lines.push(
-      summary.mode === "plain" ? plainProse(entry.summary) : safeMarkdownBlock(entry.summary),
-      "",
-    );
+    lines.push(renderedSummary(summary, entry.summary, references), "");
   }
   entryNotices(entry, options, lines);
   entryMetadata(entry, options, lines);
@@ -683,8 +697,9 @@ function introductorySections(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
+  references: ReferenceRenderContext,
 ): void {
-  exampleSection(entry, options, fragments);
+  exampleSection(entry, options, fragments, references);
   annotationSection(entry, options, fragments);
 }
 
@@ -693,19 +708,28 @@ function exampleSection(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
+  references: ReferenceRenderContext,
 ): void {
   const examples = selectExampleIndices(entry, options.exampleFilter, options.includePrivate);
   if (examples.length > 0) {
     fragments.examples.push("## Examples", "");
-    for (const index of examples) renderExample(entry, index, fragments.examples);
+    for (const index of examples) renderExample(entry, index, fragments.examples, references);
   }
 }
 
 /** Renders an example as prose or a language-fenced code block. */
-function renderExample(entry: CssDocEntry, index: number, lines: string[]): void {
+function renderExample(
+  entry: CssDocEntry,
+  index: number,
+  lines: string[],
+  references: ReferenceRenderContext,
+): void {
   const { text: raw, prose } = entry.examples[index];
   if (prose) {
-    lines.push(prose.mode === "plain" ? plainProse(raw) : safeMarkdownBlock(raw), "");
+    lines.push(
+      linkedProse({ ...prose, text: prose.links?.length ? prose.text : raw }, references),
+      "",
+    );
     return;
   }
   const ex = raw.trim();
@@ -723,6 +747,7 @@ type RemarkSectionBody = {
   mode: "plain" | "markdown";
   span?: { start: number; end: number };
   listItem?: boolean;
+  links?: readonly CssDocProseLink[];
 };
 
 /** Display labels for built-in remark kinds. */
@@ -798,6 +823,7 @@ function collectProseRemarks(
         text: body.text,
         mode: body.mode,
         span: body.span,
+        links: body.links,
       });
     }
     if (body.field === "usage" && entry.usage) {
@@ -839,10 +865,9 @@ function sortRemarkSections(sections: Map<string | undefined, RemarkSectionBody[
 }
 
 /** Renders one remark body according to its retained prose mode. */
-function renderRemarkBody(body: RemarkSectionBody): string {
+function renderRemarkBody(body: RemarkSectionBody, references: ReferenceRenderContext): string {
   if (body.listItem) return `- ${escProse(body.text)}`;
-  if (body.mode === "plain") return plainProse(body.text);
-  return safeMarkdownBlock(normalizeProseMarkdown(body.text));
+  return linkedProse(body, references, normalizeProseMarkdown);
 }
 
 /** Appends one section's authored bodies and optional usage import without replacing fragments. */
@@ -851,10 +876,11 @@ function appendRemarkSection(
   kind: string | undefined,
   bodies: readonly RemarkSectionBody[],
   importSnippet: string | undefined,
+  references: ReferenceRenderContext,
 ): void {
   lines.push(`## ${remarkSectionTitle(kind)}`, "");
   for (const body of bodies) {
-    lines.push(renderRemarkBody(body), "");
+    lines.push(renderRemarkBody(body, references), "");
   }
   if (kind === "usage" && importSnippet) lines.push(...fencedBlock("css", importSnippet), "");
 }
@@ -865,6 +891,7 @@ function remarkSections(
   options: RenderEntryOptions,
   fragments: Fragments,
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  references: ReferenceRenderContext,
 ): SectionKey[] {
   const sections = collectRemarkSections(entry, targeted);
   const importSnippet = options.importSnippet?.(entry);
@@ -873,7 +900,7 @@ function remarkSections(
     const key = kind === undefined ? "remarks" : `remarks:${kind}`;
     const lines = fragments[key] ?? [];
     fragments[key] = lines;
-    appendRemarkSection(lines, kind, bodies, importSnippet);
+    appendRemarkSection(lines, kind, bodies, importSnippet, references);
   }
   return [...sections.keys()]
     .filter((kind): kind is string => kind !== undefined)
@@ -1444,19 +1471,9 @@ function relatedSection(
   }
 }
 
-/** Render one record to a markdown page. */
-export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOptions = {}): string {
-  const [entry] = projectPublicSnapshot([sourceEntry], {
-    includePrivate: options.includePrivate,
-    lookupFor: options.lookupFor,
-    includeInternal: sourceEntry.visibility === "internal",
-    literalText: (text) => literalMarkdownText(text),
-  });
-  const targeted = resolveTargetedModifierRemarks(entry, {
-    includePrivate: options.includePrivate,
-  });
-  const lines = entryHeader(entry, options);
-  const fragments: Fragments = {
+/** Creates the initially empty built-in sections. */
+function emptyFragments(): Fragments {
+  return {
     examples: [],
     usage: [],
     annotations: [],
@@ -1480,8 +1497,34 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
     related: [],
     see: [],
   };
-  const dynamicRemarkSections = remarkSections(entry, options, fragments, targeted.byModifier);
-  introductorySections(entry, options, fragments);
+}
+
+/** Render one record to a markdown page. */
+export function renderEntry(
+  sourceEntry: CssDocEntry,
+  options: RenderEntryOptions = {},
+  context?: ReferenceRenderContext,
+): string {
+  const references = context ?? { baseHref: options.baseHref ?? "./", extension: ".md" };
+  const [entry] = projectPublicSnapshot([sourceEntry], {
+    includePrivate: options.includePrivate,
+    lookupFor: options.lookupFor,
+    includeInternal: sourceEntry.visibility === "internal",
+    literalText: (text) => literalMarkdownText(text),
+  });
+  const targeted = resolveTargetedModifierRemarks(entry, {
+    includePrivate: options.includePrivate,
+  });
+  const lines = entryHeader(entry, options, references);
+  const fragments = emptyFragments();
+  const dynamicRemarkSections = remarkSections(
+    entry,
+    options,
+    fragments,
+    targeted.byModifier,
+    references,
+  );
+  introductorySections(entry, options, fragments, references);
   modifierSections(entry, options, fragments, targeted.byModifier);
   memberSections(entry, fragments);
   structureSections(entry, options, fragments);
@@ -1510,6 +1553,7 @@ export function renderEntry(sourceEntry: CssDocEntry, options: RenderEntryOption
 export function renderIndex(
   entries: readonly CssDocEntry[],
   options: RenderIndexOptions = {},
+  context?: ReferenceRenderContext,
 ): string {
   const projected = projectPublicSnapshot(entries, {
     includePrivate: options.includePrivate,
@@ -1518,6 +1562,7 @@ export function renderIndex(
     literalText: (text) => literalMarkdownText(text),
   });
   const baseHref = options.baseHref ?? "/";
+  const references = context ?? { baseHref, extension: ".md" };
   const visibleEntries = options.includeInternal
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
@@ -1530,12 +1575,22 @@ export function renderIndex(
       ...table(
         ["Name", "Class", "Summary"],
         group.entries.map((e) => [
-          `[${e.name}](${baseHref}${e.name}.md)`,
+          `[${e.name}](${baseHref}${resolveEntryDestination(e, references.destinations)}.md)`,
           `\`${e.className}\``,
-          cell(e.summary),
+          summaryCell(e, references),
         ]),
       ),
     );
   }
+
   return sanitizeMarkdownLinks(`${lines.join("\n")}\n`);
+}
+
+/** Renders linked summaries without allowing them to break their table cell. */
+function summaryCell(entry: CssDocEntry, references: ReferenceRenderContext): string {
+  const summary = entry.prose?.find((body) => body.field === "summary");
+  if (!summary?.links?.length || !entry.summary) return cell(entry.summary);
+  return renderedSummary(summary, entry.summary, references)
+    .replaceAll(PIPE_CHAR, String.raw`\|`)
+    .replaceAll("\n", "<br>");
 }

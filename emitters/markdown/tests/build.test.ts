@@ -33,10 +33,75 @@ test("single-source builds require a portable source key and reject source array
     expect(card?.prose?.find((body) => body.field === "summary")?.links).toMatchObject([
       { status: "resolved", target: { name: "other", scope: { sourceKey: "src/card.css" } } },
     ]);
+    expect(readFileSync(join(outDir, "card.md"), "utf8")).toContain("[other](/other.md)");
     const index = createIndex(css, { file: "src/card.css" });
     expect(buildCssApi({ index, outDir }).entries[0].source?.file).toBe("src/card.css");
     expect(() => buildCssApi({ index, css, sourceKey: "card.css", outDir })).toThrow(
       /either an index/u,
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("renders structured links using output destinations and keeps labels literal", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-links-"));
+  const css = `/** @component card - 😀 See {@link component:other | <tag>{{value}}} and {@link url("https://example.com/a(b)") | Guide}.
+ * @remarks - Read {@link component:other | Details}.
+ * @example docs - Try {@link component:other | Example}.
+ */ .card {}
+/** @component other */ .other {}`;
+  try {
+    buildCssApi({
+      css,
+      sourceKey: "card.css",
+      outDir,
+      baseHref: "/api/",
+      destinations: { other: "widgets/other" },
+    });
+    const page = readFileSync(join(outDir, "card.md"), "utf8");
+    expect(page).toContain("](/api/widgets/other.md)");
+    expect(page).toContain("[Details](/api/widgets/other.md)");
+    expect(page).toContain("[Example](/api/widgets/other.md)");
+    expect(page).toContain("[Guide](https://example.com/a%28b%29)");
+    expect(page).not.toContain("<tag>");
+    expect(page).not.toContain("{{value}}");
+    const index = readFileSync(join(outDir, "index.md"), "utf8");
+    expect(index).toContain("[other](/api/widgets/other.md)");
+    expect(index).toContain("[Guide](https://example.com/a%28b%29)");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("renders provider references with the consumer's provider prefix", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-provider-link-"));
+  const workspace = createIndex(
+    "/** @component card - See {@link provider(ui)::component:button | Button}. */ .card {}",
+    { file: "card.css" },
+  );
+  const provider = createIndex("/** @component button */ .button {}", { file: "button.css" });
+  const lookup = {
+    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
+    providers: new Map([
+      [
+        "ui",
+        {
+          complete: true,
+          sources: [{ index: provider, sourceKey: "button.css" }],
+          baseHref: "https://example.test/consumer/",
+        },
+      ],
+    ]),
+  };
+  try {
+    buildCssApi({
+      project: { ...lookup, messages: [], lookupFor: () => lookup },
+      outDir,
+      destinations: { "provider(ui)::component:button": "controls/button" },
+    });
+    expect(readFileSync(join(outDir, "card.md"), "utf8")).toContain(
+      "[Button](https://example.test/consumer/controls/button.md)",
     );
   } finally {
     rmSync(outDir, { recursive: true, force: true });

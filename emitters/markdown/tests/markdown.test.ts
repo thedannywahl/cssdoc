@@ -167,6 +167,20 @@ test("public record-header summaries don't expose private link targets", () => {
   }
 });
 
+test("resolved link labels remain literal in VitePress and Vue", async () => {
+  const index = createIndex(`/** @component visible - See {@link component:card | <tag>{{secret}}}.
+ */ .visible {}
+/** @component card */ .card {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const markdown = renderEntry(index.entries[0], { lookupFor: () => lookup });
+  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
+  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  expect(compiled.errors).toEqual([]);
+  expect(compiled.code).not.toContain("_ctx.secret");
+  expect(html).toContain('href="./card.html"');
+  expect(html).not.toContain("<tag>");
+});
+
 test.each(["plain", "markdown", "auto"] as const)(
   "embedded parser and actual renderers agree in %s mode",
   async (mode) => {
