@@ -105,6 +105,18 @@ test.each(["accessibility", "a11y", "compat", "usage", "see", "todo"])(
   },
 );
 
+test.each(["interaction", "alias"])("rejects standalone @%s", (tag) => {
+  const idx = createIndex(`/** @component card
+ * @${tag} - Legacy metadata.
+ */ .card {}`);
+  expect(lintModel(idx)).toContainEqual(
+    expect.objectContaining({
+      rule: "unknown-block-tag",
+      message: `Unknown block tag "@${tag}".`,
+    }),
+  );
+});
+
 test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
   const source = `/**
  * @component button - A button.

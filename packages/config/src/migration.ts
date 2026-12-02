@@ -254,6 +254,8 @@ const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
   "accessibility",
   "see",
   "todo",
+  "interaction",
+  "alias",
 ]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);

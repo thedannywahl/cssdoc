@@ -641,9 +641,10 @@ function authoredTagSupport(
   AuthoredDocTag,
   "known" | "enabled" | "allowMultiple" | "remarkKindKnown" | "remarkKindEnabled"
 > {
-  const enabled = definition !== undefined && configuration.isTagSupported(definition);
+  const known = definition !== undefined && definition.syntaxKind !== "inline";
+  const enabled = known && configuration.isTagSupported(definition);
   return {
-    known: definition !== undefined,
+    known,
     enabled,
     ...(definition === undefined ? {} : { allowMultiple: definition.allowMultiple }),
     ...(remarkKind === undefined

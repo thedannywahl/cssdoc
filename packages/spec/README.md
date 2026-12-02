@@ -10,12 +10,11 @@ Each tag carries its name, syntactic `kind` (`record` / `block` / `modifier` / `
 ```ts
 import { CSSDOC_TAGS, cssdocTagNamesByKind, cssdocTagNamesByArgument } from "@cssdoc/spec";
 
-cssdocTagNamesByKind("inline"); // ["link", "private", "as", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
+cssdocTagNamesByKind("inline"); // ["link", "private", "as", "interaction", "alias", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
 cssdocTagNamesByArgument("custom-property"); // ["property"]
 ```
 
-Header metadata scanning also accepts scoped forms of `@interaction`, `@global`, `@deprecated`, and
-`@alias`, whose block-tag definitions remain unchanged.
+Header metadata scanning also accepts scoped forms of the `@global` and `@deprecated` block tags.
 
 ## Consumers
 

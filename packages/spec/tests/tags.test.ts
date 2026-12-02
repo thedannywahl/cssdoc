@@ -53,6 +53,8 @@ test("exposes the groups grammars need", () => {
     "link",
     "private",
     "as",
+    "interaction",
+    "alias",
     "replacement",
     "restricted",
     "syntax",
@@ -99,6 +101,8 @@ test("metadata-only inline tags are marked as header-scoped", () => {
   const headerOnly = CSSDOC_TAGS.filter(({ headerOnly: isHeaderOnly }) => isHeaderOnly);
   expect(headerOnly.map(({ name }) => name)).toEqual([
     "as",
+    "interaction",
+    "alias",
     "replacement",
     "restricted",
     "syntax",

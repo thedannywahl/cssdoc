@@ -672,11 +672,6 @@ DecoratorTag :
     `@sealed`
     `@frozen`
 
-// These standard block tags can also appear independently.
-ModifierAnnotationTag :
-    `@interaction` WhiteSpace? Description?
-    `@alias` WhiteSpace? Description?
-
 CustomTag :
     BlockSigil Identifier
     BlockSigil Identifier WhiteSpace CustomTagContent
@@ -715,7 +710,6 @@ BlockTag :
     AnnotationTag
     RefTag
     DecoratorTag
-    ModifierAnnotationTag
     DeprecatedTag
     SinceTag
     GroupTag

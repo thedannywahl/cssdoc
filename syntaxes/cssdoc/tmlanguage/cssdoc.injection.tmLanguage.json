@@ -106,7 +106,7 @@
     },
     "inline-tag": {
       "name": "meta.inline-tag.cssdoc",
-      "begin": "(\\{)(@(?:link|private|as|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
+      "begin": "(\\{)(@(?:link|private|as|interaction|alias|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.tag.begin.cssdoc"
@@ -221,7 +221,7 @@
       }
     },
     "block-tag": {
-      "match": "(@(?:summary|stage|remarks|deprecated|example|since|group|annotations|annotation|ref|readonly|global|interaction|alias|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|related|extends|memberOf|member))\\b",
+      "match": "(@(?:summary|stage|remarks|deprecated|example|since|group|annotations|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|related|extends|memberOf|member))\\b",
       "name": "storage.type.class.cssdoc"
     },
     "structure-tag": {

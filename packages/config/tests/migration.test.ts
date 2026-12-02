@@ -813,6 +813,8 @@ test.each([
   "accessibility",
   "see",
   "todo",
+  "interaction",
+  "alias",
 ])("reports removed %s tag settings without discarding them", (tag) => {
   const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
   const result = migrateConfigText(source, migrationOptions);
@@ -823,22 +825,29 @@ test.each([
   });
 });
 
-test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility", "see", "todo"])(
-  "reports removed %s configuration without changing its settings",
-  (tag) => {
-    const source = `{
+test.each([
+  "privateRemarks",
+  "usage",
+  "compat",
+  "a11y",
+  "accessibility",
+  "see",
+  "todo",
+  "interaction",
+  "alias",
+])("reports removed %s configuration without changing its settings", (tag) => {
+  const source = `{
     "supportForTags": { "@${tag}": false },
     "prose": { "tags": { "@${tag}": "plain" } }
   }`;
-    const result = migrateConfigText(source, migrationOptions);
-    expect(result.content).toContain(`"@${tag}": false`);
-    expect(result.content).toContain(`"@${tag}": "plain"`);
-    expect(result.report.files[0]?.issues).toEqual([
-      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-    ]);
-  },
-);
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain(`"@${tag}": false`);
+  expect(result.content).toContain(`"@${tag}": "plain"`);
+  expect(result.report.files[0]?.issues).toEqual([
+    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+  ]);
+});
 
 test.each([
   ["deprecated", "{@deprecated} {@replacement .button--new}", "deprecated"],
