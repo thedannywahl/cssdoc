@@ -164,6 +164,28 @@ test("host rules supersede config tag severities, and host tag severities win la
 });
 
 test.each([
+  [{ rules: { typo: "warn" } }, /Unknown rule "typo" in rules/u],
+  [
+    { ruleSeveritiesByTag: { "@since": { typo: "warn" } } },
+    /Unknown rule "typo" in ruleSeveritiesByTag\.@since/u,
+  ],
+])("rejects unknown rule IDs in host options", (options, error) => {
+  const [recommended] = plugin.configs.recommended;
+  expect(() =>
+    new Linter().verify(
+      "/** @component card */ .card {}",
+      [
+        {
+          ...recommended,
+          rules: { ...recommended.rules, "cssdoc/valid-doc-comments": ["warn", options] },
+        },
+      ],
+      "test.css",
+    ),
+  ).toThrow(error);
+});
+
+test.each([
   [
     "invalid inherited config",
     { extends: ["./base.json"] },

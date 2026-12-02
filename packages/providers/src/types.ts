@@ -162,8 +162,25 @@ function resolveAdditionalRuleOptions(
 }
 
 /**
+ * Validate rule names in a host-provided option map.
+ *
+ * @param rules - Rule names to validate.
+ * @param path - Option path to include in errors.
+ * @throws If a rule isn't in the catalog.
+ */
+export function validateRuleNames(rules: Readonly<Record<string, unknown>>, path: string): void {
+  for (const rule of Object.keys(rules)) {
+    if (!Object.hasOwn(DEFAULT_RULE_SEVERITIES, rule)) {
+      throw new TypeError(`Unknown rule ${JSON.stringify(rule)} in ${path}.`);
+    }
+  }
+}
+
+/**
  * Merge per-rule overrides over {@link DEFAULT_RULE_SEVERITIES}. A `boolean` override is accepted for
  * back-compat: `false` → `off`, `true` → the rule's default.
+ *
+ * @throws If an override names an unknown rule.
  */
 export function resolveRuleSeverities(
   overrides?: Partial<Record<RuleId, RuleSeverity | boolean>>,
@@ -177,6 +194,7 @@ export function resolveRuleSeverities(
     explicitRuleSeverities.set(resolved, explicitRules);
     return resolved;
   }
+  validateRuleNames(overrides, "rules");
   for (const [rule, value] of Object.entries(overrides)) {
     if (value === undefined) continue;
     explicitRules.add(rule);

@@ -190,6 +190,21 @@ test("host rules supersede config tag severities, and host tag severities win la
   }
 });
 
+test.each([
+  [{ rules: { typo: "warn" } }, /Unknown rule "typo" in rules/u],
+  [
+    { ruleSeveritiesByTag: { "@since": { typo: "warn" } } },
+    /Unknown rule "typo" in ruleSeveritiesByTag\.@since/u,
+  ],
+])("rejects unknown rule IDs in host options", async (options, error) => {
+  await expect(
+    stylelint.lint({
+      code: "/** @component card */ .card {}",
+      config: { plugins: [plugin], rules: { [ruleName]: [true, options] } },
+    }),
+  ).rejects.toThrow(error);
+});
+
 test("secondary naming and structure-ignore options reach the shared rules", async () => {
   const code = `/** @component card
  * @structure

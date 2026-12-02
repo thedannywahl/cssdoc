@@ -47,6 +47,16 @@ test("host tag severities resolve aliases before overriding configuration", () =
   expect(() => mergeTagSeverities(configuration, {}, { group: {}, "@category": {} })).toThrow(
     /Duplicate tag/u,
   );
+  expect(() => mergeTagSeverities(configuration, {}, { "@category": { typo: "warn" } })).toThrow(
+    /Unknown rule "typo" in ruleSeveritiesByTag\.@category/u,
+  );
+});
+
+test("unknown rule overrides are reported rather than silently ignored", () => {
+  const options = { rules: { typo: "warn", "missing-summary": "warn" } } as const;
+  expect(() => lintCssDocs("/** @component card */ .card {}", options)).toThrow(
+    /Unknown rule "typo" in rules/u,
+  );
 });
 
 test("author rules and provider defaults follow the shared catalog", () => {

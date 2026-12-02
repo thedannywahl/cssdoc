@@ -28,6 +28,7 @@ import {
   lintModel,
   resolveNaming,
   resolveRuleSeverities,
+  validateRuleNames,
   type Diagnostic,
   type NamingRules,
   type RuleOptions,
@@ -113,7 +114,7 @@ export interface LintOptions {
  * @param base - Canonical severities from the configuration.
  * @param override - Host-provided severities.
  * @returns Merged severities keyed by canonical tag name.
- * @throws If a host tag is unknown or names the same canonical tag twice.
+ * @throws If a host tag or rule is unknown, or a canonical tag is named twice.
  */
 export function mergeTagSeverities(
   configuration: CssDocConfiguration,
@@ -135,6 +136,7 @@ export function mergeTagSeverities(
       );
     }
     seen.add(canonical);
+    validateRuleNames(rules, `ruleSeveritiesByTag.${tag}`);
     merged[canonical] = { ...merged[canonical], ...rules };
   }
   return merged;
