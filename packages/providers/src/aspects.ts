@@ -2989,7 +2989,8 @@ export const modifier = {
     const entry = editorViewEntry(original, index, references);
     const m = entry?.modifiers.find(matchesToken);
     if (!entry || !m) return undefined;
-    const description = (text: string) => hoverDescription(entry, text, references);
+    const ownerReferences = referencesForEntry(references, original);
+    const description = (text: string) => hoverDescription(entry, text, ownerReferences);
     const lines = [
       `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
       ...modifierHoverDetails(m, index, description),

@@ -1271,6 +1271,36 @@ test("modifier completions project links according to the owner's view", () => {
   expect(authorCompletion?.documentation).toContain("[secret](/docs/secret.md)");
 });
 
+test("per-record author view labels private modifier documentation", () => {
+  const idx = createIndex(`/** @component card
+ * @modifier .card--busy - Private guidance.
+ */ .card {} .card--busy {}`);
+  const prose = idx.entries[0]?.prose?.find((body) => body.text === "Private guidance.");
+  if (!prose) throw new Error("Missing modifier prose");
+  prose.private = true;
+  const references = {
+    baseHref: "/docs",
+    extension: ".md",
+    viewForEntry: () => "author" as const,
+  };
+  const hover = hoverForClass(
+    "card",
+    "card--busy",
+    idx,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    references,
+  );
+  const completion = completeClasses("card", idx, references).find(
+    (item) => item.label === "card--busy",
+  );
+  expect(hover?.contents).toContain("Private, not published");
+  expect(completion?.documentation).toContain("Private, not published");
+});
+
 test("property and function hovers apply author or public reference visibility", () => {
   const hoverIndex = createIndex(`/** @component card
  * @property --tone - See {@link component:secret}.
