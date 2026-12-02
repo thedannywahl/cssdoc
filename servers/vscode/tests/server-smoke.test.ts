@@ -805,7 +805,7 @@ test("the server indexes workspace folders added after initialization", async ()
   }
 }, 30_000);
 
-test("the server discovers nested provider configs without a local stylesheet", async () => {
+test("the server loads a nested document's provider config without a local stylesheet", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-provider-scope-"));
   const consumer = join(fixture, "consumer");
@@ -846,16 +846,6 @@ test("the server discovers nested provider configs without a local stylesheet", 
         textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
       },
     });
-    await expect(hover()).resolves.toBeUndefined();
-    server.send({
-      jsonrpc: "2.0",
-      method: "workspace/didChangeConfiguration",
-      params: { settings: { cssdoc: { editor: { providerScanDepth: 1 } } } },
-    });
-    const deadline = Date.now() + 5000;
-    while (!(await hover())?.includes("Provider widget") && Date.now() < deadline) {
-      await delay(50);
-    }
     await expect(hover()).resolves.toContain("Provider widget");
   } finally {
     server.kill();

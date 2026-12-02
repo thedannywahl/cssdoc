@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -395,10 +395,12 @@ test("documents without a governing config do not acquire a workspace-wide index
 test("nested projects do not resolve records from their parent project", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-nested-lsp-"));
   const nested = join(dir, "nested");
-  mkdirSync(nested);
+  const empty = join(nested, "empty");
+  mkdirSync(empty, { recursive: true });
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(join(dir, "outer.css"), "/** @component outer - Outer. */ .outer {}");
   writeFileSync(join(nested, "cssdoc.json"), '{"configVersion": 1}');
+  writeFileSync(join(empty, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
   writeFileSync(join(nested, "inner.css"), "/** @component inner - Inner. */ .inner {}");
   const uri = pathToFileURL(join(nested, "example.html")).href;
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
@@ -412,6 +414,7 @@ test("nested projects do not resolve records from their parent project", async (
     await client.sendRequest("initialize", {
       processId: null,
       rootUri: pathToFileURL(dir).href,
+      initializationOptions: { providerDiscovery: false },
       capabilities: {},
     });
     await client.sendNotification("initialized", {});
@@ -433,6 +436,22 @@ test("nested projects do not resolve records from their parent project", async (
       request(1),
     );
     expect(hover.contents.value).toContain("Inner.");
+    const emptyUri = pathToFileURL(join(empty, "example.html")).href;
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: emptyUri,
+        languageId: "html",
+        version: 1,
+        text: '<div class="inner"></div>',
+      },
+    });
+    await expect(
+      client.sendRequest("textDocument/hover", {
+        textDocument: { uri: emptyUri },
+        position: { line: 0, character: 13 },
+      }),
+    ).resolves.toBeNull();
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: emptyUri } });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {

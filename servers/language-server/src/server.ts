@@ -84,6 +84,8 @@ class LanguageServer {
 
   private cssPaths: string[] = [];
 
+  private scopeKeys = new Set<string>();
+
   private workspaceRoots: string[] = [];
 
   private initialOptions: ClientSettings = {};
@@ -220,6 +222,14 @@ class LanguageServer {
     for (const p of this.cssPaths) {
       this.addScopeGroup(groups, this.configForFolder(dirname(p)), this.rootFor(p), p);
     }
+    for (const document of this.documents.all()) {
+      const path = fsPathOf(document.uri);
+      if (!path) continue;
+      const root = this.rootFor(path);
+      if (!root) continue;
+      const config = this.configForFolder(dirname(path));
+      if (!config.fileNotFound) this.addScopeGroup(groups, config, root);
+    }
   }
 
   private readonly rebuild = (): void => {
@@ -231,6 +241,7 @@ class LanguageServer {
     if (groups.size === 0) {
       this.addScopeGroup(groups, this.configForFolder(process.cwd()));
     }
+    this.scopeKeys = new Set(groups.keys());
     this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
     const activeConfigs = new Set([...groups.values()].map((group) => group.configFile.filePath));
     for (const path of this.reportedConfigErrors.keys()) {
@@ -706,6 +717,14 @@ class LanguageServer {
   }
 
   private registerDocuments(): void {
+    this.documents.onDidOpen((e) => {
+      const path = fsPathOf(e.document.uri);
+      const root = path ? this.rootFor(path) : undefined;
+      if (!path || !root) return;
+      const config = this.configForFolder(dirname(path));
+      const key = `${root}\0${dirname(config.filePath)}`;
+      if (!config.fileNotFound && !this.scopeKeys.has(key)) this.rebuild();
+    });
     this.documents.onDidChangeContent((e) => {
       this.scheduleValidation(e.document.uri);
       const path = fsPathOf(e.document.uri);

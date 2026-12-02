@@ -106,8 +106,8 @@ The nearest config's `render.exampleFilters.hover` can also filter examples in h
 
 `cssdoc.editor.providerDiscovery` enables nested-config discovery and defaults to `true`; its
 initialization option is `providerDiscovery`. The root config and configs governing indexed files
-are loaded regardless of this boolean setting. When enabled, nested-config discovery also finds
-configs with providers even if their directories contain no indexed CSS.
+or open documents are loaded regardless of this boolean setting. When enabled, nested-config
+discovery also finds configs with providers even if their directories contain no indexed CSS.
 
 #### `cssdoc.editor.providerScanDepth`
 
