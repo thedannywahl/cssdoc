@@ -199,6 +199,7 @@
         "patterns": [
           "packages/core/src/index.ts",
           "packages/core/src/parse.ts",
+          "packages/core/src/inheritance.ts",
           "packages/core/src/compile.ts",
           "packages/core/src/full-grammar.ts",
           "packages/core/src/prose.ts",

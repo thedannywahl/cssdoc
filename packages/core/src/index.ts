@@ -34,5 +34,6 @@ export {
   readCssPropertyDescriptors,
 } from "./parse.ts";
 export { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "./parse.ts";
+export { mergeInheritedEntry } from "./inheritance.ts";
 export { compileCustomMediaDeclarations } from "./compile.ts";
 export type { CompileCustomMediaOptions } from "./compile.ts";
