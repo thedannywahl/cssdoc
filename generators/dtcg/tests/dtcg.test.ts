@@ -67,6 +67,12 @@ test("omits internal records and projects private links from property descriptio
   expect(output).toContain("See details.");
 });
 
+test("rejects duplicate record groups rather than overwriting tokens", () => {
+  const entry = createIndex(CSS).entries[0];
+  const index = indexFromEntries([entry, { ...entry }]);
+  expect(() => toDtcg(index)).toThrow('duplicate record name "button"');
+});
+
 test("writes tokens to a nested output path", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-dtcg-"));
   try {

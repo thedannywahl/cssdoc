@@ -20,6 +20,9 @@ const index = createIndex(readFileSync("dist/components.css", "utf8"));
 writeVscodeCustomData({ index, outDir: ".vscode" });
 ```
 
+Pass a resolved `loadProject(config)` result in place of `index` to use the project's source-aware
+privacy context.
+
 Then point VS Code at the files:
 
 ```jsonc

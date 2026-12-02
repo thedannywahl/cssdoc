@@ -18,6 +18,8 @@ writeCem({ index, outFile: "custom-elements.json" });
 ```
 
 `toCem(index)` returns the manifest object if you'd rather serialize it yourself.
+Both `toCem` and `writeCem` also accept a resolved `loadProject(config)` result in place of
+`index`, preserving the project's source-aware privacy context.
 
 ## License
 

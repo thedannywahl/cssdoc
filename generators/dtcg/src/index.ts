@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { projectPublicSnapshot, type CssDocIndex } from "@cssdoc/index";
+import { projectPublicInput, type CssDocIndex, type ResolvedProject } from "@cssdoc/index";
 
 /** Map a CSS `@property` syntax descriptor to a DTCG `$type`, when there's a clear correspondence. */
 const SYNTAX_TO_TYPE: Record<string, string> = {
@@ -68,13 +68,16 @@ function recordTokens(properties: readonly DeclaredProperty[]): Record<string, D
  * is removed from token names. Missing defaults become empty strings; recognized syntax descriptors
  * supply a `$type`, while unrecognized descriptors leave it out.
  *
- * @param index - Index containing records and their declared custom properties.
+ * @param index - Index or project containing records and their declared custom properties.
  * @returns A token document; records without declared properties are omitted.
  */
-export function toDtcg(index: CssDocIndex): DtcgDocument {
+export function toDtcg(index: CssDocIndex | ResolvedProject): DtcgDocument {
   const root: DtcgDocument = {};
-  for (const entry of projectPublicSnapshot(index.entries)) {
+  for (const entry of projectPublicInput(index)) {
     if (entry.cssPropertiesDeclared.length === 0) continue;
+    if (Object.hasOwn(root, entry.name)) {
+      throw new Error(`Cannot emit DTCG tokens for duplicate record name "${entry.name}".`);
+    }
     root[entry.name] = recordTokens(entry.cssPropertiesDeclared);
   }
   return root;
@@ -87,12 +90,13 @@ export function toDtcg(index: CssDocIndex): DtcgDocument {
  * @returns The output path.
  * @throws If a filesystem operation fails.
  */
-export function writeDtcg(options: { index: CssDocIndex; outFile?: string }): {
+export function writeDtcg(options: { index: CssDocIndex | ResolvedProject; outFile?: string }): {
   /** Path where the token document was written. */
   outFile: string;
 } {
   const outFile = options.outFile ?? "tokens.json";
+  const tokens = toDtcg(options.index);
   mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(outFile, `${JSON.stringify(toDtcg(options.index), null, 2)}\n`);
+  writeFileSync(outFile, `${JSON.stringify(tokens, null, 2)}\n`);
   return { outFile };
 }

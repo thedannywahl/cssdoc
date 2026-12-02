@@ -10,6 +10,13 @@ import { buildHtml } from "../../../emitters/html/src/index.ts";
 import { renderJson, writeJson } from "../../../emitters/json/src/index.ts";
 import { renderLlms, writeLlms } from "../../../emitters/llms/src/index.ts";
 import { buildCssApi } from "../../../emitters/markdown/src/build.ts";
+import { toCem, writeCem } from "../../../generators/cem/src/index.ts";
+import { toDtcg, writeDtcg } from "../../../generators/dtcg/src/index.ts";
+import {
+  cssCustomData,
+  htmlCustomData,
+  writeVscodeCustomData,
+} from "../../../generators/vscode-custom-data/src/index.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
 import { createProjectLoader, loadProject } from "../src/project.ts";
@@ -24,7 +31,10 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     writeFileSync(configPath, '{"configVersion": 1, "sources": ["styles/*.css"]}');
     writeFileSync(
       join(styles, "first.css"),
-      `/** @component shared - First and {@link secret}. */ .shared {}
+      `/** @component shared - First and {@link secret}.
+ * @cssproperty --shared-color - See {@link secret}.
+ */ .shared {}
+@property --shared-color { syntax: "<color>"; inherits: false; initial-value: red; }
 /** @component secret {@private} */ .secret {}`,
     );
     writeFileSync(
@@ -63,6 +73,12 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     const llms = renderLlms(project);
     const writtenJson = writeJson({ project, outDir: join(root, "json") });
     const writtenLlms = writeLlms({ project, outFile: join(root, "digest", "llms.txt") });
+    const cem = toCem(project);
+    const tokens = toDtcg(project);
+    const customData = { css: cssCustomData(project), html: htmlCustomData(project) };
+    const cemFile = writeCem({ index: project, outFile: join(root, "cem", "model.json") });
+    const tokensFile = writeDtcg({ index: project, outFile: join(root, "dtcg", "tokens.json") });
+    const customFiles = writeVscodeCustomData({ index: project, outDir: join(root, "custom") });
     expect(markdown.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
     expect(html.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
     expect(json).toContain("First and reference.");
@@ -71,6 +87,14 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(llms).not.toContain("{@link secret}");
     expect(readFileSync(writtenJson.modelPath, "utf8")).not.toContain("{@link secret}");
     expect(readFileSync(writtenLlms.outFile, "utf8")).toBe(llms);
+    for (const output of [cem, tokens, customData]) {
+      expect(JSON.stringify(output)).not.toContain("{@link secret}");
+      expect(JSON.stringify(output)).toContain("reference");
+    }
+    expect(JSON.parse(readFileSync(cemFile.outFile, "utf8"))).toEqual(cem);
+    expect(JSON.parse(readFileSync(tokensFile.outFile, "utf8"))).toEqual(tokens);
+    expect(JSON.parse(readFileSync(customFiles.cssPath, "utf8"))).toEqual(customData.css);
+    expect(JSON.parse(readFileSync(customFiles.htmlPath, "utf8"))).toEqual(customData.html);
     expect(readFileSync(join(root, "markdown", "first", "shared.md"), "utf8")).toContain(
       "First and reference.",
     );
@@ -106,6 +130,17 @@ test("project builds report source failures instead of publishing a partial mode
     expect(() => writeJson({ project, outDir })).toThrow(/broken\.css/u);
     expect(() => renderLlms(project)).toThrow(/broken\.css/u);
     expect(() => writeLlms({ project, outFile: join(outDir, "llms.txt") })).toThrow(/broken\.css/u);
+    expect(() => toCem(project)).toThrow(/broken\.css/u);
+    expect(() => toDtcg(project)).toThrow(/broken\.css/u);
+    expect(() => cssCustomData(project)).toThrow(/broken\.css/u);
+    expect(() => htmlCustomData(project)).toThrow(/broken\.css/u);
+    expect(() => writeCem({ index: project, outFile: join(outDir, "cem.json") })).toThrow(
+      /broken\.css/u,
+    );
+    expect(() => writeDtcg({ index: project, outFile: join(outDir, "tokens.json") })).toThrow(
+      /broken\.css/u,
+    );
+    expect(() => writeVscodeCustomData({ index: project, outDir })).toThrow(/broken\.css/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

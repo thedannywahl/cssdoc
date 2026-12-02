@@ -9,7 +9,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexFromEntries, projectPublicSnapshot, type CssDocIndex } from "@cssdoc/index";
+import {
+  indexFromEntries,
+  projectPublicInput,
+  type CssDocIndex,
+  type ResolvedProject,
+} from "@cssdoc/index";
 
 /** Removes a leading selector dot for HTML class-value completions. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
@@ -54,8 +59,8 @@ export interface HtmlCustomData {
 }
 
 /** Build the `css.customData` document: the declared custom properties. */
-export function cssCustomData(index: CssDocIndex): CssCustomData {
-  const publicIndex = indexFromEntries([...projectPublicSnapshot(index.entries)]);
+export function cssCustomData(index: CssDocIndex | ResolvedProject): CssCustomData {
+  const publicIndex = indexFromEntries([...projectPublicInput(index)]);
   const properties = publicIndex.allCustomProperties().map(({ property }) => ({
     name: property.name,
     description:
@@ -67,7 +72,7 @@ export function cssCustomData(index: CssDocIndex): CssCustomData {
 }
 
 /** Build the `html.customData` document: component classes and modifiers as `class` values. */
-export function htmlCustomData(index: CssDocIndex): HtmlCustomData {
+export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustomData {
   const values: HtmlAttributeValue[] = [];
   const seen = new Set<string>();
   const add = (name: string, description?: string): void => {
@@ -75,7 +80,7 @@ export function htmlCustomData(index: CssDocIndex): HtmlCustomData {
     seen.add(name);
     values.push({ name, description });
   };
-  for (const entry of projectPublicSnapshot(index.entries)) {
+  for (const entry of projectPublicInput(index)) {
     add(stripDot(entry.className), entry.summary);
     for (const m of entry.modifiers) {
       add(
@@ -93,16 +98,21 @@ export function htmlCustomData(index: CssDocIndex): HtmlCustomData {
 }
 
 /** Write `css-custom-data.json` and `html-custom-data.json` into `outDir`. */
-export function writeVscodeCustomData(options: { index: CssDocIndex; outDir: string }): {
+export function writeVscodeCustomData(options: {
+  index: CssDocIndex | ResolvedProject;
+  outDir: string;
+}): {
   /** Path of the CSS custom-data file. */
   cssPath: string;
   /** Path of the HTML custom-data file. */
   htmlPath: string;
 } {
+  const css = cssCustomData(options.index);
+  const html = htmlCustomData(options.index);
   mkdirSync(options.outDir, { recursive: true });
   const cssPath = join(options.outDir, "css-custom-data.json");
   const htmlPath = join(options.outDir, "html-custom-data.json");
-  writeFileSync(cssPath, `${JSON.stringify(cssCustomData(options.index), null, 2)}\n`);
-  writeFileSync(htmlPath, `${JSON.stringify(htmlCustomData(options.index), null, 2)}\n`);
+  writeFileSync(cssPath, `${JSON.stringify(css, null, 2)}\n`);
+  writeFileSync(htmlPath, `${JSON.stringify(html, null, 2)}\n`);
   return { cssPath, htmlPath };
 }

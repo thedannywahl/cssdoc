@@ -70,7 +70,12 @@ import {
 import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { projectPublicModel, type PublicModelOptions } from "./public-model.ts";
+import {
+  entriesForProject,
+  projectPublicModel,
+  type PublicModelOptions,
+  type ResolvedProject,
+} from "./public-model.ts";
 import {
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -133,6 +138,23 @@ export function projectPublicSnapshot(
       })),
   });
 }
+
+/**
+ * Project a single index or resolved multi-source project for an output adapter.
+ *
+ * @param input - Authoring index or project.
+ * @returns Public entries in their original lookup context.
+ */
+export function projectPublicInput(input: CssDocIndex | ResolvedProject): readonly CssDocEntry[] {
+  if ("workspace" in input) {
+    return projectPublicSnapshot(entriesForProject(input), {
+      lookupFor: input.lookupFor,
+      configuration: input.configuration,
+    });
+  }
+  return projectPublicSnapshot(input.entries);
+}
+
 export type {
   ContainerMemberCandidate,
   ContainerMemberResolution,

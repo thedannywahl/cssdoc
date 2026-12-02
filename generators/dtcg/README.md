@@ -19,6 +19,8 @@ writeDtcg({ index, outFile: "tokens.json" });
 
 Syntax → `$type` mapping: `<color>` → `color`, `<length>` → `dimension`, `<time>` → `duration`,
 `<number>`/`<integer>`/`<percentage>` → `number`. Unmapped syntaxes omit `$type`.
+Pass a resolved `loadProject(config)` result in place of `index` to use the project's source-aware
+privacy context. Duplicate record names with declared tokens fail rather than overwrite a group.
 
 ## License
 
