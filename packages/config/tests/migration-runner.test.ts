@@ -172,6 +172,36 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
   });
 });
 
+test.each([
+  ["0.18.x", "../../../docs/archive/0.18/examples/"],
+  ["0.20.x", "../../../docs/releases/0.20.1/examples/"],
+] as const)("migrates and resumes the frozen %s example corpus", (sourceVersion, location) => {
+  withProject((root) => {
+    const corpus = fileURLToPath(new URL(location, import.meta.url));
+    const files = readdirSync(corpus).toSorted();
+    const cssFiles = files.filter((name) => name.endsWith(".css"));
+    const configFiles = files.filter((name) => name.endsWith(".json") || name.endsWith(".jsonc"));
+    expect(cssFiles).toHaveLength(4);
+    expect(configFiles).toHaveLength(4);
+    for (const name of files) {
+      writeFileSync(join(root, name), readFileSync(join(corpus, name)));
+    }
+
+    const config = migrateConfigFiles({ root, files: configFiles, sourceVersion });
+    const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion });
+    expect({ config: config.report, source: source.report }).toMatchSnapshot();
+    for (const name of cssFiles.filter((file) => file.startsWith("tabs"))) {
+      expect(readFileSync(join(root, name), "utf8")).not.toContain("@summary");
+    }
+    const configResume = migrateConfigFiles({ root, sourceVersion, resume: true });
+    const sourceResume = migrateCssDocDirectiveFiles({ root, sourceVersion, resume: true });
+    expect(configResume.changedFiles).toEqual([]);
+    expect(sourceResume.changedFiles).toEqual([]);
+    expect(configResume.report).toEqual(config.report);
+    expect(sourceResume.report).toEqual(source.report);
+  });
+});
+
 test("migrates selected files and persists a report after writing", () => {
   withProject((root) => {
     const source = '{ "rules": { "missing-summary": "error" } }\n';

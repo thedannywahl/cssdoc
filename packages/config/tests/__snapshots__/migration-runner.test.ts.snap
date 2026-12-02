@@ -1,0 +1,321 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrates and resumes the frozen 0.18.x example corpus 1`] = `
+{
+  "config": {
+    "files": [
+      {
+        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "beforeSha256": "9e2785f37e2cce79c6430462dfa72d84dc920747a6b2f506278cefb9a09ad51e",
+        "issues": [],
+        "path": "cssdoc.bare.jsonc",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "beforeSha256": "1e88f1025216c2157c9ead8b58c315b7efad76d498ec462ca8b9e00e430f6649",
+        "issues": [],
+        "path": "cssdoc.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "beforeSha256": "720a238e761109ca9ba3ecec57a80d76ef46b78879f8ffba957db55851c1ecae",
+        "issues": [],
+        "path": "cssdoc.rscss.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "a4a7523b383a52f769c2506521c5b19866b1dbdcc82613023378c7ca722bf245",
+        "beforeSha256": "67866cd8187db3ebedd33eb1b9117db50e995f3e9f742ea3a5df0dd47662e68e",
+        "issues": [],
+        "path": "cssdoc.web-component.jsonc",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.18.x",
+    "targetVersion": "1.0",
+  },
+  "source": {
+    "files": [
+      {
+        "afterSha256": "4b3b1eb34b6c3eb6ade2970a1f207ecb7bb68d17d813f13a798e652abc12018d",
+        "beforeSha256": "2d2309468fb85103fdc8eec00f3b2b681fc4fc6579f48e38e166778248e0bfa0",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-c7a2f7618adf1072",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-99345192da0401f6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.bare.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "80d9618a348ddf29d5a9e3e5f38fa3b60adaf5011334d7f9f2f5edfd3d9a93bf",
+        "beforeSha256": "b7c21277743a881827838e326e550045a6c454563c5d973996a5eb07bf4246a7",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-66a948685ef7bc62",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-b123fd6205d778b6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "e031e6f570927f6a6fe01581f5eae3cd57726300446d2f22e11113e88527cc97",
+        "beforeSha256": "2af9d2b0f372e5461a5bbe1d5499a1d9eceb6e9e1c7e6742cf5ce89b03a8b673",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-eff82f232fa5be94",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-f6c6a92ad9d9ada4",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.rscss.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "7a49f9bf52997bf10e5f312f793a3ee14934b649d2d740ce394695bafebe7378",
+        "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
+        "issues": [
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-774f8e8a9cc8dd46",
+            "range": {
+              "end": 386,
+              "start": 336,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-1e71eaa18b9d4c97",
+            "range": {
+              "end": 447,
+              "start": 390,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-97fea1365307aac7",
+            "range": {
+              "end": 502,
+              "start": 451,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+        ],
+        "path": "x-banner.css",
+        "status": "needs-review",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.18.x",
+    "targetVersion": "1.0",
+  },
+}
+`;
+
+exports[`migrates and resumes the frozen 0.20.x example corpus 1`] = `
+{
+  "config": {
+    "files": [
+      {
+        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "beforeSha256": "c006d9890b135c6e3192bfee54e5d13d66212b29202299898d6a67216794bd14",
+        "issues": [],
+        "path": "cssdoc.bare.jsonc",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "beforeSha256": "f7354d9159d77ac659ec11346fccc6180d9163e2ab260e9caaf4acb3eb4b3a6a",
+        "issues": [],
+        "path": "cssdoc.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "beforeSha256": "4ad2beeebfb75dbbbf360b8fc316d10dce34870a2a92f2f4c1e2dd5947e1030a",
+        "issues": [],
+        "path": "cssdoc.rscss.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "a4a7523b383a52f769c2506521c5b19866b1dbdcc82613023378c7ca722bf245",
+        "beforeSha256": "8c8562c1dad01cd1ef3e973d21761f08adfc2cf080852161f199bd20eaef19ca",
+        "issues": [],
+        "path": "cssdoc.web-component.jsonc",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.20.x",
+    "targetVersion": "1.0",
+  },
+  "source": {
+    "files": [
+      {
+        "afterSha256": "4b3b1eb34b6c3eb6ade2970a1f207ecb7bb68d17d813f13a798e652abc12018d",
+        "beforeSha256": "2d2309468fb85103fdc8eec00f3b2b681fc4fc6579f48e38e166778248e0bfa0",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-c7a2f7618adf1072",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-99345192da0401f6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.bare.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "80d9618a348ddf29d5a9e3e5f38fa3b60adaf5011334d7f9f2f5edfd3d9a93bf",
+        "beforeSha256": "b7c21277743a881827838e326e550045a6c454563c5d973996a5eb07bf4246a7",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-66a948685ef7bc62",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-b123fd6205d778b6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "e031e6f570927f6a6fe01581f5eae3cd57726300446d2f22e11113e88527cc97",
+        "beforeSha256": "2af9d2b0f372e5461a5bbe1d5499a1d9eceb6e9e1c7e6742cf5ce89b03a8b673",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-eff82f232fa5be94",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-f6c6a92ad9d9ada4",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.rscss.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "7a49f9bf52997bf10e5f312f793a3ee14934b649d2d740ce394695bafebe7378",
+        "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
+        "issues": [
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-774f8e8a9cc8dd46",
+            "range": {
+              "end": 386,
+              "start": 336,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-1e71eaa18b9d4c97",
+            "range": {
+              "end": 447,
+              "start": 390,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-97fea1365307aac7",
+            "range": {
+              "end": 502,
+              "start": 451,
+            },
+            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
+          },
+        ],
+        "path": "x-banner.css",
+        "status": "needs-review",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.20.x",
+    "targetVersion": "1.0",
+  },
+}
+`;
