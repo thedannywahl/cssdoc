@@ -172,12 +172,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Disallows adding new properties beyond those already declared.",
   },
   {
-    name: "noextend",
-    kind: "block",
-    aliasFor: "preventExtensions",
-    description: "Alias for @preventExtensions.",
-  },
-  {
     name: "sealed",
     kind: "block",
     description: "Disallows resetting declared properties with CSS-wide keywords.",

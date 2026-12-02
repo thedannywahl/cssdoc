@@ -712,7 +712,6 @@ DecoratorTag :
     `@readonly`
     `@global`
     `@preventExtensions`
-    `@noextend`
     `@sealed`
     `@frozen`
 

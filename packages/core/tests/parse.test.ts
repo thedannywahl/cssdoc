@@ -2909,7 +2909,7 @@ test("parseCssDocs surfaces annotations, refs, and decorators on entries", () =>
  * 1. Prevent shrinking
  * @ref 1
  * @readonly
- * @noextend
+ * @preventExtensions
  * @sealed
  * @frozen
  */

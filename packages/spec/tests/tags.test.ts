@@ -73,7 +73,7 @@ test("the new hoisted tags are registered with the expected kinds", () => {
   expect(byName("ref")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("readonly")).toMatchObject({ kind: "block" });
   expect(byName("preventExtensions")).toMatchObject({ kind: "block" });
-  expect(byName("noextend")).toMatchObject({ kind: "block", aliasFor: "preventExtensions" });
+  expect(byName("noextend")).toBeUndefined();
   expect(byName("sealed")).toMatchObject({ kind: "block" });
   expect(byName("frozen")).toMatchObject({ kind: "block" });
   expect(byName("token")).toMatchObject({

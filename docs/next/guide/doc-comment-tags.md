@@ -436,12 +436,12 @@ emitters omit annotations unless `includeAnnotations` is enabled.
 These flag tags constrain how downstream code can use or extend a record. They appear in the model's
 `decorators` field and are used by documentation tooling, scaffolders, and code generators.
 
-| Tag                                | Meaning                                                                            |
-| ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `@sealed`                          | Protects declared properties from reset-like values such as `unset` and `initial`. |
-| `@readonly`                        | Treats a property set by the record as fixed.                                      |
-| `@frozen`                          | Combines the `@readonly` and `@sealed` checks.                                     |
-| `@preventExtensions` / `@noextend` | Signals that downstream tools should avoid adding new properties.                  |
+| Tag                  | Meaning                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `@sealed`            | Protects declared properties from reset-like values such as `unset` and `initial`. |
+| `@readonly`          | Treats a property set by the record as fixed.                                      |
+| `@frozen`            | Combines the `@readonly` and `@sealed` checks.                                     |
+| `@preventExtensions` | Signals that downstream tools should avoid adding new properties.                  |
 
 ```css
 /**

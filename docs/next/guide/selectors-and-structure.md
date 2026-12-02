@@ -199,7 +199,7 @@ The `{@restricted}` marker marks the member as **never valid standalone or under
 }
 ```
 
-`{@restricted}` is independent of `@sealed`/`@noextend` — those constrain whether a record's _own_
+`{@restricted}` is independent of `@sealed`/`@preventExtensions` — those constrain whether a record's _own_
 API surface can be extended; `{@restricted}` constrains _where the record may appear at all_. It
 doesn't make the record private in rendered output.
 
