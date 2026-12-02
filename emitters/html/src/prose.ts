@@ -1,7 +1,12 @@
 import type { CssDocProseLink } from "@cssdoc/core";
 import { safeProseUrl } from "@cssdoc/core/lite";
 import { unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { markdownReference, renderReference, type ReferenceRenderContext } from "@cssdoc/index";
+import {
+  mapProseReferences,
+  markdownReference,
+  renderReference,
+  type ReferenceRenderContext,
+} from "@cssdoc/index";
 import { sanitize } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
 import { fromMarkdown } from "mdast-util-from-markdown";
@@ -85,20 +90,13 @@ export function renderLinkedProse(
   context: ReferenceRenderContext,
 ): string {
   if (!body.links?.length) return renderProse(body.text, inline, body.mode);
-  let result = "";
-  let cursor = 0;
-  for (const link of body.links) {
-    if (link.start < cursor || link.end <= link.start || link.end > body.text.length) {
-      throw new Error("Invalid structured prose link range.");
-    }
-    const before = body.text.slice(cursor, link.start);
-    result += body.mode === "plain" ? plainText(before) : before;
-    result +=
-      body.mode === "plain" ? htmlReference(link, context) : markdownReference(link, context);
-    cursor = link.end;
-  }
-  const after = body.text.slice(cursor);
-  result += body.mode === "plain" ? plainText(after) : after;
+  const result = mapProseReferences(
+    body.text,
+    body.links,
+    body.mode === "plain" ? plainText : (fragment) => fragment,
+    (link) =>
+      body.mode === "plain" ? htmlReference(link, context) : markdownReference(link, context),
+  );
   if (body.mode === "markdown") return renderProse(result, inline, "markdown");
   const tag = inline ? "span" : "p";
   return `<${tag} class="prose-plain">${result}</${tag}>`;

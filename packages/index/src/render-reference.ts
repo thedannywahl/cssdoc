@@ -94,3 +94,28 @@ export function markdownReference(link: CssDocProseLink, context: ReferenceRende
     .replaceAll(" ", "%20");
   return safeHref ? `[${safeLabel}](${safeHref})` : safeLabel;
 }
+
+/** Replaces source-mapped links while preserving text between their UTF-16 ranges. */
+export function mapProseReferences(
+  text: string,
+  links: readonly CssDocProseLink[],
+  renderText: (text: string) => string,
+  renderLink: (link: CssDocProseLink) => string,
+): string {
+  let result = "";
+  let cursor = 0;
+  for (const link of links) {
+    if (
+      !Number.isSafeInteger(link.start) ||
+      !Number.isSafeInteger(link.end) ||
+      link.start < cursor ||
+      link.end <= link.start ||
+      link.end > text.length
+    ) {
+      throw new Error("Invalid structured prose link range.");
+    }
+    result += renderText(text.slice(cursor, link.start)) + renderLink(link);
+    cursor = link.end;
+  }
+  return result + renderText(text.slice(cursor));
+}

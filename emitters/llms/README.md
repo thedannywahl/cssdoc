@@ -35,6 +35,8 @@ The primary action control.
 For multi-source output, pass a resolved project to `renderLlms(project)` or
 `writeLlms({ project, outFile })`. The project supplies the original lookup and configuration for
 privacy projection. Incomplete projects report their loading errors rather than writing partial output.
+Resolved references in record summaries link to Markdown record pages. Set `baseHref` and
+`destinations` to match those pages; provider links use the project's provider prefixes.
 
 ## License
 

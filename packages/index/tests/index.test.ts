@@ -9,6 +9,7 @@ import {
   createIndex,
   cssValueSites,
   indexFromEntries,
+  mapProseReferences,
   memberKey,
   mergeProjectInheritance,
   projectPublicModel,
@@ -77,6 +78,23 @@ test("renders structured references using safe consumer-side destinations", () =
   expect(renderReference(source, { ...context, baseHref: "//example.com" })).toEqual({
     label: "Card",
   });
+  const text = "😀 {@link card}";
+  expect(
+    mapProseReferences(
+      text,
+      [{ ...source, start: 3, end: text.length }],
+      (s) => s,
+      () => "link",
+    ),
+  ).toBe("😀 link");
+  expect(() =>
+    mapProseReferences(
+      text,
+      [{ ...source, start: Number.NaN, end: text.length }],
+      (s) => s,
+      () => "link",
+    ),
+  ).toThrow(/range/u);
 });
 
 test("resolves prose links with source offsets and explicit incomplete or ambiguous results", () => {

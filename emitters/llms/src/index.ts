@@ -19,10 +19,13 @@ import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   entriesForProject,
+  mapProseReferences,
+  markdownReference,
   projectPublicSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type ReferenceRenderContext,
   type ResolvedProject,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
@@ -44,6 +47,10 @@ export interface RenderLlmsOptions {
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** Active inline-tag vocabulary. */
   configuration?: CssDocConfiguration;
+  /** Prefix for linked record pages; defaults to `./`. */
+  baseHref?: string;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
 }
 
 /** Reuses the shared pattern for collapsing whitespace in digest prose. */
@@ -157,7 +164,15 @@ export function renderLlms(
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
-  for (const entry of sorted) renderDigestEntry(entry, lines, options.includePrivate === true);
+  const references = {
+    baseHref: options.baseHref ?? "./",
+    extension: ".md",
+    destinations: options.destinations,
+    providers: "workspace" in entries ? entries.providers : undefined,
+  };
+  for (const entry of sorted) {
+    renderDigestEntry(entry, lines, options.includePrivate === true, references);
+  }
   return sanitizeMarkdownLinks(`${lines.join("\n").trimEnd()}\n`);
 }
 
@@ -181,15 +196,34 @@ function projectDigestEntries(
 }
 
 /** Appends one record's non-empty facets to the digest. */
-function renderDigestEntry(e: CssDocEntry, lines: string[], includePrivate: boolean): void {
+function renderDigestEntry(
+  e: CssDocEntry,
+  lines: string[],
+  includePrivate: boolean,
+  references: ReferenceRenderContext,
+): void {
   const kind = e.kind === "component" ? "" : ` (${e.kind})`;
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
-  if (e.summary) lines.push(clean(e.summary));
+  if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
   const targeted = resolveTargetedModifierRemarks(e, { includePrivate }).byModifier;
   appendDigestFacets(e, lines, targeted);
+}
+
+/** Keeps structured summary references intact while compacting digest prose. */
+function digestSummary(entry: CssDocEntry, references: ReferenceRenderContext): string {
+  const body = entry.prose?.find((item) => item.field === "summary");
+  if (!body?.links?.length) return clean(entry.summary);
+  return clean(
+    mapProseReferences(
+      body.text,
+      body.links,
+      (text) => text,
+      (link) => markdownReference(link, references),
+    ),
+  );
 }
 
 /** Appends all populated facets for one record. */

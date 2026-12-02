@@ -1,7 +1,7 @@
 import type { CssDocProseLink } from "@cssdoc/core";
 import { literalMarkdownText } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks as sanitizeLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { markdownReference, type ReferenceRenderContext } from "@cssdoc/index";
+import { mapProseReferences, markdownReference, type ReferenceRenderContext } from "@cssdoc/index";
 import {
   LINE_ENDING as REGEX_LINE_ENDING,
   BACKTICK_CHAR,
@@ -63,19 +63,12 @@ export function linkedProse(
   context: ReferenceRenderContext,
   normalize: (text: string) => string = (text) => text,
 ): string {
-  let text = "";
-  let cursor = 0;
-  for (const link of body.links ?? []) {
-    if (link.start < cursor || link.end <= link.start || link.end > body.text.length) {
-      throw new Error("Invalid structured prose link range.");
-    }
-    const before = body.text.slice(cursor, link.start);
-    text += body.mode === "plain" ? plainProse(before) : before;
-    text += markdownReference(link, context);
-    cursor = link.end;
-  }
-  const after = body.text.slice(cursor);
-  text += body.mode === "plain" ? plainProse(after) : after;
+  const text = mapProseReferences(
+    body.text,
+    body.links ?? [],
+    body.mode === "plain" ? plainProse : (fragment) => fragment,
+    (link) => markdownReference(link, context),
+  );
   return body.mode === "plain" ? text : safeMarkdownBlock(normalize(text));
 }
 

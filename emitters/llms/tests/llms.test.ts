@@ -37,6 +37,24 @@ const CSS = `
 .m-sm { margin: 0.5rem; }
 `;
 
+test("renders public summary links with configured digest destinations", () => {
+  const index = createIndex(
+    `/** @component card - 😀 See {@link component:other | Other} and {@link component:secret | Hidden}.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`,
+    { file: "card.css" },
+  );
+  const lookup = { workspace: { complete: true, sources: [{ index, sourceKey: "card.css" }] } };
+  const out = renderLlms(index.entries, {
+    lookupFor: () => lookup,
+    baseHref: "/docs/",
+    destinations: { other: "widgets/other" },
+  });
+  expect(out).toContain("😀 See [Other](/docs/widgets/other.md) and Hidden.");
+  expect(out).not.toContain("component:secret");
+});
+
 test("includes documentation names and CSS selectors in the digest", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
