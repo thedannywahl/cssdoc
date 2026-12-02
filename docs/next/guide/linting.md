@@ -28,6 +28,16 @@ The ESLint and Stylelint adapters use the same project and overlay the current C
 embedded fragment or a file outside the selected sources has an incomplete reference scope, as does a
 file without a config.
 
+For scripts and CI, `cssdoc lint` requires at least one path or glob and doesn't prompt. Use
+`--format pretty|json|github` to choose output, `--quiet` to omit warnings, `--max-warnings <n>`
+to set a warning limit, and `--fix` for deterministic doc-scaffold fixes. Errors or an exceeded
+warning limit produce a non-zero exit code. Globs honor the nearest Git root's `.gitignore`, but
+not nested `.gitignore` files, and always exclude `node_modules`.
+
+Run `cssdoc` without arguments in an interactive terminal for a guided lint flow. Run `cssdoc --help`
+or `cssdoc lint --help` for command help. Generate shell completions with `cssdoc complete <shell>`;
+supported shells are `zsh`, `bash`, `fish`, and `powershell`.
+
 ## Add cssdoc to Stylelint
 
 Install `stylelint` and `@cssdoc/stylelint-plugin`. Add the plugin and rule to your Stylelint config.
