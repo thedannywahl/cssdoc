@@ -14,7 +14,13 @@ import type {
   ModifierConventionInput,
 } from "@cssdoc/core";
 import { AUTHOR_RULE_NAMES } from "@cssdoc/core/lite";
-import { createIndex, cssValueSites, indexFromEntries, type SourceSpan } from "@cssdoc/index";
+import {
+  createIndex,
+  cssValueSites,
+  indexFromEntries,
+  type ReferenceLookup,
+  type SourceSpan,
+} from "@cssdoc/index";
 import {
   applyDirectives,
   checkPropertyAssignments,
@@ -94,6 +100,8 @@ export interface LintOptions {
    * `resolveProviders` in `@cssdoc/config`.
    */
   providerEntries?: readonly CssDocEntry[];
+  /** Explicit project and provider scopes for documentation inheritance diagnostics. */
+  referenceLookup?: ReferenceLookup;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
 }
@@ -137,6 +145,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
           ...(options.membership ? { membership: options.membership } : {}),
         },
         options.ruleSeveritiesByTag,
+        options.referenceLookup,
       ),
       ...checkPropertyAssignments(assignments, index, severities), // invalid-property-value
       ...checkPropertyUsage(usages, index, {}, severities), // invalid-fallback-value (unknown-property opt-in, off here)

@@ -1,4 +1,5 @@
 import { RULE_CATALOG, parseCssDocs } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
@@ -73,6 +74,23 @@ test("tag-scoped severity overrides apply through the author lint API", () => {
       severity: "error",
     },
   ]);
+});
+
+test("passes project reference completeness to inheritance diagnostics", () => {
+  const css = `/** @component child
+ * @extends source("base.css")::component:base
+ */
+.child {}`;
+  const child = createIndex(css);
+  const base = createIndex("/** @component base */ .base {}");
+  const sources = [
+    { index: child, sourceKey: "child.css" },
+    { index: base, sourceKey: "base.css" },
+  ];
+  for (const complete of [true, false]) {
+    const diagnostics = lintCssDocs(css, { referenceLookup: { workspace: { complete, sources } } });
+    expect(diagnostics.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
+  }
 });
 
 test("directives: disable, disable-next-line, and expect-error suppress and verify", () => {
