@@ -21,6 +21,9 @@ export async function snapshotRelease(
   execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
   const output = join(target, "docs");
   cpSync(join(docs, "next"), output, { recursive: true });
+  const examples = join(target, "examples");
+  cpSync(join(docs, "examples"), examples, { recursive: true });
+  freezeExampleSchemas(examples, release.version);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
   writeFileSync(
@@ -78,6 +81,25 @@ export async function snapshotRelease(
   });
   const entry = join(outDir, "playground.js");
   writeFileSync(entry, `import "./playground.css";\n${readFileSync(entry, "utf8")}`);
+}
+
+/** Pins copied example configs to the release rather than the live preview schema. */
+function freezeExampleSchemas(directory: string, version: string): void {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const file = join(directory, entry.name);
+    if (entry.isSymbolicLink()) {
+      throw new Error(`Release examples cannot contain symbolic links: ${file}`);
+    }
+    if (entry.isDirectory()) {
+      freezeExampleSchemas(file, version);
+    } else if (entry.name.endsWith(".json") || entry.name.endsWith(".jsonc")) {
+      const content = readFileSync(file, "utf8").replaceAll(
+        "https://cssdoc.dev/schemas/next/",
+        `https://cssdoc.dev/schemas/${version}/`,
+      );
+      writeFileSync(file, content);
+    }
+  }
 }
 
 /** Replaces working-tree references with release-local data and immutable snippets. */
