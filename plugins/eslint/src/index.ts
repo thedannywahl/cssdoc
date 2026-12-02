@@ -52,6 +52,7 @@ import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } fro
 import css from "@eslint/css";
 import type { JSSyntaxElement, Linter, Rule } from "eslint";
 
+import packageMetadata from "../package.json" with { type: "json" };
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /** Stores a one-based source line and column. */
@@ -643,7 +644,7 @@ const validCustomProperties: RuleModule = {
 
 /** ESLint plugin exposing cssdoc rules and reusable configurations. */
 const plugin: Plugin = {
-  meta: { name: "@cssdoc/eslint-plugin", version: "0.0.0" },
+  meta: { name: packageMetadata.name, version: packageMetadata.version },
   rules: {
     "valid-doc-comments": validDocComments,
     "valid-class-usage": validClassUsage,

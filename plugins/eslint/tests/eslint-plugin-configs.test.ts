@@ -7,6 +7,7 @@ import { AUTHOR_RULE_NAMES } from "@cssdoc/core";
  */
 import { expect, test, vi } from "vite-plus/test";
 
+import packageMetadata from "../package.json" with { type: "json" };
 import plugin from "../src/index.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -364,7 +365,7 @@ test("plugin.rules exports have create function", () => {
 
 test("plugin has proper meta", () => {
   expect(plugin.meta.name).toBe("@cssdoc/eslint-plugin");
-  expect(plugin.meta.version).toBe("0.0.0");
+  expect(plugin.meta.version).toBe(packageMetadata.version);
 });
 
 test("plugin has configs object", () => {
