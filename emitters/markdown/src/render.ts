@@ -703,8 +703,7 @@ function exampleSection(
 
 /** Renders an example as prose or a language-fenced code block. */
 function renderExample(entry: CssDocEntry, index: number, lines: string[]): void {
-  const raw = entry.examples[index];
-  const prose = entry.prose?.find((body) => body.exampleIndex === index);
+  const { text: raw, prose } = entry.examples[index];
   if (prose) {
     lines.push(prose.mode === "plain" ? plainProse(raw) : safeMarkdownBlock(raw), "");
     return;

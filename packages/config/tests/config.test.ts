@@ -158,14 +158,18 @@ test("example filters inherit by surface and select without changing the model",
     html: { labels: ["demo"] },
   });
   const entry = {
-    examples: ["Unlabeled", "Shared", "Accessibility fixture", "Demo"],
-    exampleLabels: { 1: ["docs", "demo"], 2: ["a11y"], 3: ["demo"] },
+    examples: [
+      { text: "Unlabeled" },
+      { text: "Shared", labels: ["docs", "demo"] },
+      { text: "Accessibility fixture", labels: ["a11y"] },
+      { text: "Demo", labels: ["demo"] },
+    ],
   };
   const selectConfiguredExamples = (filter: NonNullable<typeof filters>["markdown"]) =>
     selectExamples(entry, filter === "all" ? undefined : filter);
   expect(selectConfiguredExamples(filters?.markdown)).toEqual(["Unlabeled", "Shared"]);
   expect(selectConfiguredExamples(filters?.html)).toEqual(["Unlabeled", "Shared", "Demo"]);
-  expect(selectConfiguredExamples(filters?.hover)).toEqual(entry.examples);
+  expect(selectConfiguredExamples(filters?.hover)).toEqual(entry.examples.map(({ text }) => text));
   expect(selectExamples(entry, { labels: [], includeUnlabeled: false })).toEqual([]);
 
   write("cssdoc.json", { render: { exampleFilters: { hover: { labels: ["INVALID"] } } } });

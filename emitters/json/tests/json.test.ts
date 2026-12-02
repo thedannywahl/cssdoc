@@ -64,7 +64,9 @@ test("public JSON projects private links before aggregate, record, and index out
   const visible = aggregate.find((entry) => entry.name === "visible")!;
   expect(visible.summary).toBe("Read **Authored** and reference.");
   expect(visible.remarks).toBe("Read {@link other} as well.");
-  expect(visible.examples).toEqual(["[literal](https://example.test)"]);
+  expect(visible.examples.map((example) => example.text)).toEqual([
+    "[literal](https://example.test)",
+  ]);
   expect(JSON.stringify(visible)).not.toContain("{@link secret");
   expect(JSON.stringify(index.entries)).toBe(original);
   expect(new Ajv().compile(cssDocSchema)(snapshot(aggregate))).toBe(true);
@@ -105,7 +107,10 @@ test("public JSON projects metadata-free legacy examples", () => {
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const projected = parseModel(renderJson(index.entries, { lookupFor: () => lookup }));
   const visible = projected.find((entry) => entry.name === "visible")!;
-  expect(visible.examples).toEqual(["See reference.", "See reference."]);
+  expect(visible.examples.map((example) => example.text)).toEqual([
+    "See reference.",
+    "See reference.",
+  ]);
   expect(JSON.stringify(visible)).not.toContain("component:card");
 });
 
@@ -242,16 +247,26 @@ test("both generated draft-07 schemas validate recursive records independently",
 test.each([
   {
     title: "valid labels",
-    patch: { exampleLabels: { "0": ["docs", "interactive-demo"] } },
+    patch: { examples: [{ text: "Example", labels: ["docs", "interactive-demo"] }] },
     valid: true,
   },
-  { title: "duplicate labels", patch: { exampleLabels: { "0": ["docs", "docs"] } }, valid: false },
-  { title: "empty labels", patch: { exampleLabels: { "0": [] } }, valid: false },
-  { title: "invalid label", patch: { exampleLabels: { "0": ["Docs"] } }, valid: false },
-  { title: "noncanonical index", patch: { exampleLabels: { "01": ["docs"] } }, valid: false },
-  { title: "duplicate private indices", patch: { privateExamples: [0, 0] }, valid: false },
-  { title: "negative private index", patch: { privateExamples: [-1] }, valid: false },
-  { title: "fractional private index", patch: { privateExamples: [0.5] }, valid: false },
+  {
+    title: "duplicate labels",
+    patch: { examples: [{ text: "Example", labels: ["docs", "docs"] }] },
+    valid: false,
+  },
+  { title: "empty labels", patch: { examples: [{ text: "Example", labels: [] }] }, valid: false },
+  {
+    title: "invalid label",
+    patch: { examples: [{ text: "Example", labels: ["Docs"] }] },
+    valid: false,
+  },
+  {
+    title: "invalid privacy",
+    patch: { examples: [{ text: "Example", private: 1 }] },
+    valid: false,
+  },
+  { title: "legacy example", patch: { examples: ["Example"] }, valid: false },
   { title: "nonfinite number", patch: { source: { line: Infinity } }, valid: false },
   {
     title: "undeclared nested field",
@@ -326,7 +341,7 @@ test("@member lists round-trip through JSON and validate against the schema", ()
   expect(ok).toBe(true);
 });
 
-test("example labels round-trip without changing the examples string array", () => {
+test("example labels round-trip with their example items", () => {
   const entries = parseCssDocs(`
 /** @component button
  * @example - Unlabeled.
@@ -337,13 +352,15 @@ test("example labels round-trip without changing the examples string array", () 
 `);
   const model = parseModel(renderJson(entries));
   expect(model[0]).toMatchObject({
-    examples: ["Unlabeled.", "### Primary action"],
-    exampleLabels: { 1: ["docs", "demo"] },
+    examples: [
+      expect.objectContaining({ text: "Unlabeled." }),
+      expect.objectContaining({ text: "### Primary action", labels: ["docs", "demo"] }),
+    ],
   });
   expect(new Ajv().compile(cssDocSchema)(snapshot(model))).toBe(true);
 });
 
-test("public JSON removes private examples and reindexes public labels", () => {
+test("public JSON removes private examples while preserving public labels", () => {
   const entries = parseCssDocs(`
 /** @component button
  * @example docs - First.
@@ -355,20 +372,23 @@ test("public JSON removes private examples and reindexes public labels", () => {
 .button {}
 `);
   const publicModel = parseModel(renderJson(entries));
-  expect(publicModel[0].examples).toEqual(["First.", "Last."]);
-  expect(publicModel[0].exampleLabels).toEqual({ 0: ["docs"], 1: ["demo"] });
+  expect(publicModel[0].examples.map(({ text, labels }) => ({ text, labels }))).toEqual([
+    { text: "First.", labels: ["docs"] },
+    { text: "Last.", labels: ["demo"] },
+  ]);
   expect(JSON.stringify(publicModel)).not.toContain("Sensitive");
   expect(JSON.stringify(publicModel)).not.toContain("secret");
   expect(JSON.stringify(publicModel)).not.toContain("Private work item");
   expect(JSON.stringify(publicModel)).not.toContain("Private summary");
-  expect(publicModel[0].prose!.map((body) => body.exampleIndex)).toEqual([0, 1]);
+  expect(publicModel[0].examples.map((example) => example.prose?.text)).toEqual([
+    "First.",
+    "Last.",
+  ]);
   expect(toJson(entries)).not.toContain("Sensitive");
   expect(toJson(entries)).not.toContain("Private work item");
-  expect(publicModel[0].privateExamples).toBeUndefined();
   expect(new Ajv().compile(cssDocSchema)(snapshot(publicModel))).toBe(true);
   const privateModel = parseModel(renderJson(entries, { includePrivate: true }));
-  expect(privateModel[0].examples[1]).toBe("Sensitive example.");
-  expect(privateModel[0].privateExamples).toEqual([1]);
+  expect(privateModel[0].examples[1]).toMatchObject({ text: "Sensitive example.", private: true });
   expect(JSON.stringify(privateModel)).toContain("Private work item");
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-private-"));
   const output = writeJson({ entries, outDir, perRecord: true });

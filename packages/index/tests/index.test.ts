@@ -148,11 +148,13 @@ test("public model projection removes private targets from mirrored prose withou
   expect(projected).toHaveLength(1);
   expect(projected[0].summary).toBe("See **private label**.");
   expect(projected[0].remarks).toBe("Use reference and `{@link secret}`.");
-  expect(projected[0].examples).toEqual(["Example [link](https://example.test)"]);
-  expect(projected[0].prose?.map((body) => body.text)).toEqual([
-    "Use reference and `{@link secret}`.",
+  expect(projected[0].examples.map((example) => example.text)).toEqual([
     "Example [link](https://example.test)",
   ]);
+  expect(projected[0].prose?.map((body) => body.text)).toEqual([
+    "Use reference and `{@link secret}`.",
+  ]);
+  expect(projected[0].examples[0].prose?.text).toBe("Example [link](https://example.test)");
   expect(JSON.stringify(index.entries)).toBe(original);
   expect(JSON.stringify(projected)).not.toContain("Hidden");
   expect(JSON.stringify(projected)).not.toContain("{@link secret |");
@@ -203,9 +205,9 @@ test("public projection uses original example and prose paths after privacy filt
       return lookup;
     },
   });
-  expect(entry.examples).toEqual(["See reference."]);
+  expect(entry.examples.map((example) => example.text)).toEqual(["See reference."]);
   expect(paths).toContain("examples[1]");
-  expect(paths).toContain("prose[1].text");
+  expect(paths).toContain("examples[1].prose.text");
 });
 
 test("public projection uses each prose field's original lookup", () => {

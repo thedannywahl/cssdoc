@@ -12,8 +12,6 @@ import type { CssDocEntry, StructureNode } from "./model.ts";
 
 export { ArkErrors } from "arktype";
 
-/** Matches zero-based example indexes in serialized label maps. */
-const EXAMPLE_INDEX = /^(?:0|[1-9]\d*)$/;
 /** Matches the lowercase, hyphen-separated example-label vocabulary. */
 const EXAMPLE_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Matches cardinality values supported by the serialized structure model. */
@@ -34,16 +32,7 @@ const model = scope(
   {
     FiniteNumber: type.number.narrow(Number.isFinite),
     NonnegativeInteger: "number.integer >= 0",
-    ExampleIndex: type.string.matching(EXAMPLE_INDEX),
-    ExampleLabels: {
-      "+": "reject",
-      "[ExampleIndex]": type.string
-        .matching(EXAMPLE_LABEL)
-        .array()
-        .atLeastLength(1)
-        .narrow(uniqueItems),
-    },
-    PrivateExamples: type("number.integer >= 0").array().narrow(uniqueItems),
+    ExampleLabels: type.string.matching(EXAMPLE_LABEL).array().atLeastLength(1).narrow(uniqueItems),
     Cardinality: type.string.narrow(isCardinality),
     Named: { "+": "reject", name: "string", "description?": "string" },
     State: {
@@ -167,7 +156,14 @@ const model = scope(
       "private?": "boolean",
       "inheritedFrom?": "InheritedProseSource",
       "field?": "'summary' | 'remarks' | 'usage'",
-      "exampleIndex?": "NonnegativeInteger",
+    },
+    Example: {
+      "+": "reject",
+      text: "string",
+      "labels?": "ExampleLabels",
+      "private?": "boolean",
+      "inheritedFrom?": "InheritedProseSource",
+      "prose?": "Prose",
     },
     Annotation: {
       "+": "reject",
@@ -215,7 +211,7 @@ const model = scope(
       layers: "Named[]",
       conditions: "Condition[]",
       scopes: "Scope[]",
-      examples: "string[]",
+      examples: "Example[]",
       see: "string[]",
       annotations: "Annotation[]",
       refs: "(FiniteNumber | string | AnnotationReference)[]",
@@ -232,8 +228,6 @@ const model = scope(
       "accessibility?": "string",
       "global?": "boolean",
       "prose?": "Prose[]",
-      "exampleLabels?": "ExampleLabels",
-      "privateExamples?": "PrivateExamples",
       "structure?": "StructureNode[]",
       "structureVariants?": "StructureVariant[]",
       "structureDescription?": "string",

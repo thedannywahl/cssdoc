@@ -142,19 +142,38 @@ function projectExamples(
   original: CssDocEntry,
   exampleIndices: number[],
   project: ReturnType<typeof proseProjector>,
-): string[] {
-  return entry.examples.map((text, i) => {
+): CssDocEntry["examples"] {
+  return entry.examples.map((example, i) => {
     const originalIndex = exampleIndices[i];
-    const body = original.prose?.find((candidate) => candidate.exampleIndex === originalIndex);
-    return body
-      ? project(
-          text,
-          `examples[${i}]`,
-          body.mode,
-          `examples[${originalIndex}]`,
-          body.inheritedFrom,
-        )!
-      : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
+    const body = original.examples[originalIndex].prose;
+    const origin = original.examples[originalIndex].inheritedFrom ?? body?.inheritedFrom;
+    const sourcePath = `examples[${originalIndex}]`;
+    const path = `examples[${i}]`;
+    return {
+      ...example,
+      text: project(example.text, path, body?.mode ?? "markdown", sourcePath, origin)!,
+      ...(example.prose
+        ? {
+            prose: {
+              ...example.prose,
+              header: project(
+                example.prose.header,
+                `${path}.prose.header`,
+                "plain",
+                `${sourcePath}.prose.header`,
+                origin,
+              )!,
+              text: project(
+                example.prose.text,
+                `${path}.prose.text`,
+                example.prose.mode,
+                `${sourcePath}.prose.text`,
+                origin,
+              )!,
+            },
+          }
+        : {}),
+    };
   });
 }
 
@@ -279,13 +298,8 @@ function fieldOrigin(
 function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions): CssDocEntry {
   const entry = projectPublicEntry(original);
   const exampleIndices = selectExampleIndices(original);
-  const keptExamples = new Set(exampleIndices);
   const proseIndices =
-    original.prose?.flatMap((body, index) =>
-      !body.private && (body.exampleIndex === undefined || keptExamples.has(body.exampleIndex))
-        ? [index]
-        : [],
-    ) ?? [];
+    original.prose?.flatMap((body, index) => (body.private ? [] : [index])) ?? [];
   const project = proseProjector(original, options);
   const members = memberProjectors(project);
   return {

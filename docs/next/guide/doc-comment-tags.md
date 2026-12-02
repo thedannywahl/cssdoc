@@ -120,6 +120,10 @@ in the JSON model.
 Add `{@private}` before the divider to omit an example and its labels from public output. JSON
 serialization can include private examples explicitly with `includePrivate`.
 
+In the JSON model, each example is an object containing `text` and optional `labels`,
+`private`, `prose`, and `inheritedFrom` fields. Labels and privacy travel with their example
+when documentation is inherited.
+
 See [example filtering](/guide/config-reference#example-filtering) to choose which labels appear
 in Markdown, HTML, or editor hovers.
 

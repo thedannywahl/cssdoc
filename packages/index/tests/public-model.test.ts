@@ -27,7 +27,7 @@ test("projects local and inherited fields in their own reference scopes", () => 
   });
   expect(projected.summary).toBe("Local {@link secret | detail}.");
   expect(projected.remarks).toBe("Base detail.");
-  expect(projected.examples).toEqual(["Example detail."]);
+  expect(projected.examples.map((example) => example.text)).toEqual(["Example detail."]);
   expect(projected.prose?.find((body) => body.field === "summary")?.text).toBe(
     "Local {@link secret | detail}.",
   );
@@ -83,6 +83,46 @@ test("projects transitive single-value fields in their original file scope", () 
     inheritedFrom: undefined,
     inheritedFromFile: undefined,
   });
+});
+
+test("retains example privacy, labels, and original scope through multiple inheritance levels", () => {
+  const [base, middle, leaf] = parseCssDocs(
+    `/** @component base
+ * @example docs - Base {@link secret | detail}.
+ * @example internal {@private} - Secret example.
+ */ .base {}
+ /** @component middle
+ * @example demo - Middle.
+ */ .middle {}
+ /** @component leaf
+ * @example test {@private} - Leaf secret.
+ */ .leaf {}`,
+    { deferInheritance: true },
+  );
+  const config = new CssDocConfiguration();
+  const parent = mergeInheritedEntry(
+    { ...middle, source: { file: "middle.css" } },
+    { ...base, source: { file: "base.css" } },
+    config,
+  );
+  const child = mergeInheritedEntry({ ...leaf, source: { file: "leaf.css" } }, parent, config);
+  const secret = createIndex("/** @component secret {@private} */ .secret {}");
+  const contexts: Array<{ path: string; inheritedFromFile?: string }> = [];
+  const [projected] = projectPublicModel([child], {
+    lookupFor: ({ path, inheritedFromFile }) => {
+      contexts.push({ path, inheritedFromFile });
+      return { workspace: { complete: true, sources: [{ index: secret }] } };
+    },
+  });
+  expect(projected.examples.map(({ text, labels }) => ({ text, labels }))).toEqual([
+    { text: "Base detail.", labels: ["docs"] },
+    { text: "Middle.", labels: ["demo"] },
+  ]);
+  expect(projected.examples[0].inheritedFrom).toEqual({ name: "base", file: "base.css" });
+  expect(contexts).toContainEqual({ path: "examples[0]", inheritedFromFile: "base.css" });
+  expect(JSON.stringify(projected)).not.toContain("Secret example");
+  expect(JSON.stringify(projected)).not.toContain("Leaf secret");
+  expect(child.examples.filter((example) => example.private)).toHaveLength(2);
 });
 
 test("projects private links throughout members and structure without mutating the model", () => {

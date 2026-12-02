@@ -104,9 +104,11 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
           name: entry.name,
           summary: entry.summary,
           remarks: entry.remarks,
-          examples: entry.examples,
-          exampleLabels: entry.exampleLabels,
-          privateExamples: entry.privateExamples,
+          examples: entry.examples.map(({ text, labels, private: isPrivate }) => ({
+            text,
+            labels,
+            private: isPrivate,
+          })),
         }));
       expect(snapshot(parseCssDocs(readFileSync(join(root, name), "utf8")))).toEqual(
         snapshot(sourceBefore[name]),

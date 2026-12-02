@@ -758,7 +758,7 @@ test("private example metadata is scoped to the header, including malformed head
  * @example {@private} - hidden
  */
 .card {}`);
-  expect(entry.privateExamples).toEqual([0, 2]);
+  expect(entry.examples.map((example) => example.private ?? false)).toEqual([true, false, true]);
   expect(selectExamples(entry)).toEqual(["{@private} is prose here"]);
   expect(selectExamples(entry, { labels: [] })).toEqual(["{@private} is prose here"]);
   expect(toJson([entry])).not.toContain("malformed but private");
@@ -1271,7 +1271,9 @@ test("the parser preserves list markers in framed and unframed examples", () => 
   const body = "@example\n* First\n  * Second";
   expect(parseDocComment(body).examples).toEqual(["* First\n  * Second"]);
   const css = "/**\n * @component list\n * @example\n * * First\n *   * Second\n */\n.list {}";
-  expect(parseCssDocs(css)[0]?.examples).toEqual(["* First\n  * Second"]);
+  expect(parseCssDocs(css)[0]?.examples.map((example) => example.text)).toEqual([
+    "* First\n  * Second",
+  ]);
 });
 
 test("documentation inheritance fills public base prose and keeps private bases out", () => {
@@ -1381,15 +1383,15 @@ test.each(["append", "prepend"] as const)(
     const projected = projectPublicEntry(child);
     const expected =
       policy === "append" ? ["Base public.", "Child public."] : ["Child public.", "Base public."];
-    expect(projected.examples).toEqual(expected);
-    expect(projected.exampleLabels).toEqual(
-      policy === "append" ? { 0: ["docs"], 1: ["demo"] } : { 0: ["demo"], 1: ["docs"] },
+    expect(projected.examples.map((example) => example.text)).toEqual(expected);
+    expect(projected.examples.map((example) => example.labels)).toEqual(
+      policy === "append" ? [["docs"], ["demo"]] : [["demo"], ["docs"]],
     );
     expect(JSON.stringify(projected)).not.toContain("secret");
-    const exampleBodies = (projected.prose ?? []).filter((body) => body.exampleIndex !== undefined);
+    const exampleBodies = projected.examples.map((example) => example.prose!);
     expect(exampleBodies).toHaveLength(2);
     expect(exampleBodies.map((body) => body.text)).toEqual(
-      exampleBodies.map((body) => projected.examples[body.exampleIndex!]),
+      projected.examples.map((example) => example.text),
     );
   },
 );
@@ -2266,9 +2268,9 @@ test("@example unescapes `\\`` so a fence authored inside a css template becomes
     ".alert {}",
   ].join("\n");
   const [alert] = parseCssDocs(src, { modifierConvention: "rscss" });
-  expect(alert.examples[0]).toContain("```html");
-  expect(alert.examples[0]).not.toContain("\\`"); // the escape is gone; the fence is real
-  expect(alert.examples[0].startsWith("Prose before.")).toBe(true);
+  expect(alert.examples[0].text).toContain("```html");
+  expect(alert.examples[0].text).not.toContain("\\`"); // the escape is gone; the fence is real
+  expect(alert.examples[0].text.startsWith("Prose before.")).toBe(true);
 });
 
 test("native pseudo-elements derive from selectors (allow-list), @pseudo adds prose, ::part stays a shadow part", () => {

@@ -2177,9 +2177,8 @@ function recordExamplesFragment(
     return fragment;
   }
   for (const exampleIndex of examples) {
-    const text = entry.examples[exampleIndex];
-    const prose = entry.prose?.find((body) => body.exampleIndex === exampleIndex);
-    fragment.push("", escapeHoverProse(formatRecordExample(text, prose?.mode)));
+    const example = entry.examples[exampleIndex];
+    fragment.push("", escapeHoverProse(formatRecordExample(example.text, example.prose?.mode)));
   }
   return fragment;
 }

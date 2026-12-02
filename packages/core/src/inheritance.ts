@@ -36,51 +36,28 @@ function inheritSingleField(
   };
 }
 
-/** Pairs each example with its original index and visibility. */
-const examplesFor = (entry: CssDocEntry, origin: "local" | "inherited") =>
-  entry.examples.map((text, index) => ({
-    text,
-    index,
-    origin,
-    labels: entry.exampleLabels?.[index],
-    private: entry.privateExamples?.includes(index) ?? false,
-  }));
-
-/** Merges examples together with the metadata keyed by their original indexes. */
+/** Merges examples while retaining their original author and privacy. */
 function inheritExamples(
   copy: CssDocEntry,
   inherited: CssDocEntry,
   configuration: CssDocConfiguration,
-): { local: Map<number, number>; inherited: Map<number, number> } {
-  const items = mergeInheritedArray(
-    examplesFor(copy, "local"),
-    examplesFor(inherited, "inherited"),
+): void {
+  const source = {
+    name: inherited.name,
+    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+  };
+  const examples = inherited.examples.map((example) => ({
+    ...example,
+    inheritedFrom: example.inheritedFrom ?? source,
+    ...(example.prose
+      ? { prose: { ...example.prose, inheritedFrom: example.prose.inheritedFrom ?? source } }
+      : {}),
+  }));
+  copy.examples = mergeInheritedArray(
+    copy.examples,
+    examples,
     configuration.inheritancePolicy("examples", true),
   );
-  const indices = { local: new Map<number, number>(), inherited: new Map<number, number>() };
-  const labels: Record<number, readonly string[]> = {};
-  const privateExamples: number[] = [];
-  copy.examples = items.map((item, index) => {
-    indices[item.origin].set(item.index, index);
-    if (item.labels) labels[index] = item.labels;
-    if (item.private) privateExamples.push(index);
-    return item.text;
-  });
-  copy.exampleLabels = Object.keys(labels).length > 0 ? labels : undefined;
-  copy.privateExamples = privateExamples.length > 0 ? privateExamples : undefined;
-  return indices;
-}
-
-/** Reindexes example prose, dropping bodies whose examples weren't inherited. */
-function reindexExampleProse(
-  bodies: NonNullable<CssDocEntry["prose"]>,
-  indices: ReadonlyMap<number, number>,
-): NonNullable<CssDocEntry["prose"]> {
-  return bodies.flatMap((body) => {
-    if (body.exampleIndex === undefined) return [body];
-    const exampleIndex = indices.get(body.exampleIndex);
-    return exampleIndex === undefined ? [] : [{ ...body, exampleIndex }];
-  });
 }
 
 /** Identifies remark bodies with an independently configurable kind. */
@@ -182,12 +159,11 @@ function inheritProse(
   copy: CssDocEntry,
   entry: CssDocEntry,
   inherited: CssDocEntry,
-  indices: { local: ReadonlyMap<number, number>; inherited: ReadonlyMap<number, number> },
   configuration: CssDocConfiguration,
 ): void {
   if (!entry.prose && !inherited.prose) return;
-  const local = reindexExampleProse(entry.prose ?? [], indices.local);
-  const inheritedBodies = reindexExampleProse(inherited.prose ?? [], indices.inherited)
+  const local = entry.prose ?? [];
+  const inheritedBodies = (inherited.prose ?? [])
     .filter((body) => shouldInheritProse(body, entry, configuration))
     .map((body) => {
       const inheritedBody = { ...body };
@@ -244,12 +220,12 @@ export function mergeInheritedEntry(
     const policy = configuration.inheritancePolicy(field, true);
     copy[field] = mergeInheritedArray(copy[field] ?? [], inherited[field] ?? [], policy);
   }
-  const exampleIndices = inheritExamples(copy, inherited, configuration);
+  inheritExamples(copy, inherited, configuration);
   copy.related = mergeInheritedArray(
     copy.related,
     inherited.related,
     configuration.inheritancePolicy("related", true),
   );
-  inheritProse(copy, entry, inherited, exampleIndices, configuration);
+  inheritProse(copy, entry, inherited, configuration);
   return copy;
 }

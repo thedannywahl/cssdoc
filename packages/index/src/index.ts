@@ -577,11 +577,11 @@ function authoredTagSupport(
 function authoredExampleLabels(
   canonicalName: string | undefined,
   enabled: boolean,
-  entry: CssDocEntry,
+  doc: ReturnType<typeof parseDocComment>,
   exampleIndex: { value: number },
 ): readonly string[] | undefined {
   if (canonicalName !== "example" || !enabled) return undefined;
-  const labels = entry.exampleLabels?.[exampleIndex.value];
+  const labels = doc.exampleLabels?.[exampleIndex.value];
   exampleIndex.value++;
   return labels;
 }
@@ -592,9 +592,9 @@ function authoredTagProse(
   canonicalName: string | undefined,
   raw: string,
   base: Position | undefined,
-  entry: CssDocEntry,
+  doc: ReturnType<typeof parseDocComment>,
 ): AuthoredDocTag["prose"] | undefined {
-  const body = entry.prose?.find(
+  const body = doc.prose.find(
     (candidate) =>
       candidate.tag === canonicalName &&
       candidate.span.start >= block.start &&
@@ -658,7 +658,7 @@ function authoredDocTag(
   raw: string,
   base: Position | undefined,
   configuration: CssDocConfiguration,
-  entry: CssDocEntry,
+  doc: ReturnType<typeof parseDocComment>,
   exampleIndex: { value: number },
 ): AuthoredDocTag {
   const { name, tagEnd } = authoredDocTagName(block.text);
@@ -666,11 +666,11 @@ function authoredDocTag(
   const canonicalName = definition?.canonicalName;
   const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
   const support = authoredTagSupport(definition, configuration, remarkKind);
-  const exampleLabels = authoredExampleLabels(canonicalName, support.enabled, entry, exampleIndex);
+  const exampleLabels = authoredExampleLabels(canonicalName, support.enabled, doc, exampleIndex);
   const headerText = authoredTagHeaderText(block);
   const start = base ? sourcePositionAt(raw, block.start, base) : undefined;
   const end = base ? sourcePositionAt(raw, block.end, base) : undefined;
-  const prose = authoredTagProse(block, canonicalName, raw, base, entry);
+  const prose = authoredTagProse(block, canonicalName, raw, base, doc);
   return {
     name,
     ...(canonicalName === undefined ? {} : { canonicalName }),
@@ -696,15 +696,14 @@ function authoredDocTag(
 
 /** Collects tag syntax, configured support, and source ranges for author-side diagnostics. */
 function authoredDocTags(
-  blocks: readonly DocCommentBlock[],
+  doc: ReturnType<typeof parseDocComment>,
   raw: string,
   base: Position | undefined,
   configuration: CssDocConfiguration,
-  entry: CssDocEntry,
 ): AuthoredDocTag[] {
   const exampleIndex = { value: 0 };
-  return blocks.map((block) =>
-    authoredDocTag(block, raw, base, configuration, entry, exampleIndex),
+  return doc.blocks.map((block) =>
+    authoredDocTag(block, raw, base, configuration, doc, exampleIndex),
   );
 }
 
@@ -1355,7 +1354,7 @@ function createBuild(
           },
         }
       : {}),
-    authoredDocTags: authoredDocTags(doc.blocks, raw, sourceBase, activeConfiguration, entry),
+    authoredDocTags: authoredDocTags(doc, raw, sourceBase, activeConfiguration),
     memberSpans: new Map(),
     cssPropertyRegistrations: new Map(),
     scopeOccurrences: [],

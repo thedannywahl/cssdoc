@@ -10,14 +10,13 @@ import type { CssDocEntry } from "../src/model.ts";
 import { parseCssDocs } from "../src/parse.ts";
 
 test("selects labeled and unlabeled examples while always excluding private examples", () => {
-  const examples = ["unlabeled", "docs", "demo", "private"];
-  const publicEntry = { examples };
-  expect(selectExamples(publicEntry)).toBe(examples);
-
   const entry = {
-    examples,
-    exampleLabels: { 1: ["docs"], 2: ["demo"], 3: ["docs"] },
-    privateExamples: [3],
+    examples: [
+      { text: "unlabeled" },
+      { text: "docs", labels: ["docs"] },
+      { text: "demo", labels: ["demo"] },
+      { text: "private", labels: ["docs"], private: true },
+    ],
   };
   expect(selectExamples(entry)).toEqual(["unlabeled", "docs", "demo"]);
   expect(selectExamples(entry, { labels: ["docs"] })).toEqual(["unlabeled", "docs"]);
@@ -25,34 +24,33 @@ test("selects labeled and unlabeled examples while always excluding private exam
   expect(selectExampleIndices(entry, { labels: [], includeUnlabeled: false })).toEqual([]);
 });
 
-test("projects private examples and prose without mutating their original indexes", () => {
+test("projects private examples and prose without mutating their metadata", () => {
   const base = parseCssDocs("/** @component button */\n.button {}")[0];
-  const prose = (text: string, exampleIndex?: number, isPrivate = false) => ({
+  const prose = (text: string, isPrivate = false) => ({
     tag: "example",
     header: "",
     text,
     mode: "plain" as const,
     span: { start: 0, end: text.length },
-    ...(exampleIndex === undefined ? {} : { exampleIndex }),
     ...(isPrivate ? { private: true } : {}),
   });
   const entry: CssDocEntry = {
     ...base,
-    examples: ["secret", "public", "unlabeled"],
-    privateExamples: [0],
-    exampleLabels: { 0: ["private"], 1: ["docs"] },
-    prose: [prose("secret", 0), prose("public", 1), prose("general"), prose("hidden", 2, true)],
+    examples: [
+      { text: "secret", labels: ["private"], private: true, prose: prose("secret") },
+      { text: "public", labels: ["docs"], prose: prose("public") },
+      { text: "unlabeled" },
+      { text: "hidden", prose: prose("hidden", true) },
+    ],
+    prose: [prose("general"), prose("hidden", true)],
   };
   const projected = projectPublicExamples(entry);
-  expect(projected.examples).toEqual(["public", "unlabeled"]);
-  expect(projected.exampleLabels).toEqual({ 0: ["docs"] });
-  expect(projected.privateExamples).toBeUndefined();
-  expect(projected.prose?.map(({ text, exampleIndex }) => ({ text, exampleIndex }))).toEqual([
-    { text: "public", exampleIndex: 0 },
-    { text: "general", exampleIndex: undefined },
+  expect(projected.examples.map(({ text, labels }) => ({ text, labels }))).toEqual([
+    { text: "public", labels: ["docs"] },
+    { text: "unlabeled", labels: undefined },
   ]);
-  expect(entry.examples).toEqual(["secret", "public", "unlabeled"]);
-  expect(entry.exampleLabels).toEqual({ 0: ["private"], 1: ["docs"] });
+  expect(projected.prose?.map(({ text }) => text)).toEqual(["general"]);
+  expect(entry.examples[0]).toMatchObject({ text: "secret", labels: ["private"], private: true });
   expect(projectPublicExamples(base)).toBe(base);
 });
 

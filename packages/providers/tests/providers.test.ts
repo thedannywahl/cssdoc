@@ -568,13 +568,18 @@ test("invalid example headers are diagnosed without losing example bodies", () =
     [4, "example"],
     [6, "example"],
   ]);
-  expect(sourceIndex.records[0].entry.examples).toEqual([
+  expect(sourceIndex.records[0].entry.examples.map((example) => example.text)).toEqual([
     "First.",
     "Hidden.",
     "Valid.",
     "Missing whitespace.",
   ]);
-  expect(sourceIndex.records[0].entry.privateExamples).toEqual([1, 3]);
+  expect(sourceIndex.records[0].entry.examples.map((example) => example.private ?? false)).toEqual([
+    false,
+    true,
+    false,
+    true,
+  ]);
 });
 
 test("empty prose diagnostics respect their tag-scoped severities at tag boundaries", () => {
@@ -803,8 +808,10 @@ test("custom inline metadata enforces configured parent scopes and argument pres
   expect(lintModel(metadataIndex).filter(({ rule }) => rule === "malformed-tag-header")).toEqual(
     [],
   );
-  expect(metadataIndex.records[0].entry.exampleLabels).toEqual({ 0: ["docs"] });
-  expect(metadataIndex.records[0].entry.privateExamples).toEqual([0]);
+  expect(metadataIndex.records[0].entry.examples[0]).toMatchObject({
+    labels: ["docs"],
+    private: true,
+  });
 });
 
 test("tag-scoped severities override general rules for the matching authored tag", () => {

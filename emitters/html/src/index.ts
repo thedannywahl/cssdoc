@@ -452,8 +452,8 @@ function htmlClosingSections(
       "Examples",
       examples
         .map((index) => {
-          const mode = entry.prose?.find((body) => body.exampleIndex === index)?.mode;
-          return renderProse(entry.examples[index], false, mode);
+          const example = entry.examples[index];
+          return renderProse(example.text, false, example.prose?.mode);
         })
         .join("\n"),
     );

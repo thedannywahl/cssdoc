@@ -698,9 +698,11 @@ test("preserves examples and explicit groups in assembled entries", () => {
 `);
   expect(entry.elements?.default.groups).toContain("forms");
   expect(entry.elements?.default.exclude).toContain("button");
-  expect(entry.examples).toContain("Example.");
-  expect(entry.exampleLabels).toBeDefined();
-  expect(entry.privateExamples).toBeDefined();
+  expect(entry.examples[0]).toMatchObject({
+    text: "Example.",
+    labels: ["docs", "demo"],
+    private: true,
+  });
   expect(entry.decorators).toEqual(expect.arrayContaining(["readonly", "sealed", "frozen"]));
 });
 

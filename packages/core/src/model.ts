@@ -419,6 +419,20 @@ export interface CssSourceSpan {
   end: { line: number; column: number };
 }
 
+/** An authored example and the metadata that travels with it during inheritance. */
+export interface CssDocExample {
+  /** Verbatim example body. */
+  text: string;
+  /** Labels used to select this example for an output. */
+  labels?: readonly string[];
+  /** Whether the example is private authoring content. */
+  private?: boolean;
+  /** Original source record when this example was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+  /** Source-preserving prose and its original author. */
+  prose?: Omit<DocCommentProse, "exampleIndex">;
+}
+
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */
 export interface CssDocEntry {
   /** The canonical record name from a record-opening tag, e.g. `button`. */
@@ -440,7 +454,7 @@ export interface CssDocEntry {
     >
   >;
   /** Source-preserving prose and its effective full-core interpretation. */
-  prose?: readonly DocCommentProse[];
+  prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
   /** Which kind of CSS surface this documents (defaults to `component`). */
   kind: CssRecordKind;
   /** The base CSS selector — a class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
@@ -508,12 +522,8 @@ export interface CssDocEntry {
   conditions: CssCondition[];
   /** CSS `@scope` occurrences that enclose this record's rules. */
   scopes: CssScope[];
-  /** `@example` blocks, verbatim. */
-  examples: string[];
-  /** Private `@example` labels, keyed by zero-based index into {@link examples}. */
-  exampleLabels?: Record<number, readonly string[]>;
-  /** Indices of examples marked private; public renderers omit these examples. */
-  privateExamples?: number[];
+  /** `@example` blocks and their own labels and privacy. */
+  examples: CssDocExample[];
   /**
    * The authored `@structure` element tree (top-level nodes), when present. When the `@structure` body
    * uses `@variant` blocks (see {@link structureVariants}), this holds the first variant's nodes only,

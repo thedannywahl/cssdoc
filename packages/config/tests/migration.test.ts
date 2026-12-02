@@ -361,8 +361,8 @@ test("migrates recognized legacy example labels without changing their meaning o
   expect(result.content).toContain(" * labels=[literal] remains example body text.");
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
   const migratedEntry = parseCssDocs(result.content)[0];
-  expect(migratedEntry?.exampleLabels).toEqual({ 0: ["docs", "demo"] });
-  expect(migratedEntry?.examples).toEqual([
+  expect(migratedEntry?.examples[0].labels).toEqual(["docs", "demo"]);
+  expect(migratedEntry?.examples.map((example) => example.text)).toEqual([
     "labels=[literal] remains example body text.\n```html\n<button>Save</button>\n```",
   ]);
 
@@ -393,7 +393,9 @@ test.each([
 
   expect(result.content).toContain(` * ${expected}`);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.examples).toEqual(parseCssDocs(source)[0]?.examples);
+  expect(parseCssDocs(result.content)[0]?.examples.map((example) => example.text)).toEqual(
+    parseCssDocs(source)[0]?.examples.map((example) => example.text),
+  );
 });
 
 test("reports a divider-bearing legacy-looking example header for review", () => {

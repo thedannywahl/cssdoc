@@ -11,6 +11,7 @@ test("keeps the published model schema immutable for each format version", () =>
   const hashes: Readonly<Record<string, string>> = {
     "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
     "1.0.0-preview.6": "ab28c7269a643e48ed5169f5d090754e42e00b0451807610b376a10d9f2308d7",
+    "1.0.0-preview.7": "ab27bb042ec0fcbc6cc11749587f6add8029721f6ca85f5fc433f03436298717",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
@@ -67,15 +68,14 @@ test("validates label uniqueness and stored structure cardinality", () => {
   const [entry] = parseCssDocs("/**\n * @component button\n */\n.button {}");
   const valid = {
     ...entry,
-    exampleLabels: { "0": ["demo", "docs"] },
-    privateExamples: [0],
+    examples: [{ text: "Example", labels: ["demo", "docs"], private: true }],
     structure: [{ selector: ".button", children: [], cardinality: "one-or-more-max-3" }],
   };
   expect(validateCssDocModel([valid])).not.toBeInstanceOf(ArkErrors);
   expect(
-    validateCssDocModel([{ ...valid, exampleLabels: { "0": ["demo", "demo"] } }]),
+    validateCssDocModel([{ ...valid, examples: [{ text: "Example", labels: ["demo", "demo"] }] }]),
   ).toBeInstanceOf(ArkErrors);
-  expect(validateCssDocModel([{ ...valid, privateExamples: [0, 0] }])).toBeInstanceOf(ArkErrors);
+  expect(validateCssDocModel([{ ...valid, examples: ["legacy"] }])).toBeInstanceOf(ArkErrors);
   expect(
     validateCssDocModel([
       { ...valid, structure: [{ selector: ".button", children: [], cardinality: "never" }] },

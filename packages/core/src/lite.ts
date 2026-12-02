@@ -126,6 +126,7 @@ export type {
   CssAnimation,
   CssCondition,
   CssDocEntry,
+  CssDocExample,
   CssElementConstraints,
   CssElementDeclaration,
   CssElementProfile,
