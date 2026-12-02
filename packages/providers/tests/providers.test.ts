@@ -661,6 +661,19 @@ test("modifier header metadata requires appropriate arguments and a deprecation 
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3, 4]);
 });
 
+test("accepts private remarks with and without a kind", () => {
+  const privateIndex = createIndex(`/** @component card - Card.
+ * @remarks {@private} - Secret.
+ * @remarks usage {@private} - Private usage.
+ */
+.card {}`);
+  expect(lintModel(privateIndex).filter(({ rule }) => rule === "invalid-inline-tag")).toEqual([]);
+  expect(privateIndex.entries[0].prose?.filter((body) => body.tag === "remarks")).toMatchObject([
+    { private: true, text: "Secret." },
+    { private: true, text: "Private usage." },
+  ]);
+});
+
 test("element profile metadata requires an identifier", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @element button {@profile} - Invalid profile.

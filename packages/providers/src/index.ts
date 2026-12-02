@@ -144,7 +144,7 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   example: new Set(["private"]),
   annotation: new Set(["private"]),
   ref: new Set(["private"]),
-  remarks: new Set(["for"]),
+  remarks: new Set(["for", "private"]),
 };
 /** Markdown formatting shells that contain no visible prose. */
 const EMPTY_FORMATTING_SHELL: RegExp = /^(?:\*\*\s*\*\*|__\s*__|\*\s*\*|_\s*_)$/u;
