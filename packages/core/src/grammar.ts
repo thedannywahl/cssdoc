@@ -437,7 +437,7 @@ export interface ParsedDoc {
   structureDescription?: string;
   /** The `<replacement>` argument from a `@deprecated` tag. */
   deprecated?: string;
-  /** `@see <ref>` entries. */
+  /** Cross-references retained for compatibility with existing parsed models. */
   see: string[];
   /** Usage prose retained for compatibility with existing parsed models. */
   usage?: string;
@@ -1395,9 +1395,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   deprecated: (doc, rest) => {
     doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
-  },
-  see: (doc, rest) => {
-    doc.see.push(rest.replace(DESCRIPTION_MARKER, ""));
   },
   annotations: (doc, rest) => {
     for (const row of parseAnnotationsBody(rest)) doc.annotations.set(row.ref, row.text);

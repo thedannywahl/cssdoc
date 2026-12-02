@@ -403,9 +403,6 @@ RemarksTag :
 TodoTag :
     `@todo` WhiteSpace Separator WhiteSpace? Description
 
-SeeTag :
-    `@see` WhiteSpace Description
-
 SinceTag :
     `@since` WhiteSpace RecordName
     `@since` WhiteSpace RecordName WhiteSpace Separator WhiteSpace Description
@@ -724,7 +721,6 @@ BlockTag :
     DecoratorTag
     ModifierAnnotationTag
     DeprecatedTag
-    SeeTag
     SinceTag
     GroupTag
     CustomTag

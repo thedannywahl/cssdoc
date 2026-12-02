@@ -252,6 +252,7 @@ const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
   "compat",
   "a11y",
   "accessibility",
+  "see",
 ]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);

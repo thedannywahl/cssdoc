@@ -213,7 +213,7 @@ test("parses annotation references, state descriptions, examples, and membership
  * @ref detail - Extra details.
  * @ref 3. More details.
  * @example docs, demo {@private} - Example body.
- * @see Guide.
+ * @remarks see - Guide.
  */`);
   expect(doc.releaseStage).toBe("beta");
   expect(doc.visibility).toBe("internal");
@@ -233,16 +233,19 @@ test("parses annotation references, state descriptions, examples, and membership
   expect(doc.exampleLabels?.[0]).toEqual(["docs", "demo"]);
   expect(doc.privateExamples).toEqual([0]);
   expect(doc.examples[0]).toBe("Example body.");
-  expect(doc.see).toEqual(["Guide."]);
+  expect(doc.prose.find((item) => item.remarkKind === "see")?.text).toBe("Guide.");
 });
 
-test("removes the prose divider from see text", () => {
+test("removes the prose divider from see remarks", () => {
   const doc = parsePlainDocComment(`/**
  * @component card
- * @see - Guide.
- * @see — Reference.
+ * @remarks see - Guide.
+ * @remarks see — Reference.
  */`);
-  expect(doc.see).toEqual(["Guide.", "Reference."]);
+  expect(doc.prose.filter((item) => item.remarkKind === "see").map((item) => item.text)).toEqual([
+    "Guide.",
+    "Reference.",
+  ]);
 });
 
 test("parses scoped and nested structure references and skips invalid references", () => {

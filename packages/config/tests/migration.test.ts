@@ -811,6 +811,7 @@ test.each([
   "compat",
   "a11y",
   "accessibility",
+  "see",
 ])("reports removed %s tag settings without discarding them", (tag) => {
   const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
   const result = migrateConfigText(source, migrationOptions);
@@ -821,7 +822,7 @@ test.each([
   });
 });
 
-test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility"])(
+test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility", "see"])(
   "reports removed %s configuration without changing its settings",
   (tag) => {
     const source = `{

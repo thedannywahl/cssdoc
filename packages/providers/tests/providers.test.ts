@@ -89,7 +89,7 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test.each(["accessibility", "a11y", "compat", "usage"])(
+test.each(["accessibility", "a11y", "compat", "usage", "see"])(
   "the removed %s tag is diagnosed instead of parsed",
   (tag) => {
     const idx = createIndex(`/** @component card

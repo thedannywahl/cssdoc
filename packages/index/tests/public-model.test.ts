@@ -118,7 +118,7 @@ test("doesn't expose unresolved structured link targets in public prose", () => 
 test("keeps public structured links while projecting missing and private links", () => {
   const index =
     createIndex(`/** @component button - 😀 {@link secret | detail} {@link missing} {@link visible}.
- * @see - More {@link missing | details}.
+ * @remarks see - More {@link missing | details}.
  */ .button {}
 /** @component secret {@private} */ .secret {}
 /** @component visible */ .visible {}`);
@@ -131,7 +131,7 @@ test("keeps public structured links while projecting missing and private links",
   expect(body?.links).toMatchObject([{ label: "visible", status: "resolved" }]);
   const [link] = body!.links!;
   expect(body!.text.slice(link.start, link.end)).toBe("{@link visible}");
-  expect(projected.see[0].text).toBe("More details.");
+  expect(projected.prose?.find((item) => item.remarkKind === "see")?.text).toBe("More details.");
   expect(JSON.stringify(projected)).not.toContain("secret");
 });
 

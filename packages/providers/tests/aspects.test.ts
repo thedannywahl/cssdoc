@@ -130,7 +130,7 @@ test("full record hover renders the available CSS facets", () => {
  * @keyframes fade - Fade.
  * @layer cards - Layer.
  * @media (hover: hover) - Hovering.
- * @see https://example.com
+ * @remarks see - https://example.com
  * @todo Review.
  */
 .card:state(pending)::part(icon)::before {}

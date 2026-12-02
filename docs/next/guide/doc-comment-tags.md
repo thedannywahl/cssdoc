@@ -106,7 +106,8 @@ Use `-` or `—` before prose, even when the tag has no subject. Metadata belong
 divider; text after it is prose. The migrator recognizes older `@summary`, `@usage`, and related
 forms and reports ambiguous conversions for review. It converts `@usage` to `@remarks usage - ...`,
 legacy `@a11y` and
-`@accessibility` blocks to `@remarks a11y - ...`, and `@compat` to `@remarks compat - ...`.
+`@accessibility` blocks to `@remarks a11y - ...`, `@compat` to `@remarks compat - ...`, and `@see`
+to `@remarks see - ...`.
 
 Full core interprets prose as Markdown by default. Configure `plain` or `auto` when needed; the
 lite parser always uses plain prose. Backticked code protects literal inline syntax.

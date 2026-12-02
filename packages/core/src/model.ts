@@ -564,7 +564,7 @@ export interface CssDocEntry {
   structureDescription?: string;
   /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
   deprecated?: string;
-  /** `@see <ref>` cross-references. */
+  /** Cross-references retained for compatibility with existing models. */
   see: CssDocText[];
   /** Usage prose retained for compatibility with existing models. */
   usage?: string;

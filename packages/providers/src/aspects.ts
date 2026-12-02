@@ -2049,6 +2049,8 @@ function recordRemarks(
     entry.prose?.filter(
       (item) =>
         item.tag === "remarks" &&
+        item.remarkKind !== "see" &&
+        item.remarkKind !== "a11y" &&
         !item.private &&
         item.enabled !== false &&
         !spans.has(`${item.span.start}:${item.span.end}`),
@@ -2056,7 +2058,26 @@ function recordRemarks(
   if (bodies.length > 0) {
     return bodies.map((body) => hoverLinkedProse(body, references)).join("\n\n");
   }
-  return targeted.omitRecordRemarks ? undefined : entry.remarks;
+  return targeted.omitRecordRemarks || entry.prose?.some((item) => item.tag === "remarks")
+    ? undefined
+    : entry.remarks;
+}
+
+/** Returns the public bodies of one remark kind for its dedicated hover section. */
+function hoverRemarkKind(
+  entry: RecordHoverEntry,
+  kind: string,
+  references: HoverReferenceContext,
+): string[] {
+  return (entry.prose ?? [])
+    .filter(
+      (body) =>
+        body.tag === "remarks" &&
+        body.remarkKind === kind &&
+        !body.private &&
+        body.enabled !== false,
+    )
+    .map((body) => hoverLinkedProse(body, references));
 }
 
 /** Adds summary, deprecation, remarks, and accessibility fragments. */
@@ -2077,7 +2098,15 @@ function addRecordHoverProse(
   }
   setHoverProse(context, "remarks", "", recordRemarks(entry, context.references));
   if (context.author) addPrivateRemarks(entry, context);
-  setHoverProse(context, "accessibility", context.icon("accessibility"), entry.accessibility);
+  setHoverProse(
+    context,
+    "accessibility",
+    context.icon("accessibility"),
+    [
+      ...(entry.accessibility ? [entry.accessibility] : []),
+      ...hoverRemarkKind(entry, "a11y", context.references),
+    ].join("\n\n"),
+  );
 }
 
 /** Labels private authoring guidance that won't appear in published output. */
@@ -2277,13 +2306,12 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
 
 /** Adds related links and private tasks to the record hover. */
 function addRecordHoverReferences(entry: RecordHoverEntry, context: RecordHoverContext): void {
-  setHoverList(
-    context,
-    "see",
-    "references",
-    "See also",
-    entry.see.map((item) => `- ${escapeHoverProse(item.text)}`),
-  );
+  setHoverList(context, "see", "references", "See also", [
+    ...entry.see.map((item) => `- ${escapeHoverProse(item.text)}`),
+    ...hoverRemarkKind(entry, "see", context.references).map(
+      (text) => `- ${escapeHoverProse(text)}`,
+    ),
+  ]);
   setHoverList(
     context,
     "todos",

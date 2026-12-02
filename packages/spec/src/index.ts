@@ -113,7 +113,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Marks the record deprecated, with an optional replacement note.",
   },
   { name: "example", kind: "block", allowMultiple: true, description: "A usage example." },
-  { name: "see", kind: "block", allowMultiple: true, description: "A related link or reference." },
   { name: "since", kind: "block", description: "The version the record was introduced in." },
   { name: "group", kind: "block", description: "Groups the record under a category heading." },
   // Annotation legends + local references.
