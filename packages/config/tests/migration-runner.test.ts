@@ -660,7 +660,7 @@ test("migrates static host configs and reports dynamic configs in a host-specifi
     );
     expect(result.report.files).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: "eslint.config.json", status: "migrated" }),
+        expect.objectContaining({ path: "eslint.config.json", status: "needs-review" }),
         expect.objectContaining({
           path: "eslint.config.js",
           status: "needs-review",

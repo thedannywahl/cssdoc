@@ -51,6 +51,11 @@ export default [...cssdoc.configs.recommended];
 Run `npx eslint button.css`. To check the classes used in HTML or JSX, see
 [consumer-side class checks](/guide/lint-reference#class-usage).
 
+The recommended preset maps cssdoc error and warning diagnostics to matching ESLint severities.
+Set individual cssdoc rule severities in `cssdoc.json`. The former `strict` and `relaxed` presets
+were removed; use `recommended` with your chosen cssdoc severities instead. If you configure
+`cssdoc/doc-errors` and `cssdoc/doc-warnings` manually, give both rules identical options.
+
 ## Set rule severity
 
 To require summaries, add this to `cssdoc.json` beside your stylesheet:

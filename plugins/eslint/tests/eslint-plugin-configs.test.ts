@@ -1,7 +1,6 @@
-import { AUTHOR_RULE_NAMES } from "@cssdoc/core";
 /**
  * Tests for @eslint/css 2.0:
- * - Preset configurations (recommended, strict, relaxed, classUsage, full)
+ * - Preset configurations (recommended, classUsage, full)
  * - New cssdoc-specific rules (require-component-docs, valid-custom-properties)
  * - Configuration structure and plugin interface
  */
@@ -25,14 +24,6 @@ function record(value: unknown): Record<string, unknown> {
 
 test("plugin.configs.recommended is an array", () => {
   expect(Array.isArray(plugin.configs.recommended)).toBe(true);
-});
-
-test("plugin.configs.strict is an array", () => {
-  expect(Array.isArray(plugin.configs.strict)).toBe(true);
-});
-
-test("plugin.configs.relaxed is an array", () => {
-  expect(Array.isArray(plugin.configs.relaxed)).toBe(true);
 });
 
 test("plugin.configs.classUsage is a function", () => {
@@ -59,32 +50,13 @@ test("plugin.configs.recommended includes cssdoc plugin", () => {
   expect(config.language).toBe("css/css");
 });
 
-test("plugin.configs.recommended includes valid-doc-comments rule", () => {
+test("plugin.configs.recommended maps cssdoc severities to ESLint severities", () => {
   const rules = record(plugin.configs.recommended[0].rules);
-  expect(rules["cssdoc/valid-doc-comments"]).toBe("warn");
+  expect(rules["cssdoc/doc-errors"]).toBe("error");
+  expect(rules["cssdoc/doc-warnings"]).toBe("warn");
+  expect(plugin.configs.strict).toBeUndefined();
+  expect(plugin.configs.relaxed).toBeUndefined();
 });
-
-test("plugin.configs.strict includes error-level doc-comment rule", () => {
-  const rules = record(plugin.configs.strict[0].rules);
-  expect(rules["cssdoc/valid-doc-comments"]).toBeDefined();
-  const ruleConfig: unknown = Array.isArray(rules["cssdoc/valid-doc-comments"])
-    ? rules["cssdoc/valid-doc-comments"][0]
-    : rules["cssdoc/valid-doc-comments"];
-  expect(ruleConfig).toBe("error");
-});
-
-test.each(["recommended", "strict", "relaxed"] as const)(
-  "the %s doc-comment preset only configures authoring rules",
-  (preset) => {
-    const config: unknown = plugin.configs[preset][0].rules?.["cssdoc/valid-doc-comments"];
-    if (!Array.isArray(config) || config[1] === undefined) return;
-    const options = record(config[1]);
-    if (options.rules === undefined) return;
-    for (const name of Object.keys(record(options.rules))) {
-      expect(AUTHOR_RULE_NAMES).toContain(name);
-    }
-  },
-);
 
 test("plugin.configs.classUsage() returns config for JS and HTML files", () => {
   const result = plugin.configs.classUsage();
@@ -291,16 +263,16 @@ test("valid-custom-properties applies each declared syntax on repeated visits", 
 
 // ── Verify Schemas Are Complete ─────────────────────────────────────────────────
 
-test("valid-doc-comments schema has proper structure", () => {
-  const rule = plugin.rules["valid-doc-comments"];
+test.each(["doc-errors", "doc-warnings"])("%s schema has proper structure", (name) => {
+  const rule = plugin.rules[name];
   const schema = record(rule.meta.schema[0]);
   expect(schema.type).toBe("object");
   expect(schema.properties).toBeDefined();
   expect(schema.additionalProperties).toBe(false);
 });
 
-test("valid-doc-comments schema has all expected properties", () => {
-  const rule = plugin.rules["valid-doc-comments"];
+test.each(["doc-errors", "doc-warnings"])("%s schema has all expected properties", (name) => {
+  const rule = plugin.rules[name];
   const properties = record(record(rule.meta.schema[0]).properties);
   expect(properties.rules).toBeDefined();
   expect(properties.modifierConvention).toBeDefined();
@@ -338,7 +310,8 @@ test("valid-class-usage schema has modifierConvention property", () => {
 // ── Plugin Rules Export ─────────────────────────────────────────────────────────────────────────
 
 test("plugin.rules has all expected rules", () => {
-  expect(plugin.rules["valid-doc-comments"]).toBeDefined();
+  expect(plugin.rules["doc-errors"]).toBeDefined();
+  expect(plugin.rules["doc-warnings"]).toBeDefined();
   expect(plugin.rules["valid-class-usage"]).toBeDefined();
   expect(plugin.rules["require-component-docs"]).toBeDefined();
   expect(plugin.rules["valid-custom-properties"]).toBeDefined();

@@ -1196,10 +1196,11 @@ test.each(["eslint", "stylelint"] as const)(
     expect(result.content).toContain('"undocumented-surface": "warn"');
     expect(result.content).not.toContain('"private-member-orphaned"');
     expect(result.content).not.toContain('"undocumented-modifier"');
-    expect(result.report.files[0]).toMatchObject({
-      status: "needs-review",
-      issues: [expect.objectContaining({ code: "unsupported-config-setting" })],
-    });
+    expect(result.report.files[0]?.status).toBe("needs-review");
+    expect(result.report.files[0]?.issues[0]?.code).toBe("unsupported-config-setting");
+    expect(result.report.files[0]?.issues.slice(1).map((issue) => issue.code)).toEqual(
+      host === "eslint" ? ["manual-integration-update"] : [],
+    );
     const issue = result.report.files[0]?.issues[0];
     expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe('"unknown-modifier"');
   },
@@ -1267,7 +1268,10 @@ test.each([
       path,
     });
 
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(result.report.files[0]?.status).toBe(host === "eslint" ? "needs-review" : "migrated");
+    expect(result.report.files[0]?.issues.map((issue) => issue.code)).toEqual(
+      host === "eslint" ? ["manual-integration-update"] : [],
+    );
     expect(result.content).not.toContain('"undocumented-modifier"');
     expect(result.content).not.toContain('"undocumented-part"');
     expect(parse(result.content)).toMatchObject(
@@ -1284,6 +1288,24 @@ test.each([
     );
   },
 );
+
+test("reports removed ESLint presets and wrapper references in static configs", () => {
+  const source = JSON.stringify({
+    extends: ["plugin:cssdoc/strict", "plugin:cssdoc/relaxed"],
+    rules: { "cssdoc/valid-doc-comments": "warn" },
+  });
+  const result = migrateCssDocHostConfigText(source, {
+    host: "eslint",
+    sourceVersion: "0.20.x",
+    path: "eslint.config.json",
+  });
+  expect(result.report.files[0]?.issues.map((issue) => issue.code)).toEqual([
+    "manual-integration-update",
+    "manual-integration-update",
+    "manual-integration-update",
+  ]);
+  expect(result.content).toBe(source);
+});
 
 test("migrates deterministic legacy settings while preserving JSONC comments", () => {
   const source = `{

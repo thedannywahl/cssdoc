@@ -1,8 +1,8 @@
 /**
  * `@cssdoc/eslint-plugin` — ESLint rules for CSS documentation.
  *
- * - `cssdoc/valid-doc-comments` (on the `@eslint/css` language) checks the stylesheet's own
- *   doc-comment hygiene via `@cssdoc/lint-core`.
+ * - `cssdoc/doc-errors` and `cssdoc/doc-warnings` (on the `@eslint/css` language) check the
+ *   stylesheet's own doc-comment hygiene via `@cssdoc/lint-core`.
  * - `cssdoc/valid-class-usage` (on JS/JSX and HTML) checks that the classes consumers apply — including
  *   chained modifiers like `class="btn -color-secondary"` — match the documented CSS surface, via
  *   `@cssdoc/providers`. Point it at your CSS with the `css` option. In JSX it reads dynamic bindings
@@ -164,14 +164,12 @@ interface Plugin {
   rules: Record<string, RuleModule>;
   configs: Record<string, Linter.Config[] | ConfigFactory> & {
     recommended: Linter.Config[];
-    strict: Linter.Config[];
-    relaxed: Linter.Config[];
     classUsage: ConfigFactory;
     full: ConfigFactory;
   };
 }
 
-// ── cssdoc/valid-doc-comments (author-side, @eslint/css) ─────────────────────────────────────────
+// ── CSS documentation diagnostics (author-side, @eslint/css) ─────────────────────────────────────
 
 /** Holds configuration for author-side doc-comment validation. */
 interface DocCommentsOptions {
@@ -182,59 +180,102 @@ interface DocCommentsOptions {
   structureIgnore?: string[];
 }
 
-/** Validates CSS documentation comments through the lint-core rules. */
-const validDocComments: RuleModule = {
-  meta: {
-    type: "problem",
-    docs: { description: "Enforce CSS doc-comment hygiene (@cssdoc/lint-core rules)." },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          rules: { type: "object" },
-          ruleSeveritiesByTag: { type: "object" },
-          modifierConvention: { type: ["string", "object"] },
-          naming: { type: "object" },
-          structureIgnore: { type: "array", items: { type: "string" } },
-        },
-        additionalProperties: false,
-      },
-    ],
-  },
-  create(rawContext) {
-    const context = ruleContext(rawContext);
-    const options = (context.options[0] ?? {}) as DocCommentsOptions;
-    // Load the nearest `cssdoc.json` (from the linted file's folder) as the config base; inline options
-    // override it. `toConfiguration()` also carries custom tags to the parser.
-    const configFile = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
-    return {
-      StyleSheet(): void {
-        const violations = lintCssDocs(
-          context.sourceCode.text,
-          lintOptionsForFile(configFile, context.filename, {
-            ...options,
-            providerEntries: resolveProvidersOrThrow(configFile).entries,
-          }),
-        );
-        for (const violation of violations) {
-          // A full span narrows the reported range to the offending rule/tag; without one, fall back
-          // to the record's line (ESLint then highlights just that line's first token). PostCSS
-          // columns are 1-based; ESLint's are 0-based.
-          const loc = violation.span
-            ? {
-                start: { line: violation.span.start.line, column: violation.span.start.column - 1 },
-                end: { line: violation.span.end.line, column: violation.span.end.column - 1 },
-              }
-            : { line: violation.line, column: 0 };
-          context.report({
-            loc,
-            message: `[${violation.rule}] ${violation.message}`,
-          });
-        }
-      },
+/** Shares one lint pass between the two severity-specific ESLint rules. */
+const docLintCache = new WeakMap<
+  RuleContext["sourceCode"],
+  { optionsKey: string; violations: ReturnType<typeof lintCssDocs> }
+>();
+
+/** Serializes host options independently of object key order. */
+function docOptionsKey(options: DocCommentsOptions): string {
+  return JSON.stringify(options, (_key, value: unknown) =>
+    isRecord(value) && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)))
+      : value,
+  );
+}
+
+/** Runs or reuses the authoring lint pass for this source and shared host options. */
+function docViolations(
+  context: RuleContext,
+  configFile: CssDocConfigFile,
+  options: DocCommentsOptions,
+): ReturnType<typeof lintCssDocs> {
+  const optionsKey = docOptionsKey(options);
+  let cached = docLintCache.get(context.sourceCode);
+  if (cached && cached.optionsKey !== optionsKey) {
+    docLintCache.delete(context.sourceCode);
+    throw new Error("cssdoc/doc-errors and cssdoc/doc-warnings must use identical options.");
+  }
+  if (!cached) {
+    cached = {
+      optionsKey,
+      violations: lintCssDocs(
+        context.sourceCode.text,
+        lintOptionsForFile(configFile, context.filename, {
+          ...options,
+          providerEntries: resolveProvidersOrThrow(configFile).entries,
+        }),
+      ),
     };
-  },
-};
+    docLintCache.set(context.sourceCode, cached);
+  }
+  return cached.violations;
+}
+
+/** Reports one diagnostic, converting PostCSS's one-based columns to ESLint's zero-based columns. */
+function reportDocViolation(
+  context: RuleContext,
+  violation: ReturnType<typeof lintCssDocs>[number],
+): void {
+  const loc = violation.span
+    ? {
+        start: { line: violation.span.start.line, column: violation.span.start.column - 1 },
+        end: { line: violation.span.end.line, column: violation.span.end.column - 1 },
+      }
+    : { line: violation.line, column: 0 };
+  context.report({ loc, message: `[${violation.rule}] ${violation.message}` });
+}
+
+/** Creates an authoring rule for one resolved cssdoc severity. */
+function docCommentsRule(severity: "error" | "warning"): RuleModule {
+  return {
+    meta: {
+      type: "problem",
+      docs: { description: `Report CSS documentation ${severity} diagnostics.` },
+      schema: [
+        {
+          type: "object",
+          properties: {
+            rules: { type: "object" },
+            ruleSeveritiesByTag: { type: "object" },
+            modifierConvention: { type: ["string", "object"] },
+            naming: { type: "object" },
+            structureIgnore: { type: "array", items: { type: "string" } },
+          },
+          additionalProperties: false,
+        },
+      ],
+    },
+    create(rawContext) {
+      const context = ruleContext(rawContext);
+      const options = (context.options[0] ?? {}) as DocCommentsOptions;
+      // Load the nearest `cssdoc.json` (from the linted file's folder) as the config base; inline options
+      // override it. `toConfiguration()` also carries custom tags to the parser.
+      const configFile = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
+      return {
+        StyleSheet(): void {
+          for (const violation of docViolations(context, configFile, options)) {
+            if (violation.severity === severity) reportDocViolation(context, violation);
+          }
+        },
+        "StyleSheet:exit"(): void {
+          docLintCache.delete(context.sourceCode);
+        },
+      };
+    },
+  };
+}
 
 // ── cssdoc/valid-class-usage (consumer-side, JSX + HTML) ──────────────────────────────────────────
 
@@ -637,15 +678,14 @@ const validCustomProperties: RuleModule = {
 const plugin: Plugin = {
   meta: { name: packageMetadata.name, version: packageMetadata.version },
   rules: {
-    "valid-doc-comments": validDocComments,
+    "doc-errors": docCommentsRule("error"),
+    "doc-warnings": docCommentsRule("warning"),
     "valid-class-usage": validClassUsage,
     "require-component-docs": requireComponentDocs,
     "valid-custom-properties": validCustomProperties,
   },
   configs: {
     recommended: [],
-    strict: [],
-    relaxed: [],
     classUsage,
     full,
   },
@@ -661,39 +701,8 @@ plugin.configs.recommended = [
     plugins: { css, cssdoc: plugin },
     language: "css/css",
     rules: {
-      "cssdoc/valid-doc-comments": "warn",
-      // Extend @eslint/css recommended rules
-      ...cssRecommendedRules,
-    },
-  },
-];
-
-/**
- * Strict config: default doc-comment author checks reported as ESLint errors.
- */
-plugin.configs.strict = [
-  {
-    files: ["**/*.css"],
-    plugins: { css, cssdoc: plugin },
-    language: "css/css",
-    rules: {
-      "cssdoc/valid-doc-comments": "error",
-      // Extend @eslint/css recommended rules
-      ...cssRecommendedRules,
-    },
-  },
-];
-
-/**
- * Relaxed config: default doc-comment author checks reported as ESLint warnings.
- */
-plugin.configs.relaxed = [
-  {
-    files: ["**/*.css"],
-    plugins: { css, cssdoc: plugin },
-    language: "css/css",
-    rules: {
-      "cssdoc/valid-doc-comments": "warn",
+      "cssdoc/doc-errors": "error",
+      "cssdoc/doc-warnings": "warn",
       // Extend @eslint/css recommended rules
       ...cssRecommendedRules,
     },

@@ -16,7 +16,7 @@ import { Linter } from "eslint";
 import stylelint from "stylelint";
 import { expect, test } from "vite-plus/test";
 
-import { lintFiles } from "../../../packages/cli/src/index.ts";
+import { lintFiles, runLint } from "../../../packages/cli/src/index.ts";
 import { CssDocLanguageService } from "../../../servers/language-server/src/service.ts";
 import stylelintPlugin, { ruleName } from "../../stylelint/src/index.ts";
 import eslintPlugin from "../src/index.ts";
@@ -314,21 +314,18 @@ test("normalization strips stylelint's rule suffix and surrounding whitespace", 
 function runEslint(fixture: Fixture): Diagnostic[] {
   const filename = fixture.filename ?? resolve(FIXTURES_DIR, "unscoped.css");
   const recommended = eslintPlugin.configs.recommended[0];
+  const options = {
+    ...(fixture.modifierConvention ? { modifierConvention: fixture.modifierConvention } : {}),
+    ...(fixture.naming ? { naming: fixture.naming } : {}),
+  };
   const config: Linter.Config[] = [
     {
       files: ["**/*.css"],
       plugins: { ...recommended.plugins },
       language: "css/css",
       rules: {
-        "cssdoc/valid-doc-comments": [
-          "warn",
-          {
-            ...(fixture.modifierConvention
-              ? { modifierConvention: fixture.modifierConvention }
-              : {}),
-            ...(fixture.naming ? { naming: fixture.naming } : {}),
-          },
-        ],
+        "cssdoc/doc-errors": ["error", options],
+        "cssdoc/doc-warnings": ["warn", options],
       },
     },
   ];
@@ -711,16 +708,16 @@ test("CLI, language service, Stylelint, and ESLint agree on a shared configured 
       }
       const fixture = CROSS_HOST_FILES.find((item) => item.path === path);
       expect(expected.map((diagnostic) => diagnostic.rule)).toEqual(fixture?.expectedRules);
-      expect(
-        hosts[0][1].map(({ severity }) => severity),
-        `${path}: ESLint wrapper severity`,
-      ).toEqual(fixture?.expectedRules.map(() => "warning"));
-      for (const [host, diagnostics] of hosts.slice(1)) {
+      for (const [host, diagnostics] of hosts) {
         expect(
           diagnostics.map(({ severity }) => severity),
           `${path}: ${host} configured severity`,
         ).toEqual(fixture?.expectedSeverities);
       }
+      const eslintExit = hosts[0][1].some(({ severity }) => severity === "error") ? 1 : 0;
+      expect(runLint({ cwd: dir, globs: [path] }).exitCode, `${path}: CLI exit status`).toBe(
+        eslintExit,
+      );
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

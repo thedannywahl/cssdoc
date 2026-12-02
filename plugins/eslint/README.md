@@ -3,7 +3,7 @@
 An [ESLint](https://eslint.org) plugin for CSS documentation, powered by the shared cssdoc language
 core:
 
-- **`cssdoc/valid-doc-comments`** — on the [`@eslint/css`](https://github.com/eslint/css) language,
+- **`cssdoc/doc-errors` and `cssdoc/doc-warnings`** — on the [`@eslint/css`](https://github.com/eslint/css) language,
   checks the stylesheet's own doc-comment hygiene (via [`@cssdoc/lint-core`](../../packages/lint-core)).
 - **`cssdoc/valid-class-usage`** — on JS/JSX and HTML, checks that the classes consumers apply — including
   chained modifiers like `class="btn -color-secondary"` — match the documented CSS surface (via
@@ -24,7 +24,7 @@ npm i -D @html-eslint/parser
 import cssdoc from "@cssdoc/eslint-plugin";
 
 export default [
-  // Lints **/*.css with the CSS language and enables cssdoc/valid-doc-comments.
+  // Lints **/*.css with the CSS language and enables both cssdoc severity rules.
   ...cssdoc.configs.recommended,
 ];
 ```
@@ -41,18 +41,18 @@ export default [
     plugins: { css, cssdoc },
     language: "css/css",
     rules: {
-      "cssdoc/valid-doc-comments": ["warn", { rules: { "missing-summary": false } }],
+      "cssdoc/doc-errors": ["error", { rules: { "missing-summary": false } }],
+      "cssdoc/doc-warnings": ["warn", { rules: { "missing-summary": false } }],
     },
   },
 ];
 ```
 
-`valid-doc-comments` reports every [`@cssdoc/lint-core`](../../packages/lint-core#rules) violation.
-The `recommended`, `strict`, and `relaxed` presets also include `@eslint/css`'s recommended CSS rules
-at their upstream severities. All three use the configured author-side rule defaults; `strict`
-reports cssdoc findings as ESLint errors, while `recommended` and `relaxed` report warnings. They
-don't enable consumer-side class-usage checks. Use the manual configuration above for cssdoc-only
-checks or per-rule overrides.
+The two rules report [`@cssdoc/lint-core`](../../packages/lint-core#rules) violations at their
+configured cssdoc severities and share one lint pass. Give them identical host options; configure
+rule selection and severity in `cssdoc.json`. The `recommended` preset also includes
+`@eslint/css`'s recommended rules at their upstream severities. The former `strict` and `relaxed`
+presets were removed: use `recommended` and set your chosen severities in `cssdoc.json`.
 
 ## Checking class usage (JSX + HTML)
 
@@ -112,7 +112,7 @@ Two things to know:
   an unminified build (or the source stylesheets themselves). This applies under ESLint too, not just
   oxlint.
 
-`cssdoc/valid-doc-comments` (the CSS doc-hygiene rule) is a separate story — it can't run under oxlint
+The CSS doc-hygiene rules can't run under oxlint
 at all; see [the linting guide](https://cssdoc.dev/guide/linting) for why, and for the equivalent
 Stylelint path.
 

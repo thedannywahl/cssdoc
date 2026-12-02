@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as lintCore from "@cssdoc/lint-core";
 import { Linter } from "eslint";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import plugin from "../src/index.ts";
 
@@ -26,7 +27,7 @@ const lint = (code: string): Array<{ ruleId: string | null; message: string }> =
 test("the recommended config reports doc-hygiene violations on a .css file", () => {
   const messages = lint(CSS);
   expect(messages.length).toBeGreaterThan(0);
-  expect(messages.every((m) => m.ruleId === "cssdoc/valid-doc-comments")).toBe(true);
+  expect(messages.every((m) => m.ruleId?.startsWith("cssdoc/doc-"))).toBe(true);
   expect(messages.some((m) => m.message.includes("missing-summary"))).toBe(false);
   expect(
     messages.some(
@@ -48,32 +49,46 @@ test("a fully documented stylesheet produces no messages", () => {
   expect(lint(clean)).toEqual([]);
 });
 
-test.each(["recommended", "strict", "relaxed"] as const)(
-  "the %s preset includes upstream recommended CSS rules",
-  (preset) => {
-    const messages = new Linter().verify(".card {}", plugin.configs[preset], "test.css");
-    expect(
-      messages
-        .filter((message) => message.ruleId === "css/no-empty-blocks")
-        .map((message) => message.severity),
-    ).toEqual([2]);
-  },
-);
+test("the recommended preset includes upstream recommended CSS rules", () => {
+  const messages = new Linter().verify(".card {}", plugin.configs.recommended, "test.css");
+  expect(
+    messages
+      .filter((message) => message.ruleId === "css/no-empty-blocks")
+      .map((message) => message.severity),
+  ).toEqual([2]);
+});
 
-test("strict and relaxed presets report the same authoring findings at their ESLint severity", () => {
-  const linter = new Linter();
-  const findings = (preset: "strict" | "relaxed") =>
-    linter
-      .verify(CSS, plugin.configs[preset], "test.css")
-      .filter((message) => message.ruleId?.startsWith("cssdoc/"));
-  const strict = findings("strict");
-  const relaxed = findings("relaxed");
-  expect(strict.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
-  expect(strict.map((message) => message.message)).toEqual(
-    relaxed.map((message) => message.message),
-  );
-  expect(strict.every((message) => message.severity === 2)).toBe(true);
-  expect(relaxed.every((message) => message.severity === 1)).toBe(true);
+test("the two severity rules share one lint pass and release it after each run", () => {
+  const spy = vi.spyOn(lintCore, "lintCssDocs");
+  try {
+    const linter = new Linter();
+    linter.verify(CSS, plugin.configs.recommended, "test.css");
+    expect(spy).toHaveBeenCalledTimes(1);
+    linter.verify(CSS, plugin.configs.recommended, "test.css");
+    expect(spy).toHaveBeenCalledTimes(2);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("rejects differing severity-rule options instead of producing inconsistent diagnostics", () => {
+  const [recommended] = plugin.configs.recommended;
+  expect(() =>
+    new Linter().verify(
+      CSS,
+      [
+        {
+          ...recommended,
+          rules: {
+            ...recommended.rules,
+            "cssdoc/doc-errors": ["error", { rules: { "missing-summary": "error" } }],
+            "cssdoc/doc-warnings": ["warn", { rules: { "missing-summary": "off" } }],
+          },
+        },
+      ],
+      "test.css",
+    ),
+  ).toThrow("must use identical options");
 });
 
 test("the rule passes configured rule options to authoring checks", () => {
@@ -103,7 +118,14 @@ test("the rule accepts tag-scoped severities in host options", () => {
       ...recommended,
       rules: {
         ...recommended.rules,
-        "cssdoc/valid-doc-comments": [
+        "cssdoc/doc-errors": [
+          "error",
+          {
+            modifierConvention: "bem",
+            ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
+          },
+        ],
+        "cssdoc/doc-warnings": [
           "warn",
           {
             modifierConvention: "bem",
@@ -142,15 +164,20 @@ test("host rules supersede config tag severities, and host tag severities win la
             ...recommended,
             rules: {
               ...recommended.rules,
-              "cssdoc/valid-doc-comments": [
-                "warn",
-                {
-                  rules: { "since-format": "off" },
-                  ...(tagOverride
-                    ? { ruleSeveritiesByTag: { "@since": { "since-format": "error" } } }
-                    : {}),
-                },
-              ],
+              ...Object.fromEntries(
+                ["doc-errors", "doc-warnings"].map((rule) => [
+                  `cssdoc/${rule}`,
+                  [
+                    rule === "doc-errors" ? "error" : "warn",
+                    {
+                      rules: { "since-format": "off" },
+                      ...(tagOverride
+                        ? { ruleSeveritiesByTag: { "@since": { "since-format": "error" } } }
+                        : {}),
+                    },
+                  ],
+                ]),
+              ),
             },
           },
         ],
@@ -177,7 +204,11 @@ test.each([
       [
         {
           ...recommended,
-          rules: { ...recommended.rules, "cssdoc/valid-doc-comments": ["warn", options] },
+          rules: {
+            ...recommended.rules,
+            "cssdoc/doc-errors": ["error", options],
+            "cssdoc/doc-warnings": ["warn", options],
+          },
         },
       ],
       "test.css",

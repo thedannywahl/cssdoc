@@ -3212,6 +3212,53 @@ function reportUnknownHostRuleOptions(
   }
 }
 
+/** Reports ESLint rule and preset names removed by the 1.0 severity split. */
+function reportRemovedEslintIntegration(
+  source: string,
+  value: unknown,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+  at: JSONPath = [],
+): void {
+  if (
+    typeof value === "string" &&
+    ["cssdoc/strict", "cssdoc/relaxed", "plugin:cssdoc/strict", "plugin:cssdoc/relaxed"].includes(
+      value,
+    )
+  ) {
+    issues.push(
+      migrationIssue(
+        path,
+        "manual-integration-update",
+        `Replace the removed ESLint ${value} preset with recommended and set rule severities in cssdoc.json.`,
+        sourceRange(source, at),
+      ),
+    );
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) =>
+      reportRemovedEslintIntegration(source, item, path, issues, [...at, index]),
+    );
+    return;
+  }
+  if (!isRecord(value)) return;
+  for (const [key, item] of Object.entries(value)) {
+    const itemPath = [...at, key];
+    if (key === "cssdoc/valid-doc-comments" && at.at(-1) === "rules") {
+      issues.push(
+        migrationIssue(
+          path,
+          "manual-integration-update",
+          "Replace ESLint cssdoc/valid-doc-comments with cssdoc/doc-errors and cssdoc/doc-warnings; configure both with identical options and set cssdoc severities in cssdoc.json.",
+          sourceKeyRange(source, itemPath) ?? sourceRange(source, itemPath),
+        ),
+      );
+    }
+    reportRemovedEslintIntegration(source, item, path, issues, itemPath);
+  }
+}
+
 /** Migrates supported rule options and records invalid JSONC without changing it. */
 function migrateHostConfigContent(
   source: string,
@@ -3241,6 +3288,9 @@ function migrateHostConfigContent(
       options.path,
       issues,
     );
+    if (options.host === "eslint") {
+      reportRemovedEslintIntegration(content, migratedValue, options.path, issues);
+    }
   }
   return content;
 }
