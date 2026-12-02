@@ -133,7 +133,9 @@ inherited layer. It discovers newly added or removed nearer configs on each look
 Import the migration APIs from `@cssdoc/config/migrate`.
 
 `migrateConfigText(source, { sourceVersion: "0.20.x", path })` returns proposed JSONC and a
-versioned report without writing files. It adds `configVersion: 1` and converts legacy
+versioned report without writing files. It adds `configVersion: 1` as the first property, pins
+cssdoc-hosted schema URLs to the migrating package's release, and leaves custom schema URLs intact.
+It preserves JSONC comments and converts legacy
 example-filter `null` values to `"all"`. It also renames `private-member-orphaned` in global and
 file-scoped rule maps, reporting conflicting old and new severities instead of choosing one. It
 marks ambiguous `demo` sections, section names whose 1.0 renderer conversion isn't available yet,

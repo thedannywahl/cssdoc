@@ -6,6 +6,7 @@ import { applyDirectives } from "@cssdoc/providers";
 import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
+import packageMetadata from "../package.json" with { type: "json" };
 import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
@@ -1260,6 +1261,35 @@ test("migrates deterministic legacy settings while preserving JSONC comments", (
     issues: [],
   });
   expect(result.report.files[0].beforeSha256).not.toBe(result.report.files[0].afterSha256);
+});
+
+test.each([
+  "https://cssdoc.dev/cssdoc.schema.json",
+  "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+])("pins cssdoc-owned schema %s to the migrating package release", (schema) => {
+  const source = `{
+  // Schema for editor validation.
+  "$schema": "${schema}",
+  "rules": {}
+}`;
+  const result = migrateConfigText(source, migrationOptions);
+  const parsed: unknown = parse(result.content);
+  if (parsed === null || typeof parsed !== "object" || !("$schema" in parsed)) {
+    throw new TypeError("Expected a migrated config with a schema URL");
+  }
+  expect(Object.keys(parsed)[0]).toBe("configVersion");
+  expect(parsed.$schema).toBe(
+    `https://cssdoc.dev/schemas/${packageMetadata.version}/cssdoc.schema.json`,
+  );
+  expect(result.content).toContain("// Schema for editor validation.");
+  expect(migrateConfigText(result.content, migrationOptions).content).toBe(result.content);
+});
+
+test("leaves a custom config schema URL untouched", () => {
+  const schema = "https://example.test/cssdoc.schema.json";
+  const result = migrateConfigText(JSON.stringify({ $schema: schema }), migrationOptions);
+  expect(parse(result.content)).toMatchObject({ configVersion: 1, $schema: schema });
 });
 
 test("migrates the legacy restriction rule in global and file-scoped settings", () => {

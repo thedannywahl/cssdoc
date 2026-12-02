@@ -34,6 +34,7 @@ import {
 } from "jsonc-parser";
 import { parse as parsePostcss, type AtRule } from "postcss";
 
+import packageMetadata from "../package.json" with { type: "json" };
 import { validateRawConfigSchema } from "./CssDocConfigFile.ts";
 
 /** Source version accepted by the initial config migration. */
@@ -929,10 +930,24 @@ function migrateUnversionedConfig(
   options: CssDocConfigMigrationOptions,
   changes: string[],
 ): string {
-  let content = setValue(source, ["configVersion"], 1);
+  const eol = source.includes("\r\n") ? "\r\n" : "\n";
+  let content = applyEdits(
+    source,
+    modify(source, ["configVersion"], 1, {
+      formattingOptions: { insertSpaces: true, tabSize: 2, eol },
+      getInsertionIndex: () => 0,
+    }),
+  );
   const errors: ParseError[] = [];
   const value: unknown = parse(content, errors, { allowTrailingComma: true });
   if (errors.length === 0 && isRecord(value)) {
+    if (isCssdocSchemaUrl(value.$schema)) {
+      content = setValue(
+        content,
+        ["$schema"],
+        `https://cssdoc.dev/schemas/${packageMetadata.version}/cssdoc.schema.json`,
+      );
+    }
     const { render } = value;
     if (isRecord(render)) content = migrateExampleFilters(content, render);
     content = migrateRuleSettings(content, value, path, issues);
@@ -941,6 +956,15 @@ function migrateUnversionedConfig(
   content = migrateSectionOrder(content, path, issues);
   validateMigratedConfig(content, path, issues);
   return content;
+}
+
+/** Identifies cssdoc's own schema aliases without replacing a user's custom schema. */
+function isCssdocSchemaUrl(value: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    (value === "https://cssdoc.dev/cssdoc.schema.json" ||
+      (value.startsWith("https://cssdoc.dev/schemas/") && value.endsWith("/cssdoc.schema.json")))
+  );
 }
 
 /** Renames exact legacy rules in one general or file-scoped rule map. */
