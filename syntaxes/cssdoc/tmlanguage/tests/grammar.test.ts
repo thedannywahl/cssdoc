@@ -153,6 +153,38 @@ test("inline code hides tags only inside a matched same-line backtick span", asy
   }
 });
 
+test("escaped inline-code openers do not hide tags, but even backslashes allow code", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const code = [
+      "/**",
+      " * \\`{@link visible}`",
+      " * \\\\`{@link hidden}` and {@link visible}",
+      " * \\\\\\`{@link visible}`",
+      " */",
+    ].join("\n");
+    const lines = highlighter.codeToTokensBase(code, {
+      lang: "css",
+      theme: "github-light",
+      includeExplanation: "scopeName",
+    });
+    const tagCount = (line: number) =>
+      lines[line]?.filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+        ),
+      ).length;
+    expect(tagCount(1)).toBe(1);
+    expect(tagCount(2)).toBe(1);
+    expect(tagCount(3)).toBe(1);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test.each([
   "/* cssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
   "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",

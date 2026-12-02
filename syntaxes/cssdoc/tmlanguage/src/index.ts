@@ -171,7 +171,7 @@ function inlineRules(): InjectionGrammar["repository"] {
     "tilde-fence": fenceRule(TILDE_CHAR),
     "inline-code": {
       name: "markup.inline.raw.cssdoc",
-      match: `(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})(?:(?!${COMMENT_END.source}|(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})).)*(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})`,
+      match: `${String.raw`(?<!\\)(?:\\\\)*\K`}(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})(?:(?!${COMMENT_END.source}|(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})).)*(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})`,
     },
     "directive-comment": {
       begin: `(?<=/\\*)[ \\t]*(?=cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$)`,
