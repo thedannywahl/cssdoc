@@ -35,10 +35,10 @@
  * @module \@cssdoc/eslint-plugin
  */
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, extname, resolve } from "node:path";
 
 import type { CssDocConfigFile } from "@cssdoc/config";
-import { createConfigLoader, createProviderLoader } from "@cssdoc/config";
+import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
@@ -140,8 +140,8 @@ function ruleContext(value: unknown): RuleContext {
 
 /** Loads and caches valid configs per source folder. */
 const loadDocConfig = createConfigLoader();
-/** Reuses parsed providers across files. */
-const loadProviders = createProviderLoader();
+/** Reuses parsed project sources and providers across files. */
+const loadProject = createProjectLoader();
 
 /** Describes the metadata and visitor factory for a plugin rule. */
 interface RuleModule {
@@ -210,13 +210,24 @@ function docViolations(
     throw new Error("cssdoc/doc-errors and cssdoc/doc-warnings must use identical options.");
   }
   if (!cached) {
+    const file = context.filename;
+    const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
+    const project = configFile.fileNotFound
+      ? undefined
+      : loadProject(
+          configFile,
+          completeSource ? new Map([[resolve(file), context.sourceCode.text]]) : undefined,
+        );
+    if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
     cached = {
       optionsKey,
       violations: lintCssDocs(
         context.sourceCode.text,
         lintOptionsForFile(configFile, context.filename, {
           ...options,
-          providerEntries: loadProviders(configFile).entries,
+          ...(project
+            ? projectLintContext(project, configFile, file, completeSource)
+            : { referenceScopeComplete: false }),
         }),
       ),
     };

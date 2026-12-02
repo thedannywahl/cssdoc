@@ -1,3 +1,6 @@
+import { dirname, resolve } from "node:path";
+
+import type { CssDocEntry } from "@cssdoc/core";
 import {
   CssDocIndex,
   mergeProjectInheritance,
@@ -22,6 +25,64 @@ export interface CssDocProject extends ProjectInputs {
   linkErrors: ReadonlyArray<EntryLinkDiagnostic & { record: RecordInfo }>;
   /** Lookup appropriate to a prose body's original author. */
   lookupFor: (context: PublicProseContext) => ReferenceLookup;
+}
+
+/** Project inputs used to lint one source against its siblings and providers. */
+export interface ProjectLintContext {
+  /** Source and provider scopes used for reference resolution. */
+  referenceLookup: ReferenceLookup;
+  /** Other project records visible to relationship checks. */
+  siblingEntries: readonly CssDocEntry[];
+  /** Provider records visible to relationship checks. */
+  providerEntries: readonly CssDocEntry[];
+  /** False when the current source isn't fully represented in the project lookup. */
+  referenceScopeComplete: boolean;
+}
+
+/**
+ * Select project context for a linted file, excluding its own records from sibling entries.
+ *
+ * Set `completeSource` to false for partial embedded fragments that can't replace a whole host file.
+ *
+ * @param project - Project resolved with the current source override when available.
+ * @param config - Governing configuration.
+ * @param file - Absolute source filename, when available.
+ * @param completeSource - Whether the project index represents the whole current source.
+ * @returns Inputs for the shared lint pipeline.
+ */
+export function projectLintContext(
+  project: CssDocProject,
+  config: CssDocConfigFile,
+  file: string | undefined,
+  completeSource = true,
+): ProjectLintContext {
+  const root = dirname(config.filePath);
+  const isCurrent = (source: ReferenceSource): boolean =>
+    file !== undefined &&
+    source.sourceKey !== undefined &&
+    resolve(root, source.sourceKey) === resolve(file);
+  const current = project.workspace.sources.find(isCurrent);
+  const complete = completeSource && current !== undefined;
+  const sources = complete
+    ? project.workspace.sources
+    : project.workspace.sources.filter((source) => !isCurrent(source));
+  return {
+    referenceLookup: {
+      providers: project.providers,
+      workspace: {
+        ...project.workspace,
+        sources,
+        complete: project.workspace.complete && complete,
+      },
+    },
+    siblingEntries: sources
+      .filter((source) => !isCurrent(source))
+      .flatMap((source) => source.index.entries),
+    providerEntries: [...project.providers.values()].flatMap((scope) =>
+      scope.sources.flatMap((source) => source.index.entries),
+    ),
+    referenceScopeComplete: complete,
+  };
 }
 
 /** Copies one source index while preserving source spans, matcher, and CSS facts. */

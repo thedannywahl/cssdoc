@@ -8,7 +8,7 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { createConfigLoader, createProjectLoader } from "@cssdoc/config";
+import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
@@ -185,17 +185,7 @@ export function lintFiles(
       }
       const project = loadProject(configFile);
       if (project.messages.length > 0) throw new Error(project.messages.join("\n"));
-      return lintOptionsForFile(configFile, file, {
-        referenceLookup: project,
-        siblingEntries: project.workspace.sources
-          .filter(
-            (source) => resolve(dirname(configFile.filePath), source.sourceKey ?? "") !== file,
-          )
-          .flatMap((source) => source.index.entries),
-        providerEntries: [...project.providers.values()].flatMap((scope) =>
-          scope.sources.flatMap((source) => source.index.entries),
-        ),
-      });
+      return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
     let source = readFileSync(file, "utf8");
     let violations = lintCssDocs(source, optionsForSource());

@@ -344,10 +344,15 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     },
     ruleSeveritiesByTag: options.ruleSeveritiesByTag,
     referenceLookup:
-      options.referenceLookup ??
-      (options.referenceScopeComplete === false
-        ? { workspace: { complete: false, sources: [{ index }] } }
-        : undefined),
+      options.referenceScopeComplete === false
+        ? {
+            ...options.referenceLookup,
+            workspace: {
+              complete: false,
+              sources: [...(options.referenceLookup?.workspace.sources ?? []), { index }],
+            },
+          }
+        : options.referenceLookup,
     parse: options.parse,
   });
   return diagnostics.map((d) => {

@@ -14,9 +14,9 @@
  *
  * @module \@cssdoc/stylelint-plugin
  */
-import { dirname } from "node:path";
+import { dirname, extname, resolve } from "node:path";
 
-import { createConfigLoader, createProviderLoader } from "@cssdoc/config";
+import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
@@ -35,8 +35,8 @@ const utils: typeof stylelint.utils = stylelint.utils;
 
 /** Loads and caches valid configs per source folder. */
 const loadConfig = createConfigLoader();
-/** Reuses parsed providers across files. */
-const loadProviders = createProviderLoader();
+/** Reuses parsed project sources and providers across files. */
+const loadProject = createProjectLoader();
 
 /** The rule name; enable it as `"cssdoc/valid-doc-comments": true` (optionally with rule toggles). */
 export const ruleName = "cssdoc/valid-doc-comments";
@@ -102,13 +102,21 @@ function validateRuleOptions(
 function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
+  const css = root.toString();
+  const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
+  const project = configFile.fileNotFound
+    ? undefined
+    : loadProject(configFile, completeSource ? new Map([[resolve(file), css]]) : undefined);
+  if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
   // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
   // available to the shared parser.
   return lintCssDocs(
-    root.toString(),
+    css,
     lintOptionsForFile(configFile, file, {
       ...secondaryOptions,
-      providerEntries: loadProviders(configFile).entries,
+      ...(project
+        ? projectLintContext(project, configFile, file, completeSource)
+        : { referenceScopeComplete: false }),
     }),
   );
 }

@@ -24,7 +24,9 @@ run the command again to clear the diagnostic.
 
 For cross-file references, the CLI loads the nearest cssdoc config's `sources`. When `sources` is
 omitted, it discovers CSS below that config, excluding generated directories and nested projects.
-Without a config, the CLI can't establish a complete cross-file scope.
+The ESLint and Stylelint adapters use the same project and overlay the current CSS text. A partial
+embedded fragment or a file outside the selected sources has an incomplete reference scope, as does a
+file without a config.
 
 ## Add cssdoc to Stylelint
 

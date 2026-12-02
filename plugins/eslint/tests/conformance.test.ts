@@ -389,6 +389,67 @@ test("the overrides fixture applies its matching rule off-list", async () => {
   expect(diagnostics.some((d) => d.rule === "missing-summary")).toBe(false);
 });
 
+test.each(["explicit", "discovery"])(
+  "CLI, ESLint, and Stylelint use the %s project and live linted source",
+  async (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-hosts-"));
+    try {
+      const file = join(dir, "child.css");
+      const base = join(dir, "base.css");
+      const child = "/** @component child\n * @extends base\n */\n.child {}";
+      writeFileSync(
+        join(dir, "cssdoc.json"),
+        JSON.stringify({
+          configVersion: 1,
+          ...(mode === "explicit" ? { sources: ["*.css"] } : {}),
+        }),
+      );
+      writeFileSync(file, child);
+      writeFileSync(base, "/** @component base */\n.base {}");
+      const fixture: Fixture = { name: "child", filename: file, css: child };
+      const missing = (diagnostics: readonly DiagnosticSignature[]) =>
+        diagnostics.filter(({ rule }) => rule === "reference-not-found");
+      expect(missing(lintFiles(["child.css"], dir)[0].violations)).toEqual([]);
+      expect(missing(runEslint(fixture))).toEqual([]);
+      expect(missing(await runStylelint(fixture))).toEqual([]);
+
+      const edited = { ...fixture, css: child.replace("@extends base", "@extends missing") };
+      expect(missing(runEslint(edited))).toHaveLength(1);
+      expect(missing(await runStylelint(edited))).toHaveLength(1);
+      expect(missing(lintFiles(["child.css"], dir)[0].violations)).toEqual([]);
+
+      writeFileSync(base, "/** @component renamed */\n.renamed {}");
+      expect(missing(lintFiles(["child.css"], dir)[0].violations)).toHaveLength(1);
+      expect(missing(runEslint(fixture))).toHaveLength(1);
+      expect(missing(await runStylelint(fixture))).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("lint hosts don't claim missing references for a file outside the selected sources", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-excluded-source-"));
+  try {
+    const file = join(dir, "child.css");
+    const css = "/** @component child\n * @extends missing\n */\n.child {}";
+    writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":[]}');
+    writeFileSync(file, css);
+    const fixture: Fixture = { name: "child", filename: file, css };
+    for (const diagnostics of [
+      lintFiles(["child.css"], dir)[0].violations,
+      runEslint(fixture),
+      await runStylelint(fixture),
+    ]) {
+      expect(diagnostics).not.toContainEqual(
+        expect.objectContaining({ rule: "reference-not-found" }),
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test.each([
   {
     name: "invalid config",
