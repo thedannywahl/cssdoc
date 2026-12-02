@@ -278,7 +278,11 @@ class LanguageServer {
     const affectedKeys = new Set<string>();
     for (const path of affectedPaths ?? []) {
       const matchingKeys = [...groups].flatMap(([key, group]) =>
-        group.files.includes(path) || group.configFile.filePath === path ? [key] : [],
+        group.files.includes(path) ||
+        group.configFile.filePath === path ||
+        this.configUsesProvider(group.configFile, path)
+          ? [key]
+          : [],
       );
       if (matchingKeys.length === 0) rebuildAll = true;
       for (const key of matchingKeys) affectedKeys.add(key);
@@ -344,11 +348,10 @@ class LanguageServer {
       const path = fsPathOf(uri);
       return path ? [path] : [];
     });
-    const providerChanged = paths.some((path) => this.mayBeProvider(path));
     if (configChanged) this.configFiles.clear();
     this.scheduleRefresh(
       true,
-      !providerChanged && paths.length > 0 ? paths : undefined,
+      !configChanged && paths.length > 0 ? paths : undefined,
       configChanged,
     );
   };
@@ -646,15 +649,17 @@ class LanguageServer {
 
   /** Conservatively includes provider files that may not be project sources. */
   private mayBeProvider(path: string): boolean {
-    return [...this.configFiles.values()].some((config) =>
-      config.providers.some(
-        (provider) =>
-          !provider.path.startsWith(".") ||
-          matchesGlob(
-            path.split(sep).join("/"),
-            resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
-          ),
-      ),
+    return [...this.configFiles.values()].some((config) => this.configUsesProvider(config, path));
+  }
+
+  private configUsesProvider(config: CssDocConfigFile, path: string): boolean {
+    return config.providers.some(
+      (provider) =>
+        !provider.path.startsWith(".") ||
+        matchesGlob(
+          path.split(sep).join("/"),
+          resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
+        ),
     );
   }
 
@@ -1008,7 +1013,7 @@ class LanguageServer {
         this.configFiles.clear();
         this.scheduleRefresh(true, undefined, true);
       } else if (path && this.mayBeProvider(path)) {
-        this.scheduleRefresh();
+        this.scheduleRefresh(true, [path]);
       } else if (path && this.cssPaths.includes(path)) {
         this.scheduleRefresh(false, [path]);
       } else if (path && this.mayBeProjectSource(path)) {
