@@ -228,6 +228,16 @@ interface AuthoredNamingOverride {
   part?: string | null;
 }
 
+/** Applies an optional setting, deleting an inherited value when reset. */
+function mergeSetting<T extends object, K extends keyof T>(
+  target: T,
+  key: K,
+  value: T[K] | null | undefined,
+): void {
+  if (value === null) delete target[key];
+  else if (value !== undefined) target[key] = value;
+}
+
 /** Applies naming conventions and resets in one config layer. */
 function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null): void {
   if (next === null) {
@@ -236,9 +246,7 @@ function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null
     return;
   }
   for (const key of ["component", "part"] as const) {
-    const value = next[key];
-    if (value === null) delete target[key];
-    else if (value !== undefined) target[key] = value;
+    mergeSetting(target, key, next[key]);
   }
 }
 
@@ -301,16 +309,6 @@ function validateRenderDestinations(
   }
 }
 
-/** Applies an optional render setting, removing an inherited value when reset. */
-function mergeRenderSetting<K extends keyof RenderConfig>(
-  target: RenderConfig,
-  key: K,
-  value: RenderConfig[K] | null | undefined,
-): void {
-  if (value === null) delete target[key];
-  else if (value !== undefined) target[key] = value;
-}
-
 /** Render settings that merge independently from destination and example-filter maps. */
 const RENDER_SETTING_KEYS = [
   "includeInternal",
@@ -336,7 +334,7 @@ function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): v
     return;
   }
   const { destinations, exampleFilters, ...settings } = next;
-  for (const key of RENDER_SETTING_KEYS) mergeRenderSetting(target, key, settings[key]);
+  for (const key of RENDER_SETTING_KEYS) mergeSetting(target, key, settings[key]);
   mergeExampleFilters(target, exampleFilters);
   mergeDestinations(target, destinations);
 }
@@ -454,10 +452,8 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
   mergeArrayOption(target, "tagOrder", next.tagOrder);
   mergeArrayOption(target, "propertyNamespaces", next.propertyNamespaces);
   mergeArrayOption(target, "structureIgnore", next.structureIgnore);
-  if (next.propertyNameForm === null) delete target.propertyNameForm;
-  else if (next.propertyNameForm !== undefined) target.propertyNameForm = next.propertyNameForm;
-  if (next.sinceFormat === null) delete target.sinceFormat;
-  else if (next.sinceFormat !== undefined) target.sinceFormat = next.sinceFormat;
+  mergeSetting(target, "propertyNameForm", next.propertyNameForm);
+  mergeSetting(target, "sinceFormat", next.sinceFormat);
 }
 
 /** Applies the lint policies explicitly present in an override block. */
