@@ -7,8 +7,7 @@ const only = (css: string, rule: string): Violation[] =>
 
 const CSS = `
 /**
- * @component slider
- * @summary A slider.
+ * @component slider - A slider.
  * @property --track — the rail.
  */
 @property --track {
@@ -46,8 +45,7 @@ test("check 3: a var() fallback that doesn't match the syntax", () => {
 test("valid values, var() substitution, and CSS-wide keywords are not flagged", () => {
   const ok = `
 /**
- * @component x
- * @summary X.
+ * @component x - X.
  * @property --n — N.
  */
 @property --n {
@@ -71,8 +69,7 @@ test("valid values, var() substitution, and CSS-wide keywords are not flagged", 
 test("properties without a declared syntax are not value-checked", () => {
   const noSyntax = `
 /**
- * @component y
- * @summary Y.
+ * @component y - Y.
  * @property --c — C.
  */
 .y {

@@ -7,8 +7,7 @@ const SCSS = `$brand: #06c;
 @mixin card { border-radius: 4px; }
 
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  * @modifier card--featured — Raised.
  */
 .card {
@@ -46,8 +45,7 @@ test("the scss parser lets parseCssDocs read a component past $vars and @mixin",
 test("the scss parser reads a component past a // line comment", () => {
   const withLineComment = `// a SCSS line comment
 /**
- * @component x
- * @summary s
+ * @component x - s
  */
 .x { color: red; }`;
   const [x] = parseCssDocs(withLineComment, { parse: resolveParser("scss") });
@@ -57,8 +55,7 @@ test("the scss parser reads a component past a // line comment", () => {
 test("the less parser reads a component with less syntax", () => {
   const less = `@brand: #06c;
 /**
- * @component box
- * @summary A container.
+ * @component box - A container.
  */
 .box { color: @brand; }
 `;

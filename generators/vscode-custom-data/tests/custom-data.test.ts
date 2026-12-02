@@ -9,8 +9,7 @@ import { cssCustomData, htmlCustomData, writeVscodeCustomData } from "../src/ind
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button { color: red; }

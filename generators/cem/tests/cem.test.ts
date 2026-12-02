@@ -9,8 +9,7 @@ import { toCem, writeCem } from "../src/index.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @part .icon — A leading glyph (class-based sub-element).
  * @csspart label — The exposed label part.
  * @cssstate loading — Awaiting a response.
