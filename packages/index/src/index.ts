@@ -71,6 +71,7 @@ import {
 import valueParser from "postcss-value-parser";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { resolveEntryProseLinks } from "./projection.ts";
 import {
   entriesForProject,
   projectPublicModel,
@@ -130,6 +131,12 @@ export function projectPublicSnapshot(
   options: Partial<PublicModelOptions> & { includePrivate?: boolean } = {},
 ): readonly CssDocEntry[] {
   if (options.includePrivate) return entries;
+  const lookupFor = options.lookupFor ?? snapshotLookup(entries);
+  return projectPublicModel(entries, { ...options, lookupFor });
+}
+
+/** Builds the fallback lookup for a closed model snapshot. */
+function snapshotLookup(entries: readonly CssDocEntry[]): PublicModelOptions["lookupFor"] {
   const grouped = new Map<string | undefined, CssDocEntry[]>();
   for (const entry of entries) {
     const file = entry.source?.file;
@@ -142,16 +149,37 @@ export function projectPublicSnapshot(
     index: indexFromEntries(group),
     ...(sourceKey === undefined ? {} : { sourceKey }),
   }));
-  return projectPublicModel(entries, {
-    ...options,
-    lookupFor:
-      options.lookupFor ??
-      ((context) => ({
-        workspace: context.inheritedFromProvider
-          ? { complete: false, sources: [] }
-          : { complete: true, sources },
-      })),
+  return (context) => ({
+    workspace: context.inheritedFromProvider
+      ? { complete: false, sources: [] }
+      : { complete: true, sources },
   });
+}
+
+/**
+ * Attach authoring link resolutions to records that don't already have them.
+ *
+ * This retains private content and is not a public projection.
+ */
+export function resolveSnapshotProseLinks(
+  entries: readonly CssDocEntry[],
+  options: Pick<Partial<PublicModelOptions>, "lookupFor" | "configuration"> = {},
+): readonly CssDocEntry[] {
+  if (entries.every(hasResolvedProseLinks)) return entries;
+  const lookupFor = options.lookupFor ?? snapshotLookup(entries);
+  return entries.map((entry) =>
+    hasResolvedProseLinks(entry)
+      ? entry
+      : resolveEntryProseLinks(entry, lookupFor, options.configuration).entry,
+  );
+}
+
+/** Checks whether every source-preserved prose body has a resolution result. */
+function hasResolvedProseLinks(entry: CssDocEntry): boolean {
+  return (
+    (entry.prose ?? []).every((body) => body.links !== undefined) &&
+    entry.examples.every((example) => !example.prose || example.prose.links !== undefined)
+  );
 }
 
 /**

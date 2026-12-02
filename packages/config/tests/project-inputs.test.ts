@@ -57,6 +57,35 @@ test("inherited provider references use the consumer prefix across emitters", ()
   }
 });
 
+test("private authoring output resolves links in a single-source snapshot", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-private-links-"));
+  const css = `/** @component card - See {@link component:secret | Secret}.
+ */ .card {}
+/** @component secret {@private} */ .secret {}`;
+  try {
+    const markdown = buildCssApi({
+      css,
+      sourceKey: "input.css",
+      outDir: join(root, "md"),
+      includePrivate: true,
+      includeInternal: true,
+    });
+    const html = buildHtml({
+      css,
+      sourceKey: "input.css",
+      outDir: join(root, "html"),
+      includePrivate: true,
+      includeInternal: true,
+    });
+    const digest = renderLlms(markdown.entries, { includePrivate: true, includeInternal: true });
+    expect(readFileSync(markdown.pages[0], "utf8")).toContain("[Secret](/secret.md)");
+    expect(readFileSync(html.pages[0], "utf8")).toContain('<a href="./secret.html">Secret</a>');
+    expect(digest).toContain("[Secret](./secret.md)");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Markdown and HTML builds use the resolved project and source-qualified destinations", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-build-"));
   try {

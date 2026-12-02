@@ -22,6 +22,7 @@ import {
   mapProseReferences,
   markdownReference,
   projectPublicSnapshot,
+  resolveSnapshotProseLinks,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
@@ -186,13 +187,16 @@ function projectDigestEntries(
     throw new TypeError("Pass either a project or a separate lookup and configuration, not both.");
   }
   const input = "workspace" in entries ? entriesForProject(entries) : entries;
-  return projectPublicSnapshot(input, {
+  const projection = {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: project?.lookupFor ?? options.lookupFor,
     configuration: project?.configuration ?? options.configuration,
     literalText: (text) => literalMarkdownText(text),
-  });
+  } satisfies Parameters<typeof projectPublicSnapshot>[1];
+  return options.includePrivate
+    ? resolveSnapshotProseLinks(input, projection)
+    : projectPublicSnapshot(input, projection);
 }
 
 /** Appends one record's non-empty facets to the digest. */

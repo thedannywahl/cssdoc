@@ -73,6 +73,10 @@ only when `includePrivate` is requested. Supply `lookupFor` when the snapshot is
 original scope; incomplete lookups still fail. Markdown, HTML, and the LLM digest share this helper.
 All public emitters project private content by default.
 
+`resolveSnapshotProseLinks` attaches authoring link resolutions to an unresolved closed snapshot
+without removing private content. It retains already-resolved records and accepts `lookupFor` for
+prose whose original scope differs from the snapshot.
+
 `renderReference` maps a projected structured link to a safe record-page or URL destination using
 the consumer's output slugs and provider prefixes. It returns a plain label when the destination
 is unavailable or unsafe. Renderers must escape the returned label and URL for their output format.
