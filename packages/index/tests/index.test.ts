@@ -636,6 +636,41 @@ test("selector members match CSS identities against complete original occurrence
   ).toMatchObject({ status: "unavailable" });
 });
 
+test("reference resolution reflects changes to retained occurrence text", () => {
+  const index = createIndex(`/** @component card */
+@media (width > 10px) { .card {} }
+.card {}`);
+  const record = index.records[0];
+  const occurrence = record.mediaOccurrences?.[0];
+  if (!occurrence) throw new Error("Missing media occurrence");
+  const selector: SelectorMemberOccurrence = { kind: "part", selector: ".old" };
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[record, [selector]]]),
+        },
+      ],
+    },
+  };
+  const reference = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.reference;
+  };
+  const media = reference("card#media((width > 10px))");
+  const part = reference("card#part(.old)");
+  expect(resolveMediaMemberReference(media, lookup).status).toBe("resolved");
+  expect(resolveSelectorMemberReference(part, lookup).status).toBe("resolved");
+  occurrence.prelude = "(width > 20px)";
+  selector.selector = ".new";
+  expect(resolveMediaMemberReference(media, lookup).status).toBe("missing");
+  expect(resolveSelectorMemberReference(part, lookup).status).toBe("missing");
+});
+
 test("scope member resolution retains nested CSS occurrences and source spans", () => {
   const css = `/** @component card */
 @scope (.card) to (.end) {

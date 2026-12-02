@@ -400,6 +400,23 @@ type PreparedMemberReference<Key extends { status: "valid" }> =
   | Exclude<MemberRecordResolution, { status: "resolved" }>
   | { status: "resolved"; candidate: ReferenceCandidate; key: Key };
 
+/** Memoized normalization for an occurrence, invalidated if its authored text changes. */
+type OccurrenceKeyCache<Key> = WeakMap<object, { input: string; key: Key }>;
+
+/** Reuses a parsed key while retaining no source occurrences after their index is released. */
+function occurrenceKey<Key>(
+  cache: OccurrenceKeyCache<Key>,
+  occurrence: object,
+  input: string,
+  parseKey: (value: string) => Key,
+): Key {
+  const cached = cache.get(occurrence);
+  if (cached?.input === input) return cached.key;
+  const key = parseKey(input);
+  cache.set(occurrence, { input, key });
+  return key;
+}
+
 /** Classifies a member candidate list by its cardinality. */
 function resolveMemberCandidates<Candidate>(
   candidates: Candidate[],
@@ -432,6 +449,7 @@ function resolvePreludeMember<
   subject: string,
   getOccurrences: (record: RecordInfo) => readonly Occurrence[] | undefined,
   parseKey: (input: string) => Key | { status: "invalid" } | { status: "unsupported" },
+  cache: OccurrenceKeyCache<Key | { status: "invalid" } | { status: "unsupported" }>,
   isIndeterminate: (candidate: Key, subject: Key) => boolean = () => false,
 ):
   | Exclude<MemberRecordResolution, { status: "resolved" }>
@@ -444,7 +462,7 @@ function resolvePreludeMember<
   if (!occurrences) return { status: "unavailable", candidates: [record] };
   const candidates: Array<{ record: ReferenceCandidate; occurrence: Occurrence }> = [];
   for (const occurrence of occurrences) {
-    const candidateKey = parseKey(occurrence.prelude);
+    const candidateKey = occurrenceKey(cache, occurrence, occurrence.prelude, parseKey);
     if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
     if (candidateKey.key === key.key) candidates.push({ record, occurrence });
     else if (isIndeterminate(candidateKey, key)) {
@@ -676,6 +694,18 @@ function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMember
   );
 }
 
+/** Selector kinds use separate caches because their normalization rules differ. */
+const selectorOccurrenceKeys: Record<
+  SelectorMemberOccurrence["kind"],
+  OccurrenceKeyCache<SelectorKey>
+> = {
+  modifier: new WeakMap(),
+  part: new WeakMap(),
+  wrapper: new WeakMap(),
+  state: new WeakMap(),
+  "pseudo-element": new WeakMap(),
+};
+
 /** Finds matching selector occurrences in a complete record source. */
 function resolveSelectorOccurrences(
   record: ReferenceCandidate,
@@ -688,7 +718,12 @@ function resolveSelectorOccurrences(
   const candidates: SelectorMemberCandidate[] = [];
   for (const occurrence of record.selectorMemberOccurrences) {
     if (occurrence.kind !== memberKind) continue;
-    const candidateKey = selectorKey(occurrence.selector, occurrence.kind);
+    const candidateKey = occurrenceKey(
+      selectorOccurrenceKeys[occurrence.kind],
+      occurrence,
+      occurrence.selector,
+      (selector) => selectorKey(selector, occurrence.kind),
+    );
     if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
     if (candidateKey.key === key) candidates.push({ record, occurrence });
   }
@@ -811,6 +846,9 @@ function scopeKey(input: string): SelectorKey {
   }
 }
 
+/** Cached scope prelude keys keyed by source occurrence. */
+const scopeOccurrenceKeys: OccurrenceKeyCache<SelectorKey> = new WeakMap();
+
 /**
  * Resolve a CSS scope using occurrences collected from the record's owned rules.
  *
@@ -831,6 +869,7 @@ export function resolveScopeMemberReference(
     reference.member.subject,
     (record) => record.scopeOccurrences,
     scopeKey,
+    scopeOccurrenceKeys,
   );
 }
 
@@ -1282,6 +1321,13 @@ type QueryKey =
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/** Cached media prelude keys keyed by source occurrence. */
+const mediaOccurrenceKeys: OccurrenceKeyCache<QueryKey> = new WeakMap();
+/** Cached container prelude keys keyed by source occurrence. */
+const containerOccurrenceKeys: OccurrenceKeyCache<QueryKey> = new WeakMap();
+/** Cached supports prelude keys keyed by source occurrence. */
+const supportsOccurrenceKeys: OccurrenceKeyCache<SupportsKey> = new WeakMap();
+
 /** Represents a valid media/container prelude and optional container name. */
 type QueryPrelude =
   | { status: "valid"; containerName?: object }
@@ -1533,6 +1579,7 @@ export function resolveMediaMemberReference(
     reference.member.subject,
     (record) => record.mediaOccurrences,
     (input) => queryKey(input, "media"),
+    mediaOccurrenceKeys,
     (candidate, subject) => candidate.numericKey === subject.numericKey,
   );
 }
@@ -1557,6 +1604,7 @@ export function resolveContainerMemberReference(
     reference.member.subject,
     (record) => record.containerOccurrences,
     (input) => queryKey(input, "container"),
+    containerOccurrenceKeys,
     (candidate, subject) =>
       candidate.opaque || subject.opaque || candidate.numericKey === subject.numericKey,
   );
@@ -1583,6 +1631,7 @@ export function resolveSupportsMemberReference(
     reference.member.subject,
     (record) => record.supportsOccurrences,
     supportsKey,
+    supportsOccurrenceKeys,
     (candidate, subject) => candidate.caseFoldedKey === subject.caseFoldedKey,
   );
 }
