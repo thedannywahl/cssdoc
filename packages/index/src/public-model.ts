@@ -422,15 +422,15 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
 /**
  * Project private content and private-target links without modifying the input model.
  *
- * A caller must supply complete lookups for the original source of every prose field.
- * Unavailable references stop projection rather than publishing an unresolved target.
+ * A caller should supply lookups for the original source of every prose field.
+ * Missing, ambiguous, and unavailable references become literal labels without publishing targets.
  * The returned strings contain literal labels as plain text; they must not be interpreted as
  * Markdown without separately preserving and escaping literal fragments.
  *
  * @param entries - Original records, including private reference targets.
  * @param options - Source lookups and optional rendering of literal labels.
  * @returns Public records with private content and target identities removed.
- * @throws If a referenced target's visibility can't be established.
+ * @throws If a field has conflicting possible prose interpretations.
  */
 export function projectPublicModel(
   entries: readonly CssDocEntry[],
