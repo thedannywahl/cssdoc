@@ -2,10 +2,9 @@ import { createHash } from "node:crypto";
 
 import {
   AUTHOR_RULE_NAMES,
+  type AuthorRuleId,
   collectDocCommentBlocks,
   type DocCommentBlock,
-  LEGACY_RULE_ALIASES,
-  LEGACY_SCOPED_RULE_ALIASES,
   RECORD_TAGS,
 } from "@cssdoc/core/lite";
 import {
@@ -38,6 +37,26 @@ import { parse as parsePostcss, type AtRule } from "postcss";
 
 import packageMetadata from "../package.json" with { type: "json" };
 import { validateRawConfigSchema } from "./CssDocConfigFile.ts";
+
+/** Legacy authoring rules renamed without changing their scope. */
+const LEGACY_RULE_ALIASES: Readonly<Record<string, AuthorRuleId>> = {
+  "private-member-orphaned": "restricted-member-outside-structure",
+};
+
+/** Legacy authoring rules replaced by a rule scoped to specific authored tags. */
+const LEGACY_SCOPED_RULE_ALIASES: Readonly<
+  Record<string, { rule: AuthorRuleId; tags: readonly string[] }>
+> = {
+  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
+  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
+  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
+  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
+  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
+  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
+  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
+};
 
 /** Legacy source versions accepted by the config and source migrators. */
 export type CssDocConfigSourceVersion = "0.18.x" | "0.19.x" | "0.20.x";

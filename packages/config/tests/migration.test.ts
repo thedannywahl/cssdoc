@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 
 import { parseCssDocs } from "@cssdoc/core";
-import { LEGACY_RULE_ALIASES, LEGACY_SCOPED_RULE_ALIASES } from "@cssdoc/core/lite";
 import { applyDirectives } from "@cssdoc/providers";
 import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
@@ -16,6 +15,18 @@ import {
 } from "../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+const legacyScopedRules = {
+  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
+  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
+  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
+  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
+  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
+  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
+  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
+};
 
 test.each(["0.18.x", "0.19.x"] as const)(
   "migrates %s record, selector, stage, and visibility aliases",
@@ -197,7 +208,7 @@ test("does not report a valid migrated surface subject", () => {
 });
 
 test("keeps legacy rule migration and directive scopes aligned with the catalog", () => {
-  for (const [legacy, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
+  for (const [legacy, target] of Object.entries(legacyScopedRules)) {
     const config = migrateConfigText(
       JSON.stringify({ rules: { [legacy]: "error" } }),
       migrationOptions,
@@ -226,7 +237,9 @@ test("keeps legacy rule migration and directive scopes aligned with the catalog"
       ).toHaveLength(1);
     }
   }
-  for (const [legacy, target] of Object.entries(LEGACY_RULE_ALIASES)) {
+  for (const [legacy, target] of Object.entries({
+    "private-member-orphaned": "restricted-member-outside-structure",
+  })) {
     const config = migrateConfigText(
       JSON.stringify({ rules: { [legacy]: "error" } }),
       migrationOptions,
