@@ -3437,6 +3437,52 @@ function inspectPre020Structure(
   }
 }
 
+/** Validates the original source range of a legacy tag. */
+function pre020TagRange(
+  source: string,
+  commentStart: number,
+  block: DocCommentBlock,
+  token: string,
+): { start: number; end: number } {
+  const start = commentStart + block.start;
+  const end = start + token.length;
+  if (source.slice(start, end) !== token) throw new Error("Cannot map legacy tag to source.");
+  return { start, end };
+}
+
+/** Converts unambiguous legacy prose immediately after a structure block. */
+function inspectPre020StructureFollower(
+  source: string,
+  commentStart: number,
+  previous: DocCommentBlock | undefined,
+  block: DocCommentBlock,
+  inRecord: boolean,
+  edits: SourceMigrationEdit[],
+  issues: SourceMigrationIssue[],
+): void {
+  if (
+    !inRecord ||
+    !previous ||
+    firstHeaderToken(previous.text.split("\n", 1)[0].trimEnd()).toLowerCase() !== "@structure"
+  ) {
+    return;
+  }
+  const token = firstHeaderToken(block.text.split("\n", 1)[0].trimEnd());
+  const kind = LEGACY_REMARK_TAGS[token.slice(1).toLowerCase()];
+  if (kind === undefined) return;
+  const { start, end } = pre020TagRange(source, commentStart, block, token);
+  if (!block.text.slice(token.length).trim()) {
+    issues.push({
+      code: "unsupported-legacy-syntax",
+      reason: `The empty legacy ${token} tag after @structure needs manual review.`,
+      start,
+      end,
+    });
+    return;
+  }
+  edits.push({ start, end, text: `@remarks ${kind}${block.header === undefined ? " -" : ""}` });
+}
+
 /** Applies a legacy alias rewrite while retaining its comment-relative source range. */
 function inspectPre020Block(
   source: string,
@@ -3452,9 +3498,7 @@ function inspectPre020Block(
   const name = token.slice(1).toLowerCase();
   const record = inRecord || RECORD_TAG_NAME_SET.has(name) || name === "rule" || name === "layout";
   if (!record || !Object.hasOwn(PRE_020_TAG_REPLACEMENTS, name)) return record;
-  const start = commentStart + block.start;
-  const end = start + token.length;
-  if (source.slice(start, end) !== token) throw new Error("Cannot map legacy tag to source.");
+  const { start, end } = pre020TagRange(source, commentStart, block, token);
   if (conflictingFlags.has(name)) {
     issues.push({
       code: "ambiguous-legacy-syntax",
@@ -3514,8 +3558,10 @@ function inspectPre020Tags(source: string): {
         }
       }
       let inRecord = false;
+      let previous: DocCommentBlock | undefined;
       for (const block of blocks) {
         inspectPre020Structure(block, start, issues);
+        inspectPre020StructureFollower(source, start, previous, block, inRecord, edits, issues);
         inRecord = inspectPre020Block(
           source,
           start,
@@ -3525,6 +3571,7 @@ function inspectPre020Tags(source: string): {
           edits,
           issues,
         );
+        previous = block;
       }
     });
   } catch (error) {

@@ -108,6 +108,37 @@ test.each(["\n", "\r\n"])("does not rewrite ambiguous CSS at-rules in structure 
   expect(result.content.slice(issue.range.start, issue.range.end)).toBe("@a11y");
 });
 
+test.each(["without", "with"])("migrates a legacy remark %s a divider after structure", (form) => {
+  const divider = form === "with" ? " - " : " ";
+  const source = [
+    "/** @component box",
+    " * @structure",
+    " * .box {}",
+    ` * @a11y${divider}Keyboard guidance.`,
+    " * @beta",
+    " */",
+    ".box {}",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "box.css",
+  });
+  expect(result.content).toContain("@remarks a11y - Keyboard guidance.");
+  expect(result.content).toContain("@stage beta");
+  expect(result.report.files[0].issues).toEqual([]);
+});
+
+test("reports an empty legacy remark following structure", () => {
+  const source = "/** @component box\n * @structure\n * .box {}\n * @a11y\n */\n.box {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "box.css",
+  });
+  expect(
+    result.report.files[0].issues.some((issue) => issue.reason.includes("empty legacy @a11y")),
+  ).toBe(true);
+});
+
 test.each(["0.18.x", "0.19.x"] as const)(
   "migrates %s record, selector, stage, and visibility aliases",
   (sourceVersion) => {
