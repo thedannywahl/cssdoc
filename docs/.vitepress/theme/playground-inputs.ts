@@ -25,6 +25,7 @@ export function usePlaygroundInputs<S, N>(
   presets: () => Record<string, Preset>,
   resolveRuleSeverities: (rules?: Record<string, "off" | "warn" | "error">) => S,
   resolveNaming: (naming?: { component?: string; part?: string }) => N,
+  historical = false,
 ): PlaygroundInputs<S, N> {
   const firstPreset = Object.entries(presets()).at(0);
   if (firstPreset === undefined) throw new Error("The playground requires at least one preset.");
@@ -49,6 +50,7 @@ export function usePlaygroundInputs<S, N>(
           rules?: Record<string, "off" | "warn" | "error">;
           naming?: { component?: string; part?: string };
           structureIgnore?: string[];
+          ruleOptions?: { structureIgnore?: string[] | null } | null;
         }
       | undefined;
     // oxlint-enable typescript/no-unsafe-type-assertion
@@ -74,7 +76,9 @@ export function usePlaygroundInputs<S, N>(
       // oxlint-enable typescript/no-unsafe-type-assertion
       severities: resolveRuleSeverities(raw.rules),
       naming: resolveNaming(raw.naming),
-      structureIgnore: raw.structureIgnore ?? [],
+      structureIgnore: historical
+        ? (raw.structureIgnore ?? [])
+        : (raw.ruleOptions?.structureIgnore ?? []),
       error: undefined as string | undefined,
     };
   });

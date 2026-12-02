@@ -1784,7 +1784,14 @@ export function lintModel(
   return applySeverities(
     [
       ...authoredTagDiagnostics(index, ruleOptions),
-      ...record.model(index, naming, structureIgnore, siblingIndex, ruleOptions, referenceLookup),
+      ...record.model(
+        index,
+        naming,
+        structureIgnore ?? ruleOptions?.structureIgnore,
+        siblingIndex,
+        ruleOptions,
+        referenceLookup,
+      ),
       ...modifier.model(index),
       ...part.model(index, naming),
       ...cssPart.model(index),

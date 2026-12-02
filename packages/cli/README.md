@@ -25,7 +25,7 @@ cssdoc lint "src/**/*.css"
 `cssdoc lint --help` for generated command help, and `cssdoc --version` for the installed version.
 
 `cssdoc lint` auto-loads the nearest `cssdoc.jsonc`/`cssdoc.json` per file — honoring `extends`,
-`providers`, rule severities, and `structureIgnore` — exactly as the Stylelint and ESLint plugins do.
+`providers`, rule severities, and `ruleOptions.structureIgnore` — exactly as the Stylelint and ESLint plugins do.
 
 Options:
 

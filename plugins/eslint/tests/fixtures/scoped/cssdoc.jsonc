@@ -2,5 +2,5 @@
   "configVersion": 1,
   "rules": { "surface-not-found": "off" },
   "providers": [{ "path": "./_records.css" }],
-  "structureIgnore": ["legacy-*"],
+  "ruleOptions": { "structureIgnore": ["legacy-*"] },
 }

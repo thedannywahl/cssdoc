@@ -2773,6 +2773,13 @@ test("structure-unknown-selector is order-independent, checks inner :has() targe
   // structureIgnore exempts an external class (literal or glob).
   expect(flags(".list.util-grid")).toEqual(["structure-unknown-selector"]);
   expect(flags(".list.util-grid", ["util-*"])).toEqual([]);
+  const externalIndex = createIndex(doc(".list.util-grid"));
+  const byRule = (structureIgnore?: string[]) =>
+    lintModel(externalIndex, undefined, undefined, structureIgnore, undefined, {
+      structureIgnore: ["util-*"],
+    }).filter((diagnostic) => diagnostic.rule === "structure-unknown-selector");
+  expect(byRule()).toEqual([]);
+  expect(byRule([])).toHaveLength(1);
 });
 
 test("undocumented-surface flags a @csspart without a description", () => {

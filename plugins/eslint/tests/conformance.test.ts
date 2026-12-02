@@ -501,7 +501,7 @@ function createCrossHostService(dir: string): CssDocLanguageService {
         return { ruleOptions: policy.ruleOptions, naming: resolveNaming(policy.naming) };
       },
       naming: resolveNaming(config.naming),
-      structureIgnore: config.structureIgnore,
+      structureIgnore: config.ruleOptions.structureIgnore,
     },
   ]);
   return service;
@@ -514,7 +514,9 @@ const FILE_POLICY_CONFIG = {
     "invalid-surface-subject": "error",
     "since-format": "error",
     "tag-order": "error",
+    "structure-unknown-selector": "error",
   },
+  ruleOptions: { structureIgnore: ["external"] },
   overrides: [
     {
       files: "src/*.css",
@@ -523,8 +525,10 @@ const FILE_POLICY_CONFIG = {
         propertyNamespaces: ["acme"],
         sinceFormat: "semver",
         tagOrder: ["example", "remarks"],
+        structureIgnore: [],
       },
     },
+    { files: "src/reset.css", ruleOptions: { structureIgnore: null } },
   ],
 };
 
@@ -535,6 +539,8 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
  * @cssproperty --other-gap - Gap.
  * @remarks usage - Remarks.
  * @example docs - Example.
+ * @structure
+ * .card { .external {} }
  */
 .card { --other-gap: 1px; }
 `;
@@ -542,12 +548,13 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
     mkdirSync(join(dir, "src"));
     writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(FILE_POLICY_CONFIG));
     writeFileSync(join(dir, "src/card.css"), source);
+    writeFileSync(join(dir, "src/reset.css"), source);
     writeFileSync(join(dir, "other.css"), source);
     const service = createCrossHostService(dir);
     const cli = new Map(
       lintFiles(["**/*.css"], dir).map((result) => [result.file, result.violations]),
     );
-    const paths = ["src/card.css", "other.css"];
+    const paths = ["src/card.css", "src/reset.css", "other.css"];
     const stylelintResults = await Promise.all(
       paths.map((path) => runStylelint({ name: path, css: source, filename: join(dir, path) })),
     );
@@ -563,6 +570,7 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
         "component-name-case",
         "invalid-surface-subject",
         "since-format",
+        "structure-unknown-selector",
         "tag-order",
       ];
       for (const host of diagnostics) {

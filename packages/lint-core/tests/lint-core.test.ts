@@ -21,6 +21,19 @@ const lintWithMissingSummary = (css: string): Violation[] =>
 const byRule = (violations: Violation[], rule: string): Violation[] =>
   violations.filter((v) => v.rule === rule);
 
+test("ruleOptions.structureIgnore applies to the lint API, with explicit host options taking precedence", () => {
+  const css = `/** @component card
+ * @structure
+ * .card { .external {} }
+ */
+.card {}`;
+  const options: LintOptions = { ruleOptions: { structureIgnore: ["external"] } };
+  expect(byRule(lintCssDocs(css, options), "structure-unknown-selector")).toHaveLength(0);
+  expect(
+    byRule(lintCssDocs(css, { ...options, structureIgnore: [] }), "structure-unknown-selector"),
+  ).toHaveLength(1);
+});
+
 const CSS = `
 /**
  * @component button

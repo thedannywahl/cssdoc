@@ -10,27 +10,26 @@ by the schema.
 
 ## Field index
 
-| Field                                       | Type                                                     | Default    | Purpose                                                                                      |
-| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
-| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                                             |
-| [`configVersion`](#configversion)           | `1`                                                      | required   | Reject configs from incompatible schema versions.                                            |
-| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                                              |
-| [`sources`](#sources)                       | `string[] \| null`                                       | discovery  | Select project source files by config-relative globs.                                        |
-| [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.                      |
-| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                                             |
-| [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.                        |
-| [`stages`](#stages)                         | `object`                                                 | Built-ins  | Add or remove release-stage names across config layers.                                      |
-| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                                       |
-| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                                           |
-| [`inheritance`](#documentation-inheritance) | `object \| null`                                         | Per field  | Set documentation inheritance policies by field or remark kind.                              |
-| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
-| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                                  |
-| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                                    |
-| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set lint severities and policies for matching file globs.                                    |
-| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                                          |
-| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                                   |
-| [`structureIgnore`](#structureignore)       | `string[] \| null`                                       | —          | Exempt external classes from `structure-unknown-selector`; `null` clears inherited patterns. |
-| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                                          |
+| Field                                       | Type                                                     | Default    | Purpose                                                                    |
+| ------------------------------------------- | -------------------------------------------------------- | ---------- | -------------------------------------------------------------------------- |
+| [`$schema`](#editor-validation)             | `string`                                                 | —          | Schema URL for editor validation and completion.                           |
+| [`configVersion`](#configversion)           | `1`                                                      | required   | Reject configs from incompatible schema versions.                          |
+| [`extends`](#inheritance)                   | `string[]`                                               | —          | Inherit settings from files or package exports.                            |
+| [`sources`](#sources)                       | `string[] \| null`                                       | discovery  | Select project source files by config-relative globs.                      |
+| [`noStandardTags`](#nostandardtags)         | `boolean \| null`                                        | `false`    | Start without the standard tag vocabulary; `null` restores the default.    |
+| [`tagDefinitions`](#tagdefinitions)         | `object[]`                                               | —          | Add custom tags.                                                           |
+| [`supportForTags`](#supportfortags)         | `object \| null`                                         | —          | Enable or disable individual tags; `null` clears inherited overrides.      |
+| [`stages`](#stages)                         | `object`                                                 | Built-ins  | Add or remove release-stage names across config layers.                    |
+| [`modifierConvention`](#modifierconvention) | `preset` or `object \| null`                             | `bem`      | Recognize modifiers, parts, and states from selectors.                     |
+| [`inlineComments`](#inlinecomments)         | `"append" \| "prepend" \| "replace" \| "ignore" \| null` | `append`   | Combine a member's CSS comment with its tag prose.                         |
+| [`inheritance`](#documentation-inheritance) | `object \| null`                                         | Per field  | Set documentation inheritance policies by field or remark kind.            |
+| [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict. |
+| [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                |
+| [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                  |
+| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set lint severities and policies for matching file globs.                  |
+| [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                        |
+| [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                 |
+| [`render`](#render-options)                 | `object \| null`                                         | Per option | Set defaults for generated pages and editor hovers.                        |
 
 Unknown top-level and nested properties aren't allowed. See the [complete schema](#complete-json-schema)
 for exact constraints.
@@ -240,26 +239,26 @@ Omitting either field keeps the inherited setting.
 
 ### Special merge behaviors
 
-Some fields have unique merging semantics. `structureIgnore` patterns are combined into a single array; `null` clears inherited patterns, while an empty array adds none. `overrides` are appended in order and evaluated last-match-wins. These behaviors allow you to layer rules without replacing base configurations.
+`overrides` are appended across layers and evaluated in declaration order. List-valued rule options
+replace inherited lists; an empty array selects no entries, and `null` resets to the default.
 
 <details>
 <summary>Show examples</summary>
 
 ::: code-group
 
-```jsonc [Structure ignore unioned]
+```jsonc [Structure ignore replaced]
 {
   "configVersion": 1,
   // Base config has:
-  // "structureIgnore": ["bootstrap-*", "vendor-*"]
+  // "ruleOptions": { "structureIgnore": ["bootstrap-*", "vendor-*"] }
 
   "extends": ["./base.json"],
 
-  // Patterns are UNIONED (combined, not replaced):
-  "structureIgnore": [
-    "material-*", // Added to inherited patterns
-  ],
-  // Result: ["bootstrap-*", "vendor-*", "material-*"]
+  "ruleOptions": {
+    "structureIgnore": ["material-*"],
+  },
+  // Result: ["material-*"]
 }
 ```
 
@@ -968,6 +967,7 @@ The CLI, language server, Stylelint, and ESLint use these options for authoring 
 | --------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `values.allowInherit` | `boolean \| null`              | Allow `inherit` in sealed/frozen value checks; `null` uses the default (`false`).                             |
 | `sealed.mode`         | `"strict" \| "compat" \| null` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`; `null` uses `strict`. |
+| `structureIgnore`     | `string[] \| null`             | Exempt external classes from `structure-unknown-selector`; lists replace inherited values.                    |
 
 Set `ruleOptions` to `null` to clear all inherited options. Set `values` or `sealed` to `null` to
 clear that inherited policy family, or an individual option to `null` to use its default.
@@ -1110,11 +1110,11 @@ Define regular-expression patterns to enforce domain-specific or legacy naming c
 
 </details>
 
-### `structureIgnore`
+### `ruleOptions.structureIgnore`
 
 List external class names that are valid in `@structure` but aren't documented in the current scope.
 Entries can be literal names or simple globs, where `*` matches any run of characters.
-Use `null` to clear patterns inherited from extended configs; an empty array leaves them unchanged.
+Use `null` to reset inherited patterns to the default; an empty array selects no patterns.
 
 <details>
 <summary>Show examples</summary>
@@ -1124,32 +1124,38 @@ Use `null` to clear patterns inherited from extended configs; an empty array lea
 ```jsonc [Ignore specific external classes]
 {
   "configVersion": 1,
-  "structureIgnore": [
-    "external-layout", // Known external component
-    "third-party-wrapper", // Known external wrapper
-  ],
+  "ruleOptions": {
+    "structureIgnore": [
+      "external-layout", // Known external component
+      "third-party-wrapper", // Known external wrapper
+    ],
+  },
 }
 ```
 
 ```jsonc [Ignore external vendor classes with glob patterns]
 {
   "configVersion": 1,
-  "structureIgnore": [
-    "bootstrap-*", // All Bootstrap utility classes
-    "tailwind-*", // All Tailwind utility classes
-    "material-*", // All Material Design classes
-  ],
+  "ruleOptions": {
+    "structureIgnore": [
+      "bootstrap-*", // All Bootstrap utility classes
+      "tailwind-*", // All Tailwind utility classes
+      "material-*", // All Material Design classes
+    ],
+  },
 }
 ```
 
 ```jsonc [Mix literal and glob patterns]
 {
   "configVersion": 1,
-  "structureIgnore": [
-    "legacy-component", // Specific legacy class
-    "vendor-*", // All vendor-prefixed classes
-    "*-utility", // All utility classes, any prefix
-  ],
+  "ruleOptions": {
+    "structureIgnore": [
+      "legacy-component", // Specific legacy class
+      "vendor-*", // All vendor-prefixed classes
+      "*-utility", // All utility classes, any prefix
+    ],
+  },
 }
 ```
 

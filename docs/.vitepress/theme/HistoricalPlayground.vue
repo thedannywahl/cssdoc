@@ -19,6 +19,7 @@ const { active, css, html, config, loadPreset, cfg } = usePlaygroundInputs(
   () => props.presets,
   runtime.resolveRuleSeverities,
   runtime.resolveNaming,
+  true,
 );
 
 const model = computed(() => safeModel(() => runtime.model(css.value, cfg.value)));

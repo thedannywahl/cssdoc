@@ -11,15 +11,18 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { type } from "arktype";
+import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 
 import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
   migrateConfigText,
   hasOnlyMigrationRecordKeys,
+  isStructureIgnoreList,
   isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
@@ -53,6 +56,14 @@ const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
 const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
 /** Pure text transformation used for one migration run. */
 type MigrationTextTransform = typeof migrateConfigText;
+/** Previously migrated layers keyed by a hash of their resolved path. */
+type LegacyOperationMap = Map<
+  string,
+  {
+    afterSha256: string;
+    operation: NonNullable<CssDocConfigMigrationFile["legacyStructureIgnore"]>;
+  }
+>;
 
 /** Options for migrating config files beneath one project root. */
 export interface MigrateConfigFilesOptions {
@@ -451,11 +462,13 @@ function applyMigration(
   changedFiles: string[],
   sourceVersion: CssDocConfigSourceVersion,
   migrateText: MigrationTextTransform,
+  dependencyStates: ReadonlyMap<string, readonly string[]>,
 ): JournalFile {
   const result = migrateText(source, {
     sourceVersion,
     path: file.path,
     previousFile: file,
+    dependencyStates,
   });
   const migrated = result.report.files[0];
   if (migrated === undefined) {
@@ -502,6 +515,7 @@ function writeMigrationFile(
   changedFiles: string[],
   sourceVersion: CssDocConfigSourceVersion,
   migrateText: MigrationTextTransform,
+  dependencyStates: ReadonlyMap<string, readonly string[]>,
 ): JournalFile {
   const { file } = journalFile;
   const input = readJournalInput(root, file);
@@ -518,6 +532,7 @@ function writeMigrationFile(
     changedFiles,
     sourceVersion,
     migrateText,
+    dependencyStates,
   );
 }
 
@@ -531,6 +546,12 @@ function runJournal(
   changedFiles: string[],
   migrateText: MigrationTextTransform,
 ): CssDocConfigMigrationReport {
+  const dependencyStates = new Map(
+    journal.files.map(({ file }) => [
+      hash(resolve(root, file.path)),
+      [file.beforeSha256, file.afterSha256],
+    ]),
+  );
   for (const [index, pending] of journal.files.entries()) {
     const outcome = writeMigrationFile(
       root,
@@ -538,6 +559,7 @@ function runJournal(
       changedFiles,
       journal.sourceVersion,
       migrateText,
+      dependencyStates,
     );
     journal.files[index] = outcome;
     persistJournal(journalPath, journal);
@@ -757,6 +779,7 @@ function migrateFiles(
   migrateText: MigrationTextTransform,
   defaultReportPath: string,
   defaultJournalPath: string,
+  initialize?: (state: MigrationRunState) => void,
 ): MigrateConfigFilesResult {
   const root = realpathSync(options.root);
   if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
@@ -768,15 +791,300 @@ function migrateFiles(
     },
     root,
   );
+  initialize?.(state);
   const changedFiles: string[] = [];
   return state.hasJournal
     ? resumeMigration(root, state, options, changedFiles, migrateText)
     : planAndRunMigration(root, state, options, changedFiles, migrateText);
 }
 
+/** Reads the effective legacy additive patterns from an extends graph. */
+function inheritedStructureIgnore(
+  root: string,
+  path: string,
+  source: string,
+  legacyOperations: Readonly<LegacyOperationMap>,
+  requireLegacyProvenance: boolean,
+): NonNullable<CssDocConfigMigrationFile["structureIgnoreContext"]> {
+  const seen = new Set<string>();
+  const active = new Set<string>();
+  const patterns = new Set<string>();
+  const dependencies: Array<{ id: string; sha256: string }> = [];
+  const read = (file: string, text: string, includeOwn: boolean): void => {
+    if (active.has(file)) throw new Error(`Circular config extends at ${file}.`);
+    if (seen.has(file)) return;
+    active.add(file);
+    const value = parseInheritedConfig(text, file);
+    const requireFrom = createRequire(file);
+    for (const ref of inheritedConfigRefs(value, file)) {
+      const parent = ref.startsWith(".") ? resolve(dirname(file), ref) : requireFrom.resolve(ref);
+      read(parent, readMigrationInput(parent), true);
+    }
+    if (includeOwn) {
+      const id = hash(file);
+      const digest = hash(text);
+      dependencies.push({ id, sha256: digest });
+      const previous = legacyOperations.get(id);
+      const operation = previous?.afterSha256 === digest ? previous.operation : undefined;
+      applyInheritedStructureIgnore(value, patterns, file, operation, requireLegacyProvenance);
+    }
+    active.delete(file);
+    seen.add(file);
+  };
+  read(resolve(root, path), source, false);
+  return { inherited: [...patterns], dependencies };
+}
+
+/** Parses one inherited config without accepting malformed input. */
+function parseInheritedConfig(text: string, file: string): object {
+  const errors: ParseError[] = [];
+  const value: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
+  if (errors.length > 0 || typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`Cannot parse config ${file}.`);
+  }
+  return value;
+}
+
+/** Reads the ordered config references from one layer. */
+function inheritedConfigRefs(config: object, file: string): string[] {
+  const refs: unknown = Reflect.get(config, "extends");
+  if (refs === undefined) return [];
+  if (!Array.isArray(refs) || !refs.every((ref: unknown) => typeof ref === "string")) {
+    throw new Error(`Invalid extends in ${file}.`);
+  }
+  return refs;
+}
+
+/** Reads a structure-ignore value from an object-valued rule-options block. */
+function inheritedRuleOption(options: unknown, file: string): unknown {
+  if (options === undefined || options === null) return undefined;
+  if (typeof options !== "object" || Array.isArray(options)) {
+    throw new TypeError(`Invalid ruleOptions in ${file}.`);
+  }
+  return Reflect.get(options, "structureIgnore");
+}
+
+/** Validates the legacy list without coercing or dropping authored values. */
+function inheritedPatternList(value: unknown, file: string): string[] {
+  if (!isStructureIgnoreList(value)) {
+    throw new Error(`Invalid structureIgnore in ${file}.`);
+  }
+  return value;
+}
+
+/** Applies one inherited layer's legacy or already-migrated list semantics. */
+function applyInheritedStructureIgnore(
+  config: object,
+  patterns: Set<string>,
+  file: string,
+  operation?: CssDocConfigMigrationFile["legacyStructureIgnore"],
+  requireLegacyProvenance = false,
+): void {
+  if (operation) {
+    applyLegacyStructureOperation(patterns, operation);
+    return;
+  }
+  const { legacy, migrated } = inheritedStructureSettings(config, file, requireLegacyProvenance);
+  if (migrated !== undefined || legacy === null) patterns.clear();
+  const list: unknown = migrated ?? legacy;
+  if (list === null || list === undefined) return;
+  for (const item of inheritedPatternList(list, file)) patterns.add(item);
+}
+
+/** Validates the legacy and migrated spelling of one inherited setting. */
+function inheritedStructureSettings(
+  config: object,
+  file: string,
+  requireLegacyProvenance: boolean,
+) {
+  const legacy: unknown = Reflect.get(config, "structureIgnore");
+  const options: unknown = Reflect.get(config, "ruleOptions");
+  const migrated = inheritedRuleOption(options, file);
+  if (migrated !== undefined && requireLegacyProvenance) {
+    throw new Error(`Missing legacy structureIgnore provenance for ${file}.`);
+  }
+  if (legacy !== undefined && migrated !== undefined) {
+    throw new Error(`Conflicting structureIgnore settings in ${file}.`);
+  }
+  return { legacy, migrated };
+}
+
+/** Replays an inherited layer's original additive setting after it has been migrated. */
+function applyLegacyStructureOperation(
+  patterns: Set<string>,
+  operation: NonNullable<CssDocConfigMigrationFile["legacyStructureIgnore"]>,
+): void {
+  if (operation.kind === "reset") patterns.clear();
+  if (operation.kind === "add") {
+    for (const pattern of operation.patterns) patterns.add(pattern);
+  }
+}
+
+/** Ensures inherited files still match their snapshot or their own planned journal writes. */
+function matchesDependencySnapshot(
+  snapshot: NonNullable<CssDocConfigMigrationFile["structureIgnoreContext"]>,
+  current: NonNullable<CssDocConfigMigrationFile["structureIgnoreContext"]>,
+  states: ReadonlyMap<string, readonly string[]> | undefined,
+): boolean {
+  const actual = new Map(current.dependencies.map(({ id, sha256 }) => [id, sha256]));
+  if (actual.size !== snapshot.dependencies.length) return false;
+  return snapshot.dependencies.every(({ id, sha256 }) => {
+    const observed = actual.get(id);
+    if (observed === sha256) return true;
+    const permitted = states?.get(id);
+    return (
+      observed !== undefined &&
+      permitted !== undefined &&
+      permitted.includes(sha256) &&
+      permitted.includes(observed)
+    );
+  });
+}
+
+/** Resolves or rejects the saved inheritance snapshot for one config migration. */
+function migrationStructureContext(
+  root: string,
+  source: string,
+  options: Parameters<MigrationTextTransform>[1],
+  legacyOperations: Readonly<LegacyOperationMap>,
+): {
+  context?: CssDocConfigMigrationFile["structureIgnoreContext"];
+  contextError?: string;
+} {
+  try {
+    const current = inheritedStructureIgnore(
+      root,
+      options.path,
+      source,
+      legacyOperations,
+      options.previousFile?.structureIgnoreContext === undefined,
+    );
+    const snapshot = options.previousFile?.structureIgnoreContext;
+    if (snapshot && !matchesDependencySnapshot(snapshot, current, options.dependencyStates)) {
+      return { contextError: "An inherited config changed since the migration was planned." };
+    }
+    return { context: snapshot ?? current };
+  } catch (error) {
+    return { contextError: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Retains the inherited-policy snapshot in the journal and report. */
+function attachStructureContext(
+  result: ReturnType<MigrationTextTransform>,
+  context: CssDocConfigMigrationFile["structureIgnoreContext"],
+): ReturnType<MigrationTextTransform> {
+  if (!context?.dependencies.length) return result;
+  return {
+    ...result,
+    report: {
+      ...result.report,
+      files: result.report.files.map((file) => ({ ...file, structureIgnoreContext: context })),
+    },
+  };
+}
+
+/** Captures the authored additive operation before its config is rewritten. */
+function legacyStructureOperation(
+  source: string,
+  previous: CssDocConfigMigrationFile | undefined,
+): CssDocConfigMigrationFile["legacyStructureIgnore"] {
+  if (previous?.legacyStructureIgnore) return previous.legacyStructureIgnore;
+  const config = parseLegacyOperationConfig(source);
+  if (!config) return undefined;
+  return legacyOperationFromConfig(config);
+}
+
+/** Parses a config for operation tracking without interfering with migration diagnostics. */
+function parseLegacyOperationConfig(source: string): object | undefined {
+  const errors: ParseError[] = [];
+  const config: unknown = parseJsonc(source, errors, { allowTrailingComma: true });
+  if (errors.length > 0 || typeof config !== "object" || config === null || Array.isArray(config)) {
+    return undefined;
+  }
+  return config;
+}
+
+/** Reads the operation authored by one legacy config layer. */
+function legacyOperationFromConfig(
+  config: object,
+): CssDocConfigMigrationFile["legacyStructureIgnore"] {
+  const legacy: unknown = Reflect.get(config, "structureIgnore");
+  if (legacy === null) return { kind: "reset" };
+  if (isStructureIgnoreList(legacy)) return { kind: "add", patterns: legacy };
+  if (Object.hasOwn(config, "structureIgnore")) return undefined;
+  const ruleOptions: unknown = Reflect.get(config, "ruleOptions");
+  if (
+    ruleOptions !== undefined &&
+    (typeof ruleOptions !== "object" || ruleOptions === null || Array.isArray(ruleOptions))
+  ) {
+    return undefined;
+  }
+  if (ruleOptions !== undefined && inheritedRuleOption(ruleOptions, "config") !== undefined) {
+    return undefined;
+  }
+  const refs: unknown = Reflect.get(config, "extends");
+  return Array.isArray(refs) && refs.length > 0 ? { kind: "none" } : undefined;
+}
+
+/** Records original operations only against the exact migrated content they describe. */
+function rememberLegacyOperations(
+  root: string,
+  files: readonly CssDocConfigMigrationFile[],
+  operations: LegacyOperationMap,
+): void {
+  for (const file of files) {
+    if (!file.legacyStructureIgnore) continue;
+    operations.set(hash(resolve(root, file.path)), {
+      afterSha256: file.afterSha256,
+      operation: file.legacyStructureIgnore,
+    });
+  }
+}
+
 /** Migrates project-relative config files with an atomic journal and report. */
 export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateConfigFilesResult {
-  return migrateFiles(options, migrateConfigText, DEFAULT_REPORT_PATH, DEFAULT_JOURNAL_PATH);
+  const root = realpathSync(options.root);
+  const operations: LegacyOperationMap = new Map();
+  const migrateText: MigrationTextTransform = (source, migrationOptions) => {
+    const { context, contextError } = migrationStructureContext(
+      root,
+      source,
+      migrationOptions,
+      operations,
+    );
+    const result = migrateConfigText(source, {
+      ...migrationOptions,
+      ...(context === undefined ? {} : { inheritedStructureIgnore: context.inherited }),
+      ...(contextError === undefined ? {} : { structureIgnoreContextError: contextError }),
+    });
+    const operation = legacyStructureOperation(source, migrationOptions.previousFile);
+    const withContext = attachStructureContext(result, context);
+    if (!operation) return withContext;
+    const withOperation = {
+      ...withContext,
+      report: {
+        ...withContext.report,
+        files: withContext.report.files.map((file) => ({
+          ...file,
+          legacyStructureIgnore: operation,
+        })),
+      },
+    };
+    rememberLegacyOperations(root, withOperation.report.files, operations);
+    return withOperation;
+  };
+  return migrateFiles(options, migrateText, DEFAULT_REPORT_PATH, DEFAULT_JOURNAL_PATH, (state) => {
+    rememberLegacyOperations(root, state.previousReport?.files ?? [], operations);
+    if (state.hasJournal) {
+      const journal = parseJournal(readFileSync(state.journalPath.absolute, "utf8"));
+      rememberLegacyOperations(
+        root,
+        journal.files.map(({ file }) => file),
+        operations,
+      );
+    }
+  });
 }
 
 /** Migrates CSS directive files with a separate atomic journal and report. */

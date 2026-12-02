@@ -187,7 +187,7 @@ export function lintFiles(
       membership: configFile.membership,
       modifierConvention: configFile.modifierConvention ?? undefined,
       naming: policy.naming,
-      structureIgnore: configFile.structureIgnore,
+      structureIgnore: policy.ruleOptions.structureIgnore,
       providerEntries: resolveProvidersOrThrow(configFile).entries,
     };
     let source = readFileSync(file, "utf8");

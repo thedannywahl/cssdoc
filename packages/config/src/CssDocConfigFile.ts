@@ -356,12 +356,6 @@ function mergeDestinations(
   target.destinations = merged;
 }
 
-/** Merges additive structure-ignore patterns, with null clearing inherited entries. */
-function mergeStructureIgnore(target: Set<string>, authored: readonly string[] | null): void {
-  if (authored === null) target.clear();
-  for (const pattern of authored ?? []) target.add(pattern);
-}
-
 /** Policy options for rule behavior families (`ruleOptions` in cssdoc.json). */
 export interface RuleOptionsConfig {
   /** Policy for reset-like values in decorator checks. */
@@ -380,6 +374,8 @@ export interface RuleOptionsConfig {
   propertyNameForm?: "either" | "prefixed" | "bare";
   /** Required namespaces for documented custom-property names. */
   propertyNamespaces?: readonly string[];
+  /** External class names exempt from structure selector checks. */
+  structureIgnore?: readonly string[];
   /** Accepted format for `@since` values. */
   sinceFormat?: SinceFormat;
 }
@@ -400,6 +396,7 @@ interface AuthoredRuleOptionsConfig {
   tagOrder?: readonly string[] | null;
   propertyNameForm?: "either" | "prefixed" | "bare" | null;
   propertyNamespaces?: readonly string[] | null;
+  structureIgnore?: readonly string[] | null;
   sinceFormat?: SinceFormat | null;
 }
 
@@ -423,6 +420,7 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
     delete target.tagOrder;
     delete target.propertyNameForm;
     delete target.propertyNamespaces;
+    delete target.structureIgnore;
     delete target.sinceFormat;
     return;
   }
@@ -436,6 +434,7 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
   );
   mergeArrayOption(target, "tagOrder", next.tagOrder);
   mergeArrayOption(target, "propertyNamespaces", next.propertyNamespaces);
+  mergeArrayOption(target, "structureIgnore", next.structureIgnore);
   if (next.propertyNameForm === null) delete target.propertyNameForm;
   else if (next.propertyNameForm !== undefined) target.propertyNameForm = next.propertyNameForm;
   if (next.sinceFormat === null) delete target.sinceFormat;
@@ -455,7 +454,7 @@ function mergeOverridePolicies(
 /** Replaces an inherited array policy, preserving an explicit empty array. */
 function mergeArrayOption(
   target: RuleOptionsConfig,
-  key: "tagOrder" | "propertyNamespaces",
+  key: "tagOrder" | "propertyNamespaces" | "structureIgnore",
   value: readonly string[] | null | undefined,
 ): void {
   if (value === null) delete target[key];
@@ -525,7 +524,6 @@ interface AuthoredParserSettings {
   ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
   ruleOptions?: AuthoredRuleOptionsConfig | null;
   naming?: AuthoredNamingOverride | null;
-  structureIgnore?: string[] | null;
   globalPrecedence?: "base" | "global" | null;
   render?: AuthoredRenderConfig | null;
 }
@@ -605,7 +603,6 @@ interface ConfigFileInit extends AuthoredParserSettings {
   extendsFiles: CssDocConfigFile[];
   ruleOptions: AuthoredRuleOptionsConfig | null;
   naming: AuthoredNamingOverride | null;
-  structureIgnore: string[] | null;
   render: AuthoredRenderConfig | null;
   providers: ProviderRef[];
   rules: AuthoredRuleSeverities;
@@ -986,7 +983,6 @@ function providerAndRenderSettings(
           })),
     ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
     naming: raw.naming === undefined ? {} : raw.naming,
-    structureIgnore: raw.structureIgnore === undefined ? [] : raw.structureIgnore,
     globalPrecedence: raw.globalPrecedence,
     render: raw.render === undefined ? {} : raw.render,
   };
@@ -1126,11 +1122,6 @@ export class CssDocConfigFile {
    */
   readonly naming: Readonly<NamingOverride>;
   /**
-   * Class names exempt from the `structure-unknown-selector` rule, merged (union) across the `extends`
-   * chain. Pass to `lintModel` in `@cssdoc/providers`.
-   */
-  readonly structureIgnore: readonly string[];
-  /**
    * The precedence model when multiple records define the same modifier (with at least one marked
    * `@global`): `"base"` (explicit modifiers override global; default) or `"global"` (global overrides).
    * Merged across the `extends` chain (this file wins). Passed to `@cssdoc/index` for validation.
@@ -1174,7 +1165,6 @@ export class CssDocConfigFile {
     const render: RenderConfig = {};
     const overrides: ResolvedRuleOverrideBlock[] = [];
     let globalPrecedence: "base" | "global" | undefined;
-    const structureIgnore = new Set<string>();
     const layers = [...configLayers(init.extendsFiles).map((file) => file.authoredSettings), init];
     for (const layer of layers) {
       applyRuleSeverities(severities, layer.rules);
@@ -1188,7 +1178,6 @@ export class CssDocConfigFile {
       if (layer.globalPrecedence !== undefined) {
         globalPrecedence = layer.globalPrecedence ?? undefined;
       }
-      mergeStructureIgnore(structureIgnore, layer.structureIgnore);
     }
 
     this.ruleSeverities = severities;
@@ -1203,7 +1192,6 @@ export class CssDocConfigFile {
     this.ruleOptions = ruleOptions;
     this.render = render;
     this.globalPrecedence = globalPrecedence ?? "base";
-    this.structureIgnore = [...structureIgnore];
   }
 
   /** Whether this file — or any file it extends — reported an error. */
@@ -1355,7 +1343,6 @@ export class CssDocConfigFile {
       overrides: [],
       ruleOptions: {},
       naming: {},
-      structureIgnore: [],
       render: {},
     });
   }
@@ -1380,7 +1367,6 @@ export class CssDocConfigFile {
       overrides: [],
       ruleOptions: {},
       naming: {},
-      structureIgnore: [],
       render: {},
     });
   }

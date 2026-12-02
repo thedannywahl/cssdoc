@@ -101,6 +101,15 @@ export interface CssDocConfigMigrationFile {
   afterSha256: string;
   /** Unresolved conversions that need author review. */
   issues: readonly CssDocConfigMigrationIssue[];
+  /** Descriptions of deterministic rewrites applied to the file. */
+  changes?: readonly string[];
+  /** Snapshot of inherited structure policy used to reproduce a pending migration. */
+  structureIgnoreContext?: {
+    inherited: readonly string[];
+    dependencies: ReadonlyArray<{ id: string; sha256: string }>;
+  };
+  /** Original additive structure-ignore operation, used when a later run migrates dependents. */
+  legacyStructureIgnore?: { kind: "none" | "reset" } | { kind: "add"; patterns: readonly string[] };
 }
 
 /** Versioned report data for one config migration. */
@@ -131,6 +140,12 @@ export interface CssDocConfigMigrationOptions {
   path: string;
   /** Prior outcome for this file, used to preserve and resume migration state. */
   previousFile?: CssDocConfigMigrationFile;
+  /** Effective legacy structure-ignore list inherited by this file, when the extends chain is known. */
+  inheritedStructureIgnore?: readonly string[];
+  /** Reason the inherited list could not be resolved, when available. */
+  structureIgnoreContextError?: string;
+  /** Hashes authorized for selected dependencies by the migration journal. */
+  dependencyStates?: ReadonlyMap<string, readonly string[]>;
 }
 
 /** Options for migrating CSS suppression directives. */
@@ -500,15 +515,112 @@ function parseMigrationIssue(value: unknown, filePath: string): CssDocConfigMigr
   };
 }
 
+/** Validates optional informational migration changes. */
+function parseMigrationChanges(changes: unknown): readonly string[] | undefined {
+  if (changes === undefined) return undefined;
+  if (!Array.isArray(changes) || !changes.every((item) => isNonEmptyString(item))) {
+    throw new TypeError("Invalid migration file changes.");
+  }
+  return changes;
+}
+
+/** Validates the dependency snapshot persisted in a migration report. */
+function parseStructureIgnoreContext(
+  value: unknown,
+): CssDocConfigMigrationFile["structureIgnoreContext"] {
+  if (value === undefined) return undefined;
+  if (
+    !isRecord(value) ||
+    !hasOnlyMigrationRecordKeys(value, ["inherited", "dependencies"]) ||
+    !isStructureIgnoreList(value.inherited) ||
+    !Array.isArray(value.dependencies)
+  ) {
+    throw new TypeError("Invalid structure-ignore migration context.");
+  }
+  const dependencies = value.dependencies.map((entry: unknown) => {
+    if (
+      !isRecord(entry) ||
+      !hasOnlyMigrationRecordKeys(entry, ["id", "sha256"]) ||
+      typeof entry.id !== "string" ||
+      !SHA256.test(entry.id) ||
+      typeof entry.sha256 !== "string" ||
+      !SHA256.test(entry.sha256)
+    ) {
+      throw new TypeError("Invalid structure-ignore migration dependency.");
+    }
+    return { id: entry.id, sha256: entry.sha256 };
+  });
+  if (new Set(dependencies.map(({ id }) => id)).size !== dependencies.length) {
+    throw new TypeError("Duplicate structure-ignore migration dependency.");
+  }
+  return { inherited: value.inherited, dependencies };
+}
+
+/** Validates the original additive operation saved for later dependent migrations. */
+function parseLegacyStructureIgnore(
+  value: unknown,
+): CssDocConfigMigrationFile["legacyStructureIgnore"] {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new TypeError("Invalid legacy structure-ignore operation.");
+  if (
+    value.kind === "add" &&
+    hasOnlyMigrationRecordKeys(value, ["kind", "patterns"]) &&
+    isStructureIgnoreList(value.patterns)
+  ) {
+    return { kind: "add", patterns: value.patterns };
+  }
+  if (
+    (value.kind === "none" || value.kind === "reset") &&
+    hasOnlyMigrationRecordKeys(value, ["kind"])
+  ) {
+    return { kind: value.kind };
+  }
+  throw new TypeError("Invalid legacy structure-ignore operation.");
+}
+
+/** Validates a persisted per-file outcome and its status/hash invariants. */
+function parseMigrationMetadata(
+  changes: unknown,
+  context: unknown,
+  legacy: unknown,
+): Pick<CssDocConfigMigrationFile, "changes" | "structureIgnoreContext" | "legacyStructureIgnore"> {
+  const parsedChanges = parseMigrationChanges(changes);
+  const parsedContext = parseStructureIgnoreContext(context);
+  const parsedLegacy = parseLegacyStructureIgnore(legacy);
+  return {
+    ...(parsedChanges === undefined ? {} : { changes: parsedChanges }),
+    ...(parsedContext === undefined ? {} : { structureIgnoreContext: parsedContext }),
+    ...(parsedLegacy === undefined ? {} : { legacyStructureIgnore: parsedLegacy }),
+  };
+}
+
 /** Validates a persisted per-file outcome and its status/hash invariants. */
 function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   if (
     !isRecord(value) ||
-    !hasOnlyMigrationRecordKeys(value, ["path", "status", "beforeSha256", "afterSha256", "issues"])
+    !hasOnlyMigrationRecordKeys(value, [
+      "path",
+      "status",
+      "beforeSha256",
+      "afterSha256",
+      "issues",
+      "changes",
+      "structureIgnoreContext",
+      "legacyStructureIgnore",
+    ])
   ) {
     throw new TypeError("Invalid migration file entry.");
   }
-  const { path, status, beforeSha256, afterSha256, issues } = value;
+  const {
+    path,
+    status,
+    beforeSha256,
+    afterSha256,
+    issues,
+    changes,
+    structureIgnoreContext,
+    legacyStructureIgnore,
+  } = value;
   if (
     !isMigrationProjectRelativePath(path) ||
     !isMigrationFileStatus(status) ||
@@ -522,11 +634,19 @@ function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   }
 
   const parsedIssues = issues.map((issue) => parseMigrationIssue(issue, path));
+  const metadata = parseMigrationMetadata(changes, structureIgnoreContext, legacyStructureIgnore);
   if (!hasConsistentFileStatus(status, beforeSha256, afterSha256, parsedIssues.length)) {
     throw new TypeError(`Inconsistent migration status for ${path}.`);
   }
 
-  return { path, status, beforeSha256, afterSha256, issues: parsedIssues };
+  return {
+    path,
+    status,
+    beforeSha256,
+    afterSha256,
+    issues: parsedIssues,
+    ...metadata,
+  };
 }
 
 /** Builds a one-file report result without rewriting its recorded migration state. */
@@ -554,6 +674,7 @@ function migrationOutcome(
   sourceVersion: CssDocConfigSourceVersion,
   beforeSha256: string,
   issues: CssDocConfigMigrationIssue[],
+  changes?: readonly string[],
 ): CssDocConfigMigrationResult {
   const file: CssDocConfigMigrationFile = {
     path,
@@ -561,6 +682,7 @@ function migrationOutcome(
     beforeSha256,
     afterSha256: sha256(content),
     issues,
+    ...(changes?.length ? { changes } : {}),
   };
   return migrationResult(content, sourceVersion, file);
 }
@@ -673,7 +795,7 @@ export function recordCssDocConfigMigrationResolution(
   });
   const contentHash = sha256(resolution.content);
   const updatedFile: CssDocConfigMigrationFile = {
-    ...file,
+    ...reviewedMigrationFile(file, contentHash),
     status: issues.length === 0 ? "unchanged" : "needs-review",
     beforeSha256: contentHash,
     afterSha256: contentHash,
@@ -687,11 +809,96 @@ export function recordCssDocConfigMigrationResolution(
   };
 }
 
+/** Drops stale inherited-policy provenance when an author changes the migrated content. */
+function reviewedMigrationFile(file: CssDocConfigMigrationFile, contentHash: string) {
+  if (contentHash === file.afterSha256) return file;
+  const { legacyStructureIgnore: _legacy, structureIgnoreContext: _context, ...reviewed } = file;
+  return reviewed;
+}
+
+/** Tests a JSON value as a legacy list of structure patterns. */
+export function isStructureIgnoreList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
+}
+
+/** Checks whether a legacy list can be moved without losing configuration. */
+function canMigrateStructureIgnore(
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+): boolean {
+  const legacy = config.structureIgnore;
+  if (legacy !== null && !isStructureIgnoreList(legacy)) return false;
+  return (
+    isStructureTargetAvailable(config.ruleOptions) && inheritedContextAvailable(config, options)
+  );
+}
+
+/** Checks that a target rule-options object doesn't already specify the setting. */
+function isStructureTargetAvailable(value: unknown): boolean {
+  if (value === undefined) return true;
+  return isRecord(value) && !Object.hasOwn(value, "structureIgnore");
+}
+
+/** Checks that an additive local list has a known inherited prefix. */
+function inheritedContextAvailable(
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+): boolean {
+  return (
+    config.structureIgnore === null ||
+    !Array.isArray(config.extends) ||
+    config.extends.length === 0 ||
+    options.inheritedStructureIgnore !== undefined
+  );
+}
+
+/** Moves a legacy additive list without discarding inherited or conflicting settings. */
+function migrateStructureIgnore(
+  source: string,
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+  changes: string[],
+): string {
+  if (!Object.hasOwn(config, "structureIgnore")) {
+    return preserveInheritedStructureIgnore(source, config, options, changes);
+  }
+  const legacy = config.structureIgnore;
+  if (legacy !== null && !isStructureIgnoreList(legacy)) {
+    throw new Error("Validated structureIgnore must contain only strings.");
+  }
+  const next =
+    legacy === null ? null : [...new Set([...(options.inheritedStructureIgnore ?? []), ...legacy])];
+  const content = removeValue(setValue(source, ["ruleOptions", "structureIgnore"], next), [
+    "structureIgnore",
+  ]);
+  changes.push(
+    "Moved structureIgnore to ruleOptions.structureIgnore and preserved inherited patterns.",
+  );
+  return content;
+}
+
+/** Preserves an inherited union when parent lists now use replacement semantics. */
+function preserveInheritedStructureIgnore(
+  source: string,
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+  changes: string[],
+): string {
+  if (!Array.isArray(config.extends) || config.extends.length === 0) return source;
+  if (!isStructureTargetAvailable(config.ruleOptions)) return source;
+  const inherited = options.inheritedStructureIgnore;
+  if (!inherited?.length) return source;
+  changes.push("Preserved inherited structureIgnore patterns under ruleOptions.structureIgnore.");
+  return setValue(source, ["ruleOptions", "structureIgnore"], inherited);
+}
+
 /** Adds the required version and performs deterministic legacy setting conversions. */
 function migrateUnversionedConfig(
   source: string,
   path: string,
   issues: CssDocConfigMigrationIssue[],
+  options: CssDocConfigMigrationOptions,
+  changes: string[],
 ): string {
   let content = setValue(source, ["configVersion"], 1);
   const errors: ParseError[] = [];
@@ -700,6 +907,7 @@ function migrateUnversionedConfig(
     const { render } = value;
     if (isRecord(render)) content = migrateExampleFilters(content, render);
     content = migrateRuleSettings(content, value, path, issues);
+    content = migrateStructureIgnore(content, value, options, changes);
   }
   content = migrateSectionOrder(content, path, issues);
   validateMigratedConfig(content, path, issues);
@@ -941,7 +1149,8 @@ export function migrateConfigText(
   if (previous !== undefined) return previous;
 
   const issues: CssDocConfigMigrationIssue[] = [];
-  const content = migrateConfigSource(source, options.path, issues);
+  const changes: string[] = [];
+  const content = migrateConfigSource(source, options, issues, changes);
   return migrationOutcome(
     source,
     content,
@@ -949,6 +1158,7 @@ export function migrateConfigText(
     options.sourceVersion,
     beforeSha256,
     issues,
+    changes,
   );
 }
 
@@ -985,22 +1195,61 @@ function priorConfigMigrationResult(
 /** Parses one config and applies the supported legacy conversions. */
 function migrateConfigSource(
   source: string,
-  path: string,
+  options: CssDocConfigMigrationOptions,
   issues: CssDocConfigMigrationIssue[],
+  changes: string[],
 ): string {
+  const { path } = options;
   const errors: ParseError[] = [];
   const config: unknown = parse(source, errors, { allowTrailingComma: true });
   if (errors.length > 0 || !isRecord(config)) {
     reportInvalidConfig(path, errors, issues);
     return source;
   }
-  if (config.configVersion === undefined) return migrateUnversionedConfig(source, path, issues);
+  if (reportUnsafeStructureMigration(source, config, options, issues)) return source;
+  if (config.configVersion === undefined) {
+    return migrateUnversionedConfig(source, path, issues, options, changes);
+  }
   if (config.configVersion === 1) {
-    validateMigratedConfig(source, path, issues);
-    return source;
+    const content = migrateStructureIgnore(source, config, options, changes);
+    validateMigratedConfig(content, path, issues);
+    return content;
   }
   reportUnsupportedVersion(source, path, config.configVersion, issues);
   return source;
+}
+
+/** Reports unsafe structure migrations before writing any file changes. */
+function reportUnsafeStructureMigration(
+  source: string,
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+  issues: CssDocConfigMigrationIssue[],
+): boolean {
+  if (config.configVersion !== undefined && config.configVersion !== 1) return false;
+  if (!unsafeStructureIgnoreMigration(config, options)) return false;
+  issues.push(
+    migrationIssue(
+      options.path,
+      "unsupported-config-setting",
+      `Cannot preserve structureIgnore during config migration.${options.structureIgnoreContextError ? ` ${options.structureIgnoreContextError}` : ""}`,
+      sourceRange(source, ["structureIgnore"]) ?? sourceRange(source, ["extends"]),
+    ),
+  );
+  return true;
+}
+
+/** Rejects conversions whose inherited list or existing target cannot be preserved safely. */
+function unsafeStructureIgnoreMigration(
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+): boolean {
+  if (Object.hasOwn(config, "structureIgnore")) return !canMigrateStructureIgnore(config, options);
+  if (!Array.isArray(config.extends) || config.extends.length === 0) return false;
+  const { ruleOptions } = config;
+  if (isRecord(ruleOptions) && Object.hasOwn(ruleOptions, "structureIgnore")) return false;
+  if (options.inheritedStructureIgnore === undefined) return true;
+  return ruleOptions === null && options.inheritedStructureIgnore.length > 0;
 }
 
 /** Unresolved issue from a source migration. */

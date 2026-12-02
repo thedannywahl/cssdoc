@@ -445,7 +445,7 @@ wrapping the whole diagram.
 
 Every bare class named in an `@structure` selector should be the component's base class or a
 documented member; otherwise `structure-unknown-selector` warns. This rule doesn't resolve siblings.
-Exempt other externals (utilities) with `structureIgnore` in `cssdoc.json`.
+Exempt other externals (utilities) with `ruleOptions.structureIgnore` in `cssdoc.json`.
 
 ### Optional-ancestor wrappers
 

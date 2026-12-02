@@ -73,6 +73,8 @@ export interface RuleOptions {
   propertyNameForm?: "either" | "prefixed" | "bare";
   /** Required namespaces for documented custom-property names. */
   propertyNamespaces?: readonly string[];
+  /** External class names exempt from structure selector checks. */
+  structureIgnore?: readonly string[];
   /** Accepted format for `@since` values. */
   sinceFormat?: SinceFormat;
 }

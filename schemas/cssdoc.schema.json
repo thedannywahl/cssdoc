@@ -2493,6 +2493,16 @@
                 "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
               }
             },
+            "structureIgnore": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "External class names or simple globs exempt from structure-unknown-selector; replaces inherited lists, and null resets the default.",
+              "items": {
+                "type": "string"
+              }
+            },
             "sinceFormat": {
               "anyOf": [
                 {
@@ -2546,16 +2556,6 @@
           }
         }
       ]
-    },
-    "structureIgnore": {
-      "description": "Class names to exempt from the structure-unknown-selector rule — legitimately-external classes (utilities, cross-component refs) referenced in @structure. Literal names or simple globs where * matches any run of characters (e.g. util-*). Null clears inherited patterns.",
-      "type": [
-        "array",
-        "null"
-      ],
-      "items": {
-        "type": "string"
-      }
     },
     "globalPrecedence": {
       "description": "Precedence model when multiple records define the same modifier, with at least one marked @global: \"base\" (explicit modifiers override global; default) or \"global\" (global overrides explicit).",

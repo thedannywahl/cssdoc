@@ -302,7 +302,7 @@ class LanguageServer {
       },
       membership: group.configFile.membership,
       naming: resolveNaming(group.configFile.naming),
-      structureIgnore: group.configFile.structureIgnore,
+      structureIgnore: group.configFile.ruleOptions.structureIgnore,
     };
   }
 

@@ -460,6 +460,12 @@ export const cssDocSchema: Record<string, unknown> = {
               uniqueItems: true,
               items: { type: "string", pattern: releaseStagePattern },
             },
+            structureIgnore: {
+              type: ["array", "null"],
+              description:
+                "External class names or simple globs exempt from structure-unknown-selector; replaces inherited lists, and null resets the default.",
+              items: { type: "string" },
+            },
             sinceFormat: {
               anyOf: [
                 { enum: ["any", "semver", null] },
@@ -490,12 +496,6 @@ export const cssDocSchema: Record<string, unknown> = {
           },
         },
       ],
-    },
-    structureIgnore: {
-      description:
-        "Class names to exempt from the structure-unknown-selector rule — legitimately-external classes (utilities, cross-component refs) referenced in @structure. Literal names or simple globs where * matches any run of characters (e.g. util-*). Null clears inherited patterns.",
-      type: ["array", "null"],
-      items: { type: "string" },
     },
     globalPrecedence: {
       description:

@@ -230,7 +230,7 @@ const validDocComments: RuleModule = {
           modifierConvention:
             options.modifierConvention ?? configFile.modifierConvention ?? undefined,
           naming: { ...policy.naming, ...options.naming },
-          structureIgnore: options.structureIgnore ?? configFile.structureIgnore,
+          structureIgnore: options.structureIgnore ?? policy.ruleOptions.structureIgnore,
           providerEntries: resolveProvidersOrThrow(configFile).entries,
         });
         for (const violation of violations) {

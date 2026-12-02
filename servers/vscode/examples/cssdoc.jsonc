@@ -118,5 +118,5 @@
 
   // Class names exempt from `structure-unknown-selector` — external classes referenced in @structure.
   // Literal names or simple globs (util-*). Default: none.
-  "structureIgnore": [],
+  "ruleOptions": { "structureIgnore": [] },
 }

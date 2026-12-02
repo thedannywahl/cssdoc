@@ -122,7 +122,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
     modifierConvention:
       secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
     naming: { ...policy.naming, ...secondaryOptions?.naming },
-    structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
+    structureIgnore: secondaryOptions?.structureIgnore ?? policy.ruleOptions.structureIgnore,
     providerEntries: resolveProvidersOrThrow(configFile).entries,
   });
 }

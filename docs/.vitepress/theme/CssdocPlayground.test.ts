@@ -90,9 +90,42 @@ test("accepts a custom preset without a built-in BEM example", () => {
       },
     },
   });
+
   expect(wrapper.getComponent(PlaygroundPresetBar).props("active")).toBe("custom");
   expect(wrapper.getComponent(PlaygroundConfigEditor).props("schema")).toBe("custom schema");
   expect(wrapper.getComponent(PlaygroundCssOutput).props("entries")).toEqual([
     expect.objectContaining({ name: "widget" }),
   ]);
+});
+
+test("applies the current ruleOptions.structureIgnore setting", async () => {
+  const custom = {
+    custom: {
+      label: "Custom",
+      css: "/** @component card\n * @structure\n * .card { .external {} }\n */\n.card {}",
+      html: "",
+      config: '{"ruleOptions":{"structureIgnore":["external"]}}',
+    },
+  };
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "{}", presets: custom },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  const output = wrapper.getComponent(PlaygroundCssOutput);
+  expect(output.props("diagnostics")).not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ rule: "structure-unknown-selector" })]),
+  );
+  wrapper.getComponent(PlaygroundConfigEditor).vm.$emit("update:modelValue", "{}");
+  await nextTick();
+  expect(output.props("diagnostics")).toEqual(
+    expect.arrayContaining([expect.objectContaining({ rule: "structure-unknown-selector" })]),
+  );
 });

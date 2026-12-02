@@ -898,7 +898,10 @@ export interface ConfigScope {
   tagSeverities?: RuleSeveritiesByTag;
   ruleOptions?: RuleOptions;
   /** Resolve lint-only policies for a document path, including file overrides. */
-  lintPolicyForFile?: (path: string) => { ruleOptions: RuleOptions; naming: ResolvedNaming };
+  lintPolicyForFile?: (path: string) => {
+    ruleOptions: RuleOptions;
+    naming: ResolvedNaming;
+  };
   membership?: NonNullable<RuleOptions["membership"]>;
   naming: ResolvedNaming;
   /** Class names exempt from the `structure-unknown-selector` rule. */
@@ -920,6 +923,7 @@ function lintPolicyForPath(scope: ConfigScope, path?: string) {
   const policy = path ? scope.lintPolicyForFile?.(path) : undefined;
   return {
     naming: policy?.naming ?? scope.naming,
+    structureIgnore: policy ? policy.ruleOptions.structureIgnore : scope.structureIgnore,
     ruleOptions: {
       ...(policy?.ruleOptions ?? scope.ruleOptions),
       ...(scope.membership ? { membership: scope.membership } : {}),
@@ -1636,7 +1640,7 @@ export class CssDocLanguageService {
         index,
         severities,
         policy.naming,
-        scope.structureIgnore,
+        policy.structureIgnore,
         scope.siblingIndex ?? scope.index,
         policy.ruleOptions,
         tagSeveritiesForPath(scope, path),

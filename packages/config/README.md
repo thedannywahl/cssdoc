@@ -159,6 +159,14 @@ Unresolved files remain in the report for later review. Inputs with invalid UTF-
 read failures and left unchanged. If a pending journal exists, explicitly selected additional files
 are migrated after the journal is recovered.
 
+The config migrator moves `structureIgnore` into `ruleOptions.structureIgnore`. It combines legacy
+inherited lists before writing a replacement list and records the rewrite in `changes`. The file
+runner snapshots inherited config hashes and original list operations, including across resumed runs.
+Select the configs in the extends chain for migration as well. If a parent changes, its legacy
+operation isn't available, or a reset can't be preserved, the affected file needs review and stays
+unchanged. For the text API, supply the effective legacy list as `inheritedStructureIgnore` when
+the config extends another file; otherwise the API reports the unresolved conversion.
+
 After manually resolving an issue, call `recordCssDocConfigMigrationResolution(report, resolution)`
 with the edited file contents, resolved issue IDs, and a new range or `null` for every issue that
 remains. Persist the returned report, then run `migrateConfigFiles({ root, sourceVersion: "0.20.x",

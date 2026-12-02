@@ -3,7 +3,10 @@
   "configVersion": 1,
   "modifierConvention": "rscss",
   "rules": { "unknown-modifier": "off" },
-  "ruleOptions": { "values": { "allowInherit": true }, "sealed": { "mode": "compat" } },
-  "naming": { "component": "pascalCase" },
-  "structureIgnore": ["util-*", "sr-only"]
+  "ruleOptions": {
+    "values": { "allowInherit": true },
+    "sealed": { "mode": "compat" },
+    "structureIgnore": ["util-*", "sr-only"]
+  },
+  "naming": { "component": "pascalCase" }
 }

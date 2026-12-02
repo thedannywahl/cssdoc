@@ -251,7 +251,7 @@ test("modifierConvention and rules load onto the configuration and config file",
   expect(configFile.ruleOptions.values?.allowInherit).toBe(true);
   expect(configFile.ruleOptions.sealed?.mode).toBe("compat");
   expect(configFile.naming.component).toBe("pascalCase");
-  expect(configFile.structureIgnore).toEqual(["util-*", "sr-only"]);
+  expect(configFile.ruleOptions.structureIgnore).toEqual(["util-*", "sr-only"]);
 
   // And it drives parsing: an rscss modifier is extracted under this configuration.
   const [button] = parseCssDocs(`/**\n * @component button\n */\n.button {}\n.button.-color-x {}`, {

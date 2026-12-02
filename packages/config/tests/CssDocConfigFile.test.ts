@@ -930,20 +930,34 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
   }
 });
 
-test("structureIgnore null clears inherited patterns while an empty array preserves them", () => {
+test("structureIgnore replaces inherited patterns and supports empty and null resets", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-structure-ignore-reset-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
-    write("base.json", { structureIgnore: ["vendor-*", "utility"] });
-    write("reset.json", { extends: ["./base.json"], structureIgnore: null });
-    write("empty.json", { extends: ["./base.json"], structureIgnore: [] });
+    write("base.json", { ruleOptions: { structureIgnore: ["vendor-*", "utility"] } });
+    write("reset.json", { extends: ["./base.json"], ruleOptions: { structureIgnore: null } });
+    write("empty.json", { extends: ["./base.json"], ruleOptions: { structureIgnore: [] } });
+    write("replace.json", {
+      extends: ["./base.json"],
+      ruleOptions: { structureIgnore: ["other-*"] },
+      overrides: [{ files: "src/*.css", ruleOptions: { structureIgnore: [] } }],
+    });
 
     const reset = CssDocConfigFile.loadFile(join(dir, "reset.json"));
     expect(reset.getErrorSummary()).toBe("");
-    expect(reset.structureIgnore).toEqual([]);
+    expect(reset.ruleOptions.structureIgnore).toBeUndefined();
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
     expect(empty.getErrorSummary()).toBe("");
-    expect(empty.structureIgnore).toEqual(["vendor-*", "utility"]);
+    expect(empty.ruleOptions.structureIgnore).toEqual([]);
+    const replace = CssDocConfigFile.loadFile(join(dir, "replace.json"));
+    expect(replace.getErrorSummary()).toBe("");
+    expect(replace.ruleOptions.structureIgnore).toEqual(["other-*"]);
+    expect(
+      replace.lintPolicyForFile(join(dir, "src/card.css")).ruleOptions.structureIgnore,
+    ).toEqual([]);
+    expect(replace.lintPolicyForFile(join(dir, "other.css")).ruleOptions.structureIgnore).toEqual([
+      "other-*",
+    ]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
