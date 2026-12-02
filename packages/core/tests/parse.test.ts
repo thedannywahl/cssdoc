@@ -3961,13 +3961,13 @@ test("custom block tags do not resolve inherited dispatch-table properties", () 
 
 test("setSupportForTag(false) disables a standard tag", () => {
   const configuration = new CssDocConfiguration();
-  const summary = configuration.tryGetTagDefinition("summary")!;
-  configuration.setSupportForTag(summary, false);
+  const deprecated = configuration.tryGetTagDefinition("deprecated")!;
+  configuration.setSupportForTag(deprecated, false);
   const [entry] = parseCssDocs(
-    `/**\n * @component note\n * @summary Ignored now.\n */\n.note { color: red; }`,
+    `/**\n * @component note\n * @deprecated - Ignored now.\n */\n.note { color: red; }`,
     { configuration },
   );
-  expect(entry.summary).toBeUndefined();
+  expect(entry.deprecated).toBeUndefined();
 });
 
 test("a record tag added via configuration opens a record", () => {

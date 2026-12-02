@@ -61,7 +61,7 @@ test.each([
       ` * ${open.slice(0, -1)}`,
       " * @part hidden",
       ` * ${close}`,
-      " * @summary visible",
+      " * @remarks - visible",
       " */",
     ].join("\n");
     const lines = highlighter.codeToTokensBase(code, {

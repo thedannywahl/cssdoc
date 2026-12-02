@@ -1018,12 +1018,12 @@ test("doc-tag completion: `@` inside a /** */ comment in a stylesheet suggests c
     "css",
   );
   const labels = completions.map((c) => c.label);
-  expect(labels).toEqual(expect.arrayContaining(["@component", "@modifier", "@part", "@summary"]));
+  expect(labels).toEqual(expect.arrayContaining(["@component", "@modifier", "@part", "@remarks"]));
   // Each suggestion carries a description of the tag's purpose alongside its kind.
-  const summary = completions.find((c) => c.label === "@summary");
-  expect(summary?.kind).toBe(14);
-  expect(summary?.detail).toBe("block tag");
-  expect(summary?.documentation).toBe("A one-line description of the record.");
+  const remarks = completions.find((c) => c.label === "@remarks");
+  expect(remarks?.kind).toBe(14);
+  expect(remarks?.detail).toBe("block tag");
+  expect(remarks?.documentation).toBe("Repeatable extended prose beyond the record summary.");
   // Not offered outside a doc comment, or in a non-stylesheet document.
   expect(svc.completions("@", { line: 0, character: 1 }, "a.css", "css")).toEqual([]);
   expect(svc.completions("/**\n * @", { line: 1, character: 4 }, "a.ts", "typescript")).toEqual([]);
@@ -1067,12 +1067,12 @@ test("directive tag completion suggests applicable tags and replaces the full pa
 
 test("directive tag completion works in embedded CSS and ignores host strings", () => {
   const svc = new CssDocLanguageService(createIndex(""));
-  const text = "<style>/* cssdoc-disable empty-prose(@sum) */</style><p>empty-prose(@sum</p>";
-  const offset = text.indexOf("@sum") + "@sum".length;
+  const text = "<style>/* cssdoc-disable empty-prose(@rem) */</style><p>empty-prose(@rem</p>";
+  const offset = text.indexOf("@rem") + "@rem".length;
   expect(
     svc.completions(text, { line: 0, character: offset }, "a.html", "html").map((c) => c.label),
-  ).toContain("@summary");
-  const outside = text.lastIndexOf("@sum") + "@sum".length;
+  ).toContain("@remarks");
+  const outside = text.lastIndexOf("@rem") + "@rem".length;
   expect(svc.completions(text, { line: 0, character: outside }, "a.html", "html")).toEqual([]);
 });
 
@@ -1426,7 +1426,7 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
 test("semantic tokens follow configured block ownership in embedded CSS and incomplete fences", () => {
   const config = new CssDocConfiguration();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));
-  config.setSupportForTag(config.tryGetTagDefinition("summary")!, false);
+  config.setSupportForTag(config.tryGetTagDefinition("deprecated")!, false);
   const idx = createIndex("");
   const svc = new CssDocLanguageService(idx);
   svc.setScopes([
@@ -1442,7 +1442,7 @@ test("semantic tokens follow configured block ownership in embedded CSS and inco
     "<p>/** @component outside */</p>",
     "<style>😀 /**",
     " * @custom - Text",
-    " * @summary - Disabled",
+    " * @deprecated - Disabled",
     " * @example -",
     " * ```css",
     " * @component hidden",
@@ -1457,7 +1457,7 @@ test("semantic tokens follow configured block ownership in embedded CSS and inco
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
   expect(tags).toEqual(["custom", "example"]);
-  const incomplete = "/** @component button\n * @example -\n * ```\n * @summary hidden";
+  const incomplete = "/** @component button\n * @example -\n * ```\n * @remarks hidden";
   expect(svc.semanticTokens(incomplete).filter((token) => token.tokenType === 4)).toHaveLength(2);
 });
 

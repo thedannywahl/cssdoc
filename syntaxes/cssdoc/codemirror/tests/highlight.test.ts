@@ -69,11 +69,11 @@ test("categorizes cssdoc doc-comment tags", () => {
 test("uses configured block boundaries and doesn't mark fenced tags as active", () => {
   const config = new CssDocConfiguration();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));
-  config.setSupportForTag(config.tryGetTagDefinition("summary")!, false);
+  config.setSupportForTag(config.tryGetTagDefinition("deprecated")!, false);
   const src = [
     "/**",
     " * @custom - Text",
-    " * @summary - Disabled",
+    " * @deprecated - Disabled",
     " * @example -",
     " * ```css",
     " * @component hidden",
@@ -111,12 +111,12 @@ test("keeps structure highlighting inside nested CSS at-rules", () => {
     " * @scope (.card) {",
     " *   .card { .label {} }",
     " * }",
-    " * @summary Card.",
+    " * @remarks - Card.",
     " */",
   ].join("\n");
   const tokens = label(src);
   expect(tokens).toContainEqual({ type: "part", text: ".label" });
-  expect(tokens).toContainEqual({ type: "tag", text: "@summary" });
+  expect(tokens).toContainEqual({ type: "tag", text: "@remarks" });
 });
 
 test("highlights @selector but not the removed @class tag", () => {

@@ -823,7 +823,7 @@ test("unknown inline tags exclude registered tags and Markdown code", () => {
   );
   const source = `/**
  * @component button
- * @summary - See {@link button}, {@customInline value}, {@typo value}, {@label demo}, and \`{@code}\`.
+ * @remarks - See {@link button}, {@customInline value}, {@typo value}, {@label demo}, and \`{@code}\`.
  * @example demo - Code example.
  * \`\`\`ts
  * {@fenced}
@@ -873,7 +873,7 @@ test("custom inline metadata enforces configured parent scopes and argument pres
  * @modifier .button--optional-empty {@source} - Optional argument omitted.
  * @modifier .button--optional-value {@source design-system} - Optional argument provided.
  * @example docs {@audience public} {@private} - Private example.
- * @summary - Prose usage remains unaffected: {@audience}.
+ * @remarks - Prose usage remains unaffected: {@audience}.
  */
 .button {}`,
     { configuration },
@@ -892,7 +892,7 @@ test("custom inline metadata enforces configured parent scopes and argument pres
 test("tag-scoped severities override general rules for the matching authored tag", () => {
   const source = `/**
  * @component button - Button.
- * @summary Summary without a divider.
+ * @remarks usage Summary without a divider.
  * @deprecated Legacy text without a divider.
  */
 .button {}`;
@@ -903,7 +903,7 @@ test("tag-scoped severities override general rules for the matching authored tag
     undefined,
     undefined,
     undefined,
-    { summary: { "missing-prose-divider": "off" } },
+    { remarks: { "missing-prose-divider": "off" } },
   );
   expect(diagnostics.filter(({ rule }) => rule === "missing-prose-divider")).toMatchObject([
     {
@@ -935,13 +935,13 @@ test("block highlighting follows scanner ownership and configuration", () => {
     " * @component hidden",
     " * ```",
     " * @custom - Text",
-    " * @summary - Disabled",
+    " * @deprecated - Disabled",
     " * @unknown - Unknown",
     " */",
   ].join("\r\n");
   const config = new CssDocConfiguration();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));
-  config.setSupportForTag(config.tryGetTagDefinition("summary")!, false);
+  config.setSupportForTag(config.tryGetTagDefinition("deprecated")!, false);
   const tokens = highlightDocComment(text, config);
   expect(
     tokens
