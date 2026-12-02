@@ -108,6 +108,25 @@ test("renders provider references with the consumer's provider prefix", () => {
   }
 });
 
+test("renders structured links in member table descriptions", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-member-links-"));
+  const css = `/** @component card
+ * @modifier .card--busy - See {@link component:other | Other}.
+ * @part .card__icon - Use {@link component:other | Icon guide}.
+ */ .card {}
+.card--busy {}
+.card__icon {}
+/** @component other */ .other {}`;
+  try {
+    buildCssApi({ css, sourceKey: "card.css", outDir });
+    const page = readFileSync(join(outDir, "card.md"), "utf8");
+    expect(page).toContain("[Other](/other.md)");
+    expect(page).toContain("[Icon guide](/other.md)");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("Markdown builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
   const css = `/** @component child

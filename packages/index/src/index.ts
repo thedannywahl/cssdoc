@@ -165,7 +165,7 @@ export function resolveSnapshotProseLinks(
   entries: readonly CssDocEntry[],
   options: Pick<Partial<PublicModelOptions>, "lookupFor" | "configuration"> = {},
 ): readonly CssDocEntry[] {
-  if (entries.every(hasResolvedProseLinks)) return entries;
+  if (entries.every((entry) => hasResolvedProseLinks(entry))) return entries;
   const lookupFor = options.lookupFor ?? snapshotLookup(entries);
   return entries.map((entry) =>
     hasResolvedProseLinks(entry)

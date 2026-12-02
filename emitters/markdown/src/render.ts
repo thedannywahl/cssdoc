@@ -360,6 +360,21 @@ export function cell(text: string | undefined): string {
   return text ? escProse(text).replaceAll(PIPE_CHAR, String.raw`\|`) : "—";
 }
 
+/** Uses a unique source body when a model description has structured links. */
+function proseCell(
+  entry: CssDocEntry,
+  text: string | undefined,
+  references: ReferenceRenderContext,
+): string {
+  if (!text) return cell(text);
+  const bodies = entry.prose?.filter((body) => body.text === text) ?? [];
+  if (bodies.length !== 1 || !bodies[0].links?.length) return cell(text);
+  return linkedProse(bodies[0], references)
+    .replaceAll(PIPE_CHAR, String.raw`\|`)
+    .replaceAll("<br>\n", "<br>")
+    .replaceAll("\n", "<br>");
+}
+
 /**
  * Normalize block-level prose for CommonMark: insert a blank line before any list marker (`- `, `* `,
  * `+ `, or `\d+. `) when the preceding non-empty line is not already a list item. Without this,
@@ -941,9 +956,13 @@ function modifierSections(
   options: RenderEntryOptions,
   fragments: Fragments,
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  references: ReferenceRenderContext,
 ): void {
   if (entry.modifiers.length > 0) {
-    const rows = entry.modifiers.map((m) => modifierRow(m, options, targeted.get(m.name) ?? []));
+    const description = (text: string | undefined) => proseCell(entry, text, references);
+    const rows = entry.modifiers.map((m) =>
+      modifierRow(m, options, targeted.get(m.name) ?? [], description),
+    );
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }
 }
@@ -958,6 +977,7 @@ function modifierRow(
   m: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
   targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
 ): string[] {
   const aliasFromDescription: { canonical?: string; note?: string } | undefined =
     !m.alias && m.description?.match(ALIAS_PREFIX)
@@ -966,10 +986,10 @@ function modifierRow(
   const alias = m.alias ?? aliasFromDescription;
   const row =
     m.deprecated || alias
-      ? modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted)
+      ? modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted, description)
       : m.interaction
-        ? interactionModifierRow(m, options)
-        : [surfaceLabel(m), cell(m.description)];
+        ? interactionModifierRow(m, options, description)
+        : [surfaceLabel(m), description(m.description)];
   if (m.affects?.length) {
     const note = affectsModifierNote(m, options).replaceAll(PIPE_CHAR, String.raw`\|`);
     row[1] = row[1] ? `${row[1]} ${note}` : note;
@@ -981,10 +1001,14 @@ function modifierRow(
 function interactionModifierRow(
   modifier: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
+  description: (text: string | undefined) => string,
 ): string[] {
   const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
-  const cellText = modifier.description ? `${marker} — ${escProse(modifier.description)}` : marker;
-  return [surfaceLabel(modifier), cellText.replaceAll(PIPE_CHAR, String.raw`\|`)];
+  const safeMarker = marker.replaceAll(PIPE_CHAR, String.raw`\|`);
+  const cellText = modifier.description
+    ? `${safeMarker} — ${description(modifier.description)}`
+    : safeMarker;
+  return [surfaceLabel(modifier), cellText];
 }
 
 /** Formats the affects marker and its source-preserving target references. */
@@ -1059,34 +1083,45 @@ function modifierStatusRow(
   alias: { canonical?: string; target?: string; note?: string } | undefined,
   aliasFromDescription: boolean,
   targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
 ): string[] {
   const notes = [
     deprecatedModifierNote(m, options, targeted),
     aliasModifierNote(alias, options, targeted),
-    ...(m.description && !aliasFromDescription ? [escProse(m.description)] : []),
-  ].filter((note): note is string => note !== undefined);
-  return [surfaceLabel(m), notes.join(" ").replaceAll(PIPE_CHAR, String.raw`\|`)];
+  ]
+    .filter((note): note is string => note !== undefined)
+    .map((note) => note.replaceAll(PIPE_CHAR, String.raw`\|`));
+  if (m.description && !aliasFromDescription) notes.push(description(m.description));
+  return [surfaceLabel(m), notes.join(" ")];
 }
 
 /** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
-function memberSections(entry: CssDocEntry, fragments: Fragments): void {
+function memberSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined) => proseCell(entry, text, references);
   appendTableSection(
     fragments.parts,
     "Parts",
     ["Part", "Description"],
-    entry.parts.map((part) => [surfaceLabel(part), cell(part.description)]),
+    entry.parts.map((part) => [surfaceLabel(part), description(part.description)]),
   );
   appendTableSection(
     fragments.shadowParts,
     "Shadow parts",
     ["Part", "Description"],
-    entry.shadowParts.map((part) => [`\`::part(${part.name})\``, cell(part.description)]),
+    entry.shadowParts.map((part) => [`\`::part(${part.name})\``, description(part.description)]),
   );
   appendTableSection(
     fragments.pseudoElements,
     "Pseudo-elements",
     ["Pseudo-element", "Description"],
-    entry.pseudoElements.map((element) => [`\`::${element.name}\``, cell(element.description)]),
+    entry.pseudoElements.map((element) => [
+      `\`::${element.name}\``,
+      description(element.description),
+    ]),
   );
   appendTableSection(
     fragments.states,
@@ -1102,7 +1137,7 @@ function memberSections(entry: CssDocEntry, fragments: Fragments): void {
               ? (state.selector ?? `[${state.name}]`)
               : `.${state.name}`
       }\``,
-      cell(state.description),
+      description(state.description),
     ]),
   );
   appendTableSection(
@@ -1111,7 +1146,7 @@ function memberSections(entry: CssDocEntry, fragments: Fragments): void {
     ["Slot", "Description"],
     entry.slots.map((slot) => [
       slot.name ? `\`${slot.name}\`` : "_(default)_",
-      cell(slot.description),
+      description(slot.description),
     ]),
   );
 }
@@ -1302,7 +1337,12 @@ function renderVariantSections(
 }
 
 /** Renders tables for declared properties, functions, animations, layers, and conditions. */
-function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
+function declarationSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined) => proseCell(entry, text, references);
   appendTableSection(
     fragments.cssProperties,
     "Custom properties",
@@ -1311,7 +1351,7 @@ function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
       `\`${property.name}\``,
       code(property.syntax),
       code(property.defaultValue),
-      cell(property.description),
+      description(property.description),
     ]),
   );
   appendTableSection(
@@ -1324,21 +1364,33 @@ function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
         ? fn.parameters.map((parameter) => `\`${parameter}\``).join(", ")
         : "—",
       code(fn.result),
-      cell(fn.description),
+      description(fn.description),
     ]),
   );
   appendTableSection(
     fragments.animations,
     "Animations",
     ["Animation", "Description"],
-    entry.animations.map((animation) => [`\`${animation.name}\``, cell(animation.description)]),
+    entry.animations.map((animation) => [
+      `\`${animation.name}\``,
+      description(animation.description),
+    ]),
   );
   appendTableSection(
     fragments.layers,
     "Cascade layers",
     ["Layer", "Description"],
-    entry.layers.map((layer) => [`\`${layer.name}\``, cell(layer.description)]),
+    entry.layers.map((layer) => [`\`${layer.name}\``, description(layer.description)]),
   );
+  conditionSections(entry, fragments, description);
+}
+
+/** Renders condition and scope tables. */
+function conditionSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  description: (text: string | undefined) => string,
+): void {
   appendTableSection(
     fragments.conditions,
     "Conditions",
@@ -1348,14 +1400,14 @@ function declarationSections(entry: CssDocEntry, fragments: Fragments): void {
       code(
         condition.containerName ? `${condition.containerName} ${condition.query}` : condition.query,
       ),
-      cell(condition.description),
+      description(condition.description),
     ]),
   );
   appendTableSection(
     fragments.scopes,
     "CSS scopes",
     ["Prelude", "Description"],
-    entry.scopes.map((scope) => [code(scope.prelude || "—"), cell(scope.description)]),
+    entry.scopes.map((scope) => [code(scope.prelude || "—"), description(scope.description)]),
   );
 }
 
@@ -1529,10 +1581,10 @@ export function renderEntry(
     references,
   );
   introductorySections(entry, options, fragments, references);
-  modifierSections(entry, options, fragments, targeted.byModifier);
-  memberSections(entry, fragments);
+  modifierSections(entry, options, fragments, targeted.byModifier, references);
+  memberSections(entry, fragments, references);
   structureSections(entry, options, fragments);
-  declarationSections(entry, fragments);
+  declarationSections(entry, fragments, references);
   trailingSections(entry, options, fragments);
   const defaultSectionKeys = new Set<string>(DEFAULT_SECTION_ORDER);
   const order = options.sectionOrder ?? [
@@ -1599,5 +1651,6 @@ function summaryCell(entry: CssDocEntry, references: ReferenceRenderContext): st
   if (!summary?.links?.length || !entry.summary) return cell(entry.summary);
   return renderedSummary(summary, entry.summary, references)
     .replaceAll(PIPE_CHAR, String.raw`\|`)
+    .replaceAll("<br>\n", "<br>")
     .replaceAll("\n", "<br>");
 }

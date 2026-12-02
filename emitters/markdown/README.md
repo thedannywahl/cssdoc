@@ -48,9 +48,9 @@ data.
 
 The renderer escapes Vue-sensitive prose and removes unsafe Markdown destinations. Links accept
 relative, HTTP(S), and `mailto:` destinations; images accept relative and HTTP(S) destinations.
-Resolved inline references in record summaries, untargeted remarks, and prose examples link to
-record pages using the build's destinations and provider prefixes. Member references link to the
-owning record's page.
+Resolved inline references in record summaries, untargeted remarks, prose examples, and uniquely
+matched member descriptions link to record pages using the build's destinations and provider
+prefixes. Member references link to the owning record's page.
 For 1.0 examples, remarks, and usage, the recorded prose mode controls whether Markdown is interpreted.
 Examples with an explicit prose divider aren't automatically fenced.
 Unclosed Markdown fences in standalone prose blocks are closed before subsequent generated sections.
