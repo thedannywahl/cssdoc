@@ -153,19 +153,22 @@ test("inline code hides tags only inside a matched same-line backtick span", asy
   }
 });
 
-test("directives highlight scoped tags separately from rules and reasons", async () => {
+test.each([
+  "/* cssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
+  "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",
+])("directives highlight scoped tags separately from reasons", async (code) => {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
     themes: ["github-light"],
   });
   try {
-    const code = "/* cssdoc-disable undocumented-surface(@modifier, part) - reason @component */";
-    const [tokens] = highlighter.codeToTokensBase(code, {
+    const lines = highlighter.codeToTokensBase(code, {
       lang: "css",
       theme: "github-light",
       includeExplanation: "scopeName",
     });
-    const tagged = tokens
+    const tagged = lines
+      .flat()
       .filter((token) =>
         token.explanation?.some((part) =>
           part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),

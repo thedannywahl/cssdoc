@@ -184,7 +184,7 @@ function inlineRules(): InjectionGrammar["repository"] {
           patterns: [
             {
               name: "meta.directive.reason.cssdoc",
-              begin: String.raw`\s-\s`,
+              begin: String.raw`(?:\s-\s|^-\s)`,
               end: `(?=${COMMENT_END.source})`,
             },
             {

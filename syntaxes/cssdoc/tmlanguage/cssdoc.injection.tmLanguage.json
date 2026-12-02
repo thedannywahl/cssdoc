@@ -83,7 +83,7 @@
           "patterns": [
             {
               "name": "meta.directive.reason.cssdoc",
-              "begin": "\\s-\\s",
+              "begin": "(?:\\s-\\s|^-\\s)",
               "end": "(?=\\*\\/)"
             },
             {
