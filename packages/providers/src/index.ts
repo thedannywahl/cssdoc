@@ -770,7 +770,9 @@ function invalidModifierMetadataArgument(
   recordName: string,
 ): Diagnostic | undefined {
   if (tag.canonicalName !== "modifier") return undefined;
-  const value = tag.headerText.slice(metadata.nameEnd, metadata.end - 1).trim();
+  const value = tag.headerText
+    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
+    .trim();
   const flag = ["interaction", "global", "deprecated"].includes(metadata.tag);
   const target = ["alias", "replacement"].includes(metadata.tag);
   let detail: string | undefined;

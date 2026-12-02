@@ -674,6 +674,26 @@ test("accepts private remarks with and without a kind", () => {
   ]);
 });
 
+test("unclosed modifier metadata retains its final argument character for diagnostics", () => {
+  const source = `/**
+ * @component button
+ * @modifier .button--busy {@interaction x
+ * @modifier .button--old {@alias x
+ */
+.button {}
+.button--busy {}
+.button--old {}`;
+  const diagnostics = lintModel(createIndex(source)).filter(
+    ({ rule }) => rule === "invalid-inline-tag",
+  );
+  expect(diagnostics.map(({ message }) => message)).toContain(
+    'Inline metadata "{@interaction}" doesn\'t accept an argument.',
+  );
+  expect(diagnostics.map(({ message }) => message)).not.toContain(
+    'Inline metadata "{@alias}" requires a target.',
+  );
+});
+
 test("element profile metadata requires an identifier", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @element button {@profile} - Invalid profile.
