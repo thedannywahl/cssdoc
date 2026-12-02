@@ -1188,22 +1188,7 @@ export class CssDocLanguageService {
 
     const scopes = this.scopesFor(text, path);
     if (COMPLETION_VAR.exec(before) !== null) {
-      const seen = new Set<string>();
-      const governing = this.scopeForPath(path);
-      const indexes = [
-        ...scopes.map((scope) => ({ scope, index: scope.index })),
-        ...(governing.siblingIndex ? [{ scope: governing, index: governing.siblingIndex }] : []),
-      ];
-      return indexes
-        .flatMap(({ scope, index }) =>
-          completeCustomProperties(index, this.completionReferences(scope, scopes)),
-        )
-        .filter((c) => {
-          if (seen.has(c.label)) return false;
-          seen.add(c.label);
-          return true;
-        })
-        .map((completion) => toCompletion(completion));
+      return this.customPropertyCompletions(scopes, path);
     }
     // Class completion — in a `class`/`className` attribute, or a usage helper (`clsx(…)`, Vue
     // `:class`, Svelte `class:name`). Offer the component's modifiers when a base is already present,
@@ -1223,6 +1208,25 @@ export class CssDocLanguageService {
       return completeClasses(base, index, references).map((completion) => toCompletion(completion));
     }
     return [];
+  }
+
+  private customPropertyCompletions(scopes: ConfigScope[], path?: string): LspCompletion[] {
+    const seen = new Set<string>();
+    const governing = this.scopeForPath(path);
+    const indexes = [
+      ...scopes.map((scope) => ({ scope, index: scope.index })),
+      ...(governing.siblingIndex ? [{ scope: governing, index: governing.siblingIndex }] : []),
+    ];
+    return indexes
+      .flatMap(({ scope, index }) =>
+        completeCustomProperties(index, this.completionReferences(scope, scopes)),
+      )
+      .filter((completion) => {
+        if (seen.has(completion.label)) return false;
+        seen.add(completion.label);
+        return true;
+      })
+      .map((completion) => toCompletion(completion));
   }
 
   private completionReferences(scope: ConfigScope, scopes: ConfigScope[]): HoverReferenceContext {
@@ -1911,15 +1915,7 @@ export class CssDocLanguageService {
    */
   inlayHints(text: string, path?: string): LspInlayHint[] {
     const hints: LspInlayHint[] = [];
-    const scope = this.scopeForPath(path);
-    const host = path ? detectEmbeddedHost(path) : undefined;
-    const index = scope.perFileOnly
-      ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
-          file: path,
-          configuration: scope.configuration,
-          parse: resolveParser(host ? projectionDialect(text, { host }) : dialectForFilename(path)),
-        })
-      : scope.index;
+    const index = this.indexForInlayHints(text, path);
 
     // Show custom property metadata when used
     for (const prop of index.allCustomProperties()) {
@@ -1943,6 +1939,18 @@ export class CssDocLanguageService {
     }
 
     return hints;
+  }
+
+  private indexForInlayHints(text: string, path?: string): CssDocIndex {
+    const scope = this.scopeForPath(path);
+    const host = path ? detectEmbeddedHost(path) : undefined;
+    return scope.perFileOnly
+      ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
+          file: path,
+          configuration: scope.configuration,
+          parse: resolveParser(host ? projectionDialect(text, { host }) : dialectForFilename(path)),
+        })
+      : scope.index;
   }
 }
 

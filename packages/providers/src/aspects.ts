@@ -2889,6 +2889,21 @@ function modifierCompletionDocumentation(item: CompletionModifier): string | und
     : undefined;
 }
 
+/** Adds the first global modifier for each normalized name. */
+function addGlobalCompletionModifiers(
+  globalByName: Map<string, CompletionModifier>,
+  owner: RecordHoverEntry,
+  index: CssDocIndex,
+  references: HoverReferenceContext,
+): void {
+  for (const modifier of owner.modifiers) {
+    const key = index.matcher.normalizeMember(modifierUsageName(modifier));
+    if (!globalByName.has(key)) {
+      globalByName.set(key, { entry: owner, modifier, references });
+    }
+  }
+}
+
 /** Collects global modifiers from their own projected record views. */
 function globalCompletionModifiers(
   original: RecordHoverEntry,
@@ -2904,12 +2919,7 @@ function globalCompletionModifiers(
       ...references,
       view: references.viewForEntry?.(globalRecord.entry) ?? references.view,
     };
-    for (const m of owner.modifiers) {
-      const key = index.matcher.normalizeMember(modifierUsageName(m));
-      if (!globalByName.has(key)) {
-        globalByName.set(key, { entry: owner, modifier: m, references: globalReferences });
-      }
-    }
+    addGlobalCompletionModifiers(globalByName, owner, index, globalReferences);
   }
   return globalByName;
 }

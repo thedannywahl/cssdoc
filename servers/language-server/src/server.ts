@@ -74,6 +74,24 @@ function isSafeWatcherPattern(pattern: string): boolean {
   return !isAbsolute(pattern) && !pattern.replaceAll("\\", "/").split("/").includes("..");
 }
 
+/** Searches loaded configuration inheritance without revisiting shared ancestors. */
+function containsConfigPath(
+  configs: CssDocConfigFile[],
+  path: string,
+  includeErrors: boolean,
+): boolean {
+  const pending = [...configs];
+  const seen = new Set<string>();
+  while (pending.length > 0) {
+    const config = pending.pop();
+    if (!config || seen.has(config.filePath)) continue;
+    if (config.filePath === path || (includeErrors && config.hasErrors)) return true;
+    seen.add(config.filePath);
+    pending.push(...config.extendsFiles);
+  }
+  return false;
+}
+
 /** Connects LSP requests and workspace events to the shared CSSDoc language service. */
 class LanguageServer {
   private readonly connection = createConnection(ProposedFeatures.all);
@@ -581,18 +599,17 @@ class LanguageServer {
 
   private discoverProjectFiles(): string[] {
     const configs = new Map<string, CssDocConfigFile>();
+    const rememberConfig = (directory: string): void => {
+      const config = this.configForFolder(directory);
+      if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
+    };
     for (const root of this.workspaceRoots) {
       const directories = [root, ...discoverConfigDirectories(root, Number.MAX_SAFE_INTEGER)];
-      for (const directory of directories) {
-        const config = this.configForFolder(directory);
-        if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
-      }
+      for (const directory of directories) rememberConfig(directory);
     }
     for (const document of this.documents.all()) {
       const path = fsPathOf(document.uri);
-      if (!path) continue;
-      const config = this.configForFolder(dirname(path));
-      if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
+      if (path) rememberConfig(dirname(path));
     }
     return [...configs.values()].flatMap((config) => discoverProjectSources(config));
   }
@@ -671,20 +688,7 @@ class LanguageServer {
       return true;
     }
     const pending = [...this.configFiles.values()];
-    const seen = new Set<string>();
-    while (pending.length > 0) {
-      const config = pending.pop();
-      if (!config || seen.has(config.filePath)) continue;
-      if (
-        config.filePath === path ||
-        (config.hasErrors && (name.endsWith(".json") || name.endsWith(".jsonc")))
-      ) {
-        return true;
-      }
-      seen.add(config.filePath);
-      pending.push(...config.extendsFiles);
-    }
-    return false;
+    return containsConfigPath(pending, path, name.endsWith(".json") || name.endsWith(".jsonc"));
   }
 
   private readonly scheduleRefresh = (

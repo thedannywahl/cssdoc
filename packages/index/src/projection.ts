@@ -263,6 +263,27 @@ function publicLinkTarget(
   };
 }
 
+/** Reads the authored label of a resolved link, failing if its source tag is inconsistent. */
+function resolvedLinkLabel(
+  text: string,
+  tag: ReturnType<typeof scanInlineTagsOutsideCode>[number] | undefined,
+): string | undefined {
+  if (!tag) throw new Error("Resolved link is missing its authored tag.");
+  const parsed = parseInlineLink(text, tag);
+  if (!parsed.ok) throw new Error("Resolved link has invalid authored syntax.");
+  return parsed.label;
+}
+
+/** Keeps unavailable targets as literal prose rather than exposing their identities. */
+function literalLinkText(
+  link: ResolvedProseLink,
+  authoredLabel: string | undefined,
+  literalText: ((text: string) => string) | undefined,
+): string {
+  const label = authoredLabel ?? (link.status === "missing" ? link.label : "reference");
+  return literalText?.(label) ?? label;
+}
+
 /**
  * Project links and rebase their offsets after private or unavailable targets become labels.
  *
@@ -299,18 +320,14 @@ export function projectResolvedProse(
   let output = "";
   for (const link of links) {
     output += text.slice(cursor, link.start);
-    const tag = tags.get(link.start);
-    if (!tag) throw new Error("Resolved link is missing its authored tag.");
-    const parsed = parseInlineLink(text, tag);
-    if (!parsed.ok) throw new Error("Resolved link has invalid authored syntax.");
+    const authoredLabel = resolvedLinkLabel(text, tags.get(link.start));
     const target = publicLinkTarget(link, lookup, options.providerId);
     if (target) {
       const start = output.length;
       output += text.slice(link.start, link.end);
       publicLinks.push({ ...link, start, end: output.length, target });
     } else {
-      const label = parsed.label ?? (link.status === "missing" ? link.label : "reference");
-      output += options.literalText?.(label) ?? label;
+      output += literalLinkText(link, authoredLabel, options.literalText);
     }
     cursor = link.end;
   }

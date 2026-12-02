@@ -79,12 +79,7 @@ export interface ModelInput {
  */
 export function resolveModelInput(input: ModelInput): CssDocEntry[] {
   if (input.entries) return input.entries;
-  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
-    throw new TypeError("sourceKey must be a portable source key.");
-  }
-  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
-    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
-  }
+  validateModelSource(input);
   const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
   const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
   return input.lang && input.lang !== "css"
@@ -95,6 +90,16 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
         parse,
       })
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
+}
+
+/** Validates the identity of a source input before parsing. */
+function validateModelSource(input: ModelInput): void {
+  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
+    throw new TypeError("sourceKey must be a portable source key.");
+  }
+  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
+    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
+  }
 }
 
 /**

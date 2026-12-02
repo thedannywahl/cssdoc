@@ -101,15 +101,8 @@ function registerCssdocRenderer(app: Application): void {
       );
       return;
     }
-    const project = loadProject(configFile, {
-      globalPrecedence: app.options.isSet("cssdocGlobalPrecedence")
-        ? app.options.getValue("cssdocGlobalPrecedence")
-        : undefined,
-    });
-    if (project.messages.length > 0) {
-      for (const message of project.messages) app.logger.error(message);
-      return;
-    }
+    const project = loadCssdocProject(app, configFile);
+    if (!project) return;
     emitCssApi({
       outputDirectory: event.outputDirectory,
       project,
@@ -120,6 +113,21 @@ function registerCssdocRenderer(app: Application): void {
       globalPrecedence: app.options.getValue("cssdocGlobalPrecedence"),
     });
   });
+}
+
+/** Loads a project and reports errors before TypeDoc writes any output. */
+function loadCssdocProject(
+  app: Application,
+  configFile: CssDocConfigFile,
+): ReturnType<typeof loadProject> | undefined {
+  const project = loadProject(configFile, {
+    globalPrecedence: app.options.isSet("cssdocGlobalPrecedence")
+      ? app.options.getValue("cssdocGlobalPrecedence")
+      : undefined,
+  });
+  if (project.messages.length === 0) return project;
+  for (const message of project.messages) app.logger.error(message);
+  return undefined;
 }
 
 export {

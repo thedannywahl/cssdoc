@@ -777,6 +777,12 @@ function entriesFromBuildInput(options: BuildHtmlOptions): CssDocEntry[] {
     validateIndexInput(options);
     return [...options.index.entries];
   }
+  validateHtmlSourceInput(options);
+  return resolveEntries(options);
+}
+
+/** Validates the mutually exclusive HTML source inputs before parsing. */
+function validateHtmlSourceInput(options: BuildHtmlOptions): void {
   if (options.entries && (options.css !== undefined || options.sourceKey !== undefined)) {
     throw new TypeError("Pass either entries or a CSS source, not both.");
   }
@@ -789,7 +795,6 @@ function entriesFromBuildInput(options: BuildHtmlOptions): CssDocEntry[] {
       throw new TypeError("A portable sourceKey is required with CSS.");
     }
   }
-  return resolveEntries(options);
 }
 
 /** Rejects source inputs that would be ignored by a resolved project. */

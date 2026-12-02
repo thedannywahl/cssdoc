@@ -1236,20 +1236,31 @@ function reportRemovedTagSettings(
     [prose.tags, ["prose", "tags"]],
   ] as const) {
     if (!isRecord(object)) continue;
-    for (const key of Object.keys(object)) {
-      const bare = key.startsWith("@") ? key.slice(1) : key;
-      if (!LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) continue;
-      const range = sourceKeyRange(source, [...objectPath, key]);
-      if (!range) throw new Error(`Cannot map tag setting ${JSON.stringify(key)} in ${path}.`);
-      issues.push(
-        migrationIssue(
-          path,
-          "ambiguous-rule-mapping",
-          `"${key}" configures a removed tag; review its settings against the 1.0 grammar.`,
-          range,
-        ),
-      );
-    }
+    reportRemovedTagObject(source, object, objectPath, path, issues);
+  }
+}
+
+/** Reports removed tags in one config settings map. */
+function reportRemovedTagObject(
+  source: string,
+  object: Record<string, unknown>,
+  objectPath: readonly string[],
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  for (const key of Object.keys(object)) {
+    const bare = key.startsWith("@") ? key.slice(1) : key;
+    if (!LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) continue;
+    const range = sourceKeyRange(source, [...objectPath, key]);
+    if (!range) throw new Error(`Cannot map tag setting ${JSON.stringify(key)} in ${path}.`);
+    issues.push(
+      migrationIssue(
+        path,
+        "ambiguous-rule-mapping",
+        `"${key}" configures a removed tag; review its settings against the 1.0 grammar.`,
+        range,
+      ),
+    );
   }
 }
 
@@ -1310,34 +1321,43 @@ function migrateLegacyTagSeverityKeys(
     if (!isRecord(setting.value.ruleSeveritiesByTag)) continue;
     const keys = Object.keys(setting.value.ruleSeveritiesByTag);
     for (const key of keys) {
-      const bare = key.startsWith("@") ? key.slice(1) : key;
-      if (LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) {
-        reportRemovedTagSetting(content, key, setting.path, path, issues);
-        continue;
-      }
-      if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) continue;
-      const canonical = LEGACY_TAG_RENAMES[bare.toLowerCase()];
-      const tagPath = [...setting.path, "ruleSeveritiesByTag", key];
-      const range = sourceKeyRange(content, tagPath);
-      if (!range) {
-        throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
-      }
-      if (hasTagSettingConflict(keys, key, canonical)) {
-        issues.push(
-          migrationIssue(
-            path,
-            "conflicting-declarations",
-            `Both "${key}" and "${canonical}" configure the same tag; resolve the conflict manually.`,
-            range,
-          ),
-        );
-        continue;
-      }
-      const replacement = key.startsWith("@") ? `@${canonical}` : canonical;
-      content = `${content.slice(0, range.start)}${JSON.stringify(replacement)}${content.slice(range.end)}`;
+      content = migrateLegacyTagSeverityKey(content, key, keys, setting.path, path, issues);
     }
   }
   return content;
+}
+
+/** Renames one tag severity key unless it is removed or conflicts with another key. */
+function migrateLegacyTagSeverityKey(
+  content: string,
+  key: string,
+  keys: string[],
+  settingPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const bare = key.startsWith("@") ? key.slice(1) : key;
+  if (LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) {
+    reportRemovedTagSetting(content, key, settingPath, path, issues);
+    return content;
+  }
+  if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) return content;
+  const canonical = LEGACY_TAG_RENAMES[bare.toLowerCase()];
+  const range = sourceKeyRange(content, [...settingPath, "ruleSeveritiesByTag", key]);
+  if (!range) throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
+  if (hasTagSettingConflict(keys, key, canonical)) {
+    issues.push(
+      migrationIssue(
+        path,
+        "conflicting-declarations",
+        `Both "${key}" and "${canonical}" configure the same tag; resolve the conflict manually.`,
+        range,
+      ),
+    );
+    return content;
+  }
+  const replacement = key.startsWith("@") ? `@${canonical}` : canonical;
+  return `${content.slice(0, range.start)}${JSON.stringify(replacement)}${content.slice(range.end)}`;
 }
 
 /** Keeps the legacy alias rule but flags its context-dependent 1.0 scope for review. */
@@ -1625,6 +1645,13 @@ function inspectDirectiveRules(source: string): {
       });
     }
   }
+  issues.push(...inspectRemovedDirectiveTags(source));
+  return { edits, issues };
+}
+
+/** Reports directive tag scopes that no longer exist in the 1.0 grammar. */
+function inspectRemovedDirectiveTags(source: string): SourceMigrationIssue[] {
+  const issues: SourceMigrationIssue[] = [];
   for (const token of highlightDirectives(source, true)) {
     if (token.role !== "directiveTag") continue;
     const tag = source.slice(token.start, token.end);
@@ -1637,7 +1664,7 @@ function inspectDirectiveRules(source: string): {
       end: token.end,
     });
   }
-  return { edits, issues };
+  return issues;
 }
 
 /** Maps an exact legacy directive name to its equivalent 1.0 selector. */
@@ -3166,17 +3193,17 @@ function inspectLegacyAnnotationLegends(source: string): SourceMigrationIssue[] 
       const end = comment.source?.end?.offset;
       if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
       const raw = source.slice(start, end);
-      if (raw.startsWith("/**")) {
-        for (const block of collectDocCommentBlocks(raw)) {
-          const firstLine = block.text.split("\n", 1)[0].trimEnd();
-          if (firstHeaderToken(firstLine).toLowerCase() !== "@annotations") continue;
-          issues.push(annotationLegendIssue(start + block.start, start + block.end));
-        }
-      } else {
+      if (!raw.startsWith("/**")) {
         const firstLine = comment.text.trimStart().split("\n", 1)[0].trimEnd();
         if (firstHeaderToken(firstLine).toLowerCase() === "@annotations") {
           issues.push(annotationLegendIssue(start, end));
         }
+        return;
+      }
+      for (const block of collectDocCommentBlocks(raw)) {
+        const firstLine = block.text.split("\n", 1)[0].trimEnd();
+        if (firstHeaderToken(firstLine).toLowerCase() !== "@annotations") continue;
+        issues.push(annotationLegendIssue(start + block.start, start + block.end));
       }
     });
   } catch (error) {
@@ -3692,19 +3719,31 @@ function reportUnknownHostRuleOptions(
     reportRemovedSummaryConflictRule(source, options, optionsPath, path, issues);
     reportRemovedHostTagSettings(source, options, optionsPath, path, issues);
     if (!isRecord(options.rules)) continue;
-    for (const rule of Object.keys(options.rules)) {
-      if (rule === "record-summary-conflict") continue;
-      if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
-      issues.push(
-        migrationIssue(
-          path,
-          "unsupported-config-setting",
-          `${host} cssdoc rule options contain unrecognized authoring rule "${rule}"; review the mapping.`,
-          sourceKeyRange(source, [...optionsPath, "rules", rule]) ??
-            sourceRange(source, [...optionsPath, "rules", rule]),
-        ),
-      );
-    }
+    reportUnknownHostRuleMap(source, host, options.rules, optionsPath, path, issues);
+  }
+}
+
+/** Reports unknown rule names in one host options map. */
+function reportUnknownHostRuleMap(
+  source: string,
+  host: CssDocHostConfigMigrationOptions["host"],
+  rules: Record<string, unknown>,
+  optionsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  for (const rule of Object.keys(rules)) {
+    if (rule === "record-summary-conflict") continue;
+    if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
+    issues.push(
+      migrationIssue(
+        path,
+        "unsupported-config-setting",
+        `${host} cssdoc rule options contain unrecognized authoring rule "${rule}"; review the mapping.`,
+        sourceKeyRange(source, [...optionsPath, "rules", rule]) ??
+          sourceRange(source, [...optionsPath, "rules", rule]),
+      ),
+    );
   }
 }
 

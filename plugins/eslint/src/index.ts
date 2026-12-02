@@ -209,30 +209,36 @@ function docViolations(
     throw new Error("cssdoc/doc-errors and cssdoc/doc-warnings must use identical options.");
   }
   if (!cached) {
-    const file = context.filename;
-    const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
-    const project = configFile.fileNotFound
-      ? undefined
-      : loadProject(
-          configFile,
-          completeSource ? new Map([[resolve(file), context.sourceCode.text]]) : undefined,
-        );
-    if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
-    cached = {
-      optionsKey,
-      violations: lintCssDocs(
-        context.sourceCode.text,
-        lintOptionsForFile(configFile, context.filename, {
-          ...options,
-          ...(project
-            ? projectLintContext(project, configFile, file, completeSource)
-            : { referenceScopeComplete: false }),
-        }),
-      ),
-    };
+    cached = { optionsKey, violations: lintDocSource(context, configFile, options) };
     docLintCache.set(context.sourceCode, cached);
   }
   return cached.violations;
+}
+
+/** Lints one source with its governing project and host options. */
+function lintDocSource(
+  context: RuleContext,
+  configFile: CssDocConfigFile,
+  options: DocCommentsOptions,
+): ReturnType<typeof lintCssDocs> {
+  const file = context.filename;
+  const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
+  const project = configFile.fileNotFound
+    ? undefined
+    : loadProject(
+        configFile,
+        completeSource ? new Map([[resolve(file), context.sourceCode.text]]) : undefined,
+      );
+  if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
+  return lintCssDocs(
+    context.sourceCode.text,
+    lintOptionsForFile(configFile, context.filename, {
+      ...options,
+      ...(project
+        ? projectLintContext(project, configFile, file, completeSource)
+        : { referenceScopeComplete: false }),
+    }),
+  );
 }
 
 /** Reports one diagnostic using the CSS language's one-based source positions. */

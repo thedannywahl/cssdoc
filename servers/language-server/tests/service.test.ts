@@ -865,7 +865,9 @@ test("embedded hover renders an escaped fenced @example: real fence, prose, unma
     new CssDocLanguageService(createIndex("")).hover(ts, position, "alert.ts", "typescript")
       ?.contents ?? "";
   expect(contents).toContain("Prose before.");
-  expect(contents).toContain("```html"); // a real fence, not the escaped `\`\`\``
+  expect(
+    contents.split("\n").some((line) => line.startsWith("```") && line.slice(3).trim() === "html"),
+  ).toBe(true);
   expect(contents).not.toContain("\\`");
   expect(contents).toContain('<div class="${p}alert">'); // interpolation restored, fence preserved
 });

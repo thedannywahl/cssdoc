@@ -1143,10 +1143,7 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
   } else {
     doc.refs.push(ref);
   }
-  if (text) {
-    if (!doc.annotations.has(ref)) doc.annotations.set(ref, text);
-    if (privateMarker) doc.privateAnnotationIds.add(ref);
-  }
+  if (text && !doc.annotations.has(ref)) doc.annotations.set(ref, text);
   return true;
 }
 
@@ -1338,18 +1335,13 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     const privateMarker = rest.includes("{@private}");
     const cleaned = rest.replace("{@private}", "").trim();
     const match = ANNOTATION_ROW.exec(cleaned);
-    if (match) {
-      const id = requiredCapture(match.groups.name);
-      const text = requiredCapture(match.groups.description).trim();
-      if (NUMERIC_REF_ID.test(id)) {
-        const ref = Number(id);
-        doc.annotations.set(ref, text);
-        if (privateMarker) doc.privateAnnotationIds.add(ref);
-      } else {
-        doc.namedAnnotations.set(id, { text, ...(privateMarker ? { private: true } : {}) });
-        if (privateMarker) doc.privateAnnotationIds.add(id);
-      }
-    }
+    if (!match) return;
+    const id = requiredCapture(match.groups.name);
+    const text = requiredCapture(match.groups.description).trim();
+    const ref = NUMERIC_REF_ID.test(id) ? Number(id) : id;
+    if (typeof ref === "number") doc.annotations.set(ref, text);
+    else doc.namedAnnotations.set(ref, { text, ...(privateMarker ? { private: true } : {}) });
+    if (privateMarker) doc.privateAnnotationIds.add(ref);
   },
   ref: (doc, rest) => {
     const privateMarker = rest.includes("{@private}");

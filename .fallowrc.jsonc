@@ -193,7 +193,7 @@
       // HTML and Markdown accept different build inputs and retain distinct errors.
       "dup:4baad364:4",
       // Migration scans different source stages and handles syntax errors separately.
-      "dup:a43a19cd:2",
+      "dup:60b1bd39:2",
       // Property and function completions expose different member types and details.
       "dup:7084f16f:2",
       // Nested rule families have independently typed fields and reset policies.
