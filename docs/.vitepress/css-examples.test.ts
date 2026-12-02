@@ -36,15 +36,16 @@ function expectedDiagnostics(info: string): string[] {
   return names;
 }
 
-function lintSnippet(css: string) {
+function lintSnippet(css: string, expected: readonly string[] = []) {
   const index = createIndex(css);
-  const diagnostics = lintCssDocs(css);
+  const options = { rules: Object.fromEntries(expected.map((name) => [name, "warn"])) };
+  const diagnostics = lintCssDocs(css, options);
   if (index.entries.length === 0 && css.includes("/**")) {
     parse(css).walkComments((comment) => {
       const source = comment.toString();
       if (!source.startsWith("/**")) return;
       const wrapped = source.replace("/**", "/**\n * @component cssdoc-snippet\n *");
-      diagnostics.push(...lintCssDocs(`${wrapped}\n.cssdoc-snippet {}`));
+      diagnostics.push(...lintCssDocs(`${wrapped}\n.cssdoc-snippet {}`, options));
     });
   }
   return diagnostics;
@@ -52,7 +53,7 @@ function lintSnippet(css: string) {
 
 function checkSnippet(css: string, info: string, where: string): void {
   const expected = expectedDiagnostics(info);
-  const diagnostics = lintSnippet(css);
+  const diagnostics = lintSnippet(css, expected);
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   expect(
     errors.filter((diagnostic) => !expected.includes(diagnostic.rule)),
@@ -96,6 +97,9 @@ test("invalid markers require the named diagnostic rather than suppressing other
   expect(() => checkSnippet(".card {}", block.info, "fixture")).toThrow(
     "Expected missing-prose-divider",
   );
+  expect(() =>
+    checkSnippet("/** @component card */\n.card {}", "css invalid=missing-summary", "fixture"),
+  ).not.toThrow();
   expect(() => expectedDiagnostics("css invalid=not-a-rule")).toThrow(
     "Unknown expected cssdoc diagnostic",
   );

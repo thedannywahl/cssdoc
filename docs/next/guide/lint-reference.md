@@ -86,7 +86,7 @@ If a component and a utility share the ID `badge`, cssdoc reports
 [`ambiguous-reference`](#ambiguous-reference) for the untyped `@badge` reference:
 
 <!-- prettier-ignore -->
-```css diagnostic-warning="@badge"
+```css diagnostic-warning="@badge" invalid=ambiguous-reference,duplicate-record-id-cross-kind
 /**
  * @component shell
  * @structure
@@ -141,7 +141,7 @@ length. Replacing the fallback `red` with `0.5rem` clears
 ```
 
 <!-- prettier-ignore -->
-```css [card.css] diagnostic-error="var(--card-gap, red)"
+```css [card.css] diagnostic-error="var(--card-gap, red)" invalid=invalid-fallback-value
 /** @declaration card-gap */
 @property --card-gap {
   syntax: "<length>";
@@ -176,7 +176,7 @@ directive with the suppressed example:
 ::: code-group
 
 <!-- prettier-ignore -->
-```css [Without suppression] diagnostic-warning=".button--quiet"
+```css [Without suppression] diagnostic-warning=".button--quiet" invalid=undocumented-surface
 /** @component button */
 .button {
   padding: 0.5rem;
