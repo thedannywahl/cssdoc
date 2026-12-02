@@ -276,6 +276,39 @@ test("completions after var(--…) suggest declared custom properties", () => {
   expect(labels).toContain("--button-radius");
 });
 
+test("property completions use project author views and public provider views", () => {
+  const own = createIndex(`/** @component card
+ * @property --project-tone - See {@link component:secret}.
+ */ .card {}
+@property --project-tone { syntax: "*"; inherits: true; initial-value: red; }
+/** @component secret {@private} */ .secret {}`);
+  const provider = parseCssDocs(`/** @component widget
+ * @property --provider-tone - See {@link component:hidden}.
+ */ .widget {}
+@property --provider-tone { syntax: "*"; inherits: true; initial-value: red; }
+/** @component hidden {@private} */ .hidden {}`);
+  const svc = new CssDocLanguageService(own);
+  svc.setScopes([
+    {
+      dir: "/app",
+      index: own,
+      siblingIndex: indexFromEntries([...own.entries, ...provider]),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  const text = ".x { color: var(--";
+  const completions = svc.completions(text, positionAt(text.length), "/app/page.css", "css");
+  expect(completions.find((item) => item.label === "--project-tone")?.documentation).toContain(
+    "[secret](/secret.md)",
+  );
+  const providerDocumentation = completions.find(
+    (item) => item.label === "--provider-tone",
+  )?.documentation;
+  expect(providerDocumentation).toContain("reference");
+  expect(providerDocumentation).not.toContain("hidden");
+});
+
 test("class completions include a governing scope's provider records and modifiers", () => {
   const provider = parseCssDocs(
     "/**\n * @component widget\n * @modifier quiet Quiet mode.\n */\n.widget {}\n.widget--quiet {}",

@@ -1134,8 +1134,15 @@ export class CssDocLanguageService {
     const scopes = this.scopesFor(text, path);
     if (COMPLETION_VAR.exec(before) !== null) {
       const seen = new Set<string>();
-      return scopes
-        .flatMap((s) => completeCustomProperties(s.index))
+      const governing = this.scopeForPath(path);
+      const indexes = [
+        ...scopes.map((scope) => ({ scope, index: scope.index })),
+        ...(governing.siblingIndex ? [{ scope: governing, index: governing.siblingIndex }] : []),
+      ];
+      return indexes
+        .flatMap(({ scope, index }) =>
+          completeCustomProperties(index, this.completionReferences(scope, scopes)),
+        )
         .filter((c) => {
           if (seen.has(c.label)) return false;
           seen.add(c.label);

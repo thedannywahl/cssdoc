@@ -7,6 +7,7 @@ import {
   checkClassUsage,
   completeClasses,
   completeCustomProperties,
+  completeFunctions,
   definitionForClass,
   hoverForClass,
   hoverForCustomProperty,
@@ -1289,6 +1290,32 @@ test("property and function hovers apply author or public reference visibility",
     expect(publicHover?.contents).toContain("reference");
     expect(publicHover?.contents).not.toContain("secret");
     expect(authorHover?.contents).toContain("[secret](/docs/secret.md)");
+  }
+});
+
+test("property and function completions project their owning records", () => {
+  const idx = createIndex(`/** @component card
+ * @property --tone - See {@link component:secret}.
+ * @function --scale - See {@link component:secret}.
+ */ .card {}
+@property --tone { syntax: "*"; inherits: true; initial-value: red; }
+@function --scale() { result: red; }
+/** @component secret {@private} */ .secret {}
+/** @component hidden {@private}
+ * @property --hidden - Internal.
+ * @function --hidden-fn - Internal.
+ */ .hidden {}
+@property --hidden { syntax: "*"; inherits: true; initial-value: red; }
+@function --hidden-fn() { result: red; }`);
+  const references = { baseHref: "/docs", extension: ".md", view: "author" as const };
+  for (const complete of [completeCustomProperties, completeFunctions]) {
+    const publicItems = complete(idx);
+    const authorItems = complete(idx, references);
+    expect(publicItems[0]?.documentation).toContain("reference");
+    expect(publicItems[0]?.documentation).not.toContain("secret");
+    expect(authorItems[0]?.documentation).toContain("[secret](/docs/secret.md)");
+    expect(publicItems.some((item) => item.label.startsWith("--hidden"))).toBe(false);
+    expect(authorItems.some((item) => item.label.startsWith("--hidden"))).toBe(true);
   }
 });
 

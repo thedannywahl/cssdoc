@@ -1975,13 +1975,19 @@ export function completeClasses(
 }
 
 /** Completions for `var(--…)`: the declared custom properties. */
-export function completeCustomProperties(index: CssDocIndex): Completion[] {
-  return customProperty.completions(index);
+export function completeCustomProperties(
+  index: CssDocIndex,
+  references?: HoverReferenceContext,
+): Completion[] {
+  return customProperty.completions(index, references);
 }
 
 /** Completions for a value position: the custom functions. */
-export function completeFunctions(index: CssDocIndex): Completion[] {
-  return func.completions(index);
+export function completeFunctions(
+  index: CssDocIndex,
+  references?: HoverReferenceContext,
+): Completion[] {
+  return func.completions(index, references);
 }
 
 /**

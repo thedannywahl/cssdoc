@@ -1812,6 +1812,17 @@ export interface HoverReferenceContext extends ReferenceRenderContext {
 /** Default Markdown destinations for records in the current workspace. */
 const DEFAULT_HOVER_REFERENCES: HoverReferenceContext = { baseHref: "/", extension: ".md" };
 
+/** Applies the selected record's view to documentation rendering. */
+function referencesForEntry(
+  references: HoverReferenceContext,
+  entry: RecordHoverEntry | undefined,
+): HoverReferenceContext {
+  return {
+    ...references,
+    view: (entry && references.viewForEntry?.(entry)) ?? references.view,
+  };
+}
+
 /** Selects an authoring or public view before rendering editor documentation. */
 function editorViewEntry(
   original: RecordHoverEntry,
@@ -3873,13 +3884,23 @@ export const customProperty = {
   },
 
   /** Suggest declared custom properties from the index. */
-  completions(index: CssDocIndex): Completion[] {
-    return index.allCustomProperties().map(({ property }) => ({
-      label: property.name,
-      kind: "property" as const,
-      detail: property.syntax,
-      documentation: property.description ? escapeHoverProse(property.description) : undefined,
-    }));
+  completions(
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Completion[] {
+    return index.records.flatMap(({ entry: original }) => {
+      const entry = editorViewEntry(original, index, references);
+      if (!entry) return [];
+      const ownerReferences = referencesForEntry(references, original);
+      return entry.cssPropertiesDeclared.map((property) => ({
+        label: property.name,
+        kind: "property" as const,
+        detail: property.syntax,
+        documentation: property.description
+          ? sanitizeMarkdownLinks(hoverDescription(entry, property.description, ownerReferences))
+          : undefined,
+      }));
+    });
   },
 
   /** Render property documentation and resolved values, when available. */
@@ -3896,7 +3917,14 @@ export const customProperty = {
     const entry = found && editorViewEntry(found.record.entry, index, references);
     if (found && !entry) return undefined;
     const property = found && entry ? entry.cssPropertiesDeclared[found.index] : undefined;
-    return propertyHoverCard(name, declared, resolved, property, entry, references);
+    return propertyHoverCard(
+      name,
+      declared,
+      resolved,
+      property,
+      entry,
+      referencesForEntry(references, found?.record.entry),
+    );
   },
 
   /** Find a custom property's source location, when indexed. */
@@ -3911,15 +3939,25 @@ export const customProperty = {
 /** Providers for documented CSS functions. */
 export const func = {
   /** Suggest documented custom functions from the index. */
-  completions(index: CssDocIndex): Completion[] {
-    return index.allFunctions().map(({ fn }) => ({
-      label: fn.name,
-      kind: "function" as const,
-      detail: fn.result
-        ? `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR} → ${fn.result}`
-        : `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`,
-      documentation: fn.description ? escapeHoverProse(fn.description) : undefined,
-    }));
+  completions(
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Completion[] {
+    return index.records.flatMap(({ entry: original }) => {
+      const entry = editorViewEntry(original, index, references);
+      if (!entry) return [];
+      const ownerReferences = referencesForEntry(references, original);
+      return entry.functions.map((fn) => ({
+        label: fn.name,
+        kind: "function" as const,
+        detail: fn.result
+          ? `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR} → ${fn.result}`
+          : `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`,
+        documentation: fn.description
+          ? sanitizeMarkdownLinks(hoverDescription(entry, fn.description, ownerReferences))
+          : undefined,
+      }));
+    });
   },
 
   /** Render the first matching function's signature and description. */
@@ -3932,10 +3970,13 @@ export const func = {
     const entry = owner && editorViewEntry(owner.entry, index, references);
     const fn = entry?.functions.find((item) => item.name === name);
     if (!fn || !entry) return undefined;
+    const ownerReferences = referencesForEntry(references, owner.entry);
     const sig = `${codeSpan(`${fn.name}${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`)}${fn.result ? ` → ${codeSpan(fn.result)}` : ""}`;
     return {
       contents: sanitizeMarkdownLinks(
-        fn.description ? `${sig}\n\n${hoverDescription(entry, fn.description, references)}` : sig,
+        fn.description
+          ? `${sig}\n\n${hoverDescription(entry, fn.description, ownerReferences)}`
+          : sig,
       ),
     };
   },
