@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { CssDocConfigFile } from "@cssdoc/config";
 import { createIndex } from "@cssdoc/index";
+import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 import { Linter } from "eslint";
 import stylelint from "stylelint";
@@ -531,6 +532,44 @@ const FILE_POLICY_CONFIG = {
     { files: "src/reset.css", ruleOptions: { structureIgnore: null } },
   ],
 };
+
+test("shared lint options apply host overrides after file policy and canonicalize tag aliases", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-lint-options-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        rules: { "empty-prose": "error" },
+        ruleSeveritiesByTag: { group: { "empty-prose": "warn" } },
+        ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
+        membership: { reciprocity: "require" },
+        overrides: [{ files: "src/*.css", naming: { component: "pascalCase" } }],
+      }),
+    );
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.messages).toEqual([]);
+    const options = lintOptionsForFile(config, join(dir, "src/card.css"), {
+      rules: { "empty-prose": "off" },
+      ruleSeveritiesByTag: { "@category": { "empty-prose": "error" } },
+      naming: { part: "camelCase" },
+      ruleOptions: { values: {}, sealed: {} },
+      membership: { conflicts: "prefer-child" },
+      structureIgnore: [],
+    });
+    expect(options.rules?.["empty-prose"]).toBe("off");
+    expect(options.ruleSeveritiesByTag?.group?.["empty-prose"]).toBe("error");
+    expect(options.naming).toEqual({ component: "pascalCase", part: "camelCase" });
+    expect(options.ruleOptions).toMatchObject({
+      values: { allowInherit: true },
+      sealed: { mode: "compat" },
+    });
+    expect(options.membership).toEqual({ conflicts: "prefer-child", reciprocity: "require" });
+    expect(options.structureIgnore).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("all lint hosts apply per-file naming and rule policy overrides", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cross-host-policy-"));

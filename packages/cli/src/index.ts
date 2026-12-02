@@ -10,7 +10,7 @@ import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from
 
 import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
 import type { SourceSpan } from "@cssdoc/index";
-import { lintCssDocs, type LintOptions, type Violation } from "@cssdoc/lint-core";
+import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
 /** One file's lint results. */
 export interface FileResult {
@@ -178,18 +178,9 @@ export function lintFiles(
 ): FileResult[] {
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
-    const policy = configFile.lintPolicyForFile(file);
-    const lintOptions: LintOptions = {
-      configuration: configFile.toConfiguration(),
-      rules: configFile.ruleSeveritiesForFile(file),
-      ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
-      ruleOptions: policy.ruleOptions,
-      membership: configFile.membership,
-      modifierConvention: configFile.modifierConvention ?? undefined,
-      naming: policy.naming,
-      structureIgnore: policy.ruleOptions.structureIgnore,
+    const lintOptions = lintOptionsForFile(configFile, file, {
       providerEntries: resolveProvidersOrThrow(configFile).entries,
-    };
+    });
     let source = readFileSync(file, "utf8");
     let violations = lintCssDocs(source, lintOptions);
     if (options.fix) {

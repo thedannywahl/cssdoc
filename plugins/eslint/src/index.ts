@@ -46,7 +46,7 @@ import {
   type RuleName,
   type RuleSeveritiesByTag,
   lintCssDocs,
-  mergeTagSeverities,
+  lintOptionsForFile,
 } from "@cssdoc/lint-core";
 import { type RuleSeverity, checkClassUsage } from "@cssdoc/providers";
 import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
@@ -208,31 +208,13 @@ const validDocComments: RuleModule = {
     const configFile = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
     return {
       StyleSheet(): void {
-        const configuration = configFile.toConfiguration();
-        const policy = context.filename
-          ? configFile.lintPolicyForFile(context.filename)
-          : { naming: configFile.naming, ruleOptions: configFile.ruleOptions };
-        const violations = lintCssDocs(context.sourceCode.text, {
-          configuration,
-          rules: {
-            ...(context.filename
-              ? configFile.ruleSeveritiesForFile(context.filename)
-              : configFile.ruleSeverities),
-            ...options.rules,
-          },
-          ruleSeveritiesByTag: mergeTagSeverities(
-            configuration,
-            configFile.ruleSeveritiesByTagForFile(context.filename, options.rules),
-            options.ruleSeveritiesByTag,
-          ),
-          ruleOptions: policy.ruleOptions,
-          membership: configFile.membership,
-          modifierConvention:
-            options.modifierConvention ?? configFile.modifierConvention ?? undefined,
-          naming: { ...policy.naming, ...options.naming },
-          structureIgnore: options.structureIgnore ?? policy.ruleOptions.structureIgnore,
-          providerEntries: resolveProvidersOrThrow(configFile).entries,
-        });
+        const violations = lintCssDocs(
+          context.sourceCode.text,
+          lintOptionsForFile(configFile, context.filename, {
+            ...options,
+            providerEntries: resolveProvidersOrThrow(configFile).entries,
+          }),
+        );
         for (const violation of violations) {
           // A full span narrows the reported range to the offending rule/tag; without one, fall back
           // to the record's line (ESLint then highlights just that line's first token). PostCSS

@@ -107,6 +107,78 @@ export interface LintOptions {
   parse?: CssParse;
 }
 
+/** Configuration-file operations needed to resolve lint policy without depending on its loader. */
+export interface LintPolicySource {
+  /** Parser and tag configuration. */
+  toConfiguration: () => CssDocConfiguration;
+  /** Global explicit rule severities. */
+  readonly ruleSeverities: Readonly<Record<string, RuleSeverity>>;
+  /** Global rule behavior options. */
+  readonly ruleOptions: Readonly<RuleOptions>;
+  /** Global naming policies. */
+  readonly naming: Readonly<NamingRules>;
+  /** Project membership policy. */
+  readonly membership: NonNullable<RuleOptions["membership"]>;
+  /** Configured modifier convention, when present. */
+  readonly modifierConvention?: ModifierConventionInput | null;
+  /** Effective rule severities for a source file. */
+  ruleSeveritiesForFile: (filePath: string) => Record<string, RuleSeverity>;
+  /** Effective rule and naming policy for a source file. */
+  lintPolicyForFile: (filePath: string) => { naming: NamingRules; ruleOptions: RuleOptions };
+  /** Effective tag severities, with host rule severities taking precedence. */
+  ruleSeveritiesByTagForFile: (
+    filePath?: string,
+    hostRules?: Readonly<Record<string, RuleSeverity | boolean | undefined>>,
+  ) => Record<string, Record<string, RuleSeverity>>;
+}
+
+/**
+ * Resolve one file's configuration and host overrides into lint options.
+ *
+ * @param config - Effective configuration and file-override resolver.
+ * @param filePath - Source path, or undefined when the host has no filename.
+ * @param host - Host options applied after file configuration.
+ * @returns Options for the shared authoring lint pipeline.
+ */
+export function lintOptionsForFile(
+  config: LintPolicySource,
+  filePath?: string,
+  host: Omit<LintOptions, "configuration"> = {},
+): LintOptions {
+  const configuration = config.toConfiguration();
+  const policy = filePath
+    ? config.lintPolicyForFile(filePath)
+    : { naming: config.naming, ruleOptions: config.ruleOptions };
+  const ruleOptions = {
+    ...policy.ruleOptions,
+    ...host.ruleOptions,
+    ...(host.ruleOptions?.values
+      ? { values: { ...policy.ruleOptions.values, ...host.ruleOptions.values } }
+      : {}),
+    ...(host.ruleOptions?.sealed
+      ? { sealed: { ...policy.ruleOptions.sealed, ...host.ruleOptions.sealed } }
+      : {}),
+  };
+  return {
+    ...host,
+    configuration,
+    rules: {
+      ...(filePath ? config.ruleSeveritiesForFile(filePath) : config.ruleSeverities),
+      ...host.rules,
+    },
+    ruleSeveritiesByTag: mergeTagSeverities(
+      configuration,
+      config.ruleSeveritiesByTagForFile(filePath, host.rules),
+      host.ruleSeveritiesByTag,
+    ),
+    ruleOptions,
+    membership: { ...config.membership, ...host.ruleOptions?.membership, ...host.membership },
+    modifierConvention: host.modifierConvention ?? config.modifierConvention ?? undefined,
+    naming: { ...policy.naming, ...host.naming },
+    structureIgnore: host.structureIgnore ?? ruleOptions.structureIgnore,
+  };
+}
+
 /**
  * Merge host tag severities over configuration after resolving tag aliases.
  *

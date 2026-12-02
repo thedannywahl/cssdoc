@@ -16,15 +16,15 @@
  */
 import { dirname } from "node:path";
 
-import { type CssDocConfigFile, createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
-import type { CssDocConfiguration, ModifierConventionInput } from "@cssdoc/core";
+import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
+import type { ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
   type RuleName,
   type RuleSeverity,
   type RuleSeveritiesByTag,
   lintCssDocs,
-  mergeTagSeverities,
+  lintOptionsForFile,
 } from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
 
@@ -100,51 +100,14 @@ function validateRuleOptions(
 function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
-  const configuration = configFile.toConfiguration();
-  const policy = lintPolicyForPath(configFile, file);
-  const tagSeverities = mergeSecondaryTagSeverities(
-    configuration,
-    configFile,
-    file,
-    secondaryOptions,
-  );
   // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
   // available to the shared parser.
-  return lintCssDocs(root.toString(), {
-    configuration,
-    rules: {
-      ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
-      ...secondaryOptions?.rules,
-    },
-    ruleSeveritiesByTag: tagSeverities,
-    ruleOptions: policy.ruleOptions,
-    membership: configFile.membership,
-    modifierConvention:
-      secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
-    naming: { ...policy.naming, ...secondaryOptions?.naming },
-    structureIgnore: secondaryOptions?.structureIgnore ?? policy.ruleOptions.structureIgnore,
-    providerEntries: resolveProvidersOrThrow(configFile).entries,
-  });
-}
-
-/** Resolves per-file policies when Stylelint provides a source path. */
-function lintPolicyForPath(config: CssDocConfigFile, file: string | undefined) {
-  return file
-    ? config.lintPolicyForFile(file)
-    : { naming: config.naming, ruleOptions: config.ruleOptions };
-}
-
-/** Merges Stylelint's tag overrides after resolving them against the effective vocabulary. */
-function mergeSecondaryTagSeverities(
-  configuration: CssDocConfiguration,
-  config: CssDocConfigFile,
-  file: string | undefined,
-  options: SecondaryOptions | undefined,
-): RuleSeveritiesByTag {
-  return mergeTagSeverities(
-    configuration,
-    config.ruleSeveritiesByTagForFile(file, options?.rules),
-    options?.ruleSeveritiesByTag,
+  return lintCssDocs(
+    root.toString(),
+    lintOptionsForFile(configFile, file, {
+      ...secondaryOptions,
+      providerEntries: resolveProvidersOrThrow(configFile).entries,
+    }),
   );
 }
 

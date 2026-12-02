@@ -5,6 +5,9 @@ The shared doc-comment-hygiene rules for CSS, independent of any linter. Both
 call `lintCssDocs` and translate its violations into their host's diagnostics — so the checks live in
 one place.
 
+Hosts with a loaded `CssDocConfigFile` can use `lintOptionsForFile(config, path, hostOptions)` to
+resolve file overrides and apply host options last before calling `lintCssDocs`.
+
 ## Rules
 
 | Rule                             | Fires when                                                                                                                  |
