@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -283,6 +283,59 @@ test("unselected documents use an incomplete reference scope", async () => {
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("editor indexes follow configured source globs and retain per-file definitions", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-discovery-"));
+  const source = join(dir, "card.scss");
+  const hostUri = pathToFileURL(join(dir, "example.html")).href;
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.scss"]}');
+  writeFileSync(source, "$tone: red;\n/** @component card - Card. */\n.card { color: $tone; }");
+  writeFileSync(join(dir, "excluded.css"), "/** @component excluded - Excluded. */ .excluded {}");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: hostUri,
+        languageId: "html",
+        version: 1,
+        text: '<div class="card"></div>\n<div class="excluded"></div>',
+      },
+    });
+    const position = { line: 0, character: 13 };
+    const request = { textDocument: { uri: hostUri }, position };
+    const hover = await client.sendRequest<{ contents: { value: string } }>(
+      "textDocument/hover",
+      request,
+    );
+    expect(hover.contents.value).toContain("Card.");
+    const definition = await client.sendRequest<{ uri: string }>(
+      "textDocument/definition",
+      request,
+    );
+    expect(definition.uri).toBe(pathToFileURL(source).href);
+    const excluded = await client.sendRequest("textDocument/hover", {
+      textDocument: { uri: hostUri },
+      position: { line: 1, character: 14 },
+    });
+    expect(excluded).toBeNull();
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: hostUri } });
     await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
@@ -625,7 +678,6 @@ test("the source server reports invalid config and stylesheet indexing errors", 
       capabilities: {},
     });
     await vi.waitFor(() => {
-      expect(messages.some((message) => message.includes("Cannot index CSS"))).toBe(true);
       expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
       expect(shown).toHaveLength(1);
     });
@@ -642,6 +694,9 @@ test("the source server reports invalid config and stylesheet indexing errors", 
       changes: [{ uri: pathToFileURL(config).href, type: 2 }],
     });
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() =>
+      expect(messages.some((message) => message.includes("Cannot load project source"))).toBe(true),
+    );
     writeFileSync(config, "{ invalid json");
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(config).href, type: 2 }],

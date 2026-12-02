@@ -6,20 +6,21 @@
  * @module
  */
 import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   CssDocConfigFile,
   createProjectLoader,
+  discoverProjectSources,
   findConfigFile,
   projectLintContext,
   resolveProviders,
 } from "@cssdoc/config";
-import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
+import { ModifierMatcher, type CssDocConfiguration, type ExampleFilter } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
-import { createIndex, indexFromEntries } from "@cssdoc/index";
+import { CssDocIndex, createIndex, indexFromEntries } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -239,6 +240,20 @@ class LanguageServer {
   };
 
   private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
+    if (!group.configFile.fileNotFound && !group.configFile.hasErrors) {
+      const project = this.loadProject(group.configFile, this.documentOverrides());
+      this.reportProjectErrors(group.configFile.filePath, project.messages);
+      const indexes = project.workspace.sources.map((source) => source.index);
+      const values = new Map(indexes.flatMap((index) => [...index.customPropertyValues]));
+      return new CssDocIndex(
+        indexes.flatMap((index) => index.records),
+        undefined,
+        indexes[0]?.matcher ?? new ModifierMatcher(configuration.modifierConvention),
+        values,
+        configuration.globalPrecedence,
+        configuration.releaseStageNames,
+      );
+    }
     const parse = resolveParser(
       group.files.some((file) => dialectForFilename(file) === "scss")
         ? "scss"
@@ -320,7 +335,10 @@ class LanguageServer {
       workspaceRoot: group.workspaceRoot,
       configuration,
       index,
-      definitionIndexes: () => this.sourceIndexes(group.files, configuration, cache),
+      definitionIndexes: () =>
+        group.configFile.fileNotFound || group.configFile.hasErrors
+          ? this.sourceIndexes(group.files, configuration, cache)
+          : this.projectDefinitionIndexes(group),
       siblingIndex,
       lintContext: (path, source, current) => this.projectContext(group, path, source, current),
       providerScopeComplete: !group.configFile.hasErrors && providers.complete,
@@ -342,6 +360,23 @@ class LanguageServer {
     };
   }
 
+  private *projectDefinitionIndexes(group: ScopeGroup): Iterable<CssDocIndex> {
+    const project = this.loadProject(group.configFile, this.documentOverrides());
+    this.reportProjectErrors(group.configFile.filePath, project.messages);
+    for (const source of project.workspace.sources) {
+      if (source.sourceKey === undefined) throw new Error("Project source has no source key.");
+      const { index } = source;
+      yield new CssDocIndex(
+        [...index.records],
+        resolve(group.dir, source.sourceKey),
+        index.matcher,
+        index.customPropertyValues,
+        index.globalPrecedence,
+        [...index.releaseStages],
+      );
+    }
+  }
+
   private projectContext(
     group: ScopeGroup,
     path: string | undefined,
@@ -355,20 +390,10 @@ class LanguageServer {
         complete: !group.configFile.hasErrors,
       };
     }
-    const overrides = new Map<string, string>();
-    for (const document of this.documents.all()) {
-      const file = fsPathOf(document.uri);
-      if (file) overrides.set(file, document.getText());
-    }
+    const overrides = this.documentOverrides();
     if (path) overrides.set(path, source);
     const project = this.loadProject(group.configFile, overrides);
-    const summary = project.messages.join("\n");
-    if (summary && this.reportedProjectErrors.get(group.configFile.filePath) !== summary) {
-      this.connection.console.warn(summary);
-      this.reportedProjectErrors.set(group.configFile.filePath, summary);
-    } else if (!summary) {
-      this.reportedProjectErrors.delete(group.configFile.filePath);
-    }
+    this.reportProjectErrors(group.configFile.filePath, project.messages);
     const context = projectLintContext(project, group.configFile, path);
     const siblingIndex = indexFromEntries(
       [...current.entries, ...context.siblingEntries, ...context.providerEntries],
@@ -396,9 +421,42 @@ class LanguageServer {
     };
   }
 
+  /** Reports changed project loading failures without repeating the same warning. */
+  private reportProjectErrors(path: string, messages: readonly string[]): void {
+    const summary = messages.join("\n");
+    if (summary && this.reportedProjectErrors.get(path) !== summary) {
+      this.connection.console.warn(summary);
+      this.reportedProjectErrors.set(path, summary);
+    } else if (!summary) {
+      this.reportedProjectErrors.delete(path);
+    }
+  }
+
+  /** Collects live source text without retaining closed documents. */
+  private documentOverrides(): Map<string, string> {
+    const overrides = new Map<string, string>();
+    for (const document of this.documents.all()) {
+      const file = fsPathOf(document.uri);
+      if (file) overrides.set(file, document.getText());
+    }
+    return overrides;
+  }
+
+  private discoverProjectFiles(): string[] {
+    const configs = new Map<string, CssDocConfigFile>();
+    for (const root of this.workspaceRoots.length > 0 ? this.workspaceRoots : [process.cwd()]) {
+      const directories = [root, ...discoverConfigDirectories(root, Number.MAX_SAFE_INTEGER)];
+      for (const directory of directories) {
+        const config = this.configForFolder(directory);
+        if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
+      }
+    }
+    return [...configs.values()].flatMap((config) => discoverProjectSources(config));
+  }
+
   private readonly discover = (): void => {
     try {
-      this.cssPaths =
+      const discovered =
         this.workspaceRoots.length > 0
           ? [
               ...new Set(
@@ -408,6 +466,11 @@ class LanguageServer {
               ),
             ].toSorted()
           : discoverStylesheets([], this.optionsFor());
+      const projectFiles = this.discoverProjectFiles();
+      const unconfiguredFiles = discovered.filter(
+        (file) => findConfigFile(dirname(file)) === undefined,
+      );
+      this.cssPaths = [...new Set([...projectFiles, ...unconfiguredFiles])].toSorted();
     } catch (error) {
       this.connection.console.error(`Cannot discover workspace stylesheets: ${String(error)}`);
     }
