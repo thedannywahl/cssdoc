@@ -111,6 +111,8 @@ export {
   resolveProseLinks,
 } from "./projection.ts";
 export type { EntryLinkDiagnostic, InvalidProseLink, ResolvedProseLink } from "./projection.ts";
+export { renderReference } from "./render-reference.ts";
+export type { ReferenceRenderContext, RenderedReference } from "./render-reference.ts";
 export { entriesForProject, projectPublicModel } from "./public-model.ts";
 export type { PublicModelOptions, PublicProseContext, ResolvedProject } from "./public-model.ts";
 

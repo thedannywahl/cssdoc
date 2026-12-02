@@ -16,6 +16,7 @@ import {
   projectPrivateLinksInLookup,
   projectResolvedProse,
   referenceVisibility,
+  renderReference,
   resolveContainerMemberReference,
   resolveEntryProseLinks,
   resolveInheritanceGraph,
@@ -28,6 +29,55 @@ import {
   resolveSupportsMemberReference,
   resolveTargetedModifierRemarks,
 } from "../src/index.ts";
+
+test("renders structured references using safe consumer-side destinations", () => {
+  const index = createIndex("/** @component card */ .card {}");
+  const scope = { sources: [{ index }], complete: true, baseHref: "https://docs.example/ui" };
+  const lookup = {
+    workspace: { sources: [{ index, sourceKey: "card.css" }], complete: true },
+    providers: new Map([["ui", scope]]),
+  };
+  const source = resolveProseLinks(
+    '{@link source("card.css")::component:card | Card}',
+    "plain",
+    lookup,
+  ).links[0];
+  const provider = resolveProseLinks("{@link provider(ui)::component:card}", "plain", lookup)
+    .links[0];
+  const context = {
+    baseHref: "/api",
+    extension: ".md",
+    providers: lookup.providers,
+    destinations: {
+      'source("card.css")::component:card': "forms/card",
+      "provider(ui)::component:card": "widgets/card",
+    },
+  };
+  expect(renderReference(source, context)).toEqual({ label: "Card", href: "/api/forms/card.md" });
+  expect(renderReference(provider, context)).toEqual({
+    label: "card",
+    href: "https://docs.example/ui/widgets/card.md",
+  });
+  expect(renderReference({ ...source, status: "missing" }, context)).toEqual({ label: "Card" });
+  expect(renderReference(provider, { ...context, providers: new Map() })).toEqual({
+    label: "card",
+  });
+  expect(
+    renderReference(provider, {
+      ...context,
+      providers: new Map([["ui", { ...scope, baseHref: "javascript:alert(1)" }]]),
+    }),
+  ).toEqual({ label: "card" });
+  expect(renderReference({ ...source, target: { url: "javascript:alert(1)" } }, context)).toEqual({
+    label: "Card",
+  });
+  expect(
+    renderReference({ ...source, target: { url: "https://example.com/guide" } }, context),
+  ).toEqual({ label: "Card", href: "https://example.com/guide" });
+  expect(renderReference(source, { ...context, baseHref: "//example.com" })).toEqual({
+    label: "Card",
+  });
+});
 
 test("resolves prose links with source offsets and explicit incomplete or ambiguous results", () => {
   const first = createIndex(

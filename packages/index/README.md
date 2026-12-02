@@ -73,6 +73,11 @@ only when `includePrivate` is requested. Supply `lookupFor` when the snapshot is
 original scope; incomplete lookups still fail. Markdown, HTML, and the LLM digest share this helper.
 All public emitters project private content by default.
 
+`renderReference` maps a projected structured link to a safe record-page or URL destination using
+the consumer's output slugs and provider prefixes. It returns a plain label when the destination
+is unavailable or unsafe. Renderers must escape the returned label and URL for their output format.
+Member references currently link to their owning record's page.
+
 The Node-only `@cssdoc/index/output` entry exports `preflightOutputDestinations` for filesystem
 emitters. It checks paths and collisions without creating or changing output files; the main index
 entry remains host-agnostic.

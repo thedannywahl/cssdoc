@@ -1,0 +1,81 @@
+import {
+  isValidOutputDestination,
+  parseReference,
+  resolveEntryDestination,
+  safeProseUrl,
+  type CssDocProseLink,
+  type CssDocReference,
+} from "@cssdoc/core";
+
+import type { ReferenceLookup } from "./reference.ts";
+
+/** Output-specific destinations for a structured prose link. */
+export interface ReferenceRenderContext {
+  /** Prefix for pages emitted from the workspace. */
+  baseHref: string;
+  /** Page suffix for the output format, including its leading dot. */
+  extension: string;
+  /** Explicit output destinations keyed by portable reference. */
+  destinations?: Readonly<Record<string, string>>;
+  /** Consumer-side provider scopes and their configured page prefixes. */
+  providers?: ReferenceLookup["providers"];
+}
+
+/** A display label and, when available, a safe output destination. */
+export interface RenderedReference {
+  label: string;
+  href?: string;
+}
+
+/** Derives a record page URL from a portable resolved identity. */
+function recordDestination(
+  target: CssDocReference,
+  context: ReferenceRenderContext,
+): string | undefined {
+  if (!target.kind) return undefined;
+  const parsed = parseReference(`${target.kind}:${target.name}`);
+  if (!parsed.ok || parsed.reference.name !== target.name) return undefined;
+  const { scope } = target;
+  const providerId = scope.kind === "provider" ? scope.providerId : undefined;
+  const sourceKey = scope.kind === "workspace" ? undefined : scope.sourceKey;
+  const destination = resolveEntryDestination(
+    { kind: target.kind, name: target.name, ...(sourceKey ? { source: { file: sourceKey } } : {}) },
+    context.destinations,
+    { providerId },
+  );
+  if (destination !== target.name && !isValidOutputDestination(destination)) return undefined;
+  return destination;
+}
+
+/** Joins an output-specific prefix with a validated record destination. */
+function recordHref(target: CssDocReference, context: ReferenceRenderContext): string | undefined {
+  const { scope } = target;
+  const baseHref =
+    scope.kind === "provider"
+      ? context.providers?.get(scope.providerId)?.baseHref
+      : context.baseHref;
+  if (baseHref === undefined || !safeProseUrl(baseHref)) return undefined;
+  const destination = recordDestination(target, context);
+  if (destination === undefined) return undefined;
+  const href = `${baseHref.endsWith("/") ? baseHref : `${baseHref}/`}${destination}${context.extension}`;
+  return safeProseUrl(href) ? href : undefined;
+}
+
+/**
+ * Resolve a structured link for a particular output without storing output-specific hrefs.
+ *
+ * Unresolved or unsafe targets retain only their display label.
+ */
+export function renderReference(
+  link: CssDocProseLink,
+  context: ReferenceRenderContext,
+): RenderedReference {
+  if (link.status !== "resolved") return { label: link.label };
+  const href =
+    "url" in link.target
+      ? safeProseUrl(link.target.url)
+        ? link.target.url
+        : undefined
+      : recordHref(link.target, context);
+  return href ? { label: link.label, href } : { label: link.label };
+}
