@@ -119,6 +119,22 @@ test("inherited internal-base documentation appears only in explicitly private H
   expect(internal).toContain("Secret example.");
 });
 
+test("HTML builds preserve public projection and explicitly included private examples", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
+  const css = `/** @component child
+ * @example docs - Visible example.
+ * @example docs {@private} - Secret example.
+ */ .child {}`;
+  try {
+    const publicBuild = buildHtml({ css, outDir });
+    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
+    const privateBuild = buildHtml({ css, outDir, includePrivate: true });
+    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("HTML respects prose modes for remarks and filtered examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({

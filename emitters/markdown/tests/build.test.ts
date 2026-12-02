@@ -14,6 +14,22 @@ import { expect, test } from "vite-plus/test";
 
 import { buildCssApi } from "../src/build.ts";
 
+test("Markdown builds preserve public projection and explicitly included private examples", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
+  const css = `/** @component child
+ * @example docs - Visible example.
+ * @example docs {@private} - Secret example.
+ */ .child {}`;
+  try {
+    const publicBuild = buildCssApi({ css, outDir });
+    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
+    const privateBuild = buildCssApi({ css, outDir, includePrivate: true });
+    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("preflights duplicate Markdown output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-collision-"));
   expect(() =>
