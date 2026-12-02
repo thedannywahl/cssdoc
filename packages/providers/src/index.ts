@@ -7,7 +7,7 @@
  * @module \@cssdoc/providers
  */
 import type { CssDocReference, ExampleFilter } from "@cssdoc/core";
-import { parseCssDocPropertyName } from "@cssdoc/core/lite";
+import { isCssIdentifier, parseCssDocPropertyName } from "@cssdoc/core/lite";
 import {
   markdownSyntaxRanges,
   unclosedMarkdownFenceRange,
@@ -29,7 +29,6 @@ import {
   resolveSupportsMemberReference,
   sourcePositionAt,
 } from "@cssdoc/index";
-import { CSS_IDENTIFIER } from "@cssdoc/regex";
 
 import {
   cssPart,
@@ -722,10 +721,10 @@ function invalidIdentifierMetadataArgument(
   const value = tag.headerText
     .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
     .trim();
-  if (value && CSS_IDENTIFIER.exec(value)?.[0] === value) return undefined;
+  if (isCssIdentifier(value)) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
-    `Inline metadata "{@${metadata.tag}}" requires an identifier.`,
+    `Inline metadata "{@${metadata.tag}}" requires an identifier; received ${JSON.stringify(value)}.`,
     recordName,
     authoredTagRange(tag, metadata.start, metadata.end),
   );

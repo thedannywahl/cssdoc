@@ -584,6 +584,18 @@ test("element profile metadata requires an identifier", () => {
   ]);
 });
 
+test("accepts CSS identifier escapes and reports invalid metadata values", () => {
+  const sourceIndex = createIndex(String.raw`/** @component button - Button.
+ * @element a {@profile -compact} - Compact.
+ * @element button {@profile \63 ompact} - Escaped.
+ * @element select {@profile 1bad} - Invalid.
+ */
+.button {}`);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].message).toContain('"1bad"');
+});
+
 test("unsafe prose links are diagnosed with source ranges, excluding code", () => {
   const source = `/**
  * @component button - Button.

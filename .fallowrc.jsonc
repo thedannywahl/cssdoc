@@ -223,6 +223,7 @@
           "packages/core/src/rules.ts",
           "packages/core/src/generated/model-schema.ts",
           "packages/core/src/inline.ts",
+          "packages/core/src/identifier.ts",
           "packages/core/src/reference.ts",
           "packages/core/src/prose-text.ts",
           "packages/core/src/code-boundaries.ts",

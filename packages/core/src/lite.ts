@@ -33,6 +33,7 @@ export { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from
 export type { DocCommentBlock, DocCommentSegment } from "./blocks.ts";
 export type { DocCommentHeaderAnalysis } from "./structure-boundaries.ts";
 export type { DocCommentProse } from "./prose-shared.ts";
+export { isCssIdentifier } from "./identifier.ts";
 export {
   AUTHOR_RULE_NAMES,
   LEGACY_RULE_ALIASES,

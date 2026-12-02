@@ -39,7 +39,6 @@
  */
 import {
   CSSDOC_ATTRIBUTE_SELECTOR,
-  CSS_IDENTIFIER,
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
   CSSDOC_ANNOTATION_MARKER,
@@ -71,6 +70,7 @@ import {
 import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { isCssIdentifier } from "./identifier.ts";
 import {
   scanInlineMetadata,
   scanInlineTags,
@@ -1211,7 +1211,7 @@ function elementProfile(
   if (!metadata) return undefined;
   if (!metadata.closed) return null;
   const value = query.slice(metadata.nameEnd, metadata.end - 1).trim();
-  return value && CSS_IDENTIFIER.exec(value)?.[0] === value ? value : null;
+  return isCssIdentifier(value) ? value : null;
 }
 
 /** Parses the element selection and optional profile from its header. */
@@ -1608,8 +1608,9 @@ function selectorDocumentationName(
       (tag.end === header.length || WHITESPACE.test(header[tag.end])),
   );
   const first = tags[0];
-  const value = first === undefined ? "" : header.slice(first.nameEnd, first.end - 1).trim();
-  const name = value && CSS_IDENTIFIER.exec(value)?.[0] === value ? value : undefined;
+  const value =
+    first === undefined || !first.closed ? "" : header.slice(first.nameEnd, first.end - 1).trim();
+  const name = isCssIdentifier(value) ? value : undefined;
   return { text: removeHeaderMetadata(rest, tags), name };
 }
 

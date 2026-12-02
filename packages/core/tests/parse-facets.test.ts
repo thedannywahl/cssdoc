@@ -344,23 +344,23 @@ test("does not rename a wrapper to another structure node's derived name", () =>
   expect(children[0].description).toBeUndefined();
 });
 
-test("does not apply an element declaration with invalid profile metadata to the default", () => {
+test("keeps an element declaration with invalid profile metadata in the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact mode} - Invalid profile.
  */
 .button {}`);
 
-  expect(entry.elements?.default.allowed).toEqual([]);
+  expect(entry.elements?.default.allowed).toEqual(["a"]);
   expect(entry.elements?.profiles).toEqual({});
 });
 
-test("does not apply an element declaration with unclosed profile metadata", () => {
+test("keeps an element declaration with unclosed profile metadata in the default", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @element a {@profile compact
  */
 .button {}`);
 
-  expect(entry.elements?.default.allowed).toEqual([]);
+  expect(entry.elements?.default.allowed).toEqual(["a"]);
   expect(entry.elements?.profiles).toEqual({});
 });
 
@@ -372,6 +372,19 @@ test("uses the first profile when duplicate profile metadata is authored", () =>
 
   expect(entry.elements?.profiles.compact.allowed).toEqual(["button"]);
   expect(entry.elements?.profiles.wide).toBeUndefined();
+});
+
+test("accepts CSS identifier spellings in profile and alias metadata", () => {
+  const [entry] = parseCssDocs(String.raw`/** @component button - A button.
+ * @element a {@profile -compact} - Compact.
+ * @element button {@profile \63 ompact} - Escaped.
+ * @part .icon {@as -icon} - Icon.
+ */
+.button {}
+.button .icon {}`);
+  expect(entry.elements?.profiles["-compact"].allowed).toEqual(["a"]);
+  expect(entry.elements?.profiles[String.raw`\63 ompact`].allowed).toEqual(["button"]);
+  expect(entry.parts.map(({ name }) => name)).toContain("-icon");
 });
 
 test("merges authored facets with declarations and selector-derived members", () => {
