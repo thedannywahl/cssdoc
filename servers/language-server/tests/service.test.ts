@@ -1451,3 +1451,19 @@ test("inlayHints: returns empty array for CSS without custom properties", () => 
   // No custom properties = no inlay hints
   expect(hints).toEqual([]);
 });
+
+test("inlay hints outside the workspace use the open document", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  service.setScopes([
+    {
+      dir: "/app",
+      workspaceRoot: "/app",
+      index: createIndex(""),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  const css =
+    "/** @component card\n * @cssproperty --card-color - Color.\n */\n.card { color: var(--card-color); }";
+  expect(service.inlayHints(css, "/other/card.css")).not.toHaveLength(0);
+});

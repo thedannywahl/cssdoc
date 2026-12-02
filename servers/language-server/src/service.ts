@@ -990,6 +990,7 @@ export class CssDocLanguageService {
   private scopes: ConfigScope[];
   private readonly outsideWorkspace: ConfigScope = {
     dir: "",
+    perFileOnly: true,
     index: createIndex(""),
     severities: DEFAULT_RULE_SEVERITIES,
     naming: {},
