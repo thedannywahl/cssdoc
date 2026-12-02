@@ -417,7 +417,7 @@ test.each(["```css\n.button {}\n```", "> ```css\n> .button {}", "- ```\n  exampl
 
 test("unclosed example fences cannot consume or bypass safety in later generated sections", async () => {
   const [entry] = parseCssDocs(`/** @component button
- * @usage - [unsafe](javascript:alert) {{danger}} <x-tag>
+ * @remarks usage - [unsafe](javascript:alert) {{danger}} <x-tag>
  * @example docs -
  * \`\`\`\`html
  * <button>{{example}}</button>
@@ -471,12 +471,15 @@ test("unclosed remarks and index introductions leave generated sections outside 
 
 test("VitePress renders 1.0 examples and prose safely in their effective modes", async () => {
   const configuration = new CssDocConfiguration();
-  configuration.setProseSettings({ mode: "plain", remarkKinds: { usage: "markdown" } });
+  configuration.setProseSettings({
+    mode: "plain",
+    remarkKinds: { usage: "markdown", compat: "plain" },
+  });
   const [entry] = parseCssDocs(
     `/** @component button
  * @remarks usage - **Bold** [unsafe](javascript:alert) <x-tag> {{danger}}
  * @example docs - **Literal** [bad](javascript:alert)
- * @usage - **Usage** <usage-tag>
+ * @remarks compat - **Usage** <usage-tag>
  */
 .button {}`,
     { configuration },
@@ -578,7 +581,7 @@ const RICH_CSS = `
  * @token — Theme defaults apply to this component.
  * @token --color-bg — The surface background.
  * @token --color-fg-indirect — Set on the element by script.
- * @usage Include the sheet, then apply the class.
+ * @remarks usage - Include the sheet, then apply the class.
  * @remarks compat - Uses \`@scope\`; needs a recent browser.
  * @remarks compat - Anchor positioning is progressively enhanced.
  * @related button — The action inside a card.

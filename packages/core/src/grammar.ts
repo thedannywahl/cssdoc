@@ -439,7 +439,7 @@ export interface ParsedDoc {
   deprecated?: string;
   /** `@see <ref>` entries. */
   see: string[];
-  /** `@usage` prose — how to include the stylesheet / use the component. */
+  /** Usage prose retained for compatibility with existing parsed models. */
   usage?: string;
   /** Parsed `@annotations` legend rows, keyed by numeric reference index. */
   annotations: Map<number, string>;
@@ -693,7 +693,6 @@ export function parsePlainDocComment(
   }
   if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
-  if (ownership.usage) ownership.usage.field = "usage";
   if (privateRecord) doc.visibility = "internal";
   inferParentMembership(doc);
   return doc;
@@ -733,7 +732,6 @@ interface SupportedBlockTag {
 interface ProseOwnership {
   summary?: DocCommentProse | undefined;
   remarks?: DocCommentProse | undefined;
-  usage?: DocCommentProse | undefined;
 }
 
 /** Carries the state needed to apply one parsed doc block. */
@@ -1045,7 +1043,6 @@ function applyPrivateProseBlock(
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
   if (canonicalName === "remarks") return;
-  if (canonicalName === "usage") ownership.usage = undefined;
   let safeRest = body.header
     .slice(tag.tagName.length + 1)
     .replace(PRIVATE, "")
@@ -1083,10 +1080,10 @@ function applyProseBlock(
     applyPrivateProseBlock(doc, block, tag, body, ownership, parse, configuration);
     return;
   }
-  if (canonicalName === "remarks" || canonicalName === "usage") {
-    ownership[canonicalName] = body;
+  if (canonicalName === "remarks") {
+    ownership.remarks = body;
     if (body) {
-      doc[canonicalName] = body.text;
+      doc.remarks = body.text;
       return;
     }
   }
@@ -1401,9 +1398,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   see: (doc, rest) => {
     doc.see.push(rest.replace(DESCRIPTION_MARKER, ""));
-  },
-  usage: (doc, rest) => {
-    doc.usage = rest.trim();
   },
   annotations: (doc, rest) => {
     for (const row of parseAnnotationsBody(rest)) doc.annotations.set(row.ref, row.text);

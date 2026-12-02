@@ -104,7 +104,8 @@ property. Use `@structure` when the record describes an element composition.
 
 Use `-` or `—` before prose, even when the tag has no subject. Metadata belongs before the
 divider; text after it is prose. The migrator recognizes older `@summary`, `@usage`, and related
-forms and reports ambiguous conversions for review. It converts legacy `@a11y` and
+forms and reports ambiguous conversions for review. It converts `@usage` to `@remarks usage - ...`,
+legacy `@a11y` and
 `@accessibility` blocks to `@remarks a11y - ...`, and `@compat` to `@remarks compat - ...`.
 
 Full core interprets prose as Markdown by default. Configure `plain` or `auto` when needed; the

@@ -89,7 +89,7 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test.each(["accessibility", "a11y", "compat"])(
+test.each(["accessibility", "a11y", "compat", "usage"])(
   "the removed %s tag is diagnosed instead of parsed",
   (tag) => {
     const idx = createIndex(`/** @component card
@@ -108,14 +108,14 @@ test.each(["accessibility", "a11y", "compat"])(
 test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
   const source = `/**
  * @component button - A button.
- * @usage - A usage note.
+ * @since 1.0.0
  * @remarks custom - A custom note.
  * @remarks disabled - A disabled note.
  * @unknown - An unknown tag.
  */
 .button {}`;
   const configuration = new CssDocConfiguration();
-  configuration.setSupportForTag(configuration.tryGetTagDefinition("usage")!, false);
+  configuration.setSupportForTag(configuration.tryGetTagDefinition("since")!, false);
   configuration.setRemarksSettings({ kinds: { disabled: { enabled: false } } });
   const sourceIndex = createIndex(source, { configuration });
   const { entry } = sourceIndex.records[0];

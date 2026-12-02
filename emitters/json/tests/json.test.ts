@@ -22,7 +22,7 @@ const CSS = `
  * @modifier -color-secondary — A lower-emphasis action.
  * @cssstate loading — Awaiting a response.
  * @token --r — The corner radius token.
- * @usage Import the sheet and apply the class.
+ * @remarks usage - Import the sheet and apply the class.
  * @remarks compat - Uses :state(); needs a recent browser.
  * @related link — A textual action.
  */
@@ -193,7 +193,9 @@ test("renderJson produces valid JSON of the model", () => {
   expect(button.annotations).toEqual([{ ref: 1, text: "Keep the focus ring visible." }]);
   expect(button.refs).toEqual([1]);
   expect(button.decorators).toEqual(["sealed"]);
-  expect(button.usage).toBe("Import the sheet and apply the class.");
+  expect(button.prose?.find((body) => body.remarkKind === "usage")?.text).toBe(
+    "Import the sheet and apply the class.",
+  );
   expect(button.prose?.find((body) => body.remarkKind === "compat")?.text).toBe(
     "Uses :state(); needs a recent browser.",
   );
@@ -330,7 +332,7 @@ test("effective prose associations survive public JSON projection and schema val
   const entries = parseCssDocs(`/** @component button
  * @remarks - Public remarks.
  * @remarks todo - Private remarks.
- * @usage - Public usage.
+ * @remarks usage - Public usage.
  * @example {@private} - Private example.
  */
 .button {}`);
@@ -339,14 +341,14 @@ test("effective prose associations survive public JSON projection and schema val
   const valid = validate(snapshot(model));
   if (!valid) console.error(validate.errors);
   expect(valid).toBe(true);
-  expect(model[0].prose!.map((body) => body.field)).toEqual(["remarks", "usage"]);
+  expect(model[0].prose!.map((body) => body.remarkKind)).toEqual([undefined, "usage"]);
   expect(JSON.stringify(model)).not.toContain("Private");
 });
 
 test("supplied private effective prose fields are removed from public JSON", () => {
   const [entry] = parseCssDocs(`/** @component button
  * @remarks - Secret remark.
- * @usage - Secret usage.
+ * @remarks usage - Secret usage.
  */ .button {}`);
   const supplied = {
     ...entry,
@@ -356,7 +358,7 @@ test("supplied private effective prose fields are removed from public JSON", () 
   expect(output.remarks).toBeUndefined();
   expect(output.usage).toBeUndefined();
   expect(JSON.stringify(output)).not.toContain("Secret");
-  expect(supplied.remarks).toBe("Secret remark.");
+  expect(supplied.remarks).toBe("Secret usage.");
   expect(new Ajv().compile(cssDocSchema)(snapshot([output]))).toBe(true);
 });
 

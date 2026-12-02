@@ -803,32 +803,40 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
 });
 
-test.each(["@visibility", "defaultValue", "privateRemarks"])(
-  "reports removed %s tag settings without discarding them",
+test.each([
+  "@visibility",
+  "defaultValue",
+  "privateRemarks",
+  "usage",
+  "compat",
+  "a11y",
+  "accessibility",
+])("reports removed %s tag settings without discarding them", (tag) => {
+  const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain(`"${tag}"`);
+  expect(result.report.files[0]).toMatchObject({
+    status: "needs-review",
+    issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
+  });
+});
+
+test.each(["privateRemarks", "usage", "compat", "a11y", "accessibility"])(
+  "reports removed %s configuration without changing its settings",
   (tag) => {
-    const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
+    const source = `{
+    "supportForTags": { "@${tag}": false },
+    "prose": { "tags": { "@${tag}": "plain" } }
+  }`;
     const result = migrateConfigText(source, migrationOptions);
-    expect(result.content).toContain(`"${tag}"`);
-    expect(result.report.files[0]).toMatchObject({
-      status: "needs-review",
-      issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
-    });
+    expect(result.content).toContain(`"@${tag}": false`);
+    expect(result.content).toContain(`"@${tag}": "plain"`);
+    expect(result.report.files[0]?.issues).toEqual([
+      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+    ]);
   },
 );
-
-test("reports removed private remarks configuration without changing its settings", () => {
-  const source = `{
-    "supportForTags": { "@privateRemarks": false },
-    "prose": { "tags": { "@privateRemarks": "plain" } }
-  }`;
-  const result = migrateConfigText(source, migrationOptions);
-  expect(result.content).toContain('"@privateRemarks": false');
-  expect(result.content).toContain('"@privateRemarks": "plain"');
-  expect(result.report.files[0]?.issues).toEqual([
-    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-    expect.objectContaining({ code: "ambiguous-rule-mapping" }),
-  ]);
-});
 
 test.each([
   ["deprecated", "{@deprecated} {@replacement .button--new}", "deprecated"],

@@ -248,6 +248,10 @@ const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
   "visibility",
   "defaultvalue",
   "privateremarks",
+  "usage",
+  "compat",
+  "a11y",
+  "accessibility",
 ]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
@@ -1184,12 +1188,12 @@ function migrateRuleSettings(
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
   content = migrateLegacyTagSeverityKeys(content, updated, path, issues);
-  reportRemovedPrivateRemarksSettings(content, updated, path, issues);
+  reportRemovedTagSettings(content, updated, path, issues);
   return content;
 }
 
-/** Reports legacy private-remarks tag configuration that can't map to all remarks safely. */
-function reportRemovedPrivateRemarksSettings(
+/** Reports removed tag configuration that can't map to remark kinds safely. */
+function reportRemovedTagSettings(
   source: string,
   config: Record<string, unknown>,
   path: string,
@@ -1203,14 +1207,14 @@ function reportRemovedPrivateRemarksSettings(
     if (!isRecord(object)) continue;
     for (const key of Object.keys(object)) {
       const bare = key.startsWith("@") ? key.slice(1) : key;
-      if (bare.toLowerCase() !== "privateremarks") continue;
+      if (!LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) continue;
       const range = sourceKeyRange(source, [...objectPath, key]);
       if (!range) throw new Error(`Cannot map tag setting ${JSON.stringify(key)} in ${path}.`);
       issues.push(
         migrationIssue(
           path,
           "ambiguous-rule-mapping",
-          `"${key}" configures a removed tag; review its settings for private remarks.`,
+          `"${key}" configures a removed tag; review its settings against the 1.0 grammar.`,
           range,
         ),
       );

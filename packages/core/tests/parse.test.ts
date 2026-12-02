@@ -373,39 +373,25 @@ test.each([
   expect(parseInlineLink(text, tag)).toEqual({ ok: false, error });
 });
 
-test("usage and remarks identify the effective prose occurrence without matching text", () => {
+test("remarks identify the effective prose occurrence without matching text", () => {
   const raw = `/** @component button
  * @remarks usage - **same**
  * @remarks note - **same**
  * @remarks todo - Private.
- * @usage - First.
- * @usage - Second.
  */`;
   const config = new CssDocConfiguration();
   config.setProseSettings({
     mode: "plain",
     remarkKinds: { usage: "markdown" },
-    tags: { usage: "markdown" },
   });
   config.setRemarksSettings({ kinds: { note: { enabled: true } } });
   const full = parseFullDocComment(raw, config);
   const lite = parseLiteDocComment(raw, config);
   expect(full.remarks).toBe("**same**");
-  expect(full.usage).toBe("Second.");
-  expect(full.prose.map((body) => body.field)).toEqual([
-    undefined,
-    "remarks",
-    undefined,
-    undefined,
-    "usage",
-  ]);
+  expect(full.prose.map((body) => body.field)).toEqual([undefined, "remarks", undefined]);
   expect(full.prose.map((body) => body.field)).toEqual(lite.prose.map((body) => body.field));
   expect(full.prose.find((body) => body.field === "remarks")?.mode).toBe("plain");
-  expect(full.prose.find((body) => body.field === "usage")?.mode).toBe("markdown");
-
-  const legacy = parseFullDocComment(`${raw.slice(0, -2)} * @usage Legacy.\n */`, config);
-  expect(legacy.usage).toBe("Legacy.");
-  expect(legacy.prose.some((body) => body.field === "usage")).toBe(false);
+  expect(full.prose.find((body) => body.remarkKind === "usage")?.mode).toBe("markdown");
 });
 
 test("mode settings resolve aliases and clear inherited overrides", () => {
@@ -4061,11 +4047,11 @@ test("@token accepts general prose and shares list descriptions across consumed 
   ]);
 });
 
-test("@usage, compatibility remarks, and @related populate their fields", () => {
+test("usage and compatibility remarks and @related retain their content", () => {
   const css = [
     "/**",
     " * @component card",
-    " * @usage Include the sheet, then apply the class.",
+    " * @remarks usage - Include the sheet, then apply the class.",
     " * @remarks compat - Uses @scope.",
     " * @remarks compat - Anchor positioning enhanced.",
     " * @related button — The action inside a card.",
@@ -4074,7 +4060,9 @@ test("@usage, compatibility remarks, and @related populate their fields", () => 
     ".card { color: red; }",
   ].join("\n");
   const [card] = parseCssDocs(css);
-  expect(card.usage).toBe("Include the sheet, then apply the class.");
+  expect(card.prose?.find((body) => body.remarkKind === "usage")?.text).toBe(
+    "Include the sheet, then apply the class.",
+  );
   expect(
     card.prose?.filter((body) => body.remarkKind === "compat").map((body) => body.text),
   ).toEqual(["Uses @scope.", "Anchor positioning enhanced."]);

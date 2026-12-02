@@ -221,7 +221,7 @@
       }
     },
     "block-tag": {
-      "match": "(@(?:summary|stage|remarks|todo|deprecated|example|see|since|group|annotations|annotation|ref|readonly|global|interaction|alias|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|usage|related|extends|memberOf|member))\\b",
+      "match": "(@(?:summary|stage|remarks|todo|deprecated|example|see|since|group|annotations|annotation|ref|readonly|global|interaction|alias|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|related|extends|memberOf|member))\\b",
       "name": "storage.type.class.cssdoc"
     },
     "structure-tag": {

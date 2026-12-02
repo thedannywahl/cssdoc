@@ -566,7 +566,7 @@ export interface CssDocEntry {
   deprecated?: string;
   /** `@see <ref>` cross-references. */
   see: CssDocText[];
-  /** Usage prose from `@usage` — how to include the stylesheet / use the component. */
+  /** Usage prose retained for compatibility with existing models. */
   usage?: string;
   /** Local annotation legend rows from `@annotations`, in author order. */
   annotations: CssAnnotation[];

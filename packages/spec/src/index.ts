@@ -297,8 +297,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     allowMultiple: true,
     description: "An HTML element the component may render as.",
   },
-  // Usage, compatibility & related.
-  { name: "usage", kind: "block", description: "Guidance on when and how to use the component." },
+  // Related records.
   {
     name: "related",
     kind: "block",

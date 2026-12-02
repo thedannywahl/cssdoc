@@ -636,10 +636,6 @@ ElementTag :
     `@element` WhiteSpace ElementBody WhiteSpace Separator WhiteSpace Description
     `@element` WhiteSpace ElementBody WhiteSpace ProfileMetadata WhiteSpace Separator WhiteSpace Description
 
-// How to include the stylesheet / use the component.
-UsageTag :
-    `@usage` WhiteSpace Separator WhiteSpace? Description
-
 // A related component cross-reference, named by its record name.
 RelatedTag :
     `@related` WhiteSpace RecordName
@@ -718,7 +714,6 @@ BlockTag :
     StructureTag
     ElementTag
     ExampleTag
-    UsageTag
     RelatedTag
     ExtendsTag
     MemberOfTag
