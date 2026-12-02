@@ -11,6 +11,7 @@ import { dirname } from "node:path";
 import {
   type CssDocConfiguration,
   type CssDocEntry,
+  type CssDocProseLink,
   type CssModifier,
   literalMarkdownText,
 } from "@cssdoc/core";
@@ -88,13 +89,16 @@ function modifierTag(
   targeted: readonly TargetedModifierRemark[],
   kind: "deprecation" | "alias",
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string {
   const via = canonical
     ? `→ \`${explicitModifierTarget(target) ?? `-${stripDash(canonical)}`}\``
     : description(note);
   const details = [
     via,
-    ...targeted.filter((remark) => remark.kind === kind).map(({ text }) => description(text)),
+    ...targeted
+      .filter((remark) => remark.kind === kind)
+      .map((remark) => digestBody(remark, references)),
   ].filter(Boolean);
   return `${label}${details.length > 0 ? ` ${details.join("; ")}` : ""}`;
 }
@@ -104,6 +108,7 @@ function modifierTags(
   m: CssModifier,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string[] {
   const tags: string[] = [];
   if (m.deprecated) {
@@ -116,6 +121,7 @@ function modifierTags(
         targeted,
         "deprecation",
         description,
+        references,
       ),
     );
   }
@@ -129,6 +135,7 @@ function modifierTags(
         targeted,
         "alias",
         description,
+        references,
       ),
     );
   }
@@ -140,9 +147,10 @@ function modifier(
   m: CssModifier,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string {
   const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
-  const tags = modifierTags(m, targeted, description);
+  const tags = modifierTags(m, targeted, description, references);
   if (tags.length === 0 && m.description) tags.push(description(m.description));
   if (m.affects?.length) {
     tags.push(
@@ -260,10 +268,18 @@ function digestDescription(
 ): string {
   const body = linkedProseBody(entry, text);
   if (!body?.links) return clean(text);
+  return digestBody(body, references);
+}
+
+/** Renders links from the source body selected for a digest facet. */
+function digestBody(
+  body: { text: string; links?: readonly CssDocProseLink[] },
+  references: ReferenceRenderContext,
+): string {
   return clean(
     mapProseReferences(
       body.text,
-      body.links,
+      body.links ?? [],
       (fragment) => fragment,
       (link) => markdownReference(link, references),
     ),
@@ -295,7 +311,9 @@ function appendDigestCommonFacets(
   appendDigestFacet(
     lines,
     "Modifiers",
-    e.modifiers.map((item) => modifier(item, targeted.get(item.name) ?? [], description)),
+    e.modifiers.map((item) =>
+      modifier(item, targeted.get(item.name) ?? [], description, references),
+    ),
   );
   appendDigestFacet(
     lines,

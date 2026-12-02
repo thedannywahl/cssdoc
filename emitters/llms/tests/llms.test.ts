@@ -222,6 +222,23 @@ test("targeted remarks render beside their modifier without private leakage", ()
   expect(privateDigest).toContain("Private migration detail.");
 });
 
+test("targeted remarks retain links when the same prose occurs elsewhere", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier card--old {@deprecated}
+ * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
+ * @remarks usage - See {@link url("https://example.com/guide") | Guide}.
+ * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
+ */
+.card {}
+.card--old {}`);
+  const digest = renderLlms([entry]);
+  expect(digest).toContain("[Guide](https://example.com/guide)");
+  expect(digest).not.toContain("example.com/private");
+  expect(renderLlms([entry], { includePrivate: true })).toContain(
+    "[Private](https://example.com/private)",
+  );
+});
+
 test("writes a digest to a nested output path from embedded CSS", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-llms-"));
   try {
