@@ -2,8 +2,10 @@
 import type { Component } from "vue";
 
 import defaultSchema from "../../releases/0.20.1/snapshot/cssdoc.schema.json?raw";
+import { historicalPresets } from "./historical-presets.ts";
 import type { Preset } from "./presets.ts";
-import { presets as defaultPresets } from "./presets020.ts";
+
+const defaultPresets = historicalPresets("0.20");
 
 defineProps<{ playground: Component; schema?: string; presets?: Record<string, Preset> }>();
 </script>

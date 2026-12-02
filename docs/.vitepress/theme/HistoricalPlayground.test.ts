@@ -12,7 +12,9 @@ import { expect, test, vi } from "vite-plus/test";
 import { nextTick } from "vue";
 
 import { parseCssDocs as parse019 } from "../../archive/0.19/snapshot/runtime.js";
+import { docsVersions } from "../versions.ts";
 import CodeEditor from "./CodeEditor.vue";
+import { historicalPresets } from "./historical-presets.ts";
 import { runtime as runtime018 } from "./historical-runtime-018.ts";
 import { runtime as runtime020 } from "./historical-runtime-020.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";
@@ -21,9 +23,22 @@ import Playground019 from "./Playground019.vue";
 import Playground020 from "./Playground020.vue";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import { presets as next } from "./presets.ts";
-import { presets as presets018 } from "./presets018.ts";
-import { presets as presets019 } from "./presets019.ts";
-import { presets as presets020 } from "./presets020.ts";
+
+const presets018 = historicalPresets("0.18");
+const presets019 = historicalPresets("0.19");
+const presets020 = historicalPresets("0.20");
+
+test("historical presets reject missing registry entries and files", () => {
+  expect(() => historicalPresets("missing")).toThrow("Missing examples");
+  const entry = docsVersions.versions["0.18"];
+  const original = entry.examples;
+  try {
+    entry.examples = "archive/missing/examples";
+    expect(() => historicalPresets("0.18")).toThrow("Missing 0.18 playground example: tabs.css");
+  } finally {
+    entry.examples = original;
+  }
+});
 
 test.each([
   ["next", next, "f8f51c71d7befd54c80513abd89ecbb72984f42802b9e417119424b71a465f1d"],

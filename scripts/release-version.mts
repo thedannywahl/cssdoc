@@ -165,6 +165,11 @@ function retainNewerPreview(state: DocsReleaseState, candidate: ReturnType<typeo
   );
 }
 
+/** Keeps preview inputs live and stable inputs in their release snapshot. */
+function docsExamplesPath(candidate: ReturnType<typeof releaseChannel>): string {
+  return candidate.prerelease ? "../examples" : `releases/${candidate.version}/examples`;
+}
+
 /** Applies a release to the registry while retaining the existing stable and archive sources. */
 export function advanceDocsVersion(
   state: DocsReleaseState,
@@ -185,6 +190,7 @@ export function advanceDocsVersion(
     runtime: candidate.prerelease
       ? "workspace"
       : `releases/${version}/playground/dist/playground.js`,
+    examples: docsExamplesPath(candidate),
     npmTag: candidate.npmTag,
     ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };
