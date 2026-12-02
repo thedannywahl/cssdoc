@@ -245,6 +245,7 @@ const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
 };
 /** Tags whose replacement can't carry the same tag-scoped rule settings. */
 const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set([
+  "summary",
   "visibility",
   "defaultvalue",
   "privateremarks",
@@ -1189,12 +1190,42 @@ function migrateRuleSettings(
     }
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
     reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
+    reportRemovedSummaryConflictRule(content, value, settingsPath, path, issues);
   }
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
   content = migrateLegacyTagSeverityKeys(content, updated, path, issues);
   reportRemovedTagSettings(content, updated, path, issues);
   return content;
+}
+
+/** Reports removed summary-conflict settings without discarding them. */
+function reportRemovedSummaryConflictRule(
+  source: string,
+  settings: Record<string, unknown>,
+  settingsPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  const maps: JSONPath[] = [[...settingsPath, "rules"]];
+  if (isRecord(settings.ruleSeveritiesByTag)) {
+    for (const tag of Object.keys(settings.ruleSeveritiesByTag)) {
+      maps.push([...settingsPath, "ruleSeveritiesByTag", tag]);
+    }
+  }
+  for (const mapPath of maps) {
+    const keyPath = [...mapPath, "record-summary-conflict"];
+    const range = sourceKeyRange(source, keyPath);
+    if (!range) continue;
+    issues.push(
+      migrationIssue(
+        path,
+        "ambiguous-rule-mapping",
+        '"record-summary-conflict" was removed with @summary; review this rule setting.',
+        range,
+      ),
+    );
+  }
 }
 
 /** Reports removed tag configuration that can't map to remark kinds safely. */

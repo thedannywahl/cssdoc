@@ -804,6 +804,7 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
 });
 
 test.each([
+  "summary",
   "@visibility",
   "defaultValue",
   "privateRemarks",
@@ -826,7 +827,28 @@ test.each([
   });
 });
 
+test("reports removed summary-conflict rule settings in global and override scopes", () => {
+  const source = JSON.stringify({
+    rules: { "record-summary-conflict": "error" },
+    overrides: [
+      {
+        files: ["*.css"],
+        ruleSeveritiesByTag: { component: { "record-summary-conflict": "off" } },
+      },
+    ],
+  });
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain('"record-summary-conflict"');
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(
+    result.report.files[0]?.issues.filter((issue) =>
+      issue.reason.includes('"record-summary-conflict"'),
+    ),
+  ).toHaveLength(2);
+});
+
 test.each([
+  "summary",
   "privateRemarks",
   "usage",
   "compat",

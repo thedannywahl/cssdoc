@@ -88,7 +88,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     description: "Declares the record's base CSS selector when it isn't a plain class.",
   },
-  { name: "summary", kind: "block", description: "A one-line description of the record." },
   {
     name: "stage",
     kind: "block",

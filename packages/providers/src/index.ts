@@ -114,11 +114,8 @@ const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "stage",
   "since",
 ]);
-/** Record tags whose header prose can replace the legacy @summary block. */
-const RECORD_SUMMARY_TAGS: ReadonlySet<string> = new Set(["component", "utility", "declaration"]);
 /** Prose-only tags whose first-line arguments are unambiguously prose. */
 const PROSE_ONLY_TAGS: ReadonlySet<string> = new Set([
-  "summary",
   "deprecated",
   "usage",
   "compat",
@@ -1121,42 +1118,6 @@ function tagOrderDiagnostics(
   return state.diagnostics;
 }
 
-/** Reports differing record-header and legacy @summary prose without changing summary precedence. */
-function recordSummaryConflictDiagnostics(
-  recordInfo: CssDocIndex["records"][number],
-): Diagnostic[] {
-  const tags = recordInfo.authoredDocTags ?? [];
-  const recordTag = tags.find(
-    (tag) =>
-      tag.known &&
-      tag.enabled &&
-      RECORD_SUMMARY_TAGS.has(tag.canonicalName ?? "") &&
-      tag.hasDivider &&
-      !malformedTagHeaderDiagnostic(tag, recordInfo.entry.name),
-  );
-  const summaryTag = tags.find(
-    (tag) =>
-      tag.known &&
-      tag.enabled &&
-      tag.canonicalName === "summary" &&
-      tag.hasDivider &&
-      hasMeaningfulProse(tag.proseText),
-  );
-  if (!recordTag || !summaryTag || !hasMeaningfulProse(recordTag.proseText)) return [];
-  const recordSummary = recordTag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
-  const legacySummary = summaryTag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
-  if (recordSummary === legacySummary) return [];
-  return [
-    grammarDiagnostic(
-      "record-summary-conflict",
-      "Record-header prose takes precedence over a conflicting @summary value.",
-      recordInfo.entry.name,
-      summaryTag.span,
-      summaryTag.canonicalName,
-    ),
-  ];
-}
-
 /** Parses a prefixed custom-property name when the complete argument is one token subject. */
 function consumedTokenName(argument: string): string | undefined {
   const parsedName = parseCssDocPropertyName(argument);
@@ -1811,7 +1772,6 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
         : [],
     ),
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
-    ...index.records.flatMap(recordSummaryConflictDiagnostics),
     ...index.records.flatMap(consumedTokenSurfaceDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...index.records.flatMap(propertyDescriptorConflictDiagnostics),

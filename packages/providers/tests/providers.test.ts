@@ -456,39 +456,23 @@ test("configured tag order and since formats diagnose without changing the model
   expect(malformedOrderDiagnostics.map(({ rule }) => rule)).toEqual(["missing-prose-divider"]);
 });
 
-test("record-header prose takes precedence over a conflicting legacy summary", () => {
+test("legacy summary tags are diagnosed and don't change the record summary", () => {
   const sourceIndex = createIndex(`/**
  * @component button - Header summary.
  * @summary - Legacy summary.
  */
 .button {}`);
-  const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry);
-  const diagnostics = lintModel(
-    sourceIndex,
-    resolveRuleSeverities({ "record-summary-conflict": "error" }),
-  ).filter(({ rule }) => rule === "record-summary-conflict");
-
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "unknown-block-tag");
   expect(sourceIndex.records[0]?.entry.summary).toBe("Header summary.");
   expect(diagnostics).toMatchObject([
     {
-      severity: "error",
-      message: "Record-header prose takes precedence over a conflicting @summary value.",
       span: { start: { line: 3, column: 4 } },
     },
   ]);
   expect(
-    lintModel(sourceIndex, resolveRuleSeverities({ "record-summary-conflict": "off" })).some(
-      ({ rule }) => rule === "record-summary-conflict",
-    ),
-  ).toBe(false);
-  expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
-
-  const sameSummary = createIndex(`/**
- * @component button - Shared summary.
- * @summary - Shared summary.
- */
-.button {}`);
-  expect(lintModel(sameSummary).some(({ rule }) => rule === "record-summary-conflict")).toBe(false);
+    createIndex("/** @component button\n * @summary Legacy only.\n */ .button {}").records[0]?.entry
+      .summary,
+  ).toBeUndefined();
 });
 
 test("custom-property policy validates authored form and decoded namespaces", () => {

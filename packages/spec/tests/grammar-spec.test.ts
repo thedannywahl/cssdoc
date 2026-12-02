@@ -200,7 +200,6 @@ test("prose-only blocks require dividers and structured headers retain subjects"
     if (!production?.body) throw new Error(`Missing ${name} body`);
     return production.body.getText(source);
   };
-  expect(body("SummaryTag")).toContain("WhiteSpace Separator WhiteSpace? Description");
   expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
   expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");
   expect(body("PseudoTag")).toContain("PseudoElementSubject");

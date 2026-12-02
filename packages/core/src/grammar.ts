@@ -331,7 +331,7 @@ export interface ParsedDoc {
    * base selector, without changing what `className` resolves to elsewhere.
    */
   fullSelector?: string;
-  /** `@summary` — one-line intro. */
+  /** One-line intro from a record header. */
   summary?: string;
   /** `@remarks` — extended prose. */
   remarks?: string;
@@ -752,7 +752,6 @@ function applySupportedDocBlock(
     return isPrivateRecordBlock(block);
   }
   if (definition.syntaxKind === "inline") return false;
-  if (definition.canonicalName === "summary" && ownership.summary) return false;
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag, raw, configuration);
     return false;
@@ -1240,9 +1239,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
 
     doc.className = SELECTOR.exec(rest)?.[0] ?? "";
     doc.fullSelector = rest.trim();
-  },
-  summary: (doc, rest) => {
-    doc.summary = rest.replaceAll(/\s+/gu, " ").trim();
   },
   stage: (doc, rest) => {
     doc.releaseStage = splitQuery(rest).query;

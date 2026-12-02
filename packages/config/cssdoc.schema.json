@@ -628,14 +628,6 @@
             null
           ]
         },
-        "record-summary-conflict": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ]
-        },
         "malformed-tag-header": {
           "enum": [
             "off",
@@ -1104,14 +1096,6 @@
                 ]
               },
               "cssdoc-directive": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
-              "record-summary-conflict": {
                 "enum": [
                   "off",
                   "warn",
@@ -1616,14 +1600,6 @@
                   null
                 ]
               },
-              "record-summary-conflict": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ]
-              },
               "malformed-tag-header": {
                 "enum": [
                   "off",
@@ -2092,14 +2068,6 @@
                       ]
                     },
                     "cssdoc-directive": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ]
-                    },
-                    "record-summary-conflict": {
                       "enum": [
                         "off",
                         "warn",

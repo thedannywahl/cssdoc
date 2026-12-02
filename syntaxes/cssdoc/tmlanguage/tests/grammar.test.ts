@@ -239,6 +239,29 @@ test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
   }
 });
 
+test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const lines = highlighter.codeToTokensBase(
+      "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",
+      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+    );
+    const tags = (line: number) =>
+      lines[line]?.filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+        ),
+      );
+    expect(tags(1)?.map((token) => token.content)).toContain("@component");
+    expect(tags(2)).toHaveLength(0);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
   const refs = includeReferences(grammar.patterns, repo);

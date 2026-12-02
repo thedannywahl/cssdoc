@@ -11,8 +11,8 @@ Owner of the model and the doc-comment grammar.
 ### Expertise
 
 - `@cssdoc/core` — the parser + model. A formal grammar (grammarkdown) plus the tag vocabulary
-  (`@component`/`@name`, `@summary`, `@modifier`, `@part`/`@csspart`, `@cssproperty`, `@cssstate`,
-  `@example`, `@deprecated`, `@see`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
+  (`@component`/`@name`, `@remarks`, `@modifier`, `@part`/`@csspart`, `@property`, `@cssstate`,
+  `@example`, `@deprecated`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
 - `@cssdoc/config` — loads `cssdoc.json` (custom tags, `extends`).
 - `@cssdoc/index` — the queryable semantic index, the `Usage` abstraction, and source spans.
 - `@cssdoc/spec`, `@cssdoc/dialects`, `@cssdoc/embedded` — the spec surface, dialects, and the

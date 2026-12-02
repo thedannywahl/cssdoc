@@ -367,9 +367,6 @@ RecordTag :
 SelectorTag :
     `@selector` WhiteSpace CssSelectorArgument
 
-SummaryTag :
-    `@summary` WhiteSpace Separator WhiteSpace? Description
-
 ReleaseStage ::
     ReleaseStageStart
     ReleaseStage ReleaseStageCharacter
@@ -676,7 +673,6 @@ CustomTag :
 BlockTag :
     RecordTag
     SelectorTag
-    SummaryTag
     StageTag
     RemarksTag
     ModifierTag
