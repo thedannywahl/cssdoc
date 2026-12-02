@@ -197,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -429,6 +429,56 @@ test("saving unrelated documents skips discovery but sources and providers refre
   } finally {
     discover.mockRestore();
     resolve.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
+test("saving unrelated JSON skips discovery but saving an extended config reloads it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-json-save-"));
+  const configPath = join(dir, "cssdoc.json");
+  const basePath = join(dir, "base.json");
+  const unrelatedUri = pathToFileURL(join(dir, "data.json")).href;
+  const baseUri = pathToFileURL(basePath).href;
+  writeFileSync(configPath, '{"configVersion": 1, "extends": ["./base.json"]}');
+  writeFileSync(basePath, '{"configVersion": 1}');
+  const discover = vi.spyOn(configApi, "discoverProjectSources");
+  const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await Promise.all(
+      [unrelatedUri, baseUri].map((uri) =>
+        client.sendNotification("textDocument/didOpen", {
+          textDocument: { uri, languageId: "json", version: 1, text: "{}" },
+        }),
+      ),
+    );
+    await delay(400);
+    discover.mockClear();
+    loadFile.mockClear();
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri: unrelatedUri } });
+    await delay(400);
+    expect(discover).not.toHaveBeenCalled();
+    expect(loadFile).not.toHaveBeenCalled();
+
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri: baseUri } });
+    await vi.waitFor(() => expect(loadFile).toHaveBeenCalledWith(configPath));
+    expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath }));
+    await client.sendRequest("shutdown");
+  } finally {
+    discover.mockRestore();
+    loadFile.mockRestore();
     disposeServer(client, dir);
   }
 });

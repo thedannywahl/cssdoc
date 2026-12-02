@@ -6,7 +6,7 @@
  * @module
  */
 import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -658,6 +658,28 @@ class LanguageServer {
     );
   }
 
+  private mayBeConfig(path: string): boolean {
+    const name = basename(path);
+    if (name === "package.json" || CSSDOC_CONFIG_FILENAMES.some((file) => file === name)) {
+      return true;
+    }
+    const pending = [...this.configFiles.values()];
+    const seen = new Set<string>();
+    while (pending.length > 0) {
+      const config = pending.pop();
+      if (!config || seen.has(config.filePath)) continue;
+      if (
+        config.filePath === path ||
+        (config.hasErrors && (name.endsWith(".json") || name.endsWith(".jsonc")))
+      ) {
+        return true;
+      }
+      seen.add(config.filePath);
+      pending.push(...config.extendsFiles);
+    }
+    return false;
+  }
+
   private readonly scheduleRefresh = (
     discover = true,
     changedPaths?: readonly string[],
@@ -982,7 +1004,7 @@ class LanguageServer {
     });
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);
-      if (path?.endsWith(".json") || path?.endsWith(".jsonc")) {
+      if (path && this.mayBeConfig(path)) {
         this.configFiles.clear();
         this.scheduleRefresh(true, undefined, true);
       } else if (path && this.mayBeProvider(path)) {
