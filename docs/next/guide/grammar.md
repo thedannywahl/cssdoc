@@ -16,6 +16,11 @@ grammar's validity and standard tag coverage alongside parser behavior. The pars
 malformed input and accepts unframed comment bodies, so parsing a string isn't a syntax-validity check.
 grammarkdown is notation and validation only — it doesn't generate a parser.
 
+`@cssdoc/spec` also exports `CSSDOC_TAGS` and helpers such as `cssdocTagNamesByKind` and
+`cssdocTagNamesByArgument`. Each tag describes its kind, alias, multiplicity, and optional record
+kind, argument shape, or header-only restriction. Core uses this vocabulary for parser
+configuration; the TextMate and CodeMirror grammars use it for highlighting.
+
 The [pattern reference](./patterns) connects grammar productions to the regex patterns that implement
 or approximate them.
 

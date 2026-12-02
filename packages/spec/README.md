@@ -1,25 +1,8 @@
 # @cssdoc/spec
 
-The canonical cssdoc tag vocabulary — the single source of truth for the doc-comment tags, shared by
-the parser and every syntax grammar. Zero dependencies, data only.
+The canonical cssdoc tag vocabulary and formal grammar. `@cssdoc/core` and the TextMate and
+CodeMirror syntax packages share this dependency-free specification.
 
-Each tag carries its name, syntactic `kind` (`record` / `block` / `modifier` / `inline`), any
-`aliasFor` target, whether it `allowMultiple`, whether inline syntax is `headerOnly`, its `recordKind`
-(for record tags), and its `argument` shape (for `@modifier`, `@part`/`@slot`, and `@property`).
+<!-- cssdoc-docs-link -->
 
-```ts
-import { CSSDOC_TAGS, cssdocTagNamesByKind, cssdocTagNamesByArgument } from "@cssdoc/spec";
-
-cssdocTagNamesByKind("inline"); // ["link", "private", "as", "interaction", "alias", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
-cssdocTagNamesByArgument("custom-property"); // ["property"]
-```
-
-Header metadata scanning also accepts scoped forms of the `@global` and `@deprecated` block tags.
-
-## Consumers
-
-- [`@cssdoc/core`](../core) seeds its parser's tag-definition registry from `CSSDOC_TAGS`.
-- [`@cssdoc/tmlanguage`](../../syntaxes/cssdoc/tmlanguage) generates its TextMate grammar from it.
-- [`@cssdoc/codemirror`](../../syntaxes/cssdoc/codemirror) builds its highlighter's matcher from it.
-
-Add or change a tag here, and the parser and both grammars follow.
+[Documentation](https://cssdoc.dev/next/)
