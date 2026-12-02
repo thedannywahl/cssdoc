@@ -1384,11 +1384,60 @@ test("keeps commented JSONC valid when migrating its only trailing-comma rule", 
     },
   });
   expect(errors).toEqual([]);
+  expect(first.content).toContain(
+    "// @selector / @part declare selectors explicitly; CSS-drift detection is off.",
+  );
+  expect(parse(first.content)).not.toHaveProperty("rules");
   expect(first.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 
   const second = migrateConfigText(first.content, migrationOptions);
   expect(second.content).toBe(first.content);
   expect(second.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
+});
+
+test("preserves repeated comments while deleting legacy rules without copying string contents", () => {
+  const source = `{
+  "rules": {
+    // shared explanation
+    "undocumented-modifier": "off",
+    // shared explanation
+    "undocumented-part": "off",
+    "missing-summary": "warn"
+  },
+  "$schema": "https://example.test/not-a-comment.jsonc"
+}`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content.match(/\/\/ shared explanation/gu)).toHaveLength(2);
+  expect(parse(result.content)).toMatchObject({
+    rules: { "missing-summary": "warn" },
+    ruleSeveritiesByTag: {
+      modifier: { "undocumented-surface": "off" },
+      part: { "undocumented-surface": "off" },
+    },
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  const second = migrateConfigText(result.content, migrationOptions);
+  expect(second.content).toBe(result.content);
+  expect(second.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
+});
+
+test("preserves inline block comments and CRLF when removing an emptied rules map", () => {
+  const source = [
+    "{",
+    '  "rules": { /* scope explanation */ "undocumented-part": "off" },',
+    '  "$schema": "https://example.test/a//b"',
+    "}",
+  ].join("\r\n");
+  const result = migrateConfigText(source, migrationOptions);
+  const errors: ParseError[] = [];
+  expect(parse(result.content, errors, { allowTrailingComma: true })).toMatchObject({
+    $schema: "https://example.test/a//b",
+    ruleSeveritiesByTag: { part: { "undocumented-surface": "off" } },
+  });
+  expect(errors).toEqual([]);
+  expect(result.content).toContain("/* scope explanation */");
+  expect(result.content.replaceAll("\r\n", "")).not.toContain("\n");
+  expect(parse(result.content)).not.toHaveProperty("rules");
 });
 
 test("reports conflicting scoped legacy rule settings without choosing a severity", () => {

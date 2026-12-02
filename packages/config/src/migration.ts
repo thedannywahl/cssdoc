@@ -28,6 +28,7 @@ import {
   parse,
   parseTree,
   printParseErrorCode,
+  type Edit,
   type JSONPath,
   type ParseError,
 } from "jsonc-parser";
@@ -243,12 +244,40 @@ function setValue(source: string, path: JSONPath, value: unknown): string {
 function removeValue(source: string, path: JSONPath): string {
   const withoutTrailingComma = removeTrailingCommaAfterLastProperty(source, path);
   const eol = source.includes("\r\n") ? "\r\n" : "\n";
-  return applyEdits(
-    withoutTrailingComma,
-    modify(withoutTrailingComma, path, undefined, {
-      formattingOptions: { insertSpaces: true, tabSize: 2, eol },
-    }),
-  );
+  const edits = modify(withoutTrailingComma, path, undefined, {
+    formattingOptions: { insertSpaces: true, tabSize: 2, eol },
+  });
+  return applyEdits(withoutTrailingComma, preserveEditedComments(withoutTrailingComma, edits, eol));
+}
+
+/** Lists comments as lexical tokens so strings that resemble comments aren't moved. */
+function jsoncComments(text: string): string[] {
+  const scanner = createScanner(text);
+  const comments: string[] = [];
+  while (scanner.getPosition() < text.length) {
+    scanner.scan();
+    const offset = scanner.getTokenOffset();
+    const raw = text.slice(offset, offset + scanner.getTokenLength());
+    if (raw.startsWith("//") || raw.startsWith("/*")) comments.push(raw);
+  }
+  return comments;
+}
+
+/** Retains comments discarded by jsonc-parser when it deletes a property and its surrounding trivia. */
+function preserveEditedComments(source: string, edits: Edit[], eol: string): Edit[] {
+  return edits.map((edit) => {
+    const remaining = jsoncComments(edit.content);
+    const lost = jsoncComments(source.slice(edit.offset, edit.offset + edit.length)).filter(
+      (comment) => {
+        const index = remaining.indexOf(comment);
+        if (index === -1) return true;
+        remaining.splice(index, 1);
+        return false;
+      },
+    );
+    if (lost.length === 0) return edit;
+    return { ...edit, content: `${edit.content}${eol}${lost.join(eol)}${eol}` };
+  });
 }
 
 /** Removes a JSONC object's trailing comma before deleting its last property. */
@@ -987,6 +1016,13 @@ function migrateScopedRuleMap(
       path,
       issues,
     );
+  }
+  if (Object.keys(rules).length > 0) {
+    const tree = parseTree(content, undefined, { allowTrailingComma: true });
+    const remaining = tree && findNodeAtLocation(tree, [...settingsPath, "rules"]);
+    if (remaining?.type === "object" && remaining.children?.length === 0) {
+      content = removeValue(content, [...settingsPath, "rules"]);
+    }
   }
   return content;
 }
