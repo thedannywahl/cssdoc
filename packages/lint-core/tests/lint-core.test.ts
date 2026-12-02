@@ -125,13 +125,13 @@ test("missing-summary is off by default and can be enabled", () => {
 test("tag-scoped severity overrides apply through the author lint API", () => {
   const css = `/**
  * @component button - Button.
- * @summary Missing divider.
+ * @remarks usage Missing divider.
  * @deprecated Legacy text without a divider.
  */
 .button {}`;
   const violations = lintCssDocs(css, {
     rules: { "missing-prose-divider": "error" },
-    ruleSeveritiesByTag: { summary: { "missing-prose-divider": "off" } },
+    ruleSeveritiesByTag: { remarks: { "missing-prose-divider": "off" } },
   });
   expect(byRule(violations, "missing-prose-divider")).toMatchObject([
     {
@@ -160,7 +160,7 @@ test("passes project reference completeness to inheritance diagnostics", () => {
 });
 
 test("directives: disable, disable-next-line, and expect-error suppress and verify", () => {
-  const missing = "/**\n * @component chip\n */\n.chip { color: red; }"; // no @summary → missing-summary
+  const missing = "/**\n * @component chip\n */\n.chip { color: red; }"; // no summary → missing-summary
   expect(byRule(lintWithMissingSummary(missing), "missing-summary")).toHaveLength(1); // baseline
 
   // Whole-file block disable.
@@ -289,8 +289,7 @@ test("flags an undocumented part", () => {
   // .ghost is documented but its description is present; add an AST part with none.
   const css = `
 /**
- * @component menu
- * @summary A menu.
+ * @component menu - A menu.
  */
 .menu { min-width: 10rem; }
 @scope (.menu) {
@@ -311,8 +310,7 @@ test("fix metadata is omitted for non-scaffold rules", () => {
 test("undocumented-surface: authored chain @part suppresses the warning for its terminal compound", () => {
   const css = [
     "/**",
-    " * @component menu",
-    " * @summary A menu.",
+    " * @component menu - A menu.",
     ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
     " */",
     ".menu {}",
@@ -334,8 +332,7 @@ test("flags documentation that has drifted from the CSS (surface-not-found)", ()
 test("surface-not-found: a deprecated alias still requires a selector", () => {
   const css = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @modifier -without-shadow — No shadow.",
     " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
     " */",
@@ -348,8 +345,7 @@ test("surface-not-found: a deprecated alias still requires a selector", () => {
 test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
   const withFamily = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @modifier -icon-* — Swap the status glyph.",
     " */",
     ".alert { color: red; }",
@@ -404,8 +400,7 @@ test("surface-not-found: class attribute selectors define a modifier per their o
 test("surface-not-found: attribute-selector @part is matched without a spurious dot prefix", () => {
   const css = [
     "/**",
-    " * @component pendo-alert",
-    " * @summary An alert.",
+    " * @component pendo-alert - An alert.",
     ' * @part [data-layout="lightboxBlank"] — Outer container.',
     " */",
     '[data-layout="lightboxBlank"] { color: red; }',
@@ -418,8 +413,7 @@ test("surface-not-found: attribute-selector @part is matched without a spurious 
 test("surface-not-found: @part defined only in nested CSS rule is not a false positive", () => {
   const css = [
     "/**",
-    " * @component card",
-    " * @summary A card.",
+    " * @component card - A card.",
     " * @part .item — A card item.",
     " */",
     ".card { color: red; }",
@@ -431,14 +425,12 @@ test("surface-not-found: @part defined only in nested CSS rule is not a false po
 test("surface-not-found: an @affects modifier must be defined in the source record", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-row",
-    " * @summary A table row.",
+    " * @component table-row - A table row.",
     " */",
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
@@ -450,14 +442,12 @@ test("surface-not-found: an @affects modifier must be defined in the source reco
 test("surface-not-found: an @affects modifier still warns when no record defines it", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-row",
-    " * @summary A table row.",
+    " * @component table-row - A table row.",
     " */",
     ".table-row {}",
   ].join("\n");
@@ -472,8 +462,8 @@ test("rules can be disabled", () => {
 });
 
 test("naming: component-name-case flags a component that violates the configured case", () => {
-  const lower = `/**\n * @component card\n * @summary A surface.\n */\n.card { color: red; }`;
-  const pascal = `/**\n * @component Card\n * @summary A surface.\n */\n.Card { color: red; }`;
+  const lower = `/**\n * @component card - A surface.\n */\n.card { color: red; }`;
+  const pascal = `/**\n * @component Card - A surface.\n */\n.Card { color: red; }`;
   // PascalCase (SUIT): the lowercase `.card` is flagged; `.Card` is fine.
   expect(
     byRule(lintCssDocs(lower, { naming: { component: "pascalCase" } }), "component-name-case"),
@@ -486,23 +476,19 @@ test("naming: component-name-case flags a component that violates the configured
 });
 
 test("naming: a custom regex is honored for the name case", () => {
-  const css = `/**\n * @component widget\n * @summary A thing.\n */\n.widget { color: red; }`;
+  const css = `/**\n * @component widget - A thing.\n */\n.widget { color: red; }`;
   // Require a `c-` prefix; `.widget` doesn't match.
   const v = byRule(lintCssDocs(css, { naming: { component: "^c-" } }), "component-name-case");
   expect(v).toHaveLength(1);
 });
 
 test("providerEntries let a consumer @structure compose an upstream component without a false flag", () => {
-  const providerEntries = parseCssDocs(
-    "/**\n * @component widget\n * @summary A widget.\n */\n.widget {}",
-    {
-      modifierConvention: "rscss",
-    },
-  );
+  const providerEntries = parseCssDocs("/**\n * @component widget - A widget.\n */\n.widget {}", {
+    modifierConvention: "rscss",
+  });
   const consumer = [
     "/**",
-    " * @component panel",
-    " * @summary A panel.",
+    " * @component panel - A panel.",
     " * @structure",
     " * .panel { .widget {} }",
     " */",
