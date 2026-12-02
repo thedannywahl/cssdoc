@@ -41,11 +41,11 @@ test("auto prose mode recognizes resolved Markdown references but not plain pros
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "auto" });
   const parsed = parseDocComment(
-    "/** @summary - Plain text.\n * @remarks - [site][id]\n *\n * [id]: https://example.com\n */",
+    "/** @component card - Plain text.\n * @remarks - [site][id]\n *\n * [id]: https://example.com\n */",
     configuration,
   );
   expect(parsed.prose.map(({ tag, mode }) => [tag, mode])).toEqual([
-    ["summary", "plain"],
+    ["component", "plain"],
     ["remarks", "markdown"],
   ]);
 });
@@ -95,9 +95,9 @@ test.each(["plain", "markdown", "auto"] as const)(
     configuration.addTagDefinition(
       new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }),
     );
-    configuration.setSupportForTag(configuration.tryGetTagDefinition("summary")!, false);
+    configuration.setSupportForTag(configuration.tryGetTagDefinition("deprecated")!, false);
     const source = `/** @component card
- * @summary - Disabled.
+ * @deprecated - Disabled.
  * @custom - Custom.
  * @remarks usage - **Bold** 😀
  * @example docs {@private} -

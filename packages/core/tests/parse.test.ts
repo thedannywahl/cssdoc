@@ -560,7 +560,7 @@ test("tag block ranges map multiline framed text back to UTF-16 source offsets",
   const raw = [
     "/**",
     " * @component button",
-    " * @summary 😀 First",
+    " * @remarks - 😀 First",
     " *   second",
     " * @example",
     " *   content",
@@ -569,12 +569,12 @@ test("tag block ranges map multiline framed text back to UTF-16 source offsets",
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
     "@component button",
-    "@summary 😀 First\r\n *   second",
+    "@remarks - 😀 First\r\n *   second",
     "@example\r\n *   content",
   ]);
   expect(blocks.map((block) => block.text)).toEqual([
     "@component button\r",
-    "@summary 😀 First\r\n  second\r",
+    "@remarks - 😀 First\r\n  second\r",
     "@example\r\n  content",
   ]);
 });
@@ -861,14 +861,14 @@ test("nested structure at-rules remain inside the structure regardless of indent
     " * .card[data-text='}'] {",
     " * @component child {}",
     " * }",
-    " * @summary Card.",
+    " * @remarks - Card.",
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@structure\n.card[data-text='}'] {\n@component child {}\n}",
-    "@summary Card.",
+    "@remarks - Card.",
   ]);
   expect(raw.slice(blocks[1].start, blocks[1].end)).toBe(
     "@structure\n * .card[data-text='}'] {\n * @component child {}\n * }",
@@ -877,8 +877,8 @@ test("nested structure at-rules remain inside the structure regardless of indent
 });
 
 test("unfinished punctuation in a structure description does not hide the next tag", () => {
-  const raw = "/**\n * @structure An unfinished note (\n * @summary Card.\n */";
-  expect(parseDocComment(raw).summary).toBe("Card.");
+  const raw = "/**\n * @structure An unfinished note (\n * @remarks - Card.\n */";
+  expect(parseDocComment(raw).remarks).toBe("Card.");
 });
 
 test("top-level documentation dividers end structures without splitting nested CSS at-rules", () => {
@@ -889,14 +889,14 @@ test("top-level documentation dividers end structures without splitting nested C
     " *   .card { .label {} }",
     " * }",
     " * @scope (.card) - Documents the CSS scope.",
-    " * @summary - Summary.",
+    " * @remarks - Summary.",
     " */",
   ].join("\r\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
     '@structure\r\n * @scope ([data-label=" - "]) {\r\n *   .card { .label {} }\r\n * }',
     "@scope (.card) - Documents the CSS scope.",
-    "@summary - Summary.",
+    "@remarks - Summary.",
   ]);
 });
 
@@ -1134,14 +1134,14 @@ test("closed inline backticks do not swallow later tag-shaped lines", () => {
     "/**",
     " * @component card",
     " * @remarks - Use `@component phantom` literally.",
-    " * @summary Still outside code.",
+    " * @remarks usage - Still outside code.",
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw);
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `@component phantom` literally.",
-    "@summary Still outside code.",
+    "@remarks usage - Still outside code.",
   ]);
   expect(recordNameOf(raw)).toBe("card");
 });
@@ -1611,7 +1611,7 @@ test("does not split a slot description on three hyphens", () => {
 
 test("unknown block tags with underscores and digits don't become summary text", () => {
   const doc = parseDocComment(`/**
- * @summary First.
+ * @component card - First.
  * @unknown_tag2 Ignored.
  * Also ignored.
  * @remarks Remaining.

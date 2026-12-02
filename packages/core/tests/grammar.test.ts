@@ -178,7 +178,7 @@ test("keeps dividers inside CSS subjects and queries out of descriptions", () =>
 test.each(["component", "name", "utility", "declaration"])(
   "uses %s record-header prose as its summary",
   (tag) => {
-    const raw = `/**\r\n * @${tag} card - Hello 😀\r\n * continued.\r\n * @summary Legacy summary.\r\n */`;
+    const raw = `/**\r\n * @${tag} card - Hello 😀\r\n * continued.\r\n * @remarks - Details.\r\n */`;
     const doc = parsePlainDocComment(raw);
     expect(doc.component).toBe("card");
     expect(doc.summary).toBe("Hello 😀\r\ncontinued.");
