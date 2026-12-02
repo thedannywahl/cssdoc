@@ -153,6 +153,31 @@ test("inline code hides tags only inside a matched same-line backtick span", asy
   }
 });
 
+test("directives highlight scoped tags separately from rules and reasons", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const code = "/* cssdoc-disable undocumented-surface(@modifier, part) - reason @component */";
+    const [tokens] = highlighter.codeToTokensBase(code, {
+      lang: "css",
+      theme: "github-light",
+      includeExplanation: "scopeName",
+    });
+    const tagged = tokens
+      .filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+        ),
+      )
+      .map((token) => token.content);
+    expect(tagged).toEqual(["@modifier", "part"]);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("is a well-formed injection grammar", () => {
   expect(grammar.scopeName).toBe("text.cssdoc");
   expect(grammar.injectionSelector).toContain("comment.block.css");

@@ -29,6 +29,16 @@ test("handles multiline and unscoped directives without highlighting prose", () 
   expect(label("/* cssdoc-enabled missing-summary */")).toEqual([]);
 });
 
+test("highlights scoped tag names separately from the rule and reason", () => {
+  const text = "/* cssdoc-disable undocumented-surface(@modifier, part) - generated */";
+  expect(label(text)).toEqual([
+    { type: "keyword", text: "cssdoc-disable" },
+    { type: "rule", text: "undocumented-surface" },
+    { type: "tag", text: "@modifier" },
+    { type: "tag", text: "part" },
+  ]);
+});
+
 test("categorizes cssdoc doc-comment tags", () => {
   const src =
     "@component tabs\n@part .list\n@slot label\n@cssproperty --tabs-gap\n@modifier -x\n@a11y ok";

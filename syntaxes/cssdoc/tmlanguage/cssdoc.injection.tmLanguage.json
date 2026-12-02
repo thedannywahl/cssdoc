@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "cssdoc",
   "scopeName": "text.cssdoc",
-  "injectionSelector": "L:comment.block.css - markup.fenced_code.block.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc",
+  "injectionSelector": "L:comment.block.css - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc",
   "patterns": [
     {
       "include": "#directive-comment"
@@ -79,10 +79,25 @@
               "name": "keyword.control.directive.cssdoc"
             }
           },
-          "end": "(?=\\*/)|(?=\\s-\\s)|(?=^-\\s)",
+          "end": "(?=\\*\\/)",
           "patterns": [
             {
-              "match": "[^\\s,*/]+",
+              "name": "meta.directive.reason.cssdoc",
+              "begin": "\\s-\\s",
+              "end": "(?=\\*\\/)"
+            },
+            {
+              "begin": "\\(",
+              "end": "\\)|(?=\\*\\/)",
+              "patterns": [
+                {
+                  "match": "@?[A-Za-z][\\w\\-]*",
+                  "name": "storage.type.class.cssdoc"
+                }
+              ]
+            },
+            {
+              "match": "[^\\s,*/()]+",
               "name": "entity.name.tag.rule.cssdoc"
             }
           ]

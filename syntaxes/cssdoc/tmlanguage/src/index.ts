@@ -130,7 +130,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
     name: "cssdoc",
     scopeName: "text.cssdoc",
     injectionSelector:
-      "L:comment.block.css - markup.fenced_code.block.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc",
+      "L:comment.block.css - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc",
     patterns: [
       { include: "#directive-comment" },
       { include: "#backtick-fence" },
@@ -180,8 +180,20 @@ function inlineRules(): InjectionGrammar["repository"] {
         {
           begin: `(cssdoc-${CSSDOC_DIRECTIVE_KIND.source})`,
           beginCaptures: { "1": { name: "keyword.control.directive.cssdoc" } },
-          end: `(?=\\*/)|(?=\\s-\\s)|(?=^-\\s)`,
-          patterns: [{ match: String.raw`[^\s,*/]+`, name: "entity.name.tag.rule.cssdoc" }],
+          end: `(?=${COMMENT_END.source})`,
+          patterns: [
+            {
+              name: "meta.directive.reason.cssdoc",
+              begin: String.raw`\s-\s`,
+              end: `(?=${COMMENT_END.source})`,
+            },
+            {
+              begin: PAREN_OPEN.source,
+              end: `${PAREN_CLOSE.source}|(?=${COMMENT_END.source})`,
+              patterns: [{ match: `${AT.source}?${buildIdentifier()}`, name: TAG_SCOPE }],
+            },
+            { match: String.raw`[^\s,*/()]+`, name: "entity.name.tag.rule.cssdoc" },
+          ],
         },
       ],
     },

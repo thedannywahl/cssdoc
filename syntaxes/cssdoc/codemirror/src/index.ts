@@ -288,12 +288,12 @@ export const tokenizeComment = (
   text: string,
   configuration?: CssDocConfiguration,
 ): CssdocToken[] => {
-  const directives = highlightDirectives(text);
+  const directives = highlightDirectives(text, true);
   if (directives.length > 0) {
     return directives.map((range) => ({
       from: range.start,
       to: range.end,
-      type: range.role === "directive" ? "keyword" : "rule",
+      type: range.role === "directive" ? "keyword" : range.role === "directiveTag" ? "tag" : "rule",
     }));
   }
   const highlights = highlightDocComment(text, configuration);

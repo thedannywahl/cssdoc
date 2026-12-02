@@ -1213,6 +1213,33 @@ test("semantic tokens highlight directives in embedded CSS but not strings or ho
   ).toEqual(["cssdoc-disable-line", "missing-summary"]);
 });
 
+test("semantic tokens separate directive rules and scoped tags across lines", () => {
+  const text = "/* cssdoc-disable undocumented-surface(@modifier,\n part) - generated */";
+  const lines = text.split("\n");
+  const svc = new CssDocLanguageService(createIndex(""));
+  const tokens = svc.semanticTokens(text);
+  expect(
+    tokens.map((token) => ({
+      text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+      type: token.tokenType,
+    })),
+  ).toEqual([
+    { text: "cssdoc-disable", type: 0 },
+    { text: "undocumented-surface", type: 1 },
+    { text: "@modifier", type: 4 },
+    { text: "part", type: 4 },
+  ]);
+});
+
+test("semantic tokens never cross lines for malformed directive scopes", () => {
+  const text = "/* cssdoc-disable empty-prose(summary\nremarks) */";
+  const lines = text.split("\n");
+  const svc = new CssDocLanguageService(createIndex(""));
+  for (const token of svc.semanticTokens(text)) {
+    expect(token.startCharacter + token.length).toBeLessThanOrEqual(lines[token.line].length);
+  }
+});
+
 test("semantic tokens include structure selectors and nested CSS at-rules", () => {
   const text = "/** @structure\n * @scope (.card) {\n * .card { .label {} }\n * }\n */";
   const lines = text.split("\n");

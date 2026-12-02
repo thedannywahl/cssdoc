@@ -131,17 +131,21 @@ export interface DirectiveHighlight {
   start: number;
   /** Exclusive UTF-16 offset in the supplied CSS. */
   end: number;
-  /** Whether the range is the directive keyword or one rule name. */
-  role: "directive" | "directiveRule";
+  /** Whether the range is the directive keyword, one rule entry, or a scoped tag. */
+  role: "directive" | "directiveRule" | "directiveTag";
 }
 
 /**
  * Find directive syntax using the same recognition and reason boundary as diagnostics.
  *
  * @param source - CSS text or an individual CSS comment.
+ * @param splitScopes - Highlight scoped tags separately from their rule names.
  * @returns Non-overlapping source-relative ranges in order.
  */
-export function highlightDirectives(source: string): DirectiveHighlight[] {
+export function highlightDirectives(
+  source: string,
+  splitScopes: boolean = false,
+): DirectiveHighlight[] {
   const result: DirectiveHighlight[] = [];
   for (const { start, match } of directiveMatches(source)) {
     const kind = match.indices?.[1];
@@ -155,12 +159,39 @@ export function highlightDirectives(source: string): DirectiveHighlight[] {
     const reasonAt = match[2].search(REASON_SEPARATOR);
     const ruleText = reasonAt < 0 ? match[2] : match[2].slice(0, reasonAt);
     for (const rule of directiveEntries(ruleText)) {
-      result.push({
-        start: start + rules[0] + rule.start,
-        end: start + rules[0] + rule.end,
-        role: "directiveRule",
-      });
+      const base = start + rules[0];
+      const text = ruleText.slice(rule.start, rule.end);
+      result.push(...directiveEntryHighlights(text, base + rule.start, splitScopes));
     }
+  }
+  return result;
+}
+
+/** Returns either a whole entry or its separate rule and tag ranges. */
+function directiveEntryHighlights(
+  text: string,
+  start: number,
+  splitScopes: boolean,
+): DirectiveHighlight[] {
+  const open = text.indexOf("(");
+  return splitScopes && open !== -1
+    ? directiveScopeHighlights(text, start, open)
+    : [{ start, end: start + text.length, role: "directiveRule" }];
+}
+
+/** Splits a scoped rule into non-overlapping rule and tag ranges. */
+function directiveScopeHighlights(text: string, start: number, open: number): DirectiveHighlight[] {
+  const result: DirectiveHighlight[] = [];
+  if (open > 0) result.push({ start, end: start + open, role: "directiveRule" });
+  const end = text.endsWith(")") ? text.length - 1 : text.length;
+  let offset = open + 1;
+  for (const piece of text.slice(open + 1, end).split(",")) {
+    const tag = piece.trim();
+    if (tag) {
+      const tagStart = start + offset + piece.indexOf(tag);
+      result.push({ start: tagStart, end: tagStart + tag.length, role: "directiveTag" });
+    }
+    offset += piece.length + 1;
   }
   return result;
 }

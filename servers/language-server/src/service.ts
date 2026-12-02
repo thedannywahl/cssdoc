@@ -363,18 +363,43 @@ function semanticBlockTagTokens(
 
 /** Converts cssdoc directive highlights into semantic tokens. */
 function semanticDirectiveTokens(text: string, projected: string): LspSemanticToken[] {
+  return highlightDirectives(projected, true).flatMap((directive) =>
+    semanticDirectiveRange(text, directive),
+  );
+}
+
+/** Splits a directive highlight into line-relative semantic tokens. */
+function semanticDirectiveRange(
+  text: string,
+  directive: ReturnType<typeof highlightDirectives>[number],
+): LspSemanticToken[] {
+  const tokenType = semanticDirectiveType(directive.role);
   const tokens: LspSemanticToken[] = [];
-  for (const directive of highlightDirectives(projected)) {
-    const position = positionAt(text, directive.start);
-    tokens.push({
-      line: position.line,
-      startCharacter: position.character,
-      length: directive.end - directive.start,
-      tokenType: directive.role === "directive" ? SEMANTIC_TYPES.keyword : SEMANTIC_TYPES.variable,
-      tokenModifiers: 0,
-    });
+  for (let cursor = directive.start; cursor < directive.end;) {
+    const newline = text.indexOf("\n", cursor);
+    const end = newline === -1 ? directive.end : Math.min(newline, directive.end);
+    const position = positionAt(text, cursor);
+    const length = end - cursor - (end > cursor && text[end - 1] === "\r" ? 1 : 0);
+    if (length > 0) {
+      tokens.push({
+        line: position.line,
+        startCharacter: position.character,
+        length,
+        tokenType,
+        tokenModifiers: 0,
+      });
+    }
+    cursor = end + 1;
   }
   return tokens;
+}
+
+/** Maps directive highlight roles to their semantic token categories. */
+function semanticDirectiveType(
+  role: ReturnType<typeof highlightDirectives>[number]["role"],
+): number {
+  if (role === "directive") return SEMANTIC_TYPES.keyword;
+  return role === "directiveTag" ? SEMANTIC_TYPES.decorator : SEMANTIC_TYPES.variable;
 }
 
 /** Converts all highlights in one comment into semantic tokens. */
