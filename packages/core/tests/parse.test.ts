@@ -3819,6 +3819,32 @@ test("CSS scope occurrences are exposed separately from conditions", () => {
   expect(entry.conditions).toEqual([]);
 });
 
+test("condition prose matches equivalent CSS preludes, including named containers", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @media (min-width:40rem) - Wide.\n` +
+      ` * @container sidebar (width>30rem) - Sidebar.\n` +
+      ` * @supports (display:grid) - Grid.\n */\n` +
+      `@media (min-width: 40rem) { .card {} }\n` +
+      `@container sidebar (width > 30rem) { .card {} }\n` +
+      `@supports (display: grid) { .card {} }`,
+  );
+  expect(entry.conditions.map(({ type, description }) => [type, description])).toEqual([
+    ["media", "Wide."],
+    ["container", "Sidebar."],
+    ["supports", "Grid."],
+  ]);
+});
+
+test("condition prose is withheld for duplicate and indeterminate occurrences", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @media (width: 40rem) - Wide.\n` +
+      ` * @supports (display: grid) - Grid.\n */\n` +
+      `@media (width:40rem) { .card {} }\n@media (width:40rem) { .card {} }\n` +
+      `@supports (display: GRID) { .card {} }`,
+  );
+  expect(entry.conditions.every((condition) => condition.description === undefined)).toBe(true);
+});
+
 test("@scope tags add prose to one matching AST occurrence", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component card\n * @scope (.card) — Rules scoped to this card.\n */\n` +

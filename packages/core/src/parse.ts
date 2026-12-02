@@ -78,8 +78,10 @@ import { parseReference } from "./reference.ts";
 import {
   matchSelectorSubject,
   modifiersMatchingSelector,
+  queryKey,
   scopeKey,
   selectorKey,
+  supportsKey,
 } from "./selectors.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
@@ -322,6 +324,7 @@ interface Collected {
   animations: Map<string, CssAnimation>;
   layers: Map<string, CssLayer>;
   conditions: CssCondition[];
+  conditionOccurrences: CssCondition[];
   scopes: CssScope[];
   todos: string[];
   annotations: Map<number, string>;
@@ -389,6 +392,7 @@ function parseLegendFromInlineComment(text: string): {
 
 /** Record a conditional-support block, de-duplicating by type + query. */
 function addCondition(acc: Collected, condition: CssCondition): void {
+  acc.conditionOccurrences.push(condition);
   const exists = acc.conditions.some(
     (c) => c.type === condition.type && c.query === condition.query,
   );
@@ -1260,6 +1264,7 @@ function createCollected(className: string): Collected {
     animations: new Map(),
     layers: new Map(),
     conditions: [],
+    conditionOccurrences: [],
     scopes: [],
     todos: [],
     annotations: new Map(),
@@ -1653,9 +1658,53 @@ function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void {
 /** Merges authored prose into matching condition entries. */
 function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const cond of doc.conditions) {
-    const existing = acc.conditions.find((c) => c.type === cond.type && c.query === cond.query);
+    const existing = matchingCondition(cond, acc.conditionOccurrences);
     if (existing) existing.description = cond.description || existing.description;
   }
+}
+
+/** Builds the CSS-aware identity for an authored or collected condition. */
+function conditionKey(condition: CssCondition) {
+  const prelude = condition.containerName
+    ? `${condition.containerName} ${condition.query}`
+    : condition.query;
+  return condition.type === "supports" ? supportsKey(prelude) : queryKey(prelude, condition.type);
+}
+
+/** Whether different normalized keys could still refer to the same CSS condition. */
+function indeterminateCondition(
+  candidate: Extract<ReturnType<typeof conditionKey>, { status: "valid" }>,
+  subject: Extract<ReturnType<typeof conditionKey>, { status: "valid" }>,
+  kind: CssCondition["type"],
+): boolean {
+  if ("caseFoldedKey" in candidate && "caseFoldedKey" in subject) {
+    return candidate.caseFoldedKey === subject.caseFoldedKey;
+  }
+  if ("numericKey" in candidate && "numericKey" in subject) {
+    return (
+      candidate.numericKey === subject.numericKey ||
+      (kind === "container" && (candidate.opaque || subject.opaque))
+    );
+  }
+  return false;
+}
+
+/** Resolves a condition only when all relevant occurrences have an unambiguous identity. */
+function matchingCondition(
+  authored: CssCondition,
+  occurrences: readonly CssCondition[],
+): CssCondition | undefined {
+  const key = conditionKey(authored);
+  if (key.status !== "valid") return undefined;
+  const matches: CssCondition[] = [];
+  for (const condition of occurrences) {
+    if (condition.type !== authored.type) continue;
+    const candidate = conditionKey(condition);
+    if (candidate.status !== "valid") return undefined;
+    if (candidate.key === key.key) matches.push(condition);
+    else if (indeterminateCondition(candidate, key, authored.type)) return undefined;
+  }
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 /** Merges scope-tag prose only when its subject identifies one AST-derived occurrence. */
