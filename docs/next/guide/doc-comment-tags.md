@@ -96,7 +96,7 @@ property. Use `@structure` when the record describes an element composition.
 | `@stage <value>`                      | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
 | `@visibility <value>`                 | Audience: `public` (the default) or `internal`. Internal records are omitted from public emitter output by default.                                         |
 | `@since <version>`                    | Version introduced.                                                                                                                                         |
-| `@group <name>` / `@category <name>`  | Documentation grouping.                                                                                                                                     |
+| `@group <name>`                       | Documentation grouping.                                                                                                                                     |
 | `@example [labels] - <markdown>`      | An example with optional comma-separated labels and authored Markdown.                                                                                      |
 | `@remarks see - <text>`               | Cross-reference guidance; use `{@link …}` to link a target.                                                                                                 |
 | `@deprecated - <text>`                | Marks the record deprecated, with replacement guidance.                                                                                                     |

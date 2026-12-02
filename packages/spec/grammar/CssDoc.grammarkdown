@@ -421,7 +421,6 @@ SinceTag :
 
 GroupKeyword :
     `@group`
-    `@category`
 
 GroupTag :
     GroupKeyword WhiteSpace Description

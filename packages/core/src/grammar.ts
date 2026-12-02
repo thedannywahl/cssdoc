@@ -350,7 +350,7 @@ export interface ParsedDoc {
   privateRemarks?: string;
   /** `@since` — version introduced. */
   since?: string;
-  /** `@group`/`@category` — a documentation group. */
+  /** `@group` — a documentation group. */
   group?: string;
   /** `@a11y`/`@accessibility` — accessibility guidance. */
   accessibility?: string;

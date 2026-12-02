@@ -649,7 +649,7 @@ test("shared lint options apply host overrides after file policy and canonicaliz
       JSON.stringify({
         configVersion: 1,
         rules: { "empty-prose": "error" },
-        ruleSeveritiesByTag: { group: { "empty-prose": "warn" } },
+        ruleSeveritiesByTag: { component: { "empty-prose": "warn" } },
         ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
         membership: { reciprocity: "require" },
         overrides: [{ files: "src/*.css", naming: { component: "pascalCase" } }],
@@ -659,14 +659,14 @@ test("shared lint options apply host overrides after file policy and canonicaliz
     expect(config.messages).toEqual([]);
     const options = lintOptionsForFile(config, join(dir, "src/card.css"), {
       rules: { "empty-prose": "off" },
-      ruleSeveritiesByTag: { "@category": { "empty-prose": "error" } },
+      ruleSeveritiesByTag: { "@name": { "empty-prose": "error" } },
       naming: { part: "camelCase" },
       ruleOptions: { values: {}, sealed: {} },
       membership: { conflicts: "prefer-child" },
       structureIgnore: [],
     });
     expect(options.rules?.["empty-prose"]).toBe("off");
-    expect(options.ruleSeveritiesByTag?.group?.["empty-prose"]).toBe("error");
+    expect(options.ruleSeveritiesByTag?.component?.["empty-prose"]).toBe("error");
     expect(options.naming).toEqual({ component: "pascalCase", part: "camelCase" });
     expect(options.ruleOptions).toMatchObject({
       values: { allowInherit: true },

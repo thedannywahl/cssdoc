@@ -498,7 +498,7 @@ export interface CssDocEntry {
   visibility?: CssVisibility;
   /** Version introduced, from `@since`. */
   since?: string;
-  /** A documentation group/category, from `@group`/`@category`. */
+  /** A documentation group from `@group`. */
   group?: string;
   /** Accessibility guidance, from `@a11y`/`@accessibility`. */
   accessibility?: string;

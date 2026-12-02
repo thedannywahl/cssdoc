@@ -126,7 +126,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   { name: "see", kind: "block", allowMultiple: true, description: "A related link or reference." },
   { name: "since", kind: "block", description: "The version the record was introduced in." },
   { name: "group", kind: "block", description: "Groups the record under a category heading." },
-  { name: "category", kind: "block", aliasFor: "group", description: "Alias for @group." },
   { name: "defaultValue", kind: "block", description: "The default value of a property/token." },
   // Annotation legends + local references.
   {

@@ -52,18 +52,18 @@ test("host tag severities resolve aliases before overriding configuration", () =
   expect(
     mergeTagSeverities(
       configuration,
-      { group: { "empty-prose": "error", "required-tag": "warn" } },
-      { "@category": { "empty-prose": "off" } },
+      { component: { "empty-prose": "error", "required-tag": "warn" } },
+      { "@name": { "empty-prose": "off" } },
     ),
-  ).toEqual({ group: { "empty-prose": "off", "required-tag": "warn" } });
+  ).toEqual({ component: { "empty-prose": "off", "required-tag": "warn" } });
   expect(() => mergeTagSeverities(configuration, {}, { unknown: {} })).toThrow(
     /Unknown block tag/u,
   );
-  expect(() => mergeTagSeverities(configuration, {}, { group: {}, "@category": {} })).toThrow(
+  expect(() => mergeTagSeverities(configuration, {}, { component: {}, "@name": {} })).toThrow(
     /Duplicate tag/u,
   );
-  expect(() => mergeTagSeverities(configuration, {}, { "@category": { typo: "warn" } })).toThrow(
-    /Unknown rule "typo" in ruleSeveritiesByTag\.@category/u,
+  expect(() => mergeTagSeverities(configuration, {}, { "@name": { typo: "warn" } })).toThrow(
+    /Unknown rule "typo" in ruleSeveritiesByTag\.@name/u,
   );
   expect(() => mergeTagSeverities(configuration, {}, { link: { "empty-prose": "off" } })).toThrow(
     /Unknown block tag/u,
@@ -74,6 +74,12 @@ test("host tag severities resolve aliases before overriding configuration", () =
   expect(() =>
     mergeTagSeverities(configuration, {}, { part: { "missing-summary": "off" } }),
   ).toThrow(/doesn't support tag-scoped severities/u);
+});
+
+test("the removed category synonym is diagnosed instead of changing the record group", () => {
+  const css = "/** @component card\n * @category controls\n */\n.card {}";
+  expect(parseCssDocs(css)[0].group).toBeUndefined();
+  expect(byRule(lintCssDocs(css), "unknown-block-tag")).toHaveLength(1);
 });
 
 test("unknown rule overrides are reported rather than silently ignored", () => {
