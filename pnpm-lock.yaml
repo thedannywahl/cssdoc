@@ -264,9 +264,15 @@ catalogs:
     mdast-util-from-markdown:
       specifier: ^2.1.0
       version: 2.1.0
+    mdast-util-gfm:
+      specifier: ^3.1.0
+      version: 3.1.0
     mdast-util-to-hast:
       specifier: 13.2.1
       version: 13.2.1
+    micromark-extension-gfm:
+      specifier: ^3.0.0
+      version: 3.0.0
     ovsx:
       specifier: ^1.4.0
       version: 1.4.0
@@ -745,9 +751,15 @@ importers:
       mdast-util-from-markdown:
         specifier: 'catalog:'
         version: 2.1.0(supports-color@7.2.0)
+      mdast-util-gfm:
+        specifier: 'catalog:'
+        version: 3.1.0(supports-color@7.2.0)
       mdast-util-to-hast:
         specifier: 'catalog:'
         version: 13.2.1
+      micromark-extension-gfm:
+        specifier: 'catalog:'
+        version: 3.0.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

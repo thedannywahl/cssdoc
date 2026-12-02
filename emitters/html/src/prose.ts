@@ -3,7 +3,9 @@ import { unescapeInlineOpeners } from "@cssdoc/core/prose";
 import { sanitize } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
 import { toHast } from "mdast-util-to-hast";
+import { gfm } from "micromark-extension-gfm";
 
 /** Minimal Markdown AST shape needed to neutralize raw HTML recursively. */
 type MarkdownNode = {
@@ -39,7 +41,7 @@ function sanitizeHtml(node: HtmlNode): void {
 }
 
 /**
- * Render CommonMark with escaped raw HTML and restricted destinations.
+ * Render GitHub-flavored Markdown with escaped raw HTML and restricted destinations.
  *
  * @param text - Authored prose.
  * @param inline - Omit the wrapping paragraph for a single paragraph.
@@ -57,7 +59,10 @@ export function renderProse(
     const tag = inline ? "span" : "p";
     return `<${tag} class="prose-plain">${escaped}</${tag}>`;
   }
-  const tree = fromMarkdown(prepared);
+  const tree = fromMarkdown(prepared, {
+    extensions: [gfm()],
+    mdastExtensions: [gfmFromMarkdown()],
+  });
   escapeRawHtml(tree);
   const html = sanitize(toHast(tree));
   if (html.type !== "root") throw new Error("Expected a sanitized HTML root");

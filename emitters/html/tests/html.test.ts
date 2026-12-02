@@ -276,6 +276,16 @@ test("sanitizes decoded control characters and image-reference URLs", () => {
   expect(html).toContain('<a href="mailto:a@example.com">mail</a>');
 });
 
+test("renders GFM tables and strikethrough while keeping raw HTML and URLs safe", () => {
+  const html = renderProse(
+    "| Status | Note |\n| --- | --- |\n| ~~old~~ | <img src=x onerror=alert(1)> |\n\n<javascript:alert(1)>",
+  );
+  expect(html).toContain("<table>");
+  expect(html).toContain("<del>old</del>");
+  expect(html).not.toContain("<img");
+  expect(html).not.toContain('href="javascript:');
+});
+
 test("sanitizes HAST without turning authored HTML into active elements", () => {
   const html = renderProse(
     "<img src=x onerror=alert(1)> <svg onload=alert(1)>\n\n```css\n.card { color: red }\n```",
