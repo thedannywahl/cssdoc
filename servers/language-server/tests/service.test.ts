@@ -920,6 +920,33 @@ test("doc-tag completion replaces the complete tag without duplicating @", () =>
   }
 });
 
+test("directive tag completion suggests applicable tags and replaces the full partial name", () => {
+  const svc = new CssDocLanguageService(createIndex(""));
+  const text = "/* cssdoc-disable undocumented-surface(@modold) */";
+  const cursor = text.indexOf("old");
+  const completions = svc.completions(text, { line: 0, character: cursor }, "a.css", "css");
+  expect(completions.map(({ label }) => label)).toContain("@modifier");
+  expect(completions.map(({ label }) => label)).not.toContain("@summary");
+  expect(completions.find(({ label }) => label === "@modifier")?.textEdit).toEqual({
+    range: {
+      start: { line: 0, character: text.indexOf("@mod") },
+      end: { line: 0, character: text.indexOf(")") },
+    },
+    newText: "@modifier",
+  });
+});
+
+test("directive tag completion works in embedded CSS and ignores host strings", () => {
+  const svc = new CssDocLanguageService(createIndex(""));
+  const text = "<style>/* cssdoc-disable empty-prose(@sum) */</style><p>empty-prose(@sum</p>";
+  const offset = text.indexOf("@sum") + "@sum".length;
+  expect(
+    svc.completions(text, { line: 0, character: offset }, "a.html", "html").map((c) => c.label),
+  ).toContain("@summary");
+  const outside = text.lastIndexOf("@sum") + "@sum".length;
+  expect(svc.completions(text, { line: 0, character: outside }, "a.html", "html")).toEqual([]);
+});
+
 test("release-stage completion suggests configured values and replaces a partial value", () => {
   const configuration = new CssDocConfiguration();
   configuration.addReleaseStages(["preview"]);

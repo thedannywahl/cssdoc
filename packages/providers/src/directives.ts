@@ -125,6 +125,83 @@ function directiveMatches(source: string): Array<{ start: number; match: RegExpM
   return matches;
 }
 
+/** A completion position inside a scoped directive's tag list. */
+export interface DirectiveTagCompletion {
+  /** Inclusive source offset of the tag being edited. */
+  start: number;
+  /** Exclusive source offset of the tag being edited. */
+  end: number;
+  /** Valid canonical tag names, including `@` when the author typed it. */
+  tags: string[];
+}
+
+/**
+ * Find applicable tag completions inside a CSS directive, including an unfinished comment.
+ *
+ * @param source - CSS text, or a character-preserving projection of embedded CSS.
+ * @param offset - Cursor offset in the supplied text.
+ * @param configuration - Effective tag vocabulary.
+ * @returns Completion context, or undefined outside a scoped directive.
+ */
+export function completeDirectiveTags(
+  source: string,
+  offset: number,
+  configuration: CssDocConfiguration,
+): DirectiveTagCompletion | undefined {
+  const context = directiveTagContext(source, offset);
+  if (!context) return undefined;
+  const { partial, applicable } = context;
+  const tagStart = offset - partial.length;
+  let end = offset;
+  while (end < source.length && directiveTagCharacter(source[end])) end++;
+  const prefixAt = partial.startsWith("@") ? "@" : "";
+  const tags = configuration.tagDefinitions
+    .filter(
+      (tag) =>
+        tag.syntaxKind !== "inline" &&
+        tag.tagNameWithoutAt === tag.canonicalName &&
+        (applicable === "*" || applicable.includes(tag.canonicalName)),
+    )
+    .map((tag) => `${prefixAt}${tag.canonicalName}`);
+  return { start: tagStart, end, tags };
+}
+
+/** Finds the active rule and partially authored tag at the cursor. */
+function directiveTagContext(
+  source: string,
+  offset: number,
+): { partial: string; applicable: "*" | readonly string[] } | undefined {
+  const prefix = source.slice(0, offset);
+  const closed = `${prefix}*/`;
+  const candidate = directiveMatches(closed).find(
+    ({ start, match }) => start + match[0].length === closed.length,
+  );
+  if (!candidate) return undefined;
+  const text = activeDirectiveEntry(candidate.match[2]);
+  if (text === undefined) return undefined;
+  const open = text.indexOf("(");
+  if (open === -1 || text.includes(")", open + 1) || text.includes("(", open + 1)) return undefined;
+  const applicable = SCOPED_RULES[text.slice(0, open)]?.tags;
+  if (applicable === undefined) return undefined;
+  const tagPart = text.slice(open + 1);
+  const lastComma = tagPart.lastIndexOf(",");
+  const partial = tagPart.slice(lastComma + 1).trimStart();
+  if (RULE_WHITESPACE.test(partial)) return undefined;
+  return { partial, applicable };
+}
+
+/** Finds the active rule entry without treating a reason as directive syntax. */
+function activeDirectiveEntry(rules: string): string | undefined {
+  if (rules.search(REASON_SEPARATOR) !== -1) return undefined;
+  const entry = directiveEntries(rules).at(-1);
+  return entry && entry.end === rules.length ? rules.slice(entry.start, entry.end) : undefined;
+}
+
+/** Whether a character can continue a directive tag identifier. */
+function directiveTagCharacter(character: string): boolean {
+  return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".includes(character);
+}
+
 /** Source range of a directive keyword or rule name. */
 export interface DirectiveHighlight {
   /** Inclusive UTF-16 offset in the supplied CSS. */

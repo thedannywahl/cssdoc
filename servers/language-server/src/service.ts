@@ -40,6 +40,7 @@ import {
   checkClassUsage,
   completeClasses,
   completeCustomProperties,
+  completeDirectiveTags,
   definitionForClass,
   definitionForCustomProperty,
   hoverForClass,
@@ -1090,6 +1091,8 @@ export class CssDocLanguageService {
   ): LspCompletion[] {
     const offset = offsetAt(text, position);
     const before = text.slice(0, offset);
+    const directiveTags = this.directiveTagCompletions(text, offset, path, languageId);
+    if (directiveTags !== undefined) return directiveTags;
     const tags = this.docTagCompletions(text, offset, path, languageId);
     if (tags !== undefined) return tags;
 
@@ -1122,6 +1125,28 @@ export class CssDocLanguageService {
       return completeClasses(base, index).map((completion) => toCompletion(completion));
     }
     return [];
+  }
+
+  /** Complete canonical tag names inside an authoring directive. */
+  private directiveTagCompletions(
+    text: string,
+    offset: number,
+    path?: string,
+    languageId?: string,
+  ): LspCompletion[] | undefined {
+    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
+    if (!host && (!languageId || !CSS_LANGUAGES.has(languageId))) return undefined;
+    const projected = host ? projectCss(text, { host }) : text;
+    const configuration = this.scopeForPath(path).configuration ?? new CssDocConfiguration();
+    const context = completeDirectiveTags(projected, offset, configuration);
+    if (!context) return undefined;
+    const range = rangeOf(text, context.start, context.end);
+    return context.tags.map((tag) => ({
+      label: tag,
+      kind: 14,
+      detail: "directive tag",
+      textEdit: { range, newText: tag },
+    }));
   }
 
   private docTagCompletions(

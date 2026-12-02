@@ -158,7 +158,12 @@ export {
   type DocHighlight,
 } from "./highlighting.ts";
 export { linkSyntax, mdnUrlForType } from "./mdn.ts";
-export { applyDirectives, parseDirectives } from "./directives.ts";
+export {
+  applyDirectives,
+  completeDirectiveTags,
+  parseDirectives,
+  type DirectiveTagCompletion,
+} from "./directives.ts";
 export {
   cssPart,
   customProperty,

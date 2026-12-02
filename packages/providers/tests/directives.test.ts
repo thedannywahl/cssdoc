@@ -1,7 +1,12 @@
 import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
-import { applyDirectives, highlightDirectives, parseDirectives } from "../src/directives.ts";
+import {
+  applyDirectives,
+  completeDirectiveTags,
+  highlightDirectives,
+  parseDirectives,
+} from "../src/directives.ts";
 import type { Diagnostic } from "../src/types.ts";
 
 function diagnostic(rule: string, line?: number, tag?: string): Diagnostic {
@@ -209,6 +214,31 @@ test("generic scoped rules accept configured custom block tags", () => {
   expect(
     applyDirectives([diagnostic("empty-prose", 2, "fixture")], source, "warn", configuration),
   ).toEqual([]);
+});
+
+test("directive tag completion is limited to CSS comment scopes and applicable canonical tags", () => {
+  const config = new CssDocConfiguration();
+  const source = "/* cssdoc-disable undocumented-surface(@modold) */";
+  const offset = source.indexOf("old");
+  const result = completeDirectiveTags(source, offset, config);
+  expect(result).toMatchObject({
+    start: source.indexOf("@mod"),
+    end: source.indexOf(")"),
+  });
+  expect(result?.tags).toContain("@modifier");
+  expect(result?.tags).toContain("@part");
+  expect(result?.tags).not.toContain("@summary");
+  const string = '.x { content: "/* cssdoc-disable empty-prose(@sum"; }';
+  expect(completeDirectiveTags(string, string.indexOf('";'), config)).toBeUndefined();
+  const reason = "/* cssdoc-disable - undocumented-surface(@";
+  expect(completeDirectiveTags(reason, reason.length, config)).toBeUndefined();
+  const second = "/* cssdoc-disable undocumented-surface(modifier, ";
+  expect(completeDirectiveTags(second, second.length, config)?.tags).toContain("part");
+  const unsupported = "/* cssdoc-disable missing-summary(";
+  expect(completeDirectiveTags(unsupported, unsupported.length, config)).toBeUndefined();
+  config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));
+  const custom = "/* cssdoc-disable empty-prose(";
+  expect(completeDirectiveTags(custom, custom.length, config)?.tags).toContain("custom");
 });
 
 test("combines global suppression with per-rule enables, disables, and reset", () => {
