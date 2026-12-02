@@ -8,6 +8,7 @@ import { parseCssDocs } from "@cssdoc/core";
 import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { renderEntry } from "../../../emitters/markdown/src/render.ts";
 import { CssDocConfigFile, loadProject } from "../src/index.ts";
 import {
   MigrationStateError,
@@ -27,6 +28,63 @@ function withProject(run: (root: string) => void): void {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+function resolvedProjectSnapshot(root: string, configFiles: readonly string[]) {
+  return configFiles.map((configName) => {
+    const project = loadProject(CssDocConfigFile.loadFile(join(root, configName)));
+    return {
+      config: configName,
+      messages: project.messages,
+      linkErrors: project.linkErrors.map(({ error, record }) => ({
+        error,
+        record: record.entry.name,
+      })),
+      sources: project.workspace.sources.map(({ sourceKey, index }) => ({
+        sourceKey,
+        modelSha256: createHash("sha256").update(JSON.stringify(index.entries)).digest("hex"),
+        records: index.entries.map(
+          ({
+            name,
+            kind,
+            className,
+            summary,
+            modifiers,
+            parts,
+            states,
+            elements,
+            cssPropertiesConsumed,
+            cssPropertiesDeclared,
+            examples,
+            structure,
+          }) => ({
+            name,
+            kind,
+            className,
+            summary,
+            modifiers,
+            parts,
+            states,
+            elements,
+            cssPropertiesConsumed,
+            cssPropertiesDeclared,
+            examples,
+            structure,
+          }),
+        ),
+        diagnostics: lintModel(index).map(({ rule, severity, tag, record, message }) => ({
+          rule,
+          severity,
+          tag,
+          record,
+          message,
+        })),
+        markdown: index.entries.map((entry) =>
+          renderEntry(entry, { lookupFor: project.lookupFor }),
+        ),
+      })),
+    };
+  });
 }
 
 test("reports invalid or missing migration state with stable codes without modifying files", () => {
@@ -187,7 +245,7 @@ test.each([
 
     const config = migrateConfigFiles({ root, files: configFiles, sourceVersion });
     const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion });
-    expect({ config: config.report, source: source.report }).toMatchSnapshot();
+    expect({ config: config.report, source: source.report }).toMatchSnapshot("migration report");
     for (const name of cssFiles.filter((file) => file.startsWith("tabs"))) {
       const migrated = readFileSync(join(root, name), "utf8");
       expect(migrated).not.toContain("@summary");
@@ -201,6 +259,26 @@ test.each([
     expect(sourceResume.changedFiles).toEqual([]);
     expect(configResume.report).toEqual(config.report);
     expect(sourceResume.report).toEqual(source.report);
+  });
+});
+
+test("resolves the migrated frozen 0.20 corpus", () => {
+  withProject((root) => {
+    const corpus = fileURLToPath(
+      new URL("../../../docs/releases/0.20.1/examples/", import.meta.url),
+    );
+    const files = readdirSync(corpus).toSorted();
+    const cssFiles = files.filter((name) => name.endsWith(".css"));
+    const configFiles = files.filter((name) => name.endsWith(".json") || name.endsWith(".jsonc"));
+    for (const name of files) {
+      writeFileSync(join(root, name), readFileSync(join(corpus, name)));
+    }
+
+    migrateConfigFiles({ root, files: configFiles, sourceVersion: "0.20.x" });
+    migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion: "0.20.x" });
+    expect(resolvedProjectSnapshot(root, configFiles)).toMatchSnapshot(
+      "resolved models, lint diagnostics, and markdown",
+    );
   });
 });
 
