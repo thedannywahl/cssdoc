@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
+import { CssDocConfigFile, findConfigFile, resolveProviders } from "@cssdoc/config";
 import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
@@ -65,6 +65,8 @@ class LanguageServer {
 
   private readonly hoverFilters = new Map<string, ExampleFilter | null>();
 
+  private readonly configFiles = new Map<string, CssDocConfigFile>();
+
   private cssPaths: string[] = [];
 
   private workspaceRoots: string[] = [];
@@ -107,13 +109,24 @@ class LanguageServer {
     ...(root ? this.folderSettings.get(root) : undefined),
   });
 
+  private readonly configForFolder = (folder: string): CssDocConfigFile => {
+    const path = findConfigFile(folder);
+    if (path === undefined) return CssDocConfigFile.loadForFolder(folder);
+    let config = this.configFiles.get(path);
+    if (!config) {
+      config = CssDocConfigFile.loadFile(path);
+      this.configFiles.set(path, config);
+    }
+    return config;
+  };
+
   private readonly hoverFilterFor = (
     uri: string,
     path: string | undefined,
   ): ExampleFilter | null => {
     if (!path) return null;
     if (this.hoverFilters.has(uri)) return this.hoverFilters.get(uri) ?? null;
-    const config = CssDocConfigFile.loadForFolder(dirname(path));
+    const config = this.configForFolder(dirname(path));
     if (config.hasErrors) this.connection.console.warn(config.getErrorSummary());
     const configuredFilter = config.render.exampleFilters?.hover;
     const filter = configuredFilter === "all" ? null : (configuredFilter ?? null);
@@ -153,7 +166,7 @@ class LanguageServer {
 
   private addWorkspaceScopeGroups(groups: Map<string, ScopeGroup>): void {
     for (const root of this.workspaceRoots) {
-      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(root), root);
+      this.addScopeGroup(groups, this.configForFolder(root), root);
       const options = this.optionsFor(root);
       if (options.providerDiscovery !== false) this.addDiscoveredScopeGroups(groups, root, options);
     }
@@ -166,7 +179,7 @@ class LanguageServer {
   ): void {
     try {
       for (const dir of discoverConfigDirectories(root, options.providerScanDepth ?? 3)) {
-        this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(dir), root);
+        this.addScopeGroup(groups, this.configForFolder(dir), root);
       }
     } catch (error) {
       this.connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
@@ -175,18 +188,19 @@ class LanguageServer {
 
   private addCssScopeGroups(groups: Map<string, ScopeGroup>): void {
     for (const p of this.cssPaths) {
-      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(dirname(p)), this.rootFor(p), p);
+      this.addScopeGroup(groups, this.configForFolder(dirname(p)), this.rootFor(p), p);
     }
   }
 
   private readonly rebuild = (): void => {
     // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
     // a config per package gets one scope per config — each with its own convention/severities/naming.
+    this.configFiles.clear();
     const groups = new Map<string, ScopeGroup>();
     this.addWorkspaceScopeGroups(groups);
     this.addCssScopeGroups(groups);
     if (groups.size === 0) {
-      this.addScopeGroup(groups, CssDocConfigFile.loadForFolder(process.cwd()));
+      this.addScopeGroup(groups, this.configForFolder(process.cwd()));
     }
     this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
   };
@@ -572,6 +586,7 @@ class LanguageServer {
     this.connection.onShutdown(() => {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
+      this.configFiles.clear();
       this.watcherGeneration++;
       this.configurationGeneration++;
     });

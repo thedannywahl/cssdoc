@@ -20,6 +20,7 @@ import { CssDocConfigFile, findConfigFile } from "./CssDocConfigFile.ts";
 
 export {
   CssDocConfigFile,
+  findConfigFile,
   CSSDOC_CONFIG_FILENAME,
   CSSDOC_CONFIG_FILENAMES,
   type ProviderRef,

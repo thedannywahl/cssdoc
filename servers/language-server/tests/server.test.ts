@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
+import { CssDocConfigFile } from "@cssdoc/config";
 import { expect, test, vi } from "vite-plus/test";
 import {
   createMessageConnection,
@@ -152,6 +153,42 @@ function disposeServer(client: MessageConnection, dir: string): void {
   transport.streams = null;
   rmSync(dir, { recursive: true, force: true });
 }
+
+test("loads each governing config once per rebuild and reloads after a watched change", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
+  const config = join(dir, "cssdoc.json");
+  writeFileSync(config, '{"configVersion": 1}');
+  for (const name of ["first", "second"]) {
+    mkdirSync(join(dir, name));
+    writeFileSync(join(dir, name, "style.css"), `/** @component ${name} */ .${name} {}`);
+  }
+  const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    expect(loadFile).toHaveBeenCalledTimes(1);
+    await client.sendNotification("initialized", {});
+    writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
+    });
+    await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(2));
+    await client.sendRequest("shutdown");
+  } finally {
+    loadFile.mockRestore();
+    disposeServer(client, dir);
+  }
+});
 
 test("debounces document diagnostics and cancels pending validation on close", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
