@@ -90,11 +90,20 @@ test("public JSON projects private links before aggregate, record, and index out
   }
   expect(renderJson(index.entries, { includePrivate: true })).toContain("{@link secret");
   expect(parseModel(renderJson(index.entries))).toEqual(aggregate);
-  expect(() =>
-    renderJson(index.entries, {
-      lookupFor: () => ({ workspace: { complete: false, sources: [{ index }] } }),
-    }),
-  ).toThrow(/Cannot establish reference visibility/u);
+  const incomplete = renderJson(index.entries, {
+    lookupFor: () => ({ workspace: { complete: false, sources: [{ index }] } }),
+  });
+  expect(incomplete).not.toContain("{@link secret");
+  expect(parseModel(incomplete)[0].summary).toContain("reference");
+});
+
+test("renders missing links as labels with default options", () => {
+  const entries = parseCssDocs(
+    "/** @component button - See {@link missing | details}. */ .button {}",
+  );
+  const [entry] = parseModel(renderJson(entries));
+  expect(entry.summary).toBe("See details. ");
+  expect(JSON.stringify(entry)).not.toContain("{@link missing");
 });
 
 test("public JSON omits inherited private-base prose while internal output retains it", () => {

@@ -114,7 +114,7 @@ export type { PublicModelOptions, PublicProseContext } from "./public-model.ts";
  * @param entries - Original records, including private reference targets.
  * @param options - Rendering and privacy options; absent lookups use the complete snapshot.
  * @returns Projected records, or the original model when private content is requested.
- * @throws If a reference's visibility can't be established.
+ * @throws If a field has conflicting possible prose interpretations.
  */
 export function projectPublicSnapshot(
   entries: readonly CssDocEntry[],

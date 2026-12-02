@@ -9,9 +9,8 @@ import {
   type StructureNode,
   type StructureVariant,
 } from "@cssdoc/core";
-import { projectPrivateLinks } from "@cssdoc/core/prose";
 
-import { projectResolvedProse, referenceVisibility } from "./projection.ts";
+import { projectResolvedProse } from "./projection.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Source context for a prose field being projected. */
@@ -42,20 +41,6 @@ export interface PublicModelOptions {
   literalText?: (text: string, mode: "plain" | "markdown", path: string) => string;
 }
 
-/** Checks whether matching prose has structured links from the same author. */
-function hasStructuredProse(
-  bodies: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>,
-  origin: CssDocEntry["inheritedFrom"],
-): boolean {
-  return bodies.some(
-    (body) =>
-      body.links !== undefined &&
-      body.inheritedFrom?.name === origin?.name &&
-      body.inheritedFrom?.file === origin?.file &&
-      body.inheritedFrom?.providerId === origin?.providerId,
-  );
-}
-
 /** Rejects differing projections when a text has multiple possible prose modes. */
 function consistentProjection(results: string[], entry: CssDocEntry, path: string): string {
   if (results.some((result) => result !== results[0])) {
@@ -72,52 +57,15 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
     origin?: CssDocEntry["inheritedFrom"],
-    structured = false,
   ): string | undefined => {
     if (text === undefined) return undefined;
     const bodies = original.prose?.filter((body) => body.text === text) ?? [];
     const modes = explicitMode ? [explicitMode] : [...new Set(bodies.map((body) => body.mode))];
     if (modes.length === 0) modes.push("markdown");
-    if (structured || hasStructuredProse(bodies, origin)) {
-      const results = modes.map(
-        (mode) => projectStructured(text, mode, sourcePath, path, origin, original, options).text,
-      );
-      return consistentProjection(results, original, path);
-    }
-    const results = modes.map((mode) =>
-      projectPrivateLinks(
-        text,
-        mode,
-        (reference) =>
-          referenceVisibility(
-            reference,
-            options.lookupFor({
-              entry: original,
-              path: sourcePath,
-              inheritedFrom: origin?.name,
-              inheritedFromFile: origin?.file,
-              ...(origin?.providerId ? { inheritedFromProvider: origin.providerId } : {}),
-            }),
-          ),
-        options.configuration,
-      ),
+    const results = modes.map(
+      (mode) => projectStructured(text, mode, sourcePath, path, origin, original, options).text,
     );
-    if (results.some((result) => result.unavailable)) {
-      throw new Error(`Cannot establish reference visibility in ${original.name} at ${path}`);
-    }
-    const first = results[0];
-    if (
-      results.some((result) => JSON.stringify(result.fragments) !== JSON.stringify(first.fragments))
-    ) {
-      throw new Error(`Cannot establish prose mode in ${original.name} at ${path}`);
-    }
-    return first.fragments
-      .map((fragment) =>
-        fragment.kind === "literal"
-          ? (options.literalText?.(fragment.text, modes[0], path) ?? fragment.text)
-          : fragment.text,
-      )
-      .join("");
+    return consistentProjection(results, original, path);
   };
 }
 
@@ -210,14 +158,7 @@ function projectExamples(
     const path = `examples[${i}]`;
     return {
       ...example,
-      text: project(
-        example.text,
-        path,
-        body?.mode ?? "markdown",
-        sourcePath,
-        origin,
-        body?.links !== undefined,
-      )!,
+      text: project(example.text, path, body?.mode ?? "markdown", sourcePath, origin)!,
       ...(example.prose
         ? {
             prose: {

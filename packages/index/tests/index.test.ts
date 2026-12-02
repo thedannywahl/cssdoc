@@ -146,11 +146,11 @@ test("snapshot projection keeps private targets in its lookup and respects expli
   });
   expect(entry.summary).toBe("See [hidden label].");
   expect(projectPublicSnapshot(entries, { includePrivate: true })).toBe(entries);
-  expect(() =>
+  expect(
     projectPublicSnapshot(index.entries, {
       lookupFor: () => ({ workspace: { complete: false, sources: [{ index }] } }),
-    }),
-  ).toThrow("Cannot establish reference visibility");
+    })[0].summary,
+  ).toBe("See hidden label.");
 });
 
 test("targeted modifier remarks resolve by CSS selector identity and preserve privacy", () => {
@@ -237,7 +237,7 @@ test("public model projection removes private targets from mirrored prose withou
   expect(JSON.stringify(projected)).not.toContain("{@link secret |");
 });
 
-test("public model projection uses the supplied context and rejects incomplete lookups", () => {
+test("public model projection uses the supplied context and safely handles incomplete lookups", () => {
   const source = createIndex(`/** @component public
  * @remarks - {@link source("hidden.css")::component:secret | label}
  */ .public {}`);
@@ -261,11 +261,11 @@ test("public model projection uses the supplied context and rejects incomplete l
     })[0].remarks,
   ).toBe("label");
   expect(paths).toContain("remarks");
-  expect(() =>
+  expect(
     projectPublicModel(source.entries, {
       lookupFor: () => ({ workspace: { complete: false, sources: [{ index: source }] } }),
-    }),
-  ).toThrow(/Cannot establish reference visibility/u);
+    })[0].remarks,
+  ).toBe("label");
 });
 
 test("public projection uses original example and prose paths after privacy filtering", () => {

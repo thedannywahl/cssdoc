@@ -62,9 +62,9 @@ test("passes provider identity through transitive inherited prose projection", (
   expect(projected.summary).toBe("See detail.");
   expect(projected.examples[0].text).toBe("Example detail.");
   expect(contexts).toContain("ui");
-  expect(() => projectPublicSnapshot([child, ...workspace.entries])).toThrow(
-    "Cannot establish reference visibility",
-  );
+  const [unavailable] = projectPublicSnapshot([child, ...workspace.entries]);
+  expect(unavailable.summary).toBe("See detail.");
+  expect(JSON.stringify(unavailable)).not.toContain("secret");
   expect(() => mergeInheritedEntry(leaf, inherited, config, "outer")).toThrow(
     'Cannot rebase inherited provider provenance from "ui" through "outer".',
   );
