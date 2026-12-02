@@ -147,8 +147,8 @@ interface AuthoredInheritanceConfig {
   remarkKinds?: Readonly<Record<string, Exclude<InheritancePolicy, "fill"> | null>> | null;
 }
 
-/** Merges policy entries, deleting an inherited override when a value is reset. */
-function mergePolicyMap<T extends string>(
+/** Merges string entries, deleting an inherited override when a value is reset. */
+function mergeStringMap<T extends string>(
   target: Record<string, T>,
   next: Readonly<Record<string, T | null>> | null | undefined,
 ): void {
@@ -176,8 +176,8 @@ function mergeInheritance(
     return;
   }
   if (!next) return;
-  mergePolicyMap(target.fields, next.fields);
-  mergePolicyMap(target.remarkKinds, next.remarkKinds);
+  mergeStringMap(target.fields, next.fields);
+  mergeStringMap(target.remarkKinds, next.remarkKinds);
 }
 
 /** Authored rule settings can clear one or all inherited explicit values. */
@@ -371,10 +371,7 @@ function mergeDestinations(
   }
   if (destinations === undefined) return;
   const merged = { ...target.destinations };
-  for (const [reference, destination] of Object.entries(destinations)) {
-    if (destination === null) delete merged[reference];
-    else merged[reference] = destination;
-  }
+  mergeStringMap(merged, destinations);
   target.destinations = merged;
 }
 
@@ -1027,14 +1024,7 @@ function applyRuleSeverities(
   target: Record<string, RuleSeverityOverride>,
   authored: AuthoredRuleSeverities,
 ): void {
-  if (authored === null) {
-    for (const rule of Object.keys(target)) delete target[rule];
-    return;
-  }
-  for (const [rule, severity] of Object.entries(authored)) {
-    if (severity === null) delete target[rule];
-    else target[rule] = severity;
-  }
+  mergeStringMap(target, authored);
 }
 
 /** Applies canonical-tag severity maps, preserving omission and explicit resets. */
