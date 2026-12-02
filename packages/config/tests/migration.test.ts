@@ -1019,6 +1019,11 @@ test.each([
     expected: "@remarks usage - Use arrow keys to navigate.",
   },
   {
+    tag: "@a11y",
+    body: "Announce the selected tab.",
+    expected: "@remarks a11y - Announce the selected tab.",
+  },
+  {
     tag: "@accessibility",
     body: "Announce the selected tab.",
     expected: "@remarks a11y - Announce the selected tab.",

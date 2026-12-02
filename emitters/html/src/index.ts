@@ -173,14 +173,20 @@ function deprecatedSection(entry: CssDocEntry): string[] {
 function remarksSection(
   entry: CssDocEntry,
   omitRecordRemarks: boolean,
+  targetedSpans: ReadonlySet<string>,
   references: ReferenceRenderContext,
 ): string[] {
-  if (!entry.remarks || omitRecordRemarks) return [];
-  const body = entry.prose?.find((item) => item.field === "remarks");
-  if (body && body.text.trim() === entry.remarks.trim()) {
-    return [renderLinkedProse(body, false, references)];
+  const bodies =
+    entry.prose?.filter(
+      (item) =>
+        item.tag === "remarks" &&
+        item.enabled !== false &&
+        !targetedSpans.has(`${item.span.start}:${item.span.end}`),
+    ) ?? [];
+  if (bodies.length > 0) {
+    return bodies.map((body) => renderLinkedProse(body, false, references));
   }
-  return [renderProse(entry.remarks, false, body?.mode)];
+  return entry.remarks && !omitRecordRemarks ? [renderProse(entry.remarks)] : [];
 }
 
 /** Renders optional since and group metadata. */
@@ -197,13 +203,14 @@ function pageIntro(
   entry: CssDocEntry,
   indexHref: string | undefined,
   omitRecordRemarks: boolean,
+  targetedSpans: ReadonlySet<string>,
   references: ReferenceRenderContext,
 ): string[] {
   return [
     ...pageIndexLink(indexHref),
     pageHeading(entry, references),
     ...deprecatedSection(entry),
-    ...remarksSection(entry, omitRecordRemarks, references),
+    ...remarksSection(entry, omitRecordRemarks, targetedSpans, references),
     ...pageMeta(entry),
   ];
 }
@@ -247,7 +254,18 @@ export function renderPage(
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
-  const parts = pageIntro(entry, options.indexHref, targeted.omitRecordRemarks, references);
+  const targetedSpans = new Set(
+    [...targeted.byModifier.values()].flatMap((remarks) =>
+      remarks.map(({ span }) => `${span.start}:${span.end}`),
+    ),
+  );
+  const parts = pageIntro(
+    entry,
+    options.indexHref,
+    targeted.omitRecordRemarks,
+    targetedSpans,
+    references,
+  );
   const section = pageSection(parts);
   htmlMemberSections(entry, section, targeted.byModifier, references);
   htmlStateSections(entry, section, references);

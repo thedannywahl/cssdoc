@@ -68,6 +68,16 @@ test("renders structured links in digest member descriptions", () => {
   expect(digest).toContain("[Icon guide](./other.md)");
 });
 
+test("renders accessibility remarks with links and omits private guidance", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks a11y - See {@link url("https://example.com/a11y") | guide}.
+ * @remarks a11y {@private} - Private guidance.
+ */ .card {}`);
+  const digest = renderLlms([entry]);
+  expect(digest).toContain("Accessibility: See [guide](https://example.com/a11y).");
+  expect(digest).not.toContain("Private guidance.");
+});
+
 test("includes documentation names and CSS selectors in the digest", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.

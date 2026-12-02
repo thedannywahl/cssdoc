@@ -285,13 +285,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     allowMultiple: true,
     description: "Documents an @media query the component responds to.",
   },
-  // Accessibility.
-  {
-    name: "a11y",
-    kind: "block",
-    allowMultiple: true,
-    description: "Accessibility notes for the component.",
-  },
   // Structure & demo.
   {
     name: "structure",

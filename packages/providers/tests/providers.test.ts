@@ -89,15 +89,15 @@ test("directive-looking strings cannot suppress diagnostics", () => {
   ).toEqual(["button"]);
 });
 
-test("the removed accessibility alias is diagnosed instead of parsed", () => {
+test.each(["accessibility", "a11y"])("the removed %s tag is diagnosed instead of parsed", (tag) => {
   const idx = createIndex(`/** @component card
- * @accessibility - Legacy guidance.
+ * @${tag} - Legacy guidance.
  */ .card {}`);
   expect(idx.entries[0]?.accessibility).toBeUndefined();
   expect(lintModel(idx)).toContainEqual(
     expect.objectContaining({
       rule: "unknown-block-tag",
-      message: 'Unknown block tag "@accessibility".',
+      message: `Unknown block tag "@${tag}".`,
     }),
   );
 });
@@ -1221,6 +1221,21 @@ test("public record hovers omit private remarks, examples, and to-dos", () => {
   expect(hover).not.toContain("Private task");
   expect(hover).not.toContain("Private example");
   expect(hover).not.toContain("Legacy private task");
+});
+
+test("record hovers retain multiple public remark kinds and render their links", () => {
+  const idx = createIndex(`/** @component card
+ * @remarks - General {@link component:other}.
+ * @remarks a11y - Accessibility guidance.
+ * @remarks {@private} - Private guidance.
+ */ .card {}
+/** @component other */ .other {}`);
+  const hover =
+    hoverForClass("card", "card", idx, "full", undefined, undefined, undefined, "markdown")
+      ?.contents ?? "";
+  expect(hover).toContain("General [other](/other.md).");
+  expect(hover).toContain("Accessibility guidance.");
+  expect(hover).not.toContain("Private guidance.");
 });
 
 test("class completion documents project records and excludes private providers", () => {
@@ -3845,7 +3860,7 @@ test("component hover card: full renders every present facet, compact shows coun
     "/**",
     " * @component button",
     " * @summary The primary action control.",
-    " * @a11y Give icon-only buttons an aria-label.",
+    " * @remarks a11y - Give icon-only buttons an aria-label.",
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
     " * @part .button__icon — A leading glyph.",
@@ -3875,7 +3890,7 @@ test("component hover card: full renders every present facet, compact shows coun
     '- <code style="color:var(--vscode-symbolIcon-variableForeground);">--button-radius</code>: [`<length>`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) (initial `4px`) — The corner radius.',
   );
   // Accessibility renders; a deprecated modifier gets the themed HTML accent.
-  expect(full).toContain("$(accessibility) Give icon-only buttons an aria-label.");
+  expect(full).toContain("Give icon-only buttons an aria-label.");
   expect(full).toContain(
     '<span style="color:var(--vscode-editorWarning-foreground);">deprecated</span>',
   );
@@ -3945,7 +3960,7 @@ test("hover sectionOrder: reorders sections and drops unlisted ones", () => {
     "/**",
     " * @component button",
     " * @summary The primary action control.",
-    " * @a11y Give icon-only buttons an aria-label.",
+    " * @remarks a11y - Give icon-only buttons an aria-label.",
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @part .button__icon — A leading glyph.",
     " */",

@@ -500,7 +500,7 @@ export interface CssDocEntry {
   since?: string;
   /** A documentation group from `@group`. */
   group?: string;
-  /** Accessibility guidance, from `@a11y`. */
+  /** Accessibility guidance retained for compatibility with existing models. */
   accessibility?: string;
   /**
    * Set when this record carries a `@global` tag — its modifiers (and per-modifier `@global` flags)

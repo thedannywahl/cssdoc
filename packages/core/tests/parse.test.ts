@@ -3754,15 +3754,17 @@ test("@structure :is(.<class>) extracts a co-located component class from the se
 
 test("prose tags surface on the entry, including stage and visibility", () => {
   const [entry] = parseCssDocs(
-    `/**\n * @component switch {@private}\n * @remarks A longer explanation.\n * @since 2.1.0\n` +
-      ` * @group Forms\n * @a11y Announce state changes with aria-checked.\n` +
+    `/**\n * @component switch {@private}\n * @remarks - A longer explanation.\n * @since 2.1.0\n` +
+      ` * @group Forms\n * @remarks a11y - Announce state changes with aria-checked.\n` +
       ` * @stage beta\n */\n` +
       `.switch { display: inline-flex; }`,
   );
-  expect(entry.remarks).toBe("A longer explanation.");
+  expect(entry.prose?.find((body) => body.text === "A longer explanation.")).toBeDefined();
   expect(entry.since).toBe("2.1.0");
   expect(entry.group).toBe("Forms");
-  expect(entry.accessibility).toBe("Announce state changes with aria-checked.");
+  expect(entry.prose?.find((body) => body.remarkKind === "a11y")?.text).toBe(
+    "Announce state changes with aria-checked.",
+  );
   expect(entry.releaseStage).toBe("beta");
   expect(entry.visibility).toBe("internal");
 });
@@ -3775,16 +3777,16 @@ test("legacy release-stage and visibility flags are ignored", () => {
   expect(entry.visibility).toBeUndefined();
 });
 
-test("multiline @remarks and @a11y preserve newlines through the parser", () => {
+test("multiline @remarks and accessibility remarks preserve newlines through the parser", () => {
   const [entry] = parseCssDocs(
     [
       "/**",
       " * @component wrapper",
-      " * @remarks",
+      " * @remarks -",
       " * ✅ Use when:",
       " * - Building a full product page",
       " * - The page uses GlobalNav",
-      " * @a11y",
+      " * @remarks a11y -",
       " * Guidance:",
       " * - Map the main area to a landmark",
       " * - Give the nav a label",
@@ -3792,10 +3794,10 @@ test("multiline @remarks and @a11y preserve newlines through the parser", () => 
       ".wrapper {}",
     ].join("\n"),
   );
-  expect(entry.remarks).toBe(
+  expect(entry.prose?.find((body) => body.text.startsWith("✅ Use when:"))?.text).toBe(
     "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
   );
-  expect(entry.accessibility).toBe(
+  expect(entry.prose?.find((body) => body.remarkKind === "a11y")?.text).toBe(
     "Guidance:\n- Map the main area to a landmark\n- Give the nav a label",
   );
 });
@@ -4301,11 +4303,11 @@ test("multi-line tag descriptions: preserve Markdown list structure in @remarks"
   );
 });
 
-test("multi-line tag descriptions: preserve Markdown paragraph structure in @a11y", () => {
+test("multi-line accessibility remarks preserve Markdown paragraph structure", () => {
   const src = [
     "/**",
     " * @component button",
-    " * @a11y",
+    " * @remarks a11y -",
     " * Map this element to a button role.",
     " *",
     " * - Use aria-label for icon-only buttons.",
@@ -4314,8 +4316,9 @@ test("multi-line tag descriptions: preserve Markdown paragraph structure in @a11
     ".button {}",
   ].join("\n");
   const [button] = parseCssDocs(src);
-  expect(button.accessibility).toContain("\n- Use aria-label");
-  expect(button.accessibility).toContain("\n- Ensure sufficient");
+  const accessibility = button.prose?.find((body) => body.remarkKind === "a11y")?.text;
+  expect(accessibility).toContain("\n- Use aria-label");
+  expect(accessibility).toContain("\n- Ensure sufficient");
 });
 
 test("multi-line tag descriptions: collapse extra indentation in continuation lines", () => {

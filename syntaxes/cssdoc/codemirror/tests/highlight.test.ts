@@ -53,7 +53,7 @@ test("does not highlight directive reason prose as a doc-comment property", () =
 
 test("categorizes cssdoc doc-comment tags", () => {
   const src =
-    "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@a11y ok";
+    "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@remarks a11y - ok";
   const toks = label(src);
   expect(toks).toContainEqual({ type: "tag", text: "@component" });
   expect(toks).toContainEqual({ type: "record", text: "tabs" });
@@ -63,7 +63,7 @@ test("categorizes cssdoc doc-comment tags", () => {
   expect(toks).toContainEqual({ type: "tag", text: "@property" });
   expect(toks).toContainEqual({ type: "property", text: "--tabs-gap" });
   expect(toks).toContainEqual({ type: "modifier", text: "-x" });
-  expect(toks).toContainEqual({ type: "tag", text: "@a11y" });
+  expect(toks).toContainEqual({ type: "tag", text: "@remarks" });
 });
 
 test("uses configured block boundaries and doesn't mark fenced tags as active", () => {
@@ -233,15 +233,15 @@ test("classifies header arguments that are not simple lexical tokens", () => {
 });
 
 test("lightly highlights an @structure body — class selectors and braces, nothing else", () => {
-  const toks = label("@structure Caption.\n.tabs {\n  .list:has(.tab) {}\n}\n@a11y ok");
+  const toks = label("@structure Caption.\n.tabs {\n  .list:has(.tab) {}\n}\n@remarks a11y - ok");
   // The parts (class selectors) light up, including one inside :has().
   expect(toks).toContainEqual({ type: "part", text: ".tabs" });
   expect(toks).toContainEqual({ type: "part", text: ".list" });
   expect(toks).toContainEqual({ type: "part", text: ".tab" });
   // Braces read as punctuation.
   expect(toks.filter((t) => t.type === "punct" && t.text === "{")).toHaveLength(2);
-  // The region stops at the next tag — @a11y is still a tag, not swallowed.
-  expect(toks).toContainEqual({ type: "tag", text: "@a11y" });
+  // The region stops at the next tag, which isn't swallowed.
+  expect(toks).toContainEqual({ type: "tag", text: "@remarks" });
   // The pseudo-class itself stays plain (no CSS grammar): `:has` isn't tokenized.
   expect(toks.some((t) => t.text.includes("has"))).toBe(false);
 });

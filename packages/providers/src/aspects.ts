@@ -61,6 +61,7 @@ import {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
+  resolveTargetedModifierRemarks,
   validateSelectorMemberSubject,
 } from "@cssdoc/index";
 import {
@@ -2033,19 +2034,29 @@ function compactRecordHover(
   return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
 }
 
-/** Applies the selected prose mode and links to the effective record remarks. */
+/** Applies the selected prose mode and links to each public record remark. */
 function recordRemarks(
   entry: RecordHoverEntry,
   references: ReferenceRenderContext,
 ): string | undefined {
-  const body = entry.prose?.find((item) => item.field === "remarks");
-  if (body?.links?.length && body.text.trim() === entry.remarks?.trim()) {
-    return hoverLinkedProse(body, references);
+  const targeted = resolveTargetedModifierRemarks(entry);
+  const spans = new Set(
+    [...targeted.byModifier.values()].flatMap((remarks) =>
+      remarks.map(({ span }) => `${span.start}:${span.end}`),
+    ),
+  );
+  const bodies =
+    entry.prose?.filter(
+      (item) =>
+        item.tag === "remarks" &&
+        !item.private &&
+        item.enabled !== false &&
+        !spans.has(`${item.span.start}:${item.span.end}`),
+    ) ?? [];
+  if (bodies.length > 0) {
+    return bodies.map((body) => hoverLinkedProse(body, references)).join("\n\n");
   }
-  if (!entry.remarks) return entry.remarks;
-  if (body?.mode === "plain") return plainHoverProse(entry.remarks);
-  if (body?.mode === "markdown") return unescapeInlineOpeners(entry.remarks, "markdown");
-  return entry.remarks;
+  return targeted.omitRecordRemarks ? undefined : entry.remarks;
 }
 
 /** Adds summary, deprecation, remarks, and accessibility fragments. */

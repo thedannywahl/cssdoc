@@ -610,13 +610,6 @@ MediaTag :
     MediaKeyword WhiteSpace ConditionPrelude
     MediaKeyword WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
-AccessibilityKeyword :
-    `@a11y`
-
-// Accessibility guidance.
-AccessibilityTag :
-    AccessibilityKeyword WhiteSpace Separator WhiteSpace? Description
-
 // The list and node refer to each other, so one reference necessarily points to a later definition.
 StructureNodeList :
     StructureNode
@@ -726,7 +719,6 @@ BlockTag :
     SupportsTag
     MediaTag
     SlotTag
-    AccessibilityTag
     StructureTag
     ElementTag
     ExampleTag

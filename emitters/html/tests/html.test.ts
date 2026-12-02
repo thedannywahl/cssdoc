@@ -278,13 +278,13 @@ test.each(["markdown", "plain"] as const)(
   },
 );
 
-test("repeated identical remarks use the selected occurrence's mode", () => {
+test("repeated remarks retain each occurrence's mode", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain", remarkKinds: { usage: "markdown" } });
   const [entry] = parseCssDocs(
     `/** @component button
  * @remarks usage - **Same**
- * @remarks note - **Same**
+ * @remarks compat - **Same**
  * @remarks todo - Private
  */
 .button {}`,
@@ -292,8 +292,20 @@ test("repeated identical remarks use the selected occurrence's mode", () => {
   );
   const html = renderPage(entry);
   expect(html).toContain("<strong>Same</strong>");
-  expect(html).not.toContain('class="prose-plain">**Same**');
+  expect(html).toContain('class="prose-plain">**Same**');
   expect(html).not.toContain("Private");
+});
+
+test("HTML renders all public remarks after accessibility tag migration", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks - General guidance.
+ * @remarks a11y - See {@link url("https://example.com/a11y") | guide}.
+ * @remarks todo - Private task.
+ */ .card {}`);
+  const html = renderPage(entry);
+  expect(html).toContain("General guidance.");
+  expect(html).toContain('<a href="https://example.com/a11y">guide</a>');
+  expect(html).not.toContain("Private task.");
 });
 
 test("preflights duplicate HTML output destinations before writing", () => {

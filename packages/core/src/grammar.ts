@@ -351,7 +351,7 @@ export interface ParsedDoc {
   since?: string;
   /** `@group` — a documentation group. */
   group?: string;
-  /** `@a11y` — accessibility guidance. */
+  /** Accessibility guidance from an existing model. */
   accessibility?: string;
   /** Release maturity from `@stage`. */
   releaseStage?: CssReleaseStage;
@@ -1276,9 +1276,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   group: (doc, rest) => {
     doc.group = rest.trim();
-  },
-  a11y: (doc, rest) => {
-    doc.accessibility = rest.trim();
   },
   structure: (doc, rest, parse) => {
     const { description, css } = splitStructureBody(rest);

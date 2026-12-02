@@ -294,7 +294,7 @@ function appendDigestFacets(
   references: ReferenceRenderContext,
 ): void {
   appendDigestCommonFacets(e, lines, targeted, references);
-  appendDigestCssFacets(e, lines);
+  appendDigestCssFacets(e, lines, references);
   lines.push("");
 }
 
@@ -369,7 +369,11 @@ function appendDigestStatesAndSlots(e: CssDocEntry, lines: string[]): void {
 }
 
 /** Appends custom-property, function, layer, and accessibility facets. */
-function appendDigestCssFacets(e: CssDocEntry, lines: string[]): void {
+function appendDigestCssFacets(
+  e: CssDocEntry,
+  lines: string[],
+  references: ReferenceRenderContext,
+): void {
   appendDigestFacet(
     lines,
     "Custom properties",
@@ -386,6 +390,11 @@ function appendDigestCssFacets(e: CssDocEntry, lines: string[]): void {
     e.layers.map((l) => `\`${l.name}\``),
   );
   if (e.accessibility) lines.push(`- Accessibility: ${clean(e.accessibility)}`);
+  for (const body of e.prose ?? []) {
+    if (body.tag === "remarks" && body.remarkKind === "a11y" && body.enabled !== false) {
+      lines.push(`- Accessibility: ${digestBody(body, references)}`);
+    }
+  }
 }
 
 /** Appends one non-empty labeled facet to the digest. */
