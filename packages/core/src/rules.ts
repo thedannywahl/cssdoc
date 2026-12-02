@@ -155,8 +155,12 @@ export const RULE_CATALOG = {
       "layer",
     ],
   },
-  "relationship-conflict": { severity: "warn", applicability: "authoring" },
-  "restriction-mismatch": { severity: "warn", applicability: "authoring" },
+  "relationship-conflict": {
+    severity: "warn",
+    applicability: "authoring",
+    tags: ["member", "modifier"],
+  },
+  "restriction-mismatch": { severity: "warn", applicability: "authoring", tags: ["member"] },
   "modifier-guidance-mismatch": { severity: "warn", applicability: "authoring", tags: ["remarks"] },
   "public-ref-to-private-annotation": {
     severity: "warn",

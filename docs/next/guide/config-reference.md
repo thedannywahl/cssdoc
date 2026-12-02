@@ -807,8 +807,9 @@ Set a rule to `null` to clear its inherited explicit severity and use its defaul
 
 Apply a rule severity only to diagnostics associated with one authored tag. Keys are canonical tag
 names without `@`; aliases resolve before merging. These settings follow config inheritance and file
-override order like `rules`. A tag-scoped severity takes precedence over the general severity for
-that diagnostic, and `null` resets an inherited tag-specific setting.
+override order like `rules`. Each rule must support tag-scoped settings and report for the selected
+block tag; invalid combinations are configuration errors. A tag-scoped severity takes precedence
+over the general severity for that diagnostic, and `null` resets an inherited tag-specific setting.
 ESLint and Stylelint rule options also accept a leading `@` and registered aliases; unknown tags and
 multiple keys for the same canonical tag are errors. Unknown rule names in host options are errors.
 

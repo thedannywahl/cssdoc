@@ -47,6 +47,21 @@ test("scoped invalid-subject suppression retains diagnostics for other authored 
   expect(applyDirectives(violations, source).map(({ tag }) => tag)).toEqual(["element"]);
 });
 
+test("relationship-conflict suppression applies only to its selected tag", () => {
+  const source = `/* cssdoc-disable relationship-conflict(modifier) */
+/** @component card - Card.
+ * @modifier .card--same {@alias .card--same} - Same.
+ */
+.card {}
+.card--same {}`;
+  const violations = lintModel(createIndex(source)).filter(
+    ({ rule }) => rule === "relationship-conflict",
+  );
+  expect(violations).toHaveLength(1);
+  expect(violations[0].tag).toBe("modifier");
+  expect(applyDirectives(violations, source)).toEqual([]);
+});
+
 test.each([
   ["conflicting-annotation-definition", "annotation"],
   ["conflicting-token-description", "token"],

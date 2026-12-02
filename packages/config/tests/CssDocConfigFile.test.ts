@@ -748,11 +748,45 @@ test("tag-scoped severity maps validate canonical keys and preserve explicit res
       CssDocConfigFile.loadFile(join(dir, "whole-reset.json")).ruleSeveritiesByTagForFile(),
     ).toEqual({});
     expect(CssDocConfigFile.loadFile(join(dir, "unknown.json")).getErrorSummary()).toContain(
-      'Unknown tag "notRegistered" in ruleSeveritiesByTag',
+      'Unknown block tag "notRegistered" in ruleSeveritiesByTag',
     );
     expect(CssDocConfigFile.loadFile(join(dir, "duplicate.json")).getErrorSummary()).toContain(
       'Duplicate tag "modifier" in ruleSeveritiesByTag after alias resolution',
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("tag-scoped severities reject rules that cannot report for the selected tag", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-invalid-tag-rules-"));
+  try {
+    const path = join(dir, "cssdoc.json");
+    writeConfigFile(path, {
+      tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
+      ruleSeveritiesByTag: {
+        modifierAlias: {
+          "surface-not-found": "error",
+          "relationship-conflict": "warn",
+          "reference-not-found": "off",
+        },
+        summary: { "missing-summary": null },
+        link: { "empty-prose": "error" },
+      },
+      overrides: [
+        {
+          files: "*.css",
+          ruleSeveritiesByTag: { part: { "conflicting-token-description": "warn" } },
+        },
+      ],
+    });
+    const errors = CssDocConfigFile.loadFile(path).getErrorSummary();
+    expect(errors).toContain('Rule "reference-not-found" doesn\'t report for "@modifier".');
+    expect(errors).toContain('Rule "missing-summary" doesn\'t support tag-scoped severities.');
+    expect(errors).toContain('Unknown block tag "link" in ruleSeveritiesByTag.');
+    expect(errors).toContain('Rule "conflicting-token-description" doesn\'t report for "@part".');
+    expect(errors).not.toContain('Rule "surface-not-found"');
+    expect(errors).not.toContain('Rule "relationship-conflict"');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
