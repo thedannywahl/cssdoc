@@ -90,6 +90,7 @@ import {
 const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 
 export {
+  formatModifierRelationship,
   resolveContainerMemberReference,
   resolveNamedMemberReference,
   resolveMediaMemberReference,

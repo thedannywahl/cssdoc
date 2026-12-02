@@ -16,10 +16,10 @@ import {
   literalMarkdownText,
 } from "@cssdoc/core";
 import { markdownCodeRanges, sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   entriesForProject,
+  formatModifierRelationship,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -82,17 +82,18 @@ const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1
 /** Formats a deprecated or alias modifier marker and its optional explanation. */
 function modifierTag(
   label: string,
-  canonical: string | undefined,
-  target: string | undefined,
-  note: string | undefined,
+  relationship: { canonical?: string; target?: string; note?: string },
   targeted: readonly TargetedModifierRemark[],
   kind: "deprecation" | "alias",
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
 ): string {
-  const via = canonical
-    ? `→ \`${explicitModifierTarget(target) ?? `-${stripDash(canonical)}`}\``
-    : description(note);
+  const via = formatModifierRelationship(
+    relationship,
+    (name) => `-${stripDash(name)}`,
+    (selector) => `→ \`${selector}\``,
+    description,
+  );
   const details = [
     via,
     ...targeted
@@ -112,31 +113,11 @@ function modifierTags(
   const tags: string[] = [];
   if (m.deprecated) {
     tags.push(
-      modifierTag(
-        "deprecated",
-        m.deprecated.canonical,
-        m.deprecated.target,
-        m.deprecated.note,
-        targeted,
-        "deprecation",
-        description,
-        references,
-      ),
+      modifierTag("deprecated", m.deprecated, targeted, "deprecation", description, references),
     );
   }
   if (m.alias) {
-    tags.push(
-      modifierTag(
-        "alias",
-        m.alias.canonical,
-        m.alias.target,
-        m.alias.note,
-        targeted,
-        "alias",
-        description,
-        references,
-      ),
-    );
+    tags.push(modifierTag("alias", m.alias, targeted, "alias", description, references));
   }
   return tags;
 }

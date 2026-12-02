@@ -47,6 +47,7 @@ import {
   type SelectorMemberOccurrence,
   type SourceSpan,
   memberKey,
+  formatModifierRelationship,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -2148,9 +2149,12 @@ function modifierHoverRow(
   if (!modifier.deprecated) {
     return `- ${selector}${hoverDescriptionDash(entry, modifier.description, context)}`;
   }
-  const replacement = modifier.deprecated.canonical
-    ? ` → ${context.styled(explicitModifierTarget(modifier.deprecated.target) ?? context.selectorFor(modifier.deprecated.canonical), "field")}`
-    : dash(modifier.deprecated.note);
+  const replacement = formatModifierRelationship(
+    modifier.deprecated,
+    (canonical) => context.selectorFor(canonical),
+    (target) => ` → ${context.styled(target, "field")}`,
+    dash,
+  );
   return `- ${selector} — ${context.warnHtml("deprecated")}${replacement}`;
 }
 
@@ -2834,9 +2838,12 @@ function modifierStatusHoverLine(
   status: { canonical?: string; target?: string; note?: string },
   index: CssDocIndex,
 ): string {
-  const advice = status.canonical
-    ? `${verb} ${codeSpan(explicitModifierTarget(status.target) ?? index.matcher.selectorFor(status.canonical))}`
-    : escapeHoverProse(status.note ?? "");
+  const advice = formatModifierRelationship(
+    status,
+    (canonical) => index.matcher.selectorFor(canonical),
+    (target) => `${verb} ${codeSpan(target)}`,
+    (note) => escapeHoverProse(note ?? ""),
+  );
   return `${bold(label)} — ${advice}`;
 }
 

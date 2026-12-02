@@ -16,10 +16,10 @@ import {
   safeProseUrl,
   selectExampleIndices,
 } from "@cssdoc/core";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
   entriesForProject,
+  formatModifierRelationship,
   linkedProseBody,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
@@ -315,9 +315,12 @@ function htmlModifierStatus(
   kind: "deprecation" | "alias",
   references: ReferenceRenderContext,
 ): string {
-  const via = relationship.canonical
-    ? `${verb} ${code(explicitModifierTarget(relationship.target) ?? `.${relationship.canonical}`)}`
-    : prose(relationship.note);
+  const via = formatModifierRelationship(
+    relationship,
+    (canonical) => `.${canonical}`,
+    (target) => `${verb} ${code(target)}`,
+    prose,
+  );
   const guidance = targeted
     .filter((remark) => remark.kind === kind)
     .map((remark) => renderLinkedProse(remark, true, references));

@@ -21,8 +21,8 @@ import {
   toMermaid,
   toMermaidVariants,
 } from "@cssdoc/core";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import {
+  formatModifierRelationship,
   projectRenderSnapshot,
   linkedProseBody,
   resolveTargetedModifierRemarks,
@@ -1015,9 +1015,12 @@ function deprecatedModifierNote(
   references: ReferenceRenderContext,
 ): string | undefined {
   if (!modifier.deprecated) return undefined;
-  const via = modifier.deprecated.canonical
-    ? `use ${code(explicitModifierTarget(modifier.deprecated.target) ?? `.${modifier.deprecated.canonical}`)}.`
-    : (modifier.deprecated.note ?? "");
+  const via = formatModifierRelationship(
+    modifier.deprecated,
+    (canonical) => `.${canonical}`,
+    (target) => `use ${code(target)}.`,
+    (note) => note ?? "",
+  );
   const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
   const details = modifierNoteDetails(via, "deprecation", targeted, references);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
@@ -1031,9 +1034,12 @@ function aliasModifierNote(
   references: ReferenceRenderContext,
 ): string | undefined {
   if (!alias) return undefined;
-  const via = alias.canonical
-    ? `maps to ${code(explicitModifierTarget(alias.target) ?? `.${alias.canonical}`)}.`
-    : (alias.note ?? "");
+  const via = formatModifierRelationship(
+    alias,
+    (canonical) => `.${canonical}`,
+    (target) => `maps to ${code(target)}.`,
+    (note) => note ?? "",
+  );
   const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
   const details = modifierNoteDetails(via, "alias", targeted, references);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;

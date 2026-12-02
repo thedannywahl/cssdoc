@@ -14,6 +14,7 @@ import {
   type ReferenceMemberKind,
 } from "@cssdoc/core";
 import {
+  explicitModifierTarget,
   identifierKey,
   queryKey,
   scopeKey,
@@ -33,6 +34,20 @@ import type {
   SourceSpan,
   SupportsOccurrence,
 } from "./index.ts";
+
+/** Formats a modifier relationship using the caller's selector and prose conventions. */
+export function formatModifierRelationship(
+  relationship: { canonical?: string; target?: string; note?: string },
+  selectorFor: (canonical: string) => string,
+  formatTarget: (target: string) => string,
+  formatNote: (note: string | undefined) => string,
+): string {
+  return relationship.canonical
+    ? formatTarget(
+        explicitModifierTarget(relationship.target) ?? selectorFor(relationship.canonical),
+      )
+    : formatNote(relationship.note);
+}
 
 /** Maps each supported named-member kind to its model type. */
 type NamedMemberByKind = {
