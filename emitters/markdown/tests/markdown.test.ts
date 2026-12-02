@@ -31,7 +31,7 @@ import {
   renderEntry,
   renderIndex,
 } from "../src/index.ts";
-import { plainProse, safeMarkdownBlock } from "../src/prose.ts";
+import { plainProse, safeMarkdownBlock, safeMarkdownProse } from "../src/prose.ts";
 import { cell, escProse } from "../src/render.ts";
 
 const CSS = `
@@ -49,6 +49,26 @@ const CSS = `
  */
 .m-sm { margin: var(--spacing-sm); }
 `;
+
+test("safe Markdown preserves web and email autolinks without allowing HTML or unsafe links", async () => {
+  const text =
+    "<https://example.com/guide> <person@example.com> <javascript:alert> <img src=x> {{danger}}";
+  const markdown = safeMarkdownProse(text);
+  const renderer = await createMarkdownRenderer(process.cwd());
+  const html = renderer.render(markdown);
+  const { document } = new Window();
+  document.body.innerHTML = html;
+  expect([...document.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+    "https://example.com/guide",
+    "mailto:person@example.com",
+  ]);
+  expect(document.querySelector("img")).toBeNull();
+  expect(html).toContain("&#123;&#123;danger}}");
+  expect(safeMarkdownProse("<https://example.com/{{danger}}>")).not.toContain("{{danger}}");
+  expect(
+    compileTemplate({ source: html, filename: "autolink.vue", id: "autolink" }).errors,
+  ).toEqual([]);
+});
 
 test("parseSidebar preserves valid nested nodes and theme metadata", () => {
   const sidebar = [

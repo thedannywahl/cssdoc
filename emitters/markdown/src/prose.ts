@@ -149,11 +149,28 @@ function markdownCodeNeedsProtection(node: Node, fenced: boolean): boolean {
   );
 }
 
-/** Collects source edits for code nodes in a parsed Markdown tree. */
-function collectMarkdownCodeEdits(text: string, tree: Node): Edit[] {
+/** Keeps safe CommonMark autolinks for Markdown to render as links rather than Vue tags. */
+function markdownAutolinkEdit(text: string, node: Node): Edit | undefined {
+  if (node.type !== "link") return undefined;
+  const range = markdownRange(node);
+  if (!range) return undefined;
+  const source = text.slice(range.start, range.end);
+  if (
+    !source.startsWith(LESS_THAN_CHAR) ||
+    !source.endsWith(">") ||
+    source.includes(BRACE_OPEN_CHAR.repeat(2)) ||
+    source.includes(`${BRACE_OPEN_CHAR}${AT_CHAR}`)
+  ) {
+    return undefined;
+  }
+  return { ...range, text: source };
+}
+
+/** Collects source edits for code nodes and sanitized autolinks in a Markdown tree. */
+function collectMarkdownEdits(text: string, tree: Node): Edit[] {
   const edits: Edit[] = [];
   const visit = (node: Node): void => {
-    const edit = markdownCodeEdit(text, node);
+    const edit = markdownCodeEdit(text, node) ?? markdownAutolinkEdit(text, node);
     if (edit) {
       edits.push(edit);
       return;
@@ -180,5 +197,5 @@ function applyMarkdownEdits(text: string, edits: Edit[]): string {
 /** Protects code containing Vue interpolation and escapes prose outside code regions. */
 function escapeMarkdown(text: string): string {
   const tree: Node = fromMarkdown(text);
-  return applyMarkdownEdits(text, collectMarkdownCodeEdits(text, tree));
+  return applyMarkdownEdits(text, collectMarkdownEdits(text, tree));
 }
