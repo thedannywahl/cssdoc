@@ -17,6 +17,7 @@ import {
   htmlCustomData,
   writeVscodeCustomData,
 } from "../../../generators/vscode-custom-data/src/index.ts";
+import { hoverForClass } from "../../providers/src/index.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
 import { createProjectLoader, loadProject } from "../src/project.ts";
@@ -52,6 +53,23 @@ test("inherited provider references use the consumer prefix across emitters", ()
       '<a href="https://example.test/docs/button.html">Button</a>',
     );
     expect(renderLlms(project)).toContain("[Button](https://example.test/docs/button.md)");
+    const hover = hoverForClass(
+      "child",
+      "child",
+      project.workspace.sources[0].index,
+      "full",
+      undefined,
+      undefined,
+      undefined,
+      "markdown",
+      {
+        baseHref: "/",
+        extension: ".md",
+        providers: project.providers,
+        lookupFor: project.lookupFor,
+      },
+    );
+    expect(hover?.contents).toContain("[Button](https://example.test/docs/button.md)");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -39,6 +39,7 @@ import {
   type NamedMemberOccurrence,
   type PropertyAssignment,
   type PropertyUsage,
+  type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
   type InheritanceResolution,
@@ -1795,7 +1796,15 @@ const renderStructureTree = (nodes: StructureNode[], depth = 0): string[] =>
 type RecordHoverEntry = RecordInfo["entry"];
 /** Describes whether a hover section renders content, an empty marker, or nothing. */
 type HoverSectionMode = "content" | "empty" | "skip";
-const DEFAULT_HOVER_REFERENCES: ReferenceRenderContext = { baseHref: "/", extension: ".md" };
+
+/** Project-aware reference destinations and visibility for record hovers. */
+export interface HoverReferenceContext extends ReferenceRenderContext {
+  /** Resolve each inherited prose body in its author's original scope. */
+  lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+}
+
+/** Default Markdown destinations for records in the current workspace. */
+const DEFAULT_HOVER_REFERENCES: HoverReferenceContext = { baseHref: "/", extension: ".md" };
 
 /** Stores presentation settings and section fragments for a record hover. */
 interface RecordHoverContext {
@@ -2230,7 +2239,7 @@ function renderRecordHover(
   sectionOrder: HoverSectionOrder | undefined,
   exampleFilter: ExampleFilter | null | undefined,
   presentation: HoverPresentation,
-  references: ReferenceRenderContext,
+  references: HoverReferenceContext,
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
@@ -2238,7 +2247,12 @@ function renderRecordHover(
     original.visibility === "internal"
       ? [original]
       : projectPublicModel([original], {
-          lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+          lookupFor:
+            references.lookupFor ??
+            (() => ({
+              workspace: { complete: true, sources: [{ index }] },
+              providers: references.providers,
+            })),
           literalText: (text) => literalMarkdownText(text),
         });
   const entry = projected === original ? projected : { ...projected, todos: original.todos };
@@ -2344,7 +2358,7 @@ export const record = {
     sectionOrder?: HoverSectionOrder,
     exampleFilter?: ExampleFilter | null,
     presentation: HoverPresentation = "vscode",
-    references: ReferenceRenderContext = DEFAULT_HOVER_REFERENCES,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
   ): Hover | undefined {
     return renderRecordHover(
       base,

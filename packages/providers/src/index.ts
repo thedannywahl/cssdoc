@@ -25,7 +25,6 @@ import type {
   PropertyAssignment,
   PropertyUsage,
   ReferenceLookup,
-  ReferenceRenderContext,
 } from "@cssdoc/index";
 import {
   normalizeCssPropertyValue,
@@ -47,7 +46,10 @@ import {
   record,
   resolveAstBackedModifier,
   stateUsage,
+  type HoverReferenceContext,
 } from "./aspects.ts";
+
+export type { HoverReferenceContext } from "./aspects.ts";
 import {
   DEFAULT_RULE_SEVERITIES,
   type Completion,
@@ -1992,7 +1994,7 @@ export function hoverForClass(
   sectionOrder?: HoverSectionOrder,
   exampleFilter?: ExampleFilter | null,
   presentation?: HoverPresentation,
-  references?: ReferenceRenderContext,
+  references?: HoverReferenceContext,
 ): Hover | undefined {
   return (
     modifier.hover(base, token, index) ??
