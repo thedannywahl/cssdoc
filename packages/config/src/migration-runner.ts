@@ -21,7 +21,9 @@ import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
   migrateConfigText,
+  assertCssDocConfigSourceVersion,
   hasOnlyMigrationRecordKeys,
+  isCssDocConfigSourceVersion,
   isStructureIgnoreList,
   isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
@@ -255,7 +257,7 @@ function parseJournal(source: string): MigrationJournal {
       "files",
     ]) ||
     value.journalVersion !== 1 ||
-    value.sourceVersion !== "0.20.x" ||
+    !isCssDocConfigSourceVersion(value.sourceVersion) ||
     value.targetVersion !== "1.0" ||
     !Array.isArray(value.files)
   ) {
@@ -263,7 +265,7 @@ function parseJournal(source: string): MigrationJournal {
   }
   return {
     journalVersion: 1,
-    sourceVersion: "0.20.x",
+    sourceVersion: value.sourceVersion,
     targetVersion: "1.0",
     files: parseJournalFiles(value.files),
   };
@@ -781,6 +783,7 @@ function migrateFiles(
   defaultJournalPath: string,
   initialize?: (state: MigrationRunState) => void,
 ): MigrateConfigFilesResult {
+  assertCssDocConfigSourceVersion(options.sourceVersion);
   const root = realpathSync(options.root);
   if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
   const state = loadRunState(

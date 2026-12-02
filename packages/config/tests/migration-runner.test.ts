@@ -51,6 +51,23 @@ function expectBannerReview(
   ]);
 }
 
+test("persists and resumes a 0.18 source migration without losing review issues", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "legacy.css"), "/** @layout shell\n * @alpha\n */ .shell {}");
+    const first = migrateCssDocDirectiveFiles({
+      root,
+      files: ["legacy.css"],
+      sourceVersion: "0.18.x",
+    });
+    expect(first.report.sourceVersion).toBe("0.18.x");
+    expect(first.report.files[0]?.status).toBe("needs-review");
+    expect(readFileSync(join(root, "legacy.css"), "utf8")).toContain("@component shell");
+    const resumed = migrateCssDocDirectiveFiles({ root, sourceVersion: "0.18.x", resume: true });
+    expect(resumed.changedFiles).toEqual([]);
+    expect(resumed.report).toEqual(first.report);
+  });
+});
+
 test("the checked-in docs example corpus has a stable migration acceptance result", () => {
   withProject((root) => {
     const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));

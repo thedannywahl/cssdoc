@@ -319,7 +319,7 @@ function registerMigrationCommand(
     .argument("[files...]", definition.paths)
     .addOption(
       new Option("--source-version <version>", definition.version)
-        .choices(["0.20.x"] as const)
+        .choices(["0.18.x", "0.19.x", "0.20.x"] as const)
         .makeOptionMandatory(),
     )
     .option("--report <path>", "project-relative migration report path")

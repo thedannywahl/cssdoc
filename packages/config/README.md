@@ -132,6 +132,10 @@ inherited layer. It discovers newly added or removed nearer configs on each look
 
 Import the migration APIs from `@cssdoc/config/migrate`.
 
+The supported source versions are `0.18.x`, `0.19.x`, and `0.20.x`. Older releases are rejected.
+For 0.18 and 0.19 source, the directive migrator also converts legacy record, selector, stage, and
+visibility aliases. It flags `@layout` and ambiguous metadata for review.
+
 `migrateConfigText(source, { sourceVersion: "0.20.x", path })` returns proposed JSONC and a
 versioned report without writing files. It adds `configVersion: 1` as the first property, pins
 cssdoc-hosted schema URLs to the migrating package's release, and leaves custom schema URLs intact.

@@ -217,6 +217,19 @@ test("migrate-source forwards CSS paths to the journaled directive migrator", as
   expect(harness.exits.at(-1)).toBe(0);
 });
 
+test.each(["0.18.x", "0.19.x"] as const)(
+  "migrate-source accepts historical version %s",
+  async (sourceVersion) => {
+    const harness = createHarness();
+    await runCli(
+      ["migrate-source", "src/card.css", "--source-version", sourceVersion],
+      harness.runtime,
+    );
+    expect(harness.sourceMigrationCalls[0]?.sourceVersion).toBe(sourceVersion);
+    expect(harness.exits.at(-1)).toBe(0);
+  },
+);
+
 test("migrate-host-config forwards host and paths to the journaled host migrator", async () => {
   const harness = createHarness();
   await runCli(

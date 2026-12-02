@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 import {
   AUTHOR_RULE_NAMES,
+  collectDocCommentBlocks,
+  type DocCommentBlock,
   LEGACY_RULE_ALIASES,
   LEGACY_SCOPED_RULE_ALIASES,
   RECORD_TAGS,
@@ -37,8 +39,22 @@ import { parse as parsePostcss, type AtRule } from "postcss";
 import packageMetadata from "../package.json" with { type: "json" };
 import { validateRawConfigSchema } from "./CssDocConfigFile.ts";
 
-/** Source version accepted by the initial config migration. */
-export type CssDocConfigSourceVersion = "0.20.x";
+/** Legacy source versions accepted by the config and source migrators. */
+export type CssDocConfigSourceVersion = "0.18.x" | "0.19.x" | "0.20.x";
+
+/** Checks a migration source version without accepting unsupported historical releases. */
+export function isCssDocConfigSourceVersion(value: unknown): value is CssDocConfigSourceVersion {
+  return value === "0.18.x" || value === "0.19.x" || value === "0.20.x";
+}
+
+/** Rejects unsupported versions even when called from untyped JavaScript. */
+export function assertCssDocConfigSourceVersion(
+  value: unknown,
+): asserts value is CssDocConfigSourceVersion {
+  if (!isCssDocConfigSourceVersion(value)) {
+    throw new TypeError("Supported migration source versions are 0.18.x, 0.19.x, and 0.20.x.");
+  }
+}
 
 /** Issue codes allowed in the version 1 migration report format. */
 const MIGRATION_REPORT_ISSUE_CODES = {
@@ -718,9 +734,10 @@ function migrationOutcome(
 }
 
 /** Validates the version and shape of a persisted migration report root. */
-function validateMigrationReportRoot(
-  value: unknown,
-): asserts value is Record<string, unknown> & { files: unknown[] } {
+function validateMigrationReportRoot(value: unknown): asserts value is Record<string, unknown> & {
+  files: unknown[];
+  sourceVersion: CssDocConfigSourceVersion;
+} {
   if (
     !isRecord(value) ||
     !hasOnlyMigrationRecordKeys(value, ["reportVersion", "sourceVersion", "targetVersion", "files"])
@@ -728,7 +745,7 @@ function validateMigrationReportRoot(
     throw new TypeError("Invalid migration report root.");
   }
   if (value.reportVersion !== 1) throw new TypeError("Unsupported migration report version.");
-  if (value.sourceVersion !== "0.20.x" || value.targetVersion !== "1.0") {
+  if (!isCssDocConfigSourceVersion(value.sourceVersion) || value.targetVersion !== "1.0") {
     throw new TypeError("Invalid migration report source or target version.");
   }
   if (!Array.isArray(value.files)) throw new TypeError("Invalid migration report files.");
@@ -765,7 +782,7 @@ export function parseCssDocConfigMigrationReport(source: string): CssDocConfigMi
   assertUniqueReportEntries(files);
   return {
     reportVersion: 1,
-    sourceVersion: "0.20.x",
+    sourceVersion: value.sourceVersion,
     targetVersion: "1.0",
     files,
   };
@@ -1204,6 +1221,7 @@ export function migrateConfigText(
   source: string,
   options: CssDocConfigMigrationOptions,
 ): CssDocConfigMigrationResult {
+  assertCssDocConfigSourceVersion(options.sourceVersion);
   const beforeSha256 = sha256(source);
   const previous = priorConfigMigrationResult(source, options, beforeSha256);
   if (previous !== undefined) return previous;
@@ -3109,21 +3127,136 @@ function migratedSurfaceIssues(source: string, path: string): CssDocConfigMigrat
   });
 }
 
+/** Replacements for record and metadata aliases removed after 0.19. */
+const PRE_020_TAG_REPLACEMENTS: Readonly<Record<string, string>> = {
+  rule: "@component",
+  layout: "@component",
+  class: "@selector",
+  alpha: "@stage alpha",
+  beta: "@stage beta",
+  experimental: "@stage experimental",
+  stable: "@stage stable",
+  internal: "@visibility internal",
+  public: "@visibility public",
+};
+
+/** Applies a legacy alias rewrite while retaining its comment-relative source range. */
+function inspectPre020Block(
+  source: string,
+  commentStart: number,
+  block: DocCommentBlock,
+  inRecord: boolean,
+  conflictingFlags: ReadonlySet<string>,
+  edits: SourceMigrationEdit[],
+  issues: SourceMigrationIssue[],
+): boolean {
+  const header = block.text.split("\n", 1)[0].trimEnd();
+  const token = firstHeaderToken(header);
+  const name = token.slice(1).toLowerCase();
+  const record = inRecord || RECORD_TAG_NAME_SET.has(name) || name === "rule" || name === "layout";
+  if (!record || !Object.hasOwn(PRE_020_TAG_REPLACEMENTS, name)) return record;
+  const start = commentStart + block.start;
+  const end = start + token.length;
+  if (source.slice(start, end) !== token) throw new Error("Cannot map legacy tag to source.");
+  if (conflictingFlags.has(name)) {
+    issues.push({
+      code: "ambiguous-legacy-syntax",
+      reason: `The legacy ${token} flag conflicts with another metadata tag; review it before conversion.`,
+      start,
+      end,
+    });
+    return record;
+  }
+  if (!["rule", "layout", "class"].includes(name) && block.text.trim() !== token) {
+    issues.push({
+      code: "ambiguous-legacy-syntax",
+      reason: `The legacy ${token} flag has additional content; review it before conversion.`,
+      start,
+      end: commentStart + block.end,
+    });
+    return record;
+  }
+  edits.push({ start, end, text: PRE_020_TAG_REPLACEMENTS[name] });
+  if (name === "layout") {
+    issues.push({
+      code: "manual-integration-update",
+      reason: "The legacy @layout record becomes a component; review its changed record kind.",
+      start,
+      end,
+    });
+  }
+  return record;
+}
+
+/** Migrates aliases from older doc comments without scanning prose or fenced examples. */
+function inspectPre020Tags(source: string): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+} {
+  const edits: SourceMigrationEdit[] = [];
+  const issues: SourceMigrationIssue[] = [];
+  try {
+    parsePostcss(source).walkComments((comment) => {
+      const start = comment.source?.start?.offset;
+      const end = comment.source?.end?.offset;
+      if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
+      const raw = source.slice(start, end);
+      if (!raw.startsWith("/**")) return;
+      const blocks = collectDocCommentBlocks(raw);
+      const names = blocks.map((block) =>
+        firstHeaderToken(block.text.split("\n", 1)[0].trimEnd()).slice(1).toLowerCase(),
+      );
+      const conflictingFlags = new Set<string>();
+      for (const group of [
+        ["alpha", "beta", "experimental", "stable", "stage"],
+        ["internal", "public", "visibility"],
+      ]) {
+        if (names.filter((name) => group.includes(name)).length > 1) {
+          for (const name of group) conflictingFlags.add(name);
+        }
+      }
+      let inRecord = false;
+      for (const block of blocks) {
+        inRecord = inspectPre020Block(
+          source,
+          start,
+          block,
+          inRecord,
+          conflictingFlags,
+          edits,
+          issues,
+        );
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+    return { edits: [], issues: [] };
+  }
+  return { edits, issues };
+}
+
 /** Migrates safe source edits and reports legacy grammar requiring author review. */
 export function migrateCssDocDirectivesText(
   source: string,
   options: CssDocDirectiveMigrationOptions,
 ): CssDocConfigMigrationResult {
+  assertCssDocConfigSourceVersion(options.sourceVersion);
   const previous = priorDirectiveMigrationResult(source, options);
   if (previous !== undefined) return previous;
   const { path, sourceVersion } = options;
   const beforeSha256 = sha256(source);
-  const { edits: directiveEdits, issues: directiveIssues } = inspectDirectiveRules(source);
-  const syntax = inspectLegacyTagSyntax(source);
+  const pre020 = sourceVersion === "0.20.x" ? { edits: [], issues: [] } : inspectPre020Tags(source);
+  const initial = applySourceMigration(source, pre020.edits, pre020.issues, path);
+  const initialIssues = initial.issues.map((issue) => {
+    if (!issue.range) throw new Error(`Missing legacy migration issue range in ${path}.`);
+    return { code: issue.code, reason: issue.reason, ...issue.range };
+  });
+  const { edits: directiveEdits, issues: directiveIssues } = inspectDirectiveRules(initial.content);
+  const syntax = inspectLegacyTagSyntax(initial.content);
   const migrated = applySourceMigration(
-    source,
+    initial.content,
     [...directiveEdits, ...syntax.edits],
-    [...directiveIssues, ...syntax.issues],
+    [...initialIssues, ...directiveIssues, ...syntax.issues],
     path,
   );
   const issues = syntax.parseable
@@ -3300,6 +3433,7 @@ export function migrateCssDocHostConfigText(
   source: string,
   options: CssDocHostConfigMigrationOptions,
 ): CssDocConfigMigrationResult {
+  assertCssDocConfigSourceVersion(options.sourceVersion);
   const previous = priorDirectiveMigrationResult(source, options);
   if (previous !== undefined) return previous;
   const beforeSha256 = sha256(source);

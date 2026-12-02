@@ -17,6 +17,108 @@ import {
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
+test.each(["0.18.x", "0.19.x"] as const)(
+  "migrates %s record, selector, stage, and visibility aliases",
+  (sourceVersion) => {
+    const source = [
+      "/** @rule card",
+      " * @class .card",
+      " * @beta",
+      " * @internal",
+      " * @example -",
+      " * ```css",
+      " * @rule example",
+      " * @internal",
+      " * ```",
+      " */",
+      ".card {}",
+      "/** @layout shell",
+      " * @stable",
+      " * @public",
+      " */",
+      ".shell {}",
+    ].join("\r\n");
+    const options = { sourceVersion, path: "old.css" };
+    const result = migrateCssDocDirectivesText(source, options);
+    expect(result.content).toContain("@component card {@private}");
+    expect(result.content).toContain("@selector .card");
+    expect(result.content).toContain("@stage beta");
+    expect(result.content).toContain("@component shell");
+    expect(result.content).toContain("@stage stable");
+    expect(result.content).not.toContain(" * @public");
+    expect(result.content).toContain(" * @rule example\r\n * @internal");
+    const file = result.report.files[0];
+    expect(file.status).toBe("needs-review");
+    expect(file.issues.some((issue) => issue.reason.includes("changed record kind"))).toBe(true);
+    expect(
+      migrateCssDocDirectivesText(result.content, { ...options, previousFile: file }).report,
+    ).toEqual(result.report);
+    expect(parseCssDocConfigMigrationReport(JSON.stringify(result.report)).sourceVersion).toBe(
+      sourceVersion,
+    );
+  },
+);
+
+test.each(["alpha", "beta", "experimental", "stable"])(
+  "migrates the 0.18 @%s release stage",
+  (stage) => {
+    const source = `/** @rule card\n * @${stage}\n */ .card {}`;
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.18.x",
+      path: "old.css",
+    });
+    expect(result.content).toContain(`@stage ${stage}`);
+    expect(parseCssDocs(result.content)[0].releaseStage).toBe(stage);
+    expect(result.report.files[0]?.issues).toEqual([]);
+  },
+);
+
+test("reports legacy flags with attached prose instead of losing it", () => {
+  const source = "/** @rule card\n * @beta\n * Needs review.\n */ .card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "old.css",
+  });
+  expect(result.content).toContain("@beta\n * Needs review.");
+  expect(
+    result.report.files[0]?.issues.some((issue) => issue.reason.includes("additional content")),
+  ).toBe(true);
+});
+
+test("leaves conflicting legacy metadata flags for review", () => {
+  const source =
+    "/** @rule card\n * @alpha\n * @beta\n * @internal\n * @visibility public\n */ .card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.19.x",
+    path: "old.css",
+  });
+  expect(result.content).toContain("@alpha");
+  expect(result.content).toContain("@beta");
+  expect(result.content).toContain("@internal");
+  expect(
+    result.report.files[0]?.issues.filter((issue) => issue.reason.includes("conflicts")),
+  ).toHaveLength(3);
+});
+
+test("rejects older source versions through untyped migration calls", () => {
+  expect(() => {
+    Reflect.apply(migrateCssDocDirectivesText, undefined, [
+      "/** @rule card */ .card {}",
+      { sourceVersion: "0.17.x", path: "old.css" },
+    ]);
+  }).toThrow("Supported migration source versions");
+});
+
+test("reports the removed legacy custom layout record kind", () => {
+  const source =
+    '{"customTags":[{"tagName":"@shell","syntaxKind":"record","recordKind":"layout"}]}';
+  const result = migrateConfigText(source, { sourceVersion: "0.18.x", path: "cssdoc.json" });
+  expect(result.content).toContain('"layout"');
+  expect(
+    result.report.files[0]?.issues.some((issue) => issue.code === "unsupported-config-setting"),
+  ).toBe(true);
+});
+
 test.each(["@part .tab : A tab.", "@part .tab A tab."])(
   "reports legacy surface syntax rejected by 1.0: %s",
   (legacy) => {
