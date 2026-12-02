@@ -29,3 +29,40 @@ in `typedoc-sidebar.json`. The plugin uses the config's `sources`, or discovers 
 stylesheets when `sources` is omitted. If `cssdocConfig` is omitted, it uses the nearest config from
 the working directory. Only point `sources` at compiled CSS if it retains doc comments.
 See the [TypeDoc integration reference](/reference/@cssdoc/typedoc/) for more options.
+
+### Plugin options
+
+| Option                   | Meaning                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `cssdocConfig`           | Project config path; defaults to the nearest config from the working directory. |
+| `cssdocOut`              | Output subdirectory for CSS pages; defaults to `css`.                           |
+| `cssdocLabel`            | Sidebar section label; defaults to `CSS`.                                       |
+| `cssdocBaseHref`         | Link prefix for pages and sidebar; defaults to `<cssdocOut>/`.                  |
+| `cssdocGlobalPrecedence` | Modifier precedence: `base` (default) or `global`.                              |
+
+Point `sources` at a compiled stylesheet explicitly if you want to document the built CSS. The
+file must retain doc comments, and cssdoc lint uses that same project source.
+
+## Emit programmatically
+
+Call `emitCssApi` from a build script to pass Markdown rendering hooks such as `resolveToken`:
+
+```ts
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import { emitCssApi } from "@cssdoc/typedoc";
+
+const configFile = CssDocConfigFile.loadFile("cssdoc.json");
+const tokenIndex = new Map([["--accent", { syntax: "<color>", value: "rebeccapurple" }]]);
+emitCssApi({
+  outputDirectory: "docs/api",
+  project: loadProject(configFile),
+  configFile,
+  baseHref: "/api/css/",
+  resolveToken: (name) => tokenIndex.get(name),
+});
+```
+
+`emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
+and destinations. For a single source, pass its text as `css` and its portable path as `sourceKey`.
+The plugin validates an existing sidebar before merging; malformed nodes cause a `TypeError` without
+changing the sidebar file.

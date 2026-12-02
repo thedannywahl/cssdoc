@@ -159,11 +159,12 @@ hosts and extraction limits. Workspace lookups depend on indexed files and decla
 
 ## Refreshing the index
 
-The server rebuilds its index after settings or workspace-folder changes, document saves, and changes
-or closes of open indexed files. It uses unsaved text from open indexed files and republishes
-diagnostics after a refresh. When the client supports dynamic watched-file registration, file
-notifications also trigger a refresh; watched patterns cover common CSS, host, and config files as
-well as configured include globs.
+The server refreshes after settings or workspace-folder changes and changes or closes of open
+indexed files. Saves of project sources, providers, and configs also trigger refreshes; unrelated
+saves don't. It uses unsaved text from open indexed files and republishes diagnostics for affected
+scopes. With dynamic watched-file registration, configured sources and providers, resolved package
+providers, and config files are watched. Clients without relative-pattern support use broader
+patterns. The server falls back to a full refresh when it can't safely identify the affected scope.
 
 If file watching isn't available, save an open document or restart the server to pick up external
 changes. Check the server log for configuration, discovery, indexing, and provider errors.

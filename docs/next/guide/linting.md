@@ -62,6 +62,62 @@ Set individual cssdoc rule severities in `cssdoc.json`. The former `strict` and 
 were removed; use `recommended` with your chosen cssdoc severities instead. If you configure
 `cssdoc/doc-errors` and `cssdoc/doc-warnings` manually, give both rules identical options.
 
+For a manual flat config, enable both severity rules on the CSS language:
+
+```js
+import cssdoc from "@cssdoc/eslint-plugin";
+import css from "@eslint/css";
+
+export default [
+  {
+    files: ["**/*.css"],
+    plugins: { css, cssdoc },
+    language: "css/css",
+    rules: {
+      "cssdoc/doc-errors": "error",
+      "cssdoc/doc-warnings": "warn",
+    },
+  },
+];
+```
+
+To check JSX and HTML class usage with ESLint, install `@html-eslint/parser` for HTML and configure
+the usage rule separately:
+
+```js
+import cssdoc from "@cssdoc/eslint-plugin";
+import html from "@html-eslint/parser";
+
+export default [
+  {
+    files: ["**/*.jsx", "**/*.tsx"],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { cssdoc },
+    rules: { "cssdoc/valid-class-usage": "warn" },
+  },
+  {
+    files: ["**/*.html"],
+    languageOptions: { parser: html },
+    plugins: { cssdoc },
+    rules: { "cssdoc/valid-class-usage": "warn" },
+  },
+];
+```
+
+The usage rule loads the nearest cssdoc project and its providers. Without a governing config, it
+doesn't report class-usage diagnostics. It leaves utility classes alone when no documented component
+class is present.
+
+The JS/JSX usage rule also runs through oxlint's `jsPlugins` bridge. The HTML visitor and the CSS
+doc-hygiene rules need ESLint or Stylelint instead.
+
+```jsonc
+{
+  "jsPlugins": [{ "name": "cssdoc", "specifier": "@cssdoc/eslint-plugin" }],
+  "rules": { "cssdoc/valid-class-usage": "error" },
+}
+```
+
 ## Set rule severity
 
 To require summaries, add this to `cssdoc.json` beside your stylesheet:
