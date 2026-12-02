@@ -498,6 +498,7 @@ function missingDividerDiagnostic(
     `Prose on "@${tag.name}" must be preceded by "-" or "—".`,
     recordName,
     span,
+    tag.canonicalName,
   );
 }
 
@@ -553,6 +554,10 @@ function missingProseDividerDiagnostic(
   tag: AuthoredTag,
   recordName: string,
 ): Diagnostic | undefined {
+  if (tag.canonicalName === "example" && !tag.hasDivider) {
+    const position = tag.name.length + 1;
+    return missingDividerDiagnostic(tag, recordName, authoredTagRange(tag, position, position));
+  }
   if (tag.hasDivider || !tag.canonicalName || STRUCTURED_BODY_TAGS.has(tag.canonicalName)) {
     return undefined;
   }

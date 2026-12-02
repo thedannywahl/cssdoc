@@ -984,7 +984,7 @@ function parseExampleHeader(
   if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
     firstLine = firstLine.slice(0, -1);
   }
-  const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
+  const proseStart = block.header?.proseStart;
   const dividerEnd =
     proseStart === undefined ? undefined : proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
   const header = firstLine.slice(
@@ -1010,25 +1010,17 @@ function applyExampleBlock(
   configuration: CssDocConfiguration,
 ): void {
   const parsed = parseExampleHeader(block, tag, configuration);
+  if (parsed.proseStart === undefined) return;
   if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
-  if (parsed.proseStart !== undefined) {
-    if (parsed.labels) storeExampleLabels(doc, parsed.labels);
-    appendStructuredExample(
-      doc,
-      block,
-      raw,
-      parsed.proseStart,
-      parsed.firstLine.length,
-      parsed.firstLineEnd,
-    );
-    return;
-  }
-  appendLegacyExample(doc, tag);
-}
-
-/** Preserves an example that doesn't have a structured 1.0 header. */
-function appendLegacyExample(doc: ParsedDoc, tag: SupportedBlockTag): void {
-  doc.examples.push(tag.rest.replaceAll(ESCAPED_BACKTICK, BACKTICK_CHAR));
+  if (parsed.labels) storeExampleLabels(doc, parsed.labels);
+  appendStructuredExample(
+    doc,
+    block,
+    raw,
+    parsed.proseStart,
+    parsed.firstLine.length,
+    parsed.firstLineEnd,
+  );
 }
 
 /** Applies a private prose block without exposing private fields. */

@@ -660,10 +660,11 @@ function authoredTagSupport(
 function authoredExampleLabels(
   canonicalName: string | undefined,
   enabled: boolean,
+  hasDivider: boolean,
   doc: ReturnType<typeof parseDocComment>,
   exampleIndex: { value: number },
 ): readonly string[] | undefined {
-  if (canonicalName !== "example" || !enabled) return undefined;
+  if (canonicalName !== "example" || !enabled || !hasDivider) return undefined;
   const labels = doc.exampleLabels?.[exampleIndex.value];
   exampleIndex.value++;
   return labels;
@@ -749,7 +750,13 @@ function authoredDocTag(
   const canonicalName = definition?.canonicalName;
   const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
   const support = authoredTagSupport(definition, configuration, remarkKind);
-  const exampleLabels = authoredExampleLabels(canonicalName, support.enabled, doc, exampleIndex);
+  const exampleLabels = authoredExampleLabels(
+    canonicalName,
+    support.enabled,
+    block.header !== undefined,
+    doc,
+    exampleIndex,
+  );
   const headerText = authoredTagHeaderText(block);
   const start = base ? sourcePositionAt(raw, block.start, base) : undefined;
   const end = base ? sourcePositionAt(raw, block.end, base) : undefined;

@@ -571,12 +571,14 @@ test.each([
   {
     line: "@example",
     expected: "@example -",
+    body: "",
   },
   {
     line: "@example Keep this prose as the example body.",
     expected: "@example - Keep this prose as the example body.",
+    body: "Keep this prose as the example body.",
   },
-])("adds the required divider to a legacy example tag: $line", ({ line, expected }) => {
+])("adds the required divider to a legacy example tag: $line", ({ line, expected, body }) => {
   const source = ["/**", " * @component card", ` * ${line}`, " */", ".card {}"].join("\n");
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
@@ -585,9 +587,7 @@ test.each([
 
   expect(result.content).toContain(` * ${expected}`);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.examples.map((example) => example.text)).toEqual(
-    parseCssDocs(source)[0]?.examples.map((example) => example.text),
-  );
+  expect(parseCssDocs(result.content)[0]?.examples.map((example) => example.text)).toEqual([body]);
 });
 
 test("reports a divider-bearing legacy-looking example header for review", () => {

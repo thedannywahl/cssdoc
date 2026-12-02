@@ -3156,7 +3156,10 @@ function inspectMissingProseDividers(
     const range = sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) continue;
     if (
-      reviewedOrMigratedTags.some(({ start, end }) => range.start >= start && range.start < end)
+      reviewedOrMigratedTags.some(
+        ({ start, end }) =>
+          range.start >= start && (range.start < end || (start === end && range.start === start)),
+      )
     ) {
       continue;
     }
@@ -3247,6 +3250,8 @@ function inspectLegacyTagSyntax(source: string): SourceSyntaxInspection {
           ...safeTags.ranges,
           ...summaries.ranges,
           ...visibility.ranges,
+          ...examples.edits,
+          ...examples.issues,
         ]),
       ],
     };

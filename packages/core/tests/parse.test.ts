@@ -737,6 +737,18 @@ test("malformed example headers preserve bodies and their source spans", () => {
   }
 });
 
+test("undivided examples do not become bodies or mark later examples private", () => {
+  const raw = `/** @component card
+ * @example {@private} old example
+ * @example demo - Public example.
+ */`;
+  for (const parsed of [parseLiteDocComment(raw), parseFullDocComment(raw)]) {
+    expect(parsed.examples).toEqual(["Public example."]);
+    expect(parsed.exampleLabels).toEqual({ 0: ["demo"] });
+    expect(parsed.privateExamples ?? []).toEqual([]);
+  }
+});
+
 test("private example metadata is scoped to the header, including malformed headers", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @example docs, {@private} - malformed but private
@@ -1264,9 +1276,9 @@ test("unframed text retains a leading Markdown list marker when framing is disab
 });
 
 test("the parser preserves list markers in framed and unframed examples", () => {
-  const body = "@example\n* First\n  * Second";
+  const body = "@example -\n* First\n  * Second";
   expect(parseDocComment(body).examples).toEqual(["* First\n  * Second"]);
-  const css = "/**\n * @component list\n * @example\n * * First\n *   * Second\n */\n.list {}";
+  const css = "/**\n * @component list\n * @example -\n * * First\n *   * Second\n */\n.list {}";
   expect(parseCssDocs(css)[0]?.examples.map((example) => example.text)).toEqual([
     "* First\n  * Second",
   ]);
@@ -1542,7 +1554,7 @@ test("framing removes only one space after a marker and preserves tabs", () => {
 });
 
 test("the parser preserves tabs and CRLF on framed example lines", () => {
-  const raw = "/**\r\n * @example\r\n * First\r\n *\tTabbed\r\n *\r\n *  Spaced\r\n */";
+  const raw = "/**\r\n * @example -\r\n * First\r\n *\tTabbed\r\n *\r\n *  Spaced\r\n */";
   expect(parseDocComment(raw).examples).toEqual(["First\r\n\tTabbed\r\n\r\n Spaced"]);
 });
 
@@ -1688,7 +1700,7 @@ test("parses canonical modifier references and annotation punctuation", () => {
 
 test("example labels are metadata only when explicitly declared on the tag line", () => {
   const doc = parseDocComment(`/**
- * @example [docs](./docs)
+ * @example - [docs](./docs)
  * @example docs, interactive-demo -
  * ### Primary action
  * \\\`\\\`\\\`html
@@ -1711,7 +1723,7 @@ test("example labels are metadata only when explicitly declared on the tag line"
 test("legacy labels=[...] example headers are not parsed as 1.0 metadata", () => {
   const doc = parseDocComment("/**\n * @example labels=[docs]\n * Example.\n */");
   expect(doc.exampleLabels).toBeUndefined();
-  expect(doc.examples[0]).toContain("labels=[docs]");
+  expect(doc.examples).toEqual([]);
 });
 
 // A fixture mirroring the real generated output: authored @component doc comments delimit records; the
@@ -2290,7 +2302,7 @@ test("@example unescapes `\\`` so a fence authored inside a css template becomes
     "/**",
     " * @component alert",
     " * @summary An alert.",
-    " * @example",
+    " * @example -",
     " * Prose before.",
     " * \\`\\`\\`html",
     ' * <div class="alert"></div>',

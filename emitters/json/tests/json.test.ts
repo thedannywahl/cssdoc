@@ -144,11 +144,11 @@ test("public JSON omits inherited private-base prose while internal output retai
 
 test("public JSON projects metadata-free legacy examples", () => {
   const css = `/** @component visible
- * @example See {@link component:card}.
  * @example docs - See {@link component:card}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
   const index = createIndex(css);
+  index.entries[0].examples.unshift({ text: "See {@link component:card}." });
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const projected = parseModel(renderJson(index.entries, { lookupFor: () => lookup }));
   const visible = projected.find((entry) => entry.name === "visible")!;

@@ -19,7 +19,7 @@
  * @property --button-radius — The corner radius.
  * @remarks a11y - The button is accessible by default, but you can add `aria-label` or `aria-labelledby` to provide a more descriptive label for screen readers.
  * @since 1.0.0
- * @example
+ * @example -
  * ```html
  * <button class="button">Click me</button>
  * ```

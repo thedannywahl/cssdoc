@@ -528,7 +528,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
             uri,
             languageId: "css",
             version: 1,
-            text: '/** @component widget\n * @summary A widget.\n * @example\n * <button class="widget">Save</button>\n */\n.widget {}',
+            text: '/** @component widget\n * @summary A widget.\n * @example -\n * ```html\n * <button class="widget">Save</button>\n * ```\n */\n.widget {}',
           },
         },
       });

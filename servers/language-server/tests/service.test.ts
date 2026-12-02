@@ -808,7 +808,7 @@ test("embedded hover renders an escaped fenced @example: real fence, prose, unma
     "/**",
     " * @component alert",
     " * @summary An alert.",
-    " * @example",
+    " * @example -",
     " * Prose before.",
     " * " + f + "html",
     ' * <div class="${p}alert"></div>',

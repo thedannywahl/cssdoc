@@ -10,7 +10,7 @@
  * @property --tabs-active-color - Foreground colour for the selected tab.
  * @cssstate selected — The active tab (its panel is shown).
  * @cssstate disabled - Prevents interaction with a tab.
- * @example
+ * @example -
  * ```html
  * <div class="tabs">
  *   <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>

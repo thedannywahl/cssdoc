@@ -93,11 +93,10 @@ test.each([
 });
 
 test("private example links project to plain legacy-example text", () => {
-  const css = `/** @component visible
- * @example See {@link component:card}.
- */ .visible {}
+  const css = `/** @component visible */ .visible {}
 /** @component card {@private} */ .card {}`;
   const index = createIndex(css);
+  index.entries[0].examples.push({ text: "See {@link component:card}." });
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const markdown = renderEntry(index.entries[0], { lookupFor: () => lookup });
   expect(markdown).toContain("See reference.");
@@ -1054,13 +1053,13 @@ test("@structure @variant: Subcomponents scans across all variants", () => {
   expect(md).toContain("- [badge](./badge.md)");
 });
 
-test("@example: a fenced block renders as Markdown verbatim; bare code is auto-wrapped", () => {
+test("@example: fenced code and prose retain their Markdown interpretation", () => {
   const fenced = parseCssDocs(
     [
       "/**",
       " * @component alert",
       " * @summary An alert.",
-      " * @example",
+      " * @example -",
       " * Prose before.",
       " * ```html",
       ' * <div class="alert"></div>',
@@ -1080,13 +1079,13 @@ test("@example: a fenced block renders as Markdown verbatim; bare code is auto-w
       "/**",
       " * @component b",
       " * @summary B.",
-      " * @example",
+      " * @example -",
       ' * <b class="b"></b>',
       " */",
       ".b {}",
     ].join("\n"),
   )[0];
-  expect(renderEntry(bare)).toContain('```html\n<b class="b"></b>\n```'); // fence-less code gets wrapped
+  expect(renderEntry(bare)).toContain('&lt;b class="b">&lt;/b>');
 });
 
 test("renders a Pseudo-elements section from derived + @pseudo pseudo-elements", () => {

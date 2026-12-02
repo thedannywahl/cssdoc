@@ -117,6 +117,19 @@ test.each(["interaction", "alias"])("rejects standalone @%s", (tag) => {
   );
 });
 
+test("reports an undivided example without corrupting subsequent example labels", () => {
+  const idx = createIndex(`/** @component card
+ * @example {@private} old example
+ * @example demo - Public example.
+ */ .card {}`);
+  expect(lintModel(idx)).toContainEqual(
+    expect.objectContaining({ rule: "missing-prose-divider", tag: "example" }),
+  );
+  expect(idx.entries[0].examples).toMatchObject([{ text: "Public example.", labels: ["demo"] }]);
+  const examples = idx.records[0].authoredDocTags?.filter((tag) => tag.name === "example");
+  expect(examples?.map((tag) => tag.exampleLabels)).toEqual([undefined, ["demo"]]);
+});
+
 test("authored tag diagnostics preserve source and don't alter parsed remarks", () => {
   const source = `/**
  * @component button - A button.
@@ -3155,7 +3168,7 @@ test("hoverForClass: a fenced @example renders as Markdown verbatim (prose + cod
       "/**",
       " * @component alert",
       " * @summary An alert.",
-      " * @example",
+      " * @example -",
       " * Prose before.",
       " * ```html",
       ' * <div class="alert"></div>',
@@ -3877,8 +3890,10 @@ test("component hover card: full renders every present facet, compact shows coun
     " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
     " * @part .button__icon — A leading glyph.",
     " * @property --button-radius — The corner radius.",
-    " * @example",
+    " * @example -",
+    " * ```html",
     ' * <button class="button">Save</button>',
+    " * ```",
     " */",
     ".button {}",
     ".button--secondary {}",
@@ -3920,8 +3935,10 @@ test("portable component hovers retain sections and examples without VS Code mar
 /** @component button
  * @summary Click to submit.
  * @modifier button--quiet — A quieter action.
- * @example
+ * @example -
+ * \`\`\`html
  * <button class="button">Save</button>
+ * \`\`\`
  */
 .button {}
 .button--quiet {}
