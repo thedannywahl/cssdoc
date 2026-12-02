@@ -75,7 +75,12 @@ import type {
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
 import { parseReference } from "./reference.ts";
-import { matchSelectorSubject, modifiersMatchingSelector, selectorKey } from "./selectors.ts";
+import {
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+  scopeKey,
+  selectorKey,
+} from "./selectors.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -1656,9 +1661,15 @@ function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
 /** Merges scope-tag prose only when its subject identifies one AST-derived occurrence. */
 function mergeScopeDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const authored of doc.scopes) {
-    const matches = authored.prelude
-      ? acc.scopes.filter((scope) => scope.prelude === authored.prelude)
-      : acc.scopes;
+    let matches = acc.scopes;
+    if (authored.prelude) {
+      const key = scopeKey(authored.prelude);
+      if (key.status !== "valid") continue;
+      matches = acc.scopes.filter((scope) => {
+        const candidate = scopeKey(scope.prelude);
+        return candidate.status === "valid" && candidate.key === key.key;
+      });
+    }
     if (matches.length === 1 && authored.description?.trim()) {
       matches[0].description = authored.description;
     }

@@ -3834,6 +3834,23 @@ test("@scope tags do not create scope entries without CSS", () => {
   expect(entry.scopes).toEqual([]);
 });
 
+test("@scope prose matches equivalent CSS preludes without selecting ambiguous occurrences", () => {
+  const [entry] = parseCssDocs(
+    `/**\n * @component card\n * @scope (.card) to (.content) - Card scope.\n */\n` +
+      `@scope ( .card )  to ( .content ) { .card {} }`,
+  );
+  expect(entry.scopes).toEqual([
+    { prelude: "( .card )  to ( .content )", description: "Card scope." },
+  ]);
+
+  const [ambiguous] = parseCssDocs(
+    `/**\n * @component card\n * @scope (.card) - Card scope.\n */\n` +
+      `@scope (.card) { .card {} }\n@scope ( .card ) { .card {} }`,
+  );
+  expect(ambiguous.scopes).toHaveLength(2);
+  expect(ambiguous.scopes.every((scope) => scope.description === undefined)).toBe(true);
+});
+
 test("authored at-rule surface descriptions do not create CSSOM entries", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component spinner\n * @function --missing — Missing function.\n` +

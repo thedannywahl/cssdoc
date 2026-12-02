@@ -12,7 +12,13 @@ import {
   type CssTokenConsumed,
   type ReferenceMemberKind,
 } from "@cssdoc/core";
-import { asciiLower, identifierKey, selectorKey, type SelectorKey } from "@cssdoc/core/selectors";
+import {
+  asciiLower,
+  identifierKey,
+  scopeKey,
+  selectorKey,
+  type SelectorKey,
+} from "@cssdoc/core/selectors";
 import {
   generate,
   ident,
@@ -803,48 +809,6 @@ export type ScopeMemberResolution =
       /** The authored subject is not a valid CSS scope prelude. */
       status: "invalid-subject";
     };
-
-/** Canonicalizes one root or limit selector list from a scope prelude. */
-function scopeComponent(
-  list: Extract<CssNode, { type: "Scope" }>["root"],
-): { status: "valid"; selectors: string[] | null } | { status: "invalid" | "unsupported" } {
-  if (!list) return { status: "valid", selectors: null };
-  if (list.type !== "SelectorList") return { status: "unsupported" };
-  const selectors: string[] = [];
-  for (const selector of list.children) {
-    if (selector.type !== "Selector") return { status: "unsupported" };
-    const key = selectorKey(generate(selector), "part");
-    if (key.status !== "valid") return key;
-    selectors.push(key.key);
-  }
-  return { status: "valid", selectors };
-}
-
-/** Parses a scope prelude and builds its canonical root/limit key. */
-function scopeKey(input: string): SelectorKey {
-  try {
-    const ast = parse(input, {
-      context: "atrulePrelude",
-      atrule: "scope",
-      onParseError(error) {
-        throw error;
-      },
-    });
-    if (ast.type !== "AtrulePrelude" || ast.children.size !== 1) return { status: "invalid" };
-    const scope = ast.children.first;
-    if (scope?.type !== "Scope") return { status: "unsupported" };
-    const components: Array<string[] | null> = [];
-    for (const list of [scope.root, scope.limit]) {
-      const component = scopeComponent(list);
-      if (component.status !== "valid") return { status: component.status };
-      components.push(component.selectors);
-    }
-    return { status: "valid", key: JSON.stringify(components) };
-  } catch (error) {
-    if (error instanceof SyntaxError) return { status: "invalid" };
-    throw error;
-  }
-}
 
 /** Cached scope prelude keys keyed by source occurrence. */
 const scopeOccurrenceKeys: OccurrenceKeyCache<SelectorKey> = new WeakMap();
