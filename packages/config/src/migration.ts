@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 
-import { AUTHOR_RULE_NAMES, RECORD_TAGS } from "@cssdoc/core/lite";
+import {
+  AUTHOR_RULE_NAMES,
+  LEGACY_RULE_ALIASES,
+  LEGACY_SCOPED_RULE_ALIASES,
+  RECORD_TAGS,
+} from "@cssdoc/core/lite";
 import {
   matchSelectorSubject,
   modifiersMatchingSelector,
@@ -165,22 +170,6 @@ const LEGACY_STRUCTURE_MEMBER_ARGUMENT: RegExp =
   /^[\w-]+(?::[\w-]+)?(?::(?:one-or-more|more):max-\d+|:max-\d+|:(?:optional|opt|many|one-or-more|more))?\s+private$/u;
 /** Matches numeric segments in a JSON pointer. */
 const INTEGER_PATH: RegExp = /^\d+$/u;
-/** Exact legacy directive renames that preserve rule scope. */
-const DIRECTIVE_RULE_RENAMES: Readonly<Record<string, string>> = {
-  "private-member-orphaned": "restricted-member-outside-structure",
-};
-/** Legacy directives whose 1.0 replacement has a narrower tag scope. */
-const SCOPED_DIRECTIVE_RULES: Readonly<Record<string, string>> = {
-  "name-not-in-css": "surface-not-found",
-  "undocumented-modifier": "undocumented-surface",
-  "undocumented-part": "undocumented-surface",
-  "undocumented-css-part": "undocumented-surface",
-  "member-of-unknown-component": "reference-not-found",
-  "members-unknown-component": "reference-not-found",
-  "affects-unknown-component": "reference-not-found",
-  "structure-unknown-record": "reference-not-found",
-  "structure-ambiguous-record": "ambiguous-reference",
-};
 /** Legacy prose tags with direct 1.0 remark-kind replacements. */
 const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
   usage: "usage",
@@ -194,6 +183,8 @@ const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
 const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["deprecated"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
+/** Exact legacy directive renames, indexed without inherited object properties. */
+const DIRECTIVE_RULE_RENAMES = new Map(Object.entries(LEGACY_RULE_ALIASES));
 /** Built-in tags that open a documented record. */
 const RECORD_TAG_NAME_SET: ReadonlySet<string> = new Set(Object.keys(RECORD_TAGS));
 
@@ -715,16 +706,31 @@ function migrateUnversionedConfig(
   return content;
 }
 
-/** Renames the legacy restriction rule in one general or file-scoped rule map. */
-function migrateRestrictionRuleMap(
+/** Renames exact legacy rules in one general or file-scoped rule map. */
+function migrateExactRuleMap(
   source: string,
   rules: Record<string, unknown>,
   jsonPath: JSONPath,
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): string {
-  const legacyRule = "private-member-orphaned";
-  const currentRule = "restricted-member-outside-structure";
+  let content = source;
+  for (const [legacyRule, currentRule] of Object.entries(LEGACY_RULE_ALIASES)) {
+    content = migrateExactRule(content, rules, jsonPath, path, issues, legacyRule, currentRule);
+  }
+  return content;
+}
+
+/** Migrates one exact rename, retaining conflicting declarations for review. */
+function migrateExactRule(
+  source: string,
+  rules: Record<string, unknown>,
+  jsonPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+  legacyRule: string,
+  currentRule: string,
+): string {
   if (!Object.hasOwn(rules, legacyRule)) return source;
   const legacySeverity = rules[legacyRule];
   if (Object.hasOwn(rules, currentRule)) {
@@ -745,22 +751,10 @@ function migrateRestrictionRuleMap(
   return removeValue(withCurrentRule, [...jsonPath, legacyRule]);
 }
 
-/** Legacy authoring rules that now share a generic rule with an explicit authored-tag scope. */
-const SCOPED_RULE_MIGRATIONS = {
-  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
-  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
-  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
-  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
-  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
-  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
-  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
-  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
-  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
-} as const;
 /** Legacy authoring IDs accepted by the config migration mappings. */
 const LEGACY_CONFIG_RULE_NAME_SET: ReadonlySet<string> = new Set([
-  "private-member-orphaned",
-  ...Object.keys(SCOPED_RULE_MIGRATIONS),
+  ...Object.keys(LEGACY_RULE_ALIASES),
+  ...Object.keys(LEGACY_SCOPED_RULE_ALIASES),
 ]);
 
 /** Moves one legacy rule setting into its equivalent generic, tag-scoped setting. */
@@ -774,7 +768,7 @@ function migrateScopedRuleMap(
   const { rules } = settings;
   if (!isRecord(rules)) return source;
   let content = source;
-  for (const [legacyRule, target] of Object.entries(SCOPED_RULE_MIGRATIONS)) {
+  for (const [legacyRule, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
     content = migrateScopedRule(
       content,
       rules,
@@ -795,7 +789,7 @@ function migrateScopedRule(
   rules: Record<string, unknown>,
   settings: Record<string, unknown>,
   legacyRule: string,
-  target: (typeof SCOPED_RULE_MIGRATIONS)[keyof typeof SCOPED_RULE_MIGRATIONS],
+  target: (typeof LEGACY_SCOPED_RULE_ALIASES)[string],
   settingsPath: JSONPath,
   path: string,
   issues: CssDocConfigMigrationIssue[],
@@ -831,7 +825,7 @@ function migrateScopedRule(
 /** Returns tag scopes that already define a different severity for the target rule. */
 function conflictingScopedTags(
   tagRules: Record<string, unknown>,
-  target: (typeof SCOPED_RULE_MIGRATIONS)[keyof typeof SCOPED_RULE_MIGRATIONS],
+  target: (typeof LEGACY_SCOPED_RULE_ALIASES)[string],
   severity: unknown,
 ): string[] {
   return target.tags.filter((tag) => {
@@ -862,13 +856,7 @@ function migrateRuleSettings(
   let content = source;
   for (const { value, path: settingsPath } of settings) {
     if (isRecord(value.rules)) {
-      content = migrateRestrictionRuleMap(
-        content,
-        value.rules,
-        [...settingsPath, "rules"],
-        path,
-        issues,
-      );
+      content = migrateExactRuleMap(content, value.rules, [...settingsPath, "rules"], path, issues);
     }
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
     reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
@@ -1097,13 +1085,13 @@ function inspectDirectiveRules(source: string): {
   for (const token of highlightDirectives(source)) {
     if (token.role !== "directiveRule") continue;
     const rule = source.slice(token.start, token.end);
-    const replacement = DIRECTIVE_RULE_RENAMES[rule];
+    const replacement = DIRECTIVE_RULE_RENAMES.get(rule);
     if (replacement !== undefined) {
       edits.push({ ...token, text: replacement });
       continue;
     }
-    if (Object.hasOwn(SCOPED_DIRECTIVE_RULES, rule)) {
-      const mappedRule = SCOPED_DIRECTIVE_RULES[rule];
+    if (Object.hasOwn(LEGACY_SCOPED_RULE_ALIASES, rule)) {
+      const mappedRule = LEGACY_SCOPED_RULE_ALIASES[rule].rule;
       issues.push({
         code: "ambiguous-rule-mapping",
         reason: `Directive rule "${rule}" maps to "${mappedRule}" with a broader generic scope; keeping the legacy name avoids suppressing diagnostics for unrelated tags.`,
@@ -2864,13 +2852,7 @@ function migrateHostRuleOptions(
 ): string {
   const { options, path: optionsPath } = location;
   if (!isRecord(options.rules)) return source;
-  let content = migrateRestrictionRuleMap(
-    source,
-    options.rules,
-    [...optionsPath, "rules"],
-    path,
-    issues,
-  );
+  let content = migrateExactRuleMap(source, options.rules, [...optionsPath, "rules"], path, issues);
   content = migrateScopedRuleMap(content, options, optionsPath, path, issues);
   reportAmbiguousAliasRule(content, options, optionsPath, path, issues);
   return content;

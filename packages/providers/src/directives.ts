@@ -15,7 +15,12 @@
  *
  * @module
  */
-import { AUTHOR_RULE_NAMES, RULE_CATALOG } from "@cssdoc/core/lite";
+import {
+  AUTHOR_RULE_NAMES,
+  LEGACY_RULE_ALIASES,
+  LEGACY_SCOPED_RULE_ALIASES,
+  RULE_CATALOG,
+} from "@cssdoc/core/lite";
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
@@ -49,24 +54,6 @@ const REASON_SEPARATOR = /\s-\s/u;
 const RULE_SEPARATOR = /[\s,]+/u;
 /** Finds individual rule identifiers in directive text. */
 const RULE = /[^\s,]+/gu;
-/** Legacy directive names retain their former precision when they target generic 1.0 rules. */
-const LEGACY_SCOPED_RULE_ALIASES: Readonly<
-  Record<string, { rule: string; tags: readonly string[] }>
-> = {
-  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
-  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
-  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
-  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
-  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
-  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
-  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
-  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
-  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
-};
-/** Exact one-to-one aliases for renamed rules. */
-const LEGACY_RULE_ALIASES: Readonly<Record<string, string>> = {
-  "private-member-orphaned": "restricted-member-outside-structure",
-};
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
 const AUTHOR_RULES: ReadonlySet<string> = new Set([
   ...AUTHOR_RULE_NAMES,

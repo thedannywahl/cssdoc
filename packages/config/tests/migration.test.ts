@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 
 import { parseCssDocs } from "@cssdoc/core";
+import { LEGACY_RULE_ALIASES, LEGACY_SCOPED_RULE_ALIASES } from "@cssdoc/core/lite";
+import { applyDirectives } from "@cssdoc/providers";
 import { parse, type ParseError } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
@@ -13,6 +15,50 @@ import {
 } from "../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+test("keeps legacy rule migration and directive scopes aligned with the catalog", () => {
+  for (const [legacy, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
+    const config = migrateConfigText(
+      JSON.stringify({ rules: { [legacy]: "error" } }),
+      migrationOptions,
+    );
+    for (const tag of target.tags) {
+      expect(parse(config.content)).toMatchObject({
+        ruleSeveritiesByTag: { [tag]: { [target.rule]: "error" } },
+      });
+      const source = `/* cssdoc-disable-next-line ${legacy} */\n.x {}`;
+      const diagnostic = {
+        aspect: "test",
+        rule: target.rule,
+        message: "test",
+        severity: "warning" as const,
+        tag,
+        span: { start: { line: 2, column: 1 }, end: { line: 2, column: 2 } },
+      };
+      expect(applyDirectives([diagnostic], source)).toEqual([]);
+      expect(applyDirectives([{ ...diagnostic, tag: "unrelated" }], source)).toHaveLength(1);
+    }
+    const directive = migrateCssDocDirectivesText(`/* cssdoc-disable ${legacy} */`, {
+      sourceVersion: "0.20.x",
+      path: "style.css",
+    });
+    expect(directive.report.files[0]?.issues).toContainEqual(
+      expect.objectContaining({ code: "ambiguous-rule-mapping" }),
+    );
+  }
+  for (const [legacy, target] of Object.entries(LEGACY_RULE_ALIASES)) {
+    const config = migrateConfigText(
+      JSON.stringify({ rules: { [legacy]: "error" } }),
+      migrationOptions,
+    );
+    expect(parse(config.content)).toMatchObject({ rules: { [target]: "error" } });
+    const directive = migrateCssDocDirectivesText(`/* cssdoc-disable ${legacy} */`, {
+      sourceVersion: "0.20.x",
+      path: "style.css",
+    });
+    expect(directive.content).toBe(`/* cssdoc-disable ${target} */`);
+  }
+});
 
 test("migrates CSS-backed positional part names and preserves ambiguous descendants for review", () => {
   const source = `/** @component card

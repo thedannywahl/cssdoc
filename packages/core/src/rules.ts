@@ -70,6 +70,26 @@ export type AuthorRuleId = {
   [K in RuleId]: (typeof RULE_CATALOG)[K]["applicability"] extends "authoring" | "both" ? K : never;
 }[RuleId];
 
+/** Legacy authoring rules renamed without changing their scope. */
+export const LEGACY_RULE_ALIASES: Readonly<Record<string, AuthorRuleId>> = {
+  "private-member-orphaned": "restricted-member-outside-structure",
+};
+
+/** Legacy authoring rules replaced by a rule scoped to specific authored tags. */
+export const LEGACY_SCOPED_RULE_ALIASES: Readonly<
+  Record<string, { rule: AuthorRuleId; tags: readonly string[] }>
+> = {
+  "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },
+  "undocumented-modifier": { rule: "undocumented-surface", tags: ["modifier"] },
+  "undocumented-part": { rule: "undocumented-surface", tags: ["part"] },
+  "undocumented-css-part": { rule: "undocumented-surface", tags: ["csspart"] },
+  "member-of-unknown-component": { rule: "reference-not-found", tags: ["memberOf"] },
+  "members-unknown-component": { rule: "reference-not-found", tags: ["member"] },
+  "affects-unknown-component": { rule: "reference-not-found", tags: ["affects"] },
+  "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
+  "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
+};
+
 /** Author-side rule IDs in their existing stable order. */
 export const AUTHOR_RULE_NAMES: readonly AuthorRuleId[] = /* @__PURE__ */ Object.keys(
   RULE_CATALOG,

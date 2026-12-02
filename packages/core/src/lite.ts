@@ -33,7 +33,13 @@ export { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from
 export type { DocCommentBlock, DocCommentSegment } from "./blocks.ts";
 export type { DocCommentHeaderAnalysis } from "./structure-boundaries.ts";
 export type { DocCommentProse } from "./prose-shared.ts";
-export { AUTHOR_RULE_NAMES, RULE_CATALOG, RULE_DEFAULT_SEVERITIES } from "./rules.ts";
+export {
+  AUTHOR_RULE_NAMES,
+  LEGACY_RULE_ALIASES,
+  LEGACY_SCOPED_RULE_ALIASES,
+  RULE_CATALOG,
+  RULE_DEFAULT_SEVERITIES,
+} from "./rules.ts";
 export type { AuthorRuleId, RuleId, RuleSeverity } from "./rules.ts";
 export { cssDocEntrySchema, cssDocSchema } from "./generated/model-schema.ts";
 export {
