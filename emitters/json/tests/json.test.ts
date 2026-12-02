@@ -106,6 +106,22 @@ test("renders missing links as labels with default options", () => {
   expect(JSON.stringify(entry)).not.toContain("{@link missing");
 });
 
+test("default public JSON retains resolved structured links on parsed prose", () => {
+  const entries = parseCssDocs(`/** @component button - 😀 See {@link card | details}.
+ * @example - Visit {@link url("https://example.test") | guide}.
+ */ .button {}
+/** @component card */ .card {}`);
+  const [entry] = parseModel(renderJson(entries));
+  const body = entry.prose?.find((item) => item.field === "summary");
+  expect(body?.links).toMatchObject([
+    { start: 7, label: "details", status: "resolved", target: { name: "card" } },
+  ]);
+  expect(body?.text.slice(body.links![0].start, body.links![0].end)).toBe("{@link card | details}");
+  expect(entry.examples[0].prose?.links).toMatchObject([
+    { label: "guide", target: { url: "https://example.test" }, status: "resolved" },
+  ]);
+});
+
 test("public JSON omits inherited private-base prose while internal output retains it", () => {
   const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
  * @example - Secret example.

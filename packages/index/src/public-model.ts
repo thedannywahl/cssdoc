@@ -176,7 +176,6 @@ function projectExamples(
                 `${sourcePath}.prose.text`,
                 origin,
                 original,
-                project,
                 options,
               ),
             },
@@ -209,7 +208,6 @@ function projectProseBodies(
       `prose[${proseIndices[i]}].text`,
       body.inheritedFrom,
       original,
-      project,
       options,
     ),
   }));
@@ -222,13 +220,21 @@ function projectBodyText(
   sourcePath: string,
   origin: CssDocEntry["inheritedFrom"],
   original: CssDocEntry,
-  project: ReturnType<typeof proseProjector>,
   options: PublicModelOptions,
 ) {
-  if (body.links !== undefined) {
-    return projectStructured(body.text, body.mode, sourcePath, path, origin, original, options);
-  }
-  return { text: project(body.text, path, body.mode, sourcePath, origin)! };
+  const result = projectStructured(
+    body.text,
+    body.mode,
+    sourcePath,
+    path,
+    origin,
+    original,
+    options,
+  );
+  return {
+    text: result.text,
+    ...(body.links !== undefined || result.links.length > 0 ? { links: result.links } : {}),
+  };
 }
 
 /** Projects repeatable prose with its original index and source. */
