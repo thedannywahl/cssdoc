@@ -5,6 +5,7 @@ import { CssDocConfiguration } from "../src/configuration.ts";
 import {
   parsePlainDocComment,
   parseStructure,
+  recordNameOf,
   splitModifierArg,
   splitPartArg,
 } from "../src/grammar.ts";
@@ -21,6 +22,14 @@ test("parses slot and deprecation dividers without retaining them in the model",
   expect(doc.slots.get("")).toBe("Unnamed slot.");
   expect(doc.slots.has("default -")).toBe(false);
   expect(doc.deprecated).toBe("Use the new card.");
+});
+
+test("record metadata does not become the record name", () => {
+  const raw = `/** @component {@private} button - Internal. */`;
+  const doc = parsePlainDocComment(raw);
+  expect(doc.component).toBe("button");
+  expect(doc.visibility).toBe("internal");
+  expect(recordNameOf(raw)).toBe("button");
 });
 
 test("shares one parsed description across a comma-separated layer list", () => {

@@ -48,7 +48,6 @@ import {
   POUND_CHAR,
   BRACKET_OPEN_CHAR,
   BRACKET_CLOSE_CHAR,
-  AT,
   AT_CHAR,
   BRACE_OPEN_CHAR,
   CARRIAGE_RETURN_CHAR,
@@ -717,7 +716,7 @@ function applySupportedDocBlock(
   const { doc, raw, ownership, configuration, parse } = context;
   const { definition, rest } = tag;
   if (definition.syntaxKind === "record") {
-    doc.component = rest.split(WHITESPACE)[0];
+    doc.component = recordNameFromHeader(rest, configuration);
     doc.kind = definition.recordKind;
     if (body) {
       doc.summary = body.text;
@@ -801,6 +800,15 @@ function supportedBlockTag(
   const definition = configuration.tryGetTagDefinition(tagName);
   if (!definition || !configuration.isTagSupported(definition)) return undefined;
   return { tagName, text, rest: text.trim(), definition };
+}
+
+/** Removes record metadata before reading the record name from its header. */
+function recordNameFromHeader(rest: string, configuration: CssDocConfiguration): string {
+  const { query } = splitQuery(rest);
+  const metadata = scanInlineMetadata(query, configuration).filter(
+    (tag) => tag.tag === "private" && tag.closed,
+  );
+  return removeHeaderMetadata(query, metadata).trim().split(WHITESPACE)[0] ?? "";
 }
 
 /** One descriptor value and source range from a property header. */
@@ -1425,22 +1433,13 @@ export function recordNameOf(
   commentText: string,
   configuration?: CssDocConfiguration,
 ): string | undefined {
-  const tagNames = configuration
-    ? configuration.supportedTagDefinitions
-        .filter((d) => d.syntaxKind === "record")
-        .map((d) => d.tagNameWithoutAt)
-    : Object.keys(RECORD_TAGS);
-  if (tagNames.length === 0) return undefined;
-  const RECORD_TAG: RegExp = new RegExp(
-    String.raw`^${AT.source}(?:${tagNames.map((tag) => RegExp.escape(tag)).join("|")})\s+(\S+)`,
-    "u",
-  );
-  for (const block of collectDocCommentBlocks(
-    commentText,
-    configuration ?? new CssDocConfiguration(),
-  )) {
-    const match = block.text.match(RECORD_TAG);
-    if (match) return match[1];
+  const activeConfiguration = configuration ?? new CssDocConfiguration();
+  for (const block of collectDocCommentBlocks(commentText, activeConfiguration)) {
+    const tag = supportedBlockTag(block, activeConfiguration);
+    if (tag?.definition.syntaxKind === "record") {
+      const name = recordNameFromHeader(tag.rest, activeConfiguration);
+      if (name) return name;
+    }
   }
   return undefined;
 }
