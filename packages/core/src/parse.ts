@@ -73,15 +73,14 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
+import { queryKey, supportsKey } from "./query-normalization.ts";
 import { parseReference } from "./reference.ts";
 import {
   matchSelectorSubject,
   modifiersMatchingSelector,
-  queryKey,
   scopeKey,
   selectorKey,
-  supportsKey,
-} from "./selectors.ts";
+} from "./selector-normalization.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;

@@ -252,7 +252,9 @@
           "packages/core/src/full-grammar.ts",
           "packages/core/src/prose.ts",
           "packages/core/src/prose-links.ts",
+          "packages/core/src/query-normalization.ts",
           "packages/core/src/schema.ts",
+          "packages/core/src/selector-normalization.ts",
           "packages/core/src/selectors.ts",
         ],
         "publicFiles": [
