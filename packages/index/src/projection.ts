@@ -194,6 +194,83 @@ export function resolveEntryProseLinks(
   };
 }
 
+/** Determines whether a resolved link can retain its target in public output. */
+function publicLinkTarget(
+  link: ResolvedProseLink,
+  lookup: ReferenceLookup,
+  providerId: string | undefined,
+): ResolvedProseLink["target"] | undefined {
+  if (link.status !== "resolved") return undefined;
+  if ("url" in link.target) return link.target;
+  const reference = link.target;
+  if (referenceVisibility(reference, lookup) !== "public") return undefined;
+  if (!providerId) return reference;
+  if (reference.scope.kind === "provider") return undefined;
+  return {
+    ...reference,
+    scope: {
+      kind: "provider",
+      providerId,
+      ...(reference.scope.kind === "source" ? { sourceKey: reference.scope.sourceKey } : {}),
+    },
+  };
+}
+
+/**
+ * Project links and rebase their offsets after private or unavailable targets become labels.
+ *
+ * A provider's unqualified references are rebased to its consumer-side provider ID. References
+ * to another provider can't be safely rebased and are retained only as literal labels.
+ *
+ * @param text - Authored prose.
+ * @param mode - Effective prose mode.
+ * @param lookup - Lookup in the author's source context.
+ * @param options - Optional provider identity, vocabulary, and literal-text encoding.
+ * @returns Public prose and its remaining structured links.
+ */
+export function projectResolvedProse(
+  text: string,
+  mode: "plain" | "markdown",
+  lookup: ReferenceLookup,
+  options: {
+    providerId?: string;
+    configuration?: CssDocConfiguration;
+    literalText?: (text: string) => string;
+  } = {},
+): { text: string; links: ResolvedProseLink[] } {
+  const configuration = options.configuration ?? new CssDocConfiguration();
+  const { links } = resolveProseLinks(text, mode, lookup, configuration);
+  const protectedRanges =
+    mode === "markdown" ? markdownCodeRanges(text, configuration) : fencedProseRanges(text);
+  const tags = new Map(
+    scanInlineTagsOutsideCode(text, protectedRanges, configuration)
+      .filter((tag) => tag.tag === "link")
+      .map((tag) => [tag.start, tag]),
+  );
+  const publicLinks: ResolvedProseLink[] = [];
+  let cursor = 0;
+  let output = "";
+  for (const link of links) {
+    output += text.slice(cursor, link.start);
+    const tag = tags.get(link.start);
+    if (!tag) throw new Error("Resolved link is missing its authored tag.");
+    const parsed = parseInlineLink(text, tag);
+    if (!parsed.ok) throw new Error("Resolved link has invalid authored syntax.");
+    const target = publicLinkTarget(link, lookup, options.providerId);
+    if (target) {
+      const start = output.length;
+      output += text.slice(link.start, link.end);
+      publicLinks.push({ ...link, start, end: output.length, target });
+    } else {
+      const label = parsed.label ?? (link.status === "missing" ? link.label : "reference");
+      output += options.literalText?.(label) ?? label;
+    }
+    cursor = link.end;
+  }
+  output += text.slice(cursor);
+  return { text: output, links: publicLinks };
+}
+
 /** Resolves record visibility, treating unresolved record-like names as unavailable. */
 function recordVisibility(
   reference: CssDocReference,

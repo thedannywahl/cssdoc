@@ -14,6 +14,7 @@ import {
   projectPublicModel,
   projectPublicSnapshot,
   projectPrivateLinksInLookup,
+  projectResolvedProse,
   referenceVisibility,
   resolveContainerMemberReference,
   resolveEntryProseLinks,
@@ -870,6 +871,33 @@ test("inheritance graph treats provider snapshots as resolved leaves", () => {
     providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
   });
   expect(broken.get(child)).toEqual({ status: "missing" });
+});
+
+test("projects private and unavailable links and rebases public provider links", () => {
+  const index = createIndex(
+    "/** @component public */ .public {}\n/** @component secret {@private} */ .secret {}",
+    { file: "vendor.css" },
+  );
+  const lookup = { workspace: { complete: true, sources: [{ index, sourceKey: "vendor.css" }] } };
+  const text =
+    '😀 {@link secret | detail} {@link missing} {@link source("vendor.css")::component:public} {@link url("https://example.com") | Guide}';
+  const projected = projectResolvedProse(text, "markdown", lookup, { providerId: "ui" });
+  expect(projected.text).toBe(
+    '😀 detail missing {@link source("vendor.css")::component:public} {@link url("https://example.com") | Guide}',
+  );
+  expect(projected.links).toMatchObject([
+    {
+      label: "public",
+      target: {
+        scope: { kind: "provider", providerId: "ui", sourceKey: "vendor.css" },
+        name: "public",
+      },
+    },
+    { label: "Guide", target: { url: "https://example.com" } },
+  ]);
+  for (const link of projected.links) {
+    expect(projected.text.slice(link.start, link.end).startsWith("{@link ")).toBe(true);
+  }
 });
 
 test("resolves inherited prose links using each original provider context", () => {

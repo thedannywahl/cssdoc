@@ -99,6 +99,7 @@ export { mergeProjectInheritance, resolveInheritanceGraph } from "./inheritance.
 export type { InheritanceResolution } from "./inheritance.ts";
 export {
   projectPrivateLinksInLookup,
+  projectResolvedProse,
   referenceVisibility,
   resolveEntryProseLinks,
   resolveProseLinks,
