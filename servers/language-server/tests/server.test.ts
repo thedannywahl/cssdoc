@@ -346,6 +346,69 @@ test("content refresh skips discovery while a queued watched change still discov
   }
 });
 
+test("content refresh rebuilds only the affected project scope", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-refresh-scope-"));
+  const alphaDir = join(dir, "alpha");
+  const betaDir = join(dir, "beta");
+  mkdirSync(alphaDir);
+  mkdirSync(betaDir);
+  const alphaConfig = join(alphaDir, "cssdoc.json");
+  const betaConfig = join(betaDir, "cssdoc.json");
+  const alpha = join(alphaDir, "style.css");
+  const beta = join(betaDir, "style.css");
+  const alphaUri = pathToFileURL(alpha).href;
+  const betaUri = pathToFileURL(beta).href;
+  const alphaText = "/** @component alpha */\n.alpha {}";
+  const betaText = "/** @component beta */\n.beta {}";
+  writeFileSync(alphaConfig, '{"configVersion": 1, "sources": ["*.css"]}');
+  writeFileSync(betaConfig, '{"configVersion": 1, "sources": ["*.css"]}');
+  writeFileSync(alpha, alphaText);
+  writeFileSync(beta, betaText);
+  const resolve = vi.spyOn(configApi, "resolveProviders");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: alphaUri, languageId: "css", version: 1, text: alphaText },
+    });
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: betaUri, languageId: "css", version: 1, text: betaText },
+    });
+    await vi.waitFor(() =>
+      expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything()),
+    );
+    await delay(250);
+    resolve.mockClear();
+
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri: alphaUri, version: 2 },
+      contentChanges: [{ text: "/** @component alpha-updated */\n.alpha-updated {}" }],
+    });
+    await vi.waitFor(() =>
+      expect(resolve).toHaveBeenCalledWith(
+        expect.objectContaining({ filePath: alphaConfig }),
+        expect.anything(),
+      ),
+    );
+    expect(resolve.mock.calls.map(([config]) => config.filePath)).toEqual([alphaConfig]);
+    await client.sendRequest("shutdown");
+  } finally {
+    resolve.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
 test("unselected documents use an incomplete reference scope", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-unselected-"));
   const file = join(dir, "outside.css");
@@ -803,6 +866,10 @@ test("the source server handles LSP requests and document lifecycle over streams
 
 test("the source server applies workspace settings and registers watchers", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-settings-"));
+  writeFileSync(
+    join(dir, "cssdoc.json"),
+    '{"configVersion": 1, "sources": ["components/**/*.vue"]}',
+  );
   const uri = pathToFileURL(dir).href;
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -834,7 +901,10 @@ test("the source server applies workspace settings and registers watchers", asyn
         workspace: {
           configuration: true,
           workspaceFolders: true,
-          didChangeWatchedFiles: { dynamicRegistration: true },
+          didChangeWatchedFiles: {
+            dynamicRegistration: true,
+            relativePatternSupport: true,
+          },
         },
       },
     });
@@ -843,6 +913,10 @@ test("the source server applies workspace settings and registers watchers", asyn
       expect(configurations.length).toBeGreaterThan(0);
       expect(registrations.length).toBeGreaterThan(0);
     });
+    const watcherRegistration = JSON.stringify(registrations);
+    expect(watcherRegistration).toContain("components/**/*.vue");
+    expect(watcherRegistration).toContain("**/cssdoc.json");
+    expect(watcherRegistration).not.toContain("**/*.{css,scss,less,vue");
     await client.sendNotification("workspace/didChangeConfiguration", { settings: {} });
     await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(1));
     await client.sendNotification("workspace/didChangeWorkspaceFolders", {

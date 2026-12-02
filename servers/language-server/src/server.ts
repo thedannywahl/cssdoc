@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   CssDocConfigFile,
+  CSSDOC_CONFIG_FILENAMES,
   createProjectLoader,
   discoverProjectSources,
   findConfigFile,
@@ -35,6 +36,7 @@ import {
   ProposedFeatures,
   TextDocumentSyncKind,
   TextDocuments,
+  type DidChangeWatchedFilesParams,
   createConnection,
 } from "vscode-languageserver/node";
 
@@ -64,6 +66,14 @@ interface ScopeGroup {
   files: string[];
 }
 
+/** A watcher glob, either workspace-wide or scoped to a relative base URI. */
+type WatchPattern = string | { baseUri: string; pattern: string };
+
+/** Rejects workspace-relative globs that could escape their configured root. */
+function isSafeWatcherPattern(pattern: string): boolean {
+  return !isAbsolute(pattern) && !pattern.replaceAll("\\", "/").split("/").includes("..");
+}
+
 /** Connects LSP requests and workspace events to the shared CSSDoc language service. */
 class LanguageServer {
   private readonly connection = createConnection(ProposedFeatures.all);
@@ -75,6 +85,8 @@ class LanguageServer {
   private readonly hoverFilters = new Map<string, ExampleFilter | null>();
 
   private readonly configFiles = new Map<string, CssDocConfigFile>();
+
+  private readonly scopeCache = new Map<string, ConfigScope>();
 
   private readonly loadProject = createProjectLoader();
 
@@ -96,6 +108,8 @@ class LanguageServer {
 
   private watchFiles = false;
 
+  private supportsRelativePatterns = false;
+
   private watchWorkspaceFolders = false;
 
   private supportsConfiguration = false;
@@ -105,6 +119,12 @@ class LanguageServer {
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   private refreshNeedsDiscovery = false;
+
+  private refreshAllScopes = false;
+
+  private refreshWatcherRegistration = false;
+
+  private readonly refreshPaths = new Set<string>();
 
   private readonly validationTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -233,30 +253,55 @@ class LanguageServer {
     }
   }
 
-  private readonly rebuild = (): void => {
-    // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
-    // a config per package gets one scope per config — each with its own convention/severities/naming.
-    const groups = new Map<string, ScopeGroup>();
-    this.addWorkspaceScopeGroups(groups);
-    this.addCssScopeGroups(groups);
-    if (groups.size === 0) {
-      this.scopeKeys.clear();
-      this.configFiles.clear();
-      this.reportedConfigErrors.clear();
-      this.reportedProjectErrors.clear();
-      this.service.setScopes([
-        {
-          dir: "",
-          perFileOnly: true,
-          index: createIndex(""),
-          severities: resolveRuleSeverities(),
-          naming: {},
-        },
-      ]);
-      return;
+  private readonly resetScopes = (): void => {
+    this.scopeKeys.clear();
+    this.scopeCache.clear();
+    this.configFiles.clear();
+    this.reportedConfigErrors.clear();
+    this.reportedProjectErrors.clear();
+    this.service.setScopes([
+      {
+        dir: "",
+        perFileOnly: true,
+        index: createIndex(""),
+        severities: resolveRuleSeverities(),
+        naming: {},
+      },
+    ]);
+  };
+
+  private readonly selectScopesToRefresh = (
+    groups: Map<string, ScopeGroup>,
+    affectedPaths?: readonly string[],
+  ): { rebuildAll: boolean; affectedKeys: Set<string> } => {
+    let rebuildAll = affectedPaths === undefined;
+    const affectedKeys = new Set<string>();
+    for (const path of affectedPaths ?? []) {
+      const matchingKeys = [...groups].flatMap(([key, group]) =>
+        group.files.includes(path) || group.configFile.filePath === path ? [key] : [],
+      );
+      if (matchingKeys.length === 0) rebuildAll = true;
+      for (const key of matchingKeys) affectedKeys.add(key);
     }
-    this.scopeKeys = new Set(groups.keys());
-    this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
+    return { rebuildAll, affectedKeys };
+  };
+
+  private readonly updateScopeCache = (
+    groups: Map<string, ScopeGroup>,
+    rebuildAll: boolean,
+    affectedKeys: Set<string>,
+  ): void => {
+    for (const [key, group] of groups) {
+      if (rebuildAll || affectedKeys.has(key) || !this.scopeCache.has(key)) {
+        this.scopeCache.set(key, this.createScope(group));
+      }
+    }
+    for (const key of this.scopeCache.keys()) {
+      if (!groups.has(key)) this.scopeCache.delete(key);
+    }
+  };
+
+  private readonly cleanInactiveConfigState = (groups: Map<string, ScopeGroup>): void => {
     const activeConfigs = new Set([...groups.values()].map((group) => group.configFile.filePath));
     for (const path of this.configFiles.keys()) {
       if (!activeConfigs.has(path) && !this.rootFor(path)) this.configFiles.delete(path);
@@ -264,6 +309,43 @@ class LanguageServer {
     for (const path of this.reportedConfigErrors.keys()) {
       if (!activeConfigs.has(path)) this.reportedConfigErrors.delete(path);
     }
+  };
+
+  private readonly rebuild = (affectedPaths?: readonly string[]): Set<string> => {
+    // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
+    // a config per package gets one scope per config — each with its own convention/severities/naming.
+    const groups = new Map<string, ScopeGroup>();
+    this.addWorkspaceScopeGroups(groups);
+    this.addCssScopeGroups(groups);
+    if (groups.size === 0) {
+      this.resetScopes();
+      return new Set();
+    }
+    this.scopeKeys = new Set(groups.keys());
+    const { rebuildAll, affectedKeys } = this.selectScopesToRefresh(groups, affectedPaths);
+    this.updateScopeCache(groups, rebuildAll, affectedKeys);
+    this.service.setScopes([...groups.keys()].map((key) => this.scopeCache.get(key)!));
+    this.cleanInactiveConfigState(groups);
+    return rebuildAll ? new Set(groups.keys()) : affectedKeys;
+  };
+
+  private readonly scopeKeyForPath = (path: string): string => {
+    const root = this.rootFor(path);
+    const config = this.configForFolder(dirname(path));
+    const dir = config.fileNotFound ? (root ?? "") : dirname(config.filePath);
+    return `${root ?? ""}\0${dir}`;
+  };
+
+  private readonly watchedFilesChanged = (event: DidChangeWatchedFilesParams): void => {
+    const configChanged = event.changes.some(
+      ({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"),
+    );
+    if (configChanged) this.configFiles.clear();
+    const paths = event.changes.flatMap(({ uri }) => {
+      const path = fsPathOf(uri);
+      return path ? [path] : [];
+    });
+    this.scheduleRefresh(true, paths.length > 0 ? paths : undefined, configChanged);
   };
 
   private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
@@ -544,34 +626,123 @@ class LanguageServer {
     );
   };
 
-  private readonly scheduleRefresh = (discover = true): void => {
+  private readonly scheduleRefresh = (
+    discover = true,
+    changedPaths?: readonly string[],
+    reregisterWatchers = false,
+  ): void => {
     this.refreshNeedsDiscovery ||= discover;
+    this.refreshWatcherRegistration ||= reregisterWatchers;
+    if (changedPaths === undefined) this.refreshAllScopes = true;
+    else for (const path of changedPaths) this.refreshPaths.add(path);
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
       const needsDiscovery = this.refreshNeedsDiscovery;
+      const refreshAll = this.refreshAllScopes;
+      const needsWatcherRegistration = this.refreshWatcherRegistration;
+      const pathsToRefresh = refreshAll ? undefined : [...this.refreshPaths];
       this.refreshNeedsDiscovery = false;
+      this.refreshAllScopes = false;
+      this.refreshWatcherRegistration = false;
+      this.refreshPaths.clear();
       if (needsDiscovery) this.discover();
-      this.hoverFilters.clear();
-      this.rebuild();
+      if (needsWatcherRegistration) void this.registerWatchers();
+      const affectedScopes = this.rebuild(pathsToRefresh);
       for (const doc of this.documents.all()) {
-        this.cancelValidation(doc.uri);
-        this.validate(doc);
+        const path = fsPathOf(doc.uri);
+        if (refreshAll || (path && affectedScopes.has(this.scopeKeyForPath(path)))) {
+          this.hoverFilters.delete(doc.uri);
+          this.cancelValidation(doc.uri);
+          this.validate(doc);
+        }
       }
     }, 200);
+  };
+
+  private readonly addWatcherPattern = (
+    patterns: Map<string, { baseUri: string; pattern: string }>,
+    root: string,
+    pattern: string,
+  ): void => {
+    const baseUri = pathToFileURL(root).href;
+    patterns.set(`${baseUri}\0${pattern}`, { baseUri, pattern });
+  };
+
+  private readonly addExtendedConfigPatterns = (
+    patterns: Map<string, { baseUri: string; pattern: string }>,
+    root: string,
+    config: CssDocConfigFile,
+  ): void => {
+    const pending = [...config.extendsFiles];
+    const seen = new Set<string>();
+    while (pending.length > 0) {
+      const extended = pending.pop();
+      if (!extended || seen.has(extended.filePath)) continue;
+      seen.add(extended.filePath);
+      const extendedPath = relative(root, extended.filePath).split(sep).join("/");
+      if (!extendedPath.startsWith("../") && extendedPath !== "..") {
+        this.addWatcherPattern(patterns, root, extendedPath);
+      } else {
+        this.addWatcherPattern(
+          patterns,
+          dirname(extended.filePath),
+          extended.filePath.split(sep).at(-1) ?? "",
+        );
+      }
+      pending.push(...extended.extendsFiles);
+    }
+  };
+
+  private readonly addConfigWatcherPatterns = (
+    patterns: Map<string, { baseUri: string; pattern: string }>,
+    root: string,
+    config: CssDocConfigFile,
+  ): void => {
+    const prefix = relative(root, dirname(config.filePath)).split(sep).join("/");
+    const addConfigPattern = (pattern: string): void => {
+      if (!isSafeWatcherPattern(pattern)) return;
+      this.addWatcherPattern(patterns, root, [prefix, pattern].filter(Boolean).join("/"));
+    };
+    for (const pattern of config.sources ?? ["**/*.css"]) addConfigPattern(pattern);
+    for (const provider of config.providers) {
+      if (provider.path.startsWith(".")) addConfigPattern(provider.path);
+    }
+    this.addExtendedConfigPatterns(patterns, root, config);
+  };
+
+  private readonly addWorkspaceWatcherPatterns = (
+    patterns: Map<string, { baseUri: string; pattern: string }>,
+    root: string,
+  ): void => {
+    for (const filename of CSSDOC_CONFIG_FILENAMES) {
+      this.addWatcherPattern(patterns, root, `**/${filename}`);
+    }
+    if (!findConfigFile(root)) this.addWatcherPattern(patterns, root, "**/*.css");
+    for (const config of this.configFiles.values()) {
+      if (this.rootFor(config.filePath) === root) {
+        this.addConfigWatcherPatterns(patterns, root, config);
+      }
+    }
+  };
+
+  private readonly watcherPatterns = (): WatchPattern[] => {
+    if (!this.supportsRelativePatterns || this.workspaceRoots.length === 0) {
+      return ["**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}"];
+    }
+    const patterns = new Map<string, { baseUri: string; pattern: string }>();
+    for (const root of this.workspaceRoots) this.addWorkspaceWatcherPatterns(patterns, root);
+    return [...patterns.values()];
   };
 
   private readonly registerWatchers = async (): Promise<void> => {
     if (!this.watchFiles) return;
     const generation = ++this.watcherGeneration;
-    const patterns = new Set([
-      "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}",
-    ]);
     try {
       const registration = await this.connection.client.register(
         DidChangeWatchedFilesNotification.type,
         {
-          watchers: [...patterns].map((globPattern) => ({ globPattern })),
+          watchers: this.watcherPatterns().map((globPattern) => ({ globPattern })),
         },
       );
       if (generation !== this.watcherGeneration) {
@@ -605,8 +776,7 @@ class LanguageServer {
         this.clientSettings = parseClientSettings(values[0]);
         this.folderSettings.clear();
       }
-      void this.registerWatchers();
-      this.scheduleRefresh();
+      this.scheduleRefresh(true, undefined, true);
     } catch (error) {
       this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
     }
@@ -623,6 +793,7 @@ class LanguageServer {
       );
       this.configureWorkspaceCapabilities(
         params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration,
+        params.capabilities.workspace?.didChangeWatchedFiles?.relativePatternSupport,
         params.capabilities.workspace?.workspaceFolders,
         params.capabilities.workspace?.configuration,
       );
@@ -663,10 +834,12 @@ class LanguageServer {
 
   private configureWorkspaceCapabilities(
     dynamicFileWatch: boolean | undefined,
+    relativePatternSupport: boolean | undefined,
     workspaceFolders: boolean | undefined,
     configuration: boolean | undefined,
   ): void {
     this.watchFiles = dynamicFileWatch === true;
+    this.supportsRelativePatterns = relativePatternSupport === true;
     this.watchWorkspaceFolders = workspaceFolders === true;
     this.supportsConfiguration = configuration === true;
   }
@@ -710,8 +883,7 @@ class LanguageServer {
           this.removeWorkspaceFolders(event.removed);
           for (const folder of event.added) this.addWorkspaceFolder(folder.uri);
           void this.requestConfiguration();
-          void this.registerWatchers();
-          this.scheduleRefresh();
+          this.scheduleRefresh(true, undefined, true);
         });
       }
       void this.registerWatchers();
@@ -751,8 +923,7 @@ class LanguageServer {
         this.clientSettings = parseClientSettings(
           settings && "cssdoc" in settings ? settings.cssdoc : undefined,
         );
-        void this.registerWatchers();
-        this.scheduleRefresh();
+        this.scheduleRefresh(true, undefined, true);
       } catch (error) {
         this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
       }
@@ -774,30 +945,35 @@ class LanguageServer {
     this.documents.onDidChangeContent((e) => {
       this.scheduleValidation(e.document.uri);
       const path = fsPathOf(e.document.uri);
-      if (path && this.cssPaths.includes(path)) this.scheduleRefresh(false);
+      if (path && this.cssPaths.includes(path)) this.scheduleRefresh(false, [path]);
     });
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);
-      if (path?.endsWith(".json") || path?.endsWith(".jsonc")) this.configFiles.clear();
-      this.scheduleRefresh();
+      if (path?.endsWith(".json") || path?.endsWith(".jsonc")) {
+        this.configFiles.clear();
+        this.scheduleRefresh(true, undefined, true);
+      } else if (path && this.cssPaths.includes(path)) {
+        this.scheduleRefresh(false, [path]);
+      } else {
+        this.scheduleRefresh();
+      }
     });
     this.documents.onDidClose((e) => {
       this.cancelValidation(e.document.uri);
       this.hoverFilters.delete(e.document.uri);
       void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
       const path = fsPathOf(e.document.uri);
-      if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) this.scheduleRefresh();
-    });
-    this.connection.onDidChangeWatchedFiles((event) => {
-      if (event.changes.some(({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"))) {
-        this.configFiles.clear();
+      if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) {
+        this.scheduleRefresh(true, [path]);
       }
-      this.scheduleRefresh();
     });
+    this.connection.onDidChangeWatchedFiles(this.watchedFilesChanged);
     this.connection.onShutdown(() => {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
       this.configFiles.clear();
+      this.scopeCache.clear();
+      this.refreshPaths.clear();
       this.reportedConfigErrors.clear();
       this.reportedProjectErrors.clear();
       this.watcherGeneration++;
