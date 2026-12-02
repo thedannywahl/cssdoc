@@ -58,7 +58,8 @@ their own cssdoc config. Explicit globs can select files in those directories.
 The `discoverProjectSources` API reads this setting. `loadProjectInputs` indexes those files and
 named providers separately and reports loading errors. It defers inheritance in project files
 but doesn't yet resolve project-wide references. Existing lint and build hosts don't yet use these
-APIs to select inputs.
+APIs to select inputs. A missing or invalid governing config produces an incomplete scope rather
+than a complete project.
 
 ## Editor validation
 

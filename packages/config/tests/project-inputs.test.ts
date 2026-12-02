@@ -46,6 +46,32 @@ test("indexes selected stylesheet and embedded sources separately with portable 
   }
 });
 
+test("doesn't claim project completeness without a valid governing config", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
+  try {
+    writeFileSync(join(root, "button.css"), "/** @component button */ .button {}");
+    const absent = loadProjectInputs(CssDocConfigFile.loadForFolder(root));
+    expect(absent.workspace).toEqual({ complete: false, sources: [] });
+    expect(absent.messages).toEqual([expect.stringContaining("no cssdoc configuration")]);
+
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": "invalid"}');
+    const invalid = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+    expect(invalid.workspace).toEqual({ complete: false, sources: [] });
+    expect(invalid.messages).toEqual([expect.stringContaining("sources")]);
+    const parsed = parseReference("button");
+    if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+    expect(resolveRecordReference(parsed.reference, absent)).toMatchObject({
+      status: "unavailable",
+    });
+    expect(resolveRecordReference(parsed.reference, invalid)).toMatchObject({
+      status: "unavailable",
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("retains healthy sources but marks the scope incomplete when a source cannot be parsed", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
   try {

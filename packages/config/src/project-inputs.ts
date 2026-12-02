@@ -68,14 +68,15 @@ function indexProjectSource(
   };
 }
 
-/** Load the configured sources and providers without resolving inheritance or cross-source links. */
-export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
-  const paths = discoverProjectSources(config);
-  const root = dirname(config.filePath);
+/** Indexes each discovered source, retaining successful files when others fail. */
+function indexProjectSources(
+  config: CssDocConfigFile,
+  root: string,
+  messages: string[],
+): ReferenceSource[] {
   const configuration = config.toConfiguration();
   const sources: ReferenceSource[] = [];
-  const messages: string[] = [];
-  for (const path of paths) {
+  for (const path of discoverProjectSources(config)) {
     try {
       sources.push(indexProjectSource(path, root, configuration));
     } catch (error) {
@@ -83,6 +84,25 @@ export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
       messages.push(`Cannot load project source "${relative(root, path)}": ${message}`);
     }
   }
+  return sources;
+}
+
+/** Load the configured sources and providers without resolving inheritance or cross-source links. */
+export function loadProjectInputs(config: CssDocConfigFile): ProjectInputs {
+  if (config.fileNotFound || config.hasErrors) {
+    return {
+      workspace: { sources: [], complete: false },
+      providers: new Map(),
+      messages: [
+        config.fileNotFound
+          ? `Cannot load project: no cssdoc configuration was found at "${config.filePath}".`
+          : `Cannot load project: ${config.getErrorSummary()}`,
+      ],
+    };
+  }
+  const root = dirname(config.filePath);
+  const messages: string[] = [];
+  const sources = indexProjectSources(config, root, messages);
   const workspace = { sources, complete: messages.length === 0 };
   const resolvedProviders = resolveProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
