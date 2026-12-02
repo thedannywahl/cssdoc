@@ -8,6 +8,5 @@ export interface CaptureNames {
   "index.SVELTE_CLASS": "name";
   "index.TAG": "attributes" | "name";
   "index.VUE_BOUND": "doubleValue" | "quoted" | "singleValue";
-  "index.fence": "language" | "prefix";
   "index.open": "attributes";
 }

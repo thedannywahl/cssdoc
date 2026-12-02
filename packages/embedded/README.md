@@ -4,7 +4,7 @@ Read [cssdoc](https://cssdoc.dev)-annotated CSS out of the host files where it l
 
 - **JS/TS tagged templates** — `` styled.button`…` ``, `` css`…` ``, Lit `` css`…` ``, `keyframes`, `createGlobalStyle`.
 - **HTML-like `<style>` blocks** — `.html`, `.vue` (including `<style scoped>`), `.svelte`, `.astro`.
-- **Markdown/MDX code fences** — ` ```css ` … ` ``` `.
+- **Markdown/MDX code fences** — backtick or tilde fences labeled `css`, `scss`, `sass`, or `less`, including fences in block quotes and lists.
 
 ## How it works
 

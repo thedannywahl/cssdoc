@@ -8,7 +8,7 @@ export interface CodeBoundaryState {
   /** Active Markdown containers, from outermost to innermost. */
   containers: Container[];
   /** An open fenced code block. */
-  fence?: { marker: string; length: number; containers: Container[] };
+  fence?: { marker: string; length: number; containers: Container[]; info: string };
   /** Whether an indented code block is active. */
   indented: boolean;
   /** Whether a paragraph is active in the current container. */
@@ -317,6 +317,13 @@ export function fenceContinues(line: string, state: CodeBoundaryState): boolean 
   return state.fence !== undefined && containerPrefix(line, state.fence.containers, false).matched;
 }
 
+/** Returns the container prefix length of a line inside the active fence. */
+export function fenceContentOffset(line: string, state: CodeBoundaryState): number | undefined {
+  if (!state.fence) return undefined;
+  const prefix = containerPrefix(line, state.fence.containers, false);
+  return prefix.matched ? prefix.cursor.index : undefined;
+}
+
 /** Closes an active fence when a matching container-aligned marker appears. */
 function scanFencedLine(
   line: string,
@@ -392,7 +399,12 @@ function scanParagraphLine(
 ): boolean {
   const fence = fenceAt(line, prefix.cursor);
   if (fence && (fence.marker !== BACKTICK_CHAR || !fence.rest.includes(BACKTICK_CHAR))) {
-    state.fence = { marker: fence.marker, length: fence.length, containers: [...state.containers] };
+    state.fence = {
+      marker: fence.marker,
+      length: fence.length,
+      containers: [...state.containers],
+      info: fence.rest,
+    };
     state.paragraph = false;
     return true;
   }

@@ -68,7 +68,8 @@ export type {
   ReferenceScope,
 } from "./reference.ts";
 export { literalMarkdownText } from "./prose-text.ts";
-export { inlineCodeRanges } from "./code-boundaries.ts";
+export { fenceContentOffset, inlineCodeRanges, scanCodeBoundaryLine } from "./code-boundaries.ts";
+export type { CodeBoundaryState } from "./code-boundaries.ts";
 export { safeProseUrl } from "./prose-url.ts";
 export { parseCssDocPropertyName } from "./property-name.ts";
 export type { CssDocPropertyName } from "./property-name.ts";

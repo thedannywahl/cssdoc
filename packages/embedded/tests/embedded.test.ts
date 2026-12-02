@@ -429,6 +429,62 @@ test("Markdown fence scanning preserves offsets and skips non-CSS blocks between
   ]);
 });
 
+test("Markdown fences honor markers, lengths, and non-CSS boundaries", () => {
+  const source = [
+    "~~~~js",
+    "```css",
+    ".hidden {}",
+    "```",
+    "~~~~",
+    "````css",
+    ".first {}",
+    "```",
+    ".still-first {}",
+    "````",
+    "~~~scss",
+    ".second {}",
+    "~~~~",
+    "~~~css",
+    ".unclosed {}",
+    "",
+  ].join("\n");
+  const blocks = extractCssBlocks(source, { host: "markdown" });
+  expect(blocks.map(({ css, dialect }) => ({ css, dialect }))).toEqual([
+    { css: ".first {}\n```\n.still-first {}\n", dialect: "css" },
+    { css: ".second {}\n", dialect: "scss" },
+    { css: ".unclosed {}\n", dialect: "css" },
+  ]);
+  expect(blocks.map(({ start }) => start.offset)).toEqual([
+    source.indexOf(".first"),
+    source.indexOf(".second"),
+    source.indexOf(".unclosed"),
+  ]);
+});
+
+test("Markdown container prefixes are masked without moving CSS offsets", () => {
+  const source =
+    "> ~~~css\n> /** @component quoted */\n> .quoted {}\n> ~~~\n- ```css\n  .listed {}\n  ```\n";
+  const projected = projectCss(source, { host: "markdown" });
+  expect(projected).toHaveLength(source.length);
+  expect(projected.slice(source.indexOf("/**"), source.indexOf("/**") + 3)).toBe("/**");
+  expect(projected.slice(source.indexOf(".quoted"), source.indexOf(".quoted") + 7)).toBe(".quoted");
+  expect(parseCssDocsFromSource(source, { host: "markdown" }).map(({ name }) => name)).toEqual([
+    "quoted",
+  ]);
+  expect(extractCssBlocks(source, { host: "markdown" }).map(({ css }) => css)).toEqual([
+    "  /** @component quoted */\n  .quoted {}\n",
+    "  .listed {}\n",
+  ]);
+});
+
+test("an unclosed container fence stops when its container ends", () => {
+  const source = "> ```css\n> .inside {}\noutside\n```css\n.after {}\n```\n";
+  expect(extractCssBlocks(source, { host: "markdown" }).map(({ css }) => css)).toEqual([
+    "  .inside {}\n",
+    ".after {}\n",
+  ]);
+});
+
 test("Markdown prose and non-CSS fences containing comment-like globs stay masked", () => {
   const md = `# Tooling notes
 

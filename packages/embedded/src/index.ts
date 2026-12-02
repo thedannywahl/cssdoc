@@ -17,6 +17,11 @@ import {
   type ParseOptions,
   parseCssDocs,
 } from "@cssdoc/core";
+import {
+  fenceContentOffset,
+  scanCodeBoundaryLine,
+  type CodeBoundaryState,
+} from "@cssdoc/core/lite";
 import { type CssDialect as ParserDialect, resolveParser } from "@cssdoc/dialects";
 import { type LintOptions, type Violation, lintCssDocs } from "@cssdoc/lint-core";
 import {
@@ -37,7 +42,6 @@ import {
   LINE_FEED_CHAR,
   QUOTE_DOUBLE_CHAR,
   QUOTE_SINGLE_CHAR,
-  MARKDOWN_BACKTICK_FENCE_TEXT,
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -320,49 +324,83 @@ function scanHtml(src: string): { regions: Region[] } {
   return { regions };
 }
 
-/** Find fenced CSS and SCSS code blocks in Markdown/MDX. */
-function scanMarkdown(src: string): { regions: Region[] } {
-  const regions: Region[] = [];
-  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const fence = /(?<prefix>^|\n)`{3}(?<language>[A-Za-z]+)(?![A-Za-z])[^\n]*\n/gu as NamedRegExp<
-    LocalCaptureNames["index.fence"]
-  >;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
-  let m = fence.exec(src);
-  while (m) {
-    const { language } = m.groups;
-    if (language === undefined) throw new Error("Markdown fence is missing its language capture");
-    const lang = language.toLowerCase();
-    const contentStart = m.index + m[0].length;
-    const close = src.indexOf(`${LINE_FEED_CHAR}${MARKDOWN_BACKTICK_FENCE_TEXT}`, contentStart - 1);
-    const end = close === -1 ? src.length : close + 1;
-    if (["css", "scss", "sass", "less"].includes(lang)) {
-      regions.push({ start: contentStart, end, host: "markdown", dialect: dialectFromLang(lang) });
-    }
-    fence.lastIndex = close === -1 ? src.length : close + 1 + MARKDOWN_BACKTICK_FENCE_TEXT.length;
-    m = fence.exec(src);
+/** Mutable state for extracting Markdown fences. */
+interface MarkdownScan {
+  state: CodeBoundaryState;
+  regions: Region[];
+  blanks: Mask[];
+  active?: Region;
+}
+
+/** Advances one Markdown line and records fence content and container prefixes. */
+function scanMarkdownLine(context: MarkdownScan, line: string, start: number, next: number): void {
+  const { state, regions, blanks } = context;
+  const previous = state.fence;
+  const contentOffset = fenceContentOffset(line, state);
+  scanCodeBoundaryLine(line, state);
+  if (context.active && previous !== state.fence) {
+    context.active.end = start;
+    regions.push(context.active);
+    context.active = undefined;
+  } else if (context.active && contentOffset !== undefined) {
+    blanks.push({ start, end: start + contentOffset });
   }
-  return { regions };
+  if (state.fence && previous !== state.fence) {
+    const language = NON_WHITESPACE_RUN.exec(state.fence.info)?.[0].toLowerCase();
+    if (language && ["css", "scss", "sass", "less"].includes(language)) {
+      context.active = {
+        start: next,
+        end: next,
+        host: "markdown",
+        dialect: dialectFromLang(language),
+      };
+    }
+  }
+}
+
+/** Find fenced CSS and SCSS code blocks in Markdown/MDX. */
+function scanMarkdown(src: string): { regions: Region[]; blanks: Mask[] } {
+  const context: MarkdownScan = {
+    state: { containers: [], indented: false, paragraph: false },
+    regions: [],
+    blanks: [],
+  };
+  for (let start = 0; start < src.length;) {
+    const newline = src.indexOf(LINE_FEED_CHAR, start);
+    const end = newline === -1 ? src.length : newline;
+    const next = newline === -1 ? src.length : newline + 1;
+    scanMarkdownLine(context, src.slice(start, end), start, next);
+    start = next;
+  }
+  if (context.active) {
+    context.active.end = src.length;
+    context.regions.push(context.active);
+  }
+  return { regions: context.regions, blanks: context.blanks };
 }
 
 /** Runs the selected host scanner or unions all scanners in auto mode. */
 function scan(
   source: string,
   opts: EmbeddedOptions,
-): { regions: Region[]; masks: Mask[]; comments: Mask[] } {
+): { regions: Region[]; masks: Mask[]; comments: Mask[]; blanks: Mask[] } {
   const host = opts.host && opts.host !== "auto" ? opts.host : detectEmbeddedHost(opts.filename);
   const tags = opts.tags ?? DEFAULT_TAGS;
-  if (host === "js") return scanJs(source, tags);
-  if (host === "html") return { regions: scanHtml(source).regions, masks: [], comments: [] };
+  if (host === "js") return { ...scanJs(source, tags), blanks: [] };
+  if (host === "html") {
+    return { regions: scanHtml(source).regions, masks: [], comments: [], blanks: [] };
+  }
   if (host === "markdown") {
-    return { regions: scanMarkdown(source).regions, masks: [], comments: [] };
+    return { ...scanMarkdown(source), masks: [], comments: [] };
   }
   // "auto" with no filename hint: run all finders and union the regions.
   const js = scanJs(source, tags);
+  const markdown = scanMarkdown(source);
   return {
-    regions: [...js.regions, ...scanHtml(source).regions, ...scanMarkdown(source).regions],
+    regions: [...js.regions, ...scanHtml(source).regions, ...markdown.regions],
     masks: js.masks,
     comments: js.comments,
+    blanks: markdown.blanks,
   };
 }
 
@@ -393,7 +431,7 @@ function writeProjectionRange(out: string[], source: string, range: Mask, mask: 
  * @returns The projected CSS, with source offsets and line breaks preserved.
  */
 export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
-  const { regions, masks, comments } = scan(source, opts);
+  const { regions, masks, comments, blanks } = scan(source, opts);
   // Only keep the last doc comment before each CSS region — the one that documents that template.
   // Keeping all comments lets TSDoc prose containing `@component`-like examples trigger false records.
   const commentSet = new Set<Mask>();
@@ -407,6 +445,7 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   );
   for (const range of keep) writeProjectionRange(out, source, range, false);
   for (const range of masks) writeProjectionRange(out, source, range, true);
+  for (const range of blanks) out.fill(" ", range.start, range.end);
   return out.join("");
 }
 
