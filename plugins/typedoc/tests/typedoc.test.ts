@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import { parseCssDocs } from "@cssdoc/core";
 import type { BuildCssApiOptions } from "@cssdoc/markdown";
 import { Application } from "typedoc";
 import { expect, test } from "vite-plus/test";
@@ -229,8 +230,10 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
       `<style>
 /** @component card - Card.
  * @sealed
+ * @annotation 1 - Internal guidance.
+ * @ref 1
  * @structure
- * .card { .label {} }
+ * .card { .label {} .widget {} }
  */
 .card { color: var(--color-bg); }
 .card .label {}
@@ -248,12 +251,17 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
       intro: "Catalog introduction.",
       includePrivate: true,
       includeInternal: true,
+      includeAnnotations: true,
       includeDecorators: true,
       importSnippet: () => "import card;",
       resolveSource: () => ({ label: "source", href: "https://example.test/card" }),
       resolveToken: (name) =>
         name === "--color-bg" ? { syntax: "<color>", value: "#fff" } : undefined,
       structureView: "text",
+      providers: {
+        entries: parseCssDocs("/** @component widget - A widget. */ .widget {}"),
+        href: (name) => (name === "widget" ? "https://example.test/widget.md" : undefined),
+      },
       destinations: { "component:card": "forms/card" },
     });
     const page = readFileSync(result.pages[0], "utf8");
@@ -261,6 +269,9 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
     expect(result.pages[0]).toBe(join(out, "css", "forms", "card.md"));
     expect(result.entries.map(({ name }) => name)).toContain("secret");
     expect(page).toContain("sealed");
+    expect(page).toContain("## Annotations");
+    expect(page).toContain("Internal guidance.");
+    expect(page).toContain("[widget](https://example.test/widget.md)");
     expect(page).toContain("import card;");
     expect(page).toContain("https://example.test/card");
     expect(page).toContain("#fff");
