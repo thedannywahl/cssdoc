@@ -81,6 +81,20 @@ test("parses and highlights only comment directives, excluding their reasons", (
   ]);
 });
 
+test("keeps parenthesized rule scopes together when splitting directive entries", () => {
+  const source =
+    "/* cssdoc-disable undocumented-surface(modifier, part), missing-summary - explanation */";
+  expect(parseDirectives(source)[0].rules).toEqual([
+    "undocumented-surface(modifier, part)",
+    "missing-summary",
+  ]);
+  expect(
+    highlightDirectives(source)
+      .filter(({ role }) => role === "directiveRule")
+      .map(({ start, end }) => source.slice(start, end)),
+  ).toEqual(["undocumented-surface(modifier, part)", "missing-summary"]);
+});
+
 test("combines global suppression with per-rule enables, disables, and reset", () => {
   const source = [
     "/* cssdoc-disable */",

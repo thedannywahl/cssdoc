@@ -50,16 +50,45 @@ const DIRECTIVE =
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Separates a trailing justification from a directive's rule list. */
 const REASON_SEPARATOR = /\s-\s/u;
-/** Splits rule identifiers separated by commas or whitespace. */
-const RULE_SEPARATOR = /[\s,]+/u;
-/** Finds individual rule identifiers in directive text. */
-const RULE = /[^\s,]+/gu;
+/** Matches whitespace separating directive entries. */
+const RULE_WHITESPACE = /\s/u;
 /** Rule IDs applicable to the CSS authoring hosts that process these directives. */
 const AUTHOR_RULES: ReadonlySet<string> = new Set([
   ...AUTHOR_RULE_NAMES,
   ...Object.keys(LEGACY_SCOPED_RULE_ALIASES),
   ...Object.keys(LEGACY_RULE_ALIASES),
 ]);
+
+/** Splits directive entries without splitting tag lists inside parentheses. */
+function directiveRuleTokens(text: string): Array<{ start: number; end: number }> {
+  const tokens: Array<{ start: number; end: number }> = [];
+  let start = -1;
+  let depth = 0;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (depth === 0 && directiveSeparator(character)) {
+      if (start !== -1) tokens.push({ start, end: index });
+      start = -1;
+      continue;
+    }
+    if (start === -1) start = index;
+    depth = nextDirectiveDepth(character, depth);
+  }
+  if (start !== -1) tokens.push({ start, end: text.length });
+  return tokens;
+}
+
+/** Tracks nested parentheses while preserving unmatched closing tokens for validation. */
+function nextDirectiveDepth(character: string, depth: number): number {
+  if (character === "(") return depth + 1;
+  if (character === ")" && depth > 0) return depth - 1;
+  return depth;
+}
+
+/** Tests for a rule-entry separator outside a tag list. */
+function directiveSeparator(character: string): boolean {
+  return character === "," || RULE_WHITESPACE.test(character);
+}
 
 /** Finds recognized directive comments and retains their source offsets. */
 function directiveMatches(source: string): Array<{ start: number; match: RegExpMatchArray }> {
@@ -101,10 +130,10 @@ export function highlightDirectives(source: string): DirectiveHighlight[] {
     });
     const reasonAt = match[2].search(REASON_SEPARATOR);
     const ruleText = reasonAt < 0 ? match[2] : match[2].slice(0, reasonAt);
-    for (const rule of ruleText.matchAll(RULE)) {
+    for (const rule of directiveRuleTokens(ruleText)) {
       result.push({
-        start: start + rules[0] + rule.index,
-        end: start + rules[0] + rule.index + rule[0].length,
+        start: start + rules[0] + rule.start,
+        end: start + rules[0] + rule.end,
         role: "directiveRule",
       });
     }
@@ -141,7 +170,9 @@ export function parseDirectives(source: string): Directive[] {
     const reason = reasonAt === -1 ? undefined : m[2].slice(reasonAt + 3).trim();
     out.push({
       kind,
-      rules: rulesPart ? rulesPart.split(RULE_SEPARATOR).filter(Boolean) : null,
+      rules: rulesPart
+        ? directiveRuleTokens(rulesPart).map(({ start, end }) => rulesPart.slice(start, end))
+        : null,
       reason: reason || undefined,
       startLine: lineAt(source, at),
       endLine: lineAt(source, at + m[0].length - 1),
