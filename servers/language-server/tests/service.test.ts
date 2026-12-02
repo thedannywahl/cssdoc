@@ -1412,7 +1412,7 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
     line: token.line,
     text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
   }));
-  expect(tokenText.map(({ line, text }) => ({ line, text: text.trim() }))).toEqual(
+  expect(tokenText.map((token) => ({ line: token.line, text: token.text.trim() }))).toEqual(
     expect.arrayContaining([
       { line: 1, text: "component" },
       { line: 1, text: "button" },
