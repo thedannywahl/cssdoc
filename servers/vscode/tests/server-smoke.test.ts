@@ -731,7 +731,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
   }
 }, 30_000);
 
-test("the server indexes workspace folders added after initialization", async () => {
+test("the server retains an open document's project as workspace folders change", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });
   const fixture = mkdtempSync(join(tmpdir(), "cssdoc-folders-"));
   const added = join(fixture, "added");
@@ -774,7 +774,7 @@ test("the server indexes workspace folders added after initialization", async ()
         textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
       },
     });
-    await expect(hover()).resolves.toBeUndefined();
+    await expect(hover()).resolves.toContain("Added workspace");
     server.send({
       jsonrpc: "2.0",
       method: "workspace/didChangeWorkspaceFolders",
@@ -794,11 +794,8 @@ test("the server indexes workspace folders added after initialization", async ()
         event: { added: [], removed: [{ uri: pathToFileURL(added).href, name: "added" }] },
       },
     });
-    const removedDeadline = Date.now() + 5000;
-    while ((await hover()) !== undefined && Date.now() < removedDeadline) {
-      await delay(50);
-    }
-    await expect(hover()).resolves.toBeUndefined();
+    await delay(250);
+    await expect(hover()).resolves.toContain("Added workspace");
   } finally {
     server.kill();
     rmSync(fixture, { recursive: true, force: true });

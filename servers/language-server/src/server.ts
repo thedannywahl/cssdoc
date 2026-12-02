@@ -226,7 +226,6 @@ class LanguageServer {
       const path = fsPathOf(document.uri);
       if (!path) continue;
       const root = this.rootFor(path);
-      if (!root) continue;
       const config = this.configForFolder(dirname(path));
       if (!config.fileNotFound) this.addScopeGroup(groups, config, root);
     }
@@ -239,11 +238,27 @@ class LanguageServer {
     this.addWorkspaceScopeGroups(groups);
     this.addCssScopeGroups(groups);
     if (groups.size === 0) {
-      this.addScopeGroup(groups, this.configForFolder(process.cwd()));
+      this.scopeKeys.clear();
+      this.configFiles.clear();
+      this.reportedConfigErrors.clear();
+      this.reportedProjectErrors.clear();
+      this.service.setScopes([
+        {
+          dir: "",
+          perFileOnly: true,
+          index: createIndex(""),
+          severities: resolveRuleSeverities(),
+          naming: {},
+        },
+      ]);
+      return;
     }
     this.scopeKeys = new Set(groups.keys());
     this.service.setScopes([...groups.values()].map((group) => this.createScope(group)));
     const activeConfigs = new Set([...groups.values()].map((group) => group.configFile.filePath));
+    for (const path of this.configFiles.keys()) {
+      if (!activeConfigs.has(path) && !this.rootFor(path)) this.configFiles.delete(path);
+    }
     for (const path of this.reportedConfigErrors.keys()) {
       if (!activeConfigs.has(path)) this.reportedConfigErrors.delete(path);
     }
@@ -455,12 +470,18 @@ class LanguageServer {
 
   private discoverProjectFiles(): string[] {
     const configs = new Map<string, CssDocConfigFile>();
-    for (const root of this.workspaceRoots.length > 0 ? this.workspaceRoots : [process.cwd()]) {
+    for (const root of this.workspaceRoots) {
       const directories = [root, ...discoverConfigDirectories(root, Number.MAX_SAFE_INTEGER)];
       for (const directory of directories) {
         const config = this.configForFolder(directory);
         if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
       }
+    }
+    for (const document of this.documents.all()) {
+      const path = fsPathOf(document.uri);
+      if (!path) continue;
+      const config = this.configForFolder(dirname(path));
+      if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
     }
     return [...configs.values()].flatMap((config) => discoverProjectSources(config));
   }
@@ -720,10 +741,13 @@ class LanguageServer {
     this.documents.onDidOpen((e) => {
       const path = fsPathOf(e.document.uri);
       const root = path ? this.rootFor(path) : undefined;
-      if (!path || !root) return;
+      if (!path) return;
       const config = this.configForFolder(dirname(path));
-      const key = `${root}\0${dirname(config.filePath)}`;
-      if (!config.fileNotFound && !this.scopeKeys.has(key)) this.rebuild();
+      const key = `${root ?? ""}\0${dirname(config.filePath)}`;
+      if (!config.fileNotFound && !this.scopeKeys.has(key)) {
+        this.discover();
+        this.rebuild();
+      }
     });
     this.documents.onDidChangeContent((e) => {
       this.scheduleValidation(e.document.uri);
@@ -740,7 +764,7 @@ class LanguageServer {
       this.hoverFilters.delete(e.document.uri);
       void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
       const path = fsPathOf(e.document.uri);
-      if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
+      if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) this.scheduleRefresh();
     });
     this.connection.onDidChangeWatchedFiles((event) => {
       if (event.changes.some(({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"))) {

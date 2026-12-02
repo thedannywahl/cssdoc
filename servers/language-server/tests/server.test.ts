@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -458,6 +458,67 @@ test("nested projects do not resolve records from their parent project", async (
     disposeServer(client, dir);
   }
 });
+
+test.each(["workspace", "no workspace"] as const)(
+  "open files outside %s use their governing project",
+  async (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-external-project-"));
+    const workspace = join(dir, "workspace");
+    const external = join(dir, "external");
+    mkdirSync(workspace);
+    mkdirSync(external);
+    writeFileSync(join(external, "cssdoc.json"), '{"configVersion": 1}');
+    writeFileSync(join(external, "card.css"), "/** @component card - External card. */ .card {}");
+    const uri = pathToFileURL(join(external, "example.html")).href;
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: mode === "workspace" ? pathToFileURL(workspace).href : null,
+        capabilities: {},
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+      });
+      const hover = await client.sendRequest<{ contents: { value: string } }>(
+        "textDocument/hover",
+        {
+          textDocument: { uri },
+          position: { line: 0, character: 13 },
+        },
+      );
+      expect(hover.contents.value).toContain("External card.");
+      const sourceUri = pathToFileURL(join(external, "card.css")).href;
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: {
+          uri: sourceUri,
+          languageId: "css",
+          version: 1,
+          text: "/** @component card - Unsaved external card. */ .card {}",
+        },
+      });
+      await vi.waitFor(async () => {
+        const updated = await client.sendRequest<{ contents: { value: string } }>(
+          "textDocument/hover",
+          { textDocument: { uri }, position: { line: 0, character: 13 } },
+        );
+        expect(updated.contents.value).toContain("Unsaved external card.");
+      });
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri: sourceUri } });
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+      await client.sendRequest("shutdown");
+    } finally {
+      disposeServer(client, dir);
+    }
+  },
+);
 
 test("debounces document diagnostics and cancels pending validation on close", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));

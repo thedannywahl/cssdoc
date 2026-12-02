@@ -1051,20 +1051,16 @@ export class CssDocLanguageService {
         (root): root is string => root !== undefined && root !== "" && containsPath(root, path),
       )
       .toSorted((a, b) => b.length - a.length);
-    if (roots.length > 0) {
-      const scopes = this.scopes.filter(
-        (scope) => !scope.workspaceRoot || scope.workspaceRoot === roots[0],
-      );
-      const governing = scopes
-        .filter((scope) => scope.dir !== "" && containsPath(scope.dir, path))
-        .toSorted((a, b) => b.dir.length - a.dir.length)
-        .at(0);
-      if (governing !== undefined) return [governing];
-      const shared = scopes.filter((scope) => !scope.dir);
-      return shared.length > 0 ? shared : [this.outsideWorkspace];
-    }
-    if (!this.scopes.some((scope) => scope.workspaceRoot)) return this.scopes;
-    const shared = this.scopes.filter((scope) => !scope.workspaceRoot);
+    const scopes =
+      roots.length > 0
+        ? this.scopes.filter((scope) => !scope.workspaceRoot || scope.workspaceRoot === roots[0])
+        : this.scopes.filter((scope) => !scope.workspaceRoot);
+    const governing = scopes
+      .filter((scope) => scope.dir !== "" && containsPath(scope.dir, path))
+      .toSorted((a, b) => b.dir.length - a.dir.length)
+      .at(0);
+    if (governing !== undefined) return [governing];
+    const shared = scopes.filter((scope) => !scope.dir);
     return shared.length > 0 ? shared : [this.outsideWorkspace];
   }
 

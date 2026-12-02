@@ -16,8 +16,8 @@ files configure source discovery, parsing, lint rules, providers, and rendering.
 this page belong to the LSP client. See the
 [configuration reference](/guide/config-reference) for project settings.
 
-Non-file workspace URIs aren't scanned. Without a governing config, an open file uses an incomplete
-per-file scope.
+Non-file workspace URIs aren't scanned. Open files outside workspace folders still use their nearest
+config. Without a governing config, an open file uses an incomplete per-file scope.
 
 ## Client settings and initialization options
 
