@@ -15,7 +15,9 @@ import {
   type MessageConnection,
 } from "vscode-languageserver/node";
 
+import { lintFiles } from "../../../packages/cli/src/index.ts";
 import { startLanguageServer } from "../src/server.ts";
+import type { LspDiagnostic } from "../src/service.ts";
 
 const transport = vi.hoisted(() => ({
   streams: null as null | {
@@ -40,6 +42,24 @@ function expectProviderDiagnosticState(
   expectDiagnosticPresence(diagnostics, "structure-unknown-selector", providerLoaded);
   expectDiagnosticPresence(diagnostics, "reference-not-found", providerLoaded);
   expectDiagnosticPresence(diagnostics, "missing-membership-reciprocity", providerLoaded);
+}
+
+function expectMatchingCliReference(
+  diagnostics: readonly LspDiagnostic[] | undefined,
+  dir: string,
+): void {
+  const cli = lintFiles(["child.css"], dir)[0].violations.find(
+    (violation) => violation.rule === "reference-not-found",
+  );
+  if (!cli?.span) throw new Error("Missing CLI reference diagnostic span");
+  expect(diagnostics?.find((diagnostic) => diagnostic.code === cli.rule)).toMatchObject({
+    message: cli.message,
+    severity: cli.severity === "error" ? 1 : 2,
+    range: {
+      start: { line: cli.span.start.line - 1, character: cli.span.start.column - 1 },
+      end: { line: cli.span.end.line - 1, character: cli.span.end.column - 1 },
+    },
+  });
 }
 
 vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
@@ -176,7 +196,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -207,10 +227,10 @@ test("project diagnostics resolve source-qualified references against unsaved si
     new StreamMessageReader(transport.streams.output),
     new StreamMessageWriter(transport.streams.input),
   );
-  const publications: Array<Array<{ code?: string }>> = [];
+  const publications: LspDiagnostic[][] = [];
   client.onNotification(
     "textDocument/publishDiagnostics",
-    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+    (params: { uri: string; diagnostics: (typeof publications)[number] }) => {
       if (params.uri === childUri) publications.push(params.diagnostics);
     },
   );
@@ -238,6 +258,9 @@ test("project diagnostics resolve source-qualified references against unsaved si
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", true),
     );
+    writeFileSync(base, "/** @component renamed */\n.renamed {}");
+    expectMatchingCliReference(publications.at(-1), dir);
+    writeFileSync(base, "/** @component base */\n.base {}");
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: baseUri } });
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
