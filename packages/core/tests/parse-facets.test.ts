@@ -174,6 +174,14 @@ test("resolves element profiles without treating prose or metadata as element na
   ]);
 });
 
+test("treats an object-prototype name as an element name rather than a group", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @element constructor
+ */
+.card {}`);
+  expect(entry.elements?.default.allowed).toContain("constructor");
+});
+
 test("keeps unmatched modifier and part annotations out of CSS surfaces", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--missing {@interaction} - Script hook.

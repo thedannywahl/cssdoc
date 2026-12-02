@@ -26,7 +26,9 @@ export function parseElementToken(
   const trimmed = token.trim().toLowerCase();
   if (!trimmed) return undefined;
   if (trimmed === ASTERISK_CHAR || trimmed === "any") return { kind: "any" };
-  const group = HTML_ELEMENT_GROUPS[trimmed];
+  const group = Object.hasOwn(HTML_ELEMENT_GROUPS, trimmed)
+    ? HTML_ELEMENT_GROUPS[trimmed]
+    : undefined;
   if (group !== undefined) return { kind: "group", alias: trimmed, members: group };
   const match = ELEMENT_TAG.exec(trimmed);
   return match?.groups.name ? { kind: "tag", name: match.groups.name } : undefined;
