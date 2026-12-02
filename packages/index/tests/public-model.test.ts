@@ -54,19 +54,17 @@ test("projects local and inherited fields in their own reference scopes", () => 
 });
 
 test("projects identical single-value prose using each field's own mode", () => {
-  const [entry] = parseCssDocs(
-    "/** @component reader - summary\n * @remarks - remarks\n */ .reader {}",
-  );
+  const configuration = new CssDocConfiguration();
+  configuration.setProseSettings({ tags: { component: "plain", remarks: "markdown" } });
   const text = "`{@link secret | detail}`";
-  entry.summary = text;
-  entry.remarks = text;
+  const [entry] = parseCssDocs(
+    `/** @component reader - ${text}\n * @remarks - ${text}\n */ .reader {}`,
+    { configuration },
+  );
   const summary = entry.prose?.find((body) => body.field === "summary");
   const remarks = entry.prose?.find((body) => body.field === "remarks");
-  if (!summary || !remarks) throw new Error("Missing field prose");
-  summary.text = text;
-  summary.mode = "plain";
-  remarks.text = text;
-  remarks.mode = "markdown";
+  expect(summary?.mode).toBe("plain");
+  expect(remarks?.mode).toBe("markdown");
   const secret = createIndex("/** @component secret {@private} */ .secret {}");
   const [projected] = projectPublicModel([entry], {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
