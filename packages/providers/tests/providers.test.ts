@@ -554,6 +554,21 @@ test("empty prose diagnostics respect their tag-scoped severities at tag boundar
   expect(diagnostics).toMatchObject([{ tag: "example", severity: "error" }]);
 });
 
+test("authored grammar and surface diagnostics retain their canonical tag without severity overrides", () => {
+  const sourceIndex = createIndex(`/** @name button - Button.
+ * @remarks usage Missing divider.
+ * @media (min-width: 40rem) - Wide.
+ */
+.button {}`);
+  const diagnostics = lintModel(sourceIndex);
+  expect(diagnostics.filter(({ rule }) => rule === "missing-prose-divider")).toMatchObject([
+    { tag: "remarks" },
+  ]);
+  expect(diagnostics.filter(({ rule }) => rule === "surface-not-found")).toMatchObject([
+    { tag: "media" },
+  ]);
+});
+
 test("modifier header metadata requires appropriate arguments and a deprecation marker", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @modifier .button--a {@interaction unexpected} - A.

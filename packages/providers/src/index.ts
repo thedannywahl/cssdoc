@@ -848,6 +848,7 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
             `Block tag "@${tag.name}" repeats singleton "@${tag.canonicalName}".`,
             recordInfo.entry.name,
             tag.span,
+            tag.canonicalName,
           ),
         );
       } else {
@@ -855,21 +856,26 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
       }
     }
     diagnostics.push(
-      ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
-      ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
-      ...markdownInPlainProseDiagnostics(tag, recordInfo.entry.name),
-      ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
-      ...unclosedMarkdownFenceDiagnostics(tag, recordInfo.entry.name),
-      ...(tag.inlineTagCandidates ?? [])
-        .filter(({ known }) => !known)
-        .map(({ name, start, end }) =>
-          grammarDiagnostic(
-            "unknown-inline-tag",
-            `Unknown inline tag "{@${name}}".`,
-            recordInfo.entry.name,
-            authoredTagRange(tag, start, end),
-          ),
-        ),
+      ...withAuthoredTag(
+        [
+          ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
+          ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+          ...markdownInPlainProseDiagnostics(tag, recordInfo.entry.name),
+          ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
+          ...unclosedMarkdownFenceDiagnostics(tag, recordInfo.entry.name),
+          ...(tag.inlineTagCandidates ?? [])
+            .filter(({ known }) => !known)
+            .map(({ name, start, end }) =>
+              grammarDiagnostic(
+                "unknown-inline-tag",
+                `Unknown inline tag "{@${name}}".`,
+                recordInfo.entry.name,
+                authoredTagRange(tag, start, end),
+              ),
+            ),
+        ],
+        tag,
+      ),
     );
   }
   return diagnostics;
@@ -1427,8 +1433,19 @@ function surfaceTagDiagnostics(
     workspace: { complete: true, sources: [{ index }] },
   };
   return index.records.flatMap((recordInfo) =>
-    (recordInfo.authoredDocTags ?? []).flatMap((tag) => diagnose(recordInfo, tag, lookup)),
+    (recordInfo.authoredDocTags ?? []).flatMap((tag) =>
+      withAuthoredTag(diagnose(recordInfo, tag, lookup), tag),
+    ),
   );
+}
+
+/** Retains the known authored tag on diagnostics created while visiting that tag. */
+function withAuthoredTag(diagnostics: Diagnostic[], tag: AuthoredTag): Diagnostic[] {
+  if (!tag.canonicalName) return diagnostics;
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    tag: diagnostic.tag ?? tag.canonicalName,
+  }));
 }
 
 /** Converts one scope-resolution result into its applicable authoring diagnostic. */
@@ -1705,12 +1722,15 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
         ruleOptions?.sinceFormat,
       );
       const malformedHeader = malformedTagHeaderDiagnostic(tag, recordInfo.entry.name);
-      return [
-        ...(formatDiagnostic ? [formatDiagnostic] : []),
-        ...(malformedHeader
-          ? []
-          : propertySubjectDiagnostics(tag, recordInfo.entry.name, ruleOptions)),
-      ];
+      return withAuthoredTag(
+        [
+          ...(formatDiagnostic ? [formatDiagnostic] : []),
+          ...(malformedHeader
+            ? []
+            : propertySubjectDiagnostics(tag, recordInfo.entry.name, ruleOptions)),
+        ],
+        tag,
+      );
     }),
   );
   return [
