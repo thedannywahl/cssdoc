@@ -45,3 +45,23 @@ writeCem({ index });
 
 Run `node export-manifest.mjs`. Open `custom-elements.json` and look for the `x-toggle` declaration
 with `label` under `cssParts`.
+
+The generators accept either an index or a resolved project. Pass a project for source-aware
+privacy projection across files and providers.
+
+## Export tokens and editor data
+
+The DTCG generator groups declared custom properties by record. It maps CSS syntax `<color>`,
+`<length>`, and `<time>` to `color`, `dimension`, and `duration`; `<number>`, `<integer>`, and
+`<percentage>` map to `number`. Unmapped syntax omits `$type`, and duplicate record names with
+declared tokens fail rather than overwrite a group.
+
+VS Code custom data includes component classes and modifiers for HTML class completion, and declared
+custom properties for CSS completion. After generating the files, point the editor at them:
+
+```jsonc
+{
+  "css.customData": [".vscode/css-custom-data.json"],
+  "html.customData": [".vscode/html-custom-data.json"],
+}
+```

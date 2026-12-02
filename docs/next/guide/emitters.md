@@ -29,6 +29,29 @@ writes `index.md` and `css-sidebar.json`.
 
 Use a dedicated output folder so the build can remove generated pages for deleted records.
 
+For several files, load the configured project and pass it instead of `css`:
+
+```js
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+import { buildCssApi } from "@cssdoc/markdown";
+
+const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
+buildCssApi({ project, outDir: "generated/css" });
+```
+
+HTML, JSON, and llms emitters also accept a resolved project. It supplies the original lookup and
+configuration for privacy projection, and incomplete projects report their loading errors instead
+of writing partial output. Single-source Markdown and HTML builds require a portable `sourceKey`.
+
+For in-memory output, use `renderEntry` and `renderIndex` for Markdown, `renderPage` and
+`renderIndex` for HTML, `renderJson` for a JSON snapshot, or `renderLlms` for a digest.
+`parseSidebar` validates an existing Markdown sidebar before merging it and rejects malformed nodes.
+
+The Markdown renderer accepts a `resolveToken(name)` hook to supply a consumed property's syntax
+and value, `resolveSource(entry)` for source links, `importSnippet(entry)` for usage snippets, and
+`sectionOrder` to reorder or omit sections. Without `resolveToken`, consumed properties appear by
+name. See the [Markdown API](/reference/@cssdoc/markdown/) for the complete options.
+
 When you set `destinations` programmatically, each slash-separated path segment must use lowercase
 letters or digits, with optional hyphens, and must not be a reserved Windows device name. Don't
 include a file extension. Builds validate destinations before writing files.
@@ -48,9 +71,20 @@ unlinked text.
 
 Markdown, HTML, and the LLM digest include consumed custom properties alongside declared properties.
 
+Markdown escapes Vue-sensitive prose and unsafe link destinations; llms output also escapes authored
+HTML and Vue interpolation outside code spans. Both preserve safe links to resolved records.
+For links from a digest to generated Markdown pages, set `baseHref` and `destinations` to match
+the page build.
+
 Standalone HTML renders GitHub-flavored Markdown prose and examples. Raw HTML is escaped; prose links accept
 relative URLs, HTTP(S), and `mailto:`, while images accept relative URLs and HTTP(S). Unsafe links
 and image sources are omitted.
+
+JSON output is a versioned snapshot with `modelSchemaVersion` and `entries`. `cssDocSchema` validates
+the envelope, while `cssDocEntrySchema` describes an individual record. Per-record output supports
+`destinations` and validates output paths and collisions before writing. Outputs omit private content
+by default; use a resolved project when references span files or providers so their original scope is
+available to the projection.
 
 ## Select examples for your docs
 
