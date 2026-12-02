@@ -45,6 +45,20 @@ function closingBackticks(text: string, start: number, openingLength: number): n
   return undefined;
 }
 
+/** Finds the next backtick that isn't escaped by an odd run of backslashes. */
+function nextOpeningBacktick(text: string, from: number): number {
+  let backslashes = 0;
+  for (let index = from; index < text.length; index++) {
+    if (text[index] === "\\") {
+      backslashes++;
+      continue;
+    }
+    if (text[index] === BACKTICK_CHAR && backslashes % 2 === 0) return index;
+    backslashes = 0;
+  }
+  return text.length;
+}
+
 /** Find complete inline-backtick code spans without carrying unmatched openers across lines. */
 export function inlineCodeRanges(text: string): Array<{
   /** Inclusive UTF-16 offset of the opening backticks in the supplied text. */
@@ -55,10 +69,8 @@ export function inlineCodeRanges(text: string): Array<{
   const ranges: Array<{ start: number; end: number }> = [];
   let start = 0;
   while (start < text.length) {
-    if (text[start] !== BACKTICK_CHAR) {
-      start++;
-      continue;
-    }
+    start = nextOpeningBacktick(text, start);
+    if (start === text.length) break;
     let openingLength = 1;
     while (text[start + openingLength] === BACKTICK_CHAR) openingLength++;
     const end = closingBackticks(text, start, openingLength);

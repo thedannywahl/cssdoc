@@ -1219,6 +1219,15 @@ test("inline code ranges leave unmatched backticks unowned", () => {
   expect(inlineCodeRanges("Use `unfinished")).toEqual([]);
 });
 
+test("inline code ranges ignore escaped openers and keep UTF-16 offsets", () => {
+  const text = "😀 \\`literal\\` and `code`";
+  expect(inlineCodeRanges(text)).toEqual([
+    { start: text.indexOf("`code`"), end: text.indexOf("`code`") + 6 },
+  ]);
+  expect(inlineCodeRanges(String.raw`\\` + "`code`")).toEqual([{ start: 2, end: 8 }]);
+  expect(inlineCodeRanges("`a\\` tail")).toEqual([{ start: 0, end: 4 }]);
+});
+
 test("collected block headers carry shared argument and prose ranges", () => {
   const raw = "/**\n * @modifier .button--busy {interaction} - Indicates ongoing work.\n */";
   const [block] = collectDocCommentBlocks(raw);
