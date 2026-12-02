@@ -498,7 +498,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
    * @layer absent - Authored layer.
    * @container (width > 5px) - Narrow.
    * @element any, !<script>
-   * @element links: <a>, !<button>
+   * @element <a>, !<button> {@profile links}
    * @member item, panel
    * @member item {@restricted}
    */

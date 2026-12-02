@@ -10,12 +10,12 @@ export interface CaptureNames {
   "compile.INLINE_CUSTOM_MEDIA_PARAMS": "name" | "query";
   "customMedia.TYPED_STRUCTURE_MEDIA": "identifier" | "kind" | "profile";
   "customMedia.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
+  "element.ELEMENT_TAG": "name";
   "grammar.ANNOTATION_ROW": "description" | "name";
   "grammar.APPLY_BLOCK_TAG_DESCRIPTION": "description";
   "grammar.BLOCK_HEADER": "tag" | "text";
   "grammar.COLOC": "selector";
   "grammar.DESCRIPTION": "description" | "name";
-  "grammar.ELEMENT": "name" | "value";
   "grammar.HEADER": "labels" | "private" | "privateOnly";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
@@ -35,7 +35,6 @@ export interface CaptureNames {
   "modifier.PSEUDO_STATE": "name";
   "modifier.QUOTED": "quote" | "value";
   "parse.DEPRECATED": "reference";
-  "parse.ELEMENT_TAG": "name";
   "parse.INLINE_REF": "description" | "number";
   "parse.PARAMETER": "name";
   "parse.PARAMETERS": "parameters";

@@ -207,7 +207,7 @@ test("parses annotation references, state descriptions, examples, and membership
  * @cssproperty --gap <length> - Spacing.
  * @defaultValue 4px
  * @cssstate [aria-expanded="true"] - Expanded.
- * @element menu: button
+ * @element button {@profile menu}
  * @function --scale - Sizing.
  * @keyframes fade - Fade.
  * @layer cards - Layer.
@@ -361,8 +361,8 @@ test("handles incomplete tags and unannotated members without inventing descript
 test("merges repeated profile entries and keeps empty annotation flags distinct from prose", () => {
   const doc = parsePlainDocComment(`/**
  * @component menu.item
- * @element menu: button
- * @element menu: a
+ * @element button {@profile menu}
+ * @element a {@profile menu}
  * @cssstate :disabled - Disabled.
  * @modifier .item--flag
  * @modifier .item--global {@global}
@@ -378,6 +378,12 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
   expect(doc.modifiers.get("item--interaction")).toMatchObject({ interaction: true });
   expect(doc.modifiers.get("item--affects")?.description).toBe("@affects child.expanded");
   expect(doc.exampleLabels?.[0]).toEqual(["docs"]);
+});
+
+test("does not interpret positional element profile prefixes", () => {
+  const doc = parsePlainDocComment("/** @component card\n * @element compact: span\n */");
+  expect(doc.elements.has("compact")).toBe(false);
+  expect(doc.elements.get("")).toEqual(["compact: span"]);
 });
 
 test("records selector metadata, decorators, and description-free declarations", () => {

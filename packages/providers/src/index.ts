@@ -7,7 +7,7 @@
  * @module \@cssdoc/providers
  */
 import type { CssDocReference, ExampleFilter } from "@cssdoc/core";
-import { isCssIdentifier, parseCssDocPropertyName } from "@cssdoc/core/lite";
+import { isCssIdentifier, parseCssDocPropertyName, parseElementToken } from "@cssdoc/core/lite";
 import {
   markdownSyntaxRanges,
   unclosedMarkdownFenceRange,
@@ -771,6 +771,25 @@ function enabledAuthoredGrammarTag(tag: AuthoredTag): boolean {
   );
 }
 
+/** Reports element constraints that cannot be interpreted as a 1.0 element selection. */
+function invalidElementSubject(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (tag.canonicalName !== "element") return undefined;
+  const invalid = headerArgumentWithoutMetadata(tag)
+    .split(",")
+    .find((item) => {
+      const term = item.trim();
+      return !parseElementToken(term.startsWith("!") ? term.slice(1) : term);
+    });
+  if (invalid === undefined) return undefined;
+  return grammarDiagnostic(
+    "invalid-surface-subject",
+    `Invalid @element selection ${JSON.stringify(invalid.trim())}.`,
+    recordName,
+    tag.span,
+    tag.canonicalName,
+  );
+}
+
 /** Collects grammar diagnostics for a supported, enabled authored tag. */
 function authoredGrammarDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
   if (!enabledAuthoredGrammarTag(tag)) {
@@ -778,7 +797,8 @@ function authoredGrammarDiagnostics(tag: AuthoredTag, recordName: string): Diagn
       tag.known && tag.enabled ? missingProseDividerDiagnostic(tag, recordName) : undefined;
     return missingDivider ? [missingDivider] : [];
   }
-  const primaryDiagnostic = primaryGrammarDiagnostic(tag, recordName);
+  const primaryDiagnostic =
+    primaryGrammarDiagnostic(tag, recordName) ?? invalidElementSubject(tag, recordName);
   return [
     ...(primaryDiagnostic ? [primaryDiagnostic] : []),
     ...headerMetadataDiagnostics(tag, recordName),

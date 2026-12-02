@@ -600,6 +600,21 @@ test("element profile metadata requires an identifier", () => {
   ]);
 });
 
+test("reports invalid element selections without interpreting them as profiles", () => {
+  const sourceIndex = createIndex(`/** @component card - Card.
+ * @element compact: span, button - Controls.
+ * @element span, button {@profile compact} - Controls.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "invalid-surface-subject",
+  );
+  expect(diagnostics).toMatchObject([
+    { tag: "element", message: 'Invalid @element selection "compact: span".' },
+  ]);
+  expect(sourceIndex.entries[0].elements?.profiles.compact.allowed).toContain("span");
+});
+
 test("accepts CSS identifier escapes and reports invalid metadata values", () => {
   const sourceIndex = createIndex(String.raw`/** @component button - Button.
  * @element a {@profile -compact} - Compact.

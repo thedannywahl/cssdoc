@@ -151,10 +151,6 @@ const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`,
 const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
   LocalCaptureNames["grammar.APPLY_BLOCK_TAG_DESCRIPTION"]
 >;
-/** Parses a named element profile and its required value. */
-const ELEMENT = /^(?<name>[\w-]+)\s*:(?<value>[\s\S]+)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.ELEMENT"]
->;
 /** Reuses the custom-function prefix grammar. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Parses one or more member names and their restriction marker. */
@@ -1226,10 +1222,9 @@ function elementHeader(
   for (const tag of tags.toReversed()) {
     clean = `${clean.slice(0, tag.start)}${clean.slice(tag.end)}`;
   }
-  const m = ELEMENT.exec(clean.trim());
   return {
-    profile: profile === null ? "" : (profile ?? (m ? requiredCapture(m.groups.name) : "")),
-    body: (m ? requiredCapture(m.groups.value) : clean).trim(),
+    profile: profile ?? "",
+    body: clean.trim(),
     ...(description ? { description } : {}),
   };
 }

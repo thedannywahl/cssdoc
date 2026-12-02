@@ -3064,7 +3064,7 @@ test("@element supports named profiles and MDN-style groups", () => {
       "/**",
       " * @component top-navigation",
       " * @element forms, !<input>",
-      " * @element nav: any, !sectioning-root, !<form>",
+      " * @element any, !sectioning-root, !<form> {@profile nav}",
       " */",
       ".topNav {}",
     ].join("\n"),

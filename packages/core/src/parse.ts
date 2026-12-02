@@ -32,11 +32,12 @@ import {
   EQUALS_CHAR,
   PAREN_OPEN_CHAR,
 } from "@cssdoc/regex";
-import { HTML_ELEMENT_GROUPS, HTML_ELEMENT_NAMES } from "@cssdoc/spec";
+import { HTML_ELEMENT_NAMES } from "@cssdoc/spec";
 import { parse as parseSelector } from "css-tree";
 import { parse as parsePostcss, type ChildNode, type Comment } from "postcss";
 
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
+import { parseElementToken } from "./element.ts";
 import { parseDocComment } from "./full-grammar.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
@@ -83,10 +84,6 @@ const CLOSE_PAREN: RegExp = /\)$/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses a simple class selector from an `@scope` prelude. */
 const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<LocalCaptureNames["parse.SCOPE_CLASS"]>;
-/** Parses a single HTML element name from an element constraint. */
-const ELEMENT_TAG = /^<?\s*(?<name>[a-z][a-z0-9-]*)\s*>?$/u as NamedRegExp<
-  LocalCaptureNames["parse.ELEMENT_TAG"]
->;
 /** Recognizes the start of a documentation tag line. */
 const TAG_START: RegExp = /^@[A-Za-z]/u;
 /** Parses a numbered row in an annotation legend. */
@@ -217,25 +214,6 @@ const unquote = (value: string): string => {
 /** Lowercases, de-duplicates, and sorts a collection of names. */
 const sortUnique = (values: Iterable<string>): string[] =>
   [...new Set([...values].map((v) => v.toLowerCase()))].toSorted((a, b) => a.localeCompare(b));
-
-/** Parses one wildcard, element-group, or element-name token. */
-function parseElementToken(
-  token: string,
-):
-  | { kind: "any" }
-  | { kind: "group"; alias: string; members: readonly string[] }
-  | { kind: "tag"; name: string }
-  | undefined {
-  const trimmed = token.trim().toLowerCase();
-  if (!trimmed) return undefined;
-  if (trimmed === ASTERISK_CHAR || trimmed === "any") return { kind: "any" };
-  const group = HTML_ELEMENT_GROUPS[trimmed];
-  if (group !== undefined) return { kind: "group", alias: trimmed, members: group };
-
-  const m = ELEMENT_TAG.exec(trimmed);
-  if (m) return { kind: "tag", name: requiredCapture(m.groups.name) };
-  return undefined;
-}
 
 /** Accumulates included and excluded element names and groups. */
 interface ElementSelection {
