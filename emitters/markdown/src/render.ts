@@ -47,7 +47,6 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
-  plainProse,
   linkedProse,
   safeMarkdownBlock,
   safeMarkdownProse,
@@ -962,7 +961,7 @@ function modifierSections(
   if (entry.modifiers.length > 0) {
     const description = (text: string | undefined) => proseCell(entry, text, references);
     const rows = entry.modifiers.map((m) =>
-      modifierRow(m, options, targeted.get(m.name) ?? [], description),
+      modifierRow(m, options, targeted.get(m.name) ?? [], description, references),
     );
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }
@@ -979,6 +978,7 @@ function modifierRow(
   options: RenderEntryOptions,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string[] {
   const aliasFromDescription: { canonical?: string; note?: string } | undefined =
     !m.alias && m.description?.match(ALIAS_PREFIX)
@@ -987,7 +987,15 @@ function modifierRow(
   const alias = m.alias ?? aliasFromDescription;
   const row =
     m.deprecated || alias
-      ? modifierStatusRow(m, options, alias, Boolean(aliasFromDescription), targeted, description)
+      ? modifierStatusRow(
+          m,
+          options,
+          alias,
+          Boolean(aliasFromDescription),
+          targeted,
+          description,
+          references,
+        )
       : m.interaction
         ? interactionModifierRow(m, options, description)
         : [surfaceLabel(m), description(m.description)];
@@ -1030,13 +1038,14 @@ function deprecatedModifierNote(
   modifier: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
   targeted: readonly TargetedModifierRemark[],
+  references: ReferenceRenderContext,
 ): string | undefined {
   if (!modifier.deprecated) return undefined;
   const via = modifier.deprecated.canonical
     ? `use ${code(explicitModifierTarget(modifier.deprecated.target) ?? `.${modifier.deprecated.canonical}`)}.`
     : (modifier.deprecated.note ?? "");
   const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-  const details = modifierNoteDetails(via, "deprecation", targeted);
+  const details = modifierNoteDetails(via, "deprecation", targeted, references);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
 }
 
@@ -1045,6 +1054,7 @@ function aliasModifierNote(
   alias: { canonical?: string; target?: string; note?: string } | undefined,
   options: RenderEntryOptions,
   targeted: readonly TargetedModifierRemark[],
+  references: ReferenceRenderContext,
 ): string | undefined {
   if (!alias) return undefined;
   const canonicalLink = aliasCanonicalLink(alias);
@@ -1052,7 +1062,7 @@ function aliasModifierNote(
     ? `maps to ${code(explicitModifierTarget(alias.target) ?? `.${canonicalLink}`)}.`
     : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
   const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-  const details = modifierNoteDetails(via, "alias", targeted);
+  const details = modifierNoteDetails(via, "alias", targeted, references);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
 }
 
@@ -1068,12 +1078,13 @@ function modifierNoteDetails(
   via: string,
   kind: "deprecation" | "alias",
   targeted: readonly TargetedModifierRemark[],
+  references: ReferenceRenderContext,
 ): string[] {
   return [
     ...(via ? [escProse(via)] : []),
     ...targeted
       .filter((remark) => remark.kind === kind)
-      .map(({ text, mode }) => (mode === "plain" ? plainProse(text) : escProse(text))),
+      .map((remark) => linkedProse(remark, references)),
   ];
 }
 
@@ -1085,10 +1096,11 @@ function modifierStatusRow(
   aliasFromDescription: boolean,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string[] {
   const notes = [
-    deprecatedModifierNote(m, options, targeted),
-    aliasModifierNote(alias, options, targeted),
+    deprecatedModifierNote(m, options, targeted, references),
+    aliasModifierNote(alias, options, targeted, references),
   ]
     .filter((note): note is string => note !== undefined)
     .map((note) => note.replaceAll(PIPE_CHAR, String.raw`\|`));

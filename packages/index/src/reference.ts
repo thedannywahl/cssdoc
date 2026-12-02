@@ -3,6 +3,7 @@ import {
   scanInlineMetadata,
   type CssAnimation,
   type CssDocEntry,
+  type CssDocProseLink,
   type CssDocReference,
   type CssFunction,
   type CssLayer,
@@ -74,6 +75,8 @@ export interface TargetedModifierRemark {
   text: string;
   /** Effective prose interpretation. */
   mode: "plain" | "markdown";
+  /** Resolved links within the authored prose. */
+  links?: readonly CssDocProseLink[];
   /** Source range used to keep this remark out of record-level sections. */
   span: { start: number; end: number };
 }
@@ -190,7 +193,13 @@ function appendTargetedModifierRemark(
   const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
   if (modifier === undefined) return false;
   const remarks = byModifier.get(modifier.name) ?? [];
-  remarks.push({ kind, text: body.text, mode: body.mode, span: body.span });
+  remarks.push({
+    kind,
+    text: body.text,
+    mode: body.mode,
+    span: body.span,
+    ...(body.links ? { links: body.links } : {}),
+  });
   byModifier.set(modifier.name, remarks);
   return true;
 }

@@ -1397,6 +1397,30 @@ test("targeted remarks respect plain prose mode in modifier rows", () => {
   expect(md).not.toContain("**Literal** guidance.");
 });
 
+test.each(["markdown", "plain"] as const)(
+  "targeted remarks render resolved links in %s mode",
+  (mode) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const [entry] = parseCssDocs(
+      `/** @component card
+ * @modifier card--old {@deprecated}
+ * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
+ * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
+ */
+.card {}
+.card--old {}`,
+      { configuration },
+    );
+    const md = renderEntry(entry);
+    expect(md).toContain("[Guide](https://example.com/guide)");
+    expect(md).not.toContain("example.com/private");
+    expect(renderEntry(entry, { includePrivate: true })).toContain(
+      "[Private](https://example.com/private)",
+    );
+  },
+);
+
 test("an @interaction-flagged modifier renders an Interaction marker in the Modifiers table", () => {
   const [circle] = parseCssDocs(
     `/**\n * @component progress-circle\n` +

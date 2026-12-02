@@ -254,6 +254,30 @@ test("targeted remarks render beside their modifier without duplication or priva
   expect(privateHtml).toContain("Private migration detail.");
 });
 
+test.each(["markdown", "plain"] as const)(
+  "targeted remarks render resolved links in %s mode",
+  (mode) => {
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const [entry] = parseCssDocs(
+      `/** @component card
+ * @modifier card--old {@deprecated}
+ * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
+ * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
+ */
+.card {}
+.card--old {}`,
+      { configuration },
+    );
+    const html = renderPage(entry);
+    expect(html).toContain('<a href="https://example.com/guide">Guide</a>');
+    expect(html).not.toContain("example.com/private");
+    expect(renderPage(entry, { includePrivate: true })).toContain(
+      '<a href="https://example.com/private">Private</a>',
+    );
+  },
+);
+
 test("repeated identical remarks use the selected occurrence's mode", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain", remarkKinds: { usage: "markdown" } });

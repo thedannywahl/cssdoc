@@ -263,15 +263,25 @@ type HtmlSection = (title: string, html: string) => void;
 function modifierStatusDetails(
   modifier: CssDocEntry["modifiers"][number],
   targeted: readonly TargetedModifierRemark[],
+  references: ReferenceRenderContext,
 ): string[] {
   const details: string[] = [];
   if (modifier.deprecated) {
     details.push(
-      htmlModifierStatus("Deprecated", "use", modifier.deprecated, targeted, "deprecation"),
+      htmlModifierStatus(
+        "Deprecated",
+        "use",
+        modifier.deprecated,
+        targeted,
+        "deprecation",
+        references,
+      ),
     );
   }
   if (modifier.alias) {
-    details.push(htmlModifierStatus("Alias", "maps to", modifier.alias, targeted, "alias"));
+    details.push(
+      htmlModifierStatus("Alias", "maps to", modifier.alias, targeted, "alias", references),
+    );
   }
   return details;
 }
@@ -283,13 +293,14 @@ function htmlModifierStatus(
   relationship: { canonical?: string; target?: string; note?: string },
   targeted: readonly TargetedModifierRemark[],
   kind: "deprecation" | "alias",
+  references: ReferenceRenderContext,
 ): string {
   const via = relationship.canonical
     ? `${verb} ${code(explicitModifierTarget(relationship.target) ?? `.${relationship.canonical}`)}`
     : prose(relationship.note);
   const guidance = targeted
     .filter((remark) => remark.kind === kind)
-    .map(({ text, mode }) => renderProse(text, true, mode));
+    .map((remark) => renderLinkedProse(remark, true, references));
   const notes = [via, ...guidance].filter(Boolean);
   return `<em>${label}</em>${notes.length > 0 ? ` — ${notes.join(" ")}` : ""}`;
 }
@@ -299,8 +310,9 @@ function modifierRow(
   modifier: CssDocEntry["modifiers"][number],
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
 ): string[] {
-  const details = modifierStatusDetails(modifier, targeted);
+  const details = modifierStatusDetails(modifier, targeted, references);
   if (details.length === 0 && modifier.description) details.push(description(modifier.description));
   if (modifier.affects?.length) {
     const effects = modifier.affects.map(
@@ -346,7 +358,7 @@ function htmlMemberSections(
     table(
       ["Modifier", "Description"],
       entry.modifiers.map((modifier) =>
-        modifierRow(modifier, targeted.get(modifier.name) ?? [], description),
+        modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
       ),
     ),
   );
