@@ -767,7 +767,7 @@ function applySupportedDocBlock(
   if (definition.syntaxKind === "inline") return false;
   if (definition.canonicalName === "summary" && ownership.summary) return false;
   if (definition.canonicalName === "example") {
-    applyExampleBlock(doc, block, tag, raw);
+    applyExampleBlock(doc, block, tag, raw, configuration);
     return false;
   }
   applyProseBlock(doc, block, tag, body, ownership, parse, configuration);
@@ -958,9 +958,23 @@ function appendStructuredExample(
 }
 
 /** Parses labels and privacy metadata from an example header. */
+function exampleHeaderLabels(
+  header: string,
+  configuration: CssDocConfiguration,
+): string | undefined {
+  let labelHeader = header;
+  for (const metadata of scanInlineMetadata(header, configuration).toReversed()) {
+    if (!metadata.metadata?.parents.includes("example") || !metadata.closed) continue;
+    labelHeader = `${labelHeader.slice(0, metadata.start)} ${labelHeader.slice(metadata.end)}`;
+  }
+  return HEADER.exec(labelHeader)?.groups?.labels;
+}
+
+/** Parses labels and privacy metadata from an example header. */
 function parseExampleHeader(
   block: DocCommentBlock,
   tag: SupportedBlockTag,
+  configuration: CssDocConfiguration,
 ): {
   firstLine: string;
   firstLineEnd: number;
@@ -980,13 +994,13 @@ function parseExampleHeader(
     tag.tagName.length + 1,
     dividerEnd === undefined ? undefined : dividerEnd - 1,
   );
-  const parsedHeader = HEADER.exec(header);
+  const labels = exampleHeaderLabels(header, configuration);
   return {
     firstLine,
     firstLineEnd,
     proseStart,
     header,
-    ...(parsedHeader?.groups?.labels ? { labels: parsedHeader.groups.labels } : {}),
+    ...(labels ? { labels } : {}),
   };
 }
 
@@ -996,8 +1010,9 @@ function applyExampleBlock(
   block: DocCommentBlock,
   tag: SupportedBlockTag,
   raw: string,
+  configuration: CssDocConfiguration,
 ): void {
-  const parsed = parseExampleHeader(block, tag);
+  const parsed = parseExampleHeader(block, tag, configuration);
   if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
   if (parsed.proseStart !== undefined) {
     if (parsed.labels) storeExampleLabels(doc, parsed.labels);

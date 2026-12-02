@@ -792,7 +792,7 @@ test("custom inline metadata enforces configured parent scopes and argument pres
  * @part .icon {@audience internal} - Not an allowed metadata parent.
  * @modifier .button--optional-empty {@source} - Optional argument omitted.
  * @modifier .button--optional-value {@source design-system} - Optional argument provided.
- * @example {@audience public} - Public example.
+ * @example docs {@audience public} {@private} - Private example.
  * @summary - Prose usage remains unaffected: {@audience}.
  */
 .button {}`,
@@ -800,6 +800,11 @@ test("custom inline metadata enforces configured parent scopes and argument pres
   );
   const diagnostics = lintModel(metadataIndex).filter(({ rule }) => rule === "invalid-inline-tag");
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5, 6]);
+  expect(lintModel(metadataIndex).filter(({ rule }) => rule === "malformed-tag-header")).toEqual(
+    [],
+  );
+  expect(metadataIndex.records[0].entry.exampleLabels).toEqual({ 0: ["docs"] });
+  expect(metadataIndex.records[0].entry.privateExamples).toEqual([0]);
 });
 
 test("tag-scoped severities override general rules for the matching authored tag", () => {

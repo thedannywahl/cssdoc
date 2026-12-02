@@ -382,11 +382,15 @@ function propertySubjectDiagnostics(
 }
 
 /** Removes scoped header metadata before validating a tag's required subject. */
-function headerArgumentWithoutMetadata(tag: AuthoredTag): string {
+function headerArgumentWithoutMetadata(
+  tag: AuthoredTag,
+  shouldRemove: (metadata: AuthoredTag["headerMetadata"][number]) => boolean = () => true,
+): string {
   const argumentStart = tag.headerText.indexOf("@") + tag.name.length + 1;
   const rawArgument = tag.headerText.slice(argumentStart);
   const leadingWhitespace = rawArgument.length - rawArgument.trimStart().length;
   const ranges = tag.headerMetadata
+    .filter(shouldRemove)
     .map(({ start, end }) => ({
       start: start - argumentStart - leadingWhitespace,
       end: end - argumentStart - leadingWhitespace,
@@ -423,7 +427,12 @@ function malformedTagHeaderDiagnostic(
   if (
     tag.canonicalName === "example" &&
     tag.hasDivider &&
-    !isExampleHeader(tag.argument) &&
+    !isExampleHeader(
+      headerArgumentWithoutMetadata(
+        tag,
+        (metadata) => metadata.closed && (metadata.metadata?.parents.includes("example") ?? false),
+      ),
+    ) &&
     new Set(tag.headerMetadata.map((metadata) => metadata.tag)).size === tag.headerMetadata.length
   ) {
     return grammarDiagnostic(
