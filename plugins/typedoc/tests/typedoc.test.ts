@@ -165,12 +165,16 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
       `<style>
 /** @component card - Card.
  * @sealed
+ * @structure
+ * .card { .label {} }
  */
-.card {}
+.card { color: var(--color-bg); }
+.card .label {}
 /** @component secret {@private} - Secret. */
 .secret {}
 </style>`,
     );
+    writeFileSync(join(out, TYPEDOC_SIDEBAR_FILE), "[]");
     const result = emitCssApi({
       outputDirectory: out,
       css: [source],
@@ -182,6 +186,9 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
       includeDecorators: true,
       importSnippet: () => "import card;",
       resolveSource: () => ({ label: "source", href: "https://example.test/card" }),
+      resolveToken: (name) =>
+        name === "--color-bg" ? { syntax: "<color>", value: "#fff" } : undefined,
+      structureView: "text",
       destinations: { "component:card": "forms/card" },
     });
     const page = readFileSync(result.pages[0], "utf8");
@@ -191,8 +198,14 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
     expect(page).toContain("sealed");
     expect(page).toContain("import card;");
     expect(page).toContain("https://example.test/card");
+    expect(page).toContain("#fff");
+    expect(page).toContain("```text");
+    expect(page).not.toContain("```mermaid");
     expect(index).toContain("Component catalog");
     expect(index).toContain("Catalog introduction.");
+    expect(JSON.stringify(cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE)))).toContain(
+      "css/forms/card.md",
+    );
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
