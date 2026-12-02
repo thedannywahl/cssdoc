@@ -165,7 +165,7 @@ test("supportForTags null resets entries or the full inherited map to defaults",
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-reset-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
   try {
-    write("base.json", { supportForTags: { part: false, summary: false } });
+    write("base.json", { supportForTags: { part: false, remarks: false } });
     write("entry-reset.json", {
       extends: ["./base.json"],
       supportForTags: { part: null },
@@ -175,15 +175,15 @@ test("supportForTags null resets entries or the full inherited map to defaults",
 
     const entryReset = CssDocConfigFile.loadFile(join(dir, "entry-reset.json")).toConfiguration();
     expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("part")!)).toBe(true);
-    expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("summary")!)).toBe(false);
+    expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("remarks")!)).toBe(false);
 
     const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json")).toConfiguration();
     expect(allReset.isTagSupported(allReset.tryGetTagDefinition("part")!)).toBe(true);
-    expect(allReset.isTagSupported(allReset.tryGetTagDefinition("summary")!)).toBe(true);
+    expect(allReset.isTagSupported(allReset.tryGetTagDefinition("remarks")!)).toBe(true);
 
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json")).toConfiguration();
     expect(empty.isTagSupported(empty.tryGetTagDefinition("part")!)).toBe(false);
-    expect(empty.isTagSupported(empty.tryGetTagDefinition("summary")!)).toBe(false);
+    expect(empty.isTagSupported(empty.tryGetTagDefinition("remarks")!)).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -230,10 +230,11 @@ test("custom inline metadata resolves parent aliases and validates parent capabi
     });
     write("unsupported.json", {
       tagDefinitions: [
+        { tagName: "customBlock", syntaxKind: "block" },
         {
           tagName: "audience",
           syntaxKind: "inline",
-          metadata: { parents: ["summary"], argument: "required" },
+          metadata: { parents: ["customBlock"], argument: "required" },
         },
       ],
     });
@@ -251,7 +252,7 @@ test("custom inline metadata resolves parent aliases and validates parent capabi
       'Duplicate metadata parent "modifier"',
     );
     expect(CssDocConfigFile.loadFile(join(dir, "unsupported.json")).getErrorSummary()).toContain(
-      'Metadata parent "summary" for "@audience" doesn\'t support header metadata',
+      'Metadata parent "customBlock" for "@audience" doesn\'t support header metadata',
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -769,8 +770,8 @@ test("tag-scoped severities reject rules that cannot report for the selected tag
           "surface-not-found": "error",
           "relationship-conflict": "warn",
           "reference-not-found": "off",
+          "missing-summary": null,
         },
-        summary: { "missing-summary": null },
         link: { "empty-prose": "error" },
       },
       overrides: [
