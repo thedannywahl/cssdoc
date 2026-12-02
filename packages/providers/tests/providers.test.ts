@@ -1330,8 +1330,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
  * @property --syntax {@syntax "<length>"} - A value with a syntax descriptor.
  * @property --initial {@initial 1px} - A value with an initial descriptor.
  * @property --inherits {@inherits false} - A value with an inheritance descriptor.
- * @property --default - A value with a legacy default descriptor.
- * @defaultValue 2px
+ * @property --default - A registered value.
  */
 .example {}
 @property --syntax { syntax: "<color>"; }
@@ -1355,7 +1354,13 @@ test("conflicting authored property descriptors are diagnosed without overriding
       }),
     ),
   ).toEqual([
-    { name: "--default", syntax: "*", inherits: true, initialValue: "4px", defaultValue: "2px" },
+    {
+      name: "--default",
+      syntax: "*",
+      inherits: true,
+      initialValue: "4px",
+      defaultValue: undefined,
+    },
     {
       name: "--inherits",
       syntax: "*",
@@ -1383,7 +1388,6 @@ test("conflicting authored property descriptors are diagnosed without overriding
 test("matching authored property descriptors don't conflict with CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
  * @property --value {@syntax '<length>'} {@inherits false} {@initial 4px} - A value.
- * @defaultValue 2px
  */
 .example {}
 @property --value { syntax: "<length>"; inherits: false; initial-value: 4px; }`);
@@ -3558,7 +3562,6 @@ test("component hover card: full renders every present facet, compact shows coun
     " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
     " * @part .button__icon — A leading glyph.",
     " * @property --button-radius — The corner radius.",
-    " * @defaultValue 4px",
     " * @example",
     ' * <button class="button">Save</button>',
     " */",

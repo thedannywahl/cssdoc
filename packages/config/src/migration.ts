@@ -225,7 +225,7 @@ const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
   responsive: "media",
 };
 /** Tags whose replacement can't carry the same tag-scoped rule settings. */
-const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set(["visibility"]);
+const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set(["visibility", "defaultvalue"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 /** Exact legacy directive renames, indexed without inherited object properties. */
@@ -1178,7 +1178,7 @@ function reportRemovedTagSetting(
     migrationIssue(
       path,
       "ambiguous-rule-mapping",
-      `"${key}" configures a removed tag; review its rules against record-header privacy metadata.`,
+      `"${key}" configures a removed tag; review its rules against the 1.0 grammar.`,
       range,
     ),
   );

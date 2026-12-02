@@ -419,9 +419,6 @@ GroupKeyword :
 GroupTag :
     GroupKeyword WhiteSpace Description
 
-DefaultValueTag :
-    `@defaultValue` WhiteSpace Description
-
 DeprecatedTag :
     `@deprecated`
     `@deprecated` WhiteSpace Separator WhiteSpace? Description
@@ -753,7 +750,6 @@ BlockTag :
     SeeTag
     SinceTag
     GroupTag
-    DefaultValueTag
     CustomTag
 
 TagList :

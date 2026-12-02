@@ -557,7 +557,6 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
 test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
  * @property --value <length> - A documented value.
- * @defaultValue 2px
  */
 .token {}
 @property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`);
@@ -570,7 +569,6 @@ test("CSS property descriptors take precedence over conflicting authored descrip
     inheritsSource: "css",
     initialValue: "4px",
     initialValueSource: "css",
-    defaultValue: "2px",
     description: "A documented value.",
   });
 });
@@ -578,7 +576,6 @@ test("CSS property descriptors take precedence over conflicting authored descrip
 test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
  * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
- * @defaultValue 2px
  */
 .token {}
 @property --value {}`);
@@ -591,7 +588,6 @@ test("authored property descriptors fill gaps in CSS registrations and retain pr
     inheritsSource: "authored",
     initialValue: "2px",
     initialValueSource: "authored",
-    defaultValue: "2px",
     description: "A documented value.",
   });
 });

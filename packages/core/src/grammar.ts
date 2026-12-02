@@ -1353,11 +1353,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   property: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);
   },
-  defaultValue: (doc, rest) => {
-    // Attaches to the most recent @property in the same comment.
-    const last = doc.cssProperties.at(-1);
-    if (last) last.defaultValue = rest.trim();
-  },
   cssstate: (doc, rest) => {
     // A bracketed attribute expression (`[aria-sort="ascending"]`) needs bracket-aware splitting,
     // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.

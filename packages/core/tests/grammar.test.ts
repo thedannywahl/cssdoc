@@ -204,7 +204,6 @@ test("parses annotation references, state descriptions, examples, and membership
  * @memberOf panel {@restricted}
  * @member title {@restricted}
  * @property --gap <length> - Spacing.
- * @defaultValue 4px
  * @cssstate [aria-expanded="true"] - Expanded.
  * @element button {@profile menu}
  * @function --scale - Sizing.
@@ -221,7 +220,7 @@ test("parses annotation references, state descriptions, examples, and membership
   expect(doc.memberOf).toEqual({ component: "panel", private: true });
   expect(doc.memberEntries).toEqual([{ name: "title", private: true }]);
   expect(doc.cssProperties).toEqual([
-    { name: "--gap", syntax: "<length>", description: "Spacing.", defaultValue: "4px" },
+    { name: "--gap", syntax: "<length>", description: "Spacing." },
   ]);
   expect(doc.cssStates.get('[aria-expanded="true"]')).toBe("Expanded.");
   expect(doc.elements.get("menu")).toEqual(["button"]);
@@ -397,7 +396,6 @@ test("records selector metadata, decorators, and description-free declarations",
   const doc = parsePlainDocComment(`/**
  * @component widget
  * @selector :host([open])
- * @defaultValue ignored
  * @token --theme
  * @csspart label
  * @pseudo ::before

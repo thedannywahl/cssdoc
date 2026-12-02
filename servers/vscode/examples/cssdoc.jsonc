@@ -69,7 +69,7 @@
     "component-name-case": "warn", // component name violates the `naming.component` case
     "part-name-case": "warn", // part name violates the `naming.part` case
     "structure-unknown-selector": "warn", // an @structure selector isn't defined or ignored
-    "invalid-default-value": "warn", // @defaultValue doesn't match the @property syntax
+    "invalid-default-value": "warn", // documented property defaults don't match the @property syntax
     "invalid-property-value": "warn", // a custom-property value doesn't match its @property syntax
     "invalid-fallback-value": "warn", // a var() fallback doesn't match the property syntax
     "unknown-custom-property": "off", // a used --custom-property isn't documented (needs a prefix opt-in)

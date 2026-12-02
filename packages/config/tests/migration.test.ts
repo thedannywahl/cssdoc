@@ -790,15 +790,18 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
 });
 
-test("reports removed visibility tag settings without discarding them", () => {
-  const source = '{"ruleSeveritiesByTag": {"@visibility": {"empty-prose": "error"}}}';
-  const result = migrateConfigText(source, migrationOptions);
-  expect(result.content).toContain('"@visibility"');
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
-  });
-});
+test.each(["@visibility", "defaultValue"])(
+  "reports removed %s tag settings without discarding them",
+  (tag) => {
+    const source = `{"ruleSeveritiesByTag": {"${tag}": {"empty-prose": "error"}}}`;
+    const result = migrateConfigText(source, migrationOptions);
+    expect(result.content).toContain(`"${tag}"`);
+    expect(result.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "ambiguous-rule-mapping" })],
+    });
+  },
+);
 
 test.each([
   ["deprecated", "{@deprecated} {@replacement .button--new}", "deprecated"],
