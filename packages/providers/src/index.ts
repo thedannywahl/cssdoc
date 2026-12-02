@@ -1023,6 +1023,7 @@ function appendTagOrderDiagnostics(
         `Example labels ${current.ambiguous.map((label) => JSON.stringify(label)).join(", ")} match different configured positions.`,
         recordName,
         current.span,
+        tag.canonicalName,
       ),
     );
     return;
@@ -1041,6 +1042,7 @@ function appendTagOrderDiagnostics(
         `Block tag "${description}" is out of the configured order after "${state.previous.description}".`,
         recordName,
         tag.span,
+        tag.canonicalName,
       ),
     );
   }
@@ -1091,6 +1093,7 @@ function recordSummaryConflictDiagnostics(
       "Record-header prose takes precedence over a conflicting @summary value.",
       recordInfo.entry.name,
       summaryTag.span,
+      summaryTag.canonicalName,
     ),
   ];
 }
@@ -1159,6 +1162,7 @@ function tokenDescriptionConflicts(
         `Consumed token "${name}" has a conflicting description; the first nonempty description is retained.`,
         recordInfo.entry.name,
         tag.span,
+        tag.canonicalName,
       ),
     ];
   });
@@ -1265,6 +1269,7 @@ function propertyDescriptorConflictDiagnostic(
     `Authored ${field} "${authoredValue.trim()}" for "${propertyName}" conflicts with its @property descriptor "${registeredValue}".`,
     recordInfo.entry.name,
     span,
+    tag.canonicalName,
   );
 }
 
@@ -1647,10 +1652,8 @@ function modifierGuidanceDiagnostic(
 
 /** Validates targeted alias and deprecation remarks against their CSS-derived modifier. */
 function modifierGuidanceDiagnostics(index: CssDocIndex): Diagnostic[] {
-  return index.records.flatMap((recordInfo) =>
-    (recordInfo.authoredDocTags ?? []).flatMap((tag) =>
-      modifierGuidanceDiagnostic(index, recordInfo, tag),
-    ),
+  return surfaceTagDiagnostics(index, (recordInfo, tag) =>
+    modifierGuidanceDiagnostic(index, recordInfo, tag),
   );
 }
 
@@ -1681,6 +1684,7 @@ function publicRefToPrivateAnnotationDiagnostics(
         `Public @ref "${authoredId}" targets a private annotation.`,
         recordInfo.entry.name,
         tag.span,
+        tag.canonicalName,
       ),
     ];
   });
@@ -1704,6 +1708,7 @@ function conflictingAnnotationDefinitionDiagnostics(
           `Annotation "${id}" has conflicting definitions.`,
           recordInfo.entry.name,
           tag.span,
+          tag.canonicalName,
         ),
       );
     }

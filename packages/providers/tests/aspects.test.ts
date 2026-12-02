@@ -639,6 +639,7 @@ test("targeted guidance must match an existing modifier relationship", () => {
 
   const mismatch = diagnostics.find(({ rule }) => rule === "modifier-guidance-mismatch");
   expect(mismatch?.message).toContain("no matching alias relationship");
+  expect(mismatch?.tag).toBe("remarks");
 });
 
 test("for metadata requires a selector and is limited to guidance remarks", () => {

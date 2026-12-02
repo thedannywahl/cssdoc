@@ -381,6 +381,7 @@ test("configured tag order and since formats diagnose without changing the model
     ],
   );
   expect(diagnostics[1].message).toContain('"docs", "demo"');
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["since", "example", "remarks"]);
   expect(diagnostics[2].message).toContain('after "@remarks compat"');
 
   const suppressed = lintModel(
@@ -1158,6 +1159,7 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
   );
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(4);
+  expect(diagnostics[0]?.tag).toBe("token");
   expect(sourceIndex.records[0]?.entry.cssPropertiesConsumed).toContainEqual({
     name: "--color",
     description: "First description.",
@@ -1209,6 +1211,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
   );
   expect(diagnostics).toHaveLength(3);
   expect(diagnostics.every(({ span }) => span !== undefined)).toBe(true);
+  expect(diagnostics.every(({ tag }) => tag === "cssproperty")).toBe(true);
   expect(
     sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(
       ({ name, syntax, inherits, initialValue, defaultValue }) => ({
@@ -1346,6 +1349,7 @@ test("public annotation references warn when they target private definitions", (
   );
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(3);
+  expect(diagnostics[0]?.tag).toBe("ref");
   expect(
     lintModel(
       sourceIndex,
@@ -1365,6 +1369,7 @@ test("conflicting annotation definitions report later descriptions", () => {
   );
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(3);
+  expect(diagnostics[0]?.tag).toBe("annotation");
 });
 
 test("a concrete instance of a documented `*` family is exempt from undocumented-surface", () => {
