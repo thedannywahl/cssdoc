@@ -8,6 +8,7 @@ import {
   BENCHMARK_FIXTURE_REVISION,
   BENCHMARK_LOOKUPS_PER_BATCH,
   BENCHMARK_SAMPLING,
+  BENCHMARK_SCENARIOS,
   BENCHMARK_WORKLOADS,
 } from "../benchmarks/workloads.mts";
 import { readBenchmarkResults, toBencherMetrics } from "./benchmark-results.mts";
@@ -63,6 +64,20 @@ if (dockerCommit !== undefined || dockerDirty !== undefined) {
 }
 /* oxlint-enable node/no-process-env */
 
+/** Hash the authored inputs as well as the benchmark definitions. */
+const fingerprint = createHash("sha256")
+  .update(readFileSync(new URL("../benchmarks/workloads.mts", import.meta.url)))
+  .update(readFileSync(new URL("../benchmarks/tests/cssdoc.bench.mjs", import.meta.url)))
+  .update(readFileSync(new URL("../benchmarks/fixtures/controls.css", import.meta.url)))
+  .update(readFileSync(new URL("../benchmarks/fixtures/panels.css", import.meta.url)))
+  .update(readFileSync(new URL("../vite.bench.config.ts", import.meta.url)))
+  .update(readFileSync(new URL("../vite.config.ts", import.meta.url)))
+  .update(readFileSync(new URL("../vite.shared.ts", import.meta.url)));
+for (const { config, css } of BENCHMARK_SCENARIOS) {
+  fingerprint.update(readFileSync(new URL(`../${config}`, import.meta.url)));
+  fingerprint.update(readFileSync(new URL(`../${css}`, import.meta.url)));
+}
+
 /** Run metadata that accompanies benchmark results and supports comparable-run checks. */
 const metadata = {
   schemaVersion: 2,
@@ -79,15 +94,7 @@ const metadata = {
   vitePlus: vitePlusVersion,
   vitest: vitestVersion,
   fixtureRevision: BENCHMARK_FIXTURE_REVISION,
-  fingerprint: createHash("sha256")
-    .update(readFileSync(new URL("../benchmarks/workloads.mts", import.meta.url)))
-    .update(readFileSync(new URL("../benchmarks/tests/cssdoc.bench.mjs", import.meta.url)))
-    .update(readFileSync(new URL("../benchmarks/fixtures/controls.css", import.meta.url)))
-    .update(readFileSync(new URL("../benchmarks/fixtures/panels.css", import.meta.url)))
-    .update(readFileSync(new URL("../vite.bench.config.ts", import.meta.url)))
-    .update(readFileSync(new URL("../vite.config.ts", import.meta.url)))
-    .update(readFileSync(new URL("../vite.shared.ts", import.meta.url)))
-    .digest("hex"),
+  fingerprint: fingerprint.digest("hex"),
   sampling: BENCHMARK_SAMPLING,
   lookupsPerBatch: BENCHMARK_LOOKUPS_PER_BATCH,
   corpus: { files: 2, bytes: 1270, records: 4 },

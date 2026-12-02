@@ -27,6 +27,7 @@ export const BENCHMARK_WORKLOADS = {
   corpusMarkdown: "corpus-markdown",
   corpusHtml: "corpus-html",
   corpusParseMarkdown: "corpus-parse-markdown",
+  scenarioProjectLoad: "scenario-project-load",
   scalingValid128: "scaling-valid-128",
   scalingValid1024: "scaling-valid-1024",
   scalingValid8192: "scaling-valid-8192",
@@ -36,7 +37,16 @@ export const BENCHMARK_WORKLOADS = {
 };
 
 /** Revision identifier for the synthetic and corpus benchmark fixtures. */
-export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v3";
+export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v4";
+
+/** Project configs and source files in the shared scenario corpus. */
+export const BENCHMARK_SCENARIOS = [
+  { config: "examples/button/cssdoc.json", css: "examples/button/button.css" },
+  { config: "examples/tabs-bem/cssdoc.json", css: "examples/tabs-bem/tabs.css" },
+  { config: "examples/tabs-bare/cssdoc.jsonc", css: "examples/tabs-bare/tabs.css" },
+  { config: "examples/tabs-rscss/cssdoc.json", css: "examples/tabs-rscss/tabs.css" },
+  { config: "examples/x-banner/cssdoc.jsonc", css: "examples/x-banner/banner.css" },
+] as const;
 
 /** Vitest benchmark warmup and measurement durations, in milliseconds. */
 export const BENCHMARK_SAMPLING = { warmupTime: 50, time: 250 };

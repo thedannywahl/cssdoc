@@ -121,7 +121,8 @@ two CSS files, 1,270 bytes, and four records, with one expected `undocumented-su
 Corpus workloads measure parsing, parsing and indexing, linting, Markdown and HTML rendering from a
 prebuilt model, and parsing through Markdown pages and index. Scaling workloads parse valid and
 near-miss tags with 128, 1,024, and 8,192 repeated characters. Synthetic workloads remain for
-isolating costs.
+isolating costs. A separate workload loads and resolves all five shared example projects. Their
+configs and CSS are included in the benchmark fingerprint.
 
 Use `vp run bench:docker` for the shared Linux benchmark environment. It builds a local Vite+
 image from the checkout with the locked dependencies, runs the suite, and copies the report back

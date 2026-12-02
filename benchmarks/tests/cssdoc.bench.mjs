@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
@@ -10,6 +11,7 @@ import {
   renderEntry,
   renderIndex as renderMarkdownIndex,
 } from "../../emitters/markdown/dist/index.mjs";
+import { CssDocConfigFile, loadProject } from "../../packages/config/dist/index.mjs";
 import {
   parseDocComment as parseFullDocComment,
   parseCssDocs,
@@ -24,6 +26,7 @@ import { highlightDocComment } from "../../packages/providers/dist/index.mjs";
 import {
   BENCHMARK_LOOKUPS_PER_BATCH,
   BENCHMARK_SAMPLING,
+  BENCHMARK_SCENARIOS,
   BENCHMARK_WORKLOADS as workloads,
 } from "../workloads.mts";
 
@@ -72,6 +75,9 @@ const corpusIndex = indexFromEntries(corpusEntries);
 const corpusRenderOptions = {
   lookupFor: () => ({ workspace: { complete: true, sources: [{ index: corpusIndex }] } }),
 };
+const scenarioConfigs = BENCHMARK_SCENARIOS.map(({ config }) =>
+  CssDocConfigFile.loadFile(fileURLToPath(new URL(`../../${config}`, import.meta.url))),
+);
 const scaling = [128, 1024, 8192].flatMap((size) =>
   ["valid", "near-miss"].map((kind) => ({
     id: `scaling-${kind}-${size}`,
@@ -206,6 +212,18 @@ test("representative corpus parsing, indexing, and linting", async ({ bench }) =
   await bench(workloads.corpusLint, () => corpus.flatMap((css) => lintCssDocs(css))).run(
     BENCHMARK_SAMPLING,
   );
+});
+
+test("shared scenario projects load and resolve", async ({ bench }) => {
+  const projects = scenarioConfigs.map((config) => loadProject(config));
+  expect(projects.flatMap((project) => project.messages)).toEqual([]);
+  expect(projects.map((project) => project.workspace.sources.length)).toEqual([1, 1, 1, 1, 1]);
+  expect(projects.every((project) => project.workspace.sources[0].index.entries.length > 0)).toBe(
+    true,
+  );
+  await bench(workloads.scenarioProjectLoad, () =>
+    scenarioConfigs.map((config) => loadProject(config)),
+  ).run(BENCHMARK_SAMPLING);
 });
 
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {
