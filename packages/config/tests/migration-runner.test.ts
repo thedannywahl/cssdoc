@@ -4,12 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
-import { createIndex } from "@cssdoc/index";
+import { parseCssDocs } from "@cssdoc/core";
 import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { CssDocConfigFile } from "../src/index.ts";
+import { CssDocConfigFile, loadProject } from "../src/index.ts";
 import {
   MigrationStateError,
   migrateCssDocDirectiveFiles,
@@ -76,32 +75,25 @@ test("persists and resumes a 0.18 source migration without losing review issues"
   });
 });
 
-test("the live docs example corpus no longer needs legacy migration", () => {
+test.each([
+  ["tabs-bem", "cssdoc.json", "tabs.css"],
+  ["tabs-bare", "cssdoc.jsonc", "tabs.css"],
+  ["tabs-rscss", "cssdoc.json", "tabs.css"],
+  ["x-banner", "cssdoc.jsonc", "banner.css"],
+] as const)("the live %s example no longer needs legacy migration", (scenario, config, css) => {
   withProject((root) => {
-    const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
-    const cssFiles = readdirSync(corpus)
-      .filter((name) => name.endsWith(".css"))
-      .toSorted();
-    const configFiles = readdirSync(corpus)
-      .filter((name) => /\.jsonc?$/.test(name))
-      .toSorted();
-    expect(cssFiles).toHaveLength(4);
-    expect(configFiles).toHaveLength(4);
-
-    for (const name of cssFiles) {
-      writeFileSync(join(root, name), readFileSync(join(corpus, name), "utf8"));
-    }
-    for (const name of configFiles) {
+    const corpus = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+    for (const name of [config, css]) {
       writeFileSync(join(root, name), readFileSync(join(corpus, name), "utf8"));
     }
 
     const sourceResult = migrateCssDocDirectiveFiles({
       root,
-      files: cssFiles,
+      files: [css],
       sourceVersion: "0.20.x",
     });
     expect(sourceResult.changedFiles).toEqual([]);
-    expect(sourceResult.report.files).toHaveLength(4);
+    expect(sourceResult.report.files).toHaveLength(1);
     expect(
       sourceResult.report.files.every(
         (file) => file.status === "unchanged" && file.issues.length === 0,
@@ -110,11 +102,11 @@ test("the live docs example corpus no longer needs legacy migration", () => {
 
     const configResult = migrateConfigFiles({
       root,
-      files: configFiles,
+      files: [config],
       sourceVersion: "0.20.x",
     });
     expect(configResult.changedFiles).toEqual([]);
-    expect(configResult.report.files).toHaveLength(4);
+    expect(configResult.report.files).toHaveLength(1);
     expect(configResult.report.files.every((file) => file.status === "unchanged")).toBe(true);
     expect(configResult.report.files.every((file) => file.issues.length === 0)).toBe(true);
 
@@ -129,16 +121,17 @@ test("the live docs example corpus no longer needs legacy migration", () => {
 });
 
 test.each([
-  ["tabs.css", "cssdoc.json", "tabs--boxed", "tabs--vertical"],
-  ["tabs.bare.css", "cssdoc.bare.jsonc", "boxed", "vertical"],
-  ["tabs.rscss.css", "cssdoc.rscss.json", "-variant-boxed", "-orientation-vertical"],
+  ["tabs-bem", "cssdoc.json", "tabs--boxed", "tabs--vertical"],
+  ["tabs-bare", "cssdoc.jsonc", "boxed", "vertical"],
+  ["tabs-rscss", "cssdoc.json", "-variant-boxed", "-orientation-vertical"],
 ] as const)(
   "the %s playground preset uses its configured 1.0 grammar",
-  (css, config, old, replacement) => {
-    const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
-    const configuration = new CssDocConfiguration();
-    CssDocConfigFile.loadFile(join(corpus, config)).configureParser(configuration);
-    const index = createIndex(readFileSync(join(corpus, css), "utf8"), { configuration });
+  (scenario, config, old, replacement) => {
+    const corpus = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+    const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
+    expect(project.messages).toEqual([]);
+    expect(project.workspace.sources).toHaveLength(1);
+    const [{ index }] = project.workspace.sources;
     expect(lintModel(index)).toEqual([]);
     expect(
       index.entries[0]?.modifiers.find((modifier) => modifier.name === old)?.deprecated,
@@ -149,8 +142,11 @@ test.each([
 );
 
 test("the banner example documents CSS-backed parts and consumed tokens", () => {
-  const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
-  const index = createIndex(readFileSync(join(corpus, "x-banner.css"), "utf8"));
+  const corpus = fileURLToPath(new URL("../../../examples/x-banner/", import.meta.url));
+  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.jsonc")));
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources).toHaveLength(1);
+  const [{ index }] = project.workspace.sources;
   expect(lintModel(index)).toEqual([]);
   expect(index.entries[0]?.parts.map((part) => part.name)).toEqual(["action", "body", "close"]);
   expect(index.entries[0]?.cssPropertiesConsumed.map((token) => token.name)).toEqual([

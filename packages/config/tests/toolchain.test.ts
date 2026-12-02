@@ -294,7 +294,7 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       "docs/.markdownlint-cli2.jsonc",
       "packages/config/tests/fixtures/cssdoc.json",
       "packages/config/tests/fixtures/base.cssdoc.json",
-      "docs/examples/cssdoc.rscss.json",
+      "examples/tabs-rscss/cssdoc.json",
     ].map(async (file) => {
       const [result] = await eslint.lintText(jsonc, { filePath: join(root, file) });
       expect(result?.messages, `JSONC dialect: ${file}`).toEqual([]);

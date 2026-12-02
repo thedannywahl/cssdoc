@@ -127,7 +127,9 @@ test("release snapshots and preview schemas validate their own models and config
       ["0.18.1", "../archive/0.18/examples/", parse018, index018, lint018],
       ["0.19.0", "../archive/0.19/examples/", parse019, index019, lint019],
       ["0.20.1", "../releases/0.20.1/examples/", parse020, index020, lint020],
-      ...(docsVersions.next ? [["next", "../examples/", parseNext, indexNext, lintNext]] : []),
+      ...(docsVersions.next
+        ? [["next", "../../examples/tabs-bem/", parseNext, indexNext, lintNext]]
+        : []),
     ]) {
       const readExample = (name) =>
         readFileSync(new URL(`${root}${name}`, import.meta.url), "utf8");

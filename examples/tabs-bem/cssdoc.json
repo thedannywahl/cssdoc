@@ -1,9 +1,10 @@
 {
   "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "configVersion": 1,
-  "modifierConvention": "rscss",
+  "sources": ["tabs.css"],
+  "modifierConvention": "bem",
   "rules": {
-    "unknown-modifier": "warn"
+    "unknown-modifier": "error"
   },
   "naming": {
     "component": "lowercase",

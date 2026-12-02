@@ -26,7 +26,7 @@ import { presets as presets019 } from "./presets019.ts";
 import { presets as presets020 } from "./presets020.ts";
 
 test.each([
-  ["next", next, "a6a242aea3e8309f6cb3319f14e8230b85b48bf04ea9adc24e2f8e41765e4652"],
+  ["next", next, "f8f51c71d7befd54c80513abd89ecbb72984f42802b9e417119424b71a465f1d"],
   ["0.18", presets018, "340aad43672e063cdf177e20722cdb3a7a9c2e2b2f468e181d8d40caef29b29f"],
   ["0.20", presets020, "8fa7ee78e856f49a323245a7aae6d9e9b0d183c0f85205bbf0737a831b7582b8"],
 ])("%s presets preserve their complete example bytes", (_version, presets, hash) => {

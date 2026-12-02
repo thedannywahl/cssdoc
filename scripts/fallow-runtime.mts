@@ -58,7 +58,7 @@ async function workload(dir: string): Promise<void> {
   assert.ok(providers.hoverForClass("card", "card", index));
   assert.ok(providers.definitionForClass("card", "card", index));
   providers.lintModel(index);
-  const banner = readFileSync(join(root, "docs/examples/x-banner.css"), "utf8");
+  const banner = readFileSync(join(root, "examples/x-banner/banner.css"), "utf8");
   const bannerEntries = parseCssDocs(banner);
   assert.equal(bannerEntries.length, 1);
   assert.ok(bannerEntries.map((entry) => renderEntry(entry)).every((page) => page.length > 0));

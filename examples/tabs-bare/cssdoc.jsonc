@@ -1,6 +1,7 @@
 {
   "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "configVersion": 1,
+  "sources": ["tabs.css"],
   "modifierConvention": "bare",
   "rules": {
     // Off: avoid lint warnings for every chained class.

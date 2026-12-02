@@ -22,14 +22,14 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/guide/lint-reference.md")).toContain("../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");
-    expect(read("examples/tabs.css")).toBe(
-      readFileSync(join(root, "docs/examples/tabs.css"), "utf8"),
+    expect(read("examples/tabs-bem/tabs.css")).toBe(
+      readFileSync(join(root, "examples/tabs-bem/tabs.css"), "utf8"),
     );
-    expect(read("examples/cssdoc.json")).toContain("schemas/1.0.0/cssdoc.schema.json");
-    expect(read("examples/cssdoc.json")).not.toContain("schemas/next/");
-    expect(read("examples/cssdoc.bare.jsonc")).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(read("examples/tabs-bem/cssdoc.json")).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(read("examples/tabs-bem/cssdoc.json")).not.toContain("schemas/next/");
+    expect(read("examples/tabs-bare/cssdoc.jsonc")).toContain("schemas/1.0.0/cssdoc.schema.json");
     expect(readdirSync(join(target, "examples")).toSorted()).toEqual(
-      readdirSync(join(root, "docs/examples")).toSorted(),
+      readdirSync(join(root, "examples")).toSorted(),
     );
     expect(existsSync(join(target, "docs/reference/typedoc-sidebar.json"))).toBe(true);
     expect(read("docs/snapshot/sidebar.json")).toContain("/reference/");

@@ -48,7 +48,6 @@ export default defineConfig([
       "**/tsconfig*.json",
       "**/cssdoc.json",
       "**/*.cssdoc.json",
-      "docs/examples/cssdoc.*.json",
     ],
     plugins: { json },
     language: "json/jsonc",

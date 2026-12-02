@@ -65,6 +65,9 @@ vp run check:publish # check each package with publint and ATTW
 vp run smoke:consumer # build, pack, and test an isolated consumer installation
 ```
 
+The [example projects](examples/) each contain a stylesheet and a `cssdoc.json` or `cssdoc.jsonc`
+with its source list. The docs playground uses the same files, and stable releases snapshot them.
+
 The [basic consumer fixture](fixtures/consumers/basic) exercises the installed umbrella parser,
 `@cssdoc/core/lite`, public TypeScript declarations, CLI, and Stylelint adapter. `smoke:consumer`
 rebuilds its package dependency closure without task caching, packs with `vp pm pack`, and installs

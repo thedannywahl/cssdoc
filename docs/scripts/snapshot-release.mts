@@ -22,7 +22,7 @@ export async function snapshotRelease(
   const output = join(target, "docs");
   cpSync(join(docs, "next"), output, { recursive: true });
   const examples = join(target, "examples");
-  cpSync(join(docs, "examples"), examples, { recursive: true });
+  cpSync(join(root, "examples"), examples, { recursive: true });
   freezeExampleSchemas(examples, release.version);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
@@ -85,20 +85,26 @@ export async function snapshotRelease(
 
 /** Pins copied example configs to the release rather than the live preview schema. */
 function freezeExampleSchemas(directory: string, version: string): void {
+  forSnapshotFiles(directory, (file) => {
+    if (!file.endsWith(".json") && !file.endsWith(".jsonc")) return;
+    const content = readFileSync(file, "utf8").replaceAll(
+      "https://cssdoc.dev/schemas/next/",
+      `https://cssdoc.dev/schemas/${version}/`,
+    );
+    writeFileSync(file, content);
+  });
+}
+
+/** Visits snapshot files without following symbolic links. */
+function forSnapshotFiles(directory: string, visit: (file: string) => void): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const file = join(directory, entry.name);
     if (entry.isSymbolicLink()) {
-      throw new Error(`Release examples cannot contain symbolic links: ${file}`);
+      throw new Error(`Release snapshots cannot contain symbolic links: ${file}`);
     }
     if (entry.isDirectory()) {
-      freezeExampleSchemas(file, version);
-    } else if (entry.name.endsWith(".json") || entry.name.endsWith(".jsonc")) {
-      const content = readFileSync(file, "utf8").replaceAll(
-        "https://cssdoc.dev/schemas/next/",
-        `https://cssdoc.dev/schemas/${version}/`,
-      );
-      writeFileSync(file, content);
-    }
+      forSnapshotFiles(file, visit);
+    } else visit(file);
   }
 }
 
@@ -108,14 +114,8 @@ function freezeMarkdown(
   directory: string,
   release: { key: string; version: string },
 ): void {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const file = join(directory, entry.name);
-    if (entry.isSymbolicLink()) {
-      throw new Error(`Release snapshots cannot rewrite symbolic links: ${file}`);
-    }
-    if (entry.isDirectory()) {
-      freezeMarkdown(root, file, release);
-    } else if (entry.name.endsWith(".md")) {
+  forSnapshotFiles(directory, (file) => {
+    if (file.endsWith(".md")) {
       let content = readFileSync(file, "utf8")
         .replaceAll("../../.vitepress/lint-rule-reference.data", "../snapshot/lint-rule-reference")
         .replaceAll("../../.vitepress/pattern-reference.data", "../snapshot/pattern-reference")
@@ -140,7 +140,7 @@ function freezeMarkdown(
       }
       writeFileSync(file, content);
     }
-  }
+  });
 }
 
 /** Inlines a known VitePress file include so later releases cannot change its content. */

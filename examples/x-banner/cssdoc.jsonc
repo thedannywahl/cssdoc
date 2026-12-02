@@ -1,6 +1,7 @@
 {
   "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "configVersion": 1,
+  "sources": ["banner.css"],
   // Components target third-party or immutable HTML via selectors, not convention-based classes.
   "modifierConvention": "bare",
   "rules": {
