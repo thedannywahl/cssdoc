@@ -952,12 +952,7 @@ function parseExampleHeader(
     firstLine = firstLine.slice(0, -1);
   }
   const proseStart = block.header?.proseStart;
-  const dividerEnd =
-    proseStart === undefined ? undefined : proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
-  const header = firstLine.slice(
-    tag.tagName.length + 1,
-    dividerEnd === undefined ? undefined : dividerEnd - 1,
-  );
+  const header = firstLine.slice(tag.tagName.length + 1, block.header?.dividerStart);
   const labels = exampleHeaderLabels(header, configuration);
   return {
     firstLine,

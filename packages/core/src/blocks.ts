@@ -197,12 +197,13 @@ function startBlock(
 ): void {
   const tagStart = line.indexOf(AT_CHAR);
   const blockText = line.slice(tagStart);
+  const header = analyzeDocCommentHeader(blockText, tagName.length + 1);
   state.blocks.push({
     text: blockText,
     start: sourceStart + tagStart,
     end: sourceStart + line.trimEnd().length,
     segments: [{ textStart: 0, sourceStart: sourceStart + tagStart, length: blockText.length }],
-    header: analyzeDocCommentHeader(blockText, tagName.length + 1),
+    header,
   });
   state.inStructure = tagName === "structure";
   state.structureHasBody = false;
@@ -212,9 +213,9 @@ function startBlock(
     scanStructureLine(line.slice(tagLength), state.structure);
     return;
   }
-  const proseStart = docProseStart(line);
+  const proseStart = header?.proseStart;
   if (proseStart !== undefined) {
-    scanCodeBoundaryLine(line.slice(proseStart), state.code);
+    scanCodeBoundaryLine(blockText.slice(proseStart), state.code);
   }
 }
 

@@ -1271,6 +1271,26 @@ test("collected block headers carry shared argument and prose ranges", () => {
   expect(block.text.slice(block.header!.proseStart)).toBe("Indicates ongoing work.");
 });
 
+test("shared header ranges preserve prose and example metadata across CRLF lines", () => {
+  const raw = [
+    "/**",
+    " * @component card",
+    " * @remarks a11y {@private} — Guidance.",
+    " * @example docs {@private} - Example.",
+    " */",
+  ].join("\r\n");
+  const doc = parseDocComment(raw);
+  expect(
+    doc.prose.map(({ header, text, private: isPrivate }) => ({ header, text, isPrivate })),
+  ).toEqual([
+    { header: "@remarks a11y {@private} ", text: "Guidance.", isPrivate: true },
+    { header: "@example docs {@private} ", text: "Example.", isPrivate: true },
+  ]);
+  expect(doc.examples).toEqual(["Example."]);
+  expect(doc.privateExamples).toEqual([0]);
+  expect(doc.exampleLabels?.[0]).toEqual(["docs"]);
+});
+
 test("a partially consumed tab can close a fence in a list", () => {
   const raw = [
     "/**",

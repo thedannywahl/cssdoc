@@ -11,7 +11,7 @@ import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { CssDocReference } from "./reference.ts";
-import { docProseStart } from "./structure-boundaries.ts";
+import { analyzeDocCommentHeader } from "./structure-boundaries.ts";
 
 /** A source-preserving inline link resolved in its original project context. */
 export interface CssDocProseLink {
@@ -119,10 +119,10 @@ function proseHeader(
   const lineEnd = block.text.search(ENDING);
   let firstLine = block.text.slice(0, lineEnd < 0 ? undefined : lineEnd);
   if (lineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) firstLine = firstLine.slice(0, -1);
-  const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
-  if (proseStart === undefined) return undefined;
-  const dividerEnd = proseStart - (firstLine[proseStart - 1] === " " ? 1 : 0);
-  const header = firstLine.slice(0, dividerEnd - 1);
+  const ranges = block.header ?? analyzeDocCommentHeader(firstLine, tagLength);
+  if (!ranges) return undefined;
+  const { proseStart } = ranges;
+  const header = firstLine.slice(0, ranges.dividerStart);
   const remarkKind =
     tag === "remarks" ? FIRST_WORD.exec(header.slice(tagLength))?.groups.word : undefined;
   return { firstLine, lineEnd, proseStart, header, ...(remarkKind ? { remarkKind } : {}) };
