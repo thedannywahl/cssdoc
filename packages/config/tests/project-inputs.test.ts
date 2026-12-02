@@ -22,6 +22,41 @@ import { loadProjectInputs } from "../src/project-inputs.ts";
 import { createProjectLoader, loadProject } from "../src/project.ts";
 import * as utf8 from "../src/read-utf8.ts";
 
+test("inherited provider references use the consumer prefix across emitters", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-provider-output-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["consumer.css"],
+        providers: [{ id: "ui", path: "./provider.css", baseHref: "https://example.test/docs/" }],
+      }),
+    );
+    writeFileSync(
+      join(root, "consumer.css"),
+      "/** @component child\n * @extends provider(ui)::component:base\n */ .child {}",
+    );
+    writeFileSync(
+      join(root, "provider.css"),
+      "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
+    );
+    const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    const markdown = buildCssApi({ project, outDir: join(root, "md") });
+    const html = buildHtml({ project, outDir: join(root, "html") });
+    expect(readFileSync(markdown.pages[0], "utf8")).toContain(
+      "[Button](https://example.test/docs/button.md)",
+    );
+    expect(readFileSync(html.pages[0], "utf8")).toContain(
+      '<a href="https://example.test/docs/button.html">Button</a>',
+    );
+    expect(renderLlms(project)).toContain("[Button](https://example.test/docs/button.md)");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Markdown and HTML builds use the resolved project and source-qualified destinations", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-build-"));
   try {
