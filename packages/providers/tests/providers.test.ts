@@ -1319,6 +1319,40 @@ test("property and function completions project their owning records", () => {
   }
 });
 
+test("record hover member descriptions render links in the selected view", () => {
+  const idx = createIndex(`/** @component card
+ * @part .card__body - Body links to {@link component:secret}.
+ * @property --tone - Tone links to {@link component:secret}.
+ * @function --scale - Scale links to {@link component:secret}.
+ */ .card {} .card__body {}
+@property --tone { syntax: "*"; inherits: true; initial-value: red; }
+@function --scale() { result: red; }
+/** @component secret {@private} */ .secret {}`);
+  const references = {
+    baseHref: "/docs",
+    extension: ".md",
+    viewForEntry: () => "author" as const,
+  };
+  const author =
+    hoverForClass(
+      "card",
+      "card",
+      idx,
+      "full",
+      undefined,
+      undefined,
+      undefined,
+      "markdown",
+      references,
+    )?.contents ?? "";
+  expect(author).toContain("Body links to [secret](/docs/secret.md).");
+  expect(author).toContain("Tone links to [secret](/docs/secret.md).");
+  expect(author).toContain("Scale links to [secret](/docs/secret.md).");
+  const publicHover = hoverForClass("card", "card", idx)?.contents ?? "";
+  expect(publicHover).not.toContain("secret");
+  expect(publicHover).toContain("reference");
+});
+
 test("filtered plain examples stay literal in hover after private examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });

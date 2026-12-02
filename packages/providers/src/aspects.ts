@@ -2104,10 +2104,13 @@ function addPrivateRemarks(entry: RecordHoverEntry, context: RecordHoverContext)
 /** Formats one modifier row, including deprecation details. */
 function modifierHoverRow(
   modifier: RecordHoverEntry["modifiers"][number],
+  entry: RecordHoverEntry,
   context: RecordHoverContext,
 ): string {
   const selector = context.styled(context.selectorFor(modifier.name), "field");
-  if (!modifier.deprecated) return `- ${selector}${dash(modifier.description)}`;
+  if (!modifier.deprecated) {
+    return `- ${selector}${hoverDescriptionDash(entry, modifier.description, context)}`;
+  }
   const replacement = modifier.deprecated.canonical
     ? ` → ${context.styled(explicitModifierTarget(modifier.deprecated.target) ?? context.selectorFor(modifier.deprecated.canonical), "field")}`
     : dash(modifier.deprecated.note);
@@ -2117,18 +2120,20 @@ function modifierHoverRow(
 /** Formats one custom or native state row. */
 function stateHoverRow(
   state: RecordHoverEntry["states"][number],
+  entry: RecordHoverEntry,
   context: RecordHoverContext,
 ): string {
   const name =
     state.kind === "custom"
       ? `${COLON_CHAR}state${PAREN_OPEN_CHAR}${state.name}${PAREN_CLOSE_CHAR}`
       : `${COLON_CHAR}${state.name}`;
-  return `- ${context.styled(name, "variable")}${dash(state.description)}`;
+  return `- ${context.styled(name, "variable")}${hoverDescriptionDash(entry, state.description, context)}`;
 }
 
 /** Formats one custom-property row with its registered initial and documentation default values. */
 function customPropertyHoverRow(
   property: RecordHoverEntry["cssPropertiesDeclared"][number],
+  entry: RecordHoverEntry,
   context: RecordHoverContext,
 ): string {
   const syntax = property.syntax ? `: ${linkedSyntax(property.syntax)}` : "";
@@ -2138,7 +2143,16 @@ function customPropertyHoverRow(
     property.defaultValue === undefined || property.defaultValue === property.initialValue
       ? ""
       : ` (default ${codeSpan(property.defaultValue)})`;
-  return `- ${context.styled(property.name, "variable")}${syntax}${initialValue}${defaultValue}${dash(property.description)}`;
+  return `- ${context.styled(property.name, "variable")}${syntax}${initialValue}${defaultValue}${hoverDescriptionDash(entry, property.description, context)}`;
+}
+
+/** Renders a projected member description in a hover list. */
+function hoverDescriptionDash(
+  entry: RecordHoverEntry,
+  description: string | undefined,
+  context: RecordHoverContext,
+): string {
+  return description ? ` — ${hoverDescription(entry, description, context.references)}` : "";
 }
 
 /** Adds modifier, part, state, and property lists to the hover. */
@@ -2148,7 +2162,7 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "modifiers",
     "symbol-property",
     "Modifiers",
-    entry.modifiers.map((item) => modifierHoverRow(item, context)),
+    entry.modifiers.map((item) => modifierHoverRow(item, entry, context)),
   );
   setHoverList(
     context,
@@ -2156,7 +2170,8 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "symbol-field",
     "Parts",
     entry.parts.map(
-      (item) => `- ${context.styled(`${DOT_CHAR}${item.name}`, "field")}${dash(item.description)}`,
+      (item) =>
+        `- ${context.styled(`${DOT_CHAR}${item.name}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
   setHoverList(
@@ -2166,7 +2181,7 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "Shadow parts",
     entry.shadowParts.map(
       (item) =>
-        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${item.name}${PAREN_CLOSE_CHAR}`, "field")}${dash(item.description)}`,
+        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${item.name}${PAREN_CLOSE_CHAR}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
   setHoverList(
@@ -2176,7 +2191,7 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "Pseudo-elements",
     entry.pseudoElements.map(
       (item) =>
-        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${dash(item.description)}`,
+        `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
   setHoverList(
@@ -2184,14 +2199,14 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "states",
     "symbol-event",
     "States",
-    entry.states.map((item) => stateHoverRow(item, context)),
+    entry.states.map((item) => stateHoverRow(item, entry, context)),
   );
   setHoverList(
     context,
     "customProperties",
     "symbol-variable",
     "Custom properties",
-    entry.cssPropertiesDeclared.map((property) => customPropertyHoverRow(property, context)),
+    entry.cssPropertiesDeclared.map((property) => customPropertyHoverRow(property, entry, context)),
   );
 }
 
@@ -2204,7 +2219,7 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "Functions",
     entry.functions.map(
       (item) =>
-        `- ${context.styled(`${item.name}${PAREN_OPEN_CHAR}${PAREN_CLOSE_CHAR}`, "method")}${dash(item.description)}`,
+        `- ${context.styled(`${item.name}${PAREN_OPEN_CHAR}${PAREN_CLOSE_CHAR}`, "method")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
   setHoverList(
@@ -2212,7 +2227,10 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "slots",
     "symbol-parameter",
     "Slots",
-    entry.slots.map((item) => `- ${context.styled(item.name, "field")}${dash(item.description)}`),
+    entry.slots.map(
+      (item) =>
+        `- ${context.styled(item.name, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
+    ),
   );
   setHoverList(
     context,
@@ -2220,7 +2238,8 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "play",
     "Animations",
     entry.animations.map(
-      (item) => `- ${context.styled(item.name, "method")}${dash(item.description)}`,
+      (item) =>
+        `- ${context.styled(item.name, "method")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
   setHoverList(
@@ -2228,7 +2247,10 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "layers",
     "layers",
     "Layers",
-    entry.layers.map((item) => `- ${context.styled(item.name, "class")}${dash(item.description)}`),
+    entry.layers.map(
+      (item) =>
+        `- ${context.styled(item.name, "class")}${hoverDescriptionDash(entry, item.description, context)}`,
+    ),
   );
   setHoverList(
     context,
@@ -2236,9 +2258,14 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "filter",
     "Conditions",
     entry.conditions.map(
-      (item) => `- ${codeSpan(`${AT_CHAR}${item.type} ${item.query}`)}${dash(item.description)}`,
+      (item) =>
+        `- ${codeSpan(`${AT_CHAR}${item.type} ${item.query}`)}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
+}
+
+/** Adds related links and private tasks to the record hover. */
+function addRecordHoverReferences(entry: RecordHoverEntry, context: RecordHoverContext): void {
   setHoverList(
     context,
     "see",
@@ -2268,7 +2295,9 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
     fragment.push("", emptySection);
     return fragment;
   }
-  if (entry.structureDescription) fragment.push("", escapeHoverProse(entry.structureDescription));
+  if (entry.structureDescription) {
+    fragment.push("", hoverDescription(entry, entry.structureDescription, context.references));
+  }
   if (entry.structureVariants?.length) {
     fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
     entry.structureVariants.forEach((variant, index) => {
@@ -2343,14 +2372,18 @@ function renderRecordHover(
   if (!original) return undefined;
   const entry = editorViewEntry(original, index, references);
   if (!entry) return undefined;
-  const context = recordHoverContext(index, detail, sections, presentation, references);
+  const ownerReferences = referencesForEntry(references, original);
+  const context = recordHoverContext(index, detail, sections, presentation, ownerReferences);
   const lines = recordHoverHeading(entry, context);
   const deprecatedLine = recordHoverDeprecated(entry, context);
-  if (detail === "compact") return compactRecordHover(entry, lines, deprecatedLine, references);
+  if (detail === "compact") {
+    return compactRecordHover(entry, lines, deprecatedLine, ownerReferences);
+  }
 
   addRecordHoverProse(entry, context, deprecatedLine);
   addRecordHoverListsFirst(entry, context);
   addRecordHoverListsSecond(entry, context);
+  addRecordHoverReferences(entry, context);
   const structure = recordStructureFragment(entry, context);
   if (structure.length > 0) context.fragments.structure = structure;
   const examples = recordExamplesFragment(entry, context, exampleFilter);
