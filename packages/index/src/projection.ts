@@ -202,7 +202,8 @@ export function resolveEntryProseLinks(
     });
     const result = resolveProseLinks(body.text, body.mode, lookup, configuration);
     invalid.push(...result.invalid.map((diagnostic) => ({ ...diagnostic, path })));
-    return { ...body, links: result.links };
+    const links = result.links.map((link) => rebaseAuthorLink(link, origin?.providerId));
+    return { ...body, links };
   };
   return {
     entry: {
@@ -224,6 +225,19 @@ export function resolveEntryProseLinks(
       })),
     },
     invalid,
+  };
+}
+
+/** Identifies provider-local references in the consumer's portable scope. */
+function rebaseAuthorLink(link: ResolvedProseLink, providerId?: string): ResolvedProseLink {
+  if (!providerId || "url" in link.target || link.target.scope.kind === "provider") return link;
+  const sourceKey = link.target.scope.kind === "source" ? link.target.scope.sourceKey : undefined;
+  return {
+    ...link,
+    target: {
+      ...link.target,
+      scope: { kind: "provider", providerId, ...(sourceKey ? { sourceKey } : {}) },
+    },
   };
 }
 

@@ -44,6 +44,11 @@ test("inherited provider references use the consumer prefix across emitters", ()
       "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
     );
     const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    expect(
+      project.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].target,
+    ).toMatchObject({
+      scope: { kind: "provider", providerId: "ui" },
+    });
     const markdown = buildCssApi({ project, outDir: join(root, "md") });
     const html = buildHtml({ project, outDir: join(root, "html") });
     expect(readFileSync(markdown.pages[0], "utf8")).toContain(
