@@ -147,7 +147,7 @@ test("host rules supersede config tag severities, and host tag severities win la
                 {
                   rules: { "since-format": "off" },
                   ...(tagOverride
-                    ? { ruleSeveritiesByTag: { since: { "since-format": "error" } } }
+                    ? { ruleSeveritiesByTag: { "@since": { "since-format": "error" } } }
                     : {}),
                 },
               ],

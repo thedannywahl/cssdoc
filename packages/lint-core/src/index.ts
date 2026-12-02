@@ -107,6 +107,40 @@ export interface LintOptions {
 }
 
 /**
+ * Merge host tag severities over configuration after resolving tag aliases.
+ *
+ * @param configuration - The effective tag vocabulary.
+ * @param base - Canonical severities from the configuration.
+ * @param override - Host-provided severities.
+ * @returns Merged severities keyed by canonical tag name.
+ * @throws If a host tag is unknown or names the same canonical tag twice.
+ */
+export function mergeTagSeverities(
+  configuration: CssDocConfiguration,
+  base: RuleSeveritiesByTag,
+  override?: RuleSeveritiesByTag,
+): RuleSeveritiesByTag {
+  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
+  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
+  const seen = new Set<string>();
+  for (const [tag, rules] of Object.entries(override ?? {})) {
+    const definition = configuration.tryGetTagDefinition(tag);
+    if (!definition) {
+      throw new TypeError(`Unknown tag ${JSON.stringify(tag)} in ruleSeveritiesByTag.`);
+    }
+    const canonical = definition.canonicalName;
+    if (seen.has(canonical)) {
+      throw new TypeError(
+        `Duplicate tag ${JSON.stringify(canonical)} in ruleSeveritiesByTag after alias resolution.`,
+      );
+    }
+    seen.add(canonical);
+    merged[canonical] = { ...merged[canonical], ...rules };
+  }
+  return merged;
+}
+
+/**
  * Check a CSS string for doc-comment hygiene and registered-property value problems. Inline cssdoc
  * directives filter the resulting diagnostics. Parse errors from the selected CSS parser propagate.
  *

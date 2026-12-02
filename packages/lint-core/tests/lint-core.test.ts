@@ -1,4 +1,4 @@
-import { RULE_CATALOG, parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, RULE_CATALOG, parseCssDocs } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
@@ -8,6 +8,7 @@ import {
   type LintOptions,
   type Violation,
   lintCssDocs as lintRaw,
+  mergeTagSeverities,
 } from "../src/index.ts";
 
 // The fixtures below use the rscss convention; the parser now defaults to BEM.
@@ -32,6 +33,21 @@ const CSS = `
 .button.-size-sm { font-size: small; }
 .button.-variant-old { color: gray; }
 `;
+
+test("host tag severities resolve aliases before overriding configuration", () => {
+  const configuration = new CssDocConfiguration();
+  expect(
+    mergeTagSeverities(
+      configuration,
+      { group: { "empty-prose": "error", "required-tag": "warn" } },
+      { "@category": { "empty-prose": "off" } },
+    ),
+  ).toEqual({ group: { "empty-prose": "off", "required-tag": "warn" } });
+  expect(() => mergeTagSeverities(configuration, {}, { unknown: {} })).toThrow(/Unknown tag/u);
+  expect(() => mergeTagSeverities(configuration, {}, { group: {}, "@category": {} })).toThrow(
+    /Duplicate tag/u,
+  );
+});
 
 test("author rules and provider defaults follow the shared catalog", () => {
   expect(RULE_NAMES).toEqual(

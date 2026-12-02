@@ -17,13 +17,14 @@
 import { dirname } from "node:path";
 
 import { type CssDocConfigFile, createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
-import type { ModifierConventionInput } from "@cssdoc/core";
+import type { CssDocConfiguration, ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
   type RuleName,
   type RuleSeverity,
   type RuleSeveritiesByTag,
   lintCssDocs,
+  mergeTagSeverities,
 } from "@cssdoc/lint-core";
 import stylelint, { type Rule } from "stylelint";
 
@@ -99,16 +100,22 @@ function validateRuleOptions(
 function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
-  const ruleSeveritiesByTag = mergeSecondaryTagSeverities(configFile, file, secondaryOptions);
+  const configuration = configFile.toConfiguration();
+  const tagSeverities = mergeSecondaryTagSeverities(
+    configuration,
+    configFile,
+    file,
+    secondaryOptions,
+  );
   // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
   // available to the shared parser.
   return lintCssDocs(root.toString(), {
-    configuration: configFile.toConfiguration(),
+    configuration,
     rules: {
       ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
       ...secondaryOptions?.rules,
     },
-    ruleSeveritiesByTag,
+    ruleSeveritiesByTag: tagSeverities,
     ruleOptions: configFile.ruleOptions,
     membership: configFile.membership,
     modifierConvention:
@@ -119,29 +126,18 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
   });
 }
 
-/** Reads tag severities from the Stylelint rule's optional secondary settings. */
+/** Merges Stylelint's tag overrides after resolving them against the effective vocabulary. */
 function mergeSecondaryTagSeverities(
+  configuration: CssDocConfiguration,
   config: CssDocConfigFile,
   file: string | undefined,
-  secondaryOptions: SecondaryOptions | undefined,
+  options: SecondaryOptions | undefined,
 ): RuleSeveritiesByTag {
   return mergeTagSeverities(
-    config.ruleSeveritiesByTagForFile(file, secondaryOptions?.rules),
-    secondaryOptions?.ruleSeveritiesByTag,
+    configuration,
+    config.ruleSeveritiesByTagForFile(file, options?.rules),
+    options?.ruleSeveritiesByTag,
   );
-}
-
-/** Merges inline Stylelint tag severities over the resolved cssdoc config. */
-function mergeTagSeverities(
-  base: RuleSeveritiesByTag,
-  override?: RuleSeveritiesByTag,
-): RuleSeveritiesByTag {
-  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
-  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
-  for (const [tag, rules] of Object.entries(override ?? {})) {
-    merged[tag] = { ...merged[tag], ...rules };
-  }
-  return merged;
 }
 
 /** Reports shared cssdoc diagnostics with their source spans. */

@@ -46,6 +46,7 @@ import {
   type RuleName,
   type RuleSeveritiesByTag,
   lintCssDocs,
+  mergeTagSeverities,
 } from "@cssdoc/lint-core";
 import { type RuleSeverity, checkClassUsage } from "@cssdoc/providers";
 import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
@@ -180,19 +181,6 @@ interface DocCommentsOptions {
   structureIgnore?: string[];
 }
 
-/** Merges inline tag severities over the resolved cssdoc config. */
-function mergeTagSeverities(
-  base: RuleSeveritiesByTag,
-  override?: RuleSeveritiesByTag,
-): RuleSeveritiesByTag {
-  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
-  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
-  for (const [tag, rules] of Object.entries(override ?? {})) {
-    merged[tag] = { ...merged[tag], ...rules };
-  }
-  return merged;
-}
-
 /** Validates CSS documentation comments through the lint-core rules. */
 const validDocComments: RuleModule = {
   meta: {
@@ -220,8 +208,9 @@ const validDocComments: RuleModule = {
     const configFile = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
     return {
       StyleSheet(): void {
+        const configuration = configFile.toConfiguration();
         const violations = lintCssDocs(context.sourceCode.text, {
-          configuration: configFile.toConfiguration(),
+          configuration,
           rules: {
             ...(context.filename
               ? configFile.ruleSeveritiesForFile(context.filename)
@@ -229,6 +218,7 @@ const validDocComments: RuleModule = {
             ...options.rules,
           },
           ruleSeveritiesByTag: mergeTagSeverities(
+            configuration,
             configFile.ruleSeveritiesByTagForFile(context.filename, options.rules),
             options.ruleSeveritiesByTag,
           ),

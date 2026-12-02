@@ -810,6 +810,8 @@ Apply a rule severity only to diagnostics associated with one authored tag. Keys
 names without `@`; aliases resolve before merging. These settings follow config inheritance and file
 override order like `rules`. A tag-scoped severity takes precedence over the general severity for
 that diagnostic, and `null` resets an inherited tag-specific setting.
+ESLint and Stylelint rule options also accept a leading `@` and registered aliases; unknown tags and
+multiple keys for the same canonical tag are errors.
 
 ```jsonc
 {
