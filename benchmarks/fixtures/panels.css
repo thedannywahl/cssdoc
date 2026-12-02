@@ -1,8 +1,7 @@
 /**
- * @component bench-panel
- * @summary A panel containing controls such as {@link bench-button}.
+ * @component bench-panel - A panel containing controls such as {@link bench-button}.
  * @part .heading — The panel heading.
- * @cssproperty --panel-padding — Panel spacing.
+ * @property --panel-padding — Panel spacing.
  */
 @property --panel-padding {
   syntax: "<length>";
@@ -17,8 +16,7 @@
 }
 
 /**
- * @component bench-card
- * @summary A card with an intentionally undocumented modifier.
+ * @component bench-card - A card with an intentionally undocumented modifier.
  */
 .bench-card {
   display: block;

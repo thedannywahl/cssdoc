@@ -28,13 +28,11 @@ import {
 } from "../workloads.mts";
 
 const plainComment = `/**
- * @component bench-button
- * @summary A plain action control.
+ * @component bench-button - A plain action control.
  * @remarks - Use it for an explicit action.
  */`;
 const markdownComment = `/**
- * @component bench-button
- * @summary A **primary** action control.
+ * @component bench-button - A **primary** action control.
  * @remarks - Use a [clear label](https://example.test) and \`short code\`.
  */`;
 const plainConfiguration = new CssDocConfiguration();
@@ -44,8 +42,7 @@ function makeCssFixture(recordCount) {
   return Array.from({ length: recordCount }, (_, index) => {
     const name = `bench-${index}`;
     return `/**
- * @component ${name}
- * @summary Benchmark record ${index}.
+ * @component ${name} - Benchmark record ${index}.
  * @modifier -active — Indicates an active state.
  */
 .${name} { color: red; }
@@ -80,7 +77,7 @@ const scaling = [128, 1024, 8192].flatMap((size) =>
     id: `scaling-${kind}-${size}`,
     size,
     kind,
-    comment: `/**\n * @component bench-scaling\n * ${kind === "valid" ? `@summary ${"a".repeat(size)}` : `@summar${"y".repeat(size)}`}\n */`,
+    comment: `/**\n * @component bench-scaling\n * ${kind === "valid" ? `@remarks - ${"a".repeat(size)}` : `@remark${"s".repeat(size)}`}\n */`,
   })),
 );
 
@@ -187,7 +184,7 @@ test("end-to-end Markdown generation includes parsing", async ({ bench }) => {
 });
 
 test("representative corpus parsing, indexing, and linting", async ({ bench }) => {
-  expect(corpus.map((css) => Buffer.byteLength(css))).toEqual([706, 564]);
+  expect(corpus.map((css) => Buffer.byteLength(css))).toEqual([687, 541]);
   expect(corpusEntries.map((entry) => entry.name)).toEqual([
     "bench-button",
     "bench-link",
@@ -246,7 +243,7 @@ test("parser scaling for valid and near-miss tags", async ({ bench }) => {
   for (const fixture of scaling) {
     const parsed = parseFullDocComment(fixture.comment);
     expect(parsed.component).toBe("bench-scaling");
-    expect(parsed.summary).toBe(fixture.kind === "valid" ? "a".repeat(fixture.size) : undefined);
+    expect(parsed.remarks).toBe(fixture.kind === "valid" ? "a".repeat(fixture.size) : undefined);
     await bench(fixture.id, () => parseFullDocComment(fixture.comment)).run(BENCHMARK_SAMPLING);
   }
   /* oxlint-enable eslint/no-await-in-loop */

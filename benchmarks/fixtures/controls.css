@@ -1,11 +1,10 @@
 /**
- * @component bench-button
- * @summary A **button** with a [guide](https://example.test/guide).
- * @remarks Use <button> for actions and keep {{ label }} concise.
+ * @component bench-button - A **button** with a [guide](https://example.test/guide).
+ * @remarks - Use <button> for actions and keep {{ label }} concise.
  * @part .label — The visible label.
  * @modifier bench-button--busy — Indicates ongoing work.
- * @cssproperty --button-gap — Space between label and icon.
- * @example
+ * @property --button-gap — Space between label and icon.
+ * @example -
  * ```html
  * <button class="bench-button"><span class="label">Save</span></button>
  * ```
@@ -21,8 +20,7 @@
 }
 
 /**
- * @component bench-link
- * @summary A link to an action such as {@link bench-button}.
+ * @component bench-link - A link to an action such as {@link bench-button}.
  */
 .bench-link {
   color: rebeccapurple;

@@ -36,7 +36,7 @@ export const BENCHMARK_WORKLOADS = {
 };
 
 /** Revision identifier for the synthetic and corpus benchmark fixtures. */
-export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v2";
+export const BENCHMARK_FIXTURE_REVISION = "synthetic-and-corpus-v3";
 
 /** Vitest benchmark warmup and measurement durations, in milliseconds. */
 export const BENCHMARK_SAMPLING = { warmupTime: 50, time: 250 };
