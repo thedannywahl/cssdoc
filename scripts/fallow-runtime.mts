@@ -45,7 +45,7 @@ async function workload(dir: string): Promise<void> {
   const { createIndex } = await import("../packages/index/dist/index.mjs");
   const providers = await import("../packages/providers/dist/index.mjs");
   const { runCli } = await import("../packages/cli/dist/cli.mjs");
-  const comment = "/**\n * @component card\n * @summary Runtime card.\n */";
+  const comment = "/**\n * @component card - Runtime card.\n */";
   const css = `${comment}\n.card { color: var(--card-fg, red); }\n.card--busy { opacity: .5; }`;
   const file = join(dir, "card.css");
   writeFileSync(file, css);

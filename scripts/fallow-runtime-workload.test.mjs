@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
+import { parseCssDocs } from "../packages/core/src/index.ts";
+
 test("the runtime workload exercises built-package entry points and the bundled-server smoke test", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-runtime-workload-"));
   try {
@@ -74,7 +76,8 @@ register(${JSON.stringify(loader)}, import.meta.url);
         "the bundled server.cjs starts and answers LSP diagnostics",
       ],
     ]);
-    expect(readFileSync(join(dir, "card.css"), "utf8")).toContain("@component card");
+    const css = readFileSync(join(dir, "card.css"), "utf8");
+    expect(parseCssDocs(css)[0]?.summary).toBe("Runtime card.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
