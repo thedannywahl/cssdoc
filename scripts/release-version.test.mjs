@@ -40,15 +40,16 @@ test("prereleases advance next without replacing current or archived versions", 
 test("stable promotion removes next, retains old current, and freezes the promoted line", () => {
   const preview = advanceDocsVersion(current, "1.0.0-beta.2");
   const stable = advanceDocsVersion(preview, "1.0.0");
-  expect(stable.latest).toBe("1.0.0");
+  expect(stable.latest).toBe("1.0");
   expect(stable).not.toHaveProperty("next");
-  expect(stable.versions["1.0.0"]).toMatchObject({
+  expect(stable.versions["1.0"]).toMatchObject({
     release: "1.0.0",
-    label: "1.0.0",
+    label: "1.0",
     npmTag: "latest",
     path: "src",
     runtime: "releases/1.0.0/playground/dist/playground.js",
   });
+  expect(stable.versions).not.toHaveProperty("1.0.0");
   expect(stable.versions["0.20"]).toEqual({
     ...current.versions["0.20"],
     path: "archive/0.20",
@@ -88,10 +89,10 @@ test("stable patches update one line, and direct minors and majors rotate curren
   expect(Object.keys(patch.versions)).toEqual(["0.18", "0.20"]);
   const minor = advanceDocsVersion(patch, "0.21.0");
   const major = advanceDocsVersion(minor, "1.0.0");
-  expect(major.latest).toBe("1.0.0");
+  expect(major.latest).toBe("1.0");
   expect(major.versions["0.20"].release).toBe("0.20.2");
-  expect(major.versions["0.21.0"].release).toBe("0.21.0");
-  expect(major.versions["0.21.0"].path).toBe("archive/0.21.0");
+  expect(major.versions["0.21"].release).toBe("0.21.0");
+  expect(major.versions["0.21"].path).toBe("archive/0.21");
 });
 
 test.each([

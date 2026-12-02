@@ -104,7 +104,9 @@ function docsVersionKey(
   candidate: ReturnType<typeof releaseChannel>,
 ): string {
   const stable = state.versions[state.latest];
-  if (candidate.line !== releaseChannel(stable.release).line) return candidate.key;
+  if (candidate.line !== releaseChannel(stable.release).line) {
+    return candidate.prerelease ? candidate.key : candidate.line;
+  }
   return candidate.prerelease ? "next" : state.latest;
 }
 

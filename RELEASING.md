@@ -54,7 +54,8 @@ Its leading comment marks it as release-managed and is retained on every update:
   `docs/next/` after promotion, but it isn't published as a preview until the registry has `next`.
   TypeDoc generates the workspace API into `docs/next/reference/`.
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
-  as an archive. Existing archives keep their original sources and runtimes.
+  as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.
+  Existing archives keep their original sources and runtimes.
 - **Stable patch:** update the current line without adding another switcher entry.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
   first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and

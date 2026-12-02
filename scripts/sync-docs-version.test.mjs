@@ -86,10 +86,10 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   const content = readFileSync(registry, "utf8");
   expect(content).toMatch(/^\/\/ Release-managed file\. Do not edit manually;/);
   const state = parseDocsVersions(content);
-  expect(state.latest).toBe("1.0.0");
+  expect(state.latest).toBe("1.0");
   expect(state.next).toBeUndefined();
   expect(state.versions["0.20"].path).toBe("archive/0.20");
-  expect(state.versions["1.0.0"].path).toBe("src");
+  expect(state.versions["1.0"].path).toBe("src");
   expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
     "# Existing current\n",
   );
