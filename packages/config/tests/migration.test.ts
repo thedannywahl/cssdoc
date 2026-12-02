@@ -1214,6 +1214,28 @@ test.each(["\n", "\r\n"])(
   },
 );
 
+test("preserves links and text on both sides of a legacy summary divider", () => {
+  const source = [
+    "/**",
+    " * @component tabs",
+    " * @summary 😀 See {@link panel} - now.",
+    " */",
+    ".tabs {}",
+  ].join("\r\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "tabs.css",
+  });
+
+  expect(result.content).toBe(
+    source
+      .replace("@component tabs", "@component tabs - 😀 See {@link panel} - now.")
+      .replace(" * @summary 😀 See {@link panel} - now.\r\n", ""),
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(parseCssDocs(result.content)[0]?.summary).toBe("😀 See {@link panel} - now.");
+});
+
 test("reports legacy element profile prefixes for review", () => {
   const source =
     "/** @component card\n * @element compact: span, button - Controls.\n */\n.card {}";
