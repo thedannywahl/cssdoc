@@ -1934,24 +1934,11 @@ function legacySummaryText(
   tag: AuthoredDocTag,
   range: CssDocConfigMigrationRange,
 ): string | undefined {
-  if (tag.hasDivider) {
-    const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
-    if (proseRange === undefined || proseRange.start < range.start || proseRange.end > range.end) {
-      return undefined;
-    }
-    if (tag.argument.trim()) {
-      return source.slice(range.start + tag.name.length + 1, proseRange.end).trim();
-    }
-    return source.slice(proseRange.start, proseRange.end);
-  }
-  if (tag.proseText.trim()) return undefined;
-  const summary = tag.argument.trim();
   const start = range.start + tag.name.length + 1;
-  const summaryStart = source.indexOf(summary, start);
-  const summaryEnd = summaryStart + summary.length;
-  return summary && summaryStart >= start && summaryEnd <= range.end
-    ? source.slice(summaryStart, summaryEnd)
-    : undefined;
+  const summary = source.slice(start, range.end).trim();
+  if (!isSingleLineSummary(summary)) return undefined;
+  if (tag.hasDivider && !tag.argument.trim()) return summary.slice(1).trimStart();
+  return summary;
 }
 
 /** Returns a validated insertion point after the record header's metadata. */
