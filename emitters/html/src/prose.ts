@@ -1,5 +1,7 @@
+import type { CssDocProseLink } from "@cssdoc/core";
 import { safeProseUrl } from "@cssdoc/core/lite";
 import { unescapeInlineOpeners } from "@cssdoc/core/prose";
+import { markdownReference, renderReference, type ReferenceRenderContext } from "@cssdoc/index";
 import { sanitize } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
 import { fromMarkdown } from "mdast-util-from-markdown";
@@ -74,4 +76,47 @@ export function renderProse(
     }
   }
   return toHtml(html, { allowDangerousHtml: false });
+}
+
+/** Renders projected structured links using the output's own destination context. */
+export function renderLinkedProse(
+  body: { text: string; mode: "plain" | "markdown"; links?: readonly CssDocProseLink[] },
+  inline: boolean,
+  context: ReferenceRenderContext,
+): string {
+  if (!body.links?.length) return renderProse(body.text, inline, body.mode);
+  let result = "";
+  let cursor = 0;
+  for (const link of body.links) {
+    if (link.start < cursor || link.end <= link.start || link.end > body.text.length) {
+      throw new Error("Invalid structured prose link range.");
+    }
+    const before = body.text.slice(cursor, link.start);
+    result += body.mode === "plain" ? plainText(before) : before;
+    result +=
+      body.mode === "plain" ? htmlReference(link, context) : markdownReference(link, context);
+    cursor = link.end;
+  }
+  const after = body.text.slice(cursor);
+  result += body.mode === "plain" ? plainText(after) : after;
+  if (body.mode === "markdown") return renderProse(result, inline, "markdown");
+  const tag = inline ? "span" : "p";
+  return `<${tag} class="prose-plain">${result}</${tag}>`;
+}
+
+/** Escapes plain prose without interpreting authored markup. */
+function plainText(text: string): string {
+  return toHtml({ type: "text", value: unescapeInlineOpeners(text, "plain") });
+}
+
+/** Serializes a reference using HTML text and attribute escaping. */
+function htmlReference(link: CssDocProseLink, context: ReferenceRenderContext): string {
+  const { label, href } = renderReference(link, context);
+  if (!href) return toHtml({ type: "text", value: label });
+  return toHtml({
+    type: "element",
+    tagName: "a",
+    properties: { href },
+    children: [{ type: "text", value: label }],
+  });
 }

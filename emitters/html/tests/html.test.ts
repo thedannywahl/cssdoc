@@ -22,6 +22,37 @@ const CSS = `
 .button.-color-secondary { color: blue; }
 `;
 
+test.each(["plain", "markdown"] as const)(
+  "renders structured HTML links in %s prose with nested output paths",
+  (mode) => {
+    const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-links-"));
+    const configuration = new CssDocConfiguration();
+    configuration.setProseSettings({ mode });
+    const css = `/** @component card - 😀 See {@link component:other | <tag>}.
+ * @remarks - Read {@link component:other | Details}.
+ * @example docs - Try {@link component:other | Example}.
+ */ .card {}
+/** @component other */ .other {}`;
+    try {
+      buildHtml({
+        css,
+        sourceKey: "card.css",
+        outDir,
+        configuration,
+        destinations: { card: "nested/card", other: "other" },
+      });
+      const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
+      expect(page).toContain('href="../other.html"');
+      expect(page).toContain(">Details</a>");
+      expect(page).toContain(">Example</a>");
+      expect(page).not.toContain("<tag>");
+      expect(readFileSync(join(outDir, "index.html"), "utf8")).toContain('href="./other.html"');
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  },
+);
+
 test("renders documentation names alongside CSS selectors", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.

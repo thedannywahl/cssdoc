@@ -6,6 +6,7 @@ import {
   type CssDocProseLink,
   type CssDocReference,
 } from "@cssdoc/core";
+import { literalMarkdownText } from "@cssdoc/core/lite";
 
 import type { ReferenceLookup } from "./reference.ts";
 
@@ -78,4 +79,18 @@ export function renderReference(
         : undefined
       : recordHref(link.target, context);
   return href ? { label: link.label, href } : { label: link.label };
+}
+
+/** Formats a resolved reference as Markdown with a literal, escaped label. */
+export function markdownReference(link: CssDocProseLink, context: ReferenceRenderContext): string {
+  const { label, href } = renderReference(link, context);
+  const safeLabel = literalMarkdownText(label);
+  const safeHref = href
+    ?.replaceAll("&", "&amp;")
+    .replaceAll("(", "%28")
+    .replaceAll(")", "%29")
+    .replaceAll("<", "%3C")
+    .replaceAll(">", "%3E")
+    .replaceAll(" ", "%20");
+  return safeHref ? `[${safeLabel}](${safeHref})` : safeLabel;
 }

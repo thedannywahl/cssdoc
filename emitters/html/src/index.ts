@@ -24,6 +24,7 @@ import {
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type ReferenceRenderContext,
   type ResolvedProject,
   type CssDocIndex,
   type TargetedModifierRemark,
@@ -36,7 +37,7 @@ import {
   QUOTE_DOUBLE_CHAR,
 } from "@cssdoc/regex";
 
-import { renderProse } from "./prose.ts";
+import { renderLinkedProse, renderProse } from "./prose.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
@@ -131,14 +132,22 @@ function pageIndexLink(indexHref: string | undefined): string[] {
 }
 
 /** Renders a record title, release metadata, class, and summary. */
-function pageHeading(entry: CssDocEntry): string {
+function pageHeading(entry: CssDocEntry, references: ReferenceRenderContext): string {
   const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
   const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
   return [
     `<h1>${esc(entry.name)}${stage}${visibility}</h1>`,
     `<div>${code(entry.className)}${entry.summary && !summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
-    ...(entry.summary && summary ? [renderProse(entry.summary, false, summary.mode)] : []),
+    ...(entry.summary && summary
+      ? [
+          renderLinkedProse(
+            { ...summary, text: summary.links?.length ? summary.text : entry.summary },
+            false,
+            references,
+          ),
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -149,10 +158,17 @@ function deprecatedSection(entry: CssDocEntry): string[] {
 }
 
 /** Renders record remarks using their configured prose mode. */
-function remarksSection(entry: CssDocEntry, omitRecordRemarks: boolean): string[] {
+function remarksSection(
+  entry: CssDocEntry,
+  omitRecordRemarks: boolean,
+  references: ReferenceRenderContext,
+): string[] {
   if (!entry.remarks || omitRecordRemarks) return [];
-  const mode = entry.prose?.find((body) => body.field === "remarks")?.mode;
-  return [renderProse(entry.remarks, false, mode)];
+  const body = entry.prose?.find((item) => item.field === "remarks");
+  if (body && body.text.trim() === entry.remarks.trim()) {
+    return [renderLinkedProse(body, false, references)];
+  }
+  return [renderProse(entry.remarks, false, body?.mode)];
 }
 
 /** Renders optional since and group metadata. */
@@ -169,12 +185,13 @@ function pageIntro(
   entry: CssDocEntry,
   indexHref: string | undefined,
   omitRecordRemarks: boolean,
+  references: ReferenceRenderContext,
 ): string[] {
   return [
     ...pageIndexLink(indexHref),
-    pageHeading(entry),
+    pageHeading(entry, references),
     ...deprecatedSection(entry),
-    ...remarksSection(entry, omitRecordRemarks),
+    ...remarksSection(entry, omitRecordRemarks, references),
     ...pageMeta(entry),
   ];
 }
@@ -192,6 +209,7 @@ function pageSection(parts: string[]): HtmlSection {
  * @param sourceEntry - The record to render, including internal records if passed directly.
  * @param options - Optional index link and example-label filter. Unsafe index URLs are shown as
  * unlinked text.
+ * @param context - Output destinations and consumer-side provider prefixes.
  * @returns A complete HTML document.
  */
 export function renderPage(
@@ -202,7 +220,9 @@ export function renderPage(
     includePrivate?: boolean;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   } = {},
+  context?: ReferenceRenderContext,
 ): string {
+  const references = context ?? { baseHref: "./", extension: ".html" };
   const [entry] = projectPublicSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
@@ -212,12 +232,12 @@ export function renderPage(
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
-  const parts = pageIntro(entry, options.indexHref, targeted.omitRecordRemarks);
+  const parts = pageIntro(entry, options.indexHref, targeted.omitRecordRemarks, references);
   const section = pageSection(parts);
   htmlMemberSections(entry, section, targeted.byModifier);
   htmlStateSections(entry, section);
   htmlDeclarationSections(entry, section);
-  htmlClosingSections(entry, options.exampleFilter, section, options.includePrivate);
+  htmlClosingSections(entry, options.exampleFilter, section, references, options.includePrivate);
   return doc(entry.name, parts.join("\n"));
 }
 
@@ -431,6 +451,7 @@ function htmlClosingSections(
   entry: CssDocEntry,
   exampleFilter: ExampleFilter | null | undefined,
   section: HtmlSection,
+  references: ReferenceRenderContext,
   includePrivate = false,
 ): void {
   if (entry.structureVariants?.length) {
@@ -458,7 +479,16 @@ function htmlClosingSections(
       examples
         .map((index) => {
           const example = entry.examples[index];
-          return renderProse(example.text, false, example.prose?.mode);
+          return example.prose
+            ? renderLinkedProse(
+                {
+                  ...example.prose,
+                  text: example.prose.links?.length ? example.prose.text : example.text,
+                },
+                false,
+                references,
+              )
+            : renderProse(example.text);
         })
         .join("\n"),
     );
@@ -475,6 +505,7 @@ function htmlClosingSections(
  *
  * @param entries - Records to list, in display order.
  * @param options - Index title and whether to include internal records.
+ * @param context - Output destinations and consumer-side provider prefixes.
  * @returns A complete HTML document.
  */
 export function renderIndex(
@@ -486,8 +517,14 @@ export function renderIndex(
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
     destinations?: Readonly<Record<string, string>>;
   } = {},
+  context?: ReferenceRenderContext,
 ): string {
   const title = options.title ?? "CSS API reference";
+  const references = context ?? {
+    baseHref: "./",
+    extension: ".html",
+    destinations: options.destinations,
+  };
   const projected = projectPublicSnapshot(entries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
@@ -502,10 +539,17 @@ export function renderIndex(
     return [
       safeProseUrl(href) ? `<a href="${esc(href)}">${esc(e.name)}</a>` : esc(e.name),
       code(e.className),
-      prose(e.summary) || "—",
+      indexSummary(e, references),
     ];
   });
   return doc(title, `<h1>${esc(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`);
+}
+
+/** Renders a linked record summary inside the index table. */
+function indexSummary(entry: CssDocEntry, references: ReferenceRenderContext): string {
+  const body = entry.prose?.find((item) => item.field === "summary");
+  if (!entry.summary || !body?.links?.length) return prose(entry.summary) || "—";
+  return renderLinkedProse(body, true, references);
 }
 
 /** Options for {@link buildHtml}. */
@@ -567,37 +611,55 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     "index.html",
   ]);
   mkdirSync(options.outDir, { recursive: true });
-  const pages: string[] = [];
-  for (const entry of entries) {
-    const path = join(
-      options.outDir,
-      `${resolveEntryDestination(entry, options.destinations)}.html`,
-    );
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(
-      path,
-      renderPage(entry, {
+  const pages = entries.map((entry) => writePage(entry, options));
+  const indexPath = join(options.outDir, "index.html");
+  writeFileSync(
+    indexPath,
+    renderIndex(
+      entries,
+      {
+        title: options.title,
+        includeInternal: true,
+        includePrivate: true,
+        destinations: options.destinations,
+      },
+      {
+        baseHref: "./",
+        extension: ".html",
+        destinations: options.destinations,
+        providers: options.project?.providers,
+      },
+    ),
+  );
+  return { entries, pages, indexPath };
+}
+
+/** Writes a record page with workspace links relative to its output directory. */
+function writePage(entry: CssDocEntry, options: BuildHtmlOptions): string {
+  const path = join(options.outDir, `${resolveEntryDestination(entry, options.destinations)}.html`);
+  mkdirSync(dirname(path), { recursive: true });
+  const baseHref = relative(dirname(path), options.outDir).replaceAll("\\", "/") || ".";
+  writeFileSync(
+    path,
+    renderPage(
+      entry,
+      {
         indexHref: relative(dirname(path), join(options.outDir, "index.html")).replaceAll(
           "\\",
           "/",
         ),
         exampleFilter: options.exampleFilter,
         includePrivate: true,
-      }),
-    );
-    pages.push(path);
-  }
-  const indexPath = join(options.outDir, "index.html");
-  writeFileSync(
-    indexPath,
-    renderIndex(entries, {
-      title: options.title,
-      includeInternal: true,
-      includePrivate: true,
-      destinations: options.destinations,
-    }),
+      },
+      {
+        baseHref,
+        extension: ".html",
+        destinations: options.destinations,
+        providers: options.project?.providers,
+      },
+    ),
   );
-  return { entries, pages, indexPath };
+  return path;
 }
 
 /** Selects project records or resolves the source input. */
