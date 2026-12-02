@@ -103,3 +103,14 @@ test("removes a private record-header summary from public projection", () => {
   expect(projectPublicEntry(entry).summary).toBeUndefined();
   expect(entry.summary).toBe("Secret.");
 });
+
+test("keeps private annotation references unlinked without exposing their prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @ref 3 {@private} - Private reference.
+ */ .card {}`);
+
+  const projected = projectPublicEntry(entry);
+
+  expect(projected.refs).toEqual([{ ref: 3, attachment: "record" }]);
+  expect(JSON.stringify(projected)).not.toContain("Private reference.");
+});

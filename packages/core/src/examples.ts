@@ -105,7 +105,11 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
     inheritedFields: publicFieldOrigins(projected, privateFields),
     todos: [],
     annotations: projected.annotations.filter((item) => !item.private),
-    refs: projected.refs.filter((item) => typeof item !== "object" || !item.private),
+    refs: projected.refs.map((item) =>
+      typeof item === "object" && item.private
+        ? { ref: item.ref, ...(item.attachment ? { attachment: item.attachment } : {}) }
+        : item,
+    ),
     compat: projected.compat.filter((item) => !item.private),
     see: projected.see.filter((item) => !item.private),
     tokenProse: projected.tokenProse.filter((item) => !item.private),
