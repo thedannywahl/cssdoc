@@ -3,6 +3,35 @@ import { expect, test } from "vite-plus/test";
 import { createIndex } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("projects local and inherited fields in their own reference scopes", () => {
+  const project = createIndex(`/** @component base
+ * @remarks - Base {@link secret | detail}.
+ * @example - Example {@link secret | detail}.
+ */
+.base {}
+/** @component child - Local {@link secret | detail}.
+ * @extends base
+ */
+.child {}`);
+  const local = createIndex("/** @component secret */ .secret {}");
+  const origin = createIndex("/** @component secret {@private} */ .secret {}");
+  const child = project.entries.find((entry) => entry.name === "child")!;
+  const [projected] = projectPublicModel([child], {
+    lookupFor: ({ inheritedFrom }) => ({
+      workspace: {
+        complete: true,
+        sources: [{ index: inheritedFrom === "base" ? origin : local }],
+      },
+    }),
+  });
+  expect(projected.summary).toBe("Local {@link secret | detail}.");
+  expect(projected.remarks).toBe("Base detail.");
+  expect(projected.examples).toEqual(["Example detail."]);
+  expect(projected.prose?.find((body) => body.field === "summary")?.text).toBe(
+    "Local {@link secret | detail}.",
+  );
+});
+
 test("projects private links throughout members and structure without mutating the model", () => {
   const index = createIndex(`/** @component panel */ .panel {}
 /** @component secret {@private} */ .secret {}`);

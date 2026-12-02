@@ -140,7 +140,13 @@ function projectExamples(
     const originalIndex = exampleIndices[i];
     const body = original.prose?.find((candidate) => candidate.exampleIndex === originalIndex);
     return body
-      ? project(text, `examples[${i}]`, body.mode, `examples[${originalIndex}]`)!
+      ? project(
+          text,
+          `examples[${i}]`,
+          body.mode,
+          `examples[${originalIndex}]`,
+          body.inheritedFrom?.name,
+        )!
       : project(text, `examples[${i}]`, "markdown", `examples[${originalIndex}]`)!;
   });
 }
@@ -158,6 +164,7 @@ function projectProseBodies(
       `prose[${i}].header`,
       "plain",
       `prose[${proseIndices[i]}].header`,
+      body.inheritedFrom?.name,
     )!,
     text: project(
       body.text,
@@ -260,6 +267,15 @@ function projectPublicMembers(entry: CssDocEntry, members: ReturnType<typeof mem
   };
 }
 
+/** Uses the owning prose body rather than another inherited field's record-wide provenance. */
+function fieldOrigin(
+  entry: CssDocEntry,
+  field: "summary" | "remarks" | "usage",
+): string | undefined {
+  const body = entry.prose?.find((candidate) => candidate.field === field);
+  return body === undefined ? entry.inheritedFrom?.name : body.inheritedFrom?.name;
+}
+
 /** Projects one entry's prose, references, and members for public serialization. */
 function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions): CssDocEntry {
   const entry = projectPublicEntry(original);
@@ -275,9 +291,21 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
   const members = memberProjectors(project);
   return {
     ...entry,
-    summary: project(entry.summary, "summary", undefined, "summary", entry.inheritedFrom?.name),
-    remarks: project(entry.remarks, "remarks", undefined, "remarks", entry.inheritedFrom?.name),
-    usage: project(entry.usage, "usage", undefined, "usage", entry.inheritedFrom?.name),
+    summary: project(
+      entry.summary,
+      "summary",
+      undefined,
+      "summary",
+      fieldOrigin(original, "summary"),
+    ),
+    remarks: project(
+      entry.remarks,
+      "remarks",
+      undefined,
+      "remarks",
+      fieldOrigin(original, "remarks"),
+    ),
+    usage: project(entry.usage, "usage", undefined, "usage", fieldOrigin(original, "usage")),
     tokenProse: entry.tokenProse.map((text, i) => project(text, `tokenProse[${i}]`)!),
     accessibility: project(entry.accessibility, "accessibility"),
     deprecated: project(entry.deprecated, "deprecated"),
