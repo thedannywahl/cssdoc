@@ -104,8 +104,12 @@ export interface LintOptions {
    * `resolveProviders` in `@cssdoc/config`.
    */
   providerEntries?: readonly CssDocEntry[];
+  /** Other project records visible to relationship checks. */
+  siblingEntries?: readonly CssDocEntry[];
   /** Explicit project and provider scopes for documentation inheritance diagnostics. */
   referenceLookup?: ReferenceLookup;
+  /** Whether the implicit source-local reference scope is complete; defaults to true. */
+  referenceScopeComplete?: boolean;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
 }
@@ -322,14 +326,11 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);
-  const siblingIndex = options.providerEntries?.length
-    ? indexFromEntries(
-        [...index.entries, ...options.providerEntries],
-        undefined,
-        undefined,
-        index.matcher,
-      )
-    : index;
+  const extraEntries = [...(options.siblingEntries ?? []), ...(options.providerEntries ?? [])];
+  const siblingIndex =
+    extraEntries.length > 0
+      ? indexFromEntries([...index.entries, ...extraEntries], undefined, undefined, index.matcher)
+      : index;
   const diagnostics = lintIndexedCssDocs(css, {
     index,
     configuration: options.configuration,
@@ -342,7 +343,11 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
       ...(options.membership ? { membership: options.membership } : {}),
     },
     ruleSeveritiesByTag: options.ruleSeveritiesByTag,
-    referenceLookup: options.referenceLookup,
+    referenceLookup:
+      options.referenceLookup ??
+      (options.referenceScopeComplete === false
+        ? { workspace: { complete: false, sources: [{ index }] } }
+        : undefined),
     parse: options.parse,
   });
   return diagnostics.map((d) => {

@@ -190,7 +190,7 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
       }),
     );
     writeFileSync(join(dir, "a.css"), css);
-    writeFileSync(join(dir, "docs", "a.css"), css);
+    writeFileSync(join(dir, "docs", "a.css"), css.replaceAll("tabs", "other-tabs"));
     const results = lintFiles(["**/*.css"], dir);
     const global = results.find((result) => result.file === "a.css");
     const overridden = results.find((result) => result.file === "docs/a.css");
@@ -213,6 +213,66 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
         ),
       ).toBe(false);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each(["explicit", "discovery"])(
+  "lintFiles uses the %s project scope for cross-file references",
+  (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-project-"));
+    try {
+      writeFileSync(
+        join(dir, "cssdoc.json"),
+        configJson(mode === "explicit" ? { sources: ["*.css"] } : {}),
+      );
+      writeFileSync(
+        join(dir, "child.css"),
+        "/**\n * @component child\n * @extends base\n * @memberOf base\n */\n.child {}",
+      );
+      writeFileSync(join(dir, "base.css"), "/** @component base */\n.base {}");
+      const lintChild = () => lintFiles(["child.css"], dir)[0].violations;
+      expect(lintChild().filter(({ rule }) => rule === "reference-not-found")).toEqual([]);
+      writeFileSync(join(dir, "base.css"), "/** @component renamed */\n.renamed {}");
+      expect(lintChild().filter(({ rule }) => rule === "reference-not-found")).not.toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("lintFiles doesn't report missing cross-file references without a config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-no-project-"));
+  try {
+    writeFileSync(
+      join(dir, "child.css"),
+      "/**\n * @component child\n * @extends base\n */\n.child {}",
+    );
+    expect(lintFiles(["child.css"], dir)[0].violations).not.toContainEqual(
+      expect.objectContaining({ rule: "reference-not-found" }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("discovery excludes generated and nested-project records from CLI scope", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-boundaries-"));
+  try {
+    mkdirSync(join(dir, "dist"));
+    mkdirSync(join(dir, "nested"));
+    writeFileSync(join(dir, "cssdoc.json"), configJson({}));
+    writeFileSync(join(dir, "nested", "cssdoc.json"), configJson({}));
+    writeFileSync(
+      join(dir, "child.css"),
+      "/**\n * @component child\n * @extends hidden\n */\n.child {}",
+    );
+    writeFileSync(join(dir, "dist", "hidden.css"), "/** @component hidden */\n.hidden {}");
+    writeFileSync(join(dir, "nested", "hidden.css"), "/** @component hidden */\n.hidden {}");
+    expect(lintFiles(["child.css"], dir)[0].violations).toContainEqual(
+      expect.objectContaining({ rule: "reference-not-found" }),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -22,6 +22,10 @@ Look for `undocumented-surface`. cssdoc found `button--quiet` in the CSS and cou
 description. Add `@modifier button--quiet — Use for secondary actions.` to the doc comment, then
 run the command again to clear the diagnostic.
 
+For cross-file references, the CLI loads the nearest cssdoc config's `sources`. When `sources` is
+omitted, it discovers CSS below that config, excluding generated directories and nested projects.
+Without a config, the CLI can't establish a complete cross-file scope.
+
 ## Add cssdoc to Stylelint
 
 Install `stylelint` and `@cssdoc/stylelint-plugin`. Add the plugin and rule to your Stylelint config.
