@@ -17,6 +17,59 @@ import {
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
+test.each(["@part .tab : A tab.", "@part .tab A tab."])(
+  "reports legacy surface syntax rejected by 1.0: %s",
+  (legacy) => {
+    const source = `/** @component tab\n * ${legacy}\n */\n.tab {}`;
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "tab.css",
+    });
+    const issue = result.report.files[0]?.issues.find((item) =>
+      item.reason.includes("invalid-surface-subject"),
+    );
+    expect(result.report.files[0]?.status).toBe("needs-review");
+    expect(issue).toMatchObject({ code: "unsupported-legacy-syntax" });
+    expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toContain("@part");
+  },
+);
+
+test("maps post-migration surface issues after earlier edits and keeps them on resume", () => {
+  const source = [
+    "/** @component tab",
+    " * @summary A tab.",
+    " * @part .tab : A tab.",
+    " */",
+    ".tab {}",
+  ].join("\r\n");
+  const options = { sourceVersion: "0.20.x", path: "tab.css" } as const;
+  const result = migrateCssDocDirectivesText(source, options);
+  const file = result.report.files[0];
+  const issue = file.issues.find((item) => item.reason.includes("invalid-surface-subject"))!;
+  expect(result.content).toContain("@component tab - A tab.");
+  expect(result.content.slice(issue.range?.start, issue.range?.end)).toContain("@part .tab");
+  expect(
+    migrateCssDocDirectivesText(result.content, { ...options, previousFile: file }).report,
+  ).toEqual(result.report);
+});
+
+test("does not report a valid migrated surface subject", () => {
+  const source = `/** @component tab
+ * @part .tab__icon icon - Icon.
+ */ .tab {}
+.tab__icon {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "tab.css",
+  });
+  expect(result.content).toContain("@part .tab__icon {@as icon}");
+  expect(
+    result.report.files[0]?.issues.some((issue) =>
+      issue.reason.includes("invalid-surface-subject"),
+    ),
+  ).toBe(false);
+});
+
 test("keeps legacy rule migration and directive scopes aligned with the catalog", () => {
   for (const [legacy, target] of Object.entries(LEGACY_SCOPED_RULE_ALIASES)) {
     const config = migrateConfigText(

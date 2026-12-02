@@ -1327,6 +1327,13 @@ interface SourceMigrationEdit {
   text: string;
 }
 
+/** Source syntax inspection, including whether the source was parseable as CSS. */
+interface SourceSyntaxInspection {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+  parseable: boolean;
+}
+
 /** Collects independent edits and issues produced by inspecting authored tags. */
 function collectAuthoredTagMigrations(
   source: string,
@@ -3007,10 +3014,7 @@ function inspectUnbackedLegacyModifiers(
 }
 
 /** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
-function inspectLegacyTagSyntax(source: string): {
-  edits: SourceMigrationEdit[];
-  issues: SourceMigrationIssue[];
-} {
+function inspectLegacyTagSyntax(source: string): SourceSyntaxInspection {
   try {
     const index = createIndex(source);
     const ambiguous = inspectAmbiguousRemarks(source, index);
@@ -3030,6 +3034,7 @@ function inspectLegacyTagSyntax(source: string): {
     );
     const effects = inspectLegacyEffects(source, index);
     return {
+      parseable: true,
       edits: [
         ...safeTags.edits,
         ...summaries.edits,
@@ -3069,11 +3074,9 @@ function inspectLegacyTagSyntax(source: string): {
 }
 
 /** Reports a source file that cannot be parsed for safe doc-tag migration. */
-function unparseableLegacyTagSyntax(source: string): {
-  edits: SourceMigrationEdit[];
-  issues: SourceMigrationIssue[];
-} {
+function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
   return {
+    parseable: false,
     edits: [],
     issues: [
       {
@@ -3084,6 +3087,26 @@ function unparseableLegacyTagSyntax(source: string): {
       },
     ],
   };
+}
+
+/** Reports migrated surface subjects that the 1.0 parser cannot recognize. */
+function migratedSurfaceIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
+  const index = createIndex(source);
+  return lintModel(index).flatMap((diagnostic) => {
+    if (diagnostic.rule !== "invalid-surface-subject" || diagnostic.span === undefined) return [];
+    const range = sourceRangeForSpan(source, diagnostic.span);
+    if (range === undefined) {
+      throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
+    }
+    return [
+      migrationIssue(
+        path,
+        "unsupported-legacy-syntax",
+        `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
+        range,
+      ),
+    ];
+  });
 }
 
 /** Migrates safe source edits and reports legacy grammar requiring author review. */
@@ -3103,14 +3126,10 @@ export function migrateCssDocDirectivesText(
     [...directiveIssues, ...syntax.issues],
     path,
   );
-  return migrationOutcome(
-    source,
-    migrated.content,
-    path,
-    sourceVersion,
-    beforeSha256,
-    migrated.issues,
-  );
+  const issues = syntax.parseable
+    ? [...migrated.issues, ...migratedSurfaceIssues(migrated.content, path)]
+    : migrated.issues;
+  return migrationOutcome(source, migrated.content, path, sourceVersion, beforeSha256, issues);
 }
 
 /** Location of the cssdoc rule's host-specific option object. */
