@@ -7,6 +7,8 @@ import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
 import { buildHtml } from "../../../emitters/html/src/index.ts";
+import { renderJson, writeJson } from "../../../emitters/json/src/index.ts";
+import { renderLlms, writeLlms } from "../../../emitters/llms/src/index.ts";
 import { buildCssApi } from "../../../emitters/markdown/src/build.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
@@ -43,10 +45,32 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(() => buildHtml({ project, entries: [], outDir: join(root, "bad") })).toThrow(
       /either a project/u,
     );
+    expect(() => writeJson({ project, entries: [], outDir: join(root, "bad") })).toThrow(
+      /either a project/u,
+    );
+    expect(() => renderJson(project, { lookupFor: project.lookupFor })).toThrow(
+      /either a project/u,
+    );
+    expect(() => writeLlms({ project, css: "", outFile: join(root, "bad") })).toThrow(
+      /either a project/u,
+    );
+    expect(() => renderLlms(project, { lookupFor: project.lookupFor })).toThrow(
+      /either a project/u,
+    );
     const markdown = buildCssApi({ project, destinations, outDir: join(root, "markdown") });
     const html = buildHtml({ project, destinations, outDir: join(root, "html") });
+    const json = renderJson(project);
+    const llms = renderLlms(project);
+    const writtenJson = writeJson({ project, outDir: join(root, "json") });
+    const writtenLlms = writeLlms({ project, outFile: join(root, "digest", "llms.txt") });
     expect(markdown.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
     expect(html.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
+    expect(json).toContain("First and reference.");
+    expect(json).not.toContain("{@link secret}");
+    expect(llms).toContain("First and reference.");
+    expect(llms).not.toContain("{@link secret}");
+    expect(readFileSync(writtenJson.modelPath, "utf8")).not.toContain("{@link secret}");
+    expect(readFileSync(writtenLlms.outFile, "utf8")).toBe(llms);
     expect(readFileSync(join(root, "markdown", "first", "shared.md"), "utf8")).toContain(
       "First and reference.",
     );
@@ -78,6 +102,10 @@ test("project builds report source failures instead of publishing a partial mode
     const outDir = join(root, "output");
     expect(() => buildCssApi({ project, outDir })).toThrow(/broken\.css/u);
     expect(() => buildHtml({ project, outDir })).toThrow(/broken\.css/u);
+    expect(() => renderJson(project)).toThrow(/broken\.css/u);
+    expect(() => writeJson({ project, outDir })).toThrow(/broken\.css/u);
+    expect(() => renderLlms(project)).toThrow(/broken\.css/u);
+    expect(() => writeLlms({ project, outFile: join(outDir, "llms.txt") })).toThrow(/broken\.css/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

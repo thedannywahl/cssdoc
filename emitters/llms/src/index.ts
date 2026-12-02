@@ -8,15 +8,22 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { type CssDocEntry, type CssModifier, literalMarkdownText } from "@cssdoc/core";
+import {
+  type CssDocConfiguration,
+  type CssDocEntry,
+  type CssModifier,
+  literalMarkdownText,
+} from "@cssdoc/core";
 import { markdownCodeRanges, sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
+  entriesForProject,
   projectPublicSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
+  type ResolvedProject,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
 import { WHITESPACE_RUN } from "@cssdoc/regex";
@@ -35,6 +42,8 @@ export interface RenderLlmsOptions {
   includePrivate?: boolean;
   /** Resolve private-link visibility in the original prose source. */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+  /** Active inline-tag vocabulary. */
+  configuration?: CssDocConfiguration;
 }
 
 /** Reuses the shared pattern for collapsing whitespace in digest prose. */
@@ -133,20 +142,15 @@ function part(p: CssDocEntry["parts"][number]): string {
  * Render an `llms.txt`-style Markdown digest. Records are sorted by name, empty facets are omitted,
  * and internal records are excluded by default.
  *
- * @param entries - Records to summarize.
+ * @param entries - Records or a resolved project to summarize.
  * @param options - Header text and visibility options.
  * @returns The Markdown digest with a trailing newline.
  */
 export function renderLlms(
-  entries: readonly CssDocEntry[],
+  entries: readonly CssDocEntry[] | ResolvedProject,
   options: RenderLlmsOptions = {},
 ): string {
-  const projected = projectPublicSnapshot(entries, {
-    includePrivate: options.includePrivate,
-    includeInternal: options.includeInternal,
-    lookupFor: options.lookupFor,
-    literalText: (text) => literalMarkdownText(text),
-  });
+  const projected = projectDigestEntries(entries, options);
   const lines: string[] = [`# ${clean(options.title ?? "CSS components")}`, ""];
   if (options.intro) lines.push(`> ${clean(options.intro)}`, "");
 
@@ -155,6 +159,25 @@ export function renderLlms(
     .toSorted((a, b) => a.name.localeCompare(b.name));
   for (const entry of sorted) renderDigestEntry(entry, lines, options.includePrivate === true);
   return sanitizeMarkdownLinks(`${lines.join("\n").trimEnd()}\n`);
+}
+
+/** Projects the digest input in its original project context. */
+function projectDigestEntries(
+  entries: readonly CssDocEntry[] | ResolvedProject,
+  options: RenderLlmsOptions,
+): readonly CssDocEntry[] {
+  const project = "workspace" in entries ? entries : undefined;
+  if (project && (options.lookupFor !== undefined || options.configuration !== undefined)) {
+    throw new TypeError("Pass either a project or a separate lookup and configuration, not both.");
+  }
+  const input = "workspace" in entries ? entriesForProject(entries) : entries;
+  return projectPublicSnapshot(input, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: project?.lookupFor ?? options.lookupFor,
+    configuration: project?.configuration ?? options.configuration,
+    literalText: (text) => literalMarkdownText(text),
+  });
 }
 
 /** Appends one record's non-empty facets to the digest. */
@@ -262,6 +285,8 @@ function appendDigestFacet(lines: string[], label: string, items: string[]): voi
 
 /** Options for {@link writeLlms}. */
 export interface WriteLlmsOptions extends ModelInput, RenderLlmsOptions {
+  /** Resolved authoring project from `@cssdoc/config`. */
+  project?: ResolvedProject;
   /** Output file (default `llms.txt`). */
   outFile?: string;
 }
@@ -278,8 +303,18 @@ export function writeLlms(options: WriteLlmsOptions): {
   /** Path where the digest was written. */
   outFile: string;
 } {
+  if (
+    options.project &&
+    (options.css !== undefined ||
+      options.entries !== undefined ||
+      options.lang !== undefined ||
+      options.dialect !== undefined)
+  ) {
+    throw new TypeError("Pass either a project or source entries and parser options, not both.");
+  }
+  const digest = renderLlms(options.project ?? resolveEntries(options), options);
   const outFile = options.outFile ?? "llms.txt";
   mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(outFile, renderLlms(resolveEntries(options), options));
+  writeFileSync(outFile, digest);
   return { outFile };
 }

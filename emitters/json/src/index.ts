@@ -16,9 +16,11 @@ import {
 } from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
+  entriesForProject,
   projectPublicSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
+  type ResolvedProject,
 } from "@cssdoc/index";
 import { preflightOutputDestinations } from "@cssdoc/index/output";
 
@@ -45,24 +47,31 @@ export interface JsonProjectionOptions {
 
 /** Filters or projects records according to the requested public/private output policy. */
 function projectEntries(
-  entries: readonly CssDocEntry[],
+  input: readonly CssDocEntry[] | ResolvedProject,
   options: JsonProjectionOptions,
 ): CssDocEntry[] {
-  return projectPublicSnapshot(entries, options).filter(
-    (entry) => options.includeInternal || entry.visibility !== "internal",
-  );
+  const project = "workspace" in input ? input : undefined;
+  if (project && (options.lookupFor !== undefined || options.configuration !== undefined)) {
+    throw new TypeError("Pass either a project or a separate lookup and configuration, not both.");
+  }
+  const entries = "workspace" in input ? entriesForProject(input) : input;
+  return projectPublicSnapshot(entries, {
+    ...options,
+    lookupFor: project?.lookupFor ?? options.lookupFor,
+    configuration: project?.configuration ?? options.configuration,
+  }).filter((entry) => options.includeInternal || entry.visibility !== "internal");
 }
 
 /**
  * Serialize the model to pretty JSON, omitting internal records and private content by default.
  *
- * @param entries - Records to serialize.
+ * @param entries - Records or a resolved project to serialize.
  * @param options - Whether to include internal records or private content.
  * @returns A versioned model snapshot followed by a newline.
  * @throws If a structured reference's visibility can't be established.
  */
 export function renderJson(
-  entries: readonly CssDocEntry[],
+  entries: readonly CssDocEntry[] | ResolvedProject,
   options: JsonProjectionOptions = {},
 ): string {
   return `${JSON.stringify(
@@ -86,6 +95,8 @@ export interface JsonIndexRow {
 
 /** Options for {@link writeJson}. */
 export interface WriteJsonOptions extends ModelInput, JsonProjectionOptions {
+  /** Resolved authoring project from `@cssdoc/config`. */
+  project?: ResolvedProject;
   /** The output directory (created if missing). */
   outDir: string;
   /** Also write one file per record under `records/`, plus an `index.json` (default `false`). */
@@ -120,7 +131,7 @@ export interface WriteJsonResult {
  * or a filesystem operation fails. Embedded-source parsing returns no records on failure.
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
-  const entries = projectEntries(resolveEntries(options), options).toSorted((a, b) =>
+  const entries = projectEntries(jsonInput(options), options).toSorted((a, b) =>
     a.name.localeCompare(b.name),
   );
   preflightOutputDestinations(
@@ -167,4 +178,18 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   }
 
   return result;
+}
+
+/** Selects a project or source input, rejecting conflicting options. */
+function jsonInput(options: WriteJsonOptions): readonly CssDocEntry[] | ResolvedProject {
+  if (
+    options.project &&
+    (options.css !== undefined ||
+      options.entries !== undefined ||
+      options.lang !== undefined ||
+      options.dialect !== undefined)
+  ) {
+    throw new TypeError("Pass either a project or source entries and parser options, not both.");
+  }
+  return options.project ?? resolveEntries(options);
 }

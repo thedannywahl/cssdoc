@@ -32,6 +32,10 @@ The primary action control.
 - States: `loading`
 ```
 
+For multi-source output, pass a resolved project to `renderLlms(project)` or
+`writeLlms({ project, outFile })`. The project supplies the original lookup and configuration for
+privacy projection. Incomplete projects report their loading errors rather than writing partial output.
+
 ## License
 
 MIT

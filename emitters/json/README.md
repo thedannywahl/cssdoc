@@ -29,11 +29,14 @@ cssdoc release. `cssDocSchema` and `cssDocEntrySchema` re-export the draft-07 sc
 For per-record output, `destinations` maps record references to slugs, including nested paths.
 The writer checks destinations, collisions, and filesystem obstructions before writing any file.
 
+For multi-source output, pass a resolved project to `renderJson(project)` or
+`writeJson({ project, outDir })`. The project supplies each prose field's original lookup and
+configuration; incomplete projects report their loading errors instead of writing partial output.
+
 By default, JSON output omits private examples, prose, legacy private remarks, and to-dos.
-For inline links to structured references, provide a complete lookup for each prose field's
-original source. A missing, incomplete, ambiguous, or unsupported lookup causes public projection
-to throw rather than publish an unverified target. For example, when a single CSS string is the
-complete workspace:
+For inline links to structured references, a complete lookup establishes target visibility. Missing,
+incomplete, ambiguous, or unsupported targets become literal labels rather than unverified links.
+For example, when a single CSS string is the complete workspace:
 
 ```ts
 import { createIndex } from "@cssdoc/index";
