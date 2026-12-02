@@ -4,6 +4,26 @@ import { expect, test } from "vite-plus/test";
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("resolves source-qualified snapshot links against their own source, including private targets", () => {
+  const [reader] = parseCssDocs(
+    `/** @component reader - {@link source("public.css")::component:shared} and {@link source("private.css")::component:shared | restricted}. */ .reader {}`,
+    { fileName: "reader.css" },
+  );
+  const [publicTarget] = parseCssDocs("/** @component shared */ .shared {}", {
+    fileName: "public.css",
+  });
+  const [privateTarget] = parseCssDocs("/** @component shared {@private} */ .shared {}", {
+    fileName: "private.css",
+  });
+  const [projected] = projectPublicSnapshot([reader, publicTarget, privateTarget]);
+  const body = projected.prose?.find((item) => item.field === "summary");
+  expect(body?.text).toBe('{@link source("public.css")::component:shared} and restricted. ');
+  expect(body?.links).toMatchObject([
+    { status: "resolved", target: { scope: { kind: "source", sourceKey: "public.css" } } },
+  ]);
+  expect(JSON.stringify(projected)).not.toContain("private.css");
+});
+
 test("projects local and inherited fields in their own reference scopes", () => {
   const project = createIndex(`/** @component base
  * @remarks - Base {@link secret | detail}.
