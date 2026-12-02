@@ -9,8 +9,7 @@ import { CssDocLanguageService } from "../src/service.ts";
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  */
@@ -245,8 +244,7 @@ test("completions retain quote and offset handling for JSX className values", ()
 test("completions carry sortText so a @global modifier sorts after the component's own", () => {
   const css = `
 /**
- * @component button
- * @summary Button.
+ * @component button - Button.
  * @modifier -size-sm — Small.
  */
 .button {}
@@ -512,8 +510,7 @@ test("hover filters examples from providers without changing the existing sectio
 test("hover on @ref shows its local annotation text", () => {
   const text = [
     "/**",
-    " * @component card",
-    " * @summary A card.",
+    " * @component card - A card.",
     " * @annotation 1 - Focus ring is mandatory.",
     " * @ref 1.",
     " */",
@@ -538,7 +535,7 @@ test("definition on a modifier token points at its rule in the CSS file", () => 
   const text = `<button class="button -color-secondary">x</button>`;
   const def = sharedService.definition(text, positionAt(text.indexOf("-color-secondary") + 2));
   expect(def?.uri).toBe("components.css");
-  expect(def?.range.start.line).toBe(8); // 0-based; the rule is on line 9
+  expect(def?.range.start.line).toBe(7); // 0-based; the rule is on line 8
 });
 
 test("diagnostics flag unknown and deprecated modifiers, with a quick-fix for the deprecation", () => {
@@ -554,8 +551,7 @@ test("diagnostics flag unknown and deprecated modifiers, with a quick-fix for th
 
 const BEM_CSS = `
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  * @modifier card--featured — A promoted card.
  */
 .card { color: red; }
@@ -573,8 +569,7 @@ test("BEM (default): diagnostics flag an undocumented suffix modifier at Warning
 test("diagnostics flag disallowed-element when @element constraints exclude the host tag", () => {
   const css = `
 /**
- * @component button
- * @summary A primary action.
+ * @component button - A primary action.
  * @element button
  */
 .button {}`;
@@ -629,8 +624,7 @@ test("class usage is checked in JSX className, Vue :class, and Svelte class:name
 test("attribute (CUBE): a data-attribute modifier on the base element is checked", () => {
   const cubeCss = `
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card { color: red; }
 .card[data-variant="ghost"] { background: none; }
@@ -752,8 +746,7 @@ test("structure diagnostics resolve a cross-file sibling and restore masked ${�
   const ts = [
     "export const alert = css`",
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @structure",
     " * .${p}alert {",
     " *   .${p}close-button {}",
@@ -779,8 +772,7 @@ test("embedded hover restores ${…} and renders the full card even with an empt
   const ts = [
     "export const alert = css`",
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @modifier -color-info — Informational (default).",
     " */",
     ".${p}alert {}",
@@ -805,8 +797,7 @@ test("embedded hover renders an escaped fenced @example: real fence, prose, unma
   const ts = [
     "export const alert = css" + bt,
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @example -",
     " * Prose before.",
     " * " + f + "html",
@@ -938,8 +929,7 @@ test("a component defined in the document's own <style> is available to its mark
   const svc = new CssDocLanguageService(createIndex("")); // empty workspace index
   const src = `<style>
 /**
- * @component note
- * @summary A note.
+ * @component note - A note.
  * @modifier note--info — Info.
  */
 .note {}
@@ -996,8 +986,7 @@ export default defineConfig({
 
 test("authoring hover: hovering a selector or property in the CSS source resolves its card", () => {
   const css = `/**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier button--danger — A destructive action.
  * @property --button-radius — The corner radius.
  */
@@ -1147,8 +1136,7 @@ test("hover works inside clsx() and inside embedded CSS (css`` template, Markdow
     "const css = String.raw;",
     "export const s = css`",
     "/**",
-    " * @component badge",
-    " * @summary A label.",
+    " * @component badge - A label.",
     " */",
     ".badge {}",
     "`;",
@@ -1163,8 +1151,7 @@ test("hover works inside clsx() and inside embedded CSS (css`` template, Markdow
     "",
     "```css",
     "/**",
-    " * @component alert",
-    " * @summary A banner.",
+    " * @component alert - A banner.",
     " */",
     ".alert {}",
     "```",
@@ -1194,8 +1181,7 @@ test("definition works inside clsx() and inside embedded CSS", () => {
     "const css = String.raw;",
     "export const s = css`",
     "/**",
-    " * @component badge",
-    " * @summary A label.",
+    " * @component badge - A label.",
     " */",
     ".badge {}",
     ".badge--big {}",
@@ -1203,7 +1189,7 @@ test("definition works inside clsx() and inside embedded CSS", () => {
   ].join("\n");
   const d2 = empty.definition(ts, pos(ts, ".badge--big {"), "styles.ts", "typescript");
   expect(d2?.uri).toBe("styles.ts");
-  expect(d2?.range.start.line).toBe(7); // the .badge--big rule
+  expect(d2?.range.start.line).toBe(6); // the .badge--big rule
 });
 
 test("completions round out: doc-tags in embedded CSS, and class modifiers in clsx()", () => {
@@ -1253,8 +1239,7 @@ test("a scope's providers let a consumer stylesheet compose an upstream componen
   );
   const demo = [
     "/**",
-    " * @component panel",
-    " * @summary A panel.",
+    " * @component panel - A panel.",
     " * @structure",
     " * .panel { .widget {} }",
     " */",
@@ -1344,8 +1329,7 @@ test("rebuild: a PostCSS parse error yields a valid empty scope, not a thrown ex
 test("semanticTokens: extracts doc comment tags as tokens", () => {
   const docCss = `
 /**
- * @component button
- * @summary A button component.
+ * @component button - A button component.
  * @deprecated Use btn-v2 instead.
  * @modifier -primary
  * @property --btn-color
