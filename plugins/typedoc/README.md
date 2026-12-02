@@ -38,18 +38,21 @@ For finer control (e.g. injecting a token `resolveToken` hook), call `emitCssApi
 own build script:
 
 ```ts
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
 import { emitCssApi } from "@cssdoc/typedoc";
 
+const configFile = CssDocConfigFile.loadFile("cssdoc.json");
 emitCssApi({
   outputDirectory: "docs/api",
-  css: ["dist/components.css"],
+  project: loadProject(configFile),
+  configFile,
   baseHref: "/api/css/",
   resolveToken: (name) => myTokenIndex.get(name),
 });
 ```
 
 `emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
-destinations, and embedded-source language and dialect settings.
+and destinations. A resolved project keeps the same source scope and privacy context as linting.
 
 Existing sidebars are validated before merging. Malformed nodes cause a `TypeError`, leaving the
 sidebar file unchanged.

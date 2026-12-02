@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CssDocConfigFile } from "@cssdoc/config";
+import { CssDocConfigFile, loadProject } from "@cssdoc/config";
 import { Application } from "typedoc";
 import { expect, test } from "vite-plus/test";
 
@@ -37,6 +37,39 @@ test("emitCssApi rejects malformed nested sidebar nodes without overwriting the 
     writeFileSync(sidebarPath, original);
     expect(() => emitCssApi({ outputDirectory: out, css: [cssPath] })).toThrow("Invalid sidebar");
     expect(readFileSync(sidebarPath, "utf8")).toBe(original);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("emitCssApi forwards a resolved project and source-qualified destinations", () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-project-"));
+  try {
+    const configPath = join(out, "cssdoc.json");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(join(out, "first.css"), "/** @component shared - First. */ .shared {}");
+    writeFileSync(join(out, "second.css"), "/** @component shared - Second. */ .shared {}");
+    writeFileSync(join(out, TYPEDOC_SIDEBAR_FILE), "[]");
+    const configFile = CssDocConfigFile.loadFile(configPath);
+    const project = loadProject(configFile);
+    const result = emitCssApi({
+      outputDirectory: out,
+      project,
+      configFile,
+      destinations: {
+        'source("first.css")::component:shared': "first/shared",
+        'source("second.css")::component:shared': "second/shared",
+      },
+    });
+    expect(result.entries).toHaveLength(2);
+    expect(readFileSync(join(out, "css", "first", "shared.md"), "utf8")).toContain("First.");
+    expect(readFileSync(join(out, "css", "second", "shared.md"), "utf8")).toContain("Second.");
+    const sidebar = JSON.stringify(cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE)));
+    expect(sidebar).toContain("css/first/shared.md");
+    expect(sidebar).toContain("css/second/shared.md");
+    expect(() => emitCssApi({ outputDirectory: out, project, css: ["missing.css"] })).toThrow(
+      /either a project/u,
+    );
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
