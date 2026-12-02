@@ -1,13 +1,12 @@
 import {
   type NamedRegExp,
-  LINE_ENDING,
   AT_CHAR,
   BRACE_OPEN_CHAR,
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
 } from "@cssdoc/regex";
 
-import { fenceContinues, scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
+import { scanCodeBoundaryLine, scanCodeFences, type CodeBoundaryState } from "./code-boundaries.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines, type FramedCommentLine } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -91,60 +90,17 @@ export function docCommentFenceRanges(blocks: readonly DocCommentBlock[]): Array
   /** Exclusive UTF-16 offset of the fenced line in the original comment. */
   end: number;
 }> {
-  const ENDING: RegExp = new RegExp(LINE_ENDING, "gu");
-
   const ranges: Array<{ start: number; end: number }> = [];
   for (const block of blocks) {
     if (STRUCTURE.exec(block.text) !== null) continue;
-    appendBlockFenceRanges(block, ENDING, ranges);
+    const scan = scanCodeFences(block.text, (line, first) => {
+      if (!first) return { text: line, offset: 0 };
+      const offset = docProseStart(line);
+      return offset === undefined ? undefined : { text: line.slice(offset), offset };
+    });
+    ranges.push(...scan.ranges.map(({ start, end }) => blockSourceRange(block, start, end)));
   }
   return ranges;
-}
-
-/** Adds fenced-code ranges from one non-structure block to the output. */
-function appendBlockFenceRanges(
-  block: DocCommentBlock,
-  endingPattern: RegExp,
-  ranges: Array<{ start: number; end: number }>,
-): void {
-  const state: FenceScanState = {
-    code: { containers: [], indented: false, paragraph: false },
-    first: true,
-  };
-  let start = 0;
-  for (const ending of [...block.text.matchAll(endingPattern), undefined]) {
-    start = appendFenceLineRange(block, ending, start, state, ranges);
-    state.first = false;
-  }
-}
-
-/** Tracks code-boundary and first-line state while scanning a block for fences. */
-interface FenceScanState {
-  code: CodeBoundaryState;
-  first: boolean;
-}
-
-/** Scans one line for code fences and appends its original-source range when needed. */
-function appendFenceLineRange(
-  block: DocCommentBlock,
-  ending: RegExpMatchArray | undefined,
-  start: number,
-  state: FenceScanState,
-  ranges: Array<{ start: number; end: number }>,
-): number {
-  const end = ending?.index ?? block.text.length;
-  const line = block.text.slice(start, end);
-  const proseStart = state.first ? docProseStart(line) : 0;
-  let before = false;
-  if (proseStart !== undefined) {
-    const text = line.slice(proseStart);
-    before = fenceContinues(text, state.code);
-    scanCodeBoundaryLine(text, state.code);
-  }
-  if ((before || state.code.fence) && end > start) {
-    ranges.push(blockSourceRange(block, start + (state.first ? (proseStart ?? 0) : 0), end));
-  }
-  return end + (ending?.[0].length ?? 0);
 }
 
 /**

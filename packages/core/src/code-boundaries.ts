@@ -1,4 +1,10 @@
-import { BACKTICK_CHAR, CARRIAGE_RETURN_CHAR, GREATER_THAN_CHAR, TILDE_CHAR } from "@cssdoc/regex";
+import {
+  BACKTICK_CHAR,
+  CARRIAGE_RETURN_CHAR,
+  GREATER_THAN_CHAR,
+  LINE_ENDING,
+  TILDE_CHAR,
+} from "@cssdoc/regex";
 
 /** Represents a block quote or list container around Markdown content. */
 type Container = { kind: "quote" } | { kind: "list"; indent: number };
@@ -311,8 +317,79 @@ function validSetextUnderline(line: string, marker: string): boolean {
 }
 
 /** Tests whether a line remains inside the active fence's containers. */
-export function fenceContinues(line: string, state: CodeBoundaryState): boolean {
+function fenceContinues(line: string, state: CodeBoundaryState): boolean {
   return state.fence !== undefined && containerPrefix(line, state.fence.containers, false).matched;
+}
+
+/** A half-open source range for one line in a fenced code block. */
+interface CodeFenceRange {
+  /** Inclusive UTF-16 offset of the line. */
+  start: number;
+  /** Exclusive UTF-16 offset of the line. */
+  end: number;
+}
+
+/** Selects the code-bearing content of a line before boundary scanning. */
+type CodeFenceLine = (line: string, first: boolean) => { text: string; offset: number } | undefined;
+
+/** Scanned fenced lines and the opener of an unclosed fence, when present. */
+interface CodeFenceScan {
+  /** Lines that belong to fenced code blocks. */
+  ranges: CodeFenceRange[];
+  /** Opener range when a fence remains open at end of input. */
+  unclosed?: CodeFenceRange;
+}
+
+/** Mutable state used while collecting fence ranges. */
+interface CodeFenceScannerState extends CodeFenceScan {
+  boundary: CodeBoundaryState;
+}
+
+/** Adds one prepared line to the shared fence scan. */
+function scanCodeFenceLine(
+  lineStart: number,
+  end: number,
+  prepared: { text: string; offset: number },
+  state: CodeFenceScannerState,
+): void {
+  const previousFence = state.boundary.fence;
+  const wasFenced = fenceContinues(prepared.text, state.boundary);
+  scanCodeBoundaryLine(prepared.text, state.boundary);
+  const range = { start: lineStart + prepared.offset, end };
+  if ((wasFenced || state.boundary.fence) && range.end > range.start) state.ranges.push(range);
+  if (previousFence !== state.boundary.fence) {
+    state.unclosed = state.boundary.fence ? range : undefined;
+  }
+}
+
+/**
+ * Scan Markdown lines once for fenced-code ranges and an optional unclosed opener.
+ *
+ * @param text - Framing-free Markdown text.
+ * @param prepareLine - Optional line projection that excludes non-prose prefixes.
+ * @returns Fenced line ranges and the opener of any unclosed fence.
+ */
+export function scanCodeFences(text: string, prepareLine?: CodeFenceLine): CodeFenceScan {
+  const endingPattern = new RegExp(LINE_ENDING, "gu");
+  const state: CodeFenceScannerState = {
+    boundary: { containers: [], indented: false, paragraph: false },
+    ranges: [],
+  };
+  let start = 0;
+  let first = true;
+  for (const ending of [...text.matchAll(endingPattern), undefined]) {
+    const end = ending?.index ?? text.length;
+    const line = text.slice(start, end);
+    const prepared =
+      prepareLine?.(line, first) ?? (prepareLine ? undefined : { text: line, offset: 0 });
+    if (prepared) scanCodeFenceLine(start, end, prepared, state);
+    start = end + (ending?.[0].length ?? 0);
+    first = false;
+  }
+  return {
+    ranges: state.ranges,
+    ...(state.boundary.fence && state.unclosed ? { unclosed: state.unclosed } : {}),
+  };
 }
 
 /** Returns the container prefix length of a line inside the active fence. */

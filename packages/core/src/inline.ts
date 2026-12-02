@@ -1,6 +1,5 @@
 import {
   type NamedRegExp,
-  LINE_ENDING,
   AT_CHAR,
   BACKSLASH_CHAR,
   BRACE_CLOSE_CHAR,
@@ -13,7 +12,7 @@ import {
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 
-import { fenceContinues, scanCodeBoundaryLine, type CodeBoundaryState } from "./code-boundaries.ts";
+import { scanCodeFences } from "./code-boundaries.ts";
 import {
   CssDocConfiguration,
   type CssDocTagDefinition,
@@ -104,37 +103,14 @@ export function fencedProseRanges(text: string): Array<{
   /** Exclusive UTF-16 offset of the fenced line in the supplied prose. */
   end: number;
 }> {
-  const ENDING = new RegExp(LINE_ENDING, "gu");
-  const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
-  const ranges: Array<{ start: number; end: number }> = [];
-  let start = 0;
-  for (const ending of [...text.matchAll(ENDING), undefined]) {
-    const end = ending?.index ?? text.length;
-    const line = text.slice(start, end);
-    const wasFenced = fenceContinues(line, state);
-    scanCodeBoundaryLine(line, state);
-    if ((wasFenced || state.fence) && end > start) ranges.push({ start, end });
-    start = end + (ending?.[0].length ?? 0);
-  }
-  return ranges;
+  return scanCodeFences(text).ranges;
 }
 
 /** Find the opener of an unclosed fenced code block in framing-free prose. */
 export function unclosedMarkdownFenceRange(
   text: string,
 ): { start: number; end: number } | undefined {
-  const ENDING = new RegExp(LINE_ENDING, "gu");
-  const state: CodeBoundaryState = { containers: [], indented: false, paragraph: false };
-  let opener: { start: number; end: number } | undefined;
-  let start = 0;
-  for (const ending of [...text.matchAll(ENDING), undefined]) {
-    const end = ending?.index ?? text.length;
-    const previousFence = state.fence;
-    scanCodeBoundaryLine(text.slice(start, end), state);
-    if (previousFence !== state.fence) opener = state.fence ? { start, end } : undefined;
-    start = end + (ending?.[0].length ?? 0);
-  }
-  return state.fence ? opener : undefined;
+  return scanCodeFences(text).unclosed;
 }
 
 /** Updates nested argument delimiters and reports a top-level closing brace. */
