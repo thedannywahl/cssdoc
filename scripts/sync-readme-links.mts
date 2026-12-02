@@ -50,14 +50,16 @@ function readmeLinkUpdate(
   const lines = text.split("\n");
   const index = lines.indexOf(MARKER);
   if (index === -1) return undefined;
+  let linkIndex = index + 1;
+  while (lines[linkIndex] === "") linkIndex++;
   if (
     lines.lastIndexOf(MARKER) !== index ||
-    !lines[index + 1]?.startsWith("[Documentation](https://cssdoc.dev/") ||
-    !lines[index + 1]?.endsWith(")")
+    !lines[linkIndex]?.startsWith("[Documentation](https://cssdoc.dev/") ||
+    !lines[linkIndex]?.endsWith(")")
   ) {
     throw new Error(`Invalid managed documentation link in ${readme}`);
   }
-  lines[index + 1] = `[Documentation](${url})`;
+  lines[linkIndex] = `[Documentation](${url})`;
   const updated = lines.join("\n");
   return updated === text ? undefined : { path: readme, text: updated };
 }
