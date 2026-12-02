@@ -1208,6 +1208,33 @@ test("public record hovers omit private remarks, examples, and to-dos", () => {
   expect(hover).not.toContain("Legacy private task");
 });
 
+test("modifier hovers resolve private links only in the author view", () => {
+  const hoverIndex = createIndex(`/** @component card
+ * @modifier .card--busy - See {@link component:secret}.
+ */ .card {} .card--busy {}
+/** @component secret {@private} */ .secret {}`);
+  const publicHover = hoverForClass("card", "card--busy", hoverIndex)?.contents ?? "";
+  expect(publicHover).not.toContain("secret");
+  expect(publicHover).toContain("reference");
+  const authorHover =
+    hoverForClass(
+      "card",
+      "card--busy",
+      hoverIndex,
+      "full",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        baseHref: "/docs",
+        extension: ".md",
+        view: "author",
+      },
+    )?.contents ?? "";
+  expect(authorHover).toContain("[secret](/docs/secret.md)");
+});
+
 test("filtered plain examples stay literal in hover after private examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });

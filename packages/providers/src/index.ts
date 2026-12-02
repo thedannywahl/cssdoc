@@ -1997,7 +1997,7 @@ export function hoverForClass(
   references?: HoverReferenceContext,
 ): Hover | undefined {
   return (
-    modifier.hover(base, token, index) ??
+    modifier.hover(base, token, index, references) ??
     record.hover(
       base,
       index,

@@ -47,6 +47,7 @@ import {
   type SelectorMemberOccurrence,
   type SourceSpan,
   memberKey,
+  linkedProseBody,
   mapProseReferences,
   markdownReference,
   normalizeSelectorMemberSubject,
@@ -1809,6 +1810,26 @@ export interface HoverReferenceContext extends ReferenceRenderContext {
 /** Default Markdown destinations for records in the current workspace. */
 const DEFAULT_HOVER_REFERENCES: HoverReferenceContext = { baseHref: "/", extension: ".md" };
 
+/** Selects an authoring or public view before rendering editor documentation. */
+function editorViewEntry(
+  original: RecordHoverEntry,
+  index: CssDocIndex,
+  references: HoverReferenceContext,
+): RecordHoverEntry | undefined {
+  const lookupFor =
+    references.lookupFor ??
+    (() => ({
+      workspace: { complete: true, sources: [{ index }] },
+      providers: references.providers,
+    }));
+  return references.view === "author"
+    ? resolveEntryProseLinks(original, lookupFor).entry
+    : projectPublicModel([original], {
+        lookupFor,
+        literalText: (text) => literalMarkdownText(text),
+      }).at(0);
+}
+
 /** Stores presentation settings and section fragments for a record hover. */
 interface RecordHoverContext {
   presentation: HoverPresentation;
@@ -2292,19 +2313,7 @@ function renderRecordHover(
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
-  const lookupFor =
-    references.lookupFor ??
-    (() => ({
-      workspace: { complete: true, sources: [{ index }] },
-      providers: references.providers,
-    }));
-  const entry =
-    references.view === "author"
-      ? resolveEntryProseLinks(original, lookupFor).entry
-      : projectPublicModel([original], {
-          lookupFor,
-          literalText: (text) => literalMarkdownText(text),
-        }).at(0);
+  const entry = editorViewEntry(original, index, references);
   if (!entry) return undefined;
   const context = recordHoverContext(index, detail, sections, presentation, references);
   const lines = recordHoverHeading(entry, context);
@@ -2725,6 +2734,7 @@ function modifierStatusHoverLine(
 function modifierHoverDetails(
   modifier: RecordInfo["entry"]["modifiers"][number],
   index: CssDocIndex,
+  description: (text: string) => string,
 ): string[] {
   const lines: string[] = [];
   if (modifier.interaction) {
@@ -2732,7 +2742,7 @@ function modifierHoverDetails(
   }
   const affectsLine = modifierAffectsHoverLine(modifier.affects);
   if (affectsLine) lines.push("", affectsLine);
-  if (modifier.description) lines.push("", escapeHoverProse(modifier.description));
+  if (modifier.description) lines.push("", description(modifier.description));
   if (modifier.alias) {
     lines.push("", modifierStatusHoverLine("Alias", "maps to", modifier.alias, index));
   }
@@ -2840,18 +2850,29 @@ export const modifier = {
   },
 
   /** Render hover content for a directly documented modifier, when found. */
-  hover(base: string, token: string, index: CssDocIndex): Hover | undefined {
-    const entry = index.componentForClass(base);
-    const m = entry?.modifiers.find((item) =>
+  hover(
+    base: string,
+    token: string,
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Hover | undefined {
+    const original = index.componentForClass(base);
+    const matchesToken = (item: RecordHoverEntry["modifiers"][number]) =>
       index.matcher.matchesModifier(
         index.matcher.normalizeMember(modifierUsageName(item)),
         index.matcher.normalizeMember(token),
-      ),
-    );
-    if (!m) return undefined;
+      );
+    if (!original?.modifiers.some(matchesToken)) return undefined;
+    const entry = editorViewEntry(original, index, references);
+    const m = entry?.modifiers.find(matchesToken);
+    if (!entry || !m) return undefined;
+    const description = (text: string) => {
+      const body = linkedProseBody(entry, text);
+      return escapeHoverProse(body ? hoverLinkedProse(body, references) : text);
+    };
     const lines = [
-      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry!.className)}`,
-      ...modifierHoverDetails(m, index),
+      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
+      ...modifierHoverDetails(m, index, description),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },

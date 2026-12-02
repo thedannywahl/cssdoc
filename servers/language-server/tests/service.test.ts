@@ -346,6 +346,39 @@ test("project hovers show labeled private guidance while provider hovers stay pu
   expect(providerHover).not.toContain("Provider example");
 });
 
+test("modifier hovers use author visibility for project records and public visibility for providers", () => {
+  const own = createIndex(`/** @component card
+ * @modifier .card--busy - See {@link component:secret}.
+ */ .card {} .card--busy {}
+/** @component secret {@private} */ .secret {}`);
+  const provider = parseCssDocs(`/** @component widget
+ * @modifier .widget--busy - See {@link component:hidden}.
+ */ .widget {} .widget--busy {}
+/** @component hidden {@private} */ .hidden {}`);
+  const svc = new CssDocLanguageService(own);
+  svc.setScopes([
+    {
+      dir: "/app",
+      index: own,
+      siblingIndex: indexFromEntries([...own.entries, ...provider]),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  const projectMarkup = '<div class="card card--busy">';
+  const projectHover = svc.hover(projectMarkup, positionAt(22), "/app/page.html", "html")?.contents;
+  expect(projectHover).toContain("[secret](/secret.md)");
+  const providerMarkup = '<div class="widget widget--busy">';
+  const providerHover = svc.hover(
+    providerMarkup,
+    positionAt(26),
+    "/app/page.html",
+    "html",
+  )?.contents;
+  expect(providerHover).toContain("reference");
+  expect(providerHover).not.toContain("hidden");
+});
+
 test("hover filters examples from providers without changing the existing section controls", () => {
   const providerEntries = parseCssDocs(`
 /** @component widget
