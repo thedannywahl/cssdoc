@@ -1,14 +1,100 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseReference } from "@cssdoc/core";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
-import { loadProject } from "../src/project.ts";
+import { createProjectLoader, loadProject } from "../src/project.ts";
+import * as utf8 from "../src/read-utf8.ts";
+
+test("cached projects refresh sources and isolate returned indexes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-cache-"));
+  const reads = vi.spyOn(utf8, "readUtf8File");
+  try {
+    const configPath = join(root, "cssdoc.json");
+    const first = join(root, "first.css");
+    const second = join(root, "second.css");
+    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+    writeFileSync(first, "/** @component first - Original {@link second}. */ .first {}");
+    const config = CssDocConfigFile.loadFile(configPath);
+    const load = createProjectLoader();
+    const original = load(config);
+    expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(1);
+    expect(original.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].status).toBe(
+      "missing",
+    );
+    original.workspace.sources[0].index.records[0].entry.summary = "Changed by caller";
+    original.workspace.sources[0].index.records[0].authoredParts.set("fake", ".fake");
+    const again = load(config);
+    expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(1);
+    expect(again.workspace.sources[0].index.entries[0].summary).toBe("Original {@link second}. ");
+    expect(again.workspace.sources[0].index.records[0].authoredParts.has("fake")).toBe(false);
+
+    writeFileSync(second, "/** @component second */ .second {}");
+    const withSecond = load(config);
+    expect(withSecond.workspace.sources).toHaveLength(2);
+    expect(withSecond.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].status).toBe(
+      "resolved",
+    );
+    writeFileSync(first, "/** @component first - Updated. */ .first {}");
+    expect(load(config).workspace.sources[0].index.entries[0].summary).toBe("Updated. ");
+    unlinkSync(second);
+    expect(load(config).workspace.sources).toHaveLength(1);
+
+    writeFileSync(first, ".first {");
+    const failed = load(config);
+    expect(failed.workspace.complete).toBe(false);
+    expect(failed.messages[0]).toContain("first.css");
+    writeFileSync(first, "/** @component recovered */ .recovered {}");
+    expect(load(config).workspace.sources[0].index.entries[0].name).toBe("recovered");
+
+    const replacement = CssDocConfigFile.loadFile(configPath);
+    const previousReads = reads.mock.calls.filter(([path]) => path === first).length;
+    load(replacement);
+    expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(previousReads + 1);
+  } finally {
+    reads.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("cached projects report and recover provider failures without reparsing healthy providers", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-provider-cache-"));
+  const reads = vi.spyOn(utf8, "readUtf8File");
+  try {
+    const configPath = join(root, "cssdoc.json");
+    const vendor = join(root, "vendor");
+    const source = join(vendor, "button.css");
+    mkdirSync(vendor);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        sources: [],
+        providers: [{ id: "ui", path: "./vendor/*.css" }],
+      }),
+    );
+    writeFileSync(source, "/** @component button */ .button {}");
+    const load = createProjectLoader();
+    const config = CssDocConfigFile.loadFile(configPath);
+    expect(load(config).providers.get("ui")?.complete).toBe(true);
+    expect(load(config).providers.get("ui")?.complete).toBe(true);
+    expect(reads.mock.calls.filter(([path]) => path === source)).toHaveLength(1);
+    unlinkSync(source);
+    expect(load(config).providers.get("ui")?.complete).toBe(false);
+    writeFileSync(source, "/** @component restored */ .restored {}");
+    const restored = load(config);
+    expect(restored.messages).toEqual([]);
+    expect(restored.providers.get("ui")?.sources[0].index.entries[0].name).toBe("restored");
+  } finally {
+    reads.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("resolves inheritance and links across source files and provider scopes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolved-"));

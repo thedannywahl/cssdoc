@@ -41,4 +41,4 @@ export { createConfigLoader } from "./config-loader.ts";
 export { cssDocSchema } from "./schema.ts";
 export { discoverProjectSources } from "./project-sources.ts";
 export { loadProjectInputs, type ProjectInputs } from "./project-inputs.ts";
-export { loadProject, type CssDocProject } from "./project.ts";
+export { createProjectLoader, loadProject, type CssDocProject } from "./project.ts";

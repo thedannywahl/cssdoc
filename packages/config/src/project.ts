@@ -10,7 +10,11 @@ import {
 } from "@cssdoc/index";
 
 import type { CssDocConfigFile } from "./CssDocConfigFile.ts";
-import { loadProjectInputs, type ProjectInputs } from "./project-inputs.ts";
+import {
+  createProjectInputLoader,
+  loadProjectInputs,
+  type ProjectInputs,
+} from "./project-inputs.ts";
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {
@@ -46,7 +50,24 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  * @throws If project discovery fails or provider provenance can't be mapped safely.
  */
 export function loadProject(config: CssDocConfigFile): CssDocProject {
-  const inputs = loadProjectInputs(config);
+  return resolveProject(config, loadProjectInputs(config));
+}
+
+/**
+ * Create a project loader that reuses unchanged source parses.
+ *
+ * Discovery, provider resolution, and cross-source resolution are rerun for each call. Callers
+ * should reload the config after its file or any inherited layer changes.
+ *
+ * @returns A loader whose bounded cache is private to the caller.
+ */
+export function createProjectLoader(): (config: CssDocConfigFile) => CssDocProject {
+  const loadInputs = createProjectInputLoader();
+  return (config) => resolveProject(config, loadInputs(config));
+}
+
+/** Resolves inheritance and links for independently indexed project inputs. */
+function resolveProject(config: CssDocConfigFile, inputs: ProjectInputs): CssDocProject {
   const configuration = config.toConfiguration();
   const merged = mergeProjectInheritance(inputs, configuration);
   const sources = inputs.workspace.sources.map((source) => {

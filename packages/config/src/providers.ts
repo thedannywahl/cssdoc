@@ -363,14 +363,14 @@ function resolveProvidersWithLoader(
 }
 
 /**
- * Create a lint-host provider loader that reuses unchanged parsed files.
+ * Create a provider loader that reuses unchanged parsed files.
  *
  * Globs and resolution failures are checked on every call. Cached stylesheets are invalidated when
  * their content metadata, nearest config, or an inherited config layer changes.
  *
- * @returns A loader that rejects provider resolution failures.
+ * @returns A loader that reports provider resolution failures.
  */
-export function createProviderLoader(): (config: CssDocConfigFile) => ResolvedProviders {
+export function createProviderResultLoader(): (config: CssDocConfigFile) => ResolvedProviders {
   const loadConfig = createConfigLoader();
   const cache = new Map<
     string,
@@ -392,8 +392,18 @@ export function createProviderLoader(): (config: CssDocConfigFile) => ResolvedPr
     cache.set(path, { version, config: cacheConfig, entries });
     return structuredClone(entries);
   };
+  return (config) => resolveProvidersWithLoader(config, undefined, load);
+}
+
+/**
+ * Create a cached provider loader that rejects incomplete provider sets.
+ *
+ * @returns A loader for lint hosts.
+ */
+export function createProviderLoader(): (config: CssDocConfigFile) => ResolvedProviders {
+  const load = createProviderResultLoader();
   return (config) => {
-    const providers = resolveProvidersWithLoader(config, undefined, load);
+    const providers = load(config);
     if (providers.messages.length > 0) throw new Error(providers.messages.join("\n"));
     return providers;
   };
