@@ -85,6 +85,8 @@ class LanguageServer {
 
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private readonly validationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
   private watcher: { dispose: () => void } | undefined;
 
   private watcherGeneration = 0;
@@ -220,7 +222,7 @@ class LanguageServer {
       });
     } catch (error) {
       this.connection.console.error(`Cannot resolve providers for ${group.dir}: ${String(error)}`);
-      return { entries: [], complete: false, messages: [], href: () => undefined };
+      return { entries: [], complete: false, messages: [], byId: new Map(), href: () => undefined };
     }
   }
 
@@ -316,6 +318,24 @@ class LanguageServer {
     void this.connection.sendDiagnostics({ uri: doc.uri, diagnostics });
   };
 
+  private readonly cancelValidation = (uri: string): void => {
+    const timer = this.validationTimers.get(uri);
+    if (timer !== undefined) clearTimeout(timer);
+    this.validationTimers.delete(uri);
+  };
+
+  private readonly scheduleValidation = (uri: string): void => {
+    this.cancelValidation(uri);
+    this.validationTimers.set(
+      uri,
+      setTimeout(() => {
+        this.validationTimers.delete(uri);
+        const doc = this.documents.get(uri);
+        if (doc) this.validate(doc);
+      }, 150),
+    );
+  };
+
   private readonly scheduleRefresh = (): void => {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
@@ -323,7 +343,10 @@ class LanguageServer {
       this.discover();
       this.hoverFilters.clear();
       this.rebuild();
-      for (const doc of this.documents.all()) this.validate(doc);
+      for (const doc of this.documents.all()) {
+        this.cancelValidation(doc.uri);
+        this.validate(doc);
+      }
     }, 200);
   };
 
@@ -529,7 +552,7 @@ class LanguageServer {
 
   private registerDocuments(): void {
     this.documents.onDidChangeContent((e) => {
-      this.validate(e.document);
+      this.scheduleValidation(e.document.uri);
       const path = fsPathOf(e.document.uri);
       if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
     });
@@ -537,6 +560,7 @@ class LanguageServer {
       this.scheduleRefresh();
     });
     this.documents.onDidClose((e) => {
+      this.cancelValidation(e.document.uri);
       this.hoverFilters.delete(e.document.uri);
       void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
       const path = fsPathOf(e.document.uri);
@@ -547,6 +571,7 @@ class LanguageServer {
     });
     this.connection.onShutdown(() => {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
       this.watcherGeneration++;
       this.configurationGeneration++;
     });

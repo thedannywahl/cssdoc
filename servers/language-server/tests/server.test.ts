@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
@@ -151,6 +152,60 @@ function disposeServer(client: MessageConnection, dir: string): void {
   transport.streams = null;
   rmSync(dir, { recursive: true, force: true });
 }
+
+test("debounces document diagnostics and cancels pending validation on close", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
+  const uri = pathToFileURL(join(dir, "unsaved.css")).href;
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const published: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      published.push(params);
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text: "/** @component a */ .a {}" },
+    });
+    await vi.waitFor(() => expect(published).toHaveLength(1));
+    published.length = 0;
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: "/** @component a\n * @unknown foo\n */ .a {}" }],
+    });
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri, version: 3 },
+      contentChanges: [{ text: "/** @component a */ .a {}" }],
+    });
+    await vi.waitFor(() => expect(published).toHaveLength(1));
+    expect(published[0].diagnostics.some(({ code }) => code === "unknown-block-tag")).toBe(false);
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri, version: 4 },
+      contentChanges: [{ text: "/** @component a\n * @unknown foo\n */ .a {}" }],
+    });
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await vi.waitFor(() => expect(published).toHaveLength(2));
+    expect(published[1].diagnostics).toEqual([]);
+    await delay(200);
+    expect(published).toHaveLength(2);
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
 
 test("the source server handles LSP requests and document lifecycle over streams", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
