@@ -23,6 +23,16 @@ test("parses slot and deprecation dividers without retaining them in the model",
   expect(doc.deprecated).toBe("Use the new card.");
 });
 
+test("shares one parsed description across a comma-separated layer list", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @layer theme.dark, theme.light - Layers.
+ */`);
+  expect([...doc.layers]).toEqual([
+    ["theme.dark", "Layers."],
+    ["theme.light", "Layers."],
+  ]);
+});
+
 test("parses effect sources and top-level reference lists without splitting CSS or source keys", () => {
   expect(
     parseAffectsHeader(

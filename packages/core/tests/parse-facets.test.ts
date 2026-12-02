@@ -395,6 +395,18 @@ test("accepts CSS identifier spellings in profile and alias metadata", () => {
   expect(entry.parts.map(({ name }) => name)).toContain("-icon");
 });
 
+test("applies one authored description to each comma-separated layer", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card.
+ * @layer theme.dark, theme.light - Themes.
+ */
+@layer theme.dark, theme.light;
+.card {}`);
+  expect(entry.layers.map(({ name, description }) => [name, description])).toEqual([
+    ["theme.dark", "Themes."],
+    ["theme.light", "Themes."],
+  ]);
+});
+
 test("merges authored facets with declarations and selector-derived members", () => {
   const [entry] = parseCssDocs(`/**
  * @component card

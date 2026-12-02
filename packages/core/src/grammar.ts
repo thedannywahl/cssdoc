@@ -36,7 +36,6 @@
  * @module
  */
 import {
-  CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_SELECTOR_TOKEN,
   type NamedRegExp,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
@@ -98,10 +97,6 @@ const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
 >;
 /** Matches leading non-word characters before an identifier. */
 const LEADING_NON_WORD: RegExp = /^\W+/u;
-/** Splits a leading name from its prose description. */
-const DESCRIPTION = /^(?<name>\S+)\s+(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.DESCRIPTION"]
->;
 /** Matches standalone carriage returns and line feeds. */
 const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
 /** Reuses the shared leading-dot pattern. */
@@ -148,12 +143,6 @@ const PROPERTY_TAIL = /^(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as 
 const QUOTED_PROPERTY_SYNTAX: RegExp = /^(['"])(?<value>[\s\S]*)\1$/u;
 /** Matches a prose separator at the start of a description. */
 const DESCRIPTION_MARKER: RegExp = /^(?:—|-)(?=\s|$)\s*/u;
-/** Matches a CSS attribute selector at an argument start. */
-const ATTRIBUTE: RegExp = new RegExp(`^(?:${CSSDOC_ATTRIBUTE_SELECTOR.source})`, "u");
-/** Parses a description after a block-tag separator. */
-const APPLY_BLOCK_TAG_DESCRIPTION = /^(?:—|-)\s(?<description>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.APPLY_BLOCK_TAG_DESCRIPTION"]
->;
 /** Reuses the custom-function prefix grammar. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Parses one or more member names and their restriction marker. */
@@ -537,18 +526,6 @@ function deriveModifierKey(sel: string): string {
 function requiredCapture(value: string | undefined): string {
   if (value === undefined) throw new Error("Required doc-grammar capture did not participate");
   return value;
-}
-
-/** Split a tag's argument into `head` (a selector/name/token) and `description` on ` — ` or ` - `. */
-function splitDesc(rest: string): { head: string; description?: string } {
-  const m = DESCRIPTION.exec(rest);
-  if (m) {
-    return {
-      head: requiredCapture(m.groups.name),
-      description: normalizeMultilineDescription(requiredCapture(m.groups.description)),
-    };
-  }
-  return { head: rest.trim() || rest };
 }
 
 /** Split a CSS subject from prose using the shared top-level tag-line divider. */
@@ -1193,8 +1170,8 @@ function applyNamedDescription(
   rest: string,
   prefix: RegExp,
 ): void {
-  const { head, description } = splitDesc(rest);
-  descriptions.set(head.replace(prefix, ""), description ?? "");
+  const { query, description } = splitQuery(rest);
+  descriptions.set(query.replace(prefix, ""), description ?? "");
 }
 
 /** Reads the first profile value, distinguishing an invalid value from an absent profile. */
@@ -1318,23 +1295,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     applyCssProperty(doc, rest, configuration);
   },
   cssstate: (doc, rest) => {
-    // A bracketed attribute expression (`[aria-sort="ascending"]`) needs bracket-aware splitting,
-    // since its value may contain spaces; other forms (`:disabled`, a bare custom-state name) don't.
-    if (rest.startsWith(BRACKET_OPEN_CHAR)) {
-      const selMatch = ATTRIBUTE.exec(rest);
-      const head = selMatch?.[0] ?? rest;
-
-      const descMatch = APPLY_BLOCK_TAG_DESCRIPTION.exec(rest.slice(head.length).trim());
-      doc.cssStates.set(
-        head,
-        descMatch
-          ? normalizeMultilineDescription(requiredCapture(descMatch.groups.description))
-          : "",
-      );
-      return;
-    }
-    const { head, description } = splitDesc(rest);
-    doc.cssStates.set(head, description ?? "");
+    const { query, description } = splitQuery(rest);
+    doc.cssStates.set(query, description ?? "");
   },
   slot: (doc, rest) => {
     const { query, description } = splitQuery(` ${rest}`);
@@ -1354,17 +1316,19 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     });
   },
   function: (doc, rest) => {
-    const nameMatch = FUNCTION_NAME.exec(rest);
-    const { description } = splitDesc(rest);
+    const { query, description } = splitQuery(rest);
+    const nameMatch = FUNCTION_NAME.exec(query);
     if (nameMatch) doc.functions.set(requiredCapture(nameMatch.groups.name), description ?? "");
   },
   keyframes: (doc, rest) => {
-    const { head, description } = splitDesc(rest);
-    doc.animations.set(head, description ?? "");
+    const { query, description } = splitQuery(rest);
+    doc.animations.set(query, description ?? "");
   },
   layer: (doc, rest) => {
-    const { head, description } = splitDesc(rest);
-    doc.layers.set(head, description ?? "");
+    const { query, description } = splitQuery(rest);
+    for (const layer of query.split(",").map((name) => name.trim())) {
+      if (layer) doc.layers.set(layer, description ?? "");
+    }
   },
   deprecated: (doc, rest) => {
     doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
@@ -1409,9 +1373,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.decorators.frozen = true;
   },
   related: (doc, rest) => {
-    const { head, description } = splitDesc(rest);
-
-    doc.related.push({ name: head.replace(LEADING_DOT, ""), description });
+    const { query, description } = splitQuery(rest);
+    doc.related.push({ name: query.replace(LEADING_DOT, ""), description });
   },
   extends: (doc, rest) => {
     const source = rest.trim();

@@ -12,10 +12,8 @@ export interface CaptureNames {
   "customMedia.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
   "element.ELEMENT_TAG": "name";
   "grammar.ANNOTATION_ROW": "description" | "name";
-  "grammar.APPLY_BLOCK_TAG_DESCRIPTION": "description";
   "grammar.BLOCK_HEADER": "tag" | "text";
   "grammar.COLOC": "selector";
-  "grammar.DESCRIPTION": "description" | "name";
   "grammar.HEADER": "labels";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
