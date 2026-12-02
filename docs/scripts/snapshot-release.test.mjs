@@ -1,18 +1,77 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
 
 import buttonExample from "../.vitepress/button-example.data.ts";
 import { snapshotRelease } from "./snapshot-release.mts";
+
+function markdownFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return markdownFiles(path);
+    return entry.isFile() && entry.name.endsWith(".md") ? [path] : [];
+  });
+}
+
+function assertExampleLink(file, href, examples) {
+  if (!href?.startsWith(".")) return;
+  const hrefPath = href.split("#")[0].split("?")[0];
+  if (!hrefPath.split("/").includes("examples")) return;
+  const path = resolve(dirname(file), hrefPath);
+  const fromExamples = relative(examples, path);
+  if (fromExamples === ".." || fromExamples.startsWith(`..${sep}`) || isAbsolute(fromExamples)) {
+    throw new Error(`Frozen page ${file} links outside its examples: ${href}`);
+  }
+}
+
+function assertFrozenExampleLinks(target) {
+  const markdown = new MarkdownExit();
+  const examples = join(target, "examples");
+  for (const file of markdownFiles(join(target, "docs"))) {
+    const source = readFileSync(file, "utf8");
+    expect(source.split("\n").some((line) => line.trimStart().startsWith("<<<"))).toBe(false);
+    for (const token of markdown.parse(source)) {
+      for (const child of token.children ?? []) {
+        const href = child.attrGet("href") ?? child.attrGet("src");
+        assertExampleLink(file, href, examples);
+      }
+    }
+  }
+}
+
+test("snapshot link check rejects live example paths and accepts release-local paths", () => {
+  const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-links-"));
+  try {
+    const guide = join(target, "docs/guide");
+    mkdirSync(guide, { recursive: true });
+    const file = join(guide, "example.md");
+    writeFileSync(file, "[example](../../examples/button/button.css#component)");
+    expect(() => assertFrozenExampleLinks(target)).not.toThrow();
+    writeFileSync(file, "[example](../../../examples/button/button.css)");
+    expect(() => assertFrozenExampleLinks(target)).toThrow("links outside its examples");
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+});
 
 test("builds a self-contained release playground and freezes API, reference data, and snippets", async () => {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
   try {
     await snapshotRelease(root, target, { key: "1.0.0", version: "1.0.0" });
+    assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
     expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0.0" />');
     expect(read("docs/guide/grammar.md")).not.toContain("<<<");
