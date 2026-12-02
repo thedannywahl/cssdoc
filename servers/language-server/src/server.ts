@@ -104,6 +104,8 @@ class LanguageServer {
 
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
+  private refreshNeedsDiscovery = false;
+
   private readonly validationTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   private watcher: { dispose: () => void } | undefined;
@@ -542,11 +544,14 @@ class LanguageServer {
     );
   };
 
-  private readonly scheduleRefresh = (): void => {
+  private readonly scheduleRefresh = (discover = true): void => {
+    this.refreshNeedsDiscovery ||= discover;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
-      this.discover();
+      const needsDiscovery = this.refreshNeedsDiscovery;
+      this.refreshNeedsDiscovery = false;
+      if (needsDiscovery) this.discover();
       this.hoverFilters.clear();
       this.rebuild();
       for (const doc of this.documents.all()) {
@@ -769,7 +774,7 @@ class LanguageServer {
     this.documents.onDidChangeContent((e) => {
       this.scheduleValidation(e.document.uri);
       const path = fsPathOf(e.document.uri);
-      if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
+      if (path && this.cssPaths.includes(path)) this.scheduleRefresh(false);
     });
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);

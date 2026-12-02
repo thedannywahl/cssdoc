@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
+import * as configApi from "@cssdoc/config";
 import { expect, test, vi } from "vite-plus/test";
 import {
   createMessageConnection,
@@ -196,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -268,6 +269,79 @@ test("project diagnostics resolve source-qualified references against unsaved si
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: childUri } });
     await client.sendRequest("shutdown");
   } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("content refresh skips discovery while a queued watched change still discovers", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-refresh-discovery-"));
+  const base = join(dir, "base.css");
+  const child = join(dir, "child.css");
+  const baseUri = pathToFileURL(base).href;
+  const childUri = pathToFileURL(child).href;
+  const baseText = "/** @component base */\n.base {}";
+  const childText =
+    '/** @component child\n * @extends source("base.css")::component:base\n */\n.child {}';
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
+  writeFileSync(base, baseText);
+  writeFileSync(child, childText);
+  const discover = vi.spyOn(configApi, "discoverProjectSources");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const publications: LspDiagnostic[][] = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: LspDiagnostic[] }) => {
+      if (params.uri === childUri) publications.push(params.diagnostics);
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
+    });
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: baseUri, languageId: "css", version: 1, text: baseText },
+    });
+    await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(2));
+    discover.mockClear();
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri: baseUri, version: 2 },
+      contentChanges: [{ text: "/** @component renamed */\n.renamed {}" }],
+    });
+    await vi.waitFor(() =>
+      expectDiagnosticPresence(publications.at(-1), "reference-not-found", true),
+    );
+    expect(discover).not.toHaveBeenCalled();
+
+    await client.sendNotification("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: baseUri, type: 2 }],
+    });
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri: baseUri, version: 3 },
+      contentChanges: [{ text: baseText }],
+    });
+    await vi.waitFor(() =>
+      expect(discover).toHaveBeenCalledWith(
+        expect.objectContaining({ filePath: join(dir, "cssdoc.json") }),
+      ),
+    );
+    await vi.waitFor(() =>
+      expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    discover.mockRestore();
     disposeServer(client, dir);
   }
 });
