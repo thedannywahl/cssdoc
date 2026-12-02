@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs } from "@cssdoc/core";
+import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs, type CssDocEntry } from "@cssdoc/core";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
@@ -82,10 +82,30 @@ test.each(["provider.css", "model.json"])(
 test("rejects provider snapshots with non-portable source provenance", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component button - Button. */ .button {}");
-  const invalid = [
+  const invalid: CssDocEntry[] = [
     { ...entry, source: { file: "/private/button.css" } },
     { ...entry, inheritedFrom: { name: "base", file: "../base.css" } },
     { ...entry, inheritedFields: { summary: { name: "base", file: "../base.css" } } },
+    {
+      ...entry,
+      examples: [{ text: "Example", inheritedFrom: { name: "base", file: "../base.css" } }],
+    },
+    {
+      ...entry,
+      examples: [
+        {
+          text: "Example",
+          prose: {
+            tag: "example",
+            header: "@example ",
+            text: "Example",
+            mode: "markdown",
+            span: { start: 0, end: 7 },
+            inheritedFrom: { name: "base", file: "/private/base.css" },
+          },
+        },
+      ],
+    },
     {
       ...entry,
       prose: entry.prose?.map((body) => ({

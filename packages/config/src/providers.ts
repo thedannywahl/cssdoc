@@ -120,6 +120,10 @@ function validateSourceKeys(entries: readonly CssDocEntry[]): void {
       entry.inheritedFrom?.file,
       ...Object.values(entry.inheritedFields ?? {}).map((origin) => origin.file),
       ...(entry.prose ?? []).map((body) => body.inheritedFrom?.file),
+      ...entry.examples.flatMap((example) => [
+        example.inheritedFrom?.file,
+        example.prose?.inheritedFrom?.file,
+      ]),
     ];
     if (files.some((key) => key !== undefined && !isPortableSourceKey(key))) {
       throw new TypeError("Invalid provider model: source keys must be portable project paths");
