@@ -251,6 +251,15 @@ export function renderPage(
   const [entry] = options.includePrivate
     ? resolveSnapshotProseLinks([sourceEntry], projection)
     : projectPublicSnapshot([sourceEntry], projection);
+  return renderProjectedPage(entry, options, references);
+}
+
+/** Renders an entry after its full workspace has been projected. */
+function renderProjectedPage(
+  entry: CssDocEntry,
+  options: { indexHref?: string; exampleFilter?: ExampleFilter | null; includePrivate?: boolean },
+  references: ReferenceRenderContext,
+): string {
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
@@ -460,6 +469,7 @@ function htmlDeclarationSections(
       ]),
     ),
   );
+  htmlTokenSection(entry, section, references);
   section(
     "Functions",
     table(
@@ -487,6 +497,33 @@ function htmlDeclarationSections(
     ),
   );
   htmlConditionSections(entry, section, description);
+}
+
+/** Renders consumed tokens that aren't already declared by this record. */
+function htmlTokenSection(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  references: ReferenceRenderContext,
+): void {
+  const declaredNames = new Set(entry.cssPropertiesDeclared.map((property) => property.name));
+  const consumed = entry.cssPropertiesConsumed.filter((token) => !declaredNames.has(token.name));
+  const tokenProse = entry.tokenProse
+    .map((item) => {
+      const body = linkedProseBody(entry, item.text);
+      return body ? renderLinkedProse(body, false, references) : renderProse(item.text);
+    })
+    .join("\n");
+  section(
+    "Tokens consumed",
+    tokenProse +
+      table(
+        ["Token", "Description"],
+        consumed.map((token) => [
+          code(token.name),
+          linkedDescription(entry, token.description, references) || "—",
+        ]),
+      ),
+  );
 }
 
 /** Renders condition and scope tables. */
@@ -719,7 +756,7 @@ function writePage(entry: CssDocEntry, options: BuildHtmlOptions): string {
   const baseHref = relative(dirname(path), options.outDir).replaceAll("\\", "/") || ".";
   writeFileSync(
     path,
-    renderPage(
+    renderProjectedPage(
       entry,
       {
         indexHref: relative(dirname(path), join(options.outDir, "index.html")).replaceAll(

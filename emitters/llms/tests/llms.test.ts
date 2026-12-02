@@ -65,6 +65,31 @@ test("renders structured links in digest member descriptions", () => {
   expect(digest).toContain("[Icon guide](./other.md)");
 });
 
+test("includes consumed tokens and guidance without duplicating declarations", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @token --card-radius - See {@link component:other | Guide}.
+ * @token --card-secret - See {@link component:secret | Hidden}.
+ * @token - General <img src="https://example.test/x"> guidance.
+ */
+.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
+@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`);
+  const digest = renderLlms(entries);
+  expect(digest).toContain("Tokens consumed: `--card-radius` (See [Guide](./other.md).)");
+  expect(digest).toContain("`--card-secret` (See Hidden.)");
+  expect(digest).not.toContain("secret.md");
+  expect(digest).toContain("Tokens: General &lt;img");
+  expect(digest).not.toContain('<img src="https://example.test/x">');
+  expect(digest.split("--card-owned")).toHaveLength(2);
+});
+
+test("keeps private token prose out of the public digest", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.tokenProse.push({ text: "Private token guidance.", private: true });
+  expect(renderLlms([entry])).not.toContain("Private token guidance.");
+});
+
 test("renders accessibility remarks with links and omits private guidance", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @remarks a11y - See {@link url("https://example.com/a11y") | guide}.

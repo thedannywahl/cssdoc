@@ -70,6 +70,39 @@ test("renders structured links in HTML member descriptions", () => {
   }
 });
 
+test("renders consumed tokens and their guidance without duplicating declarations", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-tokens-"));
+  const css = `/** @component card
+ * @token --card-radius - See {@link component:other | Guide}.
+ * @token --card-secret - See {@link component:secret | Hidden}.
+ * @token - General <img src="https://example.test/x"> guidance.
+ */
+.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
+@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`;
+  try {
+    buildHtml({ css, sourceKey: "card.css", outDir });
+    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    expect(page).toContain("<h2>Tokens consumed</h2>");
+    expect(page).toContain("<code>--card-radius</code>");
+    expect(page).toContain('<a href="./other.html">Guide</a>');
+    expect(page).toContain("See Hidden.");
+    expect(page).not.toContain("secret.html");
+    expect(page).toContain("&#x3C;img");
+    expect(page).not.toContain('<img src="https://example.test/x">');
+    expect(page.split("--card-owned")).toHaveLength(2);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("keeps private token prose out of public HTML", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.tokenProse.push({ text: "Private token guidance.", private: true });
+  expect(renderPage(entry)).not.toContain("Private token guidance.");
+});
+
 test("renders documentation names alongside CSS selectors", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.

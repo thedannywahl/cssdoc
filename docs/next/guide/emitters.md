@@ -46,6 +46,8 @@ include a file extension. Builds validate destinations before writing files.
 HTML navigation links accept relative URLs, HTTP(S), and `mailto:`. Unsafe destinations render as
 unlinked text.
 
+Markdown, HTML, and the LLM digest include consumed custom properties alongside declared properties.
+
 Standalone HTML renders GitHub-flavored Markdown prose and examples. Raw HTML is escaped; prose links accept
 relative URLs, HTTP(S), and `mailto:`, while images accept relative URLs and HTTP(S). Unsafe links
 and image sources are omitted.

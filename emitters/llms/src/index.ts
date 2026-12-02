@@ -379,6 +379,20 @@ function appendDigestCssFacets(
     "Custom properties",
     e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${p.syntax}` : ""}`),
   );
+  const declaredNames = new Set(e.cssPropertiesDeclared.map((property) => property.name));
+  appendDigestFacet(
+    lines,
+    "Tokens consumed",
+    e.cssPropertiesConsumed
+      .filter((token) => !declaredNames.has(token.name))
+      .map((token) => {
+        const description = digestDescription(e, token.description, references);
+        return `\`${token.name}\`${description ? ` (${description})` : ""}`;
+      }),
+  );
+  for (const item of e.tokenProse) {
+    lines.push(`- Tokens: ${digestDescription(e, item.text, references)}`);
+  }
   appendDigestFacet(
     lines,
     "Functions",

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { parseReference } from "@cssdoc/core";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
@@ -22,6 +23,44 @@ import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
 import { createProjectLoader, loadProject } from "../src/project.ts";
 import * as utf8 from "../src/read-utf8.ts";
+
+test.each([
+  ["button", "cssdoc.json", "button", "Triggers an action.", "--button-radius"],
+  ["tabs-bem", "cssdoc.json", "tabs", "A tabbed interface", "--tabs-gap"],
+  ["tabs-bare", "cssdoc.jsonc", "tabs", "A tabbed interface", "--tabs-gap"],
+  ["tabs-rscss", "cssdoc.json", "tabs", "A tabbed interface", "--tabs-gap"],
+  ["x-banner", "cssdoc.jsonc", "x-banner", "A dismissible announcement", "--banner-bg"],
+] as const)(
+  "shared %s scenario produces consistent public emitter output",
+  (scenario, config, name, summary, property) => {
+    const example = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+    const outDir = mkdtempSync(join(tmpdir(), "cssdoc-example-outputs-"));
+    try {
+      const project = loadProject(CssDocConfigFile.loadFile(join(example, config)));
+      expect(project.messages).toEqual([]);
+      const markdown = buildCssApi({ project, outDir: join(outDir, "markdown") });
+      const html = buildHtml({ project, outDir: join(outDir, "html") });
+      const json = renderJson(project);
+      const llms = renderLlms(project);
+      expect(markdown.entries.map((entry) => entry.name)).toEqual([name]);
+      expect(html.entries).toEqual(markdown.entries);
+      const serializedEntries = JSON.stringify(markdown.entries);
+      const expectedEntries: unknown = JSON.parse(serializedEntries);
+      expect(JSON.parse(json)).toMatchObject({ entries: expectedEntries });
+      for (const output of [
+        readFileSync(markdown.pages[0], "utf8"),
+        readFileSync(html.pages[0], "utf8"),
+        json,
+        llms,
+      ]) {
+        expect(output).toContain(summary);
+        expect(output).toContain(property);
+      }
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("inherited provider references use the consumer prefix across emitters", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-provider-output-"));
