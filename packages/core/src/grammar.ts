@@ -149,8 +149,6 @@ const MEMBER =
   /^(?<name>[\w-]+(?:\s*,\s*[\w-]+)*)(?:\s+(?<restricted>\{@restricted\}))?\s*$/u as NamedRegExp<
     LocalCaptureNames["grammar.MEMBER"]
   >;
-/** Recognizes Markdown structures that require preserved line breaks. */
-const MARKDOWN_STRUCTURE: RegExp = /^[>\-*+]\s|(?<!\d)\d+\.\s|^#{1,6}\s/;
 /** Detects selector punctuation before structure CSS. */
 const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
 /** Validates a bare structure reference. */
@@ -534,7 +532,7 @@ function splitQuery(rest: string): { query: string; description?: string } {
   if (header) {
     return {
       query: rest.slice(0, header.dividerStart).trim(),
-      description: normalizeMultilineDescription(rest.slice(header.proseStart)),
+      description: rest.slice(header.proseStart).trim(),
     };
   }
   return { query: rest.trim() };
@@ -1098,7 +1096,7 @@ function applyCssProperty(doc: ParsedDoc, rest: string, configuration: CssDocCon
     syntax: metadata.syntax ?? propMatch.groups.syntax,
     ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
     ...(metadata.initialValue === undefined ? {} : { initialValue: metadata.initialValue }),
-    description: description ? normalizeMultilineDescription(description) : undefined,
+    description: description ? description.trim() : undefined,
   });
 }
 
@@ -1224,7 +1222,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.releaseStage = splitQuery(rest).query;
   },
   remarks: (doc, rest) => {
-    doc.remarks = normalizeMultilineDescription(rest);
+    doc.remarks = rest.trim();
   },
   since: (doc, rest) => {
     doc.since = splitQuery(rest).query;
@@ -1444,83 +1442,6 @@ export function recordNameOf(
   return undefined;
 }
 
-/** Joins prose while preserving Markdown structure. */
-function appendMarkdownDescriptionLine(
-  result: string[],
-  currentParagraph: string,
-  line: string,
-): string {
-  if (line !== "" && !MARKDOWN_STRUCTURE.test(line)) {
-    return currentParagraph ? `${currentParagraph} ${line}` : line;
-  }
-  if (currentParagraph) result.push(currentParagraph);
-  result.push(line);
-  return "";
-}
-
-/**
- * Peel an optional leading prose description off a `@structure` body. The nested CSS begins at the
- * first line that opens a rule (contains `{`); any prose before it is the description. If the body
- * begins with a selector — including a multi-line selector like `.a,\n.b {` — there is no description
- * and the whole body is CSS.
- *
- * @param raw - The `@structure` body (description and/or nested CSS).
- * @returns The split `description` (when present) and the `css` to parse.
- */
-/**
- * Normalize multi-line tag descriptions by collapsing continuation-line whitespace into single spaces
- * when appropriate, while preserving intentional Markdown structure (like lists and paragraphs).
- *
- * When an author wraps a long description across multiple lines, indenting continuation lines for readability:
- * ```
- * @modifier -should-animate {@interaction} — Toggled by JS
- *   while the ring's growth animation runs.
- * ```
- * The leading/trailing whitespace from comment formatting is removed, leaving the words joined on one line.
- *
- * But when the description is structured (a list, a paragraph with intentional breaks), the author may
- * include multi-line content after the tag:
- * ```
- * @remarks
- * ✅ Use when:
- * - Building a full page
- * - Using the nav
- * ```
- * Those blank lines and line breaks should be preserved as Markdown structure.
- *
- * The heuristic: if a line *begins* with punctuation that starts a Markdown structure (like `-` for a list,
- * or `*` for bold/list), or if there's a blank line, preserve the line break. Otherwise, collapse into a space.
- *
- * @param text - The raw tag description (may contain newlines and variable indentation).
- * @returns The normalized description with collapsed continuation-line spacing but preserved Markdown structure.
- */
-function normalizeMultilineDescription(text: string): string {
-  const lines = splitCommentLines(text).map((l) => l.trim());
-
-  // Look ahead: does this description contain Markdown structure?
-  const hasMarkdownStructure = lines.some((line) => MARKDOWN_STRUCTURE.test(line));
-
-  if (!hasMarkdownStructure) {
-    // No Markdown structure — just join all lines with spaces, skipping blank lines.
-    return lines.filter((l) => l !== "").join(" ");
-  }
-
-  // Markdown structure detected — preserve line breaks for lists, headers, etc.
-  const result: string[] = [];
-  let currentParagraph = "";
-
-  for (const line of lines) {
-    currentParagraph = appendMarkdownDescriptionLine(result, currentParagraph, line);
-  }
-
-  // Flush any remaining paragraph.
-  if (currentParagraph) {
-    result.push(currentParagraph);
-  }
-
-  return result.join("\n").trim();
-}
-
 /** Removes a top-level documentation-name annotation without touching CSS strings or functions. */
 function selectorDocumentationName(
   rest: string,
@@ -1597,7 +1518,15 @@ export function splitModifierArg(
   };
 }
 
-/** Separates leading prose from nested CSS in a structure body. */
+/**
+ * Peel an optional leading prose description off a `@structure` body. The nested CSS begins at the
+ * first line that opens a rule (contains `{`); any prose before it is the description. If the body
+ * begins with a selector — including a multi-line selector like `.a,\n.b {` — there is no description
+ * and the whole body is CSS.
+ *
+ * @param raw - The `@structure` body (description and/or nested CSS).
+ * @returns The split `description` (when present) and the `css` to parse.
+ */
 function splitStructureBody(raw: string): { description?: string; css: string } {
   const lines = splitCommentLines(raw);
   const braceLine = lines.findIndex((l) => l.includes(BRACE_OPEN_CHAR));

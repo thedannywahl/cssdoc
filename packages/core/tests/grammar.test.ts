@@ -42,6 +42,19 @@ test("shares one parsed description across a comma-separated layer list", () => 
   ]);
 });
 
+test("preserves Markdown indentation and line breaks in surface descriptions", () => {
+  const raw = `/** @component card
+ * @part .icon - Intro:
+ *   - item
+ *     - nested
+ *
+ *     code line
+ */`;
+  const doc = parsePlainDocComment(raw);
+  expect(doc.parts.get("icon")).toBe("Intro:\n  - item\n    - nested\n\n    code line");
+  expect(doc.parts.get("icon")).toBe(doc.prose.find(({ tag }) => tag === "part")?.text);
+});
+
 test("parses effect sources and top-level reference lists without splitting CSS or source keys", () => {
   expect(
     parseAffectsHeader(

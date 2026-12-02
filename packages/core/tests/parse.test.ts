@@ -654,7 +654,7 @@ test("CR-only prose and labeled examples parse across lines", () => {
   const raw = "/**\r * @remarks First\r *   second\r * @example docs -\r * Example\r */";
   const parsed = parseDocComment(raw);
   expect(stripCommentFraming(raw)).toBe("@remarks First\r  second\r@example docs -\rExample");
-  expect(parsed.remarks).toBe("First second");
+  expect(parsed.remarks).toBe("First\r  second");
   expect(parsed.exampleLabels).toEqual({ 0: ["docs"] });
   expect(parsed.examples).toEqual(["Example"]);
 });
@@ -4215,7 +4215,7 @@ test("multi-line tag descriptions: @modifier with wrapped description", () => {
   ].join("\n");
   const [circle] = parseCssDocs(src);
   const modifier = circle.modifiers.find((m) => m.name === "-should-animate");
-  expect(modifier?.description).toBe("Toggled by JS while the ring's growth animation runs.");
+  expect(modifier?.description).toBe("Toggled by JS\n  while the ring's growth animation runs.");
   expect(modifier?.interaction).toBe(true);
 });
 
@@ -4232,7 +4232,7 @@ test("multi-line tag descriptions: @part with wrapped description", () => {
   const [widget] = parseCssDocs(src);
   const part = widget.parts.find((p) => p.name === "data-slot");
   expect(part?.description).toBe(
-    "The main content area. Supports nested components and complex layouts.",
+    "The main content area.\n  Supports nested components and complex layouts.",
   );
 });
 
@@ -4248,7 +4248,7 @@ test("multi-line tag descriptions: @property with wrapped description", () => {
   const [banner] = parseCssDocs(src);
   const prop = banner.cssPropertiesDeclared.find((p) => p.name === "--banner-bg");
   expect(prop?.description).toBe(
-    "Background color for the banner. Accepts any valid CSS color value.",
+    "Background color for the banner.\n  Accepts any valid CSS color value.",
   );
 });
 
@@ -4264,7 +4264,7 @@ test("multi-line tag descriptions: @cssstate with wrapped description", () => {
   ].join("\n");
   const [button] = parseCssDocs(src);
   const state = button.states.find((s) => s.name === "disabled");
-  expect(state?.description).toBe("The button is disabled and cannot be interacted with.");
+  expect(state?.description).toBe("The button is disabled and\n  cannot be interacted with.");
 });
 
 test("multi-line tag descriptions: @csspart with wrapped description", () => {
@@ -4279,7 +4279,7 @@ test("multi-line tag descriptions: @csspart with wrapped description", () => {
   const [widget] = parseCssDocs(src);
   const part = widget.shadowParts.find((p) => p.name === "handle");
   expect(part?.description).toBe(
-    "The drag handle, exposing the full surface area for user interaction.",
+    "The drag handle, exposing the full\n  surface area for user interaction.",
   );
 });
 
@@ -4318,7 +4318,7 @@ test("multi-line accessibility remarks preserve Markdown paragraph structure", (
   expect(accessibility).toContain("\n- Ensure sufficient");
 });
 
-test("multi-line tag descriptions: collapse extra indentation in continuation lines", () => {
+test("multi-line tag descriptions: preserve authored indentation in continuation lines", () => {
   const src = [
     "/**",
     " * @component button",
@@ -4330,7 +4330,9 @@ test("multi-line tag descriptions: collapse extra indentation in continuation li
   ].join("\n");
   const [button] = parseCssDocs(src);
   const mod = button.modifiers.find((m) => m.name === "-large");
-  expect(mod?.description).toBe("Makes the button large. Great for call-to-action sections.");
+  expect(mod?.description).toBe(
+    "Makes the button large.\n           Great for call-to-action sections.",
+  );
 });
 
 test("multi-line tag descriptions: single-line tags remain unchanged", () => {
@@ -4351,7 +4353,7 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   expect(part?.description).toBe("Also a single line.");
 });
 
-test("multi-line tag descriptions: empty continuation lines are ignored at edges", () => {
+test("multi-line tag descriptions: preserve blank continuation lines", () => {
   const src = [
     "/**",
     " * @component test-widget - This is a summary.",
@@ -4365,7 +4367,7 @@ test("multi-line tag descriptions: empty continuation lines are ignored at edges
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const mod = widget.modifiers.find((m) => m.name === "-test");
-  expect(mod?.description).toBe("First line. Second line.");
+  expect(mod?.description).toBe("First line.\n  \n  Second line.");
 });
 
 test("multi-line tag descriptions: numbered and header structures are preserved", () => {
@@ -4391,15 +4393,15 @@ test("multi-line descriptions preserve heading prefixes only with one to six has
     parseDocComment(`/**\n * @remarks Intro\n * ${heading}\n * More text\n */`).remarks;
   expect(remarks("# Title")).toBe("Intro\n# Title\nMore text");
   expect(remarks("###### Title")).toBe("Intro\n###### Title\nMore text");
-  expect(remarks("####### Title")).toBe("Intro ####### Title More text");
-  expect(remarks("#Title")).toBe("Intro #Title More text");
+  expect(remarks("####### Title")).toBe("Intro\n####### Title\nMore text");
+  expect(remarks("#Title")).toBe("Intro\n#Title\nMore text");
 });
 
-test("multi-line descriptions retain the existing list and blockquote structure heuristic", () => {
+test("multi-line descriptions preserve authored Markdown structure", () => {
   const remarks = (body: string) =>
     parseDocComment(`/**\n * @remarks Intro\n * ${body}\n * Tail\n */`).remarks;
   for (const marker of ["- ", "* ", "+ ", "> ", "12.\t", "Version 1. "]) {
     expect(remarks(`${marker}item`)).toBe(`Intro\n${marker}item\nTail`);
   }
-  expect(remarks("1) item")).toBe("Intro 1) item Tail");
+  expect(remarks("1) item")).toBe("Intro\n1) item\nTail");
 });
