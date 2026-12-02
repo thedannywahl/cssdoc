@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
 import * as configApi from "@cssdoc/config";
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core";
 import { expect, test, vi } from "vite-plus/test";
 import {
   createMessageConnection,
@@ -197,7 +198,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -546,63 +547,73 @@ test("content refresh rebuilds only the affected project scope", async () => {
   }
 });
 
-test("provider changes rebuild dependent scopes without rebuilding unrelated projects", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-scope-"));
-  const alphaDir = join(dir, "alpha");
-  const betaDir = join(dir, "beta");
-  mkdirSync(alphaDir);
-  mkdirSync(betaDir);
-  const alphaConfig = join(alphaDir, "cssdoc.json");
-  const betaConfig = join(betaDir, "cssdoc.json");
-  const provider = join(alphaDir, "vendor.css");
-  const providerUri = pathToFileURL(provider).href;
-  const providerText = "/** @component widget */ .widget {}";
-  writeFileSync(
-    alphaConfig,
-    '{"configVersion": 1, "sources": [], "providers": [{"id": "ui", "path": "./vendor.css"}]}',
-  );
-  writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
-  writeFileSync(provider, providerText);
-  const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
-  client.listen();
-  try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: providerUri, languageId: "css", version: 1, text: providerText },
-    });
-    await delay(400);
-    const expectRefresh = async (method: string, params: object): Promise<void> => {
-      resolve.mockClear();
-      await client.sendNotification(method, params);
-      await vi.waitFor(() =>
-        expect(resolve).toHaveBeenCalledWith(
-          expect.objectContaining({ filePath: alphaConfig }),
-          expect.anything(),
-        ),
-      );
-      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
-    };
-    await expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } });
-    await expectRefresh("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: providerUri, type: 2 }],
-    });
-    await client.sendRequest("shutdown");
-  } finally {
-    resolve.mockRestore();
-    disposeServer(client, dir);
-  }
-});
+test.each(["css", "json"])(
+  "%s provider changes rebuild dependent scopes without rebuilding unrelated projects",
+  async (extension) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-scope-"));
+    const alphaDir = join(dir, "alpha");
+    const betaDir = join(dir, "beta");
+    mkdirSync(alphaDir);
+    mkdirSync(betaDir);
+    const alphaConfig = join(alphaDir, "cssdoc.json");
+    const betaConfig = join(betaDir, "cssdoc.json");
+    const provider = join(alphaDir, `vendor.${extension}`);
+    const providerUri = pathToFileURL(provider).href;
+    const providerText =
+      extension === "css"
+        ? "/** @component widget */ .widget {}"
+        : JSON.stringify({ modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries: [] });
+    writeFileSync(
+      alphaConfig,
+      JSON.stringify({
+        configVersion: 1,
+        sources: [],
+        providers: [{ id: "ui", path: `./vendor.${extension}` }],
+      }),
+    );
+    writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
+    writeFileSync(provider, providerText);
+    const resolve = vi.spyOn(configApi, "resolveProviders");
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: pathToFileURL(dir).href,
+        capabilities: {},
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: { uri: providerUri, languageId: extension, version: 1, text: providerText },
+      });
+      await delay(400);
+      const expectRefresh = async (method: string, params: object): Promise<void> => {
+        resolve.mockClear();
+        await client.sendNotification(method, params);
+        await vi.waitFor(() =>
+          expect(resolve).toHaveBeenCalledWith(
+            expect.objectContaining({ filePath: alphaConfig }),
+            expect.anything(),
+          ),
+        );
+        expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+      };
+      await expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } });
+      await expectRefresh("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: providerUri, type: 2 }],
+      });
+      await client.sendRequest("shutdown");
+    } finally {
+      resolve.mockRestore();
+      disposeServer(client, dir);
+    }
+  },
+);
 
 test("unselected documents use an incomplete reference scope", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-unselected-"));

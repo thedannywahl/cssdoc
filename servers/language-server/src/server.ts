@@ -341,13 +341,15 @@ class LanguageServer {
   };
 
   private readonly watchedFilesChanged = (event: DidChangeWatchedFilesParams): void => {
-    const configChanged = event.changes.some(
-      ({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"),
-    );
     const paths = event.changes.flatMap(({ uri }) => {
       const path = fsPathOf(uri);
       return path ? [path] : [];
     });
+    const configChanged =
+      paths.some((path) => this.mayBeConfig(path)) ||
+      event.changes.some(
+        ({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")),
+      );
     if (configChanged) this.configFiles.clear();
     this.scheduleRefresh(
       true,
