@@ -11,7 +11,7 @@ import type { Preset } from "./presets.ts";
 const props = defineProps<{
   schemaJson: string;
   presets: Record<string, Preset>;
-  version: "0.18" | "0.20";
+  version: "0.18" | "0.19" | "0.20";
   runtime: HistoricalRuntime;
 }>();
 const { runtime } = props;

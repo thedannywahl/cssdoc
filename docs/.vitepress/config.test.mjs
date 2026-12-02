@@ -27,22 +27,22 @@ test("current and preview docs use their own trees and workspace API routes", ()
   expect(config.srcExclude).toContain("releases/**");
 });
 
-test("the 0.18 archive has its own routes and navigation", () => {
-  expect(config.themeConfig.versioning.routes["0.18"]).toContain(
-    "0.18/guide/modifier-conventions.md",
+test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", (version) => {
+  expect(config.themeConfig.versioning.routes[version]).toContain(
+    `${version}/guide/modifier-conventions.md`,
   );
-  expect(config.themeConfig.versioning.routes["0.18"]).toContain(
-    "0.18/reference/@cssdoc/core/functions/parseCssDocs.md",
+  expect(config.themeConfig.versioning.routes[version]).toContain(
+    `${version}/reference/@cssdoc/core/functions/parseCssDocs.md`,
   );
-  expect(config.locales["0.18"].themeConfig.nav).toContainEqual({
+  expect(config.locales[version].themeConfig.nav).toContainEqual({
     text: "Packages",
-    link: "/0.18/guide/packages",
+    link: `/${version}/guide/packages`,
   });
-  expect(config.locales["0.18"].themeConfig.nav).toContainEqual({
+  expect(config.locales[version].themeConfig.nav).toContainEqual({
     text: "API reference",
-    link: "/0.18/reference/",
+    link: `/${version}/reference/`,
   });
-  expect(Object.values(config.locales["0.18"].themeConfig.sidebar).flat()).toEqual(
+  expect(Object.values(config.locales[version].themeConfig.sidebar).flat()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         items: expect.arrayContaining([

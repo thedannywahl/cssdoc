@@ -60,20 +60,26 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
   : [];
 
-/** TypeDoc sidebar generated from the v0.18.1 release. */
-const archiveApiSidebar = docsVersions.versions["0.18"]
-  ? parseSidebar(
-      JSON.parse(
-        readFileSync(
-          new URL(
-            `../${docsVersions.versions["0.18"].path}/reference/typedoc-sidebar.json`,
-            import.meta.url,
+/** TypeDoc sidebars generated from the legacy releases. */
+const legacyArchiveSidebars: Record<string, DefaultTheme.SidebarItem[]> = Object.fromEntries(
+  ["0.18", "0.19"].flatMap((key) => {
+    if (!Object.hasOwn(docsVersions.versions, key)) return [];
+    const version = docsVersions.versions[key];
+    return [
+      [
+        key,
+        parseSidebar(
+          JSON.parse(
+            readFileSync(
+              new URL(`../${version.path}/reference/typedoc-sidebar.json`, import.meta.url),
+              "utf8",
+            ),
           ),
-          "utf8",
         ),
-      ),
-    )
-  : undefined;
+      ],
+    ];
+  }),
+);
 
 /** Resolves plugin source folders for both docs-cwd builds and repository-cwd tests. */
 const versionDocsPrefix = process.cwd().endsWith("/docs") ? "" : "docs/";
@@ -120,7 +126,7 @@ const FrozenSidebar = scope({
 function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
   const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
   for (const [key, version] of Object.entries(docsVersions.versions)) {
-    if (version.runtime === "workspace" || version.runtime === "0.18") continue;
+    if (version.runtime === "workspace" || key in legacyArchiveSidebars) continue;
     const file = new URL(`../${version.path}/snapshot/sidebar.json`, import.meta.url);
     const source: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (source === null || typeof source !== "object" || Array.isArray(source)) {
@@ -394,37 +400,42 @@ const config: VitepressConfigInterface & {
     sidebar: {
       ...createSidebars(apiSidebar),
       ...frozenSidebars(),
-      ...(archiveApiSidebar && {
-        "/0.18/reference/": archiveApiSidebar,
-        "/0.18/": [
-          {
-            text: "Guide",
-            items: [
-              { text: "Introduction", link: "/guide/introduction" },
-              { text: "Getting started", link: "/guide/getting-started" },
-              { text: "Authoring doc comments", link: "/guide/authoring" },
-              { text: "Layouts", link: "/guide/layouts" },
-              { text: "Modifier conventions", link: "/guide/modifier-conventions" },
-              { text: "Configuration", link: "/guide/config" },
-              { text: "Embedded CSS", link: "/guide/embedded-css" },
-              { text: "Emitting docs", link: "/guide/emitters" },
-              { text: "Standard formats", link: "/guide/generators" },
-              { text: "Linting", link: "/guide/linting" },
-              { text: "Editor support", link: "/guide/editor" },
+      ...Object.fromEntries<DefaultTheme.SidebarItem[]>(
+        Object.entries(legacyArchiveSidebars).flatMap(([version, sidebar]) => [
+          [`/${version}/reference/`, sidebar],
+          [
+            `/${version}/`,
+            [
+              {
+                text: "Guide",
+                items: [
+                  { text: "Introduction", link: "/guide/introduction" },
+                  { text: "Getting started", link: "/guide/getting-started" },
+                  { text: "Authoring doc comments", link: "/guide/authoring" },
+                  { text: "Layouts", link: "/guide/layouts" },
+                  { text: "Modifier conventions", link: "/guide/modifier-conventions" },
+                  { text: "Configuration", link: "/guide/config" },
+                  { text: "Embedded CSS", link: "/guide/embedded-css" },
+                  { text: "Emitting docs", link: "/guide/emitters" },
+                  { text: "Standard formats", link: "/guide/generators" },
+                  { text: "Linting", link: "/guide/linting" },
+                  { text: "Editor support", link: "/guide/editor" },
+                ],
+              },
+              {
+                text: "Reference",
+                items: [
+                  { text: "Playground", link: "/guide/playground" },
+                  { text: "Packages", link: "/guide/packages" },
+                  { text: "Grammar", link: "/guide/grammar" },
+                  { text: "Config reference", link: "/guide/config-reference" },
+                  { text: "API reference", link: "/reference/" },
+                ],
+              },
             ],
-          },
-          {
-            text: "Reference",
-            items: [
-              { text: "Playground", link: "/guide/playground" },
-              { text: "Packages", link: "/guide/packages" },
-              { text: "Grammar", link: "/guide/grammar" },
-              { text: "Config reference", link: "/guide/config-reference" },
-              { text: "API reference", link: "/reference/" },
-            ],
-          },
-        ],
-      }),
+          ],
+        ]),
+      ),
     },
     outline: "deep",
     search: { provider: "local" },
@@ -460,16 +471,17 @@ const resolvedConfig: UserConfig<DefaultTheme.Config> = (
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 
 // The plugin's root locale doesn't retain version-specific nav entries.
-/** Plugin-generated locale for the 0.18 archive. */
-const archiveLocale = resolvedConfig.locales?.["0.18"];
-if (archiveLocale) {
+/** Restore version-specific navigation for legacy archives. */
+for (const version of Object.keys(legacyArchiveSidebars)) {
+  const archiveLocale = resolvedConfig.locales?.[version];
+  if (!archiveLocale) continue;
   archiveLocale.themeConfig = {
     ...archiveLocale.themeConfig,
     nav: [
-      { text: "Guides", link: "/0.18/guide/introduction" },
-      { text: "Packages", link: "/0.18/guide/packages" },
-      { text: "API reference", link: "/0.18/reference/" },
-      { text: "Playground", link: "/0.18/guide/playground" },
+      { text: "Guides", link: `/${version}/guide/introduction` },
+      { text: "Packages", link: `/${version}/guide/packages` },
+      { text: "API reference", link: `/${version}/reference/` },
+      { text: "Playground", link: `/${version}/guide/playground` },
       { component: "VersionSwitcher" },
     ],
   };

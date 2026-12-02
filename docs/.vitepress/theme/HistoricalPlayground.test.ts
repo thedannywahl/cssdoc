@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 
 import * as core018 from "@cssdoc/core-018";
+import * as core019 from "@cssdoc/core-019";
 import * as core020 from "@cssdoc/core-020";
 import * as providers018 from "@cssdoc/providers-018";
 import * as providers020 from "@cssdoc/providers-020";
@@ -10,15 +11,18 @@ import { mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 import { nextTick } from "vue";
 
+import { parseCssDocs as parse019 } from "../../archive/0.19/snapshot/runtime.js";
 import CodeEditor from "./CodeEditor.vue";
 import { runtime as runtime018 } from "./historical-runtime-018.ts";
 import { runtime as runtime020 } from "./historical-runtime-020.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";
 import Playground018 from "./Playground018.vue";
+import Playground019 from "./Playground019.vue";
 import Playground020 from "./Playground020.vue";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import { presets as next } from "./presets.ts";
 import { presets as presets018 } from "./presets018.ts";
+import { presets as presets019 } from "./presets019.ts";
 import { presets as presets020 } from "./presets020.ts";
 
 test.each([
@@ -34,6 +38,7 @@ test("historical runtime functions come from their own release", () => {
   expect(runtime020.toMermaid).toBe(core020.toMermaid);
   expect(runtime018.mdnUrlForType).toBe(providers018.mdnUrlForType);
   expect(runtime020.mdnUrlForType).toBe(providers020.mdnUrlForType);
+  expect(parse019(presets019.bem.css)).toEqual(core019.parseCssDocs(presets019.bem.css));
 });
 
 test("historical entries forward the release's diagram and property renderers", () => {
@@ -51,6 +56,7 @@ test("historical entries forward the release's diagram and property renderers", 
 
 test.each([
   ["0.18", Playground018, presets018],
+  ["0.19", Playground019, presets019],
   ["0.20", Playground020, presets020],
 ] as const)(
   "%s renders and updates its historical playground",

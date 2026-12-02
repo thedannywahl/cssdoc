@@ -10,8 +10,10 @@ import VersionedPlayground from "./VersionedPlayground.vue";
 test("switches the pinned runtime and forwards custom inputs", async () => {
   await Promise.all([
     import("./PlaygroundInputs018.vue"),
+    import("./PlaygroundInputs019.vue"),
     import("./PlaygroundInputs020.vue"),
     import("./Playground018.vue"),
+    import("./Playground019.vue"),
     import("./Playground020.vue"),
     import("./WorkspacePlayground.vue"),
     import("./PlaygroundInputsNext.vue"),
@@ -36,6 +38,14 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
   expect(wrapper.text()).toContain("0.18.1");
   expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
   expect(wrapper.findAllComponents(CodeEditor)[2].props("version")).toBe("0.18");
+  expect(wrapper.text()).toContain(".widget");
+
+  await wrapper.setProps({ version: "0.19" });
+  await vi.waitFor(() => {
+    expect(wrapper.text()).toContain("0.19.0");
+    expect(wrapper.findAllComponents(CodeEditor)[2]?.props("version")).toBe("0.19");
+  });
+  expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
   expect(wrapper.text()).toContain(".widget");
 
   await wrapper.setProps({ version: "0.20" });

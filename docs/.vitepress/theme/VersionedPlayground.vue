@@ -15,6 +15,10 @@ const versions = {
     playground: defineAsyncComponent(() => import("./Playground018.vue")),
     inputs: defineAsyncComponent(() => import("./PlaygroundInputs018.vue")),
   },
+  "0.19": {
+    playground: defineAsyncComponent(() => import("./Playground019.vue")),
+    inputs: defineAsyncComponent(() => import("./PlaygroundInputs019.vue")),
+  },
   "0.20": {
     playground: defineAsyncComponent(() => import("./Playground020.vue")),
     inputs: defineAsyncComponent(() => import("./PlaygroundInputs020.vue")),
@@ -33,7 +37,7 @@ const metadata = computed(() => {
 const selected = computed(() => {
   const { runtime } = metadata.value;
   if (runtime === "workspace") return { component: workspace };
-  if (runtime === "0.18" || runtime === "0.20") return versions[runtime];
+  if (runtime === "0.18" || runtime === "0.19" || runtime === "0.20") return versions[runtime];
   const load = snapshots[`../../${runtime}`];
   if (!load) throw new Error(`Missing playground runtime: ${runtime}`);
   return { component: defineAsyncComponent(load) };

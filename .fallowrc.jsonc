@@ -120,10 +120,10 @@
     // See docs/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
       // Current and archived examples retain independently authored, release-specific inputs.
-      "dup:ab597dd4:3",
-      "dup:51c13c6d:3",
-      "dup:df25a929:3",
-      "dup:bbcc9401:3",
+      "dup:ab597dd4:4",
+      "dup:51c13c6d:4",
+      "dup:df25a929:4",
+      "dup:bbcc9401:4",
       // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
       "dup:814da8ae:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
@@ -708,12 +708,15 @@
           "typedoc-plugin-markdown",
           "typedoc-vitepress-theme",
           "@cssdoc/codemirror-018",
+          "@cssdoc/codemirror-019",
           "@cssdoc/codemirror-020",
           "@cssdoc/core-018",
+          "@cssdoc/core-019",
           "@cssdoc/core-020",
           "@cssdoc/embedded-018",
           "@cssdoc/embedded-020",
           "@cssdoc/index-018",
+          "@cssdoc/index-019",
           "@cssdoc/index-020",
           "@cssdoc/providers-018",
           "@cssdoc/providers-020",

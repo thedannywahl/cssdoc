@@ -9,6 +9,12 @@
       "label": "0.18",
       "runtime": "0.18",
     },
+    "0.19": {
+      "release": "0.19.0",
+      "path": "archive/0.19",
+      "label": "0.19",
+      "runtime": "0.19",
+    },
     "0.20": {
       "release": "0.20.1",
       "path": "src",

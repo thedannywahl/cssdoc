@@ -14,6 +14,11 @@ runtimes or lower the dependency and health gates to silence that resolver limit
 Archived CSS examples are still authored documentation inputs. Give them the docs boundary and
 declare standalone banner examples as entries, just like the current examples.
 
+The 0.19 registry release didn't publish every package. Its archived playground runtime bundles
+the parser, index, embedded scanner, and providers from the `v0.19.0` source tag; don't substitute
+another release's providers. Its API reference, schemas, grammar, and examples also come from that
+tag.
+
 Migration validation orchestrates the index and providers, whereas config loading doesn't. Keep
 the migration files in their own boundary rather than allowing every config file to import
 providers. The native architecture regression checks both the allowed migration and forbidden

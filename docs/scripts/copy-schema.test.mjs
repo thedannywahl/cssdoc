@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs as parseNext } from "@cssdoc/core";
 import { parseCssDocs as parse018 } from "@cssdoc/core-018";
+import { parseCssDocs as parse019 } from "@cssdoc/core-019";
 import { parseCssDocs as parse020 } from "@cssdoc/core-020";
 import { createIndex as indexNext } from "@cssdoc/index";
 import { createIndex as index018 } from "@cssdoc/index-018";
@@ -16,6 +17,7 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { docsVersions } from "../.vitepress/versions-node.ts";
+import { createIndex as index019, lintModel as lint019 } from "../archive/0.19/snapshot/runtime.js";
 import { publishSchemas } from "./copy-schema.mts";
 
 /** Validate the serialized model, which omits undefined properties. */
@@ -42,6 +44,7 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
       }
       for (const [version, source] of [
         ["0.18.1", "archive/0.18"],
+        ["0.19.0", "archive/0.19"],
         ["0.20.1", "releases/0.20.1"],
       ]) {
         const schema = JSON.parse(
@@ -101,6 +104,7 @@ test("release snapshots and preview schemas validate their own models and config
     const css = "/** @component button\n * @summary A button.\n */\n.button { color: red; }";
     for (const [version, parse, config] of [
       ["0.18.1", parse018, {}],
+      ["0.19.0", parse019, {}],
       ["0.20.1", parse020, {}],
       ...(docsVersions.next ? [["next", parseNext, { configVersion: 1 }]] : []),
     ]) {
@@ -118,6 +122,7 @@ test("release snapshots and preview schemas validate their own models and config
 
     for (const [version, root, parse, index, lint] of [
       ["0.18.1", "../archive/0.18/examples/", parse018, index018, lint018],
+      ["0.19.0", "../archive/0.19/examples/", parse019, index019, lint019],
       ["0.20.1", "../releases/0.20.1/examples/", parse020, index020, lint020],
       ...(docsVersions.next ? [["next", "../examples/", parseNext, indexNext, lintNext]] : []),
     ]) {

@@ -8,7 +8,7 @@ const props = defineProps<{
   modelValue: string;
   lang: "css" | "html" | "json";
   readonly?: boolean;
-  version?: "0.18" | "0.20" | "next";
+  version?: "0.18" | "0.19" | "0.20" | "next";
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 
@@ -19,14 +19,19 @@ let themeCompartment: Compartment | undefined;
 let darkTheme: Extension = [];
 let unmounted = false;
 
+const historicalHighlighters = {
+  "0.18": () => import("@cssdoc/codemirror-018"),
+  "0.19": () => import("@cssdoc/codemirror-019"),
+  "0.20": () => import("@cssdoc/codemirror-020"),
+};
+
 const langExtension = async (lang: typeof props.lang): Promise<Extension> => {
   if (lang === "css") {
-    const highlighter =
-      props.version === "0.18"
-        ? await import("@cssdoc/codemirror-018")
-        : props.version === "0.20"
-          ? await import("@cssdoc/codemirror-020")
-          : await import("@cssdoc/codemirror");
+    const load =
+      props.version && props.version !== "next"
+        ? historicalHighlighters[props.version]
+        : () => import("@cssdoc/codemirror");
+    const highlighter = await load();
     return [(await import("@codemirror/lang-css")).css(), highlighter.cssdocHighlight()];
   }
   if (lang === "html") return (await import("@codemirror/lang-html")).html();
