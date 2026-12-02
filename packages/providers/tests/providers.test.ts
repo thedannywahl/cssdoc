@@ -23,8 +23,7 @@ import {
 
 const CSS = `
 /**
- * @component button
- * @summary The primary action control.
+ * @component button - The primary action control.
  * @modifier -color-secondary — A lower-emphasis action.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  */
@@ -1512,7 +1511,7 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
   expect(missingSummary?.fix).toEqual({
     edits: [
       {
-        span: { start: { line: 14, column: 19 }, end: { line: 14, column: 19 } },
+        span: { start: { line: 13, column: 19 }, end: { line: 13, column: 19 } },
         text: " - TODO.",
       },
     ],
@@ -1852,8 +1851,7 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
 test("an interaction modifier without a CSS selector is reported", () => {
   const css = `
 /**
- * @component progress-circle
- * @summary A circular progress indicator.
+ * @component progress-circle - A circular progress indicator.
  * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.
  */
 .progress-circle {}
@@ -1866,8 +1864,7 @@ test("an interaction modifier without a CSS selector is reported", () => {
 test("an aliased modifier without a CSS selector is reported", () => {
   const css = `
 /**
- * @component breadcrumb
- * @summary Breadcrumb navigation.
+ * @component breadcrumb - Breadcrumb navigation.
  * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
@@ -2043,8 +2040,7 @@ test("a same-named class does not satisfy an authored attribute modifier", () =>
 test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", () => {
   const css = `
 /**
- * @component chip
- * @summary A small labelled tag.
+ * @component chip - A small labelled tag.
  * @modifier -color-nope — Doesn't exist in any selector.
  */
 .chip { color: green; }
@@ -2052,15 +2048,14 @@ test("surface-not-found points at the @modifier tag's own line, not the whole do
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const diag = lintModel(idx).find((d) => d.rule === "surface-not-found");
   expect(diag?.tag).toBe("modifier");
-  expect(diag?.span?.start.line).toBe(5); // the `@modifier -color-nope` line
-  expect(diag?.span?.end.line).toBe(5);
+  expect(diag?.span?.start.line).toBe(4); // the `@modifier -color-nope` line
+  expect(diag?.span?.end.line).toBe(4);
 });
 
 test("structure-unknown-selector flags a @structure class that isn't a documented member", () => {
   // `.bogus` chained on `.list` is neither the class nor a part; the whole compound is validated.
   const css = `/**
- * @component tabs
- * @summary Tabs.
+ * @component tabs - Tabs.
  * @part .list — The row.
  * @structure
  * .tabs {
@@ -2072,8 +2067,7 @@ test("structure-unknown-selector flags a @structure class that isn't a documente
   expect(lintModel(createIndex(css)).map((d) => d.rule)).toContain("structure-unknown-selector");
   // The intact tree (every class is the component or a documented part) does not flag it.
   const clean = `/**
- * @component tabs
- * @summary Tabs.
+ * @component tabs - Tabs.
  * @part .list — The row.
  * @structure
  * .tabs {
@@ -2090,8 +2084,7 @@ test("structure-unknown-selector flags a @structure class that isn't a documente
 test("structure-unknown-selector validates each @variant block independently", () => {
   // An unknown class inside the second @variant is flagged even though the first variant is clean.
   const css = `/**
- * @component progress
- * @summary An upload progress control.
+ * @component progress - An upload progress control.
  * @part .label — The caption.
  * @structure
  * @variant wrapped {
@@ -2115,8 +2108,7 @@ test("structure-unknown-selector flags an unknown class nested inside a local @v
   // The `@variant` here is nested one level inside `.action-row`, not at the top of `@structure` — a
   // local choice between two alternatives at that child position, not a whole-tree alternation.
   const css = `/**
- * @component action-row
- * @summary A single action, or a small group of them.
+ * @component action-row - A single action, or a small group of them.
  * @part .action-group — Wraps more than one action.
  * @structure
  * .action-row {
@@ -2142,8 +2134,7 @@ test("hover Structure section labels each @variant block when @variant is author
   const idx = createIndex(
     [
       "/**",
-      " * @component progress",
-      " * @summary An upload progress control.",
+      " * @component progress - An upload progress control.",
       " * @structure",
       " * @variant wrapped {",
       " *   label { progress {} }",
@@ -2165,8 +2156,7 @@ test("hover Structure section re-serializes a nested @variant group as @variant 
   const idx = createIndex(
     [
       "/**",
-      " * @component action-row",
-      " * @summary A single action, or a small group of them.",
+      " * @component action-row - A single action, or a small group of them.",
       " * @structure",
       " * .action-row {",
       " *   @variant single {",
@@ -2190,8 +2180,7 @@ test("hover Structure section re-serializes a nested @variant group as @variant 
 test("structure-unknown-selector accepts a sibling component as a child, still flags unknowns", () => {
   const css = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @slot — The message.",
     " * @structure",
     " * .alert {",
@@ -2202,8 +2191,7 @@ test("structure-unknown-selector accepts a sibling component as a child, still f
     " */",
     ".alert {}",
     "/**",
-    " * @component close-button",
-    " * @summary A dismiss control.",
+    " * @component close-button - A dismiss control.",
     " */",
     ".close-button {}",
   ].join("\n");
@@ -2218,8 +2206,7 @@ test("structure-unknown-selector accepts a sibling component as a child, still f
 test(":is() co-location is accepted when the class resolves to a sibling component", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary A shell.",
+    " * @component shell - A shell.",
     " * @part .tabs-list — The tab row.",
     " * @structure",
     " * .shell {",
@@ -2228,8 +2215,7 @@ test(":is() co-location is accepted when the class resolves to a sibling compone
     " */",
     ".shell {}",
     "/**",
-    " * @component pfx-card",
-    " * @summary A card.",
+    " * @component pfx-card - A card.",
     " */",
     ".pfx-card {}",
   ].join("\n");
@@ -2241,8 +2227,7 @@ test(":is() co-location is accepted when the class resolves to a sibling compone
 test(":is() co-location emits reference-not-found when the class has no matching component", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary A shell.",
+    " * @component shell - A shell.",
     " * @structure",
     " * .shell {",
     " *   .tabs-list:optional:is(.unknown-card) {}",
@@ -2261,8 +2246,7 @@ test(":is() co-location emits reference-not-found when the class has no matching
 test(":is() co-location emits reference-not-found when the class is a utility, not a component", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary A shell.",
+    " * @component shell - A shell.",
     " * @structure",
     " * .shell {",
     " *   .tabs-list:is(.pfx-layout) {}",
@@ -2286,8 +2270,7 @@ test(":is() co-location emits reference-not-found when the class is a utility, n
 test("reference-not-found flags a @memberOf naming a record that isn't documented", () => {
   const css = [
     "/**",
-    " * @component table-cell",
-    " * @summary A table cell.",
+    " * @component table-cell - A table cell.",
     " * @memberOf ghost-table",
     " */",
     ".table-cell {}",
@@ -2301,14 +2284,12 @@ test("reference-not-found flags a @memberOf naming a record that isn't documente
 test("reference-not-found flags a @member list naming a record that isn't documented", () => {
   const css = [
     "/**",
-    " * @component tabs",
-    " * @summary Tabs.",
+    " * @component tabs - Tabs.",
     " * @member tab, ghost-panel",
     " */",
     ".tabs {}",
     "/**",
-    " * @component tab",
-    " * @summary A tab.",
+    " * @component tab - A tab.",
     " */",
     ".tab {}",
   ].join("\n");
@@ -2322,15 +2303,13 @@ test("reference-not-found flags a @member list naming a record that isn't docume
 test("reference-not-found also validates repeatable @member declarations", () => {
   const css = [
     "/**",
-    " * @component tabs",
-    " * @summary Tabs.",
+    " * @component tabs - Tabs.",
     " * @member tab",
     " * @member ghost-panel {@restricted}",
     " */",
     ".tabs {}",
     "/**",
-    " * @component tab",
-    " * @summary A tab.",
+    " * @component tab - A tab.",
     " */",
     ".tab {}",
   ].join("\n");
@@ -2344,19 +2323,16 @@ test("reference-not-found also validates repeatable @member declarations", () =>
 test("reference-not-found doesn't fire when every declared member is documented", () => {
   const css = [
     "/**",
-    " * @component tabs",
-    " * @summary Tabs.",
+    " * @component tabs - Tabs.",
     " * @member tab, panel",
     " */",
     ".tabs {}",
     "/**",
-    " * @component tab",
-    " * @summary A tab.",
+    " * @component tab - A tab.",
     " */",
     ".tab {}",
     "/**",
-    " * @component panel",
-    " * @summary A panel.",
+    " * @component panel - A panel.",
     " */",
     ".panel {}",
   ].join("\n");
@@ -2367,16 +2343,14 @@ test("reference-not-found doesn't fire when every declared member is documented"
 test("ambiguous-reference flags unqualified relationships with duplicate record targets", () => {
   const css = [
     "/**",
-    " * @component root",
-    " * @summary Root.",
+    " * @component root - Root.",
     " * @member duplicate",
     " * @affects modifier(.-layout) -> duplicate#pseudo-element(::before) — Changes layout.",
     " */",
     ".root {}",
     ".root.-layout {}",
     "/**",
-    " * @component child",
-    " * @summary Child.",
+    " * @component child - Child.",
     " * @memberOf duplicate",
     " */",
     ".child {}",
@@ -2403,13 +2377,11 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
 test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-cell",
-    " * @summary A table cell.",
+    " * @component table-cell - A table cell.",
     " * @memberOf table",
     " */",
     ".table-cell {}",
@@ -2421,8 +2393,7 @@ test("reference-not-found doesn't fire when the @memberOf parent is documented",
 test("@structure @member shorthand resolves to a component record reference", () => {
   const css = [
     "/**",
-    " * @component foo",
-    " * @summary Parent.",
+    " * @component foo - Parent.",
     " * @structure",
     " * .foo {",
     " *   @member bar {}",
@@ -2430,8 +2401,7 @@ test("@structure @member shorthand resolves to a component record reference", ()
     " */",
     ".foo {}",
     "/**",
-    " * @component foo.bar",
-    " * @summary Child.",
+    " * @component foo.bar - Child.",
     " */",
     ".bar {}",
   ].join("\n");
@@ -2446,13 +2416,11 @@ test("@structure @member shorthand resolves to a component record reference", ()
 test("restricted-member-outside-structure flags a restricted member absent from its parent structure", () => {
   const css = [
     "/**",
-    " * @component side-nav-bar",
-    " * @summary A side navigation rail.",
+    " * @component side-nav-bar - A side navigation rail.",
     " */",
     ".side-nav-bar {}",
     "/**",
-    " * @component side-nav-bar-item",
-    " * @summary A side nav item.",
+    " * @component side-nav-bar-item - A side nav item.",
     " * @memberOf side-nav-bar {@restricted}",
     " */",
     ".side-nav-bar-item {}",
@@ -2464,8 +2432,7 @@ test("restricted-member-outside-structure flags a restricted member absent from 
 test("restricted-member-outside-structure doesn't fire when the parent's structure references the member", () => {
   const css = [
     "/**",
-    " * @component side-nav-bar",
-    " * @summary A side navigation rail.",
+    " * @component side-nav-bar - A side navigation rail.",
     " * @structure",
     " * .side-nav-bar {",
     " *   .side-nav-bar-item:one-or-more {}",
@@ -2473,8 +2440,7 @@ test("restricted-member-outside-structure doesn't fire when the parent's structu
     " */",
     ".side-nav-bar {}",
     "/**",
-    " * @component side-nav-bar-item",
-    " * @summary A side nav item.",
+    " * @component side-nav-bar-item - A side nav item.",
     " * @memberOf side-nav-bar {@restricted}",
     " */",
     ".side-nav-bar-item {}",
@@ -2486,13 +2452,11 @@ test("restricted-member-outside-structure doesn't fire when the parent's structu
 test("restricted-member-outside-structure doesn't fire for an unrestricted @memberOf", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-cell",
-    " * @summary A table cell.",
+    " * @component table-cell - A table cell.",
     " * @memberOf table",
     " */",
     ".table-cell {}",
@@ -2504,8 +2468,7 @@ test("restricted-member-outside-structure doesn't fire for an unrestricted @memb
 test("missing-membership-reciprocity flags a parent @member without a child @memberOf", () => {
   const css = [
     "/**",
-    " * @component tabs",
-    " * @summary Tabs.",
+    " * @component tabs - Tabs.",
     " * @member tab {@restricted}",
     " * @structure",
     " * .tabs {",
@@ -2514,8 +2477,7 @@ test("missing-membership-reciprocity flags a parent @member without a child @mem
     " */",
     ".tabs {}",
     "/**",
-    " * @component tab",
-    " * @summary Tab.",
+    " * @component tab - Tab.",
     " */",
     ".tab {}",
   ].join("\n");
@@ -2541,8 +2503,7 @@ test("missing-membership-reciprocity flags a parent @member without a child @mem
 test("restricted-member-outside-structure doesn't fire when both sides agree and structure references it", () => {
   const css = [
     "/**",
-    " * @component tabs",
-    " * @summary Tabs.",
+    " * @component tabs - Tabs.",
     " * @member tab {@restricted}",
     " * @structure",
     " * .tabs {",
@@ -2551,8 +2512,7 @@ test("restricted-member-outside-structure doesn't fire when both sides agree and
     " */",
     ".tabs {}",
     "/**",
-    " * @component tab",
-    " * @summary Tab.",
+    " * @component tab - Tab.",
     " * @memberOf tabs {@restricted}",
     " */",
     ".tab {}",
@@ -2711,8 +2671,7 @@ test("restricted-member-outside-structure also checks a parent-only restricted c
 test("reference-not-found flags an @affects target that isn't a documented record", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-layout-stacked) -> ghost-cell#pseudo-element(::before) — Adds a label.",
     " */",
     ".table {}",
@@ -2727,15 +2686,13 @@ test("reference-not-found flags an @affects target that isn't a documented recor
 test("reference-not-found doesn't fire when the @affects target is documented", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-layout-stacked) -> table-cell#pseudo-element(::before) — Adds a label.",
     " */",
     ".table {}",
     ".table.-layout-stacked {}",
     "/**",
-    " * @component table-cell",
-    " * @summary A table cell.",
+    " * @component table-cell - A table cell.",
     " */",
     ".table-cell::before {}",
   ].join("\n");
@@ -2891,14 +2848,12 @@ test("reports a self-referential modifier alias", () => {
 test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-row",
-    " * @summary A table row.",
+    " * @component table-row - A table row.",
     " */",
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
@@ -2911,14 +2866,12 @@ test("surface-not-found: an @affects modifier needs CSS backing in its own recor
 test("surface-not-found: an @affects modifier still warns when neither record defines it", () => {
   const css = [
     "/**",
-    " * @component table",
-    " * @summary A data table.",
+    " * @component table - A data table.",
     " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
     " */",
     ".table {}",
     "/**",
-    " * @component table-row",
-    " * @summary A table row.",
+    " * @component table-row - A table row.",
     " */",
     ".table-row {}",
   ].join("\n");
@@ -2931,13 +2884,11 @@ test("surface-not-found: an @affects modifier still warns when neither record de
 test("duplicate record ids flag same-kind as error and cross-kind as warning", () => {
   const css = [
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " */",
     ".badge {}",
     "/**",
-    " * @component badge",
-    " * @summary Another badge record.",
+    " * @component badge - Another badge record.",
     " */",
     ".badge-alt {}",
     "/**",
@@ -2960,8 +2911,7 @@ test("duplicate record ids flag same-kind as error and cross-kind as warning", (
 test("structure record refs flag unknown and ambiguous records", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary Container.",
+    " * @component shell - Container.",
     " * @structure",
     " * .shell {",
     " *   @ghost {}",
@@ -2970,8 +2920,7 @@ test("structure record refs flag unknown and ambiguous records", () => {
     " */",
     ".shell {}",
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " */",
     ".badge {}",
     "/**",
@@ -2993,8 +2942,7 @@ test("structure record refs flag unknown and ambiguous records", () => {
 test("typed structure record refs resolve by kind", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary Container.",
+    " * @component shell - Container.",
     " * @structure",
     " * .shell {",
     " *   @component badge {}",
@@ -3002,8 +2950,7 @@ test("typed structure record refs resolve by kind", () => {
     " */",
     ".shell {}",
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " */",
     ".badge {}",
     "/**",
@@ -3025,8 +2972,7 @@ test("typed structure record refs resolve by kind", () => {
 test("typed structure refs flag mismatched kinds", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary Container.",
+    " * @component shell - Container.",
     " * @structure",
     " * .shell {",
     " *   @component frame {}",
@@ -3049,8 +2995,7 @@ test("typed structure refs flag mismatched kinds", () => {
 test("custom-media-style structure refs parse and resolve typed record references", () => {
   const css = [
     "/**",
-    " * @component shell",
-    " * @summary Container.",
+    " * @component shell - Container.",
     " * @structure",
     " * .shell {",
     " *   @component nav (--top-nav) {}",
@@ -3058,8 +3003,7 @@ test("custom-media-style structure refs parse and resolve typed record reference
     " */",
     ".shell {}",
     "/**",
-    " * @component nav",
-    " * @summary Top nav.",
+    " * @component nav - Top nav.",
     " */",
     ".nav {}",
   ].join("\n");
@@ -3073,8 +3017,7 @@ test("the hover Structure block carries @wrapper prose as a trailing comment", (
   const idx = createIndex(
     [
       "/**",
-      " * @component badge",
-      " * @summary A badge.",
+      " * @component badge - A badge.",
       " * @slot — target",
       " * @wrapper .badge-wrapper — Optional; anchors the badge over a target.",
       " * @structure",
@@ -3096,8 +3039,7 @@ test("structure-unknown-selector accepts an optional-ancestor wrapper root (self
   // Rooted at an ancestor wrapper with the component's own class beneath it → the wrapper is valid.
   const ok = [
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " * @slot — target",
     " * @structure",
     " * .badge-wrapper:opt { slot {} .badge {} }",
@@ -3108,8 +3050,7 @@ test("structure-unknown-selector accepts an optional-ancestor wrapper root (self
   // A non-self root with no self beneath it is still an unknown selector.
   const bad = [
     "/**",
-    " * @component badge",
-    " * @summary A badge.",
+    " * @component badge - A badge.",
     " * @structure",
     " * .mystery-wrapper { .thing {} }",
     " */",
@@ -3122,8 +3063,7 @@ test("hover shows private to-do remarks and an inline-comment modifier descripti
   const idx = createIndex(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @remarks todo - drop the legacy fallback",
       " */",
       ".alert {}",
@@ -3149,8 +3089,7 @@ test("hoverForCustomProperty resolves the var() chain and shows the terminal val
   const idx = createIndex(
     [
       "/**",
-      " * @component c",
-      " * @summary s",
+      " * @component c - s",
       " */",
       ".c { color: var(--info-border); }",
       ":root { --info-border: var(--stroke-info); --stroke-info: #0770a3; }",
@@ -3165,8 +3104,7 @@ test("hoverForClass: a fenced @example renders as Markdown verbatim (prose + cod
   const idx = createIndex(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @example -",
       " * Prose before.",
       " * ```html",
@@ -3198,8 +3136,7 @@ test("structure-unknown-selector resolves a cross-file sibling via siblingIndex,
   const alert = createIndex(
     [
       "/**",
-      " * @component alert",
-      " * @summary An alert.",
+      " * @component alert - An alert.",
       " * @structure",
       " * .aaaaalert {",
       " *   .aaaaclose-button {}",
@@ -3232,8 +3169,7 @@ test("structure-unknown-selector resolves a cross-file sibling via siblingIndex,
 
 test("structure-unknown-selector is order-independent, checks inner :has() targets, and honors structureIgnore", () => {
   const doc = (nodeSelector: string) => `/**
- * @component tabs
- * @summary Tabs.
+ * @component tabs - Tabs.
  * @part .list — The row.
  * @part .tab — A tab.
  * @structure
@@ -3267,8 +3203,7 @@ test("structure-unknown-selector is order-independent, checks inner :has() targe
 
 test("undocumented-surface flags a @csspart without a description", () => {
   const css = `/**
- * @component switch
- * @summary A toggle.
+ * @component switch - A toggle.
  * @csspart thumb
  */
 .switch {}
@@ -3277,8 +3212,7 @@ test("undocumented-surface flags a @csspart without a description", () => {
   expect(rules).toContain("undocumented-surface");
   // A described shadow part does not flag.
   const ok = `/**
- * @component switch
- * @summary A toggle.
+ * @component switch - A toggle.
  * @csspart thumb — The knob.
  */
 .switch {}
@@ -3634,8 +3568,7 @@ test("checkClassUsage flags an unknown modifier and a deprecated one", () => {
 test("checkClassUsage does not flag aliased modifiers as deprecated", () => {
   const css = `
 /**
- * @component breadcrumb
- * @summary Breadcrumb navigation.
+ * @component breadcrumb - Breadcrumb navigation.
  * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
@@ -3653,8 +3586,7 @@ test("checkClassUsage does not flag aliased modifiers as deprecated", () => {
 test("a concrete usage resolves to a `*` family modifier (AST-derived from a [class*] selector)", () => {
   const css = [
     "/**",
-    " * @component alert",
-    " * @summary An alert.",
+    " * @component alert - An alert.",
     " * @modifier -legacy-icon-* {@deprecated} {@replacement -icon-*}",
     " */",
     ".alert {}",
@@ -3680,8 +3612,7 @@ test("a concrete usage resolves to a `*` family modifier (AST-derived from a [cl
 
 test("checkClassUsage flags unknown element and state classes, not documented ones", () => {
   const css = `/**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card {}
 .card__title {}
@@ -3705,8 +3636,7 @@ test("checkClassUsage flags unknown element and state classes, not documented on
 
 test("checkClassUsage flags disallowed host elements from @element constraints", () => {
   const css = `/**
- * @component button
- * @summary A button.
+ * @component button - A button.
  * @element button
  */
 .button {}`;
@@ -3740,8 +3670,7 @@ test("completions: components with no base, modifiers with a base", () => {
 test("completions: a @global record's modifiers are listed after the component's own, sorted last", () => {
   const css = `
 /**
- * @component button
- * @summary Button.
+ * @component button - Button.
  * @modifier -size-sm — Small.
  */
 .button {}
@@ -3770,8 +3699,7 @@ test("completions: a @global record's modifiers are listed after the component's
 test("completions: a same-named global modifier is deduped, resolved per globalPrecedence", () => {
   const css = `
 /**
- * @component button
- * @summary Button.
+ * @component button - Button.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button {}
@@ -3803,8 +3731,7 @@ test("completions: a same-named global modifier is deduped, resolved per globalP
 test("conflicting-global-modifier severity is configurable (default warn, off/error)", () => {
   const css = `
 /**
- * @component button
- * @summary Button.
+ * @component button - Button.
  * @modifier -color-secondary — A lower-emphasis action.
  */
 .button {}
@@ -3844,7 +3771,7 @@ test("hover and definition resolve a modifier to its docs and its rule location"
 
   const def = definitionForClass("button", "-color-secondary", index);
   expect(def?.file).toBe("components.css");
-  expect(def?.span.start.line).toBe(9); // the .button.-color-secondary rule
+  expect(def?.span.start.line).toBe(8); // the .button.-color-secondary rule
 });
 
 test("var(--…) completions include declared custom properties", () => {
@@ -3882,8 +3809,7 @@ test("rule severities: unknown-modifier defaults to warn (BEM), and is off/error
 test("component hover card: full renders every present facet, compact shows counts", () => {
   const css = [
     "/**",
-    " * @component button",
-    " * @summary The primary action control.",
+    " * @component button - The primary action control.",
     " * @remarks a11y - Give icon-only buttons an aria-label.",
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
@@ -3963,8 +3889,7 @@ test("portable component hovers retain sections and examples without VS Code mar
 test("hover custom detail: per-section on/off/auto", () => {
   const css = [
     "/**",
-    " * @component button",
-    " * @summary The primary action control.",
+    " * @component button - The primary action control.",
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @part .button__icon — A leading glyph.",
     " */",
@@ -3986,8 +3911,7 @@ test("hover custom detail: per-section on/off/auto", () => {
 test("hover sectionOrder: reorders sections and drops unlisted ones", () => {
   const css = [
     "/**",
-    " * @component button",
-    " * @summary The primary action control.",
+    " * @component button - The primary action control.",
     " * @remarks a11y - Give icon-only buttons an aria-label.",
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @part .button__icon — A leading glyph.",
@@ -4012,8 +3936,7 @@ test("hover sectionOrder: reorders sections and drops unlisted ones", () => {
 test("lintModel flags @ref values that have no matching annotation legend row", () => {
   const css = [
     "/**",
-    " * @component card",
-    " * @summary A card.",
+    " * @component card - A card.",
     " * @annotation 1 - Keep focus ring.",
     " * @ref 2",
     " */",
@@ -4031,8 +3954,7 @@ test("lintModel flags @ref values that have no matching annotation legend row", 
 test("readonly/frozen and sealed checks use declaration values and ruleOptions", () => {
   const css = [
     "/**",
-    " * @component card",
-    " * @summary A card.",
+    " * @component card - A card.",
     " * @readonly",
     " * @sealed",
     " */",
