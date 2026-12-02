@@ -35,6 +35,12 @@ test("current and preview docs use their own trees and workspace API routes", ()
   expect(config.srcExclude).toContain("releases/**");
 });
 
+test("stable package catalog links remain available in current and archived versions", () => {
+  for (const version of ["0.18", "0.19", "0.20"]) {
+    expect(config.themeConfig.versioning.routes[version]).toContain(`${version}/guide/packages.md`);
+  }
+});
+
 test("the 0.20 API and its frozen navigation come from the tagged release", () => {
   const reference = readFileSync(
     new URL("../src/reference/@cssdoc/core/functions/parseCssDocs.md", import.meta.url),

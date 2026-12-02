@@ -4,6 +4,17 @@ The cssdoc language server exposes editor features through the Language Server P
 For installation and editor-specific setup, see [Set up your editor](/guide/editor). For embedding
 the service in code, see the generated [`@cssdoc/language-server` API](/reference/@cssdoc/language-server/).
 
+The pure service can also be embedded without the LSP runtime:
+
+```ts
+import { createIndex } from "@cssdoc/index";
+import { CssDocLanguageService } from "@cssdoc/language-server";
+
+const service = new CssDocLanguageService(createIndex(css, { file: "components.css" }));
+service.completions(documentText, { line, character });
+service.diagnostics(documentText);
+```
+
 ## Starting the server
 
 The server requires Node.js 26 or newer. An LSP client can launch

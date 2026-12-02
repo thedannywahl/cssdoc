@@ -38,9 +38,10 @@ That runs the gate, including the docs build, then `bumpp` (recursive) which:
    the VS Code extension version and bundled server version;
 3. captures the exact release schemas and, for stable releases, the guides, generated API,
    navigation, and bundled playground runtime;
-4. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
+4. updates marked package README documentation links for the preview or stable release line;
+5. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
    since the last tag;
-5. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
+6. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
 
 The command then runs `git push --follow-tags` to ship the release.
 
