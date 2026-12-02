@@ -1500,6 +1500,44 @@ test("migrates deterministic legacy settings while preserving JSONC comments", (
   expect(result.report.files[0].beforeSha256).not.toBe(result.report.files[0].afterSha256);
 });
 
+test("migrates tag-scoped legacy keys in configs and overrides without losing comments", () => {
+  const source = `{
+  "ruleSeveritiesByTag": {
+    // Keep this policy.
+    "@category": { "empty-prose": "error" },
+    "cssproperty": { "empty-prose": "warn" }
+  },
+  "overrides": [{
+    "files": "*.css",
+    "ruleSeveritiesByTag": { "responsive": { "empty-prose": "off" } }
+  }]
+}`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain("// Keep this policy.");
+  expect(parse(result.content)).toMatchObject({
+    ruleSeveritiesByTag: {
+      "@group": { "empty-prose": "error" },
+      property: { "empty-prose": "warn" },
+    },
+    overrides: [{ ruleSeveritiesByTag: { media: { "empty-prose": "off" } } }],
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+  expect(migrateConfigText(result.content, migrationOptions).content).toBe(result.content);
+});
+
+test.each([
+  ['"category"', '"@group"'],
+  ['"category"', '"@category"'],
+])("reports colliding legacy tag keys %s and %s", (legacy, other) => {
+  const source = `{"ruleSeveritiesByTag": {${legacy}: {}, ${other}: {}}}`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain(legacy);
+  expect(result.content).toContain(other);
+  expect(result.report.files[0].issues).toContainEqual(
+    expect.objectContaining({ code: "conflicting-declarations" }),
+  );
+});
+
 test.each([
   "https://cssdoc.dev/cssdoc.schema.json",
   "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",

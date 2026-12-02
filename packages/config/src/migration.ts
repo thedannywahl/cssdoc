@@ -1155,6 +1155,64 @@ function migrateRuleSettings(
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
     reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
   }
+  const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
+  if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
+  content = migrateLegacyTagSeverityKeys(content, updated, path, issues);
+  return content;
+}
+
+/** Renames legacy tag-scoped settings without moving their comments or values. */
+function migrateLegacyTagSeverityKeys(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
+    { value: config, path: [] },
+  ];
+  if (Array.isArray(config.overrides)) {
+    for (const [index, override] of config.overrides.entries()) {
+      if (isRecord(override)) settings.push({ value: override, path: ["overrides", index] });
+    }
+  }
+  let content = source;
+  for (const setting of settings) {
+    if (!isRecord(setting.value.ruleSeveritiesByTag)) continue;
+    const keys = Object.keys(setting.value.ruleSeveritiesByTag);
+    for (const key of keys) {
+      const bare = key.startsWith("@") ? key.slice(1) : key;
+      if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) continue;
+      const canonical = LEGACY_TAG_RENAMES[bare.toLowerCase()];
+      const tagPath = [...setting.path, "ruleSeveritiesByTag", key];
+      const range = sourceKeyRange(content, tagPath);
+      if (!range) {
+        throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
+      }
+      if (
+        keys.some((other) => {
+          const otherBare = other.startsWith("@") ? other.slice(1) : other;
+          const otherName = otherBare.toLowerCase();
+          const otherCanonical = Object.hasOwn(LEGACY_TAG_RENAMES, otherName)
+            ? LEGACY_TAG_RENAMES[otherName]
+            : otherBare;
+          return other !== key && otherCanonical.toLowerCase() === canonical.toLowerCase();
+        })
+      ) {
+        issues.push(
+          migrationIssue(
+            path,
+            "conflicting-declarations",
+            `Both "${key}" and "${canonical}" configure the same tag; resolve the conflict manually.`,
+            range,
+          ),
+        );
+        continue;
+      }
+      const replacement = key.startsWith("@") ? `@${canonical}` : canonical;
+      content = `${content.slice(0, range.start)}${JSON.stringify(replacement)}${content.slice(range.end)}`;
+    }
+  }
   return content;
 }
 
