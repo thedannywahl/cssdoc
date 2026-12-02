@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -29,6 +29,7 @@ import {
   CompletionItemTag,
   DiagnosticSeverity,
   DidChangeWatchedFilesNotification,
+  FileChangeType,
   MessageType,
   ShowMessageNotification,
   type InitializeResult,
@@ -297,7 +298,7 @@ class LanguageServer {
     for (const path of affectedPaths ?? []) {
       const matchingKeys = [...groups].flatMap(([key, group]) =>
         group.files.includes(path) ||
-        group.configFile.filePath === path ||
+        containsConfigPath([group.configFile], path, false) ||
         this.configUsesProvider(group.configFile, path)
           ? [key]
           : [],
@@ -314,7 +315,8 @@ class LanguageServer {
     affectedKeys: Set<string>,
   ): void => {
     for (const [key, group] of groups) {
-      if (rebuildAll || affectedKeys.has(key) || !this.scopeCache.has(key)) {
+      if (!this.scopeCache.has(key)) affectedKeys.add(key);
+      if (rebuildAll || affectedKeys.has(key)) {
         this.scopeCache.set(key, this.createScope(group));
       }
     }
@@ -368,10 +370,18 @@ class LanguageServer {
       event.changes.some(
         ({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")),
       );
+    const scopedConfigChange =
+      configChanged &&
+      event.changes.every(({ uri, type }) => {
+        const path = fsPathOf(uri);
+        return (
+          path !== undefined && type === FileChangeType.Changed && this.canRefreshConfigScope(path)
+        );
+      });
     if (configChanged) this.configFiles.clear();
     this.scheduleRefresh(
       true,
-      !configChanged && paths.length > 0 ? paths : undefined,
+      (!configChanged || scopedConfigChange) && paths.length > 0 ? paths : undefined,
       configChanged,
     );
   };
@@ -689,6 +699,16 @@ class LanguageServer {
     }
     const pending = [...this.configFiles.values()];
     return containsConfigPath(pending, path, name.endsWith(".json") || name.endsWith(".jsonc"));
+  }
+
+  private canRefreshConfigScope(path: string): boolean {
+    const configs = [...this.configFiles.values()];
+    return (
+      basename(path) !== "package.json" &&
+      existsSync(path) &&
+      !configs.some((config) => config.hasErrors) &&
+      containsConfigPath(configs, path, false)
+    );
   }
 
   private readonly scheduleRefresh = (
@@ -1016,8 +1036,9 @@ class LanguageServer {
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);
       if (path && this.mayBeConfig(path)) {
+        const scoped = this.canRefreshConfigScope(path);
         this.configFiles.clear();
-        this.scheduleRefresh(true, undefined, true);
+        this.scheduleRefresh(true, scoped ? [path] : undefined, true);
       } else if (path && this.mayBeProvider(path)) {
         this.scheduleRefresh(true, [path]);
       } else if (path && this.cssPaths.includes(path)) {

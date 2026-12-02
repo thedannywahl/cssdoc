@@ -198,7 +198,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -546,6 +546,83 @@ test("content refresh rebuilds only the affected project scope", async () => {
     disposeServer(client, dir);
   }
 });
+
+test.each(["save", "watch"])(
+  "known config %s rebuilds only dependent project scopes",
+  async (event) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-scope-"));
+    const alphaDir = join(dir, "alpha");
+    const betaDir = join(dir, "beta");
+    mkdirSync(alphaDir);
+    mkdirSync(betaDir);
+    const base = join(dir, "base.json");
+    const alphaConfig = join(alphaDir, "cssdoc.json");
+    const betaConfig = join(betaDir, "cssdoc.json");
+    writeFileSync(base, '{"configVersion": 1}');
+    writeFileSync(alphaConfig, '{"configVersion": 1, "extends": ["../base.json"], "sources": []}');
+    writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
+    const resolve = vi.spyOn(configApi, "resolveProviders");
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: pathToFileURL(dir).href,
+        capabilities: {},
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: {
+          uri: pathToFileURL(base).href,
+          languageId: "json",
+          version: 1,
+          text: '{"configVersion": 1}',
+        },
+      });
+      await delay(400);
+      resolve.mockClear();
+      writeFileSync(base, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
+      if (event === "save") {
+        await client.sendNotification("textDocument/didSave", {
+          textDocument: { uri: pathToFileURL(base).href },
+        });
+      } else {
+        await client.sendNotification("workspace/didChangeWatchedFiles", {
+          changes: [{ uri: pathToFileURL(base).href, type: 2 }],
+        });
+      }
+      await vi.waitFor(() =>
+        expect(resolve).toHaveBeenCalledWith(
+          expect.objectContaining({ filePath: alphaConfig }),
+          expect.anything(),
+        ),
+      );
+      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+
+      resolve.mockClear();
+      const newConfig = join(dir, "cssdoc.json");
+      writeFileSync(newConfig, '{"configVersion": 1, "sources": []}');
+      await client.sendNotification("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: pathToFileURL(newConfig).href, type: 1 }],
+      });
+      await vi.waitFor(() =>
+        expect(resolve).toHaveBeenCalledWith(
+          expect.objectContaining({ filePath: betaConfig }),
+          expect.anything(),
+        ),
+      );
+      await client.sendRequest("shutdown");
+    } finally {
+      resolve.mockRestore();
+      disposeServer(client, dir);
+    }
+  },
+);
 
 test.each(["css", "json"])(
   "%s provider changes rebuild dependent scopes without rebuilding unrelated projects",
