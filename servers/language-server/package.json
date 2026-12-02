@@ -41,6 +41,7 @@
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
     "@cssdoc/index": "workspace:*",
+    "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
     "markdown-exit": "catalog:",

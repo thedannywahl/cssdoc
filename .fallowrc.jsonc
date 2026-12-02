@@ -607,6 +607,7 @@
           "core-full",
           "config",
           "index",
+          "lint-core",
           "providers",
           "dialects",
           "embedded",

@@ -1,5 +1,6 @@
 import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
+import { lintCssDocs } from "@cssdoc/lint-core";
 import { DEFAULT_RULE_SEVERITIES, resolveRuleSeverities } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
@@ -67,6 +68,56 @@ test("CSS diagnostics honor the configured unused-expectation severity", () => {
         ?.severity,
     ).toBe(severity);
   }
+});
+
+test("CSS diagnostics match lint-core for authoring, values, and directives", () => {
+  const source = `/**
+ * @component slider
+ */
+@property --track { syntax: "<length>"; inherits: false; initial-value: 4px; }
+.slider {
+  --track: blue;
+  /* cssdoc-disable-next-line invalid-property-value */
+  --track: green;
+}`;
+  const rules = { "missing-summary": "error" } as const;
+  const service = new CssDocLanguageService(createIndex(""));
+  service.setRuleSeverities(resolveRuleSeverities(rules));
+  const expected = lintCssDocs(source, { rules }).map((diagnostic) => ({
+    code: diagnostic.rule,
+    message: diagnostic.message,
+    severity: diagnostic.severity === "error" ? 1 : 2,
+    range: diagnostic.span
+      ? {
+          start: {
+            line: diagnostic.span.start.line - 1,
+            character: diagnostic.span.start.column - 1,
+          },
+          end: {
+            line: diagnostic.span.end.line - 1,
+            character: diagnostic.span.end.column - 1,
+          },
+        }
+      : { start: positionAt(0), end: positionAt(0) },
+  }));
+  expect(expected.some((diagnostic) => diagnostic.code === "missing-summary")).toBe(true);
+  expect(
+    expected.filter((diagnostic) => diagnostic.code === "invalid-property-value"),
+  ).toHaveLength(1);
+  expect(service.diagnostics(source, "css", "/app/slider.css")).toEqual(expected);
+});
+
+test("CSS syntax errors are surfaced without crashing the editor", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const diagnostics = service.diagnostics("\n.card { color:", "css", "/app/card.css");
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].code).toBe("cssdoc-parser");
+  expect(diagnostics[0].severity).toBe(1);
+  expect(diagnostics[0].message).toContain("Unclosed block");
+  expect(diagnostics[0].range).toEqual({
+    start: { line: 1, character: 0 },
+    end: { line: 1, character: 0 },
+  });
 });
 
 test("CSS diagnostics apply the scope's membership reciprocity policy", () => {

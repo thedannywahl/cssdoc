@@ -14,6 +14,7 @@ import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
+import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
@@ -282,6 +283,8 @@ class LanguageServer {
           )
         : index;
     const cache = new Map<string, ReturnType<typeof createIndex>>();
+    const defaultPolicy = lintOptionsForFile(group.configFile);
+    const filePolicy = (path: string) => lintOptionsForFile(group.configFile, path);
     return {
       dir: group.dir,
       workspaceRoot: group.workspaceRoot,
@@ -291,18 +294,20 @@ class LanguageServer {
       siblingIndex,
       providerScopeComplete: !group.configFile.hasErrors && providers.complete,
       providerHref: providers.href,
-      severities: resolveRuleSeverities(group.configFile.ruleSeverities),
-      severitiesForFile: (path: string) =>
-        resolveRuleSeverities(group.configFile.ruleSeveritiesForFile(path)),
-      tagSeveritiesForFile: (path: string) => group.configFile.ruleSeveritiesByTagForFile(path),
-      ruleOptions: group.configFile.ruleOptions,
+      severities: resolveRuleSeverities(defaultPolicy.rules),
+      severitiesForFile: (path: string) => resolveRuleSeverities(filePolicy(path).rules),
+      tagSeverities: defaultPolicy.ruleSeveritiesByTag,
+      tagSeveritiesForFile: (path: string) => filePolicy(path).ruleSeveritiesByTag ?? {},
+      ruleOptions: { ...defaultPolicy.ruleOptions, membership: defaultPolicy.membership },
       lintPolicyForFile: (path: string) => {
-        const policy = group.configFile.lintPolicyForFile(path);
-        return { ruleOptions: policy.ruleOptions, naming: resolveNaming(policy.naming) };
+        const policy = filePolicy(path);
+        return {
+          ruleOptions: { ...policy.ruleOptions, membership: policy.membership },
+          naming: resolveNaming(policy.naming),
+        };
       },
-      membership: group.configFile.membership,
-      naming: resolveNaming(group.configFile.naming),
-      structureIgnore: group.configFile.ruleOptions.structureIgnore,
+      naming: resolveNaming(defaultPolicy.naming),
+      structureIgnore: defaultPolicy.structureIgnore,
     };
   }
 

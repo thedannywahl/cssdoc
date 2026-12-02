@@ -18,6 +18,7 @@ import {
   createIndex,
   cssValueSites,
   indexFromEntries,
+  type CssDocIndex,
   type ReferenceLookup,
   type SourceSpan,
 } from "@cssdoc/index";
@@ -32,6 +33,8 @@ import {
   type Diagnostic,
   type NamingRules,
   type RuleOptions,
+  type ResolvedNaming,
+  type RuleSeverities,
   type RuleSeverity,
   type RuleSeveritiesByTag,
   type Severity,
@@ -105,6 +108,72 @@ export interface LintOptions {
   referenceLookup?: ReferenceLookup;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
+}
+
+/** Inputs for linting an already indexed source with resolved host policy. */
+export interface IndexedLintOptions {
+  /** Source-local index used for authoring diagnostics. */
+  index: CssDocIndex;
+  /** Project and provider records visible to relationship checks. */
+  siblingIndex: CssDocIndex;
+  /** Effective rule severities, including explicit-rule metadata. */
+  severities: RuleSeverities;
+  /** Effective naming policy. */
+  naming: ResolvedNaming;
+  /** Optional ignored structure selectors. */
+  structureIgnore?: readonly string[];
+  /** Effective rule behavior. */
+  ruleOptions?: RuleOptions;
+  /** Tag-specific severity settings. */
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
+  /** Explicit project and provider lookup scopes. */
+  referenceLookup?: ReferenceLookup;
+  /** Whether all configured providers loaded successfully. */
+  providerScopeComplete?: boolean;
+  /** Parser used for the indexed CSS. */
+  parse?: CssParse;
+}
+
+/** Rules that cannot conclude a missing reference when a provider failed to load. */
+const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
+  "structure-unknown-selector",
+  "missing-membership-reciprocity",
+  "reference-not-found",
+]);
+
+/**
+ * Run the shared authoring diagnostics and directives against an existing source index.
+ *
+ * @param css - Source corresponding to the index.
+ * @param options - Indexes, parser, and resolved lint policy.
+ * @returns Provider diagnostics, retaining their original spans and structured payloads.
+ */
+export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Diagnostic[] {
+  const { index, siblingIndex, severities, naming, parse } = options;
+  const { assignments, usages } = cssValueSites(css, { parse });
+  const model = lintModel(
+    index,
+    severities,
+    naming,
+    options.structureIgnore,
+    siblingIndex,
+    options.ruleOptions,
+    options.ruleSeveritiesByTag,
+    options.referenceLookup,
+  );
+  const scopedModel =
+    options.providerScopeComplete === false
+      ? model.filter(({ rule }) => !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule))
+      : model;
+  return applyDirectives(
+    [
+      ...scopedModel,
+      ...checkPropertyAssignments(assignments, index, severities),
+      ...checkPropertyUsage(usages, index, {}, severities),
+    ],
+    css,
+    severities["cssdoc-directive"],
+  );
 }
 
 /** Configuration-file operations needed to resolve lint policy without depending on its loader. */
@@ -230,37 +299,28 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);
-  const { assignments, usages } = cssValueSites(css, { parse: options.parse });
-  // The providers drop `off` rules and stamp the resolved severity — no separate filter here.
-  const diagnostics = applyDirectives(
-    [
-      // Providers' components join the sibling set so a consumer can compose them without a false flag.
-      ...lintModel(
-        index,
-        severities,
-        naming,
-        options.structureIgnore,
-        options.providerEntries?.length
-          ? indexFromEntries(
-              [...index.entries, ...options.providerEntries],
-              undefined,
-              undefined,
-              index.matcher,
-            )
-          : index,
-        {
-          ...options.ruleOptions,
-          ...(options.membership ? { membership: options.membership } : {}),
-        },
-        options.ruleSeveritiesByTag,
-        options.referenceLookup,
-      ),
-      ...checkPropertyAssignments(assignments, index, severities), // invalid-property-value
-      ...checkPropertyUsage(usages, index, {}, severities), // invalid-fallback-value (unknown-property opt-in, off here)
-    ],
-    css, // honor `/* cssdoc-disable … */` and friends
-    severities["cssdoc-directive"],
-  );
+  const siblingIndex = options.providerEntries?.length
+    ? indexFromEntries(
+        [...index.entries, ...options.providerEntries],
+        undefined,
+        undefined,
+        index.matcher,
+      )
+    : index;
+  const diagnostics = lintIndexedCssDocs(css, {
+    index,
+    siblingIndex,
+    severities,
+    naming,
+    structureIgnore: options.structureIgnore,
+    ruleOptions: {
+      ...options.ruleOptions,
+      ...(options.membership ? { membership: options.membership } : {}),
+    },
+    ruleSeveritiesByTag: options.ruleSeveritiesByTag,
+    referenceLookup: options.referenceLookup,
+    parse: options.parse,
+  });
   return diagnostics.map((d) => {
     const rule = RULE_NAMES.find((name) => name === d.rule);
     if (rule === undefined) throw new Error(`Unexpected author-side rule: ${d.rule}`);

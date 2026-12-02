@@ -611,6 +611,57 @@ test("the source server treats failed provider lookups as incomplete", async () 
   }
 });
 
+test("the source server applies file-specific lint policy", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-server-file-policy-"));
+  const file = join(dir, "card.css");
+  const uri = pathToFileURL(file).href;
+  const source = "/** @component card - Card. */\n.card {}";
+  writeFileSync(
+    join(dir, "cssdoc.json"),
+    JSON.stringify({
+      configVersion: 1,
+      rules: { "component-name-case": "error" },
+      overrides: [{ files: "card.css", naming: { component: "pascalCase" } }],
+    }),
+  );
+  writeFileSync(file, source);
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  let latest: Array<{ code?: string; severity: number }> | undefined;
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string; severity: number }> }) => {
+      if (params.uri === uri) latest = params.diagnostics;
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      initializationOptions: { css: [file] },
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text: source },
+    });
+    await vi.waitFor(() => {
+      expect(
+        latest?.find((diagnostic) => diagnostic.code === "component-name-case")?.severity,
+      ).toBe(1);
+    });
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
 test("the source server refreshes diagnostics after config changes with a document open", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-refresh-"));
   const configPath = join(dir, "cssdoc.json");

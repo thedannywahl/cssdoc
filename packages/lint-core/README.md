@@ -7,6 +7,8 @@ one place.
 
 Hosts with a loaded `CssDocConfigFile` can use `lintOptionsForFile(config, path, hostOptions)` to
 resolve file overrides and apply host options last before calling `lintCssDocs`.
+Editors that already hold source and sibling indexes can use `lintIndexedCssDocs` with resolved
+policy to retain provider diagnostics and their spans.
 
 ## Rules
 

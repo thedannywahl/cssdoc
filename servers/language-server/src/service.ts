@@ -24,13 +24,8 @@ import {
   projectionDialect,
   scanClassUsages,
 } from "@cssdoc/embedded";
-import {
-  type ClassUsage,
-  type CssDocIndex,
-  type SourceSpan,
-  createIndex,
-  cssValueSites,
-} from "@cssdoc/index";
+import { type ClassUsage, type CssDocIndex, type SourceSpan, createIndex } from "@cssdoc/index";
+import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import {
   DEFAULT_RULE_SEVERITIES,
   type HoverDetail,
@@ -42,10 +37,7 @@ import {
   type RuleOptions,
   type RuleSeverities,
   type RuleSeveritiesByTag,
-  applyDirectives,
   checkClassUsage,
-  checkPropertyAssignments,
-  checkPropertyUsage,
   completeClasses,
   completeCustomProperties,
   definitionForClass,
@@ -54,7 +46,6 @@ import {
   hoverForCustomProperty,
   highlightDirectives,
   highlightDocComment,
-  lintModel,
   releaseStageCompletions,
   resolveNaming,
   selectorDefines,
@@ -77,11 +68,6 @@ const SEMANTIC_TOKENS_LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
-/** Index-dependent diagnostics aren't conclusive when a configured provider failed to load. */
-const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
-  "structure-unknown-selector",
-  "missing-membership-reciprocity",
-]);
 /** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {
   const rel = relative(root, path);
@@ -931,6 +917,20 @@ function lintPolicyForPath(scope: ConfigScope, path?: string) {
   };
 }
 
+/** Convert recoverable CSS syntax errors into editor diagnostics; propagate unexpected failures. */
+function cssParserDiagnostic(error: unknown): LspDiagnostic {
+  if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+  const line = "line" in error && typeof error.line === "number" ? Math.max(0, error.line - 1) : 0;
+  const character =
+    "column" in error && typeof error.column === "number" ? Math.max(0, error.column - 1) : 0;
+  return {
+    range: { start: { line, character }, end: { line, character } },
+    message: error.message,
+    severity: 1,
+    code: "cssdoc-parser",
+  };
+}
+
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
@@ -1635,47 +1635,31 @@ export class CssDocLanguageService {
       const severities = severitiesForPath(scope, path);
       const policy = lintPolicyForPath(scope, path);
       const index = createIndex(text, { configuration: scope.configuration, parse });
-      const { assignments, usages } = cssValueSites(text, { parse });
-      const modelDiagnostics = lintModel(
+      const diags = lintIndexedCssDocs(text, {
         index,
+        siblingIndex: scope.siblingIndex ?? scope.index,
         severities,
-        policy.naming,
-        policy.structureIgnore,
-        scope.siblingIndex ?? scope.index,
-        policy.ruleOptions,
-        tagSeveritiesForPath(scope, path),
-      );
-      const scopedModelDiagnostics =
-        scope.providerScopeComplete === false
-          ? modelDiagnostics.filter(
-              ({ rule }) =>
-                !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule) && rule !== "reference-not-found",
-            )
-          : modelDiagnostics;
-      const diags = applyDirectives(
-        [
-          // Pass the project-wide index so `@structure` can reference sibling components from other files.
-          // Recognize this scope's own components AND any declared providers' components as siblings.
-          ...scopedModelDiagnostics,
-          ...checkPropertyAssignments(assignments, index, severities),
-          ...checkPropertyUsage(usages, index, {}, severities),
-        ],
-        text, // honor `/* cssdoc-disable … */` directives in the source
-        severities["cssdoc-directive"],
-      );
+        naming: policy.naming,
+        structureIgnore: policy.structureIgnore,
+        ruleOptions: policy.ruleOptions,
+        ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
+        providerScopeComplete: scope.providerScopeComplete,
+        parse,
+      });
       const out: LspDiagnostic[] = [];
       for (const d of diags) {
-        if (!d.span) continue;
         out.push({
-          range: spanToRange(d.span),
+          range: d.span
+            ? spanToRange(d.span)
+            : { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
           message: unmask(d.message, d.data?.maskedName, text, source),
           severity: d.severity === "error" ? 1 : 2,
           code: d.rule,
         });
       }
       return out;
-    } catch {
-      return [];
+    } catch (error) {
+      return [cssParserDiagnostic(error)];
     }
   }
 
