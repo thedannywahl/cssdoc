@@ -404,6 +404,16 @@ test("modifier hovers use author visibility for project records and public visib
   )?.contents;
   expect(providerHover).toContain("reference");
   expect(providerHover).not.toContain("hidden");
+  const projectCompletionText = '<div class="card ">';
+  const projectCompletion = svc
+    .completions(projectCompletionText, positionAt(17), "/app/page.html", "html")
+    .find((item) => item.label === "card--busy");
+  expect(projectCompletion?.documentation).toContain("[secret](/secret.md)");
+  const providerCompletionText = '<div class="widget ">';
+  const providerCompletion = svc
+    .completions(providerCompletionText, positionAt(19), "/app/page.html", "html")
+    .find((item) => item.label === "widget--busy");
+  expect(providerCompletion?.documentation).not.toContain("hidden");
 });
 
 test("project property hovers resolve links to private project records", () => {

@@ -2787,6 +2787,46 @@ function modifierUsageName(modifier: RecordInfo["entry"]["modifiers"][number]): 
   return modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
 }
 
+/** A completion modifier paired with its projected owner and source view. */
+interface CompletionModifier {
+  entry: RecordHoverEntry;
+  modifier: RecordHoverEntry["modifiers"][number];
+  references: HoverReferenceContext;
+}
+
+/** Renders completion documentation through the same view as hovers. */
+function modifierCompletionDocumentation(item: CompletionModifier): string | undefined {
+  const text = item.modifier.description;
+  return text
+    ? sanitizeMarkdownLinks(hoverDescription(item.entry, text, item.references))
+    : undefined;
+}
+
+/** Collects global modifiers from their own projected record views. */
+function globalCompletionModifiers(
+  original: RecordHoverEntry,
+  index: CssDocIndex,
+  references: HoverReferenceContext,
+): Map<string, CompletionModifier> {
+  const globalByName = new Map<string, CompletionModifier>();
+  for (const globalRecord of index.records) {
+    if (!globalRecord.entry.global || globalRecord.entry === original) continue;
+    const owner = editorViewEntry(globalRecord.entry, index, references);
+    if (!owner) continue;
+    const globalReferences = {
+      ...references,
+      view: references.viewForEntry?.(globalRecord.entry) ?? references.view,
+    };
+    for (const m of owner.modifiers) {
+      const key = index.matcher.normalizeMember(modifierUsageName(m));
+      if (!globalByName.has(key)) {
+        globalByName.set(key, { entry: owner, modifier: m, references: globalReferences });
+      }
+    }
+  }
+  return globalByName;
+}
+
 /** Provides model, usage, completion, hover, and definition aspects for modifiers. */
 export const modifier = {
   /** Check modifier documentation and selector drift across indexed records. */
@@ -2837,44 +2877,53 @@ export const modifier = {
   },
 
   /** Suggest direct and global modifiers for a recognized base class. */
-  completions(base: string, index: CssDocIndex): Completion[] {
-    const entry = index.componentForClass(base);
+  completions(
+    base: string,
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Completion[] {
+    const original = index.componentForClass(base);
+    if (!original) return [];
+    const entry = editorViewEntry(original, index, references);
     if (!entry) return [];
+    const ownReferences = {
+      ...references,
+      view: references.viewForEntry?.(original) ?? references.view,
+    };
 
     // Modifiers from records marked `@global` apply everywhere; resolve name collisions the same
     // way lookups do (index.globalPrecedence), then list direct modifiers before global ones.
-    const globalByName = new Map<string, (typeof entry.modifiers)[number]>();
-    for (const globalRecord of index.records) {
-      if (!globalRecord.entry.global || globalRecord.entry === entry) continue;
-      for (const m of globalRecord.entry.modifiers) {
-        const key = index.matcher.normalizeMember(modifierUsageName(m));
-        if (!globalByName.has(key)) globalByName.set(key, m);
-      }
-    }
+    const globalByName = globalCompletionModifiers(original, index, references);
 
     const direct = entry.modifiers.map((m) => {
       const key = index.matcher.normalizeMember(modifierUsageName(m));
       const global = globalByName.get(key);
-      const resolved = global && index.globalPrecedence === "global" ? global : m;
+      const resolved =
+        global && index.globalPrecedence === "global"
+          ? global
+          : { entry, modifier: m, references: ownReferences };
       globalByName.delete(key);
       return {
         label: modifierUsageName(m),
         kind: "modifier" as const,
-        detail: resolved.prop,
-        documentation: resolved.description ? escapeHoverProse(resolved.description) : undefined,
-        deprecated: Boolean(resolved.deprecated),
+        detail: resolved.modifier.prop,
+        documentation: modifierCompletionDocumentation(resolved),
+        deprecated: Boolean(resolved.modifier.deprecated),
         sortText: `0-${modifierUsageName(m)}`,
       };
     });
 
-    const global = [...globalByName.values()].map((m) => ({
-      label: modifierUsageName(m),
-      kind: "modifier" as const,
-      detail: m.prop,
-      documentation: m.description ? `${escapeHoverProse(m.description)} (global)` : "(global)",
-      deprecated: Boolean(m.deprecated),
-      sortText: `1-${modifierUsageName(m)}`,
-    }));
+    const global = [...globalByName.values()].map((item) => {
+      const documentation = modifierCompletionDocumentation(item);
+      return {
+        label: modifierUsageName(item.modifier),
+        kind: "modifier" as const,
+        detail: item.modifier.prop,
+        documentation: documentation ? `${documentation} (global)` : "(global)",
+        deprecated: Boolean(item.modifier.deprecated),
+        sortText: `1-${modifierUsageName(item.modifier)}`,
+      };
+    });
 
     return [...direct, ...global];
   },

@@ -1969,7 +1969,9 @@ export function completeClasses(
   index: CssDocIndex,
   references?: HoverReferenceContext,
 ): Completion[] {
-  return base ? modifier.completions(base, index) : record.completions(index, references);
+  return base
+    ? modifier.completions(base, index, references)
+    : record.completions(index, references);
 }
 
 /** Completions for `var(--…)`: the declared custom properties. */

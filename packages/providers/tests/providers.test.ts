@@ -1252,6 +1252,24 @@ test("modifier hovers resolve private links only in the author view", () => {
   expect(authorHover).toContain("[secret](/docs/secret.md)");
 });
 
+test("modifier completions project links according to the owner's view", () => {
+  const hoverIndex = createIndex(`/** @component card
+ * @modifier .card--busy - See {@link component:secret}.
+ */ .card {} .card--busy {}
+/** @component secret {@private} */ .secret {}`);
+  const publicCompletion = completeClasses("card", hoverIndex).find(
+    (item) => item.label === "card--busy",
+  );
+  expect(publicCompletion?.documentation).toContain("reference");
+  expect(publicCompletion?.documentation).not.toContain("secret");
+  const authorCompletion = completeClasses("card", hoverIndex, {
+    baseHref: "/docs",
+    extension: ".md",
+    view: "author",
+  }).find((item) => item.label === "card--busy");
+  expect(authorCompletion?.documentation).toContain("[secret](/docs/secret.md)");
+});
+
 test("property and function hovers apply author or public reference visibility", () => {
   const hoverIndex = createIndex(`/** @component card
  * @property --tone - See {@link component:secret}.
