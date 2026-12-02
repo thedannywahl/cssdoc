@@ -139,7 +139,7 @@
       "dup:df25a929:4",
       "dup:bbcc9401:4",
       // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
-      "dup:814da8ae:2",
+      "dup:ca1cdb54:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
       "dup:a6e47571:2",
       // Format-specific build orchestration projects, sorts, and preflights its own pages.
@@ -162,9 +162,9 @@
       // scripts/benchmark-metadata.mts and scripts/summarize-coverage.mts: short local tool-version reads.
       "dup:529310ca:2",
       // emitters/markdown/src/render.ts: section coordinators preserve different output ordering.
-      "dup:df389f37:2",
+      "dup:c1f330d2:2",
       // Public loader/provider option shapes remain independent of provider runtime dependencies.
-      "dup:9b6e1067:2",
+      "dup:ff8ab991:2",
       // Frozen migration mappings and runtime legacy directives have different compatibility lifetimes.
       "dup:dcdf9f14:2",
       // Selector metadata and reference lists scan CSS lexical state with different delimiter rules.
@@ -190,6 +190,24 @@
       "dup:02fc4f24:2",
       // servers/language-server/src/server.ts: change and close handlers perform different lifecycle work.
       "dup:de51eb4c:2",
+      // HTML and Markdown accept different build inputs and retain distinct errors.
+      "dup:4baad364:4",
+      // Migration scans different source stages and handles syntax errors separately.
+      "dup:a43a19cd:2",
+      // Property and function completions expose different member types and details.
+      "dup:7084f16f:2",
+      // Nested rule families have independently typed fields and reset policies.
+      "dup:ad9f8aec:2",
+      // HTML and Markdown supply format-specific literal rendering to the shared projection.
+      "dup:ef328c25:2",
+      // HTML and Markdown validate their distinct input contracts before selecting shared entries.
+      "dup:fcee6629:2",
+      // ESLint and Stylelint obtain source text and cache results through different host lifetimes.
+      "dup:d3005ee2:2",
+      // HTML and hover filter and render record remarks under different visibility policies.
+      "dup:b5e52147:2",
+      // Config migration rewrites tag keys; host migration only reports removed scopes.
+      "dup:7cfbbaea:2",
     ],
   },
   "rules": {

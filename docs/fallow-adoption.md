@@ -781,6 +781,27 @@ occurrence count; none is a path exclusion.
 | `dup:2e30a6e8:2` | HTML modifier status rendering                    | Alias and deprecation guidance filter different remark kinds and produce different status text.                                                    |
 | `dup:6ba416a6:2` | Benchmark report traversal                        | Four-line object guards check different collection levels and retain specific error labels.                                                        |
 
+### Feedback follow-up: reviewed clone changes
+
+The shared nullable-settings merger, migration report writer, and JSON/llms input resolver removed
+three clone groups. The following exact keys cover the remaining reviewed similarities. The first
+three replace earlier fingerprints for the same distinct policies.
+
+| Key              | Reason                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `dup:ca1cdb54:2` | Media and container reference wrappers select different key and uncertainty policies.           |
+| `dup:c1f330d2:2` | Markdown section coordinators retain different output ordering.                                 |
+| `dup:ff8ab991:2` | Config and provider rule-option contracts remain independent.                                   |
+| `dup:4baad364:4` | HTML and Markdown accept different inputs and report different errors.                          |
+| `dup:a43a19cd:2` | Migration comment scans inspect different source stages and handle syntax errors independently. |
+| `dup:7084f16f:2` | Property and function completions use different member types and detail formats.                |
+| `dup:ad9f8aec:2` | Nested rule option families have different fields and typed reset policies.                     |
+| `dup:ef328c25:2` | HTML and Markdown pass format-specific literal rendering into the shared projection.            |
+| `dup:fcee6629:2` | HTML and Markdown validate distinct input contracts before selecting project or index entries.  |
+| `dup:d3005ee2:2` | ESLint and Stylelint use different source and cache lifetimes.                                  |
+| `dup:b5e52147:2` | HTML and hover filter and render remarks with different visibility rules.                       |
+| `dup:7cfbbaea:2` | Config migration rewrites tag settings; host migration reports removed scopes.                  |
+
 ### Earlier measured-coverage evidence
 
 `vp run fallow:health:measured` writes both `fallow-measured.json` and
