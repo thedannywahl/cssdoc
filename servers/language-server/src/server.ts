@@ -6,7 +6,7 @@
  * @module
  */
 import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -626,6 +626,19 @@ class LanguageServer {
     );
   };
 
+  /** Conservatively identifies new files that may match a configured project source. */
+  private mayBeProjectSource(path: string): boolean {
+    return [...this.configFiles.values()].some((config) => {
+      if (config.fileNotFound || config.hasErrors) return false;
+      const key = relative(dirname(config.filePath), path).split(sep).join("/");
+      if (!key || key === ".." || key.startsWith("../") || isAbsolute(key)) return false;
+      if (config.sources === undefined) return key.endsWith(".css");
+      return config.sources.some((pattern) =>
+        matchesGlob(key, pattern.startsWith("./") ? pattern.slice(2) : pattern),
+      );
+    });
+  }
+
   private readonly scheduleRefresh = (
     discover = true,
     changedPaths?: readonly string[],
@@ -955,8 +968,8 @@ class LanguageServer {
         this.scheduleRefresh(true, undefined, true);
       } else if (path && this.cssPaths.includes(path)) {
         this.scheduleRefresh(false, [path]);
-      } else {
-        this.scheduleRefresh();
+      } else if (path && this.mayBeProjectSource(path)) {
+        this.scheduleRefresh(true, [path]);
       }
     });
     this.documents.onDidClose((e) => {

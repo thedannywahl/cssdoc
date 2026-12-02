@@ -197,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -338,6 +338,55 @@ test("content refresh skips discovery while a queued watched change still discov
     );
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    discover.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
+test("saving an unrelated document skips discovery while a new project source triggers it", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-save-discovery-"));
+  const configPath = join(dir, "cssdoc.json");
+  const unrelated = pathToFileURL(join(dir, "page.js")).href;
+  const newPath = join(dir, "new.css");
+  const newUri = pathToFileURL(newPath).href;
+  writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+  const discover = vi.spyOn(configApi, "discoverProjectSources");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: unrelated, languageId: "javascript", version: 1, text: "const x = 1;" },
+    });
+    await delay(400);
+    discover.mockClear();
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri: unrelated } });
+    await delay(400);
+    expect(discover).not.toHaveBeenCalled();
+
+    const text = "/** @component card */ .card {}";
+    writeFileSync(newPath, text);
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: newUri, languageId: "css", version: 1, text },
+    });
+    await delay(400);
+    discover.mockClear();
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri: newUri } });
+    await vi.waitFor(() =>
+      expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );
     await client.sendRequest("shutdown");
   } finally {
