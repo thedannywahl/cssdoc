@@ -396,6 +396,7 @@ class LanguageServer {
     return {
       baseHref: group.configFile.render.baseHref ?? "/",
       extension: ".md",
+      view: "author" as const,
       destinations: group.configFile.render.destinations,
       providers: project.providers,
       lookupFor: project.lookupFor,

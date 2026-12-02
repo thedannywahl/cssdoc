@@ -309,6 +309,43 @@ test("hover on a modifier token shows its documentation", () => {
   expect(hover?.contents).toContain("A lower-emphasis action.");
 });
 
+test("project hovers show labeled private guidance while provider hovers stay public", () => {
+  const own = createIndex(`/** @component card {@private} - Project card.
+ * @remarks {@private} - Project secret.
+ * @example docs {@private} - Project example.
+ */ .card {}`);
+  const provider = parseCssDocs(`/** @component widget - Provider card.
+ * @remarks {@private} - Provider secret.
+ * @example docs {@private} - Provider example.
+ */ .widget {}`);
+  const svc = new CssDocLanguageService(own);
+  svc.setScopes([
+    {
+      dir: "/app",
+      index: own,
+      siblingIndex: indexFromEntries([...own.entries, ...provider]),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  const projectMarkup = '<div class="card">';
+  const projectHover = svc.hover(projectMarkup, positionAt(13), "/app/page.html", "html")?.contents;
+  expect(projectHover).toContain("Internal");
+  expect(projectHover).toContain("Private, not published");
+  expect(projectHover).toContain("Project secret");
+  expect(projectHover).toContain("Project example");
+  const providerMarkup = '<div class="widget">';
+  const providerHover = svc.hover(
+    providerMarkup,
+    positionAt(13),
+    "/app/page.html",
+    "html",
+  )?.contents;
+  expect(providerHover).toContain("Provider card");
+  expect(providerHover).not.toContain("Provider secret");
+  expect(providerHover).not.toContain("Provider example");
+});
+
 test("hover filters examples from providers without changing the existing section controls", () => {
   const providerEntries = parseCssDocs(`
 /** @component widget

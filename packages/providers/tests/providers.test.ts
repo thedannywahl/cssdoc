@@ -1162,6 +1162,52 @@ test("record hover doesn't publish private reference identities", () => {
   expect(hover).toContain("Hidden");
 });
 
+test("author record hovers label private guidance and resolve private links", () => {
+  const hoverIndex =
+    createIndex(`/** @component card {@private} - See {@link component:secret | Secret}.
+ * @remarks {@private} - Private guidance.
+ * @remarks todo - Private task.
+ * @example docs {@private} - Private example.
+ */
+.card {}
+/** @component secret {@private} */ .secret {}`);
+  const references = { baseHref: "/docs", extension: ".md", view: "author" as const };
+  const hover =
+    hoverForClass(
+      "card",
+      "card",
+      hoverIndex,
+      "full",
+      undefined,
+      undefined,
+      undefined,
+      "markdown",
+      references,
+    )?.contents ?? "";
+  expect(hover).toContain("Internal");
+  expect(hover).toContain("[Secret](/docs/secret.md)");
+  expect(hover).toContain("**Private, not published** — Private guidance.");
+  expect(hover).toContain("**Private, not published** — Private task.");
+  expect(hover).toContain("**Private, not published** — Private example.");
+  const publicHover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+  expect(publicHover).toBe("");
+});
+
+test("public record hovers omit private remarks, examples, and to-dos", () => {
+  const hoverIndex = createIndex(`/** @component card - Public.
+ * @remarks {@private} - Private guidance.
+ * @remarks todo - Private task.
+ * @example docs {@private} - Private example.
+ * @todo Legacy private task.
+ */ .card {}`);
+  const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+  expect(hover).toContain("Public.");
+  expect(hover).not.toContain("Private guidance");
+  expect(hover).not.toContain("Private task");
+  expect(hover).not.toContain("Private example");
+  expect(hover).not.toContain("Legacy private task");
+});
+
 test("filtered plain examples stay literal in hover after private examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });
@@ -2858,9 +2904,15 @@ test("hover shows a To do section (@todo) and an inline-comment modifier descrip
     ].join("\n"),
     { modifierConvention: "rscss" },
   );
-  const card = hoverForClass("alert", "alert", idx, "full")?.contents ?? "";
+  const card =
+    hoverForClass("alert", "alert", idx, "full", undefined, undefined, undefined, undefined, {
+      baseHref: "/",
+      extension: ".md",
+      view: "author",
+    })?.contents ?? "";
   expect(card).toContain("To do");
   expect(card).toContain("drop the legacy fallback");
+  expect(card).toContain("Private, not published");
   // The inline `/* … */` comment reaches the modifier's own hover.
   const mod = hoverForClass("alert", "-without-shadow", idx)?.contents ?? "";
   expect(mod).toContain("Removes the elevation shadow.");

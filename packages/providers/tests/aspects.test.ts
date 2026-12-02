@@ -138,7 +138,17 @@ test("full record hover renders the available CSS facets", () => {
 @keyframes fade {}
 @layer cards { @media (hover: hover) { .card {} } }
 `);
-  const hover = hoverForClass("card", "card", index, "full")?.contents;
+  const hover = hoverForClass(
+    "card",
+    "card",
+    index,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { baseHref: "/", extension: ".md", view: "author" },
+  )?.contents;
   expect(hover).toContain("Shadow parts");
   expect(hover).toContain("Pseudo-elements");
   expect(hover).toContain("States");
@@ -150,6 +160,7 @@ test("full record hover renders the available CSS facets", () => {
   expect(hover).toContain("Conditions");
   expect(hover).toContain("See also");
   expect(hover).toContain("To do");
+  expect(hover).toContain("Private, not published");
 });
 
 test("undocumented CSS states use the shared surface rule and cssstate scope", () => {
@@ -522,6 +533,7 @@ test("compact and full hovers preserve internal release and deprecation details"
     undefined,
     undefined,
     "markdown",
+    { baseHref: "/", extension: ".md", view: "author" },
   )?.contents;
   expect(compact).toContain("beta");
   expect(compact).toContain("since 1.2.0");
@@ -537,6 +549,7 @@ test("compact and full hovers preserve internal release and deprecation details"
     undefined,
     undefined,
     "markdown",
+    { baseHref: "/", extension: ".md", view: "author" },
   )?.contents;
   expect(full).toContain("**Deprecated**");
   expect(full).toContain(":disabled");

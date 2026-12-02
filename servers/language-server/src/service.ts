@@ -1373,6 +1373,8 @@ export class CssDocLanguageService {
   ): LspHover | undefined {
     const base = token.base ?? token.token;
     const scope = this.scopeForBase([base], scopes) ?? governing;
+    const providerOnly =
+      scope.index === governing.siblingIndex && !governing.index.componentForClass(base);
     const hover = hoverForClass(
       base,
       token.token,
@@ -1382,11 +1384,13 @@ export class CssDocLanguageService {
       this.hoverSectionOrder,
       exampleFilter,
       this.hoverPresentation,
-      scope.index === governing.siblingIndex && !governing.index.componentForClass(base)
-        ? undefined
-        : scope.hoverReferences?.(),
+      providerOnly ? undefined : this.authorHoverReferences(scope),
     );
     return hover ? { contents: hover.contents } : undefined;
+  }
+
+  private authorHoverReferences(scope: ConfigScope): HoverReferenceContext {
+    return scope.hoverReferences?.() ?? { baseHref: "/", extension: ".md", view: "author" };
   }
 
   /**
@@ -1431,7 +1435,7 @@ export class CssDocLanguageService {
         this.hoverSectionOrder,
         exampleFilter,
         this.hoverPresentation,
-        this.scopeForPath(path).hoverReferences?.(),
+        this.authorHoverReferences(this.scopeForPath(path)),
       );
       return h ? card(h.contents) : undefined;
     };
@@ -1450,7 +1454,9 @@ export class CssDocLanguageService {
     if (!cls) return undefined;
     const resolved = resolveCssClass(cls, index);
     if (resolved) return clsCard(resolved.base, resolved.token, index);
-    return this.externalClassHover(cls, index, siblings, project, exampleFilter);
+    return this.externalClassHover(cls, index, siblings, project, exampleFilter, () =>
+      this.authorHoverReferences(this.scopeForPath(path)),
+    );
   }
 
   private attributeFamilyHover(
@@ -1478,15 +1484,22 @@ export class CssDocLanguageService {
     siblings?: CssDocIndex,
     project?: CssDocIndex,
     exampleFilter?: ExampleFilter | null,
+    references?: () => HoverReferenceContext,
   ): LspHover | undefined {
     const external = siblings && resolveCssClass(cls, siblings);
     if (external) {
-      const hover = this.classHover(external.base, external.token, siblings, exampleFilter);
+      const hover = this.classHover(
+        external.base,
+        external.token,
+        siblings,
+        exampleFilter,
+        project?.componentForClass(external.base) ? references?.() : undefined,
+      );
       if (hover) return hover;
     }
     const sibling = project && siblingComponentClass(cls, index, project);
     if (sibling) {
-      const hover = this.classHover(sibling, sibling, project, exampleFilter);
+      const hover = this.classHover(sibling, sibling, project, exampleFilter, references?.());
       if (hover) return hover;
     }
     return undefined;
@@ -1497,6 +1510,7 @@ export class CssDocLanguageService {
     token: string,
     index: CssDocIndex,
     exampleFilter?: ExampleFilter | null,
+    references?: HoverReferenceContext,
   ): LspHover | undefined {
     const hover = hoverForClass(
       base,
@@ -1507,6 +1521,7 @@ export class CssDocLanguageService {
       this.hoverSectionOrder,
       exampleFilter,
       this.hoverPresentation,
+      references,
     );
     return hover ? { contents: hover.contents } : undefined;
   }

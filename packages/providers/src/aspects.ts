@@ -53,6 +53,7 @@ import {
   projectPublicModel,
   resolveNamedMemberReference,
   resolveContainerMemberReference,
+  resolveEntryProseLinks,
   resolveMediaMemberReference,
   resolveInheritanceGraph,
   resolveRecordReference,
@@ -1801,6 +1802,8 @@ type HoverSectionMode = "content" | "empty" | "skip";
 export interface HoverReferenceContext extends ReferenceRenderContext {
   /** Resolve each inherited prose body in its author's original scope. */
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+  /** Show private project content when viewing an author's own records. */
+  view?: "author" | "public";
 }
 
 /** Default Markdown destinations for records in the current workspace. */
@@ -1816,7 +1819,8 @@ interface RecordHoverContext {
   warnHtml: (label: string) => string;
   styled: (text: string, kind: "class" | "field" | "variable" | "method") => string;
   selectorFor: (name: string) => string;
-  references: ReferenceRenderContext;
+  references: HoverReferenceContext;
+  author: boolean;
 }
 
 /** Creates render helpers and section storage for one hover presentation. */
@@ -1825,7 +1829,7 @@ function recordHoverContext(
   detail: HoverDetail,
   sections: HoverSections | undefined,
   presentation: HoverPresentation,
-  references: ReferenceRenderContext,
+  references: HoverReferenceContext,
 ): RecordHoverContext {
   return {
     presentation,
@@ -1843,6 +1847,7 @@ function recordHoverContext(
         : codeSpan(text),
     selectorFor: (name) => index.matcher.selectorFor(name),
     references,
+    author: references.view === "author",
   };
 }
 
@@ -1908,6 +1913,7 @@ function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext
   ];
   if (entry.releaseStage) head.push(escapeHoverProse(entry.releaseStage));
   if (entry.since) head.push(`since ${escapeHoverProse(entry.since)}`);
+  if (entry.visibility === "internal" && context.author) head.push("Internal");
   return [head.join(" · ")];
 }
 
@@ -1933,21 +1939,27 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
 /** Applies the effective prose mode to a record-header summary. */
 function recordSummary(
   entry: RecordHoverEntry,
-  references: ReferenceRenderContext,
+  references: HoverReferenceContext,
 ): string | undefined {
   if (!entry.summary) return entry.summary;
   const body = entry.prose?.find((item) => item.field === "summary");
-  if (body?.links?.length) return hoverLinkedProse(body, references);
-  const mode = body?.mode;
-  if (mode === "plain") return plainHoverProse(entry.summary);
-  if (mode === "markdown") return unescapeInlineOpeners(entry.summary, "markdown");
-  return entry.summary;
+  const text = body?.links?.length
+    ? hoverLinkedProse(body, references)
+    : formatHoverSummary(entry.summary, body?.mode);
+  return body?.private && references.view === "author" ? privateHoverLabel(text) : text;
+}
+
+/** Applies a summary's prose mode when it has no structured links. */
+function formatHoverSummary(text: string, mode: "plain" | "markdown" | undefined): string {
+  if (mode === "plain") return plainHoverProse(text);
+  if (mode === "markdown") return unescapeInlineOpeners(text, "markdown");
+  return text;
 }
 
 /** Renders source-mapped references using the hover's destination context. */
 function hoverLinkedProse(
   body: { text: string; mode: "plain" | "markdown"; links?: readonly CssDocProseLink[] },
-  references: ReferenceRenderContext,
+  references: HoverReferenceContext,
 ): string {
   return mapProseReferences(
     body.text,
@@ -2004,7 +2016,40 @@ function addRecordHoverProse(
     ];
   }
   setHoverProse(context, "remarks", "", recordRemarks(entry, context.references));
+  if (context.author) addPrivateRemarks(entry, context);
   setHoverProse(context, "accessibility", context.icon("accessibility"), entry.accessibility);
+}
+
+/** Labels private authoring guidance that won't appear in published output. */
+function privateHoverLabel(text: string): string {
+  return `**Private, not published** — ${text}`;
+}
+
+/** Adds private remarks and to-dos to the author's record card. */
+function addPrivateRemarks(entry: RecordHoverEntry, context: RecordHoverContext): void {
+  const bodies = entry.prose?.filter((body) => body.tag === "remarks" && body.private) ?? [];
+  const annotations = entry.annotations.filter((item) => item.private);
+  if (
+    hoverSectionMode(context, "remarks", bodies.length > 0 || annotations.length > 0) === "skip"
+  ) {
+    return;
+  }
+  const fragments = context.fragments.remarks ?? [];
+  for (const body of bodies) {
+    fragments.push(
+      "",
+      privateHoverLabel(escapeHoverProse(hoverLinkedProse(body, context.references))),
+    );
+  }
+  for (const annotation of annotations) {
+    fragments.push(
+      "",
+      privateHoverLabel(
+        `${codeSpan(String(annotation.ref))} — ${escapeHoverProse(annotation.text)}`,
+      ),
+    );
+  }
+  if (bodies.length > 0 || annotations.length > 0) context.fragments.remarks = fragments;
 }
 
 /** Formats one modifier row, including deprecation details. */
@@ -2157,7 +2202,7 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
     "todos",
     "checklist",
     "To do",
-    entry.todos.map((item) => `- ${escapeHoverProse(item)}`),
+    entry.todos.map((item) => `- ${privateHoverLabel(escapeHoverProse(item))}`),
   );
 }
 
@@ -2212,7 +2257,7 @@ function recordExamplesFragment(
   context: RecordHoverContext,
   filter: ExampleFilter | null | undefined,
 ): string[] {
-  const examples = selectExampleIndices(entry, filter);
+  const examples = selectExampleIndices(entry, filter, context.author);
   const mode = hoverSectionMode(context, "examples", examples.length > 0);
   if (mode === "skip") return [];
   const fragment = ["", bold(`${context.icon("book")}Example${examples.length > 1 ? "s" : ""}`)];
@@ -2225,7 +2270,11 @@ function recordExamplesFragment(
     const text = example.prose?.links?.length
       ? hoverLinkedProse(example.prose, context.references)
       : formatRecordExample(example.text, example.prose?.mode);
-    fragment.push("", escapeHoverProse(text));
+    const formatted = escapeHoverProse(text);
+    fragment.push(
+      "",
+      example.private || example.prose?.private ? privateHoverLabel(formatted) : formatted,
+    );
   }
   return fragment;
 }
@@ -2243,19 +2292,20 @@ function renderRecordHover(
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
-  const [projected] =
-    original.visibility === "internal"
-      ? [original]
+  const lookupFor =
+    references.lookupFor ??
+    (() => ({
+      workspace: { complete: true, sources: [{ index }] },
+      providers: references.providers,
+    }));
+  const entry =
+    references.view === "author"
+      ? resolveEntryProseLinks(original, lookupFor).entry
       : projectPublicModel([original], {
-          lookupFor:
-            references.lookupFor ??
-            (() => ({
-              workspace: { complete: true, sources: [{ index }] },
-              providers: references.providers,
-            })),
+          lookupFor,
           literalText: (text) => literalMarkdownText(text),
-        });
-  const entry = projected === original ? projected : { ...projected, todos: original.todos };
+        }).at(0);
+  if (!entry) return undefined;
   const context = recordHoverContext(index, detail, sections, presentation, references);
   const lines = recordHoverHeading(entry, context);
   const deprecatedLine = recordHoverDeprecated(entry, context);
