@@ -1805,6 +1805,8 @@ export interface HoverReferenceContext extends ReferenceRenderContext {
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** Show private project content when viewing an author's own records. */
   view?: "author" | "public";
+  /** Select the view of each record when an index contains project and provider records. */
+  viewForEntry?: (entry: RecordHoverEntry) => "author" | "public";
 }
 
 /** Default Markdown destinations for records in the current workspace. */
@@ -1816,13 +1818,14 @@ function editorViewEntry(
   index: CssDocIndex,
   references: HoverReferenceContext,
 ): RecordHoverEntry | undefined {
+  const view = references.viewForEntry?.(original) ?? references.view;
   const lookupFor =
     references.lookupFor ??
     (() => ({
       workspace: { complete: true, sources: [{ index }] },
       providers: references.providers,
     }));
-  return references.view === "author"
+  return view === "author"
     ? resolveEntryProseLinks(original, lookupFor).entry
     : projectPublicModel([original], {
         lookupFor,
@@ -2412,14 +2415,27 @@ export const record = {
   },
 
   /** Suggest indexed base classes without their leading dots. */
-  completions(index: CssDocIndex): Completion[] {
-    return index.entries.map((entry) => ({
-      label: stripDot(entry.className),
-      kind: "component" as const,
-      detail: entry.kind,
-      documentation: entry.summary ? escapeHoverProse(entry.summary) : entry.summary,
-      deprecated: Boolean(entry.deprecated),
-    }));
+  completions(
+    index: CssDocIndex,
+    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+  ): Completion[] {
+    return index.entries.flatMap((original) => {
+      const entry = editorViewEntry(original, index, references);
+      if (!entry) return [];
+      const view = references.viewForEntry?.(original) ?? references.view;
+      const summary = recordSummary(entry, { ...references, view });
+      const internal = entry.visibility === "internal";
+      return [
+        {
+          label: stripDot(entry.className),
+          kind: "component" as const,
+          detail: internal ? `${entry.kind} · Internal` : entry.kind,
+          documentation: summary ? sanitizeMarkdownLinks(escapeHoverProse(summary)) : summary,
+          deprecated: Boolean(entry.deprecated),
+          sortText: `${internal ? "1" : "0"}-${stripDot(entry.className)}`,
+        },
+      ];
+    });
   },
 
   /** Render the matching record's hover card, or return `undefined` when no record matches. */

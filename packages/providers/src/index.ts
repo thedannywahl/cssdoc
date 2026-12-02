@@ -1964,8 +1964,12 @@ export function checkPropertyUsage(
 }
 
 /** Completions for a class attribute: modifiers of `base` when given, else the component classes. */
-export function completeClasses(base: string | undefined, index: CssDocIndex): Completion[] {
-  return base ? modifier.completions(base, index) : record.completions(index);
+export function completeClasses(
+  base: string | undefined,
+  index: CssDocIndex,
+  references?: HoverReferenceContext,
+): Completion[] {
+  return base ? modifier.completions(base, index) : record.completions(index, references);
 }
 
 /** Completions for `var(--…)`: the declared custom properties. */

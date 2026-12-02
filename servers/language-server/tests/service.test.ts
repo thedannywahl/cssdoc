@@ -303,6 +303,33 @@ test("class completions include a governing scope's provider records and modifie
   ).toContain("widget--quiet");
 });
 
+test("class completions label project internals and suppress private provider documentation", () => {
+  const own = createIndex(`/** @component card {@private} - Project card. */ .card {}
+/** @component button - Public button. */ .button {}`);
+  const provider = parseCssDocs(`/** @component widget - See {@link component:hidden}. */ .widget {}
+/** @component hidden {@private} */ .hidden {}`);
+  const svc = new CssDocLanguageService(own);
+  svc.setScopes([
+    {
+      dir: "/app",
+      index: own,
+      siblingIndex: indexFromEntries([...own.entries, ...provider]),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  const markup = '<div class="">';
+  const completions = svc.completions(markup, positionAt(12), "/app/page.html", "html");
+  const card = completions.find((item) => item.label === "card");
+  const button = completions.find((item) => item.label === "button");
+  const widget = completions.find((item) => item.label === "widget");
+  expect(card?.detail).toContain("Internal");
+  expect(card?.sortText).toBe("1-card");
+  expect(button?.sortText).toBe("0-button");
+  expect(widget?.documentation).not.toContain("hidden");
+  expect(completions.some((item) => item.label === "hidden")).toBe(false);
+});
+
 test("hover on a modifier token shows its documentation", () => {
   const text = `<button class="button -color-secondary">x</button>`;
   const hover = sharedService.hover(text, positionAt(text.indexOf("-color-secondary") + 2));

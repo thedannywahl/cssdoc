@@ -1209,6 +1209,22 @@ test("public record hovers omit private remarks, examples, and to-dos", () => {
   expect(hover).not.toContain("Legacy private task");
 });
 
+test("class completion documents project records and excludes private providers", () => {
+  const projectIndex = createIndex(`/** @component card {@private} - See {@link component:secret}.
+ */ .card {}
+/** @component secret {@private} */ .secret {}`);
+  const completions = completeClasses(undefined, projectIndex, {
+    baseHref: "/docs",
+    extension: ".md",
+    view: "author",
+  });
+  const card = completions.find((item) => item.label === "card");
+  expect(card?.detail).toContain("Internal");
+  expect(card?.documentation).toContain("[secret](/docs/secret.md)");
+  expect(card?.documentation).toContain("Private, not published");
+  expect(completeClasses(undefined, projectIndex)).toEqual([]);
+});
+
 test("modifier hovers resolve private links only in the author view", () => {
   const hoverIndex = createIndex(`/** @component card
  * @modifier .card--busy - See {@link component:secret}.

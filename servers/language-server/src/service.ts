@@ -1157,9 +1157,29 @@ export class CssDocLanguageService {
         governing;
       const index = scope.siblingIndex ?? scope.index;
       const base = tokens.find((token) => index.componentForClass(token));
-      return completeClasses(base, index).map((completion) => toCompletion(completion));
+      const references = this.completionReferences(scope, scopes);
+      return completeClasses(base, index, references).map((completion) => toCompletion(completion));
     }
     return [];
+  }
+
+  private completionReferences(scope: ConfigScope, scopes: ConfigScope[]): HoverReferenceContext {
+    const projectEntries = new Set(scopes.flatMap((item) => item.index.entries));
+    const references = this.authorHoverReferences(scope);
+    return {
+      ...references,
+      viewForEntry: (entry) => (projectEntries.has(entry) ? "author" : "public"),
+      lookupFor: (context) => {
+        if (!projectEntries.has(context.entry)) {
+          return { workspace: { complete: false, sources: [] } };
+        }
+        return (
+          references.lookupFor?.(context) ?? {
+            workspace: { complete: true, sources: [{ index: scope.index }] },
+          }
+        );
+      },
+    };
   }
 
   /** Complete canonical tag names inside an authoring directive. */
