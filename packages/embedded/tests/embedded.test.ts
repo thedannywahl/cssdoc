@@ -88,8 +88,7 @@ test("HTML style blocks close case-insensitively without including following mar
 const JS = `import styled from "styled-components";
 
 /**
- * @component button
- * @summary The primary action.
+ * @component button - The primary action.
  * @modifier button--primary — High-emphasis.
  */
 const Button = styled.button\`
@@ -105,8 +104,7 @@ const VUE = `<template><button class="btn" /></template>
 <script setup>const x = 1;</script>
 <style scoped>
 /**
- * @component btn
- * @summary A button.
+ * @component btn - A button.
  */
 .btn { color: red; }
 </style>
@@ -118,8 +116,7 @@ Some prose.
 
 \`\`\`css
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card { color: red; }
 \`\`\`
@@ -236,7 +233,7 @@ test("embedded CRLF fixture retains unmatched inline backticks and later block o
     "/**",
     " * @component card",
     " * @remarks - Use `unfinished literal",
-    " * @summary Still outside code.",
+    " * @remarks usage - Still outside code.",
     " * ```css",
     " * @component hidden",
     " */",
@@ -253,7 +250,7 @@ test("embedded CRLF fixture retains unmatched inline backticks and later block o
   expect(full.blocks).toHaveLength(3);
   expect(full.blocks[0].text).toContain("@component card");
   expect(full.blocks[1].text).toContain("@remarks - Use `unfinished literal");
-  expect(full.blocks[2].text).toContain("@summary Still outside code.");
+  expect(full.blocks[2].text).toContain("@remarks usage - Still outside code.");
   expect(full.blocks[2].text).toContain("@component hidden");
   expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
   expect(parseCssDocsFromSource(source, { host: "html" })).toHaveLength(1);
@@ -261,7 +258,7 @@ test("embedded CRLF fixture retains unmatched inline backticks and later block o
     highlightDocComment(comment, new ProviderConfiguration())
       .filter((token) => token.role === "blockTag")
       .map((token) => comment.slice(token.start, token.end)),
-  ).toEqual(["@component", "@remarks", "@summary"]);
+  ).toEqual(["@component", "@remarks", "@remarks"]);
 });
 
 test("CR-only host lines retain embedded comment offsets and region positions", () => {
@@ -382,7 +379,7 @@ test.each([
   ["createGlobalStyle", "global.tsx"],
   ["injectGlobal", "global.js"],
 ])("extracts documented CSS-in-JS tag %s from %s", (tag, filename) => {
-  const source = `/**\n * @component button\n * @summary A button.\n */\nconst result = ${tag}\`.button {}\`;`;
+  const source = `/**\n * @component button - A button.\n */\nconst result = ${tag}\`.button {}\`;`;
   expect(parseCssDocsFromSource(source, { filename }).map((entry) => entry.name)).toEqual([
     "button",
   ]);
@@ -631,8 +628,7 @@ test('a <style lang="scss"> block parses through the SCSS dialect', () => {
   const vue = `<style lang="scss">
 $brand: #06c;
 /**
- * @component card
- * @summary A surface.
+ * @component card - A surface.
  */
 .card {
   // a scss line comment
@@ -657,8 +653,7 @@ test("a <style> written inside an HTML comment is ignored, not opened as a regio
   const withReal = `<!-- see the <style> below -->
 <style>
 /**
- * @component note
- * @summary A note.
+ * @component note - A note.
  */
 .note {}
 </style>`;
@@ -684,7 +679,7 @@ export interface DefineInput {
 
 test("a TSDoc comment with @component in prose between two CSS templates is not kept", () => {
   const src = `
-/** @component button\n * @summary A button.\n */
+/** @component button - A button.\n */
 const Button = styled.button\`
   .button {}
 \`;
@@ -692,7 +687,7 @@ const Button = styled.button\`
 /** This is just a TS doc. For example: @component fake — this is prose, not a declaration. */
 export interface Options {}
 
-/** @component card\n * @summary A card.\n */
+/** @component card - A card.\n */
 const Card = styled.div\`
   .card {}
 \`;
