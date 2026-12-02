@@ -1,7 +1,7 @@
 import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex } from "../src/index.ts";
+import { createIndex, projectPublicSnapshot } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
 test("projects local and inherited fields in their own reference scopes", () => {
@@ -30,6 +30,43 @@ test("projects local and inherited fields in their own reference scopes", () => 
   expect(projected.examples.map((example) => example.text)).toEqual(["Example detail."]);
   expect(projected.prose?.find((body) => body.field === "summary")?.text).toBe(
     "Local {@link secret | detail}.",
+  );
+});
+
+test("passes provider identity through transitive inherited prose projection", () => {
+  const [base, middle, leaf] = parseCssDocs(
+    `/** @component base - See {@link secret | detail}.
+ * @example - Example {@link secret | detail}.
+ */ .base {}
+ /** @component middle */ .middle {}
+ /** @component leaf */ .leaf {}`,
+    { fileName: "base.css", deferInheritance: true },
+  );
+  const config = new CssDocConfiguration();
+  const inherited = mergeInheritedEntry(middle, base, config, "ui");
+  const child = mergeInheritedEntry(leaf, inherited, config);
+  const workspace = createIndex("/** @component secret */ .secret {}");
+  const provider = createIndex("/** @component secret {@private} */ .secret {}");
+  const contexts: string[] = [];
+  const [projected] = projectPublicModel([child], {
+    lookupFor: ({ inheritedFromProvider }) => {
+      if (inheritedFromProvider) contexts.push(inheritedFromProvider);
+      return {
+        workspace: {
+          complete: true,
+          sources: [{ index: inheritedFromProvider === "ui" ? provider : workspace }],
+        },
+      };
+    },
+  });
+  expect(projected.summary).toBe("See detail.");
+  expect(projected.examples[0].text).toBe("Example detail.");
+  expect(contexts).toContain("ui");
+  expect(() => projectPublicSnapshot([child, ...workspace.entries])).toThrow(
+    "Cannot establish reference visibility",
+  );
+  expect(() => mergeInheritedEntry(leaf, inherited, config, "outer")).toThrow(
+    'Cannot rebase inherited provider provenance from "ui" through "outer".',
   );
 });
 

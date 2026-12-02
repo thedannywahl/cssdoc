@@ -134,6 +134,7 @@ const model = scope(
       "+": "reject",
       name: "string",
       "file?": "string",
+      "providerId?": "string",
     },
     InheritedFields: {
       "+": "reject",

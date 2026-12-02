@@ -123,7 +123,12 @@ export function projectPublicSnapshot(
   return projectPublicModel(entries, {
     ...options,
     lookupFor:
-      options.lookupFor ?? (() => ({ workspace: { complete: true, sources: [{ index }] } })),
+      options.lookupFor ??
+      ((context) => ({
+        workspace: context.inheritedFromProvider
+          ? { complete: false, sources: [] }
+          : { complete: true, sources: [{ index }] },
+      })),
   });
 }
 export type {

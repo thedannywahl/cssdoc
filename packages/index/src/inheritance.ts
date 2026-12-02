@@ -52,13 +52,12 @@ export function resolveInheritanceGraph(
 /**
  * Merge authoring records after verifying their complete inheritance chains.
  *
- * Provider inheritance is rejected until the merged model can retain provider identity for every
- * inherited prose item.
+ * The result retains provider identity in inherited prose; it isn't a public projection.
  *
  * @param lookup - Project and provider indexes with explicit completeness.
  * @param configuration - Inheritance policies for the workspace.
  * @returns Authoring entries and their resolution keyed by the original workspace records.
- * @throws If a record inherits from a provider.
+ * @throws If nested provider provenance cannot be mapped into the consumer's scope.
  */
 export function mergeProjectInheritance(
   lookup: ReferenceLookup,
@@ -74,12 +73,9 @@ export function mergeProjectInheritance(
     let { entry } = record;
     if (resolution.status === "resolved" && resolution.base) {
       const { base } = resolution;
-      if (base.providerId !== undefined) {
-        throw new Error(
-          `Cannot merge inheritance from provider "${base.providerId}" without provenance.`,
-        );
-      }
-      entry = mergeInheritedEntry(entry, merge(base.record).entry, configuration);
+      const inherited =
+        base.providerId === undefined ? merge(base.record).entry : base.record.entry;
+      entry = mergeInheritedEntry(entry, inherited, configuration, base.providerId);
     }
     const result = { entry, resolution };
     merged.set(record, result);

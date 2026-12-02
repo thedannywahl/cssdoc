@@ -459,6 +459,8 @@ export interface CssDocEntry {
     name: string;
     /** Optional source file of the source record. */
     file?: string;
+    /** Provider containing the source record, when it isn't in the workspace. */
+    providerId?: string;
   };
   /** Original source of each inherited single-value prose field. */
   inheritedFields?: Partial<

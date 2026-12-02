@@ -23,6 +23,8 @@ export interface PublicProseContext {
   inheritedFrom?: string;
   /** Source file for inherited prose, when available. */
   inheritedFromFile?: string;
+  /** Provider containing inherited prose, when applicable. */
+  inheritedFromProvider?: string;
 }
 
 /** Options for projecting a public model. */
@@ -64,6 +66,7 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
               path: sourcePath,
               inheritedFrom: origin?.name,
               inheritedFromFile: origin?.file,
+              ...(origin?.providerId ? { inheritedFromProvider: origin.providerId } : {}),
             }),
           ),
         options.configuration,

@@ -46,6 +46,8 @@ export interface DocCommentProse {
     name: string;
     /** Optional source file where it was authored. */
     file?: string;
+    /** Provider containing the source record, when it isn't in the workspace. */
+    providerId?: string;
   };
   /** Model field populated by this occurrence, when it is the effective value. */
   field?: "summary" | "remarks" | "usage";

@@ -1,6 +1,26 @@
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { CssDocEntry } from "./model.ts";
 
+/** Identifies the original author, anchored to a provider when crossing a provider boundary. */
+function inheritedOrigin(
+  inherited: CssDocEntry,
+  origin: CssDocEntry["inheritedFrom"] | undefined,
+  providerId: string | undefined,
+): NonNullable<CssDocEntry["inheritedFrom"]> {
+  if (providerId !== undefined && origin?.providerId !== undefined) {
+    throw new Error(
+      `Cannot rebase inherited provider provenance from "${origin.providerId}" through "${providerId}".`,
+    );
+  }
+  return {
+    ...(origin ?? {
+      name: inherited.name,
+      ...(inherited.source?.file ? { file: inherited.source.file } : {}),
+    }),
+    ...(providerId === undefined ? {} : { providerId }),
+  };
+}
+
 /** Merges repeatable model collections according to an inheritance policy. */
 function mergeInheritedArray<T>(
   local: readonly T[],
@@ -42,16 +62,14 @@ function inheritSingleField(
   inherited: CssDocEntry,
   field: NonNullable<CssDocEntry["privateFields"]>[number],
   configuration: CssDocConfiguration,
+  providerId: string | undefined,
 ): void {
   if (copy[field] !== undefined) return;
   if (configuration.inheritancePolicy(field, false) === "local-only") return;
   copy[field] = inherited[field];
   if (copy[field] === undefined) return;
-  const parentSource = {
-    name: inherited.name,
-    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
-  };
-  const source = inherited.inheritedFields?.[field] ?? parentSource;
+  const parentSource = inheritedOrigin(inherited, undefined, providerId);
+  const source = inheritedOrigin(inherited, inherited.inheritedFields?.[field], providerId);
   copy.inheritedFields = { ...copy.inheritedFields, [field]: source };
   retainFieldPrivacy(copy, inherited, field);
   copy.inheritedFrom = parentSource;
@@ -63,13 +81,10 @@ function inheritedItem<
     private?: boolean;
     inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
   },
->(item: T, entry: CssDocEntry): T {
+>(item: T, entry: CssDocEntry, providerId: string | undefined): T {
   return {
     ...item,
-    inheritedFrom: item.inheritedFrom ?? {
-      name: entry.name,
-      ...(entry.source?.file ? { file: entry.source.file } : {}),
-    },
+    inheritedFrom: inheritedOrigin(entry, item.inheritedFrom, providerId),
     ...(entry.visibility === "internal" && !item.inheritedFrom ? { private: true } : {}),
   };
 }
@@ -79,18 +94,15 @@ function inheritExamples(
   copy: CssDocEntry,
   inherited: CssDocEntry,
   configuration: CssDocConfiguration,
+  providerId: string | undefined,
 ): void {
-  const source = {
-    name: inherited.name,
-    ...(inherited.source?.file ? { file: inherited.source.file } : {}),
-  };
   const examples = inherited.examples.map((example) => ({
-    ...inheritedItem(example, inherited),
+    ...inheritedItem(example, inherited, providerId),
     ...(example.prose
       ? {
           prose: {
             ...example.prose,
-            inheritedFrom: example.prose.inheritedFrom ?? source,
+            inheritedFrom: inheritedOrigin(inherited, example.prose.inheritedFrom, providerId),
             ...(inherited.visibility === "internal" && !example.inheritedFrom
               ? { private: true }
               : {}),
@@ -205,6 +217,7 @@ function inheritProse(
   entry: CssDocEntry,
   inherited: CssDocEntry,
   configuration: CssDocConfiguration,
+  providerId: string | undefined,
 ): void {
   if (!entry.prose && !inherited.prose) return;
   const local = entry.prose ?? [];
@@ -218,10 +231,11 @@ function inheritProse(
       if (inheritedBody.field === "remarks" && entry.remarks !== undefined) {
         delete inheritedBody.field;
       }
-      inheritedBody.inheritedFrom ??= {
-        name: inherited.name,
-        ...(inherited.source?.file ? { file: inherited.source.file } : {}),
-      };
+      inheritedBody.inheritedFrom = inheritedOrigin(
+        inherited,
+        inheritedBody.inheritedFrom,
+        providerId,
+      );
       return inheritedBody;
     });
   const prose = mergeRemarkProse(local, inheritedBodies, configuration);
@@ -246,12 +260,15 @@ function inheritProse(
  * @param entry - The child's local model.
  * @param inherited - The resolved base model.
  * @param configuration - Documentation inheritance policies.
+ * @param providerId - Consumer-side provider ID when the base belongs to a provider.
  * @returns A new entry containing the selected inherited documentation.
+ * @throws If nested provider provenance cannot be mapped into the consumer's scope.
  */
 export function mergeInheritedEntry(
   entry: CssDocEntry,
   inherited: CssDocEntry,
   configuration: CssDocConfiguration,
+  providerId?: string,
 ): CssDocEntry {
   const copy: CssDocEntry = { ...entry };
   for (const field of [
@@ -262,22 +279,22 @@ export function mergeInheritedEntry(
     "deprecated",
     "structureDescription",
   ] as const) {
-    inheritSingleField(copy, inherited, field, configuration);
+    inheritSingleField(copy, inherited, field, configuration, providerId);
   }
   for (const field of ["compat", "see", "tokenProse"] as const) {
     const policy = configuration.inheritancePolicy(field, true);
     copy[field] = mergeInheritedArray(
       copy[field] ?? [],
-      (inherited[field] ?? []).map((item) => inheritedItem(item, inherited)),
+      (inherited[field] ?? []).map((item) => inheritedItem(item, inherited, providerId)),
       policy,
     );
   }
-  inheritExamples(copy, inherited, configuration);
+  inheritExamples(copy, inherited, configuration, providerId);
   copy.related = mergeInheritedArray(
     copy.related,
-    inherited.related.map((item) => inheritedItem(item, inherited)),
+    inherited.related.map((item) => inheritedItem(item, inherited, providerId)),
     configuration.inheritancePolicy("related", true),
   );
-  inheritProse(copy, entry, inherited, configuration);
+  inheritProse(copy, entry, inherited, configuration, providerId);
   return copy;
 }

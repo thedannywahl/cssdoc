@@ -914,21 +914,25 @@ test("merges cross-source inheritance only when the whole chain resolves", () =>
   expect(first.recordInfo("child")?.entry.summary).toBeUndefined();
 });
 
-test("refuses provider inheritance until its prose provenance is preserved", () => {
+test("records provider identity for inherited prose", () => {
   const index = createIndex(
     "/** @component child\n * @extends provider(ui)::component:base\n */ .child {}",
     { deferInheritance: true },
   );
   const provider = createIndex("/** @component base - Provider. */ .base {}");
-  expect(() =>
-    mergeProjectInheritance(
-      {
-        workspace: { complete: true, sources: [{ index }] },
-        providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
-      },
-      new CssDocConfiguration(),
-    ),
-  ).toThrow('Cannot merge inheritance from provider "ui" without provenance.');
+  const merged = mergeProjectInheritance(
+    {
+      workspace: { complete: true, sources: [{ index }] },
+      providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
+    },
+    new CssDocConfiguration(),
+  );
+  const child = index.recordInfo("child");
+  if (!child) throw new Error("Missing child");
+  expect(merged.get(child)).toMatchObject({
+    entry: { inheritedFields: { summary: { name: "base", providerId: "ui" } } },
+    resolution: { status: "resolved", base: { providerId: "ui" } },
+  });
 });
 
 test("scope member resolution retains nested CSS occurrences and source spans", () => {
