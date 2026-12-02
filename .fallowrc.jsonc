@@ -83,6 +83,7 @@
     "scripts/fallow-audit.mts",
     "scripts/check-fallow-health-inputs.mts",
     "scripts/file-line-policy.mts",
+    "scripts/check-file-lines.mts",
     "scripts/check-coverage-ratchet.mts",
     "scripts/check-diff-coverage.mts",
     "scripts/summarize-coverage.mts",

@@ -7,7 +7,7 @@ on:
         description: Local analysis to report (no pilot is a required PR gate)
         required: true
         type: choice
-        options: [type-aware, css, security, mutation-core, mutation-regex]
+        options: [type-aware, css, security, file-lines, mutation-core, mutation-regex]
       base:
         description: Base commit/ref for the changed core grammar pilot
         default: HEAD~1
@@ -46,6 +46,9 @@ jobs:
       - name: Security candidates, not verified vulnerabilities
         if: inputs.analysis == 'security'
         run: vp run fallow:security --output-file .fallow-reports/security.json
+      - name: Advisory file lengths above 600 lines
+        if: inputs.analysis == 'file-lines'
+        run: vp exec fallow health --complexity --max-file-lines 600 --report-only --format json --quiet --output-file .fallow-reports/file-lines.json
       - name: Changed core grammar mutation pilot
         if: inputs.analysis == 'mutation-core'
         env:
