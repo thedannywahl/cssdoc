@@ -168,6 +168,7 @@ For rules that report on specific tags, add a parenthesized tag list to restrict
 `undocumented-surface(modifier, part)`. Tag names can include `@`, and aliases such as `@name`
 resolve to their canonical name. Unknown tags and tags that don't apply to the selected rule
 produce a `cssdoc-directive` diagnostic without broadening the suppression.
+For example, `invalid-surface-subject(cssproperty)` leaves invalid subjects on other tags visible.
 
 The directive suppresses the missing description on the next rule. Compare the warning without the
 directive with the suppressed example:

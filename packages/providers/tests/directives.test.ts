@@ -1,4 +1,5 @@
 import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
+import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -7,6 +8,7 @@ import {
   highlightDirectives,
   parseDirectives,
 } from "../src/directives.ts";
+import { lintModel } from "../src/index.ts";
 import type { Diagnostic } from "../src/types.ts";
 
 function diagnostic(rule: string, line?: number, tag?: string): Diagnostic {
@@ -29,6 +31,38 @@ test("scoped directives preserve the exact scope of generic 1.0 rules", () => {
   const part = diagnostic("undocumented-surface", 2, "part");
   const modifier = diagnostic("undocumented-surface", 2, "modifier");
   expect(applyDirectives([part, modifier], source)).toEqual([modifier]);
+});
+
+test("scoped invalid-subject suppression retains diagnostics for other authored tags", () => {
+  const source = `/* cssdoc-disable invalid-surface-subject(cssproperty) */
+/** @component card - Card.
+ * @cssproperty -- - Invalid property.
+ * @element ??? - Invalid element.
+ */
+.card {}`;
+  const violations = lintModel(createIndex(source)).filter(
+    ({ rule }) => rule === "invalid-surface-subject",
+  );
+  expect(violations.map(({ tag }) => tag)).toEqual(["element", "cssproperty"]);
+  expect(applyDirectives(violations, source).map(({ tag }) => tag)).toEqual(["element"]);
+});
+
+test.each([
+  ["conflicting-annotation-definition", "annotation"],
+  ["conflicting-token-description", "token"],
+  ["property-descriptor-conflict", "cssproperty"],
+  ["modifier-guidance-mismatch", "remarks"],
+  ["public-ref-to-private-annotation", "ref"],
+] as const)("%s accepts its authored tag scope", (rule, tag) => {
+  const source = `/* cssdoc-disable-next-line ${rule}(${tag}) */\n.card {}`;
+  expect(applyDirectives([diagnostic(rule, 2, tag)], source)).toEqual([]);
+  expect(
+    completeDirectiveTags(
+      `/* cssdoc-disable ${rule}(`,
+      `/* cssdoc-disable ${rule}(`.length,
+      new CssDocConfiguration(),
+    )?.tags,
+  ).toEqual([tag]);
 });
 
 test("legacy rule names require migration rather than suppressing diagnostics", () => {
