@@ -29,8 +29,7 @@ const CSS = `
 @property --button-radius { syntax: "<length>"; inherits: false; }
 
 /**
- * @utility spacing
- * @summary Margin helpers.
+ * @utility spacing - Margin helpers.
  */
 .m-sm { margin: 0.5rem; }
 `;
@@ -146,8 +145,7 @@ test("summarizes each facet on one line and marks the utility kind", () => {
 });
 
 test("projects private links in llms output", () => {
-  const css = `/** @component visible
- * @summary See {@link component:card}.
+  const css = `/** @component visible - See {@link component:card}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
   const index = createIndex(css);
@@ -158,8 +156,7 @@ test("projects private links in llms output", () => {
 });
 
 test("private-link labels stay plain and escaped in llms Markdown", () => {
-  const css = `/** @component visible
- * @summary Read {@link component:card | <tag>{{secret}}}.
+  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
   const index = createIndex(css);

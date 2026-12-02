@@ -120,8 +120,7 @@ test.each([
 });
 
 test("full record hover renders the available CSS facets", () => {
-  const index = createIndex(`/** @component card
- * @summary A card.
+  const index = createIndex(`/** @component card - A card.
  * @csspart icon - Icon.
  * @pseudo ::before - Decoration.
  * @cssstate pending - Pending.
@@ -399,8 +398,7 @@ test("validates property values and resolves custom function documentation", () 
 });
 
 test("custom hover sections show requested empty fields and omit disabled content", () => {
-  const index = createIndex(`/** @component card
- * @summary A card.
+  const index = createIndex(`/** @component card - A card.
  * @deprecated Use panel.
  * @example - Example content.
  */
@@ -514,10 +512,9 @@ test("structure recognizes aliased part selectors and skips name checks for non-
 });
 
 test("compact and full hovers preserve internal release and deprecation details", () => {
-  const index = createIndex(`/** @component card {@private}
+  const index = createIndex(`/** @component card {@private} - Internal card.
  * @stage beta
  * @since 1.2.0
- * @summary Internal card.
  * @deprecated Use panel.
  * @cssstate :disabled - Disabled.
  * @property --tone - Tone.

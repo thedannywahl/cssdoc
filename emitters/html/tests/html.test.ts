@@ -129,8 +129,7 @@ test("private example links project to plain legacy-example text", () => {
 });
 
 test("private-link labels stay escaped HTML text", () => {
-  const css = `/** @component visible
- * @summary Read {@link component:card | <tag>{{secret}}}.
+  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
   const index = createIndex(css);

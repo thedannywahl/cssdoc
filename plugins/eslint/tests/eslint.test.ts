@@ -39,8 +39,7 @@ test("the recommended config reports doc-hygiene violations on a .css file", () 
 test("a fully documented stylesheet produces no messages", () => {
   const clean = `
 /**
- * @component chip
- * @summary - A small labelled tag.
+ * @component chip - A small labelled tag.
  * @modifier chip--color-info — Informational.
  */
 .chip { color: red; }
@@ -63,7 +62,7 @@ test("the two severity rules share one lint pass and release it after each run",
   try {
     const linter = new Linter();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
-    expect(spy).toHaveBeenCalledOnce();
+    expect(spy).toHaveBeenCalledTimes(1);
     linter.verify(CSS, plugin.configs.recommended, "test.css");
     expect(spy).toHaveBeenCalledTimes(2);
   } finally {

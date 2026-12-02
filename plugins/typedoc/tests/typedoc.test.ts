@@ -346,9 +346,8 @@ const GROUP_CSS = `
 .button {}
 
 /**
- * @utility stacking
+ * @utility stacking - Depth utilities.
  * @group Plugins
- * @summary Depth utilities.
  */
 .stacking {}
 `;

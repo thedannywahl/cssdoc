@@ -513,8 +513,7 @@ const CROSS_HOST_FILES = [
     path: "docs/card.css",
     source: [
       "/* cssdoc-expect-error missing-summary */",
-      "/** @component documented",
-      " * @summary - A documented card.",
+      "/** @component documented - A documented card.",
       " */",
       ".documented {}",
     ].join("\n"),
@@ -542,8 +541,7 @@ const CROSS_HOST_FILES = [
   {
     path: "directive-scoped.css",
     source: [
-      "/** @component card",
-      " * @summary - A card.",
+      "/** @component card - A card.",
       " */",
       ".card {}",
       "/* cssdoc-disable-next-line undocumented-surface(modifier) */",

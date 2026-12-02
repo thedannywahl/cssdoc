@@ -2254,8 +2254,7 @@ test(":is() co-location emits reference-not-found when the class is a utility, n
     " */",
     ".shell {}",
     "/**",
-    " * @utility pfx-layout",
-    " * @summary A utility.",
+    " * @utility pfx-layout - A utility.",
     " */",
     ".pfx-layout {}",
   ].join("\n");
@@ -2892,8 +2891,7 @@ test("duplicate record ids flag same-kind as error and cross-kind as warning", (
     " */",
     ".badge-alt {}",
     "/**",
-    " * @utility badge",
-    " * @summary A badge utility.",
+    " * @utility badge - A badge utility.",
     " */",
     ".badge-layout {}",
   ].join("\n");
@@ -2924,8 +2922,7 @@ test("structure record refs flag unknown and ambiguous records", () => {
     " */",
     ".badge {}",
     "/**",
-    " * @utility badge",
-    " * @summary Badge utility.",
+    " * @utility badge - Badge utility.",
     " */",
     ".badge-layout {}",
   ].join("\n");
@@ -2954,8 +2951,7 @@ test("typed structure record refs resolve by kind", () => {
     " */",
     ".badge {}",
     "/**",
-    " * @utility badge",
-    " * @summary Badge utility.",
+    " * @utility badge - Badge utility.",
     " */",
     ".badge-layout {}",
   ].join("\n");
@@ -2980,8 +2976,7 @@ test("typed structure refs flag mismatched kinds", () => {
     " */",
     ".shell {}",
     "/**",
-    " * @utility frame",
-    " * @summary A frame utility.",
+    " * @utility frame - A frame utility.",
     " */",
     ".frame {}",
   ].join("\n");
@@ -3857,8 +3852,7 @@ test("component hover card: full renders every present facet, compact shows coun
 
 test("portable component hovers retain sections and examples without VS Code markup", () => {
   const idx = createIndex(`
-/** @component button
- * @summary Click to submit.
+/** @component button - Click to submit.
  * @modifier button--quiet — A quieter action.
  * @example -
  * \`\`\`html

@@ -4172,10 +4172,9 @@ test("a dotted @component name implies @memberOf its immediate parent", () => {
 test("issue #30: a memberOf record scoped under its parent's @scope doesn't flag its own base class as an undocumented part", () => {
   const css = [
     "/**",
-    " * @component menu.item",
+    " * @component menu.item - A menu entry.",
     " * @memberOf menu",
     " * @selector .item",
-    " * @summary A menu entry.",
     " */",
     "@scope (.pfx-menu) {",
     "  :scope > .item {",

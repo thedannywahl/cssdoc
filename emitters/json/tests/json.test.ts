@@ -46,8 +46,7 @@ function snapshot(entries: readonly unknown[]): unknown {
 }
 
 test("public JSON projects private links before aggregate, record, and index output", () => {
-  const css = `/** @component visible
- * @summary Read {@link secret | **Authored**} and {@link secret}.
+  const css = `/** @component visible - Read {@link secret | **Authored**} and {@link secret}.
  * @remarks - Read {@link other} as well.
  * @example docs - {@link secret | [literal](https://example.test)}
  */ .visible {}
@@ -423,7 +422,7 @@ test("public JSON removes private examples while preserving public labels", () =
  * @example docs - First.
  * @example secret {@private} - Sensitive example.
  * @remarks todo - Private work item.
- * @summary {@private} - Private summary.
+ * @remarks {@private} - Private details.
  * @example demo - Last.
  */
 .button {}
@@ -436,7 +435,7 @@ test("public JSON removes private examples while preserving public labels", () =
   expect(JSON.stringify(publicModel)).not.toContain("Sensitive");
   expect(JSON.stringify(publicModel)).not.toContain("secret");
   expect(JSON.stringify(publicModel)).not.toContain("Private work item");
-  expect(JSON.stringify(publicModel)).not.toContain("Private summary");
+  expect(JSON.stringify(publicModel)).not.toContain("Private details");
   expect(publicModel[0].examples.map((example) => example.prose?.text)).toEqual([
     "First.",
     "Last.",

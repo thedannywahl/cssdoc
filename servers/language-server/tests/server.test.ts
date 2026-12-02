@@ -196,7 +196,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -958,8 +958,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
 });
 
 const incompleteProviderSource = `/**
- * @component host
- * @summary - Host component.
+ * @component host - Host component.
  * @member vendor
  * @member ghost
  * @structure

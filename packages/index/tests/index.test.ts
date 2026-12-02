@@ -253,8 +253,7 @@ test("an index can retain local documentation for project-wide inheritance resol
 });
 
 test("snapshot projection keeps private targets in its lookup and respects explicit incompleteness", () => {
-  const index = createIndex(`/** @component public
- * @summary See {@link secret | hidden label}.
+  const index = createIndex(`/** @component public - See {@link secret | hidden label}.
  */ .public {}
  /** @component secret {@private} */ .secret {}`);
   const { entries } = index;
@@ -325,8 +324,7 @@ test("public model projection removes private targets from mirrored prose withou
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "markdown" });
   const index = createIndex(
-    `/** @component public
- * @summary See {@link secret | **private label**}.
+    `/** @component public - See {@link secret | **private label**}.
  * @remarks - Use {@link secret} and \`{@link secret}\`.
  * @example docs - Example {@link secret | [link](https://example.test)}
  * @example {@private} - Hidden.
@@ -346,6 +344,7 @@ test("public model projection removes private targets from mirrored prose withou
     "Example [link](https://example.test)",
   ]);
   expect(projected[0].prose?.map((body) => body.text)).toEqual([
+    "See **private label**.",
     "Use reference and `{@link secret}`.",
   ]);
   expect(projected[0].examples[0].prose?.text).toBe("Example [link](https://example.test)");
@@ -1909,8 +1908,7 @@ test("createIndex preserves same-name records across kinds", () => {
       " */",
       ".badge {}",
       "/**",
-      " * @utility badge",
-      " * @summary Badge utility.",
+      " * @utility badge - Badge utility.",
       " */",
       ".badge-layout {}",
     ].join("\n"),

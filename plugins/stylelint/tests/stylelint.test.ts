@@ -79,7 +79,7 @@ test.each([
 test("the rule reports doc-hygiene violations from lint-core", async () => {
   const warnings = await lint(CSS);
   const texts = warnings.map((w) => w.text);
-  // button has no @summary; -size-sm has no @modifier description.
+  // button has no summary; -size-sm has no @modifier description.
   expect(texts.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(texts.some((t) => t.includes("undocumented-surface") && t.includes("-size-sm"))).toBe(
     true,
@@ -234,8 +234,7 @@ test("invalid secondary options are reported without running cssdoc diagnostics"
 test("a fully documented stylesheet produces no warnings", async () => {
   const clean = `
 /**
- * @component chip
- * @summary - A small labelled tag.
+ * @component chip - A small labelled tag.
  * @modifier -color-info — Informational.
  */
 .chip { color: red; }
@@ -254,16 +253,15 @@ test("undocumented-surface points at the offending CSS rule, not the whole file"
 test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", async () => {
   const css = `
 /**
- * @component chip
- * @summary - A small labelled tag.
+ * @component chip - A small labelled tag.
  * @modifier -color-nope — Doesn't exist in any selector.
  */
 .chip { color: green; }
 `;
   const warnings = await lintRanged(css);
   const w = warnings.find((x) => x.text.includes("surface-not-found"));
-  expect(w?.line).toBe(5); // the `@modifier -color-nope` line
-  expect(w?.endLine).toBe(5);
+  expect(w?.line).toBe(4); // the `@modifier -color-nope` line
+  expect(w?.endLine).toBe(4);
 });
 
 const lintWith = async (code: string, customSyntax: string): Promise<string[]> => {
@@ -290,7 +288,7 @@ test("lints a Vue <style> block through postcss-html (comment inside the block)"
 .btn.-size-sm { font-size: small; }
 </style>`;
   const warnings = await lintWith(vue, "postcss-html");
-  // btn has no @summary; -size-sm is used but undocumented.
+  // btn has no summary; -size-sm is used but undocumented.
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(warnings.some((t) => t.includes("undocumented-surface"))).toBe(true);
 });
