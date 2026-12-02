@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
   onChange: vi.fn(),
+  appendLine: vi.fn(),
   editors: [],
   clients: [],
 }));
@@ -33,8 +34,17 @@ vi.mock(import("vscode-languageclient/node"), () => ({
     }
     start = mocks.start;
     stop = mocks.stop;
+    outputChannel = { appendLine: mocks.appendLine };
   },
 }));
+
+function extensionContext(asAbsolutePath = (path) => path) {
+  return {
+    asAbsolutePath,
+    extension: { packageJSON: { cssdoc: { serverVersion: "1.0.0-beta.1" } } },
+    subscriptions: [],
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,9 +55,10 @@ beforeEach(() => {
 test("activates the IPC client and formats CSS comments on document changes", async () => {
   const dispose = { dispose: vi.fn() };
   mocks.onChange.mockReturnValue(dispose);
-  const context = { asAbsolutePath: (path) => `/extension/${path}`, subscriptions: [] };
+  const context = extensionContext((path) => `/extension/${path}`);
   await activate(context);
   expect(mocks.start).toHaveBeenCalledWith();
+  expect(mocks.appendLine).toHaveBeenCalledWith("Bundled CSS language server: 1.0.0-beta.1");
   expect(mocks.clients[0].args[2].run.module).toBe("/extension/dist/server.cjs");
   expect(mocks.clients[0].args[3].initializationOptions.hoverPresentation).toBe("vscode");
   expect(context.subscriptions).toEqual([dispose]);
@@ -67,7 +78,7 @@ test("activates the IPC client and formats CSS comments on document changes", as
 });
 
 test("ignores unsupported or invisible documents and leaves clean comments alone", async () => {
-  await activate({ asAbsolutePath: (path) => path, subscriptions: [] });
+  await activate(extensionContext());
   const onChange = mocks.onChange.mock.calls[0][0];
   const edit = vi.fn();
   const document = { languageId: "javascript", getText: () => "/** @component card" };
@@ -83,7 +94,7 @@ test("ignores unsupported or invisible documents and leaves clean comments alone
 });
 
 test("reports edit failures and permits later document changes", async () => {
-  await activate({ asAbsolutePath: (path) => path, subscriptions: [] });
+  await activate(extensionContext());
   const onChange = mocks.onChange.mock.calls[0][0];
   const document = {
     languageId: "less",
@@ -104,4 +115,13 @@ test("reports edit failures and permits later document changes", async () => {
   } finally {
     log.mockRestore();
   }
+});
+
+test("rejects a manifest without the bundled server version", async () => {
+  const context = extensionContext();
+  context.extension.packageJSON = {};
+  await expect(activate(context)).rejects.toThrow(
+    "Missing bundled CSS language server version in the extension manifest",
+  );
+  expect(mocks.start).not.toHaveBeenCalled();
 });
