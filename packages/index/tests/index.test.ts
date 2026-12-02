@@ -18,12 +18,86 @@ import {
   resolveInheritanceGraph,
   resolveMediaMemberReference,
   resolveNamedMemberReference,
+  resolveProseLinks,
   resolveRecordReference,
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
   resolveTargetedModifierRemarks,
 } from "../src/index.ts";
+
+test("resolves prose links with source offsets and explicit incomplete or ambiguous results", () => {
+  const first = createIndex(
+    "/** @component card */ .card {}\n/** @component duplicate */ .duplicate {}",
+  );
+  const second = createIndex("/** @component duplicate */ .duplicate {}");
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        { index: first, sourceKey: "first.css" },
+        { index: second, sourceKey: "second.css" },
+      ],
+    },
+  };
+  const text = [
+    "😀 {@link card | A card} {@link duplicate} {@link absent}",
+    '{@link url("https://example.com") | Guide}',
+    "`{@link hidden}` {@link missing#bogus(x)}",
+  ].join("\r\n");
+  const result = resolveProseLinks(text, "markdown", lookup);
+  expect(result.links.map((link) => link.status)).toEqual([
+    "resolved",
+    "ambiguous",
+    "missing",
+    "resolved",
+  ]);
+  expect(result.links.map((link) => link.label)).toEqual([
+    "A card",
+    "duplicate",
+    "absent",
+    "Guide",
+  ]);
+  expect(result.links.map((link) => text.slice(link.start, link.end))).toEqual([
+    "{@link card | A card}",
+    "{@link duplicate}",
+    "{@link absent}",
+    '{@link url("https://example.com") | Guide}',
+  ]);
+  expect(result.links[3].target).toEqual({ url: "https://example.com" });
+  expect(result.invalid).toHaveLength(1);
+  expect(text.slice(result.invalid[0].start, result.invalid[0].end)).toBe(
+    "{@link missing#bogus(x)}",
+  );
+  expect(
+    resolveProseLinks("{@link absent}", "plain", {
+      ...lookup,
+      workspace: { ...lookup.workspace, complete: false },
+    }).links[0].status,
+  ).toBe("unavailable");
+});
+
+test("resolves provider-qualified and typed member links without accepting unsafe URLs", () => {
+  const provider = createIndex("/** @component card\n * @slot action - Action.\n */ .card {}");
+  const lookup = {
+    workspace: { complete: true, sources: [] },
+    providers: new Map([
+      ["ui", { complete: true, sources: [{ index: provider, membersComplete: true }] }],
+    ]),
+  };
+  const result = resolveProseLinks(
+    '{@link provider(ui)::component:card#slot(action)} {@link url("javascript:alert(1)") | Bad}',
+    "plain",
+    lookup,
+  );
+  expect(result.links).toHaveLength(1);
+  expect(result.links[0]).toMatchObject({
+    label: "action",
+    status: "resolved",
+    target: { scope: { kind: "provider", providerId: "ui" }, member: { kind: "slot" } },
+  });
+  expect(result.invalid.map((item) => item.error)).toEqual(["invalid-url"]);
+});
 
 const CSS = `
 /**

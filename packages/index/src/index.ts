@@ -97,7 +97,12 @@ export {
 export type { TargetedModifierRemark, TargetedModifierRemarks } from "./reference.ts";
 export { resolveInheritanceGraph } from "./inheritance.ts";
 export type { InheritanceResolution } from "./inheritance.ts";
-export { projectPrivateLinksInLookup, referenceVisibility } from "./projection.ts";
+export {
+  projectPrivateLinksInLookup,
+  referenceVisibility,
+  resolveProseLinks,
+} from "./projection.ts";
+export type { InvalidProseLink, ResolvedProseLink } from "./projection.ts";
 export { projectPublicModel } from "./public-model.ts";
 export type { PublicModelOptions, PublicProseContext } from "./public-model.ts";
 

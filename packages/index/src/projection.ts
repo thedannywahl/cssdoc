@@ -1,5 +1,16 @@
-import type { CssDocConfiguration, CssDocReference } from "@cssdoc/core";
-import { projectPrivateLinks, type PublicProseProjection } from "@cssdoc/core/prose";
+import { CssDocConfiguration, type CssDocReference } from "@cssdoc/core";
+import {
+  fencedProseRanges,
+  parseInlineLink,
+  parseReference,
+  scanInlineTagsOutsideCode,
+  type InlineTag,
+} from "@cssdoc/core/lite";
+import {
+  markdownCodeRanges,
+  projectPrivateLinks,
+  type PublicProseProjection,
+} from "@cssdoc/core/prose";
 
 import {
   resolveContainerMemberReference,
@@ -32,6 +43,98 @@ function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLo
     default:
       return resolveNamedMemberReference(reference, lookup);
   }
+}
+
+/** A link resolved in the context of its authored prose. Offsets are UTF-16. */
+export interface ResolvedProseLink {
+  /** Inclusive offset of the inline tag within its prose. */
+  start: number;
+  /** Exclusive offset of the inline tag within its prose. */
+  end: number;
+  /** Authored label or default display text. */
+  label: string;
+  /** Portable record reference or URL, without a renderer-specific href. */
+  target: CssDocReference | { url: string };
+  /** Resolution outcome within the supplied lookup. */
+  status: "resolved" | "missing" | "ambiguous" | "unavailable";
+}
+
+/** A link whose authored syntax could not be represented as a structured target. */
+export interface InvalidProseLink {
+  /** Inclusive offset of the invalid inline tag. */
+  start: number;
+  /** Exclusive offset of the invalid inline tag. */
+  end: number;
+  /** Syntax or target error suitable for a diagnostic. */
+  error: string;
+}
+
+/** Resolves one parsed tag or retains its invalid syntax for diagnostics. */
+function resolveProseLink(
+  text: string,
+  tag: InlineTag,
+  lookup: ReferenceLookup,
+): { link: ResolvedProseLink } | { invalid: InvalidProseLink } {
+  const range = { start: tag.start, end: tag.end };
+  const link = parseInlineLink(text, tag);
+  if (!link.ok) return { invalid: { ...range, error: link.error } };
+  if (link.target.kind === "url") {
+    return {
+      link: {
+        ...range,
+        label: link.label ?? link.target.value,
+        target: { url: link.target.value },
+        status: "resolved",
+      },
+    };
+  }
+  const parsed = parseReference(link.target.value);
+  if (!parsed.ok) return { invalid: { ...range, error: parsed.error } };
+  const { reference } = parsed;
+  const result = reference.member
+    ? resolveVisibilityMember(reference, lookup)
+    : resolveRecordReference(reference, lookup);
+  if (result.status === "invalid-subject") {
+    return { invalid: { ...range, error: result.status } };
+  }
+  return {
+    link: {
+      ...range,
+      label: link.label ?? reference.member?.subject.trim() ?? reference.name,
+      target: reference,
+      status: result.status,
+    },
+  };
+}
+
+/**
+ * Resolve links once in their original lookup context, preserving offsets and invalid syntax.
+ *
+ * This is an authoring result, not a public projection: callers must still remove private targets.
+ *
+ * @param text - Authored prose.
+ * @param mode - Effective prose mode.
+ * @param lookup - Original source and provider scopes.
+ * @param configuration - Active inline-tag vocabulary.
+ * @returns Resolved links and invalid link syntax.
+ */
+export function resolveProseLinks(
+  text: string,
+  mode: "plain" | "markdown",
+  lookup: ReferenceLookup,
+  configuration: CssDocConfiguration = new CssDocConfiguration(),
+): { links: ResolvedProseLink[]; invalid: InvalidProseLink[] } {
+  const protectedRanges =
+    mode === "markdown" ? markdownCodeRanges(text, configuration) : fencedProseRanges(text);
+  const links: ResolvedProseLink[] = [];
+  const invalid: InvalidProseLink[] = [];
+  for (const tag of scanInlineTagsOutsideCode(text, protectedRanges, configuration)) {
+    if (tag.tag !== "link") continue;
+    const result = resolveProseLink(text, tag, lookup);
+    if ("link" in result) links.push(result.link);
+    else invalid.push(result.invalid);
+  }
+  return { links, invalid };
 }
 
 /** Resolves record visibility, treating unresolved record-like names as unavailable. */
