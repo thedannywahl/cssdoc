@@ -183,12 +183,17 @@ The CLI also provides `cssdoc resolve-migration` to record a reviewed file in a 
 ## Provider models
 
 `resolveProviders(configFile)` loads the providers declared in `cssdoc.json`. CSS providers use their
-own configuration; JSON providers accept a `CssDocEntry[]` or a `{ "entries": [...] }` manifest.
+own configuration; JSON providers require a versioned model snapshot.
 The loader validates every entry with the ArkType definitions in `@cssdoc/core/schema` before applying
 prefix rewrites or registering cross-links. Invalid models contribute no entries or links and
 produce a message with the provider path and schema error location. Other providers still load.
 `resolveProvidersOrThrow(configFile)` rejects a resolution with any messages, for hosts that can't
 lint reliably with an incomplete provider set.
+
+`loadProject(configFile)` indexes the configured sources separately, resolves inheritance and prose
+links, and returns source-aware lookups and resolution outcomes. Its records are an authoring view:
+apply public projection with the returned `lookupFor` before publishing them. Nested provider
+provenance that can't be mapped into the consumer's scope is rejected.
 
 ## License
 
