@@ -42,7 +42,7 @@ type LintRuleGroupId = keyof typeof sections;
 const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]> = {
   "alias-requires-canonical": [
     "doc-comments",
-    "An `@alias` modifier has no canonical target, such as a `{@link}` reference.",
+    "An aliased modifier has no canonical target in `{@alias}` metadata.",
   ],
   "component-name-case": [
     "selectors-and-class-usage",
@@ -59,7 +59,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   "deprecated-modifier": ["selectors-and-class-usage", "A consumer uses a deprecated modifier."],
   "deprecated-requires-canonical": [
     "doc-comments",
-    "A deprecated modifier has neither a canonical replacement via `{@link}` nor a note.",
+    "A deprecated modifier has neither a `{@replacement}` target nor a note.",
   ],
   "disallowed-element": [
     "selectors-and-class-usage",
@@ -85,10 +85,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
     "properties-and-values",
     "Custom property value doesn't match declared syntax.",
   ],
-  "missing-summary": [
-    "doc-comments",
-    "A record lacks a summary in its header or legacy `@summary` tag.",
-  ],
+  "missing-summary": ["doc-comments", "A record lacks a summary in its header."],
   "unknown-release-stage": [
     "doc-comments",
     "An `@stage` value isn't among the configured release stages.",
@@ -111,7 +108,7 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "unknown-annotation-ref": [
     "doc-comments",
-    "`@ref` doesn't match an `@annotations` entry in the record.",
+    "`@ref` doesn't match an `@annotation` entry in the record.",
   ],
   "unknown-custom-property": [
     "properties-and-values",
@@ -201,15 +198,11 @@ const descriptions: Record<RuleId, [group: LintRuleGroupId, description: string]
   ],
   "property-descriptor-conflict": [
     "properties-and-values",
-    "An authored `@cssproperty` descriptor conflicts with its CSS `@property` registration.",
+    "An authored `@property` descriptor conflicts with its CSS `@property` registration.",
   ],
   "public-ref-to-private-annotation": [
     "doc-comments",
     "A public reference targets an annotation marked private.",
-  ],
-  "record-summary-conflict": [
-    "doc-comments",
-    "Record-header prose and the legacy `@summary` tag provide different summaries.",
   ],
   "record-deprecation-requires-replacement": [
     "doc-comments",

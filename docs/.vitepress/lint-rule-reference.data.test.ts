@@ -15,6 +15,7 @@ test("the lint reference lists each rule once with its configured default", () =
     expect(rule.descriptionHtml).not.toBe("");
   }
   expect(rules.find((rule) => rule.name === "missing-summary")?.descriptionHtml).toContain(
-    "<code>@summary</code>",
+    "summary in its header",
   );
+  expect(rules.map((rule) => rule.name)).not.toContain("record-summary-conflict");
 });

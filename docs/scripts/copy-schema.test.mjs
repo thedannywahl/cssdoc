@@ -113,7 +113,10 @@ test("release snapshots and preview schemas validate their own models and config
       const ajv = new Ajv({ strict: false });
       const validateModel = ajv.compile(readSchema("model"));
       const validateConfig = ajv.compile(readSchema("cssdoc"));
-      const entries = serialized(parse(css));
+      const source =
+        version === "next" ? "/** @component button - A button. */\n.button { color: red; }" : css;
+      const entries = serialized(parse(source));
+      expect(entries[0].summary.trim()).toBe("A button.");
       const model =
         version === "next" ? { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries } : entries;
       expect(validateModel(model)).toBe(true);
