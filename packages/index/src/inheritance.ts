@@ -1,3 +1,4 @@
+import { mergeInheritedEntry, type CssDocConfiguration, type CssDocEntry } from "@cssdoc/core";
 import { parseReference } from "@cssdoc/core/lite";
 
 import type { RecordInfo } from "./index.ts";
@@ -46,6 +47,46 @@ export function resolveInheritanceGraph(
   };
   for (const record of roots) resolve(record);
   return resolved;
+}
+
+/**
+ * Merge authoring records after verifying their complete inheritance chains.
+ *
+ * Provider inheritance is rejected until the merged model can retain provider identity for every
+ * inherited prose item.
+ *
+ * @param lookup - Project and provider indexes with explicit completeness.
+ * @param configuration - Inheritance policies for the workspace.
+ * @returns Authoring entries and their resolution keyed by the original workspace records.
+ * @throws If a record inherits from a provider.
+ */
+export function mergeProjectInheritance(
+  lookup: ReferenceLookup,
+  configuration: CssDocConfiguration,
+): ReadonlyMap<RecordInfo, { entry: CssDocEntry; resolution: InheritanceResolution }> {
+  const graph = resolveInheritanceGraph(lookup);
+  const merged = new Map<RecordInfo, { entry: CssDocEntry; resolution: InheritanceResolution }>();
+  const merge = (record: RecordInfo) => {
+    const cached = merged.get(record);
+    if (cached) return cached;
+    const resolution = graph.get(record);
+    if (!resolution) throw new Error(`Missing inheritance resolution for "${record.entry.name}".`);
+    let { entry } = record;
+    if (resolution.status === "resolved" && resolution.base) {
+      const { base } = resolution;
+      if (base.providerId !== undefined) {
+        throw new Error(
+          `Cannot merge inheritance from provider "${base.providerId}" without provenance.`,
+        );
+      }
+      entry = mergeInheritedEntry(entry, merge(base.record).entry, configuration);
+    }
+    const result = { entry, resolution };
+    merged.set(record, result);
+    return result;
+  };
+  for (const record of graph.keys()) merge(record);
+  return merged;
 }
 
 /** Resolves one edge and verifies every local ancestor before accepting it. */

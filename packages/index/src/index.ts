@@ -95,7 +95,7 @@ export {
   validateSelectorMemberSubject,
 } from "./reference.ts";
 export type { TargetedModifierRemark, TargetedModifierRemarks } from "./reference.ts";
-export { resolveInheritanceGraph } from "./inheritance.ts";
+export { mergeProjectInheritance, resolveInheritanceGraph } from "./inheritance.ts";
 export type { InheritanceResolution } from "./inheritance.ts";
 export {
   projectPrivateLinksInLookup,

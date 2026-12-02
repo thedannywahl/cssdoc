@@ -10,6 +10,7 @@ import {
   cssValueSites,
   indexFromEntries,
   memberKey,
+  mergeProjectInheritance,
   projectPublicModel,
   projectPublicSnapshot,
   projectPrivateLinksInLookup,
@@ -824,6 +825,13 @@ test("inheritance graph rejects cycles, ambiguities, and incomplete scopes", () 
   expect(status("b")).toBe("cycle");
   expect(status("ambiguous")).toBe("ambiguous");
   expect(status("unknown")).toBe("missing");
+  const merged = mergeProjectInheritance({ workspace }, new CssDocConfiguration());
+  for (const name of ["a", "b", "ambiguous", "unknown"]) {
+    const record = index.recordInfo(name);
+    if (!record) throw new Error(`Missing record: ${name}`);
+    expect(merged.get(record)?.entry).toBe(record.entry);
+    expect(merged.get(record)?.resolution.status).toBe(status(name));
+  }
   const incomplete = resolveInheritanceGraph({ workspace: { ...workspace, complete: false } });
   const unknown = index.recordInfo("unknown");
   if (!unknown) throw new Error("Missing record: unknown");
@@ -853,6 +861,74 @@ test("inheritance graph treats provider snapshots as resolved leaves", () => {
     status: "resolved",
     base: { providerId: "ui", record: { entry: { name: "base" } } },
   });
+});
+
+test("merges cross-source inheritance only when the whole chain resolves", () => {
+  const first = createIndex(
+    `/** @component parent
+ * @extends source("second.css")::component:base
+ */ .parent {}
+/** @component child
+ * @extends parent
+ */ .child {}
+/** @component broken
+ * @extends absent
+ */ .broken {}
+/** @component dependent - Local.
+ * @extends broken
+ */ .dependent {}`,
+    { file: "first.css", deferInheritance: true },
+  );
+  const second = createIndex("/** @component base - Base. */ .base {}", {
+    file: "second.css",
+    deferInheritance: true,
+  });
+  const merged = mergeProjectInheritance(
+    {
+      workspace: {
+        complete: true,
+        sources: [
+          { index: first, sourceKey: "first.css" },
+          { index: second, sourceKey: "second.css" },
+        ],
+      },
+    },
+    new CssDocConfiguration(),
+  );
+  const get = (name: string) => {
+    const record = first.recordInfo(name);
+    if (!record) throw new Error(`Missing record: ${name}`);
+    return merged.get(record);
+  };
+  expect(get("child")).toMatchObject({
+    entry: {
+      summary: "Base. ",
+      inheritedFields: { summary: { name: "base", file: "second.css" } },
+    },
+    resolution: { status: "resolved" },
+  });
+  expect(get("dependent")).toMatchObject({
+    entry: { summary: "Local." },
+    resolution: { status: "missing" },
+  });
+  expect(first.recordInfo("child")?.entry.summary).toBeUndefined();
+});
+
+test("refuses provider inheritance until its prose provenance is preserved", () => {
+  const index = createIndex(
+    "/** @component child\n * @extends provider(ui)::component:base\n */ .child {}",
+    { deferInheritance: true },
+  );
+  const provider = createIndex("/** @component base - Provider. */ .base {}");
+  expect(() =>
+    mergeProjectInheritance(
+      {
+        workspace: { complete: true, sources: [{ index }] },
+        providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
+      },
+      new CssDocConfiguration(),
+    ),
+  ).toThrow('Cannot merge inheritance from provider "ui" without provenance.');
 });
 
 test("scope member resolution retains nested CSS occurrences and source spans", () => {
