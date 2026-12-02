@@ -18,6 +18,7 @@ import {
   htmlCustomData,
   writeVscodeCustomData,
 } from "../../../generators/vscode-custom-data/src/index.ts";
+import { emitCssApi } from "../../../plugins/typedoc/src/emit.ts";
 import { hoverForClass } from "../../providers/src/index.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../src/project-inputs.ts";
@@ -42,8 +43,10 @@ test.each([
       const html = buildHtml({ project, outDir: join(outDir, "html") });
       const json = renderJson(project);
       const llms = renderLlms(project);
+      const typedoc = emitCssApi({ project, outputDirectory: join(outDir, "typedoc") });
       expect(markdown.entries.map((entry) => entry.name)).toEqual([name]);
       expect(html.entries).toEqual(markdown.entries);
+      expect(typedoc.entries).toEqual(markdown.entries);
       const serializedEntries = JSON.stringify(markdown.entries);
       const expectedEntries: unknown = JSON.parse(serializedEntries);
       expect(JSON.parse(json)).toMatchObject({ entries: expectedEntries });
@@ -52,15 +55,105 @@ test.each([
         readFileSync(html.pages[0], "utf8"),
         json,
         llms,
+        readFileSync(typedoc.pages[0], "utf8"),
       ]) {
         expect(output).toContain(summary);
         expect(output).toContain(property);
       }
+      const cem = toCem(project);
+      const htmlData = htmlCustomData(project);
+      expect(cem.modules[0].declarations[0].description).toContain(summary);
+      expect(htmlData.globalAttributes[0].values[0].description).toContain(summary);
+      const { index } = project.workspace.sources[0];
+      expect(hoverForClass(name, name, index, "full")?.contents.includes(summary) ?? false).toBe(
+        Boolean(index.componentForClass(name)),
+      );
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
   },
 );
+
+test("public outputs share link and privacy projection while author hover retains private prose", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-projection-outputs-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.css"]}');
+    writeFileSync(
+      join(root, "fixture.css"),
+      `/** @component card - See {@link component:button | Button}, {@link component:missing | Missing}, and {@link component:secret | Hidden}.
+ * @remarks - Public remarks.
+ * @remarks {@private} - Private remarks.
+ * @example docs - Public example.
+ * @example docs {@private} - Private example.
+ * @property --card-color - Public color.
+ */ .card {}
+@property --card-color { syntax: "<color>"; inherits: false; initial-value: red; }
+/** @component button - Public button. */ .button {}
+/** @component secret {@private} - Internal record. */ .secret {}`,
+    );
+    const project = loadProject(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+    expect(project.messages).toEqual([]);
+    const markdown = buildCssApi({ project, outDir: join(root, "markdown") });
+    const html = buildHtml({ project, outDir: join(root, "html") });
+    const typedoc = emitCssApi({ project, outputDirectory: join(root, "typedoc") });
+    const json = renderJson(project);
+    const llms = renderLlms(project);
+    const publicOutputs = [
+      readFileSync(join(root, "markdown", "card.md"), "utf8"),
+      readFileSync(join(root, "html", "card.html"), "utf8"),
+      readFileSync(join(root, "typedoc", "css", "card.md"), "utf8"),
+      json,
+      llms,
+      JSON.stringify(toCem(project)),
+      JSON.stringify(toDtcg(project)),
+      JSON.stringify(cssCustomData(project)),
+      JSON.stringify(htmlCustomData(project)),
+    ];
+    expect(markdown.entries.map(({ name }) => name)).toEqual(["button", "card"]);
+    expect(html.entries).toEqual(markdown.entries);
+    expect(typedoc.entries).toEqual(markdown.entries);
+    for (const output of publicOutputs) {
+      expect(output).not.toContain("Private remarks");
+      expect(output).not.toContain("Private example");
+      expect(output).not.toContain("Internal record");
+      expect(output).not.toContain("secret");
+    }
+    for (const output of publicOutputs.slice(0, 4)) {
+      expect(output).toContain("Public remarks");
+      expect(output).toContain("Public example");
+      expect(output).toContain("Missing");
+    }
+    expect(publicOutputs[0]).toContain("[Button](/button.md)");
+    expect(publicOutputs[1]).toContain('<a href="./button.html">Button</a>');
+    const hover = hoverForClass(
+      "card",
+      "card",
+      project.workspace.sources[0].index,
+      "full",
+      undefined,
+      undefined,
+      undefined,
+      "markdown",
+      {
+        baseHref: "/",
+        extension: ".md",
+        providers: project.providers,
+        lookupFor: project.lookupFor,
+        view: "author",
+      },
+    )?.contents;
+    expect(hover).toContain("Private remarks");
+    expect(hover).toContain("Private example");
+    expect(hover).toContain("not published");
+    expect(hover).toContain("[Hidden](/secret.md)");
+    const publicHover = hoverForClass("card", "card", project.workspace.sources[0].index)?.contents;
+    expect(publicHover).toContain("Public remarks");
+    expect(publicHover).not.toContain("Private remarks");
+    expect(publicHover).not.toContain("secret");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("inherited provider references use the consumer prefix across emitters", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-provider-output-"));
