@@ -25,7 +25,7 @@
  *   .panel {}
  * }
  * @modifier vertical — Stacks the tabs down the side.
- * @modifier boxed — @deprecated {@link vertical}
+ * @modifier boxed {@deprecated} {@replacement vertical}
  */
 @property --tabs-gap {
   syntax: "<length>";

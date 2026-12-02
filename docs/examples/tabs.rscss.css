@@ -25,7 +25,7 @@
  *   .panel {}
  * }
  * @modifier -orientation-vertical — Stacks the tabs down the side.
- * @modifier -variant-boxed — @deprecated {@link -orientation-vertical}
+ * @modifier -variant-boxed {@deprecated} {@replacement -orientation-vertical}
  */
 @property --tabs-gap {
   syntax: "<length>";

@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { parseCssDocs } from "@cssdoc/core";
-import { applyDirectives, type Diagnostic } from "@cssdoc/providers";
+import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
+import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/index.ts";
@@ -58,29 +59,6 @@ test("reports invalid or missing migration state with stable codes without modif
   });
 });
 
-function expectBannerReview(
-  root: string,
-  files: ReturnType<typeof migrateCssDocDirectiveFiles>["report"]["files"],
-): void {
-  const banner = files.find((file) => file.path === "x-banner.css");
-  expect(banner?.status).toBe("needs-review");
-  expect(banner?.issues.map((issue) => issue.code)).toEqual([
-    "unsupported-legacy-syntax",
-    "unsupported-legacy-syntax",
-    "unsupported-legacy-syntax",
-  ]);
-  const migratedBanner = readFileSync(join(root, "x-banner.css"), "utf8");
-  expect(
-    banner?.issues.map((issue) =>
-      migratedBanner.slice(issue.range?.start, issue.range?.end).trim(),
-    ),
-  ).toEqual([
-    "@property --banner-bg <color> — Background colour.",
-    "@property --banner-fg <color> — Foreground (text) colour.",
-    "@property --banner-radius <length> — Corner radius.",
-  ]);
-}
-
 test("persists and resumes a 0.18 source migration without losing review issues", () => {
   withProject((root) => {
     writeFileSync(join(root, "legacy.css"), "/** @layout shell\n * @alpha\n */ .shell {}");
@@ -98,7 +76,7 @@ test("persists and resumes a 0.18 source migration without losing review issues"
   });
 });
 
-test("the checked-in docs example corpus has a stable migration acceptance result", () => {
+test("the live docs example corpus no longer needs legacy migration", () => {
   withProject((root) => {
     const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
     const cssFiles = readdirSync(corpus)
@@ -117,22 +95,17 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
       writeFileSync(join(root, name), readFileSync(join(corpus, name), "utf8"));
     }
 
-    const sourceBefore = Object.fromEntries(
-      cssFiles.map((name) => [name, parseCssDocs(readFileSync(join(root, name), "utf8"))]),
-    );
     const sourceResult = migrateCssDocDirectiveFiles({
       root,
       files: cssFiles,
       sourceVersion: "0.20.x",
     });
-    expect(sourceResult.changedFiles).not.toEqual([]);
-    expect(sourceResult.changedFiles).toEqual([...sourceResult.changedFiles].toSorted());
+    expect(sourceResult.changedFiles).toEqual([]);
     expect(sourceResult.report.files).toHaveLength(4);
-    expectBannerReview(root, sourceResult.report.files);
     expect(
-      sourceResult.report.files
-        .filter((file) => file.path !== "x-banner.css")
-        .every((file) => file.status === "migrated" && file.issues.length === 0),
+      sourceResult.report.files.every(
+        (file) => file.status === "unchanged" && file.issues.length === 0,
+      ),
     ).toBe(true);
 
     const configResult = migrateConfigFiles({
@@ -145,23 +118,6 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
     expect(configResult.report.files.every((file) => file.status === "unchanged")).toBe(true);
     expect(configResult.report.files.every((file) => file.issues.length === 0)).toBe(true);
 
-    for (const name of cssFiles) {
-      const snapshot = (entries: ReturnType<typeof parseCssDocs>) =>
-        entries.map((entry) => ({
-          name: entry.name,
-          summary: entry.summary,
-          remarks: entry.remarks,
-          examples: entry.examples.map(({ text, labels, private: isPrivate }) => ({
-            text,
-            labels,
-            private: isPrivate,
-          })),
-        }));
-      expect(snapshot(parseCssDocs(readFileSync(join(root, name), "utf8")))).toEqual(
-        snapshot(sourceBefore[name]),
-      );
-    }
-
     const sourceRerun = migrateCssDocDirectiveFiles({
       root,
       sourceVersion: "0.20.x",
@@ -170,6 +126,38 @@ test("the checked-in docs example corpus has a stable migration acceptance resul
     expect(sourceRerun.changedFiles).toEqual([]);
     expect(sourceRerun.report).toEqual(sourceResult.report);
   });
+});
+
+test.each([
+  ["tabs.css", "cssdoc.json", "tabs--boxed", "tabs--vertical"],
+  ["tabs.bare.css", "cssdoc.bare.jsonc", "boxed", "vertical"],
+  ["tabs.rscss.css", "cssdoc.rscss.json", "-variant-boxed", "-orientation-vertical"],
+] as const)(
+  "the %s playground preset uses its configured 1.0 grammar",
+  (css, config, old, replacement) => {
+    const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
+    const configuration = new CssDocConfiguration();
+    CssDocConfigFile.loadFile(join(corpus, config)).configureParser(configuration);
+    const index = createIndex(readFileSync(join(corpus, css), "utf8"), { configuration });
+    expect(lintModel(index)).toEqual([]);
+    expect(
+      index.entries[0]?.modifiers.find((modifier) => modifier.name === old)?.deprecated,
+    ).toMatchObject({
+      canonical: replacement,
+    });
+  },
+);
+
+test("the banner example documents CSS-backed parts and consumed tokens", () => {
+  const corpus = fileURLToPath(new URL("../../../docs/examples/", import.meta.url));
+  const index = createIndex(readFileSync(join(corpus, "x-banner.css"), "utf8"));
+  expect(lintModel(index)).toEqual([]);
+  expect(index.entries[0]?.parts.map((part) => part.name)).toEqual(["action", "body", "close"]);
+  expect(index.entries[0]?.cssPropertiesConsumed.map((token) => token.name)).toEqual([
+    "--banner-bg",
+    "--banner-fg",
+    "--banner-radius",
+  ]);
 });
 
 test.each([
