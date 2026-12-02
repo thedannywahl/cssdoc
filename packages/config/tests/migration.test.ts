@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { parseCssDocs } from "@cssdoc/core";
 import { applyDirectives } from "@cssdoc/providers";
@@ -27,6 +28,36 @@ const legacyScopedRules = {
   "structure-unknown-record": { rule: "reference-not-found", tags: ["structure"] },
   "structure-ambiguous-record": { rule: "ambiguous-reference", tags: ["structure"] },
 };
+
+test("migrates an archived 0.18 layout guide scenario", () => {
+  const path = fileURLToPath(
+    new URL("../../../docs/archive/0.18/guide/layouts.md", import.meta.url),
+  );
+  const markdown = readFileSync(path, "utf8");
+  const section = markdown.indexOf("## Co-located components");
+  expect(section).toBeGreaterThanOrEqual(0);
+  const opening = markdown.indexOf("```css\n", section);
+  const closing = markdown.indexOf("\n```", opening + "```css\n".length);
+  expect(opening).toBeGreaterThan(section);
+  expect(closing).toBeGreaterThan(opening);
+  const source = markdown.slice(opening + "```css\n".length, closing);
+  const options = { sourceVersion: "0.18.x", path: "tabs-layout.css" } as const;
+  const migrated = migrateCssDocDirectivesText(source, options);
+  const entry = parseCssDocs(migrated.content)[0];
+  expect(entry.name).toBe("tabs-layout");
+  expect(entry.summary).toBe("A tabs layout.");
+  expect(entry.structure).toBeDefined();
+  expect(migrated.content).not.toContain("@summary");
+  expect(
+    migrated.report.files[0].issues.some((issue) => issue.reason.includes("changed record kind")),
+  ).toBe(true);
+  const resumed = migrateCssDocDirectivesText(migrated.content, {
+    ...options,
+    previousFile: migrated.report.files[0],
+  });
+  expect(resumed.content).toBe(migrated.content);
+  expect(resumed.report).toEqual(migrated.report);
+});
 
 test.each(["0.18.x", "0.19.x"] as const)(
   "migrates %s record, selector, stage, and visibility aliases",
