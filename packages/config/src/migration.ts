@@ -1178,16 +1178,8 @@ function migrateRuleSettings(
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): string {
-  const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
-    { value: config, path: [] },
-  ];
-  if (Array.isArray(config.overrides)) {
-    for (const [index, override] of config.overrides.entries()) {
-      if (isRecord(override)) settings.push({ value: override, path: ["overrides", index] });
-    }
-  }
   let content = source;
-  for (const { value, path: settingsPath } of settings) {
+  for (const { value, path: settingsPath } of configSettingLayers(config)) {
     if (isRecord(value.rules)) {
       content = migrateExactRuleMap(content, value.rules, [...settingsPath, "rules"], path, issues);
     }
@@ -1293,8 +1285,8 @@ function hasTagSettingConflict(keys: string[], key: string, canonical: string): 
   });
 }
 
-/** Finds the root and override layers that may contain tag-scoped settings. */
-function tagSettingLayers(config: Record<string, unknown>) {
+/** Finds the root and override layers that may contain settings. */
+function configSettingLayers(config: Record<string, unknown>) {
   const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
     { value: config, path: [] },
   ];
@@ -1314,7 +1306,7 @@ function migrateLegacyTagSeverityKeys(
   issues: CssDocConfigMigrationIssue[],
 ): string {
   let content = source;
-  for (const setting of tagSettingLayers(config)) {
+  for (const setting of configSettingLayers(config)) {
     if (!isRecord(setting.value.ruleSeveritiesByTag)) continue;
     const keys = Object.keys(setting.value.ruleSeveritiesByTag);
     for (const key of keys) {
