@@ -64,13 +64,11 @@ import {
   resolveSupportsMemberReference,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
-  validateSelectorMemberSubject,
 } from "@cssdoc/index";
 import {
   type NamedRegExp,
   CSS_CLASS_REFERENCE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  CSSDOC_FINAL_COMPOUND,
   CSSDOC_STRUCTURE_RECORD_KIND,
   LINE_ENDING as REGEX_LINE_ENDING,
   ASTERISK_CHAR,
@@ -96,7 +94,8 @@ import {
   WORD_BOUNDARY,
 } from "@cssdoc/regex";
 
-import { warn } from "./aspects/diagnostics.ts";
+import { scaffoldDocLine, warn } from "./aspects/diagnostics.ts";
+import { partModel } from "./aspects/part.ts";
 import { matchesSelectorDefinition, stripDot } from "./aspects/selector-matching.ts";
 import { checkElementUsage, checkPartUsage, checkStateUsage } from "./aspects/usage.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -168,22 +167,6 @@ const dash = (d?: string): string => (d ? ` — ${escapeHoverProse(d)}` : "");
 const emptySection = `${UNDERSCORE_CHAR}—${UNDERSCORE_CHAR}`;
 /** Recognizes class and ID selector prefixes. */
 const SELECTOR_PREFIX: RegExp = /^[.#]/u;
-/** Builds an insertion edit for a missing documentation line. */
-const scaffoldDocLine = (commentSpan: SourceSpan | undefined, line: string): Diagnostic["fix"] => {
-  if (!commentSpan) return undefined;
-  const column = Math.max(1, commentSpan.start.column);
-  const indentation = " ".repeat(column - 1);
-  const position = { line: commentSpan.end.line, column: 1 };
-  return {
-    edits: [
-      {
-        span: { start: position, end: position },
-        text: `${indentation} ${ASTERISK_CHAR} ${line}\n`,
-      },
-    ],
-  };
-};
-
 /** Adds a record description only when the header has an unambiguous bare name. */
 function scaffoldRecordSummary(info: RecordInfo): Diagnostic["fix"] {
   const tag = info.authoredDocTags?.find(
@@ -246,8 +229,6 @@ const SHORTHAND_CUSTOM_MEDIA =
     LocalCaptureNames["aspects.SHORTHAND_CUSTOM_MEDIA"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Reuses the shared final-compound selector pattern. */
-const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 
 /** Stores the parsed identity and optional profile of a structure reference. */
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
@@ -2944,117 +2925,11 @@ export const modifier = {
 
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
-/** Reports a part with no description or authored selector coverage. */
-function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
-  const selector = `${DOT_CHAR}${name}`;
-  const covered = [...info.authoredParts.values()].some(
-    (authored) => (TERMINAL_COMPOUND.exec(authored)?.[1] ?? authored) === selector,
-  );
-  if (covered) return undefined;
-  return warn({
-    aspect: "part",
-    rule: "undocumented-surface",
-    tag: "part",
-    message: `Part "${selector}" of "${info.entry.name}" has no ${AT_CHAR}part description.`,
-    record: info.entry.name,
-    span:
-      info.memberSpans.get(memberKey("part", name)) ??
-      info.authoredPartLines.get(name) ??
-      info.span,
-    fix: scaffoldDocLine(info.span, `${AT_CHAR}part ${selector} — TODO.`),
-  });
-}
-
-/** Reports a part name that violates the configured naming rule. */
-function partNameDiagnostic(
-  info: RecordInfo,
-  name: string,
-  naming: ResolvedNaming | undefined,
-): Diagnostic | undefined {
-  if (!naming?.part || naming.part.test(name)) return undefined;
-  return warn({
-    aspect: "part",
-    rule: "part-name-case",
-    message: `Part "${DOT_CHAR}${name}" of "${info.entry.name}" doesn't match the configured name case.`,
-    record: info.entry.name,
-    span: info.memberSpans.get(memberKey("part", name)) ?? info.span,
-  });
-}
-
-/** Keeps each source tag separate even when documentation names repeat. */
-function authoredPartDeclarations(info: RecordInfo) {
-  const tags = info.authoredDocTags?.filter(
-    (tag) => tag.canonicalName === "part" && tag.known && tag.enabled,
-  );
-  return tags
-    ? tags.map((tag) => ({ ...splitPartArg(tag.argument), span: tag.span }))
-    : [...info.authoredParts].map(([name, selector]) => ({
-        name,
-        selector,
-        span: info.authoredPartLines.get(name),
-      }));
-}
-
-/** Reports authored part selectors absent from the record's CSS. */
-function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
-  const result: Diagnostic[] = [];
-  for (const { name, selector, span } of authoredPartDeclarations(info)) {
-    const subjectStatus = validateSelectorMemberSubject(selector, "part");
-    if (subjectStatus === "unsupported") continue;
-    if (subjectStatus === "invalid") {
-      result.push(
-        warn({
-          aspect: "part",
-          rule: "invalid-surface-subject",
-          tag: "part",
-          message: `Invalid @part subject ${JSON.stringify(selector)}.`,
-          record: info.entry.name,
-          span: span ?? info.authoredPartLines.get(name) ?? info.span,
-        }),
-      );
-      continue;
-    }
-    if (selectorDefines(info.selectorText, selector)) continue;
-    result.push(
-      warn({
-        aspect: "part",
-        rule: "surface-not-found",
-        tag: "part",
-        message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
-        record: info.entry.name,
-        span: span ?? info.authoredPartLines.get(name) ?? info.span,
-      }),
-    );
-  }
-  return result;
-}
-
-/** Checks documented part descriptions and configured naming conventions. */
-function documentedPartDiagnostics(
-  info: RecordInfo,
-  naming: ResolvedNaming | undefined,
-): Diagnostic[] {
-  const result: Diagnostic[] = [];
-  for (const documentedPart of info.entry.parts) {
-    if (!documentedPart.description?.trim()) {
-      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
-      if (diagnostic) result.push(diagnostic);
-    }
-    const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
-    if (diagnostic) result.push(diagnostic);
-  }
-  return result;
-}
-
 /** Providers for documented class-based parts. */
 export const part = {
   /** Check class-based part documentation and optional naming conventions. */
   model(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
-    const out: Diagnostic[] = [];
-    for (const info of index.records) {
-      out.push(...documentedPartDiagnostics(info, naming), ...authoredPartDiagnostics(info));
-    }
-    return out;
+    return partModel(index, naming);
   },
 };
 

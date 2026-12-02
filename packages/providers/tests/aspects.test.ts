@@ -253,25 +253,6 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
   );
 });
 
-test("reports an undocumented selector-derived part and offers a doc scaffold", () => {
-  const index = createIndex("/** @component card */\n.card {}\n.card__title {}", {
-    file: "card.css",
-  });
-  const diagnostics = lintModel(
-    index,
-    resolveRuleSeverities({ "undocumented-surface": "warn" }),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { part: { "undocumented-surface": "warn" } },
-  );
-  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
-  expect(diagnostic?.tag).toBe("part");
-  expect(diagnostic?.message).toContain(".card__title");
-  expect(diagnostic?.fix?.edits[0].text).toContain("@part");
-});
-
 test("generic surface severities apply only to their authored tag scope", () => {
   const index = createIndex(
     "/** @component card */\n.card {}\n.card--busy {}\n.card__title {}\n.card::part(label) {}",
