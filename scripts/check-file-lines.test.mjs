@@ -17,6 +17,41 @@ test("rejects suppression comments without confusing strings or other rules", ()
   expect(sourceSuppressions("fixture.ts", 'const text = "eslint-disable max-lines";')).toEqual([]);
 });
 
+test("checks Vue comments without rejecting strings in scripts, templates, or styles", () => {
+  const safe = `<template>
+    <div title="eslint-disable max-lines" :title="'fallow-ignore-file'">
+      {{ "oxlint-disable max-lines" }}
+    </div>
+  </template>
+  <script setup lang="ts">const text = "fallow-ignore-file";</script>
+  <style>.example { content: "eslint-disable max-lines"; }</style>`;
+  expect(sourceSuppressions("fixture.vue", safe)).toEqual([]);
+
+  const directives = `<!-- fallow-ignore-file complexity -->
+  <template>
+    <!-- eslint-disable max-lines -->
+    <div :title="/* oxlint-disable max-lines */ text">
+      {{ /* fallow-ignore-file */ text }}
+    </div>
+  </template>
+  <script setup lang="ts">/* eslint-disable max-lines */ const text = "safe";</script>
+  <style>/* oxlint-disable max-lines */ .example { color: red; }</style>`;
+  expect(sourceSuppressions("fixture.vue", directives)).toHaveLength(6);
+});
+
+test("handles Vue v-for expressions and their comments", () => {
+  const safe = `<template><div v-for="(item, index) of ['fallow-ignore-file']" /></template>`;
+  const directive = `<template><div v-for="item of /* eslint-disable max-lines */ items" /></template>`;
+  expect(sourceSuppressions("fixture.vue", safe)).toEqual([]);
+  expect(sourceSuppressions("fixture.vue", directive)).toHaveLength(1);
+});
+
+test("fails closed for unsupported Vue blocks containing candidate directives", () => {
+  expect(() =>
+    sourceSuppressions("fixture.vue", '<style lang="scss">// eslint-disable max-lines</style>'),
+  ).toThrow("unsupported Vue style language");
+});
+
 test("checks severity, limits, and override order in resolved Oxlint config", () => {
   const policy = {
     severity: "error",

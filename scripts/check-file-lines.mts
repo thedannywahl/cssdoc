@@ -3,7 +3,15 @@ import { readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import {
+  NodeTypes,
+  parse as parseVue,
+  type DirectiveNode,
+  type ElementNode,
+  type TemplateChildNode,
+} from "@vue/compiler-dom";
 import { parseSync } from "oxc-parser";
+import { parse as parseCss } from "postcss";
 
 import { fileLineLint, readFileLinePolicy } from "./file-line-policy.mts";
 
@@ -32,29 +40,166 @@ function forbiddenSuppression(comment: string): boolean {
   });
 }
 
-/** Find forbidden directives in a source file without treating string literals as comments. */
-export function sourceSuppressions(path: string, source: string): string[] {
-  if (
-    !source.includes("fallow-ignore-file") &&
-    !(
-      source.includes("max-lines") &&
-      (source.includes("oxlint-disable") || source.includes("eslint-disable"))
-    )
-  ) {
-    return [];
-  }
-  if (extname(path) === ".vue") {
-    throw new Error(
-      `${path}: review suppression-like text in the Vue source before running this check.`,
-    );
-  }
-  const parsed = parseSync(path, source);
+/** Avoid parsing source that cannot contain a forbidden directive. */
+function hasSuppressionCandidate(source: string): boolean {
+  return (
+    source.includes("fallow-ignore-file") ||
+    (source.includes("max-lines") &&
+      (source.includes("oxlint-disable") || source.includes("eslint-disable")))
+  );
+}
+
+/** Reject parse errors and extract forbidden directives from parsed comments. */
+function parsedSuppressions(path: string, parsed: ReturnType<typeof parseSync>): string[] {
   if (parsed.errors.length > 0) {
     throw new Error(`${path}: failed to parse source while checking suppressions.`);
   }
   return parsed.comments
     .filter((comment) => forbiddenSuppression(comment.value))
     .map((comment) => comment.value);
+}
+
+/** Parse JavaScript or TypeScript comments without treating strings as directives. */
+function scriptSuppressions(path: string, source: string): string[] {
+  if (!hasSuppressionCandidate(source)) return [];
+  return parsedSuppressions(path, parseSync(path, source));
+}
+
+/** Analyze JavaScript expressions embedded in a Vue template. */
+function expressionSuppressions(path: string, source: string): string[] {
+  if (!hasSuppressionCandidate(source)) return [];
+  const expression = parseSync(
+    `${path}.tsx`,
+    `function __vueExpression() { return (\n${source}\n); }`,
+  );
+  const parsed =
+    expression.errors.length > 0
+      ? parseSync(`${path}.tsx`, `function __vueExpression() {\n${source}\n}`)
+      : expression;
+  return parsedSuppressions(path, parsed);
+}
+
+/** Read the declared language of an SFC block. */
+function blockLanguage(node: ElementNode): string | undefined {
+  const attr = node.props.find((prop) => prop.type === NodeTypes.ATTRIBUTE && prop.name === "lang");
+  return attr?.type === NodeTypes.ATTRIBUTE ? attr.value?.content : undefined;
+}
+
+/** Handle v-for's Vue-specific aliases separately from its iterable expression. */
+function forSuppressions(path: string, prop: DirectiveNode): string[] {
+  if (!prop.forParseResult || prop.exp?.type !== NodeTypes.SIMPLE_EXPRESSION) {
+    throw new Error(`${path}: failed to parse a v-for expression while checking suppressions.`);
+  }
+  const expressions = [
+    prop.forParseResult.value,
+    prop.forParseResult.key,
+    prop.forParseResult.index,
+    prop.forParseResult.source,
+  ].filter((part) => part !== undefined);
+  let remainder = prop.exp.loc.source;
+  for (const expression of [...expressions].toReversed()) {
+    const start = expression.loc.start.offset - prop.exp.loc.start.offset;
+    const end = expression.loc.end.offset - prop.exp.loc.start.offset;
+    remainder = `${remainder.slice(0, start)}${" ".repeat(end - start)}${remainder.slice(end)}`;
+  }
+  if (hasSuppressionCandidate(remainder)) {
+    throw new Error(`${path}: review a v-for separator while checking suppressions.`);
+  }
+  return expressions.flatMap((expression) => expressionSuppressions(path, expression.loc.source));
+}
+
+/** Analyze JavaScript in dynamic directive arguments and values. */
+function vueDirectiveSuppressions(path: string, prop: DirectiveNode): string[] {
+  if (prop.name === "for" && prop.exp?.type === NodeTypes.SIMPLE_EXPRESSION) {
+    return hasSuppressionCandidate(prop.exp.content) ? forSuppressions(path, prop) : [];
+  }
+  return [prop.arg, prop.exp].flatMap((expression) =>
+    expression?.type === NodeTypes.SIMPLE_EXPRESSION && !expression.isStatic
+      ? expressionSuppressions(path, expression.content)
+      : [],
+  );
+}
+
+/** Analyze raw SFC blocks before walking template syntax. */
+function vueBlockSuppressions(path: string, node: ElementNode): string[] {
+  const body = node.innerLoc?.source ?? "";
+  if (!hasSuppressionCandidate(body)) return [];
+  const lang = blockLanguage(node);
+  if (node.tag === "script") {
+    return vueScriptSuppressions(path, body, lang);
+  }
+  if (node.tag === "style") {
+    return vueStyleSuppressions(path, body, lang);
+  }
+  throw new Error(`${path}: unsupported Vue block or template language.`);
+}
+
+/** Parse a supported SFC script language. */
+function vueScriptSuppressions(path: string, body: string, lang: string | undefined): string[] {
+  if (lang && !["js", "jsx", "ts", "tsx"].includes(lang)) {
+    throw new Error(`${path}: unsupported Vue script language ${lang}.`);
+  }
+  return scriptSuppressions(`${path}.${lang ?? "js"}`, body);
+}
+
+/** Parse comments in CSS while preserving quoted text. */
+function vueStyleSuppressions(path: string, body: string, lang: string | undefined): string[] {
+  if (lang && lang !== "css") {
+    throw new Error(`${path}: unsupported Vue style language ${lang}.`);
+  }
+  const comments: string[] = [];
+  parseCss(body, { from: path }).walkComments((comment) => {
+    if (forbiddenSuppression(comment.text)) comments.push(comment.text);
+  });
+  return comments;
+}
+
+/** Analyze interpolations and template comment nodes. */
+function vueTextSuppressions(path: string, node: TemplateChildNode): string[] {
+  if (node.type === NodeTypes.COMMENT) {
+    return forbiddenSuppression(node.content) ? [node.content] : [];
+  }
+  if (node.type === NodeTypes.INTERPOLATION && node.content.type === NodeTypes.SIMPLE_EXPRESSION) {
+    return expressionSuppressions(path, node.content.content);
+  }
+  return [];
+}
+
+/** Analyze Vue template comments, expressions, and embedded blocks. */
+function vueSuppressions(path: string, source: string): string[] {
+  const ast = parseVue(source, {
+    parseMode: "sfc",
+    comments: true,
+    prefixIdentifiers: true,
+    expressionPlugins: ["typescript"],
+  });
+  const result: string[] = [];
+  function visit(node: TemplateChildNode, topLevel: boolean): void {
+    if (node.type !== NodeTypes.ELEMENT) {
+      result.push(...vueTextSuppressions(path, node));
+      return;
+    }
+    const lang = blockLanguage(node);
+    if (topLevel && (node.tag !== "template" || (lang && lang !== "html"))) {
+      result.push(...vueBlockSuppressions(path, node));
+      return;
+    }
+    for (const prop of node.props) {
+      if (prop.type !== NodeTypes.DIRECTIVE) continue;
+      result.push(...vueDirectiveSuppressions(path, prop));
+    }
+    for (const child of node.children) visit(child, false);
+  }
+  for (const child of ast.children) visit(child, true);
+  return result;
+}
+
+/** Find forbidden directives in a source file without treating string literals as comments. */
+export function sourceSuppressions(path: string, source: string): string[] {
+  if (!hasSuppressionCandidate(source)) return [];
+  return extname(path) === ".vue"
+    ? vueSuppressions(path, source)
+    : scriptSuppressions(path, source);
 }
 
 /** Normalize Oxlint's printed severity names. */

@@ -51,6 +51,7 @@ catalog:
   ovsx: ^1.4.0
   "@resvg/resvg-js": ^2.6.2
   # Docs site
+  "@vue/compiler-dom": ^3.5.45
   # Quality gates
   "@vitest/coverage-v8": 5.1.1
   publint: ^0.3.25
