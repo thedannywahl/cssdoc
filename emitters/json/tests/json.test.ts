@@ -535,6 +535,7 @@ test("per-record output preflights collisions and supports nested destinations",
       perRecord: true,
       destinations: { "component:card": "components/card", "utility:card": "utilities/card" },
     });
+
     expect(result.recordPaths).toEqual([
       join(outDir, "records/components/card.json"),
       join(outDir, "records/utilities/card.json"),
@@ -545,6 +546,32 @@ test("per-record output preflights collisions and supports nested destinations",
     expect(JSON.parse(readFileSync(result.recordPaths[1], "utf8"))).toMatchObject({
       kind: "utility",
     });
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("per-record output distinguishes source-qualified destinations", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-source-destinations-"));
+  try {
+    const css = "/** @component card - Card. */ .card {}";
+    const entries = [
+      ...parseCssDocs(css, { fileName: "src/a.css" }),
+      ...parseCssDocs(css, { fileName: "src/b.css" }),
+    ];
+    const result = writeJson({
+      entries,
+      outDir,
+      perRecord: true,
+      destinations: {
+        'source("src/a.css")::component:card': "a/card",
+        'source("src/b.css")::component:card': "b/card",
+      },
+    });
+    expect(result.recordPaths).toEqual([
+      join(outDir, "records/a/card.json"),
+      join(outDir, "records/b/card.json"),
+    ]);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

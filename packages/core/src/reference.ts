@@ -98,23 +98,41 @@ export type ReferenceParseResult =
  *
  * @param entry - Record identity to match.
  * @param destinations - Authored reference-to-slug mappings, checked in insertion order.
+ * @param origin - Provider identity when the record belongs to a provider rather than the workspace.
  * @returns The first matching destination or the record name.
  */
 export function resolveEntryDestination(
-  entry: { name: string; kind: CssRecordKind },
+  entry: { name: string; kind: CssRecordKind; source?: { file?: string } },
   destinations: Readonly<Record<string, string>> | undefined,
+  origin: { providerId?: string } = {},
 ): string {
   for (const [reference, configured] of Object.entries(destinations ?? {})) {
     const parsed = parseReference(reference);
     if (
       parsed.ok &&
+      parsed.reference.member === undefined &&
       parsed.reference.name === entry.name &&
-      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind)
+      (parsed.reference.kind === undefined || parsed.reference.kind === entry.kind) &&
+      destinationScopeMatches(parsed.reference.scope, entry.source?.file, origin.providerId)
     ) {
       return configured;
     }
   }
   return entry.name;
+}
+
+/** Matches only explicitly known source and provider provenance. */
+function destinationScopeMatches(
+  scope: ReferenceScope,
+  sourceFile: string | undefined,
+  providerId: string | undefined,
+): boolean {
+  if (scope.kind === "workspace") return providerId === undefined;
+  if (scope.kind === "source") return providerId === undefined && scope.sourceKey === sourceFile;
+  return (
+    scope.providerId === providerId &&
+    (scope.sourceKey === undefined || scope.sourceKey === sourceFile)
+  );
 }
 
 /** Matches dotted record names composed of word characters and hyphens. */

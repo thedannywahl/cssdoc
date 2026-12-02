@@ -23,6 +23,7 @@ import {
   parseInlineLink,
   parseReference,
   projectPublicEntry,
+  resolveEntryDestination,
   scanInlineMetadata,
   scanInlineTags,
   scanInlineTagsOutsideCode,
@@ -38,6 +39,24 @@ import { safeProseUrl } from "../src/prose-url.ts";
 import { projectPrivateLinks } from "../src/prose.ts";
 import { createModelJsonSchemas } from "../src/schema.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
+
+test("destination keys distinguish source and provider scopes", () => {
+  const destinations = {
+    'source("src/a.css")::component:button': "source-a",
+    'provider(ui, "src/a.css")::component:button': "provider-a",
+    "component:button": "default",
+  };
+  const entry = { name: "button", kind: "component" as const, source: { file: "src/a.css" } };
+  expect(resolveEntryDestination(entry, destinations)).toBe("source-a");
+  expect(resolveEntryDestination({ ...entry, source: { file: "src/b.css" } }, destinations)).toBe(
+    "default",
+  );
+  expect(resolveEntryDestination(entry, destinations, { providerId: "ui" })).toBe("provider-a");
+  expect(resolveEntryDestination(entry, destinations, { providerId: "other" })).toBe("button");
+  expect(resolveEntryDestination({ name: "button", kind: "component" }, destinations)).toBe(
+    "default",
+  );
+});
 
 test("URL safety handles supplementary characters and rejects control characters", () => {
   expect(safeProseUrl("https://example.com/😀")).toBe(true);
