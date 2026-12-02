@@ -95,7 +95,7 @@ const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "wrapper",
   "csspart",
   "pseudo",
-  "cssproperty",
+  "property",
   "tokens",
   "cssstate",
   "element",
@@ -135,7 +135,7 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   modifier: new Set(["as", "interaction", "global", "deprecated", "replacement", "alias"]),
   part: new Set(["as"]),
   wrapper: new Set(["as"]),
-  cssproperty: new Set(["syntax", "initial", "inherits"]),
+  property: new Set(["syntax", "initial", "inherits"]),
   element: new Set(["profile"]),
   member: new Set(["restricted"]),
   memberOf: new Set(["restricted"]),
@@ -364,7 +364,7 @@ function propertySubjectDiagnostics(
   recordName: string,
   options: RuleOptions | undefined,
 ): Diagnostic[] {
-  if (tag.canonicalName !== "cssproperty") return [];
+  if (tag.canonicalName !== "property") return [];
   const property = parseCssDocPropertyName(tag.argument);
   if (!property) {
     const subject = tag.argument.split(ARGUMENT_WHITESPACE, 1)[0] ?? "";
@@ -522,7 +522,7 @@ function missingProseOnlyDivider(tag: AuthoredTag, recordName: string): Diagnost
 
 /** Finds unseparated prose after a custom-property name and optional syntax descriptor. */
 function missingPropertyDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
-  if (tag.canonicalName !== "cssproperty") return undefined;
+  if (tag.canonicalName !== "property") return undefined;
   const property = parseCssDocPropertyName(tag.argument);
   if (!property) return undefined;
   let tail = tag.argument.slice(property.authoredName.length).trim();
@@ -667,7 +667,7 @@ function invalidBuiltInPropertyMetadataArgument(
 ): Diagnostic | undefined {
   if (metadata.tag === "for") return invalidRequiredForArgument(tag, metadata, recordName);
   if (
-    tag.canonicalName !== "cssproperty" ||
+    tag.canonicalName !== "property" ||
     (metadata.tag !== "syntax" && metadata.tag !== "initial" && metadata.tag !== "inherits")
   ) {
     return undefined;
@@ -1326,7 +1326,7 @@ function propertyDescriptorConflictDiagnostic(
   );
 }
 
-/** Checks a @cssproperty header's legacy and metadata descriptor values. */
+/** Checks a @property header's legacy and metadata descriptor values. */
 function cssPropertyTagDescriptorDiagnostics(
   recordInfo: CssDocIndex["records"][number],
   tag: AuthoredTag,
@@ -1376,7 +1376,7 @@ function propertyDescriptorConflictDiagnostics(
   const diagnostics: Diagnostic[] = [];
   for (const tag of tags) {
     if (!tag.known || !tag.enabled) continue;
-    if (tag.canonicalName === "cssproperty") {
+    if (tag.canonicalName === "property") {
       const property = parseCssDocPropertyName(tag.argument);
       if (property) {
         diagnostics.push(

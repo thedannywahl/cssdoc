@@ -3427,11 +3427,11 @@ function undocumentedCssPropertyDiagnostics(info: RecordInfo): Diagnostic[] {
       warn({
         aspect: "custom-property",
         rule: "undocumented-surface",
-        tag: "cssproperty",
-        message: `Registered custom property "${name}" of "${info.entry.name}" has no @cssproperty description.`,
+        tag: "property",
+        message: `Registered custom property "${name}" of "${info.entry.name}" has no @property description.`,
         record: info.entry.name,
         span,
-        fix: scaffoldDocLine(info.span, `@cssproperty ${name} — TODO.`),
+        fix: scaffoldDocLine(info.span, `@property ${name} — TODO.`),
       }),
     ];
   });
@@ -3664,7 +3664,7 @@ export const customProperty = {
   hover(name: string, index: CssDocIndex, valueIndex: CssDocIndex = index): Hover | undefined {
     const found = findProperty(index, name);
     const { declared, resolved } = valueIndex.resolveCustomProperty(name);
-    // Hover a documented `@property`/`@cssproperty`, or any custom property the value graph knows.
+    // Hover a documented `@property`, or any custom property the value graph knows.
     if (!found && declared === undefined) return undefined;
     const p = found?.record.entry.cssPropertiesDeclared[found.index];
     const lines = [`${codeSpan(name)}${p?.syntax ? ` — ${linkedSyntax(p.syntax)}` : ""}`];

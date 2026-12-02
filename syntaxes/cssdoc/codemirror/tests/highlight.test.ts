@@ -53,14 +53,14 @@ test("does not highlight directive reason prose as a doc-comment property", () =
 
 test("categorizes cssdoc doc-comment tags", () => {
   const src =
-    "@component tabs\n@part .list\n@slot label\n@cssproperty --tabs-gap\n@modifier -x\n@a11y ok";
+    "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@a11y ok";
   const toks = label(src);
   expect(toks).toContainEqual({ type: "tag", text: "@component" });
   expect(toks).toContainEqual({ type: "record", text: "tabs" });
   expect(toks).toContainEqual({ type: "tag", text: "@part" });
   expect(toks).toContainEqual({ type: "part", text: ".list" });
   expect(toks).toContainEqual({ type: "part", text: "label" });
-  expect(toks).toContainEqual({ type: "tag", text: "@cssproperty" });
+  expect(toks).toContainEqual({ type: "tag", text: "@property" });
   expect(toks).toContainEqual({ type: "property", text: "--tabs-gap" });
   expect(toks).toContainEqual({ type: "modifier", text: "-x" });
   expect(toks).toContainEqual({ type: "tag", text: "@a11y" });
@@ -217,7 +217,7 @@ test("classifies header arguments that are not simple lexical tokens", () => {
     "/**",
     " * @component menu.item - Menu item.",
     " * @modifier [aria-busy] - Busy.",
-    " * @cssproperty --card-gap - Gap.",
+    " * @property --card-gap - Gap.",
     " * @example demo, docs - Example.",
     " */",
   ].join("\n");

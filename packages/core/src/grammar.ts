@@ -2,8 +2,7 @@
  * The CSS doc-comment grammar — an expansive, TSDoc-shaped tag vocabulary parsed out of `/** … *\/`
  * block comments. The tags describe a CSS surface (a component's base class, modifiers, parts, custom
  * properties, functions, animations, layers, conditions, states, slots) and adopt the Custom Elements
- * Manifest names (`@cssproperty`, `@csspart`, `@cssstate`) where they exist, so the vocabulary is
- * standards-aligned.
+ * Manifest names (`@csspart`, `@cssstate`) where they exist.
  *
  * The grammar is specified formally in `@cssdoc/spec`'s `grammar/CssDoc.grammarkdown` (RFC-style,
  * modeling TSDoc's `DeclarationReference.grammarkdown`); the functions here are hand-written to conform
@@ -31,7 +30,7 @@
  *  * @modifier [data-size="compact"] — Compressed layout.
  *  * @part [data-slot="action"] {@as cta} — Optional call-to-action area.
  *  * @part #dismiss — The dismiss button.
- *  * @cssproperty --banner-bg <color> — Background colour.
+ *  * @property --banner-bg <color> — Background colour.
  *  *\/
  * ```
  *
@@ -258,7 +257,7 @@ export const RECORD_TAGS: Record<string, CssRecordKind> = {
   declaration: "declaration",
 };
 
-/** A custom property documented by a `@cssproperty` tag. */
+/** A custom property documented by a `@property` tag. */
 export interface DocCssProperty {
   /** Custom-property name, including its `--` prefix. */
   name: string;
@@ -394,7 +393,7 @@ export interface ParsedDoc {
   wrapperSelectors: Map<string, string>;
   /** `@todo` notes (internal development notes). */
   todos: string[];
-  /** `@cssproperty` declarations. */
+  /** `@property` declarations. */
   cssProperties: DocCssProperty[];
   /** `@cssstate` descriptions, keyed by state name. */
   cssStates: Map<string, string>;
@@ -886,7 +885,7 @@ function applyPropertyMetadata(
   else if (value === "false") values.inherits = false;
 }
 
-/** Reads property descriptor metadata from a `@cssproperty` header. */
+/** Reads property descriptor metadata from a `@property` header. */
 function cssPropertyMetadata(
   rest: string,
   configuration: CssDocConfiguration,
@@ -1354,11 +1353,11 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   wrapper: (doc, rest, _parse, _canonical, configuration) => {
     applyPartDescription(doc, "wrapper", doc.wrappers, doc.wrapperSelectors, rest, configuration);
   },
-  cssproperty: (doc, rest, _parse, _canonical, configuration) => {
+  property: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);
   },
   defaultValue: (doc, rest) => {
-    // Attaches to the most recent @cssproperty in the same comment.
+    // Attaches to the most recent @property in the same comment.
     const last = doc.cssProperties.at(-1);
     if (last) last.defaultValue = rest.trim();
   },

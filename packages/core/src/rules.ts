@@ -38,7 +38,7 @@ export const RULE_CATALOG = {
       "csspart",
       "pseudo",
       "cssstate",
-      "cssproperty",
+      "property",
       "element",
       "token",
       "function",
@@ -117,7 +117,7 @@ export const RULE_CATALOG = {
       "csspart",
       "pseudo",
       "cssstate",
-      "cssproperty",
+      "property",
       "function",
       "keyframes",
       "layer",
@@ -131,7 +131,7 @@ export const RULE_CATALOG = {
   "property-descriptor-conflict": {
     severity: "warn",
     applicability: "authoring",
-    tags: ["cssproperty"],
+    tags: ["property"],
   },
   "reference-not-found": {
     severity: "warn",

@@ -452,10 +452,10 @@ test("record-header prose takes precedence over a conflicting legacy summary", (
 test("custom-property policy validates authored form and decoded namespaces", () => {
   const source = String.raw`/**
  * @component button - A button.
- * @cssproperty acme-color - Bare spelling.
- * @cssproperty --a\63 me-space <length> - Escaped namespace.
- * @cssproperty --other-color - Wrong namespace.
- * @cssproperty -- - Invalid subject.
+ * @property acme-color - Bare spelling.
+ * @property --a\63 me-space <length> - Escaped namespace.
+ * @property --other-color - Wrong namespace.
+ * @property -- - Invalid subject.
  */
 .button {}`;
   const sourceIndex = createIndex(source);
@@ -489,8 +489,8 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   );
   const source = `/**
  * @component button A button.
- * @cssproperty --button-color Button color.
- * @cssproperty - Missing subject.
+ * @property --button-color Button color.
+ * @property - Missing subject.
  * @remarks usage
  * @remarks usage Missing divider.
  * @remarks useage Missing divider takes precedence.
@@ -1327,10 +1327,10 @@ test("consumed-token tags diagnose malformed and unconsumed names", () => {
 
 test("conflicting authored property descriptors are diagnosed without overriding CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --syntax {@syntax "<length>"} - A value with a syntax descriptor.
- * @cssproperty --initial {@initial 1px} - A value with an initial descriptor.
- * @cssproperty --inherits {@inherits false} - A value with an inheritance descriptor.
- * @cssproperty --default - A value with a legacy default descriptor.
+ * @property --syntax {@syntax "<length>"} - A value with a syntax descriptor.
+ * @property --initial {@initial 1px} - A value with an initial descriptor.
+ * @property --inherits {@inherits false} - A value with an inheritance descriptor.
+ * @property --default - A value with a legacy default descriptor.
  * @defaultValue 2px
  */
 .example {}
@@ -1343,7 +1343,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
   );
   expect(diagnostics).toHaveLength(3);
   expect(diagnostics.every(({ span }) => span !== undefined)).toBe(true);
-  expect(diagnostics.every(({ tag }) => tag === "cssproperty")).toBe(true);
+  expect(diagnostics.every(({ tag }) => tag === "property")).toBe(true);
   expect(
     sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(
       ({ name, syntax, inherits, initialValue, defaultValue }) => ({
@@ -1382,7 +1382,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
 
 test("matching authored property descriptors don't conflict with CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --value {@syntax '<length>'} {@inherits false} {@initial 4px} - A value.
+ * @property --value {@syntax '<length>'} {@inherits false} {@initial 4px} - A value.
  * @defaultValue 2px
  */
 .example {}
@@ -1395,8 +1395,8 @@ test("matching authored property descriptors don't conflict with CSS registratio
 
 test("initial-value conflicts compare normalized CSS tokens regardless of rule severity", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --equivalent {@initial calc(1px  +  2px)} - Equivalent spacing.
- * @cssproperty --different {@initial 0} - Different unit.
+ * @property --equivalent {@initial calc(1px  +  2px)} - Equivalent spacing.
+ * @property --different {@initial 0} - Different unit.
  */
 .example {}
 @property --equivalent { syntax: "*"; inherits: false; initial-value: calc(1px + 2px); }
@@ -1418,8 +1418,8 @@ test("initial-value conflicts compare normalized CSS tokens regardless of rule s
 
 test("property inheritance metadata accepts only true, false, or an empty marker", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @cssproperty --invalid {@inherits maybe} - Invalid inheritance metadata.
- * @cssproperty --valid {@inherits false} - Valid inheritance metadata.
+ * @property --invalid {@inherits maybe} - Invalid inheritance metadata.
+ * @property --valid {@inherits false} - Valid inheritance metadata.
  */
 .example {}`);
 
@@ -3557,7 +3557,7 @@ test("component hover card: full renders every present facet, compact shows coun
     " * @modifier button--secondary — A lower-emphasis action.",
     " * @modifier button--ghost {@deprecated} {@replacement button--secondary}",
     " * @part .button__icon — A leading glyph.",
-    " * @cssproperty --button-radius — The corner radius.",
+    " * @property --button-radius — The corner radius.",
     " * @defaultValue 4px",
     " * @example",
     ' * <button class="button">Save</button>',

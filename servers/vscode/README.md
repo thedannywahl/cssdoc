@@ -6,7 +6,7 @@ Document plain CSS with structured comments — parse them plus the CSS AST into
 
 ### Author with a grammar
 
-A small comment vocabulary — `@component`, `@modifier`, `@cssproperty` and more — with the machine facts derived from the selectors.
+A small comment vocabulary — `@component`, `@modifier`, `@property` and more — with the machine facts derived from the selectors.
 
 ### Emit anywhere
 

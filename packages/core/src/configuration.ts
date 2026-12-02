@@ -54,7 +54,7 @@ export const CSSDOC_HEADER_METADATA_PARENTS: ReadonlySet<string> = new Set([
   "modifier",
   "part",
   "wrapper",
-  "cssproperty",
+  "property",
   "element",
   "member",
   "memberOf",

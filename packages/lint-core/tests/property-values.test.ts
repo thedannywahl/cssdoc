@@ -9,7 +9,7 @@ const CSS = `
 /**
  * @component slider
  * @summary A slider.
- * @cssproperty --track — the rail.
+ * @property --track — the rail.
  */
 @property --track {
   syntax: "<length>";
@@ -48,7 +48,7 @@ test("valid values, var() substitution, and CSS-wide keywords are not flagged", 
 /**
  * @component x
  * @summary X.
- * @cssproperty --n — N.
+ * @property --n — N.
  */
 @property --n {
   syntax: "<length>";
@@ -73,7 +73,7 @@ test("properties without a declared syntax are not value-checked", () => {
 /**
  * @component y
  * @summary Y.
- * @cssproperty --c — C.
+ * @property --c — C.
  */
 .y {
   --c: whatever-goes-here;

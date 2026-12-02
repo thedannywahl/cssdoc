@@ -4,7 +4,7 @@ For a worked example, see [Document a component](/guide/authoring).
 
 A cssdoc comment is a `/** … */` block above a record's CSS. The vocabulary is modeled on TSDoc's
 Block / Modifier / Inline kinds, plus a **record** kind that opens a documented record. It adopts the
-Custom Elements Manifest names (`@cssproperty`, `@csspart`, `@cssstate`) where they exist.
+Custom Elements Manifest names (`@csspart`, `@cssstate`) where they exist.
 
 Unknown and disabled tags are retained for authoring diagnostics without being interpreted as
 standard tags. See the [formal grammar](/guide/grammar) for the productions that define
@@ -15,22 +15,22 @@ template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embe
 
 ## Tag index
 
-| Look up                                                       | Tags and topics                                                                   |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                                 |
-| [Prose tags](#prose-tags)                                     | Record-header descriptions, `@remarks`, `@example`, and record metadata           |
-| [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@cssproperty`, `@token`, and more |
-| [Example labels](#example-labels)                             | `@example docs, demo - …`                                                         |
-| [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                        |
-| [Declaring individual members](#declaring-individual-members) | `@member`                                                                         |
-| [Modifier annotations](#modifier-annotations)                 | Scoped modifier metadata and `@affects`                                           |
-| [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                          |
-| [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                   |
-| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                           |
-| [Annotations and refs](#annotations-and-refs)                 | `@annotation`, `@ref`                                                             |
-| [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                           |
-| [Inline tags](#inline-tags)                                   | `{@link}`, scoped metadata                                                        |
-| [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples            |
+| Look up                                                       | Tags and topics                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                              |
+| [Prose tags](#prose-tags)                                     | Record-header descriptions, `@remarks`, `@example`, and record metadata        |
+| [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@property`, `@token`, and more |
+| [Example labels](#example-labels)                             | `@example docs, demo - …`                                                      |
+| [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                     |
+| [Declaring individual members](#declaring-individual-members) | `@member`                                                                      |
+| [Modifier annotations](#modifier-annotations)                 | Scoped modifier metadata and `@affects`                                        |
+| [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                       |
+| [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                |
+| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                        |
+| [Annotations and refs](#annotations-and-refs)                 | `@annotation`, `@ref`                                                          |
+| [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                        |
+| [Inline tags](#inline-tags)                                   | `{@link}`, scoped metadata                                                     |
+| [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples         |
 
 ## Record tags
 
@@ -47,7 +47,7 @@ declares a non-class base selector when inference is insufficient. `@name` is an
 
 Record kinds label the documented surface; they don't change the CSS or limit the record-level
 vocabulary. Remarks such as `@remarks todo` can be used on any record. Surface tags such as `@part` and
-`@modifier` describe matching selectors, while `@cssproperty` annotates a declared or consumed custom
+`@modifier` describe matching selectors, while `@property` annotates a declared or consumed custom
 property. Use `@structure` when the record describes an element composition.
 
 ```css
@@ -73,7 +73,7 @@ property. Use `@structure` when the record describes an element composition.
 }
 
 /** @declaration timeout
- * @cssproperty --timeout — Maximum toast duration, in milliseconds.
+ * @property --timeout — Maximum toast duration, in milliseconds.
  */
 @property --timeout {
   syntax: "<integer>";
@@ -159,7 +159,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
 | `@cssstate .<x> — <desc>`                              | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors  |
 | `@slot <x> — <desc>`                                   | A named slot                                                              | authored (CEM)         |
-| `@cssproperty [--]<x> [{@syntax <syntax>}] — <desc>`   | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
+| `@property [--]<x> [{@syntax <syntax>}] — <desc>`      | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
 | `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
 | `@token — <desc>`                                      | General token guidance                                                    | authored               |
 | `@function --<x> — <desc>`                             | A CSS custom function                                                     | `@function` at-rules   |
@@ -174,7 +174,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@wrapper #id — <desc>`                                | Prose for an ID-selector wrapper node                                     | authored               |
 | `@wrapper :host — <desc>`                              | Prose for a `:host` wrapper node                                          | authored               |
 | `@wrapper <sel> {@as name} — <desc>`                   | Override the documentation name of a wrapper node                         | structure and CSS      |
-| `@cssproperty --x {@initial value} — <desc>`           | Annotate a registration's initial value                                   | `@property` at-rules   |
+| `@property --x {@initial value} — <desc>`              | Annotate a registration's initial value                                   | `@property` at-rules   |
 | `@remarks usage - <text>`                              | How to include the stylesheet / use the component                         | authored               |
 | `@remarks compat - <text>`                             | A browser-support / feature-compatibility note                            | authored               |
 | `@related <name> — <desc>`                             | A related component cross-reference                                       | authored               |
@@ -184,9 +184,9 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@members <name>, <name>, …`                           | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |
 
 `@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`, `@layer`, and `@scope`
-add prose to surfaces found in CSS; they don't create model entries. `@cssproperty` adds property
+add prose to surfaces found in CSS; they don't create model entries. `@property` adds property
 documentation to the record and merges it with matching CSS `@property` registrations. Registered
-`@property` definitions without an authored `@cssproperty` description are reported as undocumented
+`@property` definitions without an authored `@property` description are reported as undocumented
 surfaces. A `@cssstate` subject must be a custom state name, pseudo-class, state-prefixed class, or
 ARIA/data-state attribute selector that matches a selector in the record. Invalid subjects and valid
 subjects with no match are reported separately. `@container`, `@supports`, and
@@ -299,7 +299,7 @@ metadata. An untargeted `@remarks deprecation` or `@remarks alias` remains recor
 
 ## Multi-line tag descriptions
 
-Many tags accept a description after the `—` or `-` separator (e.g., `@modifier`, `@part`, `@cssproperty`).
+Many tags accept a description after the `—` or `-` separator (e.g., `@modifier`, `@part`, `@property`).
 When a description is too long for a single line, indent continuation lines for readability — the parser
 normalizes whitespace by joining them into a single line, except where **Markdown structure is detected
 and preserved**.
@@ -358,14 +358,14 @@ The blank line is preserved as a paragraph break, and each list item stays on it
 ### Allowed continuation patterns
 
 Continuation works on any tag that accepts a description: `@modifier`, `@part`, `@cssstate`, `@csspart`,
-`@cssproperty`, `@remarks`, and others. It also works on tags describing
+`@property`, `@remarks`, and others. It also works on tags describing
 conditions (`@container`, `@supports`, `@media`) and other constructs.
 
 Just indent continuation lines — the existing comment format (with `*`) handles the formatting:
 
 ```css
 /**
- * @cssproperty --banner-bg {@syntax "<color>"} — Background color
+ * @property --banner-bg {@syntax "<color>"} — Background color
  *   for the banner. Accepts any valid CSS color value.
  * @modifier [data-size="compact"] — Compressed layout for
  *   space-constrained containers.

@@ -19,7 +19,7 @@ The original documented source with BEM modifiers, parts, custom properties, and
 - BEM modifier syntax: `.button--secondary`, `.card__header`
 - Component structure with `@structure`
 - Deprecated modifiers with canonical links
-- Custom properties (`@cssproperty`)
+- Custom properties (`@property`)
 
 ---
 

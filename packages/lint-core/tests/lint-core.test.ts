@@ -76,14 +76,17 @@ test("host tag severities resolve aliases before overriding configuration", () =
   ).toThrow(/doesn't support tag-scoped severities/u);
 });
 
-test.each(["@category controls", "@noextend", "@animation fade", "@responsive screen"])(
-  "the removed synonym %s is diagnosed instead of changing the record",
-  (legacy) => {
-    const css = `/** @component card\n * ${legacy}\n */\n.card {}`;
-    expect(parseCssDocs(css)[0]).toMatchObject({ group: undefined, decorators: [] });
-    expect(byRule(lintCssDocs(css), "unknown-block-tag")).toHaveLength(1);
-  },
-);
+test.each([
+  "@category controls",
+  "@noextend",
+  "@animation fade",
+  "@responsive screen",
+  "@cssproperty --size",
+])("the removed synonym %s is diagnosed instead of changing the record", (legacy) => {
+  const css = `/** @component card\n * ${legacy}\n */\n.card {}`;
+  expect(parseCssDocs(css)[0]).toMatchObject({ group: undefined, decorators: [] });
+  expect(byRule(lintCssDocs(css), "unknown-block-tag")).toHaveLength(1);
+});
 
 test("unknown rule overrides are reported rather than silently ignored", () => {
   const options = { rules: { typo: "warn", "missing-summary": "warn" } } as const;

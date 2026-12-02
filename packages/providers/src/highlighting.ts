@@ -38,7 +38,7 @@ const SUBJECT_TAGS = new Set([
   "wrapper",
   "csspart",
   "cssstate",
-  "cssproperty",
+  "property",
   "pseudo",
   "slot",
   "token",

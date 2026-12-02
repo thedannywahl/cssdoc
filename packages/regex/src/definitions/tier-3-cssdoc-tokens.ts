@@ -574,7 +574,7 @@ export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = 
     fixtures: {
       passes: [
         { input: "@property --color" },
-        { input: "@cssproperty --size" },
+        { input: "@property --size" },
         { input: "@property" },
       ],
       fails: [

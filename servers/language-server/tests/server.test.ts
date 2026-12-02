@@ -196,7 +196,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -601,7 +601,7 @@ test("the source server handles LSP requests and document lifecycle over streams
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const file = join(dir, "button.css");
   const css =
-    "/** @component button\n * @summary Primary action.\n * @cssproperty --button-color - Color.\n */\n.button { color: var(--button-color); }";
+    "/** @component button\n * @summary Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();

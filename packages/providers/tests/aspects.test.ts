@@ -23,7 +23,7 @@ test("hovers escape authored HTML while preserving trusted markup and Markdown c
  * @a11y - Accessibility ${image}.
  * @todo - Todo ${image}.
  * @modifier card--busy - Modifier ${image}.
- * @cssproperty --size - Property ${image}.
+ * @property --size - Property ${image}.
  * @function --scale - Function ${image}.
  * @example - \`\`\`html
  * <button>Example</button>
@@ -172,7 +172,7 @@ test("undocumented CSS states use the shared surface rule and cssstate scope", (
   ).toBe(false);
 });
 
-test("undocumented registered properties use the cssproperty surface scope", () => {
+test("undocumented registered properties use the property surface scope", () => {
   const index = createIndex(`/** @component card - A card. */
 .card {}
 @property --card-progress {
@@ -181,22 +181,22 @@ test("undocumented registered properties use the cssproperty surface scope", () 
   initial-value: 0%;
 }`);
   const diagnostic = lintModel(index).find(
-    (item) => item.rule === "undocumented-surface" && item.tag === "cssproperty",
+    (item) => item.rule === "undocumented-surface" && item.tag === "property",
   );
   expect(diagnostic?.message).toContain("--card-progress");
-  expect(diagnostic?.fix?.edits[0].text).toContain("@cssproperty --card-progress");
+  expect(diagnostic?.fix?.edits[0].text).toContain("@property --card-progress");
   expect(
     lintModel(index, undefined, undefined, undefined, index, undefined, {
-      cssproperty: { "undocumented-surface": "off" },
-    }).some((item) => item.rule === "undocumented-surface" && item.tag === "cssproperty"),
+      property: { "undocumented-surface": "off" },
+    }).some((item) => item.rule === "undocumented-surface" && item.tag === "property"),
   ).toBe(false);
   const authoredOnly = createIndex(`/** @component card
- * @cssproperty --card-color - A card color.
+ * @property --card-color - A card color.
  */
 .card {}`);
   expect(
     lintModel(authoredOnly).some(
-      (item) => item.rule === "undocumented-surface" && item.tag === "cssproperty",
+      (item) => item.rule === "undocumented-surface" && item.tag === "property",
     ),
   ).toBe(false);
 });
@@ -358,7 +358,7 @@ test("checks element, state, and part usages against a documented component", ()
 test("validates property values and resolves custom function documentation", () => {
   const index = createIndex(
     `/** @component card
- * @cssproperty --size - Size.
+ * @property --size - Size.
  * @function --scale - Scale a value.
  */
 .card { --size: 4px; }
@@ -509,7 +509,7 @@ test("compact and full hovers preserve internal release and deprecation details"
  * @summary Internal card.
  * @deprecated Use panel.
  * @cssstate :disabled - Disabled.
- * @cssproperty --tone - Tone.
+ * @property --tone - Tone.
  */
 .card:disabled {}
 @property --tone { syntax: "*"; inherits: true; initial-value: red; }

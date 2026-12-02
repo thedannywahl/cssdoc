@@ -1,7 +1,7 @@
 /**
  * `@cssdoc/tmlanguage` — a TextMate injection grammar that highlights cssdoc doc-comment tags inside
  * CSS comments, the way TSDoc highlights JSDoc tags inside `/** … *\/` comments. It layers onto the host
- * CSS grammar's comment scope, so `@component`, `@modifier`, `@cssproperty`, `{@link …}`, the release
+ * CSS grammar's comment scope, so `@component`, `@modifier`, `@property`, `{@link …}`, the release
  * metadata tags, and custom properties light up wherever CSS is highlighted.
  *
  * The grammar is built from the canonical tag vocabulary in `@cssdoc/spec` via
@@ -121,7 +121,7 @@ const buildStateValue = (): string =>
 
 /**
  * Build the cssdoc injection grammar from the canonical `@cssdoc/spec` vocabulary. The argument-bearing
- * tags (`@modifier`, `@part`/`@slot`, `@cssproperty`) get their own rules that also colour the token
+ * tags (`@modifier`, `@part`/`@slot`, `@property`) get their own rules that also colour the token
  * that follows; the inline tags open a `{@link …}` rule; every other tag is a bare keyword.
  */
 export function buildInjectionGrammar(): InjectionGrammar {

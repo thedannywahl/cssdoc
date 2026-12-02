@@ -996,12 +996,13 @@ test("top-level CSS statements stay in structures while documentation dividers s
     " * @layer base;",
     ' * @media (feature: "a;b");',
     " * @property --size;",
+    ' * @property --other { syntax: "<length>"; inherits: false; }',
     " * @property --size - Documented property.",
     " * @layer theme - Documented layer.",
     " */",
   ].join("\n");
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
-    '@structure\n@layer base;\n@media (feature: "a;b");\n@property --size;',
+    '@structure\n@layer base;\n@media (feature: "a;b");\n@property --size;\n@property --other { syntax: "<length>"; inherits: false; }',
     "@property --size - Documented property.",
     "@layer theme - Documented layer.",
   ]);
@@ -1585,7 +1586,7 @@ test.each(["—", "-"])("parses %s description separators across tag kinds", (se
  * @media (min-width: 20px) ${separator} Media description
  * @part .label ${separator} Part description
  * @modifier -active ${separator} Modifier description
- * @cssproperty --color <color> ${separator} Property description
+ * @property --color <color> ${separator} Property description
  * @cssstate [aria-selected] ${separator} State description
  */`);
   expect(doc.slots.get("action")).toBe("Slot description");
@@ -1625,7 +1626,7 @@ test("parses quoted selector tokens and permissive custom-property names in tags
   const doc = parseDocComment(`/**
  * @selector [data-name="a b"].control
  * @cssstate [data-value='a]b'] — State description.
- * @cssproperty --123 <number> — Property description.
+ * @property --123 <number> — Property description.
  * @function --_helper — Function description.
  */`);
   expect(doc.className).toBe('[data-name="a b"].control');
@@ -1644,7 +1645,7 @@ test("parses a functional custom-state selector in a cssstate tag", () => {
 });
 
 test("custom-property prose requires a description divider", () => {
-  const doc = parseDocComment("/** @cssproperty --button-color Button color. */");
+  const doc = parseDocComment("/** @property --button-color Button color. */");
   expect(doc.cssProperties).toEqual([
     { name: "--button-color", syntax: undefined, description: undefined },
   ]);
@@ -1652,9 +1653,9 @@ test("custom-property prose requires a description divider", () => {
 
 test("custom-property doc subjects normalize bare names and decode CSS escapes", () => {
   const doc = parseDocComment(String.raw`/**
- * @cssproperty button-color — Button color.
- * @cssproperty --a\63 me-accent <color> — Accent color.
- * @cssproperty a\63 me-space <length> — Spacing.
+ * @property button-color — Button color.
+ * @property --a\63 me-accent <color> — Accent color.
+ * @property a\63 me-space <length> — Spacing.
  */`);
   expect(doc.cssProperties).toEqual([
     { name: "--button-color", syntax: undefined, description: "Button color." },
@@ -2855,7 +2856,7 @@ test("parseDocComment reads the grammar, ignoring unknown tags and comment frami
  * @modifier -color-info — Informational.
  * @modifier -render-icon {@deprecated} — Use the \`-icon-<name>\` glyph form.
  * @modifier -size-small {@alias -size-sm}
- * @cssproperty --alert-icon-bg <color> — The glyph fill.
+ * @property --alert-icon-bg <color> — The glyph fill.
  * @bogus this tag is ignored
  */`);
   expect(doc.component).toBe("alert");
@@ -4236,11 +4237,11 @@ test("multi-line tag descriptions: @part with wrapped description", () => {
   );
 });
 
-test("multi-line tag descriptions: @cssproperty with wrapped description", () => {
+test("multi-line tag descriptions: @property with wrapped description", () => {
   const src = [
     "/**",
     " * @component x-banner",
-    " * @cssproperty --banner-bg <color> — Background color for the banner.",
+    " * @property --banner-bg <color> — Background color for the banner.",
     " *   Accepts any valid CSS color value.",
     " */",
     ".x-banner {}",

@@ -849,7 +849,7 @@ test("authoring hover: hovering a selector or property in the CSS source resolve
  * @component button
  * @summary The primary action control.
  * @modifier button--danger — A destructive action.
- * @cssproperty --button-radius — The corner radius.
+ * @property --button-radius — The corner radius.
  */
 .button {
   border-radius: var(--button-radius);
@@ -1198,7 +1198,7 @@ test("semanticTokens: extracts doc comment tags as tokens", () => {
  * @summary A button component.
  * @deprecated Use btn-v2 instead.
  * @modifier -primary
- * @cssproperty --btn-color
+ * @property --btn-color
  */
 .button { }`;
 
@@ -1415,8 +1415,8 @@ test("inlayHints: shows custom property metadata", () => {
   const docCss = `
 /**
  * @component button
- * @cssproperty --btn-color The button background color.
- * @cssproperty --btn-size
+ * @property --btn-color The button background color.
+ * @property --btn-size
  */
 .button {
   background: var(--btn-color, blue);
@@ -1464,6 +1464,6 @@ test("inlay hints outside the workspace use the open document", () => {
     },
   ]);
   const css =
-    "/** @component card\n * @cssproperty --card-color - Color.\n */\n.card { color: var(--card-color); }";
+    "/** @component card\n * @property --card-color - Color.\n */\n.card { color: var(--card-color); }";
   expect(service.inlayHints(css, "/other/card.css")).not.toHaveLength(0);
 });

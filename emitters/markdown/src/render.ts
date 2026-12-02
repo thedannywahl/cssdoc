@@ -1398,7 +1398,7 @@ function renderTokenBullets(consumed: CssDocEntry["cssPropertiesConsumed"], line
 
 /** Renders consumed custom properties not declared by the same record. */
 function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
-  // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
+  // A `@property`-declared property is the component's own knob — keep it out of "Tokens consumed".
   const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
   const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
   if (consumed.length === 0 && entry.tokenProse.length === 0) return;

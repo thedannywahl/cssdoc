@@ -17,7 +17,7 @@ features:
       light: /edit-light.svg
       dark: /edit-dark.svg
     title: Author with a grammar
-    details: A small comment vocabulary — <code>@component</code>, <code>@modifier</code>, <code>@cssproperty</code> and more — with the machine facts derived from the selectors.
+    details: A small comment vocabulary — <code>@component</code>, <code>@modifier</code>, <code>@property</code> and more — with the machine facts derived from the selectors.
   - icon:
       light: /send-light.svg
       dark: /send-dark.svg

@@ -5,7 +5,7 @@
  *
  * The core makes no assumptions about any project, class prefix, or framework. It:
  * - reads `/** … *\/` doc comments in the {@link parseDocComment | grammar} (`@component`, `@summary`,
- *   `@modifier`, `@part`, `@cssproperty`/`@csspart`/`@cssstate`, `@example`, `@see`, and a
+ *   `@modifier`, `@part`, `@property`/`@csspart`/`@cssstate`, `@example`, `@see`, and a
  *   `deprecated` tag), adopting the Custom Elements Manifest tag names where they exist;
  * - AST-extracts the machine facts (base class, `-modifier` families, sub-element parts, consumed and
  *   declared custom properties, deprecated-alias links) from the actual selectors — so they can't drift;

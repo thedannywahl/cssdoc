@@ -6,8 +6,8 @@
  * @part .tab — A single tab control.
  * @part .panel — The content panel for the selected tab.
  * @slot label — A tab's visible label.
- * @cssproperty --tabs-gap — Space between the tabs.
- * @cssproperty --tabs-active-color - Foreground colour for the selected tab.
+ * @property --tabs-gap — Space between the tabs.
+ * @property --tabs-active-color - Foreground colour for the selected tab.
  * @cssstate selected — The active tab (its panel is shown).
  * @cssstate disabled - Prevents interaction with a tab.
  * @example

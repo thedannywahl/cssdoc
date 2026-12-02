@@ -5,13 +5,13 @@ the parser and every syntax grammar. Zero dependencies, data only.
 
 Each tag carries its name, syntactic `kind` (`record` / `block` / `modifier` / `inline`), any
 `aliasFor` target, whether it `allowMultiple`, whether inline syntax is `headerOnly`, its `recordKind`
-(for record tags), and its `argument` shape (for `@modifier`, `@part`/`@slot`, and `@cssproperty`).
+(for record tags), and its `argument` shape (for `@modifier`, `@part`/`@slot`, and `@property`).
 
 ```ts
 import { CSSDOC_TAGS, cssdocTagNamesByKind, cssdocTagNamesByArgument } from "@cssdoc/spec";
 
 cssdocTagNamesByKind("inline"); // ["link", "private", "as", "replacement", "restricted", "syntax", "initial", "inherits", "profile", "for"]
-cssdocTagNamesByArgument("custom-property"); // ["cssproperty", "property"]
+cssdocTagNamesByArgument("custom-property"); // ["property"]
 ```
 
 Header metadata scanning also accepts scoped forms of `@interaction`, `@global`, `@deprecated`, and

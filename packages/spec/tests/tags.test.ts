@@ -63,7 +63,7 @@ test("exposes the groups grammars need", () => {
   ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
   expect(cssdocTagNamesByArgument("part-name")).toEqual(["part", "csspart", "wrapper", "slot"]);
-  expect(cssdocTagNamesByArgument("custom-property")).toEqual(["cssproperty", "property"]);
+  expect(cssdocTagNamesByArgument("custom-property")).toEqual(["property"]);
   expect(cssdocTagNamesByArgument("custom-property-list")).toEqual(["token", "tokens"]);
 });
 

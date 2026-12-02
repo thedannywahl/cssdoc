@@ -661,7 +661,7 @@ const requireComponentDocs: RuleModule = {
 
 /**
  * Validates custom property usage against documented syntax and constraints.
- * Ensures CSS custom properties follow declared @property or @cssproperty specifications.
+ * Ensures CSS custom properties follow declared @property specifications.
  */
 const validCustomProperties: RuleModule = {
   meta: {

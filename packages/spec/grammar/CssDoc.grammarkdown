@@ -197,7 +197,7 @@ CssPropertySubject ::
 SyntaxBody ::
     > one or more characters other than >
 
-// The `<…>` CSS syntax descriptor on a `@cssproperty`/`@property` line, e.g. `<number>`.
+// The `<…>` CSS syntax descriptor on a `@property` line, e.g. `<number>`.
 SyntaxDescriptor ::
     `<` SyntaxBody `>`
 
@@ -523,7 +523,6 @@ PseudoTag :
     `@pseudo` WhiteSpace PseudoElementSubject WhiteSpace Separator WhiteSpace Description
 
 CssPropertyKeyword :
-    `@cssproperty`
     `@property`
 
 // A registered custom property; the registration is derived from the `@property` at-rule, this adds prose.
@@ -781,7 +780,7 @@ TagList :
 // a known unindented tag opens a new block.
 //
 // Multi-line tag descriptions: Many tags accept a description after the `—` or `-` separator
-// (e.g., `@modifier`, `@part`, `@cssproperty`). Long descriptions may span multiple lines by
+// (e.g., `@modifier`, `@part`, `@property`). Long descriptions may span multiple lines by
 // indenting continuation lines. The parser normalizes whitespace, joining continuation lines into
 // a single line except where Markdown structure (like lists or paragraph breaks) is detected and
 // preserved. Example:

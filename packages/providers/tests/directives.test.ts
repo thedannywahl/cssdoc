@@ -34,16 +34,16 @@ test("scoped directives preserve the exact scope of generic 1.0 rules", () => {
 });
 
 test("scoped invalid-subject suppression retains diagnostics for other authored tags", () => {
-  const source = `/* cssdoc-disable invalid-surface-subject(cssproperty) */
+  const source = `/* cssdoc-disable invalid-surface-subject(property) */
 /** @component card - Card.
- * @cssproperty -- - Invalid property.
+ * @property -- - Invalid property.
  * @element ??? - Invalid element.
  */
 .card {}`;
   const violations = lintModel(createIndex(source)).filter(
     ({ rule }) => rule === "invalid-surface-subject",
   );
-  expect(violations.map(({ tag }) => tag)).toEqual(["element", "cssproperty"]);
+  expect(violations.map(({ tag }) => tag)).toEqual(["element", "property"]);
   expect(applyDirectives(violations, source).map(({ tag }) => tag)).toEqual(["element"]);
 });
 
@@ -65,7 +65,7 @@ test("relationship-conflict suppression applies only to its selected tag", () =>
 test.each([
   ["conflicting-annotation-definition", "annotation"],
   ["conflicting-token-description", "token"],
-  ["property-descriptor-conflict", "cssproperty"],
+  ["property-descriptor-conflict", "property"],
   ["modifier-guidance-mismatch", "remarks"],
   ["public-ref-to-private-annotation", "ref"],
   ["record-deprecation-requires-replacement", "deprecated"],

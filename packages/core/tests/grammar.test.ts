@@ -204,7 +204,7 @@ test("parses annotation references, state descriptions, examples, and membership
  * @visibility internal
  * @memberOf panel {@restricted}
  * @member title {@restricted}
- * @cssproperty --gap <length> - Spacing.
+ * @property --gap <length> - Spacing.
  * @defaultValue 4px
  * @cssstate [aria-expanded="true"] - Expanded.
  * @element button {@profile menu}
@@ -334,8 +334,8 @@ test("handles incomplete tags and unannotated members without inventing descript
  * @component card
  * @stage not-a-stage
  * @visibility invalid
- * @cssproperty not-a-property
- * @cssproperty --tone
+ * @property not-a-property
+ * @property --tone
  * @cssstate [disabled]
  * @element
  * @function not-a-function

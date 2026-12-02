@@ -404,7 +404,7 @@ test("merges authored facets with declarations and selector-derived members", ()
  * @csspart label - Label text.
  * @cssstate :disabled - Disabled.
  * @cssstate [aria-expanded="true"] - Expanded.
- * @cssproperty --gap <length> - Spacing.
+ * @property --gap <length> - Spacing.
  * @function --scale - Scale a value.
  * @keyframes fade - Fade in.
  * @layer cards - Card layer.
@@ -500,7 +500,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
    * @pseudo ::before - Decoration.
    * @cssstate pending - Pending.
    * @cssstate [aria-selected="true"] - Selected.
-   * @cssproperty --tone - Tone.
+   * @property --tone - Tone.
    * @function --missing - Authored function.
    * @keyframes missing - Authored animation.
    * @layer absent - Authored layer.
@@ -556,7 +556,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
 
 test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
- * @cssproperty --value <length> - A documented value.
+ * @property --value <length> - A documented value.
  * @defaultValue 2px
  */
 .token {}
@@ -577,7 +577,7 @@ test("CSS property descriptors take precedence over conflicting authored descrip
 
 test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
- * @cssproperty --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
+ * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
  * @defaultValue 2px
  */
 .token {}

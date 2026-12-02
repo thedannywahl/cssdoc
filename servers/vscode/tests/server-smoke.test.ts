@@ -856,7 +856,7 @@ test("inlay hint requests return only hints within the requested range", async (
   writeFileSync(join(fixture, "cssdoc.json"), '{"configVersion": 1}');
   writeFileSync(
     join(fixture, "button.css"),
-    "/**\n * @component button\n * @cssproperty --button-color Button color.\n */\n.button { color: var(--button-color); }\n",
+    "/**\n * @component button\n * @property --button-color Button color.\n */\n.button { color: var(--button-color); }\n",
   );
   const uri = pathToFileURL(join(fixture, "page.html")).href;
   const { server, request } = ipcServer();

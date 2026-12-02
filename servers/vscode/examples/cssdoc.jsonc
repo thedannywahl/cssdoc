@@ -7,7 +7,7 @@
   // Inherit tag definitions from other cssdoc configs or packages. Default: none.
   "extends": [],
 
-  // Disable every built-in standard tag (@component, @modifier, @part, @cssproperty, …) and keep only
+  // Disable every built-in standard tag (@component, @modifier, @part, @property, …) and keep only
   // your own `tagDefinitions`. Default: false (standard tags on).
   "noStandardTags": false,
 

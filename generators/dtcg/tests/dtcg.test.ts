@@ -11,7 +11,7 @@ const CSS = `
 /**
  * @component button
  * @summary The primary action control.
- * @cssproperty --button-radius — The corner radius.
+ * @property --button-radius — The corner radius.
  */
 .button { color: red; }
 @property --button-radius { syntax: "<length>"; inherits: false; initial-value: 4px; }

@@ -1,7 +1,7 @@
 # @cssdoc/cem
 
 Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) from
-the cssdoc model. cssdoc's vocabulary is CEM-shaped (`@cssproperty`, `@csspart`, `@cssstate`), so each
+the cssdoc model. cssdoc's vocabulary is CEM-aligned (`@property`, `@csspart`, `@cssstate`), so each
 record becomes a declaration carrying `cssProperties`, `cssParts`, and `cssStates` — interoperable with
 the CEM tooling ecosystem.
 

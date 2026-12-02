@@ -32,7 +32,7 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     writeFileSync(
       join(styles, "first.css"),
       `/** @component shared - First and {@link secret}.
- * @cssproperty --shared-color - See {@link secret}.
+ * @property --shared-color - See {@link secret}.
  */ .shared {}
 @property --shared-color { syntax: "<color>"; inherits: false; initial-value: red; }
 /** @component secret {@private} */ .secret {}`,

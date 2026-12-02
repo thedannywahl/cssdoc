@@ -203,7 +203,7 @@ const FIXTURES: Fixture[] = [
       "/**",
       " * @component slider",
       " * @summary - A slider.",
-      " * @cssproperty --track — the rail.",
+      " * @property --track — the rail.",
       " */",
       "@property --track {",
       '  syntax: "<length>";',
@@ -219,7 +219,7 @@ const FIXTURES: Fixture[] = [
       "/**",
       " * @component slider",
       " * @summary - A slider.",
-      " * @cssproperty --track — the rail.",
+      " * @property --track — the rail.",
       " */",
       "@property --track {",
       '  syntax: "<length>";',
@@ -235,7 +235,7 @@ const FIXTURES: Fixture[] = [
       "/**",
       " * @component slider",
       " * @summary - A slider.",
-      " * @cssproperty --track — the rail.",
+      " * @property --track — the rail.",
       " */",
       "@property --track {",
       '  syntax: "<length>";',
@@ -683,7 +683,7 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cross-host-policy-"));
   const source = `/** @component card - Card.
  * @since invalid
- * @cssproperty --other-gap - Gap.
+ * @property --other-gap - Gap.
  * @remarks usage - Remarks.
  * @example docs - Example.
  * @structure

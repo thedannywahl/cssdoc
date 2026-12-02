@@ -50,7 +50,7 @@ export interface CssdocTag {
 
 /**
  * Every standard cssdoc tag, in canonical order. Adopts the Custom Elements Manifest names
- * (`@cssproperty`, `@csspart`, `@cssstate`) where they exist, so the vocabulary is standards-aligned.
+ * (`@csspart`, `@cssstate`) where they exist, so the vocabulary is standards-aligned.
  */
 export const CSSDOC_TAGS: readonly CssdocTag[] = [
   // Record-opening tags.
@@ -207,19 +207,11 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Documents a shadow-DOM exposed part (::part()).",
   },
   {
-    name: "cssproperty",
+    name: "property",
     kind: "block",
     allowMultiple: true,
     argument: "custom-property",
     description: "Documents a consumed or declared custom property.",
-  },
-  {
-    name: "property",
-    kind: "block",
-    allowMultiple: true,
-    aliasFor: "cssproperty",
-    argument: "custom-property",
-    description: "Alias for @cssproperty.",
   },
   // A component state: a custom `:state(x)` state, a native pseudo-class (`:disabled`), or a bracketed
   // attribute-reflected state (`[aria-sort="ascending"]`, `[data-state="open"]`) for ARIA/data-* states.

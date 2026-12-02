@@ -4,9 +4,9 @@
  * @part .content body — The message text area.
  * @part [data-slot="action"] action — Optional call-to-action area; presence indicated by the data attribute.
  * @part #dismiss close — The dismiss button.
- * @cssproperty --banner-bg <color> — Background colour.
- * @cssproperty --banner-fg <color> — Foreground (text) colour.
- * @cssproperty --banner-radius <length> — Corner radius.
+ * @property --banner-bg <color> — Background colour.
+ * @property --banner-fg <color> — Foreground (text) colour.
+ * @property --banner-radius <length> — Corner radius.
  * @structure
  * @scope (:host) {
  *   .content {}

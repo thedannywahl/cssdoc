@@ -157,7 +157,7 @@ export interface CssSlot {
   description?: string;
 }
 
-/** A custom property the component declares (`@property`) or documents (`@cssproperty`). */
+/** A custom property the component declares with an at-rule or documents with `@property`. */
 export interface CssPropertyDeclared {
   /** The custom-property name, e.g. `--value`. */
   name: string;
@@ -175,7 +175,7 @@ export interface CssPropertyDeclared {
   initialValueSource?: "css" | "authored";
   /** An authored documentation default from the legacy `@defaultValue` tag, when present. */
   defaultValue?: string;
-  /** Prose from a `@cssproperty` doc tag, when authored. */
+  /** Prose from a `@property` doc tag, when authored. */
   description?: string;
 }
 
@@ -535,7 +535,7 @@ export interface CssDocEntry {
    * tokens that aren't present in the CSS.
    */
   cssPropertiesConsumed: CssTokenConsumed[];
-  /** Custom properties this component declares (`@property`) or documents (`@cssproperty`). */
+  /** Custom properties declared by an at-rule or documented with `@property`. */
   cssPropertiesDeclared: CssPropertyDeclared[];
   /** CSS custom functions (`@function`) this component defines. */
   functions: CssFunction[];

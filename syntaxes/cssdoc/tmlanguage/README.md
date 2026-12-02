@@ -8,7 +8,7 @@ A pair of TextMate **injection** grammars for cssdoc:
 They layer onto host CSS scopes, so cssdoc tags and refs light up wherever CSS is highlighted,
 including CSS embedded in HTML `<style>`.
 
-It highlights the record and block tags (`@component`, `@modifier`, `@part`, `@cssproperty`, …), the
+It highlights the record and block tags (`@component`, `@modifier`, `@part`, `@property`, …), the
 release metadata (`@stage`, `@visibility`), inline tags (`{@link}`, `{@inheritDoc}`), and custom
 properties (`--foo`).
 For `@memberOf` and `@member`, it also highlights the record name and trailing `private` keyword.
