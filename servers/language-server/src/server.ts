@@ -935,6 +935,7 @@ class LanguageServer {
       const path = fsPathOf(e.document.uri);
       const root = path ? this.rootFor(path) : undefined;
       if (!path) return;
+      this.service.openDocument(path);
       const config = this.configForFolder(dirname(path));
       const key = `${root ?? ""}\0${dirname(config.filePath)}`;
       if (!config.fileNotFound && !this.scopeKeys.has(key)) {
@@ -963,6 +964,7 @@ class LanguageServer {
       this.hoverFilters.delete(e.document.uri);
       void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
       const path = fsPathOf(e.document.uri);
+      if (path) this.service.closeDocument(path);
       if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) {
         this.scheduleRefresh(true, [path]);
       }

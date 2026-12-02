@@ -15,7 +15,12 @@ import {
   parseDocComment,
   splitModifierArg,
 } from "@cssdoc/core";
-import { type CssParse, dialectForFilename, resolveParser } from "@cssdoc/dialects";
+import {
+  type CssDialect,
+  type CssParse,
+  dialectForFilename,
+  resolveParser,
+} from "@cssdoc/dialects";
 import {
   type EmbeddedHost,
   detectEmbeddedHost,
@@ -991,6 +996,16 @@ function cssParserDiagnostic(error: unknown): LspDiagnostic {
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
+  private readonly documentIndexes = new Map<
+    string,
+    | {
+        text: string;
+        dialect: CssDialect;
+        configuration: CssDocConfiguration | undefined;
+        index: CssDocIndex;
+      }
+    | undefined
+  >();
   private readonly outsideWorkspace: ConfigScope = {
     dir: "",
     perFileOnly: true,
@@ -1008,6 +1023,39 @@ export class CssDocLanguageService {
 
   constructor(index: CssDocIndex, severities: RuleSeverities = DEFAULT_RULE_SEVERITIES) {
     this.scopes = [{ dir: "", index, severities, naming: {}, ruleOptions: undefined }];
+  }
+
+  /** Enables document-index reuse while a document is open. */
+  openDocument(path: string): void {
+    this.documentIndexes.set(path, undefined);
+  }
+
+  /** Releases a closed document's index. */
+  closeDocument(path: string): void {
+    this.documentIndexes.delete(path);
+  }
+
+  /** Reuses an open document's index only for the same source, dialect, and configuration. */
+  private documentIndex(
+    text: string,
+    path: string | undefined,
+    dialect: CssDialect,
+    configuration: CssDocConfiguration | undefined,
+    parse: CssParse,
+  ): CssDocIndex {
+    const cached = path === undefined ? undefined : this.documentIndexes.get(path);
+    if (
+      cached?.text === text &&
+      cached.dialect === dialect &&
+      cached.configuration === configuration
+    ) {
+      return cached.index;
+    }
+    const index = createIndex(text, { configuration, parse });
+    if (path !== undefined && this.documentIndexes.has(path)) {
+      this.documentIndexes.set(path, { text, dialect, configuration, index });
+    }
+    return index;
   }
 
   /** Set the component-hover detail level (`compact` | `full` | `custom`), section map, and order. */
@@ -1677,16 +1725,16 @@ export class CssDocLanguageService {
   diagnostics(text: string, languageId?: string, path?: string): LspDiagnostic[] {
     if (languageId && CSS_LANGUAGES.has(languageId)) {
       // Direct stylesheet: pick the parser from the extension (`.scss`/`.less` → dialect parser).
-      return this.cssDiagnostics(text, path, resolveParser(dialectForFilename(path)));
+      return this.cssDiagnostics(text, path, dialectForFilename(path));
     }
     const out: LspDiagnostic[] = [];
     // Host documents (`.vue`/`.ts`/`.md` …) carry embedded CSS: lint the doc comments in place by
     // projecting to CSS first. The projection shares the source's offsets, so ranges land correctly.
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     if (host) {
-      const parse = resolveParser(projectionDialect(text, { host }));
+      const dialect = projectionDialect(text, { host });
       // Pass the original text as `source` so masked interpolations are restored in messages.
-      out.push(...this.cssDiagnostics(projectCss(text, { host }), path, parse, text));
+      out.push(...this.cssDiagnostics(projectCss(text, { host }), path, dialect, text));
     }
     // Consumer usage: check against every scope's index — the workspace scopes plus the document's own
     // embedded components (see `scopesFor`) — deduping identical diagnostics from any overlap. Use
@@ -1767,15 +1815,16 @@ export class CssDocLanguageService {
    */
   private cssDiagnostics(
     text: string,
-    path?: string,
-    parse?: CssParse,
+    path: string | undefined,
+    dialect: CssDialect,
     source: string = text,
   ): LspDiagnostic[] {
     try {
       const scope = this.scopeForPath(path);
       const severities = severitiesForPath(scope, path);
       const policy = lintPolicyForPath(scope, path);
-      const index = createIndex(text, { configuration: scope.configuration, parse });
+      const parse = resolveParser(dialect);
+      const index = this.documentIndex(text, path, dialect, scope.configuration, parse);
       const context = scope.lintContext?.(path, source, index);
       const diags = lintIndexedCssDocs(text, {
         index,
