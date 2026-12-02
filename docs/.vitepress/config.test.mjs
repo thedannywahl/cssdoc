@@ -127,6 +127,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
       },
     };
   });
+
   try {
     const { default: frozen } = await import("./config.ts");
     const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
@@ -134,6 +135,37 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     expect(group.items[0].link).toBe("/guide/introduction");
     expect(frozen.srcExclude).toContain("next/**");
     expect(frozen.srcExclude).toContain("reference/**");
+  } finally {
+    vi.doUnmock("./versions-node.ts");
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("the site loads without the legacy archive in the registry", async () => {
+  vi.resetModules();
+  vi.doMock(import("./versions-node.ts"), () => ({
+    docsVersions: {
+      latest: "0.20",
+      versions: {
+        "0.20": { label: "0.20", path: "src", runtime: "0.20" },
+      },
+    },
+  }));
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readFileSync(path, ...args) {
+        if (String(path).includes("/archive/0.18/")) throw new Error("Legacy archive was read");
+        return original.readFileSync(path, ...args);
+      },
+    };
+  });
+  try {
+    const { default: withoutArchive } = await import("./config.ts");
+    expect(withoutArchive.locales).not.toHaveProperty("0.18");
+    expect(withoutArchive.themeConfig.versioning.routes).not.toHaveProperty("0.18");
   } finally {
     vi.doUnmock("./versions-node.ts");
     vi.doUnmock("node:fs");

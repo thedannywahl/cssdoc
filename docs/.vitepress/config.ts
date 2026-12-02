@@ -61,14 +61,19 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   : [];
 
 /** TypeDoc sidebar generated from the v0.18.1 release. */
-const archiveApiSidebar = parseSidebar(
-  JSON.parse(
-    readFileSync(
-      new URL("../archive/0.18/reference/typedoc-sidebar.json", import.meta.url),
-      "utf8",
-    ),
-  ),
-);
+const archiveApiSidebar = docsVersions.versions["0.18"]
+  ? parseSidebar(
+      JSON.parse(
+        readFileSync(
+          new URL(
+            `../${docsVersions.versions["0.18"].path}/reference/typedoc-sidebar.json`,
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      ),
+    )
+  : undefined;
 
 /** Resolves plugin source folders for both docs-cwd builds and repository-cwd tests. */
 const versionDocsPrefix = process.cwd().endsWith("/docs") ? "" : "docs/";
@@ -389,35 +394,37 @@ const config: VitepressConfigInterface & {
     sidebar: {
       ...createSidebars(apiSidebar),
       ...frozenSidebars(),
-      "/0.18/reference/": archiveApiSidebar,
-      "/0.18/": [
-        {
-          text: "Guide",
-          items: [
-            { text: "Introduction", link: "/guide/introduction" },
-            { text: "Getting started", link: "/guide/getting-started" },
-            { text: "Authoring doc comments", link: "/guide/authoring" },
-            { text: "Layouts", link: "/guide/layouts" },
-            { text: "Modifier conventions", link: "/guide/modifier-conventions" },
-            { text: "Configuration", link: "/guide/config" },
-            { text: "Embedded CSS", link: "/guide/embedded-css" },
-            { text: "Emitting docs", link: "/guide/emitters" },
-            { text: "Standard formats", link: "/guide/generators" },
-            { text: "Linting", link: "/guide/linting" },
-            { text: "Editor support", link: "/guide/editor" },
-          ],
-        },
-        {
-          text: "Reference",
-          items: [
-            { text: "Playground", link: "/guide/playground" },
-            { text: "Packages", link: "/guide/packages" },
-            { text: "Grammar", link: "/guide/grammar" },
-            { text: "Config reference", link: "/guide/config-reference" },
-            { text: "API reference", link: "/reference/" },
-          ],
-        },
-      ],
+      ...(archiveApiSidebar && {
+        "/0.18/reference/": archiveApiSidebar,
+        "/0.18/": [
+          {
+            text: "Guide",
+            items: [
+              { text: "Introduction", link: "/guide/introduction" },
+              { text: "Getting started", link: "/guide/getting-started" },
+              { text: "Authoring doc comments", link: "/guide/authoring" },
+              { text: "Layouts", link: "/guide/layouts" },
+              { text: "Modifier conventions", link: "/guide/modifier-conventions" },
+              { text: "Configuration", link: "/guide/config" },
+              { text: "Embedded CSS", link: "/guide/embedded-css" },
+              { text: "Emitting docs", link: "/guide/emitters" },
+              { text: "Standard formats", link: "/guide/generators" },
+              { text: "Linting", link: "/guide/linting" },
+              { text: "Editor support", link: "/guide/editor" },
+            ],
+          },
+          {
+            text: "Reference",
+            items: [
+              { text: "Playground", link: "/guide/playground" },
+              { text: "Packages", link: "/guide/packages" },
+              { text: "Grammar", link: "/guide/grammar" },
+              { text: "Config reference", link: "/guide/config-reference" },
+              { text: "API reference", link: "/reference/" },
+            ],
+          },
+        ],
+      }),
     },
     outline: "deep",
     search: { provider: "local" },
@@ -455,17 +462,18 @@ const resolvedConfig: UserConfig<DefaultTheme.Config> = (
 // The plugin's root locale doesn't retain version-specific nav entries.
 /** Plugin-generated locale for the 0.18 archive. */
 const archiveLocale = resolvedConfig.locales?.["0.18"];
-if (!archiveLocale) throw new Error("Missing 0.18 documentation locale");
-archiveLocale.themeConfig = {
-  ...archiveLocale.themeConfig,
-  nav: [
-    { text: "Guides", link: "/0.18/guide/introduction" },
-    { text: "Packages", link: "/0.18/guide/packages" },
-    { text: "API reference", link: "/0.18/reference/" },
-    { text: "Playground", link: "/0.18/guide/playground" },
-    { component: "VersionSwitcher" },
-  ],
-};
+if (archiveLocale) {
+  archiveLocale.themeConfig = {
+    ...archiveLocale.themeConfig,
+    nav: [
+      { text: "Guides", link: "/0.18/guide/introduction" },
+      { text: "Packages", link: "/0.18/guide/packages" },
+      { text: "API reference", link: "/0.18/reference/" },
+      { text: "Playground", link: "/0.18/guide/playground" },
+      { component: "VersionSwitcher" },
+    ],
+  };
+}
 
 // Version routes are represented as locales, but they aren't separate languages.
 if (Object.keys(config.locales ?? {}).length === 1) {
