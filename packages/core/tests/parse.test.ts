@@ -813,6 +813,14 @@ test("unframed and inline comments retain trailing spaces and line endings", () 
   expect(recordNameOf(incomplete)).toBeUndefined();
 });
 
+test("unfinished doc comments retain their authored records while typing", () => {
+  const raw = "/** @component card - Still editing.";
+  const doc = parseDocComment(raw);
+  expect(recordNameOf(raw)).toBe("card");
+  expect(doc.component).toBe("card");
+  expect(doc.summary).toBe("Still editing.");
+});
+
 test("a blank list continuation doesn't hide a following tag as indented code", () => {
   const raw = "/**\n * @remarks -\n * - item\n *\n *     @component actual\n */";
   expect(recordNameOf(raw)).toBe("actual");
