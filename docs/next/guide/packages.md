@@ -5,12 +5,16 @@ links to its npm page.
 
 ## Parser and programmatic API
 
+See [Parser and model APIs](./core-api) for parse-free entries, schemas, and custom media.
+
 | Package                                                          | What it is                                                                                                                                                                             |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc) | The whole programmatic API in one install — re-exports `@cssdoc/core`, `@cssdoc/index`, and `@cssdoc/providers`. Reach for this first; drop to the scoped packages when you want less. |
 | [`@cssdoc/core`](https://www.npmjs.com/package/@cssdoc/core)     | The parser and model: a formal grammar and an expansive tag vocabulary that documents the modern CSS surface AST-first.                                                                |
 
 ## Model, config, and querying
+
+See [Index and provider APIs](./index-reference) for reference resolution and public projection.
 
 | Package                                                                | What it is                                                                                                                                  |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

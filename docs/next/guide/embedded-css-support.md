@@ -23,6 +23,16 @@ constructs such as mixins and masks JavaScript interpolations.
 Parsing or linting errors from the projected CSS are reported to the caller rather than returned as
 an empty result.
 
+`projectCss` preserves source length and line endings while masking non-CSS text and JavaScript
+interpolations, so diagnostics and source spans point back to the host file. For direct calls,
+`parseCssDocsFromSource` and `lintCssDocsFromSource` select a host from the filename unless you
+specify one. `resolveParser` and `dialectForFilename` from `@cssdoc/dialects` provide parsers for
+SCSS and Less; dialect-specific constructs such as mixins and variables don't become model facts.
+
+The output adapters' `resolveModelInput` helper accepts entries or CSS source. Supplied entries take
+precedence, including an empty array; source arrays join with newlines. `lang` selects the host and
+`dialect` the stylesheet parser. This helper doesn't project private content.
+
 In styled-components, the base class is generated, so authored tags supply details cssdoc cannot
 infer from the template. If JSDoc tooling reads a cssdoc comment above the JavaScript declaration,
 move the comment inside the template or allow the cssdoc tags in your JSDoc or TSDoc configuration.
