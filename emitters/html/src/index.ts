@@ -213,7 +213,7 @@ export function renderPage(
   htmlMemberSections(entry, section, targeted.byModifier);
   htmlStateSections(entry, section);
   htmlDeclarationSections(entry, section);
-  htmlClosingSections(entry, options.exampleFilter, section);
+  htmlClosingSections(entry, options.exampleFilter, section, options.includePrivate);
   return doc(entry.name, parts.join("\n"));
 }
 
@@ -427,6 +427,7 @@ function htmlClosingSections(
   entry: CssDocEntry,
   exampleFilter: ExampleFilter | null | undefined,
   section: HtmlSection,
+  includePrivate = false,
 ): void {
   if (entry.structureVariants?.length) {
     section(
@@ -446,7 +447,7 @@ function htmlClosingSections(
         structureList(entry.structure),
     );
   }
-  const examples = selectExampleIndices(entry, exampleFilter);
+  const examples = selectExampleIndices(entry, exampleFilter, includePrivate);
   if (examples.length > 0) {
     section(
       "Examples",

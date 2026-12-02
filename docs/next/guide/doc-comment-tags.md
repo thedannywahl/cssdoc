@@ -117,8 +117,8 @@ between segments (for example, `a11y-fixture`). You can reuse a label on multipl
 don't change the example's heading and aren't rendered as part of the example, but they are visible
 in the JSON model.
 
-Add `{@private}` before the divider to omit an example and its labels from public output. JSON
-serialization can include private examples explicitly with `includePrivate`.
+Add `{@private}` before the divider to omit an example and its labels from public output. JSON,
+Markdown, and HTML output can include private examples explicitly with `includePrivate`.
 
 In the JSON model, each example is an object containing `text` and optional `labels`,
 `private`, `prose`, and `inheritedFrom` fields. Labels and privacy travel with their example

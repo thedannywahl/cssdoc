@@ -8,6 +8,11 @@ export interface ExampleFilter {
   includeUnlabeled?: boolean;
 }
 
+/** Tests privacy on both the example and its source prose. */
+function isPrivateExample(example: CssDocEntry["examples"][number]): boolean {
+  return Boolean(example.private || example.prose?.private);
+}
+
 /**
  * Select example bodies without modifying the record or its label metadata.
  *
@@ -30,15 +35,17 @@ export function selectExamples(
  *
  * @param entry - A record's examples.
  * @param filter - Labels to include and whether to retain unlabeled examples.
- * @returns Selected indices in source order, excluding private examples.
+ * @param includePrivate - Include private examples for explicitly requested internal output.
+ * @returns Selected indices in source order.
  */
 export function selectExampleIndices(
   entry: Pick<CssDocEntry, "examples">,
   filter?: ExampleFilter | null,
+  includePrivate = false,
 ): number[] {
   const allowed = new Set(filter?.labels);
   return entry.examples.flatMap((example, index) => {
-    if (example.private || example.prose?.private) return [];
+    if (!includePrivate && isPrivateExample(example)) return [];
     if (!filter) return [index];
     const { labels } = example;
     const matches = labels?.length
@@ -55,13 +62,10 @@ export function selectExampleIndices(
  * @returns A public projection without private example content or metadata.
  */
 export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
-  if (
-    !entry.examples.some((example) => example.private || example.prose?.private) &&
-    !entry.prose?.some((body) => body.private)
-  ) {
+  if (!entry.examples.some(isPrivateExample) && !entry.prose?.some((body) => body.private)) {
     return entry;
   }
-  const examples = entry.examples.filter((example) => !example.private && !example.prose?.private);
+  const examples = entry.examples.filter((example) => !isPrivateExample(example));
   const prose = entry.prose?.filter((body) => !body.private);
   const { prose: _prose, ...rest } = entry;
   return {

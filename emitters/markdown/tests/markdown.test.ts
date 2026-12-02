@@ -240,6 +240,20 @@ test("private examples never appear in Markdown output", () => {
   expect(markdown).not.toContain("Private example.");
 });
 
+test("inherited internal-base documentation stays out of public Markdown", () => {
+  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
+ * @example - Secret example.
+ */ .base {}
+/** @component child
+ * @extends base
+ */ .child {}`);
+  const child = entries.find(({ name }) => name === "child")!;
+  expect(renderEntry(child)).not.toContain("Secret");
+  const internal = renderEntry(child, { includePrivate: true });
+  expect(internal).toContain("Secret summary.");
+  expect(internal).toContain("Secret example.");
+});
+
 test("escapes repeated Vue and table delimiters while preserving code spans", () => {
   const text = "<x> {{a}} | `<y> {{b}}` | <z>";
   expect(escProse(text)).toBe(

@@ -694,7 +694,7 @@ function exampleSection(
   options: RenderEntryOptions,
   fragments: Fragments,
 ): void {
-  const examples = selectExampleIndices(entry, options.exampleFilter);
+  const examples = selectExampleIndices(entry, options.exampleFilter, options.includePrivate);
   if (examples.length > 0) {
     fragments.examples.push("## Examples", "");
     for (const index of examples) renderExample(entry, index, fragments.examples);

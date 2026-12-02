@@ -22,6 +22,9 @@ test("selects labeled and unlabeled examples while always excluding private exam
   expect(selectExamples(entry, { labels: ["docs"] })).toEqual(["unlabeled", "docs"]);
   expect(selectExamples(entry, { labels: ["demo"], includeUnlabeled: false })).toEqual(["demo"]);
   expect(selectExampleIndices(entry, { labels: [], includeUnlabeled: false })).toEqual([]);
+  expect(selectExampleIndices(entry, { labels: ["docs"], includeUnlabeled: false }, true)).toEqual([
+    1, 3,
+  ]);
 });
 
 test("projects private examples and prose without mutating their metadata", () => {

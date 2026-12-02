@@ -105,6 +105,20 @@ test("private examples never appear in HTML output", () => {
   expect(html).not.toContain("Private example.");
 });
 
+test("inherited internal-base documentation appears only in explicitly private HTML", () => {
+  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
+ * @example - Secret example.
+ */ .base {}
+/** @component child
+ * @extends base
+ */ .child {}`);
+  const child = entries.find(({ name }) => name === "child")!;
+  expect(renderPage(child)).not.toContain("Secret");
+  const internal = renderPage(child, { includePrivate: true });
+  expect(internal).toContain("Secret summary.");
+  expect(internal).toContain("Secret example.");
+});
+
 test("HTML respects prose modes for remarks and filtered examples", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({
