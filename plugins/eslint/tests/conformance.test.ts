@@ -26,6 +26,7 @@ interface Fixture {
   /** Absolute path a real `cssdoc.jsonc` should be discovered from; defaults to this test file's folder. */
   filename?: string;
   modifierConvention?: "bem" | "rscss" | "bare";
+  naming?: { component?: string; part?: string };
 }
 
 const FIXTURES_DIR = resolve(import.meta.dirname, "fixtures");
@@ -320,7 +321,12 @@ function runEslint(fixture: Fixture): Diagnostic[] {
       rules: {
         "cssdoc/valid-doc-comments": [
           "warn",
-          fixture.modifierConvention ? { modifierConvention: fixture.modifierConvention } : {},
+          {
+            ...(fixture.modifierConvention
+              ? { modifierConvention: fixture.modifierConvention }
+              : {}),
+            ...(fixture.naming ? { naming: fixture.naming } : {}),
+          },
         ],
       },
     },
@@ -340,7 +346,12 @@ async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
       rules: {
         [ruleName]: [
           true,
-          fixture.modifierConvention ? { modifierConvention: fixture.modifierConvention } : {},
+          {
+            ...(fixture.modifierConvention
+              ? { modifierConvention: fixture.modifierConvention }
+              : {}),
+            ...(fixture.naming ? { naming: fixture.naming } : {}),
+          },
         ],
       },
     },
@@ -485,12 +496,98 @@ function createCrossHostService(dir: string): CssDocLanguageService {
       severities: resolveRuleSeverities(config.ruleSeverities),
       severitiesForFile: (path) => resolveRuleSeverities(config.ruleSeveritiesForFile(path)),
       ruleOptions: config.ruleOptions,
+      lintPolicyForFile: (path) => {
+        const policy = config.lintPolicyForFile(path);
+        return { ruleOptions: policy.ruleOptions, naming: resolveNaming(policy.naming) };
+      },
       naming: resolveNaming(config.naming),
       structureIgnore: config.structureIgnore,
     },
   ]);
   return service;
 }
+
+const FILE_POLICY_CONFIG = {
+  configVersion: 1,
+  rules: {
+    "component-name-case": "error",
+    "invalid-surface-subject": "error",
+    "since-format": "error",
+    "tag-order": "error",
+  },
+  overrides: [
+    {
+      files: "src/*.css",
+      naming: { component: "pascalCase" },
+      ruleOptions: {
+        propertyNamespaces: ["acme"],
+        sinceFormat: "semver",
+        tagOrder: ["example", "remarks"],
+      },
+    },
+  ],
+};
+
+test("all lint hosts apply per-file naming and rule policy overrides", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cross-host-policy-"));
+  const source = `/** @component card - Card.
+ * @since invalid
+ * @cssproperty --other-gap - Gap.
+ * @remarks usage - Remarks.
+ * @example docs - Example.
+ */
+.card { --other-gap: 1px; }
+`;
+  try {
+    mkdirSync(join(dir, "src"));
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify(FILE_POLICY_CONFIG));
+    writeFileSync(join(dir, "src/card.css"), source);
+    writeFileSync(join(dir, "other.css"), source);
+    const service = createCrossHostService(dir);
+    const cli = new Map(
+      lintFiles(["**/*.css"], dir).map((result) => [result.file, result.violations]),
+    );
+    const paths = ["src/card.css", "other.css"];
+    const stylelintResults = await Promise.all(
+      paths.map((path) => runStylelint({ name: path, css: source, filename: join(dir, path) })),
+    );
+    for (const [index, path] of paths.entries()) {
+      const fixture: Fixture = { name: path, css: source, filename: join(dir, path) };
+      const diagnostics = [
+        runEslint(fixture),
+        stylelintResults[index],
+        cli.get(path) ?? [],
+        languageServiceSignatures(service, source, join(dir, path)),
+      ];
+      const targetRules = [
+        "component-name-case",
+        "invalid-surface-subject",
+        "since-format",
+        "tag-order",
+      ];
+      for (const host of diagnostics) {
+        expect(
+          host
+            .filter(({ rule }) => targetRules.includes(rule))
+            .map(({ rule }) => rule)
+            .sort(),
+        ).toEqual(path.startsWith("src/") ? [...targetRules].sort() : []);
+      }
+    }
+    const overridden: Fixture = {
+      name: "host naming override",
+      css: source,
+      filename: join(dir, "src/card.css"),
+      naming: { component: "lowercase" },
+    };
+    expect(runEslint(overridden).some(({ rule }) => rule === "component-name-case")).toBe(false);
+    expect(
+      (await runStylelint(overridden)).some(({ rule }) => rule === "component-name-case"),
+    ).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 type DiagnosticSignature = Pick<Diagnostic, "rule" | "line" | "severity">;
 

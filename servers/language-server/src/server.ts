@@ -296,6 +296,10 @@ class LanguageServer {
         resolveRuleSeverities(group.configFile.ruleSeveritiesForFile(path)),
       tagSeveritiesForFile: (path: string) => group.configFile.ruleSeveritiesByTagForFile(path),
       ruleOptions: group.configFile.ruleOptions,
+      lintPolicyForFile: (path: string) => {
+        const policy = group.configFile.lintPolicyForFile(path);
+        return { ruleOptions: policy.ruleOptions, naming: resolveNaming(policy.naming) };
+      },
       membership: group.configFile.membership,
       naming: resolveNaming(group.configFile.naming),
       structureIgnore: group.configFile.structureIgnore,

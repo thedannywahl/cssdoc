@@ -178,14 +178,15 @@ export function lintFiles(
 ): FileResult[] {
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
+    const policy = configFile.lintPolicyForFile(file);
     const lintOptions: LintOptions = {
       configuration: configFile.toConfiguration(),
       rules: configFile.ruleSeveritiesForFile(file),
       ruleSeveritiesByTag: configFile.ruleSeveritiesByTagForFile(file),
-      ruleOptions: configFile.ruleOptions,
+      ruleOptions: policy.ruleOptions,
       membership: configFile.membership,
       modifierConvention: configFile.modifierConvention ?? undefined,
-      naming: configFile.naming,
+      naming: policy.naming,
       structureIgnore: configFile.structureIgnore,
       providerEntries: resolveProvidersOrThrow(configFile).entries,
     };

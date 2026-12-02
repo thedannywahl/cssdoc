@@ -26,7 +26,7 @@ by the schema.
 | [`globalPrecedence`](#globalprecedence)     | `"base" \| "global" \| null`                             | `base`     | Choose which modifier wins when a global and explicit definition conflict.                   |
 | [`providers`](#providers)                   | `object[]`                                               | —          | Consume records from another stylesheet or published model.                                  |
 | [`rules`](#rules)                           | `object \| null`                                         | Per rule   | Set lint rule severities.                                                                    |
-| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set rule severities for matching file globs.                                                 |
+| [`overrides`](#overrides)                   | `object[] \| null`                                       | —          | Set lint severities and policies for matching file globs.                                    |
 | [`ruleOptions`](#ruleoptions)               | `object \| null`                                         | Per option | Tune behavior shared by lint rules.                                                          |
 | [`naming`](#naming)                         | `object \| null`                                         | —          | Enforce naming conventions for component and part classes.                                   |
 | [`structureIgnore`](#structureignore)       | `string[] \| null`                                       | —          | Exempt external classes from `structure-unknown-selector`; `null` clears inherited patterns. |
@@ -874,10 +874,12 @@ don't widen suppression to unrelated surfaces or references.
 
 ### `overrides`
 
-Each override requires `files`; `rules` and `ruleSeveritiesByTag` are optional. `files` is one glob or an array of globs, all relative to the
+Each override requires `files`; `rules`, `ruleSeveritiesByTag`, `ruleOptions`, and `naming` are optional. `files` is one glob or an array of globs, all relative to the
 config file where the override is declared. Matching overrides apply in order, and later matches win.
 The `rules` object accepts the same rule names and severities as the top-level `rules` field.
 Its `null` resets apply only to matching files, after earlier settings in layer order.
+The `ruleOptions` and `naming` fields accept the same values and resets as their top-level
+counterparts. Parser and model settings, such as `membership`, cannot vary by file.
 Inherited override blocks append across config layers. Set `overrides` to `null` to clear inherited
 blocks; an empty array leaves them intact.
 
@@ -936,6 +938,19 @@ blocks; an empty array leaves them intact.
       "rules": {
         "structure-unknown-selector": "error", // All references must resolve
       },
+    },
+  ],
+}
+```
+
+```jsonc [File-specific lint policies]
+{
+  "configVersion": 1,
+  "overrides": [
+    {
+      "files": "src/components/**/*.css",
+      "naming": { "component": "pascalCase" },
+      "ruleOptions": { "sinceFormat": "semver", "propertyNamespaces": ["acme"] },
     },
   ],
 }

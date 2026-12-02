@@ -897,6 +897,8 @@ export interface ConfigScope {
   /** Tag-scoped rule severities when no document path is available. */
   tagSeverities?: RuleSeveritiesByTag;
   ruleOptions?: RuleOptions;
+  /** Resolve lint-only policies for a document path, including file overrides. */
+  lintPolicyForFile?: (path: string) => { ruleOptions: RuleOptions; naming: ResolvedNaming };
   membership?: NonNullable<RuleOptions["membership"]>;
   naming: ResolvedNaming;
   /** Class names exempt from the `structure-unknown-selector` rule. */
@@ -911,6 +913,18 @@ function severitiesForPath(scope: ConfigScope, path?: string): RuleSeverities {
 /** Selects file-specific tag rule settings when a document path is available. */
 function tagSeveritiesForPath(scope: ConfigScope, path?: string): RuleSeveritiesByTag | undefined {
   return path ? scope.tagSeveritiesForFile?.(path) : scope.tagSeverities;
+}
+
+/** Selects lint-only file policies while retaining the project membership policy. */
+function lintPolicyForPath(scope: ConfigScope, path?: string) {
+  const policy = path ? scope.lintPolicyForFile?.(path) : undefined;
+  return {
+    naming: policy?.naming ?? scope.naming,
+    ruleOptions: {
+      ...(policy?.ruleOptions ?? scope.ruleOptions),
+      ...(scope.membership ? { membership: scope.membership } : {}),
+    },
+  };
 }
 
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
@@ -1615,15 +1629,16 @@ export class CssDocLanguageService {
     try {
       const scope = this.scopeForPath(path);
       const severities = severitiesForPath(scope, path);
+      const policy = lintPolicyForPath(scope, path);
       const index = createIndex(text, { configuration: scope.configuration, parse });
       const { assignments, usages } = cssValueSites(text, { parse });
       const modelDiagnostics = lintModel(
         index,
         severities,
-        scope.naming,
+        policy.naming,
         scope.structureIgnore,
         scope.siblingIndex ?? scope.index,
-        { ...scope.ruleOptions, ...(scope.membership ? { membership: scope.membership } : {}) },
+        policy.ruleOptions,
         tagSeveritiesForPath(scope, path),
       );
       const scopedModelDiagnostics =

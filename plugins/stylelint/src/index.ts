@@ -101,6 +101,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
   const configuration = configFile.toConfiguration();
+  const policy = lintPolicyForPath(configFile, file);
   const tagSeverities = mergeSecondaryTagSeverities(
     configuration,
     configFile,
@@ -116,14 +117,21 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
       ...secondaryOptions?.rules,
     },
     ruleSeveritiesByTag: tagSeverities,
-    ruleOptions: configFile.ruleOptions,
+    ruleOptions: policy.ruleOptions,
     membership: configFile.membership,
     modifierConvention:
       secondaryOptions?.modifierConvention ?? configFile.modifierConvention ?? undefined,
-    naming: { ...configFile.naming, ...secondaryOptions?.naming },
+    naming: { ...policy.naming, ...secondaryOptions?.naming },
     structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
     providerEntries: resolveProvidersOrThrow(configFile).entries,
   });
+}
+
+/** Resolves per-file policies when Stylelint provides a source path. */
+function lintPolicyForPath(config: CssDocConfigFile, file: string | undefined) {
+  return file
+    ? config.lintPolicyForFile(file)
+    : { naming: config.naming, ruleOptions: config.ruleOptions };
 }
 
 /** Merges Stylelint's tag overrides after resolving them against the effective vocabulary. */

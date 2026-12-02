@@ -376,7 +376,7 @@ export const cssDocSchema: Record<string, unknown> = {
     },
     overrides: {
       description:
-        "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
+        "Per-glob lint severity and policy overrides. Globs are relative to this config file; null clears inherited overrides.",
       type: ["array", "null"],
       items: {
         type: "object",
@@ -398,6 +398,8 @@ export const cssDocSchema: Record<string, unknown> = {
             ...ruleSeveritiesByTag,
             description: "Per-tag rule severity overrides for matching files.",
           },
+          ruleOptions: { $ref: "#/properties/ruleOptions" },
+          naming: { $ref: "#/properties/naming" },
         },
       },
     },

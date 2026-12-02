@@ -1430,7 +1430,7 @@
       "description": "Per-tag rule severity overrides; null clears inherited tag-scoped settings and null entries reset one tag."
     },
     "overrides": {
-      "description": "Per-glob rule severity overrides. Globs are relative to this config file; null clears inherited overrides.",
+      "description": "Per-glob lint severity and policy overrides. Globs are relative to this config file; null clears inherited overrides.",
       "type": [
         "array",
         "null"
@@ -2400,6 +2400,12 @@
               ]
             },
             "description": "Per-tag rule severity overrides for matching files."
+          },
+          "ruleOptions": {
+            "$ref": "#/properties/ruleOptions"
+          },
+          "naming": {
+            "$ref": "#/properties/naming"
           }
         }
       }

@@ -209,6 +209,9 @@ const validDocComments: RuleModule = {
     return {
       StyleSheet(): void {
         const configuration = configFile.toConfiguration();
+        const policy = context.filename
+          ? configFile.lintPolicyForFile(context.filename)
+          : { naming: configFile.naming, ruleOptions: configFile.ruleOptions };
         const violations = lintCssDocs(context.sourceCode.text, {
           configuration,
           rules: {
@@ -222,11 +225,11 @@ const validDocComments: RuleModule = {
             configFile.ruleSeveritiesByTagForFile(context.filename, options.rules),
             options.ruleSeveritiesByTag,
           ),
-          ruleOptions: configFile.ruleOptions,
+          ruleOptions: policy.ruleOptions,
           membership: configFile.membership,
           modifierConvention:
             options.modifierConvention ?? configFile.modifierConvention ?? undefined,
-          naming: { ...configFile.naming, ...options.naming },
+          naming: { ...policy.naming, ...options.naming },
           structureIgnore: options.structureIgnore ?? configFile.structureIgnore,
           providerEntries: resolveProvidersOrThrow(configFile).entries,
         });

@@ -9,6 +9,75 @@ import { createConfigLoader, CssDocConfigFile } from "../src/index.ts";
 const writeConfigFile = (path: string, value: object): void =>
   writeFileSync(path, JSON.stringify({ configVersion: 1, ...value }));
 
+test("file lint policies merge in layer and override order with resets", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-file-policies-"));
+  try {
+    writeConfigFile(join(dir, "base.json"), {
+      naming: { component: "camelCase", part: "lowercase" },
+      ruleOptions: { propertyNamespaces: ["base"], tagOrder: ["example"], sinceFormat: "semver" },
+      overrides: [
+        {
+          files: "src/*.css",
+          naming: { part: null },
+          ruleOptions: { propertyNamespaces: ["local"], tagOrder: [] },
+        },
+      ],
+    });
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./base.json"],
+      naming: { component: "pascalCase" },
+      ruleOptions: { sinceFormat: "any", propertyNameForm: "bare" },
+      overrides: [
+        {
+          files: "src/*.css",
+          naming: { part: "camelCase" },
+          ruleOptions: { propertyNamespaces: null, sinceFormat: { pattern: "^v[0-9]+$" } },
+        },
+        { files: "src/reset.css", naming: null, ruleOptions: null },
+      ],
+    });
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.lintPolicyForFile(join(dir, "src/card.css"))).toEqual({
+      naming: { component: "pascalCase", part: "camelCase" },
+      ruleOptions: {
+        tagOrder: [],
+        propertyNameForm: "bare",
+        sinceFormat: { pattern: "^v[0-9]+$" },
+      },
+    });
+    expect(config.lintPolicyForFile(join(dir, "other.css"))).toEqual({
+      naming: { component: "pascalCase", part: "lowercase" },
+      ruleOptions: {
+        propertyNamespaces: ["base"],
+        tagOrder: ["example"],
+        propertyNameForm: "bare",
+        sinceFormat: "any",
+      },
+    });
+    expect(config.lintPolicyForFile(join(dir, "src/reset.css"))).toEqual({
+      naming: {},
+      ruleOptions: {},
+    });
+    writeConfigFile(join(dir, "invalid.json"), {
+      overrides: [{ files: "*.css", membership: { reciprocity: "require" } }],
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).hasErrors).toBe(true);
+    writeConfigFile(join(dir, "invalid-model-policy.json"), {
+      overrides: [{ files: "*.css", ruleOptions: { membership: { reciprocity: "require" } } }],
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "invalid-model-policy.json")).hasErrors).toBe(true);
+    writeConfigFile(join(dir, "invalid-policy.json"), {
+      overrides: [{ files: "*.css", ruleOptions: { sinceFormat: { pattern: "[" } } }],
+    });
+    expect(CssDocConfigFile.loadFile(join(dir, "invalid-policy.json")).getErrorSummary()).toContain(
+      "Invalid sinceFormat pattern",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("reports malformed JSON, missing extends packages, and circular config chains", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-errors-"));
   const path = join(dir, "cssdoc.json");

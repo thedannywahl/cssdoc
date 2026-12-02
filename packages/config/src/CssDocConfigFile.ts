@@ -172,6 +172,10 @@ export interface RuleOverrideBlock {
   rules?: AuthoredRuleSeverities;
   /** Per-tag rule severities or resets applied to matching files. */
   ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
+  /** Rule policy options or resets applied to matching files. */
+  ruleOptions?: AuthoredRuleOptionsConfig | null;
+  /** Naming conventions or resets applied to matching files. */
+  naming?: AuthoredNamingOverride | null;
 }
 
 /** A loaded per-glob rule override block, with globs normalized to this file's directory. */
@@ -182,6 +186,10 @@ export interface ResolvedRuleOverrideBlock {
   rules: AuthoredRuleSeverities;
   /** Authored per-tag rule severities or resets applied to matching files. */
   ruleSeveritiesByTag?: AuthoredRuleSeveritiesByTag;
+  /** Authored rule policy options or resets applied to matching files. */
+  ruleOptions?: AuthoredRuleOptionsConfig | null;
+  /** Authored naming conventions or resets applied to matching files. */
+  naming?: AuthoredNamingOverride | null;
   /** Directory against which the globs are resolved. */
   basePath: string;
 }
@@ -432,6 +440,16 @@ function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsCo
   else if (next.propertyNameForm !== undefined) target.propertyNameForm = next.propertyNameForm;
   if (next.sinceFormat === null) delete target.sinceFormat;
   else if (next.sinceFormat !== undefined) target.sinceFormat = next.sinceFormat;
+}
+
+/** Applies the lint policies explicitly present in an override block. */
+function mergeOverridePolicies(
+  naming: NamingOverride,
+  ruleOptions: RuleOptionsConfig,
+  override: ResolvedRuleOverrideBlock,
+): void {
+  if (override.naming !== undefined) mergeNaming(naming, override.naming);
+  if (override.ruleOptions !== undefined) mergeRuleOptions(ruleOptions, override.ruleOptions);
 }
 
 /** Replaces an inherited array policy, preserving an explicit empty array. */
@@ -960,6 +978,10 @@ function providerAndRenderSettings(
                     messages,
                   ),
                 }),
+            ...(override.ruleOptions === undefined
+              ? {}
+              : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
+            ...(override.naming === undefined ? {} : { naming: override.naming }),
             basePath: dirname(filePath),
           })),
     ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
@@ -1244,6 +1266,30 @@ export class CssDocConfigFile {
       }
     }
     return severities;
+  }
+
+  /**
+   * Resolve naming and rule policies for a file in config-layer and override declaration order.
+   *
+   * @param filePath - Path of the file being linted.
+   * @returns The effective lint-only policies.
+   */
+  lintPolicyForFile(filePath: string): { naming: NamingOverride; ruleOptions: RuleOptionsConfig } {
+    const naming: NamingOverride = {};
+    const ruleOptions: RuleOptionsConfig = {};
+    const absoluteFilePath = resolve(filePath);
+    const activeOverrides = new Set(this.ruleOverrides);
+    for (const layer of this.orderedLayers) {
+      mergeNaming(naming, layer.authoredSettings.naming);
+      mergeRuleOptions(ruleOptions, layer.authoredSettings.ruleOptions);
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (!activeOverrides.has(override) || !matchesOverride(override, absoluteFilePath)) {
+          continue;
+        }
+        mergeOverridePolicies(naming, ruleOptions, override);
+      }
+    }
+    return { naming, ruleOptions };
   }
 
   /**
