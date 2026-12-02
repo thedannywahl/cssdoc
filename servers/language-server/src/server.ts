@@ -9,7 +9,13 @@ import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { CssDocConfigFile, findConfigFile, resolveProviders } from "@cssdoc/config";
+import {
+  CssDocConfigFile,
+  createProjectLoader,
+  findConfigFile,
+  projectLintContext,
+  resolveProviders,
+} from "@cssdoc/config";
 import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
@@ -70,7 +76,11 @@ class LanguageServer {
 
   private readonly configFiles = new Map<string, CssDocConfigFile>();
 
+  private readonly loadProject = createProjectLoader();
+
   private readonly reportedConfigErrors = new Map<string, string>();
+
+  private readonly reportedProjectErrors = new Map<string, string>();
 
   private cssPaths: string[] = [];
 
@@ -215,7 +225,6 @@ class LanguageServer {
   private readonly rebuild = (): void => {
     // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
     // a config per package gets one scope per config — each with its own convention/severities/naming.
-    this.configFiles.clear();
     const groups = new Map<string, ScopeGroup>();
     this.addWorkspaceScopeGroups(groups);
     this.addCssScopeGroups(groups);
@@ -313,6 +322,7 @@ class LanguageServer {
       index,
       definitionIndexes: () => this.sourceIndexes(group.files, configuration, cache),
       siblingIndex,
+      lintContext: (path, source, current) => this.projectContext(group, path, source, current),
       providerScopeComplete: !group.configFile.hasErrors && providers.complete,
       providerHref: providers.href,
       severities: resolveRuleSeverities(defaultPolicy.rules),
@@ -329,6 +339,60 @@ class LanguageServer {
       },
       naming: resolveNaming(defaultPolicy.naming),
       structureIgnore: defaultPolicy.structureIgnore,
+    };
+  }
+
+  private projectContext(
+    group: ScopeGroup,
+    path: string | undefined,
+    source: string,
+    current: ReturnType<typeof createIndex>,
+  ): ReturnType<NonNullable<ConfigScope["lintContext"]>> {
+    if (group.configFile.fileNotFound || group.configFile.hasErrors) {
+      return {
+        siblingIndex: current,
+        referenceLookup: { workspace: { complete: false, sources: [{ index: current }] } },
+        complete: !group.configFile.hasErrors,
+      };
+    }
+    const overrides = new Map<string, string>();
+    for (const document of this.documents.all()) {
+      const file = fsPathOf(document.uri);
+      if (file) overrides.set(file, document.getText());
+    }
+    if (path) overrides.set(path, source);
+    const project = this.loadProject(group.configFile, overrides);
+    const summary = project.messages.join("\n");
+    if (summary && this.reportedProjectErrors.get(group.configFile.filePath) !== summary) {
+      this.connection.console.warn(summary);
+      this.reportedProjectErrors.set(group.configFile.filePath, summary);
+    } else if (!summary) {
+      this.reportedProjectErrors.delete(group.configFile.filePath);
+    }
+    const context = projectLintContext(project, group.configFile, path);
+    const siblingIndex = indexFromEntries(
+      [...current.entries, ...context.siblingEntries, ...context.providerEntries],
+      undefined,
+      current.globalPrecedence,
+      current.matcher,
+    );
+    const referenceLookup = context.referenceScopeComplete
+      ? context.referenceLookup
+      : {
+          ...context.referenceLookup,
+          workspace: {
+            ...context.referenceLookup.workspace,
+            sources: [...context.referenceLookup.workspace.sources, { index: current }],
+            complete: false,
+          },
+        };
+    return {
+      siblingIndex,
+      referenceLookup,
+      complete:
+        project.messages.length === 0 &&
+        project.workspace.complete &&
+        [...project.providers.values()].every((provider) => provider.complete),
     };
   }
 
@@ -600,7 +664,9 @@ class LanguageServer {
       const path = fsPathOf(e.document.uri);
       if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
     });
-    this.documents.onDidSave(() => {
+    this.documents.onDidSave((event) => {
+      const path = fsPathOf(event.document.uri);
+      if (path?.endsWith(".json") || path?.endsWith(".jsonc")) this.configFiles.clear();
       this.scheduleRefresh();
     });
     this.documents.onDidClose((e) => {
@@ -610,7 +676,10 @@ class LanguageServer {
       const path = fsPathOf(e.document.uri);
       if (path && this.cssPaths.includes(path)) this.scheduleRefresh();
     });
-    this.connection.onDidChangeWatchedFiles(() => {
+    this.connection.onDidChangeWatchedFiles((event) => {
+      if (event.changes.some(({ uri }) => uri.endsWith(".json") || uri.endsWith(".jsonc"))) {
+        this.configFiles.clear();
+      }
       this.scheduleRefresh();
     });
     this.connection.onShutdown(() => {
@@ -618,6 +687,7 @@ class LanguageServer {
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
       this.configFiles.clear();
       this.reportedConfigErrors.clear();
+      this.reportedProjectErrors.clear();
       this.watcherGeneration++;
       this.configurationGeneration++;
     });

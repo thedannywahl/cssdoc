@@ -24,10 +24,17 @@ import {
   projectionDialect,
   scanClassUsages,
 } from "@cssdoc/embedded";
-import { type ClassUsage, type CssDocIndex, type SourceSpan, createIndex } from "@cssdoc/index";
+import {
+  type ClassUsage,
+  type CssDocIndex,
+  type ReferenceLookup,
+  type SourceSpan,
+  createIndex,
+} from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import {
   DEFAULT_RULE_SEVERITIES,
+  type Diagnostic,
   type HoverDetail,
   type HoverPresentation,
   type HoverSectionOrder,
@@ -582,6 +589,18 @@ function spanToRange(span: SourceSpan): LspRange {
   };
 }
 
+/** Translates a shared lint diagnostic back to the editor's source coordinates. */
+function authoringDiagnostic(d: Diagnostic, text: string, source: string): LspDiagnostic {
+  return {
+    range: d.span
+      ? spanToRange(d.span)
+      : { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+    message: unmask(d.message, d.data?.maskedName, text, source),
+    severity: d.severity === "error" ? 1 : 2,
+    code: d.rule,
+  };
+}
+
 /** Stores a class or attribute token and its document offsets. */
 interface AttrToken {
   token: string;
@@ -898,6 +917,12 @@ export interface ConfigScope {
    * value graph for `var()` resolution stays on the real, span-carrying scope index.)
    */
   siblingIndex?: CssDocIndex;
+  /** Source-aware project context for an open document's authoring diagnostics. */
+  lintContext?: (
+    path: string | undefined,
+    source: string,
+    index: CssDocIndex,
+  ) => { siblingIndex: CssDocIndex; referenceLookup: ReferenceLookup; complete: boolean };
   /** Whether configured provider records are complete enough to report definitive misses. */
   providerScopeComplete?: boolean;
   /** A provider component's doc-page URL, from its `baseHref` (for cross-links). */
@@ -1686,30 +1711,21 @@ export class CssDocLanguageService {
       const severities = severitiesForPath(scope, path);
       const policy = lintPolicyForPath(scope, path);
       const index = createIndex(text, { configuration: scope.configuration, parse });
+      const context = scope.lintContext?.(path, source, index);
       const diags = lintIndexedCssDocs(text, {
         index,
         configuration: scope.configuration,
-        siblingIndex: scope.siblingIndex ?? scope.index,
+        siblingIndex: context?.siblingIndex ?? scope.siblingIndex ?? scope.index,
+        referenceLookup: context?.referenceLookup,
         severities,
         naming: policy.naming,
         structureIgnore: policy.structureIgnore,
         ruleOptions: policy.ruleOptions,
         ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
-        providerScopeComplete: scope.providerScopeComplete,
+        providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
         parse,
       });
-      const out: LspDiagnostic[] = [];
-      for (const d of diags) {
-        out.push({
-          range: d.span
-            ? spanToRange(d.span)
-            : { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-          message: unmask(d.message, d.data?.maskedName, text, source),
-          severity: d.severity === "error" ? 1 : 2,
-          code: d.rule,
-        });
-      }
-      return out;
+      return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
     } catch (error) {
       return [cssParserDiagnostic(error)];
     }

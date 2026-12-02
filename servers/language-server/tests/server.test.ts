@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -186,6 +186,105 @@ test("loads each governing config once per rebuild and reloads after a watched c
     await client.sendRequest("shutdown");
   } finally {
     loadFile.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
+test("project diagnostics resolve source-qualified references against unsaved sibling documents", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-"));
+  const child = join(dir, "child.css");
+  const base = join(dir, "base.css");
+  const childUri = pathToFileURL(child).href;
+  const baseUri = pathToFileURL(base).href;
+  const childText =
+    '/** @component child\n * @extends source("base.css")::component:base\n */\n.child {}';
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
+  writeFileSync(child, childText);
+  writeFileSync(base, "/** @component base */\n.base {}");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const publications: Array<Array<{ code?: string }>> = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      if (params.uri === childUri) publications.push(params.diagnostics);
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
+    });
+    await vi.waitFor(() => expect(publications.length).toBeGreaterThan(0));
+    expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: baseUri,
+        languageId: "css",
+        version: 1,
+        text: "/** @component renamed */\n.renamed {}",
+      },
+    });
+    await vi.waitFor(() =>
+      expectDiagnosticPresence(publications.at(-1), "reference-not-found", true),
+    );
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: baseUri } });
+    await vi.waitFor(() =>
+      expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
+    );
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: childUri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("unselected documents use an incomplete reference scope", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-unselected-"));
+  const file = join(dir, "outside.css");
+  const uri = pathToFileURL(file).href;
+  const text = "/** @component child\n * @extends missing\n */\n.child {}";
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
+  writeFileSync(file, text);
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  let diagnostics: Array<{ code?: string }> | undefined;
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      if (params.uri === uri) diagnostics = params.diagnostics;
+    },
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text },
+    });
+    await vi.waitFor(() => expect(diagnostics).toBeDefined());
+    expectDiagnosticPresence(diagnostics, "reference-not-found", false);
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
     disposeServer(client, dir);
   }
 });
@@ -555,6 +654,21 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   }
 });
 
+const incompleteProviderSource = `/**
+ * @component host
+ * @summary - Host component.
+ * @member vendor
+ * @member ghost
+ * @structure
+ * .host {
+ *   .vendor {}
+ *   .typo {}
+ *   @vendor {}
+ *   @ghost {}
+ * }
+ */
+.host {}`;
+
 test("the source server treats failed provider lookups as incomplete", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-incomplete-provider-"));
   const providerPath = join(dir, "vendor.css");
@@ -569,24 +683,12 @@ test("the source server treats failed provider lookups as incomplete", async () 
         "structure-unknown-selector": "error",
         "missing-membership-reciprocity": "error",
       },
+      sources: ["host.css"],
       membership: { reciprocity: "require" },
-      providers: [{ path: "./vendor.css" }],
+      providers: [{ id: "vendor", path: "./vendor.css" }],
     }),
   );
-  const source = `/**
- * @component host
- * @summary - Host component.
- * @member vendor
- * @member ghost
- * @structure
- * .host {
- *   .vendor {}
- *   .typo {}
- *   @vendor {}
- *   @ghost {}
- * }
- */
-.host {}`;
+  const source = incompleteProviderSource;
   writeFileSync(file, source);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
