@@ -200,9 +200,9 @@ the divider. CSS `@property` descriptors take precedence when they disagree with
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
 `var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-
 separated list shares one description. A named token without a matching `var()` reference is diagnosed
-and doesn't add a token to the list. Use unqualified `@token — <desc>` for general guidance. The former
-`@tokens` spelling remains a migration alias. Emitters resolve each token's type and value separately —
-see the markdown emitter's `resolveToken` hook.
+and doesn't add a token to the list. Use unqualified `@token — <desc>` for general guidance. The
+migrator converts the former `@tokens` spelling to `@token`. Emitters resolve each token's type and
+value separately — see the markdown emitter's `resolveToken` hook.
 
 ## Allowed HTML elements
 

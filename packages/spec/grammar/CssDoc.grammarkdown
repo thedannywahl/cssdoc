@@ -547,12 +547,6 @@ TokenTag :
     `@token` WhiteSpace CustomPropertyNameList
     `@token` WhiteSpace CustomPropertyNameList WhiteSpace Separator WhiteSpace Description
 
-// Legacy spelling retained as an alias while existing comments are migrated.
-TokensTag :
-    `@tokens` WhiteSpace? Separator WhiteSpace Description
-    `@tokens` WhiteSpace CustomPropertyNameList
-    `@tokens` WhiteSpace CustomPropertyNameList WhiteSpace Separator WhiteSpace Description
-
 CustomPropertyNameList :
     CustomPropertyName
     CustomPropertyNameList WhiteSpace? `,` WhiteSpace? CustomPropertyName
@@ -738,7 +732,6 @@ BlockTag :
     PseudoTag
     CssPropertyTag
     TokenTag
-    TokensTag
     CssStateTag
     CssFunctionTag
     KeyframesTag

@@ -82,6 +82,7 @@ test.each([
   "@animation fade",
   "@responsive screen",
   "@cssproperty --size",
+  "@tokens --size",
 ])("the removed synonym %s is diagnosed instead of changing the record", (legacy) => {
   const css = `/** @component card\n * ${legacy}\n */\n.card {}`;
   expect(parseCssDocs(css)[0]).toMatchObject({ group: undefined, decorators: [] });

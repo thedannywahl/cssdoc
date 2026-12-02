@@ -400,7 +400,7 @@ test("records selector metadata, decorators, and description-free declarations",
  * @component widget
  * @selector :host([open])
  * @defaultValue ignored
- * @tokens --theme
+ * @token --theme
  * @csspart label
  * @pseudo ::before
  * @slot

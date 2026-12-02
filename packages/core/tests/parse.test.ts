@@ -4009,12 +4009,12 @@ test("only /** doc comments open records — a plain comment mentioning @compone
   expect(entries[0]?.modifiers.map((m) => m.name)).toContain("button--secondary");
 });
 
-test("@tokens annotates AST-discovered tokens without adding unconsumed names", () => {
+test("@token annotates AST-discovered tokens without adding unconsumed names", () => {
   const css = [
     "/**",
     " * @component card",
-    " * @tokens --color-bg — The surface background.",
-    " * @tokens --color-fg-indirect — Set on the element by script.",
+    " * @token --color-bg — The surface background.",
+    " * @token --color-fg-indirect — Set on the element by script.",
     " */",
     ".card { background: var(--color-bg); color: var(--color-fg); }",
   ].join("\n");
@@ -4023,18 +4023,18 @@ test("@tokens annotates AST-discovered tokens without adding unconsumed names", 
   const byName = new Map(consumed.map((t) => [t.name, t.description]));
   // AST-discovered var() tokens are present; the authored one carries its description.
   expect(byName.get("--color-bg")).toBe("The surface background.");
-  // A var() token with no @tokens prose is present without a description.
+  // A var() token with no @token prose is present without a description.
   expect(byName.has("--color-fg")).toBe(true);
   expect(byName.get("--color-fg")).toBeUndefined();
   // Authored prose can't invent a consumed token that isn't present in the CSS.
   expect(byName.has("--color-fg-indirect")).toBe(false);
 });
 
-test("@tokens keeps the first nonempty description", () => {
+test("@token keeps the first nonempty description", () => {
   const [card] = parseCssDocs(`/** @component card
- * @tokens --color-bg —
- * @tokens --color-bg — First description.
- * @tokens --color-bg — Later description.
+ * @token --color-bg —
+ * @token --color-bg — First description.
+ * @token --color-bg — Later description.
  */
 .card { background: var(--color-bg); }`);
   expect(card.cssPropertiesConsumed.find(({ name }) => name === "--color-bg")?.description).toBe(

@@ -252,14 +252,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     argument: "custom-property-list",
     description: "Documents consumed design tokens or provides general token guidance.",
   },
-  {
-    name: "tokens",
-    kind: "block",
-    allowMultiple: true,
-    aliasFor: "token",
-    argument: "custom-property-list",
-    description: "Legacy alias for @token.",
-  },
   // CSSOM at-rule surfaces.
   {
     name: "function",

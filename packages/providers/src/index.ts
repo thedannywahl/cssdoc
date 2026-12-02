@@ -96,7 +96,6 @@ const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "csspart",
   "pseudo",
   "property",
-  "tokens",
   "cssstate",
   "element",
   "function",

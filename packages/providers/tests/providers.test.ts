@@ -1278,11 +1278,11 @@ test("Markdown syntax in plain prose is opt-in and respects the effective prose 
 
 test("conflicting consumed-token descriptions diagnose later prose but retain the first nonempty value", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
- * @tokens --color -
- * @tokens --color - First description.
- * @tokens --color - Later description.
- * @tokens --other - Shared description.
- * @tokens --other - Shared description.
+ * @token --color -
+ * @token --color - First description.
+ * @token --color - Later description.
+ * @token --other - Shared description.
+ * @token --other - Shared description.
  */
 .example { color: var(--color); background: var(--other); }`);
   const entryBefore = JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesConsumed);

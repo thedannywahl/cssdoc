@@ -177,7 +177,7 @@
       }
     },
     "property-tag": {
-      "match": "(@(?:property|token|tokens))\\b[ \\t]*(--[A-Za-z][\\w\\-]*)?",
+      "match": "(@(?:property|token))\\b[ \\t]*(--[A-Za-z][\\w\\-]*)?",
       "captures": {
         "1": {
           "name": "storage.type.class.cssdoc"
