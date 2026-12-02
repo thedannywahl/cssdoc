@@ -134,6 +134,16 @@ function clearFields<T extends object>(target: T, fields: { [K in keyof T]-?: un
   }
 }
 
+/** Applies a merge table or clears its fields when the entire setting is reset. */
+function mergeNullableFields<T extends object, A extends object>(
+  target: T,
+  next: A | null,
+  mergers: FieldMergers<T, A> & { [K in keyof T]-?: unknown },
+): void {
+  if (next === null) clearFields(target, mergers);
+  else mergeFields(target, next, mergers);
+}
+
 /** Membership resets restore defaults rather than deleting fields. */
 const MEMBERSHIP_MERGERS: FieldMergers<MembershipConfig, NonNullable<AuthoredMembershipConfig>> = {
   conflicts: (target, value) => {
@@ -277,15 +287,6 @@ const NAMING_MERGERS: FieldMergers<NamingOverride, AuthoredNamingOverride> = {
   part: (target, value) => mergeSetting(target, "part", value),
 };
 
-/** Applies naming conventions and resets in one config layer. */
-function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null): void {
-  if (next === null) {
-    clearFields(target, NAMING_MERGERS);
-    return;
-  }
-  mergeFields(target, next, NAMING_MERGERS);
-}
-
 /**
  * The `render` block: markdown render options for the CSS API pages, as spelled in `cssdoc.json`.
  * `sectionOrder` items are the emitter's section keys (typed loosely here to keep `@cssdoc/config`
@@ -357,15 +358,6 @@ const RENDER_MERGERS: FieldMergers<RenderConfig, AuthoredRenderConfig> = {
   exampleFilters: mergeExampleFilters,
   destinations: mergeDestinations,
 };
-
-/** Merges render settings in layer order, with filters merged by surface. */
-function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): void {
-  if (next === null) {
-    clearFields(target, RENDER_MERGERS);
-    return;
-  }
-  mergeFields(target, next, RENDER_MERGERS);
-}
 
 /** Merges or resets surface-specific example filters. */
 function mergeExampleFilters(
@@ -478,23 +470,16 @@ const RULE_OPTION_MERGERS: FieldMergers<RuleOptionsConfig, AuthoredRuleOptionsCo
   sinceFormat: (target, value) => mergeSetting(target, "sinceFormat", value),
 };
 
-/** Merges explicitly authored options and removes cleared values. */
-function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsConfig | null): void {
-  if (next === null) {
-    clearFields(target, RULE_OPTION_MERGERS);
-    return;
-  }
-  mergeFields(target, next, RULE_OPTION_MERGERS);
-}
-
 /** Applies the lint policies explicitly present in an override block. */
 function mergeOverridePolicies(
   naming: NamingOverride,
   ruleOptions: RuleOptionsConfig,
   override: ResolvedRuleOverrideBlock,
 ): void {
-  if (override.naming !== undefined) mergeNaming(naming, override.naming);
-  if (override.ruleOptions !== undefined) mergeRuleOptions(ruleOptions, override.ruleOptions);
+  if (override.naming !== undefined) mergeNullableFields(naming, override.naming, NAMING_MERGERS);
+  if (override.ruleOptions !== undefined) {
+    mergeNullableFields(ruleOptions, override.ruleOptions, RULE_OPTION_MERGERS);
+  }
 }
 
 /** Replaces an inherited array policy, preserving an explicit empty array. */
@@ -1209,11 +1194,11 @@ export class CssDocConfigFile {
       applyRuleSeverities(severities, layer.rules);
       if (layer.overrides === null) overrides.length = 0;
       else overrides.push(...layer.overrides);
-      mergeNaming(naming, layer.naming);
+      mergeNullableFields(naming, layer.naming, NAMING_MERGERS);
       mergeInheritance(inheritance, layer.inheritance);
       mergeMembership(membership, layer.membership);
-      mergeRuleOptions(ruleOptions, layer.ruleOptions);
-      mergeRender(render, layer.render);
+      mergeNullableFields(ruleOptions, layer.ruleOptions, RULE_OPTION_MERGERS);
+      mergeNullableFields(render, layer.render, RENDER_MERGERS);
       if (layer.globalPrecedence !== undefined) {
         globalPrecedence = layer.globalPrecedence ?? undefined;
       }
@@ -1307,8 +1292,8 @@ export class CssDocConfigFile {
     const absoluteFilePath = resolve(filePath);
     const activeOverrides = new Set(this.ruleOverrides);
     for (const layer of this.orderedLayers) {
-      mergeNaming(naming, layer.authoredSettings.naming);
-      mergeRuleOptions(ruleOptions, layer.authoredSettings.ruleOptions);
+      mergeNullableFields(naming, layer.authoredSettings.naming, NAMING_MERGERS);
+      mergeNullableFields(ruleOptions, layer.authoredSettings.ruleOptions, RULE_OPTION_MERGERS);
       for (const override of layer.authoredSettings.overrides ?? []) {
         if (!activeOverrides.has(override) || !matchesOverride(override, absoluteFilePath)) {
           continue;
