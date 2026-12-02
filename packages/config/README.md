@@ -135,7 +135,7 @@ Import the migration APIs from `@cssdoc/config/migrate`.
 The supported source versions are `0.18.x`, `0.19.x`, and `0.20.x`. Older releases are rejected.
 For 0.18 and 0.19 source, the directive migrator also converts legacy record, selector, stage, and
 visibility aliases. It flags `@layout` and ambiguous metadata for review.
-For all supported source versions, it renames `@category`, `@noextend`, `@cssproperty`,
+For all supported source versions, it renames `@category`, `@noextend`, `@cssproperty`, `@tokens`,
 `@animation`, and `@responsive` to their 1.0 names. The config migrator also renames their
 tag-scoped severity keys and reports conflicting declarations for review.
 

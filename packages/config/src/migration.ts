@@ -220,6 +220,7 @@ const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
   category: "group",
   noextend: "preventExtensions",
   cssproperty: "property",
+  tokens: "token",
   animation: "keyframes",
   responsive: "media",
 };

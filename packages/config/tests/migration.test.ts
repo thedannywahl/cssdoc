@@ -1023,6 +1023,7 @@ test.each([
   ["@category controls", "@group controls"],
   ["@noextend", "@preventExtensions"],
   ["@cssproperty --color - Color.", "@property --color - Color."],
+  ["@tokens --color - Color.", "@token --color - Color."],
   ["@animation pulse - Pulse.", "@keyframes pulse - Pulse."],
   ["@responsive screen - Screen.", "@media screen - Screen."],
 ])("renames legacy tag %s without changing its body", (legacy, expected) => {
@@ -1505,7 +1506,8 @@ test("migrates tag-scoped legacy keys in configs and overrides without losing co
   "ruleSeveritiesByTag": {
     // Keep this policy.
     "@category": { "empty-prose": "error" },
-    "cssproperty": { "empty-prose": "warn" }
+    "cssproperty": { "empty-prose": "warn" },
+    "tokens": { "empty-prose": "off" }
   },
   "overrides": [{
     "files": "*.css",
@@ -1518,6 +1520,7 @@ test("migrates tag-scoped legacy keys in configs and overrides without losing co
     ruleSeveritiesByTag: {
       "@group": { "empty-prose": "error" },
       property: { "empty-prose": "warn" },
+      token: { "empty-prose": "off" },
     },
     overrides: [{ ruleSeveritiesByTag: { media: { "empty-prose": "off" } } }],
   });
