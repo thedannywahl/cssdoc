@@ -56,14 +56,18 @@ export function loadProject(config: CssDocConfigFile): CssDocProject {
 /**
  * Create a project loader that reuses unchanged source parses.
  *
- * Discovery, provider resolution, and cross-source resolution are rerun for each call. Callers
- * should reload the config after its file or any inherited layer changes.
+ * Discovery, provider resolution, and cross-source resolution are rerun for each call. Optional
+ * source overrides use absolute paths, apply only to discovered sources, and aren't cached.
+ * Callers should reload the config after its file or any inherited layer changes.
  *
  * @returns A loader whose bounded cache is private to the caller.
  */
-export function createProjectLoader(): (config: CssDocConfigFile) => CssDocProject {
+export function createProjectLoader(): (
+  config: CssDocConfigFile,
+  overrides?: ReadonlyMap<string, string>,
+) => CssDocProject {
   const loadInputs = createProjectInputLoader();
-  return (config) => resolveProject(config, loadInputs(config));
+  return (config, overrides) => resolveProject(config, loadInputs(config, overrides));
 }
 
 /** Resolves inheritance and links for independently indexed project inputs. */

@@ -52,9 +52,9 @@ function indexProjectSource(
   path: string,
   root: string,
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
+  text = readUtf8File(path),
 ): ReferenceSource {
   const sourceKey = relative(root, path).split(sep).join("/");
-  const text = readUtf8File(path);
   const host = detectEmbeddedHost(path);
   const extension = extname(path).toLowerCase();
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
@@ -149,16 +149,21 @@ function copySource(source: ReferenceSource): ReferenceSource {
 }
 
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
-export function createProjectInputLoader(): (config: CssDocConfigFile) => ProjectInputs {
+export function createProjectInputLoader(): (
+  config: CssDocConfigFile,
+  overrides?: ReadonlyMap<string, string>,
+) => ProjectInputs {
   const loadProviders = createProviderResultLoader();
   const cache = new Map<
     string,
     { config: CssDocConfigFile; version: string; source: ReferenceSource }
   >();
-  return (config) =>
+  return (config, overrides) =>
     collectProjectInputs(
       config,
       (path, root, configuration) => {
+        const override = overrides?.get(path);
+        if (override !== undefined) return indexProjectSource(path, root, configuration, override);
         const version = configFileVersion(path);
         const cached = cache.get(path);
         if (cached?.config === config && cached.version === version) {

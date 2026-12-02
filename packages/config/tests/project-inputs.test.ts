@@ -96,6 +96,34 @@ test("cached projects report and recover provider failures without reparsing hea
   }
 });
 
+test("project source overrides resolve cross-file links without changing cached disk sources", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-override-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    const source = join(root, "base.css");
+    writeFileSync(configPath, '{"configVersion": 1}');
+    writeFileSync(source, "/** @component original */ .original {}");
+    writeFileSync(join(root, "child.css"), "/** @component child - {@link edited}. */ .child {}");
+    const config = CssDocConfigFile.loadFile(configPath);
+    const load = createProjectLoader();
+    const linkStatus = (project: ReturnType<typeof load>) =>
+      project.workspace.sources[1].index.entries[0].prose?.[0].links?.[0].status;
+    expect(linkStatus(load(config))).toBe("missing");
+    const edited = load(config, new Map([[source, "/** @component edited */ .edited {}"]]));
+    expect(linkStatus(edited)).toBe("resolved");
+    expect(edited.workspace.sources[0].index.entries[0].name).toBe("edited");
+    expect(linkStatus(load(config))).toBe("missing");
+
+    writeFileSync(source, ".broken {");
+    expect(
+      load(config, new Map([[source, "/** @component edited */ .edited {}"]])).messages,
+    ).toEqual([]);
+    expect(load(config).workspace.complete).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("resolves inheritance and links across source files and provider scopes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolved-"));
   try {
