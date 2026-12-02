@@ -15,6 +15,7 @@ import {
   CSSDOC_HEADER_METADATA_PARENTS,
   CssDocConfiguration,
   CssDocTagDefinition,
+  isValidOutputDestination,
   parseReference,
 } from "@cssdoc/core";
 import type {
@@ -249,25 +250,6 @@ type AuthoredRenderConfig = {
       : RenderConfig[K] | null;
 };
 
-/** An explicit output slug is a lowercase hyphenated path with no file extension. */
-const DESTINATION_SEGMENT: RegExp = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-/** Windows numbered device names aren't portable output path segments. */
-const NUMBERED_RESERVED_DESTINATION: RegExp = /^(?:com|lpt)[1-9]$/u;
-/** Windows device names aren't portable output path segments. */
-const RESERVED_DESTINATIONS: ReadonlySet<string> = new Set(["con", "nul", "prn", "aux"]);
-
-/** Whether a destination consists only of portable, extensionless path segments. */
-function isValidDestination(value: string): boolean {
-  return value
-    .split("/")
-    .every(
-      (segment) =>
-        DESTINATION_SEGMENT.test(segment) &&
-        !RESERVED_DESTINATIONS.has(segment) &&
-        !NUMBERED_RESERVED_DESTINATION.test(segment),
-    );
-}
-
 /** Reports malformed record references and non-portable explicit output slugs. */
 function validateRenderDestinations(
   render: AuthoredRenderConfig | null | undefined,
@@ -281,7 +263,7 @@ function validateRenderDestinations(
         `Invalid record reference in render.destinations: ${JSON.stringify(reference)}.`,
       );
     }
-    if (destination !== null && !isValidDestination(destination)) {
+    if (destination !== null && !isValidOutputDestination(destination)) {
       messages.push(
         `Invalid render destination ${JSON.stringify(destination)} for ${JSON.stringify(reference)}; use lowercase, hyphenated, extensionless path segments.`,
       );

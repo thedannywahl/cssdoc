@@ -1,7 +1,7 @@
 import { lstatSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { resolveEntryDestination, type CssDocEntry } from "@cssdoc/core";
+import { isValidOutputDestination, resolveEntryDestination, type CssDocEntry } from "@cssdoc/core";
 
 /** Reject an existing non-directory or a symlink inside the output tree. */
 function validateParent(outDir: string, parent: string): void {
@@ -33,6 +33,17 @@ function validateOutputPath(outDir: string, page: string): void {
   const info = lstatSync(page, { throwIfNoEntry: false });
   if (info && !info.isFile()) {
     throw new TypeError(`CSS output path is not a file: "${page}".`);
+  }
+}
+
+/** Reject nonportable slugs even when no current record selects them. */
+function validateDestinations(destinations: Readonly<Record<string, string>> | undefined): void {
+  for (const [reference, destination] of Object.entries(destinations ?? {})) {
+    if (!isValidOutputDestination(destination)) {
+      throw new TypeError(
+        `Invalid output destination ${JSON.stringify(destination)} for ${JSON.stringify(reference)}; use lowercase, hyphenated, extensionless path segments.`,
+      );
+    }
   }
 }
 
@@ -79,4 +90,5 @@ export function preflightOutputDestinations(
       parent = dirname(parent);
     }
   }
+  validateDestinations(destinations);
 }

@@ -95,6 +95,33 @@ test("rejects programmatic destinations outside the output directory", () => {
   }
 });
 
+test("rejects nonportable programmatic destinations before writing", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-invalid-destination-"));
+  try {
+    writeFileSync(join(outDir, "index.md"), "existing");
+    for (const destination of ["Button", "forms/nul", "com1", "forms/button.md", "foo//bar"]) {
+      expect(() =>
+        buildCssApi({
+          css: "/** @component button */ .button {}",
+          outDir,
+          destinations: { button: destination },
+        }),
+      ).toThrow(/Invalid output destination/u);
+      expect(readFileSync(join(outDir, "index.md"), "utf8")).toBe("existing");
+      expect(readdirSync(outDir)).toEqual(["index.md"]);
+    }
+    expect(() =>
+      buildCssApi({
+        css: "/** @component button */ .button {}",
+        outDir,
+        destinations: { missing: "NUL" },
+      }),
+    ).toThrow(/Invalid output destination/u);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("rejects planned file and directory collisions without changing existing output", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-planned-"));
   try {

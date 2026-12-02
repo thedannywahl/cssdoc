@@ -56,6 +56,7 @@ export {
 export type { InlineLinkResult, InlineTag, InlineTagCandidate } from "./inline.ts";
 export {
   isPortableSourceKey,
+  isValidOutputDestination,
   parseAffectsHeader,
   parseReference,
   resolveEntryDestination,

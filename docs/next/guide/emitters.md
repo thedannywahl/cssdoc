@@ -28,6 +28,10 @@ writes `index.md` and `css-sidebar.json`.
 
 Use a dedicated output folder so the build can remove generated pages for deleted records.
 
+When you set `destinations` programmatically, each slash-separated path segment must use lowercase
+letters or digits, with optional hyphens, and must not be a reserved Windows device name. Don't
+include a file extension. Builds validate destinations before writing files.
+
 ## Choose another output
 
 | I want to…                                                 | Use                                                      |

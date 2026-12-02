@@ -93,6 +93,25 @@ export type ReferenceParseResult =
       error: "invalid-reference" | "invalid-source-key" | "invalid-provider-id";
     };
 
+/** A lowercase hyphenated path segment. */
+const DESTINATION_SEGMENT: RegExp = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+/** Windows numbered device names aren't portable output path segments. */
+const NUMBERED_RESERVED_DESTINATION: RegExp = /^(?:com|lpt)[1-9]$/u;
+/** Windows device names aren't portable output path segments. */
+const RESERVED_DESTINATIONS: ReadonlySet<string> = new Set(["con", "nul", "prn", "aux"]);
+
+/** Whether an explicit output destination has portable, extensionless path segments. */
+export function isValidOutputDestination(value: string): boolean {
+  return value
+    .split("/")
+    .every(
+      (segment) =>
+        DESTINATION_SEGMENT.test(segment) &&
+        !RESERVED_DESTINATIONS.has(segment) &&
+        !NUMBERED_RESERVED_DESTINATION.test(segment),
+    );
+}
+
 /**
  * Resolve a record's configured output slug, falling back to its name.
  *
