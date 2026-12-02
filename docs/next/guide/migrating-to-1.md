@@ -1,0 +1,92 @@
+# Migrate to cssdoc 1.0
+
+The 1.0 grammar removes legacy tags and changes some header and directive syntax. The migration
+commands handle unambiguous changes and report anything that needs your judgment. They support
+`0.18.x`, `0.19.x`, and `0.20.x` inputs; choose the version your files use.
+
+Work in a version-controlled project, review the diff, and keep the generated reports until you've
+resolved their issues. Run the commands from the project root: file, report, and journal paths are
+relative to the current working directory.
+
+## Migrate configs and CSS
+
+Install the 1.0 prerelease of `@cssdoc/cli`, then pass the paths you want to migrate:
+
+```sh
+cssdoc migrate-config cssdoc.json --source-version 0.20.x
+cssdoc migrate-source src/components.css --source-version 0.20.x
+```
+
+Include each config in an `extends` chain when migrating inherited settings. The config migrator
+preserves JSONC comments, adds `configVersion`, updates supported settings, and reports conflicts
+instead of choosing between them. The source migrator converts supported legacy tags, header
+metadata, and rule directives. For example, it converts `undocumented-modifier` directives to
+`undocumented-surface(modifier)`. Ambiguous or unsupported syntax remains for review.
+
+For static ESLint or Stylelint JSON/JSONC configs, select the host:
+
+```sh
+cssdoc migrate-host-config eslint.config.json --host eslint --source-version 0.20.x
+cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-version 0.20.x
+```
+
+Dynamic host configs aren't rewritten; the report identifies them for manual migration.
+
+## Review reports and resume
+
+Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `needs-review`
+status, before and after hashes, and any issues with IDs, reasons, and source ranges. A command
+exits non-zero if files still need review or saved state can't be recovered.
+
+The default reports are `.cssdoc-migration-report.json`, `.cssdoc-source-migration-report.json`,
+and host-specific files such as `.cssdoc-eslint-migration-report.json`. Each command writes a
+pending journal before changing files and removes it after completing the run. Use `--report` and
+`--journal` to select other project-relative paths.
+
+If a run is interrupted, resume it with the same source version and, for host configs, the same
+host. Resume a pending journal before editing reported files or recording resolutions:
+
+```sh
+cssdoc migrate-source --source-version 0.20.x --resume
+cssdoc migrate-host-config --host eslint --source-version 0.20.x --resume
+```
+
+## Record reviewed changes
+
+After editing a reported file, create a JSON resolution with its project-relative path, the IDs
+you resolved, and an updated UTF-16 range or `null` for every issue that remains. Copy the actual
+IDs from your report:
+
+```json
+{
+  "path": "src/components.css",
+  "resolvedIssueIds": ["resolved-issue-id"],
+  "issueRanges": {
+    "remaining-issue-id": { "start": 10, "end": 20 }
+  }
+}
+```
+
+Record the resolution against the matching report and journal, then resume:
+
+```sh
+cssdoc resolve-migration review.json \
+  --report .cssdoc-source-migration-report.json \
+  --journal .cssdoc-source-migration-journal.json
+cssdoc migrate-source --source-version 0.20.x --resume
+```
+
+The resolution command doesn't edit your source. The resumed run updates its fingerprints and keeps
+unresolved issues in the report. Repeat the review until the report has no `needs-review` files.
+Then run your project's lint and documentation builds against the migrated sources.
+
+## Programmatic migration
+
+Import text and file migration APIs from `@cssdoc/config/migrate`. The text APIs return proposed
+content and issues without writing; the file runners use the same reports, atomic writes, and
+recovery journals as the CLI. `parseCssDocConfigMigrationReport` validates a saved report, and
+`recordCssDocConfigMigrationResolution` records reviewed edits.
+
+When migrating `structureIgnore` through an `extends` chain, use the file runner with the inherited
+configs selected as inputs. With the text API, supply the effective legacy inherited list as
+`inheritedStructureIgnore`; otherwise the migration reports the setting for review.

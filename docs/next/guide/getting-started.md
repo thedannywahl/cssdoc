@@ -64,3 +64,4 @@ button--quiet
 it. When you're ready to publish, [generate documentation](/guide/emitters).
 
 You can also [set up your editor](/guide/editor) or [try a change in the Playground](/guide/playground).
+If you're upgrading an existing project, follow the [1.0 migration guide](./migrating-to-1.md).
