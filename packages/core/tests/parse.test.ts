@@ -736,6 +736,21 @@ test.each(["Docs", "docs_demo", "-docs", "docs-", "docs--demo"])(
   },
 );
 
+test("malformed example headers preserve bodies and their source spans", () => {
+  const raw = "/**\r\n * @example a,,b - First.\r\n * @example Primary {@private} - Second.\r\n */";
+  for (const parsed of [parseLiteDocComment(raw), parseFullDocComment(raw)]) {
+    expect(parsed.examples).toEqual(["First.", "Second."]);
+    expect(parsed.exampleLabels).toBeUndefined();
+    expect(parsed.privateExamples).toEqual([1]);
+    expect(
+      parsed.examples.map((_, index) => {
+        const span = parsed.exampleSpans![index];
+        return raw.slice(span.start, span.end);
+      }),
+    ).toEqual(["First.", "Second."]);
+  }
+});
+
 test("private example metadata is scoped to the header, including malformed headers", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @example docs, {@private} - malformed but private

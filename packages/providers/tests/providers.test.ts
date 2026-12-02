@@ -553,6 +553,30 @@ test("missing remark dividers take precedence over unknown kinds", () => {
   ]);
 });
 
+test("invalid example headers are diagnosed without losing example bodies", () => {
+  const sourceIndex = createIndex(`/**
+ * @component card
+ * @example a,,b - First.
+ * @example Primary {@private} - Hidden.
+ * @example docs, demo - Valid.
+ * @example docs{@private} - Missing whitespace.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "malformed-tag-header");
+  expect(diagnostics.map(({ span, tag }) => [span?.start.line, tag])).toEqual([
+    [3, "example"],
+    [4, "example"],
+    [6, "example"],
+  ]);
+  expect(sourceIndex.records[0].entry.examples).toEqual([
+    "First.",
+    "Hidden.",
+    "Valid.",
+    "Missing whitespace.",
+  ]);
+  expect(sourceIndex.records[0].entry.privateExamples).toEqual([1, 3]);
+});
+
 test("empty prose diagnostics respect their tag-scoped severities at tag boundaries", () => {
   const sourceIndex = createIndex(`/** @component button - Button.
  * @remarks -

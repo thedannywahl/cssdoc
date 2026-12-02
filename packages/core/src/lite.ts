@@ -19,6 +19,7 @@ export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 
 export {
   parsePlainDocComment as parseDocComment,
+  isExampleHeader,
   parseStructure,
   parseStructureVariants,
   recordNameOf,

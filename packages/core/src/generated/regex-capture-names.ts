@@ -16,7 +16,7 @@ export interface CaptureNames {
   "grammar.BLOCK_HEADER": "tag" | "text";
   "grammar.COLOC": "selector";
   "grammar.DESCRIPTION": "description" | "name";
-  "grammar.HEADER": "labels" | "private" | "privateOnly";
+  "grammar.HEADER": "labels";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";

@@ -7,7 +7,12 @@
  * @module \@cssdoc/providers
  */
 import type { CssDocReference, ExampleFilter } from "@cssdoc/core";
-import { isCssIdentifier, parseCssDocPropertyName, parseElementToken } from "@cssdoc/core/lite";
+import {
+  isCssIdentifier,
+  isExampleHeader,
+  parseCssDocPropertyName,
+  parseElementToken,
+} from "@cssdoc/core/lite";
 import {
   markdownSyntaxRanges,
   unclosedMarkdownFenceRange,
@@ -413,6 +418,20 @@ function malformedTagHeaderDiagnostic(
       `Inline metadata in "@${tag.name}" must be closed.`,
       recordName,
       authoredTagRange(tag, unclosedMetadata.start, unclosedMetadata.end),
+    );
+  }
+  if (
+    tag.canonicalName === "example" &&
+    tag.hasDivider &&
+    !isExampleHeader(tag.argument) &&
+    new Set(tag.headerMetadata.map((metadata) => metadata.tag)).size === tag.headerMetadata.length
+  ) {
+    return grammarDiagnostic(
+      "malformed-tag-header",
+      "Example labels must be lowercase, hyphen-separated names in a comma-separated list.",
+      recordName,
+      argumentTokenRange(tag, tag.argument),
+      tag.canonicalName,
     );
   }
   if (

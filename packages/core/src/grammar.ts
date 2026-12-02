@@ -128,9 +128,18 @@ const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
 const ESCAPED_BACKTICK: RegExp = /\\`/gu;
 /** Parses an example header with labels and privacy metadata. */
 const HEADER =
-  /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+(?<private>\{@private\}))?|(?<privateOnly>\{@private\}))[ \t]*)?$/u as NamedRegExp<
+  /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+\{@private\})?|\{@private\})[ \t]*)?$/u as NamedRegExp<
     LocalCaptureNames["grammar.HEADER"]
   >;
+/**
+ * Check whether an example header contains valid labels and privacy metadata.
+ *
+ * @param header - The text between `@example` and its divider.
+ * @returns Whether the header conforms to the example grammar.
+ */
+export function isExampleHeader(header: string): boolean {
+  return HEADER.test(header);
+}
 /** Matches a complete selector token at an argument start. */
 const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u");
 /** Detects punctuation that begins a selector token. */
@@ -957,7 +966,6 @@ function parseExampleHeader(
   firstLineEnd: number;
   proseStart: number | undefined;
   header: string;
-  hasStructuredHeader: boolean;
   labels?: string;
 } {
   const firstLineEnd = block.text.search(FIRST_LINE_END);
@@ -978,7 +986,6 @@ function parseExampleHeader(
     firstLineEnd,
     proseStart,
     header,
-    hasStructuredHeader: parsedHeader !== null,
     ...(parsedHeader?.groups?.labels ? { labels: parsedHeader.groups.labels } : {}),
   };
 }
@@ -992,7 +999,7 @@ function applyExampleBlock(
 ): void {
   const parsed = parseExampleHeader(block, tag);
   if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
-  if (parsed.proseStart !== undefined && parsed.hasStructuredHeader) {
+  if (parsed.proseStart !== undefined) {
     if (parsed.labels) storeExampleLabels(doc, parsed.labels);
     appendStructuredExample(
       doc,
