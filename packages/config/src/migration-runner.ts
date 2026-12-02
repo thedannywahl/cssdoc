@@ -218,11 +218,14 @@ function isJournalState(value: unknown): value is JournalFile["state"] {
 }
 
 /** Validates and converts the file entries in a persisted journal. */
-function parseJournalFiles(entries: unknown[]): JournalFile[] {
+function parseJournalFiles(
+  entries: unknown[],
+  sourceVersion: CssDocConfigSourceVersion,
+): JournalFile[] {
   const reportFiles = parseCssDocConfigMigrationReport(
     JSON.stringify({
       reportVersion: 1,
-      sourceVersion: "0.20.x",
+      sourceVersion,
       targetVersion: "1.0",
       files: entries.map((entry) => (isRecord(entry) ? entry.file : entry)),
     }),
@@ -267,7 +270,7 @@ function parseJournal(source: string): MigrationJournal {
     journalVersion: 1,
     sourceVersion: value.sourceVersion,
     targetVersion: "1.0",
-    files: parseJournalFiles(value.files),
+    files: parseJournalFiles(value.files, value.sourceVersion),
   };
 }
 

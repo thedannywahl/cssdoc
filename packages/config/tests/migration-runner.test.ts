@@ -739,38 +739,42 @@ test("resumes host-config migration without losing unresolved settings", () => {
   });
 });
 
-test("resumes a pending journal and preserves unresolved cases on a no-op rerun", () => {
-  withProject((root) => {
-    const source = '{ "render": { "sectionOrder": ["demo"] } }\n';
-    const planned = migrateConfigText(source, {
-      sourceVersion: "0.20.x",
-      path: "cssdoc.json",
+test.each(["0.18.x", "0.19.x", "0.20.x"] as const)(
+  "resumes a pending %s journal and preserves unresolved cases on a no-op rerun",
+  (sourceVersion) => {
+    withProject((root) => {
+      const source = '{ "render": { "sectionOrder": ["demo"] } }\n';
+      const planned = migrateConfigText(source, {
+        sourceVersion,
+        path: "cssdoc.json",
+      });
+      writeFileSync(join(root, "cssdoc.json"), source);
+      writeFileSync(
+        join(root, ".cssdoc-migration-journal.json"),
+        JSON.stringify({
+          journalVersion: 1,
+          sourceVersion,
+          targetVersion: "1.0",
+          files: [{ file: planned.report.files[0], state: "pending" }],
+        }),
+      );
+
+      const resumed = migrateConfigFiles({ root, sourceVersion, resume: true });
+      expect(resumed.report.sourceVersion).toBe(sourceVersion);
+      expect(resumed.changedFiles).toEqual(["cssdoc.json"]);
+      expect(resumed.report.files[0]?.issues[0]?.code).toBe("ambiguous-legacy-syntax");
+
+      const reportBeforeRerun = readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8");
+      const rerun = migrateConfigFiles({ root, sourceVersion, resume: true });
+      expect(rerun.changedFiles).toEqual([]);
+      expect(rerun.report).toEqual(resumed.report);
+      expect(readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8")).toBe(
+        reportBeforeRerun,
+      );
+      expect(rerun.report.files[0]?.issues).toEqual(resumed.report.files[0]?.issues);
     });
-    writeFileSync(join(root, "cssdoc.json"), source);
-    writeFileSync(
-      join(root, ".cssdoc-migration-journal.json"),
-      JSON.stringify({
-        journalVersion: 1,
-        sourceVersion: "0.20.x",
-        targetVersion: "1.0",
-        files: [{ file: planned.report.files[0], state: "pending" }],
-      }),
-    );
-
-    const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
-    expect(resumed.changedFiles).toEqual(["cssdoc.json"]);
-    expect(resumed.report.files[0]?.issues[0]?.code).toBe("ambiguous-legacy-syntax");
-
-    const reportBeforeRerun = readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8");
-    const rerun = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
-    expect(rerun.changedFiles).toEqual([]);
-    expect(rerun.report).toEqual(resumed.report);
-    expect(readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8")).toBe(
-      reportBeforeRerun,
-    );
-    expect(rerun.report.files[0]?.issues).toEqual(resumed.report.files[0]?.issues);
-  });
-});
+  },
+);
 
 test("resuming a pending journal also migrates newly selected files", () => {
   withProject((root) => {
