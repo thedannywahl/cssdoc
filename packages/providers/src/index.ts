@@ -1759,6 +1759,7 @@ export const ASPECTS = [
  * @param siblingIndex - Project-wide records used for sibling references; defaults to `index`.
  * @param ruleOptions - Additional rule-specific options.
  * @param tagSeverities - Optional tag-scoped rule overrides, keyed by canonical tag name.
+ * @param referenceLookup - Explicit workspace and provider scopes for inheritance references.
  * @returns Diagnostics for the indexed records.
  */
 export function lintModel(
@@ -1771,6 +1772,7 @@ export function lintModel(
   siblingIndex?: CssDocIndex,
   ruleOptions?: RuleOptions,
   tagSeverities?: RuleSeveritiesByTag,
+  referenceLookup?: ReferenceLookup,
 ): Diagnostic[] {
   const effectiveSeverities = { ...severities };
   if (
@@ -1783,7 +1785,7 @@ export function lintModel(
   return applySeverities(
     [
       ...authoredTagDiagnostics(index, ruleOptions),
-      ...record.model(index, naming, structureIgnore, siblingIndex, ruleOptions),
+      ...record.model(index, naming, structureIgnore, siblingIndex, ruleOptions, referenceLookup),
       ...modifier.model(index),
       ...part.model(index, naming),
       ...cssPart.model(index),

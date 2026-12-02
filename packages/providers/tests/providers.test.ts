@@ -157,6 +157,132 @@ test("documentation inheritance diagnoses missing and cyclic targets", () => {
   );
 });
 
+test("inheritance diagnostics resolve qualified references and respect incomplete scopes", () => {
+  const child = createIndex(`/** @component child
+ * @extends source("b.css")::component:base
+ */
+.child {}`);
+  const a = createIndex("/** @component base */ .base {}");
+  const b = createIndex("/** @component base */ .base {}");
+  const workspace = {
+    complete: true,
+    sources: [
+      { index: child, sourceKey: "child.css" },
+      { index: a, sourceKey: "a.css" },
+      { index: b, sourceKey: "b.css" },
+    ],
+  };
+  const check = (complete: boolean) =>
+    lintModel(child, undefined, undefined, undefined, undefined, undefined, undefined, {
+      workspace: { ...workspace, complete },
+    }).filter((diagnostic) => diagnostic.tag === "extends");
+  expect(check(true)).toEqual([]);
+  expect(check(false)).toEqual([]);
+
+  const missing = createIndex(`/** @component child
+ * @extends missing
+ */
+.child {}`);
+  const unavailable = lintModel(
+    missing,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { workspace: { complete: false, sources: [{ index: missing }] } },
+  );
+  expect(unavailable.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
+});
+
+test("inheritance diagnostics don't follow ambiguous transitive edges", () => {
+  const source = createIndex(`/** @component child
+ * @extends base
+ */
+.child {}
+/** @component base
+ * @extends duplicate
+ */
+.base {}
+/** @component duplicate
+ * @extends child
+ */
+.duplicate {}
+/** @component duplicate */
+.duplicate {}`);
+  const diagnostics = lintModel(source).filter(
+    (diagnostic) => diagnostic.record === "child" && diagnostic.tag === "extends",
+  );
+  expect(diagnostics).toEqual([]);
+});
+
+test("inheritance diagnostics use provider scope availability", () => {
+  const child = createIndex(`/** @component child
+ * @extends provider(ui)::component:base
+ */
+.child {}`);
+  const provider = createIndex("/** @component base */ .base {}");
+  for (const complete of [true, false]) {
+    const diagnostics = lintModel(
+      child,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        workspace: { complete: true, sources: [{ index: child }] },
+        providers: new Map([["ui", { complete, sources: [{ index: provider }] }]]),
+      },
+    );
+    expect(diagnostics.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
+  }
+});
+
+test("inheritance diagnostics reject member references as base records", () => {
+  const childIndex = createIndex(`/** @component child
+ * @extends button#part(.icon)
+ */
+.child {}`);
+  const diagnostics = lintModel(childIndex).filter((diagnostic) => diagnostic.tag === "extends");
+  expect(diagnostics.map((diagnostic) => diagnostic.rule)).toContain("malformed-tag-header");
+});
+
+test("inheritance diagnostics detect a cycle across source-qualified records", () => {
+  const first = createIndex(`/** @component a
+ * @extends source("second.css")::component:b
+ */
+.a {}`);
+  const second = createIndex(`/** @component b
+ * @extends source("first.css")::component:a
+ */
+.b {}`);
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        { index: first, sourceKey: "first.css" },
+        { index: second, sourceKey: "second.css" },
+      ],
+    },
+  };
+  const diagnostics = lintModel(
+    first,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    lookup,
+  );
+  expect(
+    diagnostics.filter((diagnostic) => diagnostic.tag === "extends").map((item) => item.rule),
+  ).toContain("inheritance-cycle");
+});
+
 test("duplicate singleton tags share canonical identity while repeatable tags remain valid", () => {
   const indexWithDuplicates = createIndex(`/**
  * @component button - A button.

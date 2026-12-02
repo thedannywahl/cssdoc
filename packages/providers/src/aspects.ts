@@ -34,6 +34,7 @@ import {
   type NamedMemberOccurrence,
   type PropertyAssignment,
   type PropertyUsage,
+  type ReferenceCandidate,
   type ReferenceLookup,
   type RecordInfo,
   type SelectorMemberOccurrence,
@@ -339,6 +340,7 @@ type StructureRecordRef = { kind?: string; name: string; profile?: string; priva
 /** Holds sibling indexes and lookup data for record diagnostics. */
 interface RecordModelContext {
   siblingIndex: CssDocIndex;
+  referenceLookup: ReferenceLookup;
   membership: {
     conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
     reciprocity: "infer" | "require";
@@ -390,6 +392,7 @@ function recordModelContext(
   structureIgnore: readonly string[],
   siblingIndex: CssDocIndex,
   options: RuleOptions | undefined,
+  referenceLookup: ReferenceLookup | undefined,
 ): RecordModelContext {
   const sameKindCounts = new Map<string, number>();
   const nameKinds = new Map<string, Set<string>>();
@@ -415,6 +418,9 @@ function recordModelContext(
   const ruleOptions = resolveRuleOptions(options);
   return {
     siblingIndex,
+    referenceLookup: referenceLookup ?? {
+      workspace: { complete: true, sources: [{ index: siblingIndex }] },
+    },
     membership: resolvedMembership(options),
     releaseStages: index.releaseStages,
     naming,
@@ -899,11 +905,6 @@ function memberOfParent(
   return parent ? { parent } : { diagnostics: [] };
 }
 
-/** Finds the unique record for a canonical name in an inheritance chain. */
-function findNamedRecord(index: CssDocIndex, name: string): RecordInfo | undefined {
-  return index.records.find((record) => record.entry.name === name);
-}
-
 /** Reports missing, ambiguous, self, or cyclic documentation inheritance targets. */
 function documentationInheritanceDiagnostics(
   info: RecordInfo,
@@ -911,19 +912,20 @@ function documentationInheritanceDiagnostics(
 ): Diagnostic[] {
   const target = info.entry.extends?.trim();
   if (!target) return [];
-  if (target === info.entry.name) {
+  const parsed = parseReference(target);
+  if (!parsed.ok || parsed.reference.member) {
     return [
       structureWarning(
         info,
-        "inheritance-cycle",
-        `Record "${info.entry.name}" cannot extend itself.`,
+        "malformed-tag-header",
+        `Invalid @extends record reference "${target}".`,
         undefined,
         "extends",
       ),
     ];
   }
-  const candidates = context.siblingIndex.records.filter((record) => record.entry.name === target);
-  if (candidates.length === 0) {
+  const resolution = resolveRecordReference(parsed.reference, context.referenceLookup);
+  if (resolution.status === "missing") {
     return [
       structureWarning(
         info,
@@ -934,27 +936,43 @@ function documentationInheritanceDiagnostics(
       ),
     ];
   }
-  if (candidates.length > 1) {
-    return [ambiguousRecordReference(info, target, candidates.length, "extends", "@extends")];
+  if (resolution.status === "ambiguous") {
+    return [
+      ambiguousRecordReference(info, target, resolution.candidates.length, "extends", "@extends"),
+    ];
   }
-  const visited = new Set<string>([info.entry.name]);
-  let current = candidates[0].entry;
-  while (current.extends) {
-    if (visited.has(current.extends)) {
+  if (resolution.status !== "resolved") return [];
+  return inheritanceCycleDiagnostic(info, resolution.candidate, context.referenceLookup);
+}
+
+/** Follows only unambiguous inheritance edges; provider snapshots already contain merged prose. */
+function inheritanceCycleDiagnostic(
+  info: RecordInfo,
+  first: ReferenceCandidate,
+  lookup: ReferenceLookup,
+): Diagnostic[] {
+  const visited = new Set<RecordInfo>([info]);
+  let candidate = first;
+  while (candidate.providerId === undefined) {
+    if (visited.has(candidate.record)) {
       return [
         structureWarning(
           info,
           "inheritance-cycle",
-          `Documentation inheritance for "${info.entry.name}" contains a cycle through "${current.extends}".`,
+          `Documentation inheritance for "${info.entry.name}" contains a cycle through "${candidate.record.entry.name}".`,
           undefined,
           "extends",
         ),
       ];
     }
-    visited.add(current.extends);
-    const next = findNamedRecord(context.siblingIndex, current.extends);
-    if (!next) break;
-    current = next.entry;
+    visited.add(candidate.record);
+    const target = candidate.record.entry.extends?.trim();
+    if (!target) break;
+    const parsed = parseReference(target);
+    if (!parsed.ok || parsed.reference.member) break;
+    const next = resolveRecordReference(parsed.reference, lookup);
+    if (next.status !== "resolved") break;
+    candidate = next.candidate;
   }
   return [];
 }
@@ -2214,8 +2232,16 @@ export const record = {
     // component can reference a sibling defined in another file (see the prefix-derivation below).
     siblingIndex: CssDocIndex = index,
     ruleOptions?: RuleOptions,
+    referenceLookup?: ReferenceLookup,
   ): Diagnostic[] {
-    const context = recordModelContext(index, naming, structureIgnore, siblingIndex, ruleOptions);
+    const context = recordModelContext(
+      index,
+      naming,
+      structureIgnore,
+      siblingIndex,
+      ruleOptions,
+      referenceLookup,
+    );
     const atRuleLookup = atRuleSurfaceLookup(index);
     const pseudoElementReferenceLookup = pseudoElementLookup(index);
     const stateLookup = stateSurfaceLookup(index);
