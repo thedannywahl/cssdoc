@@ -130,7 +130,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
     name: "cssdoc",
     scopeName: "text.cssdoc",
     injectionSelector:
-      "L:comment.block.css - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - meta.directive.reason.cssdoc",
+      "L:comment.block.css - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc",
     patterns: [
       { include: "#directive-comment" },
       { include: "#backtick-fence" },
@@ -171,7 +171,8 @@ function inlineRules(): InjectionGrammar["repository"] {
     "tilde-fence": fenceRule(TILDE_CHAR),
     "inline-code": {
       name: "markup.inline.raw.cssdoc",
-      match: `${String.raw`(?<!\\)(?:\\\\)*\K`}(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})(?:(?!${COMMENT_END.source}|(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})).)*(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})`,
+      begin: `${String.raw`(?<!\\)(?:\\\\)*\K`}(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})`,
+      end: `(?<!${BACKTICK_CHAR})\\1(?!${BACKTICK_CHAR})|(?=${COMMENT_END.source})`,
     },
     "directive-comment": {
       begin: `(?<=/\\*)[ \\t]*(?=cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$)`,

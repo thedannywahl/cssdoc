@@ -117,7 +117,7 @@ test.each([" * ```", " * ``` */"])(
   },
 );
 
-test("inline code hides tags only inside a matched same-line backtick span", async () => {
+test("inline code hides tags inside its span until a matching delimiter or comment boundary", async () => {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
     themes: ["github-light"],
@@ -147,7 +147,40 @@ test("inline code hides tags only inside a matched same-line backtick span", asy
         .join("");
     expect(tagText(1)).toBe("@link");
     expect(tagText(2)).toBe("@link");
-    expect(tagText(4)).toBe("@component");
+    expect(tagText(4)).toBe("");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("inline code hides tags inside matched multiline backtick spans", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const code = [
+      "/**",
+      " * `start",
+      " * {@link hidden}",
+      " * end` and {@link visible}",
+      " */",
+    ].join("\n");
+    const lines = highlighter.codeToTokensBase(code, {
+      lang: "css",
+      theme: "github-light",
+      includeExplanation: "scopeName",
+    });
+    const hasLinkTag = (line: number) =>
+      lines[line]?.some(
+        (token) =>
+          token.content === "@link" &&
+          token.explanation?.some((part) =>
+            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+          ),
+      );
+    expect(hasLinkTag(2)).toBe(false);
+    expect(hasLinkTag(3)).toBe(true);
   } finally {
     highlighter.dispose();
   }
