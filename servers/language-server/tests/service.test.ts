@@ -904,7 +904,7 @@ test("diagnostics parse a .scss document through the SCSS dialect", () => {
   const service = new CssDocLanguageService(createIndex(""));
   service.setRuleSeverities(summaryWarnSeverities);
   const diags = service.diagnostics(scss, "scss", "card.scss");
-  // Parses past $vars and // without throwing; card has no @summary.
+  // Parses past $vars and // without throwing; card has no summary.
   expect(diags.some((d) => d.code === "missing-summary")).toBe(true);
 });
 

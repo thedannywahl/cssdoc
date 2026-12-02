@@ -1854,14 +1854,12 @@ test("@selector sets className to any CSS selector", () => {
   expect(attr[0].className).toBe('[data-slot="action"][aria-disabled="true"]');
 
   const id = parseCssDocs(
-    ["/**", " * @component root", " * @summary Root.", " * @selector #app", " */"].join("\n"),
+    ["/**", " * @component root - Root.", " * @selector #app", " */"].join("\n"),
   );
   expect(id[0].className).toBe("#app");
 
   const host = parseCssDocs(
-    ["/**", " * @component my-button", " * @summary A button.", " * @selector :host", " */"].join(
-      "\n",
-    ),
+    ["/**", " * @component my-button - A button.", " * @selector :host", " */"].join("\n"),
   );
   expect(host[0].className).toBe(":host");
 });
@@ -3645,7 +3643,7 @@ test("@structure a nested `@variant` group renders as a nested subgraph in Merma
 
 test("@structure captures an optional leading description without disturbing the tree", () => {
   const [withDesc] = parseCssDocs(
-    `/**\n * @component tabs\n * @summary Tabs.\n` +
+    `/**\n * @component tabs - Tabs.\n` +
       ` * @structure How the parts nest.\n * .tabs {\n *   .panel {}\n * }\n */\n.tabs {}`,
   );
   expect(withDesc.structureDescription).toBe("How the parts nest.");
@@ -3654,7 +3652,7 @@ test("@structure captures an optional leading description without disturbing the
   ]);
   // A body that opens with a selector has no description.
   const [noDesc] = parseCssDocs(
-    `/**\n * @component tabs\n * @summary Tabs.\n * @structure\n * .tabs {\n *   .panel {}\n * }\n */\n.tabs {}`,
+    `/**\n * @component tabs - Tabs.\n * @structure\n * .tabs {\n *   .panel {}\n * }\n */\n.tabs {}`,
   );
   expect(noDesc.structureDescription).toBeUndefined();
   expect(noDesc.structure).toHaveLength(1);

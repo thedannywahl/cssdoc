@@ -52,7 +52,7 @@ function initializeSmokeDocument(send: (message: unknown) => void): void {
         uri: "file:///smoke.css",
         languageId: "css",
         version: 1,
-        text: "/**\n * @component smoke\n */\n.smoke { color: red; }", // intentionally lacks @summary
+        text: "/**\n * @component smoke\n */\n.smoke { color: red; }", // intentionally lacks a summary
       },
     },
   });

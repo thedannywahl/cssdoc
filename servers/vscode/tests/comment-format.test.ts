@@ -59,8 +59,8 @@ test("does not swallow a real at-rule that happens to match a record tag", () =>
 });
 
 test("closes after the last continuation line of the docblock, not the record line", () => {
-  const text = "/**\n * @component foo\n * @summary it is foo\n.foo {color:red}";
+  const text = "/**\n * @component foo - it is foo\n.foo {color:red}";
   expect(apply(text, cssDocEdits(text, false))).toBe(
-    "/**\n * @component foo\n * @summary it is foo\n */\n.foo {color:red}",
+    "/**\n * @component foo - it is foo\n */\n.foo {color:red}",
   );
 });
