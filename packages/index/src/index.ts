@@ -32,6 +32,7 @@ import {
   containsStyleRule,
   docCommentPreludeRange,
   isCssDocComment,
+  isPortableSourceKey,
   ModifierMatcher,
   parseCssDocs,
   parseDocComment,
@@ -117,7 +118,8 @@ export type { PublicModelOptions, PublicProseContext, ResolvedProject } from "./
  * Project a closed model snapshot for a renderer, retaining private content only when requested.
  *
  * @param entries - Original records, including private reference targets.
- * @param options - Rendering and privacy options; absent lookups use the complete snapshot.
+ * @param options - Rendering and privacy options; absent lookups use the complete snapshot,
+ * grouped by portable source keys when available.
  * @returns Projected records, or the original model when private content is requested.
  * @throws If a field has conflicting possible prose interpretations.
  */
@@ -126,7 +128,18 @@ export function projectPublicSnapshot(
   options: Partial<PublicModelOptions> & { includePrivate?: boolean } = {},
 ): readonly CssDocEntry[] {
   if (options.includePrivate) return entries;
-  const index = indexFromEntries([...entries]);
+  const grouped = new Map<string | undefined, CssDocEntry[]>();
+  for (const entry of entries) {
+    const file = entry.source?.file;
+    const key = isPortableSourceKey(file) ? file : undefined;
+    const group = grouped.get(key) ?? [];
+    group.push(entry);
+    grouped.set(key, group);
+  }
+  const sources = [...grouped].map(([sourceKey, group]) => ({
+    index: indexFromEntries(group),
+    ...(sourceKey === undefined ? {} : { sourceKey }),
+  }));
   return projectPublicModel(entries, {
     ...options,
     lookupFor:
@@ -134,7 +147,7 @@ export function projectPublicSnapshot(
       ((context) => ({
         workspace: context.inheritedFromProvider
           ? { complete: false, sources: [] }
-          : { complete: true, sources: [{ index }] },
+          : { complete: true, sources },
       })),
   });
 }

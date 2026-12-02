@@ -18,7 +18,8 @@ import { buildCssApi } from "../src/build.ts";
 test("single-source builds require a portable source key and reject source arrays", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-source-"));
   try {
-    const css = "/** @component card */ .card {}";
+    const css =
+      '/** @component card - See {@link source("src/card.css")::component:other}. */ .card {} /** @component other */ .other {}';
     expect(() => buildCssApi({ css, outDir })).toThrow(/portable sourceKey/u);
     expect(() => buildCssApi({ css, sourceKey: "../card.css", outDir })).toThrow(
       /portable sourceKey/u,
@@ -27,7 +28,11 @@ test("single-source builds require a portable source key and reject source array
       Reflect.apply(buildCssApi, undefined, [{ css: [css, css], sourceKey: "card.css", outDir }]);
     }).toThrow(/single source string/u);
     const result = buildCssApi({ css, sourceKey: "src/card.css", outDir });
-    expect(result.entries[0].source?.file).toBe("src/card.css");
+    const card = result.entries.find((entry) => entry.name === "card");
+    expect(card?.source?.file).toBe("src/card.css");
+    expect(card?.prose?.find((body) => body.field === "summary")?.links).toMatchObject([
+      { status: "resolved", target: { name: "other", scope: { sourceKey: "src/card.css" } } },
+    ]);
     const index = createIndex(css, { file: "src/card.css" });
     expect(buildCssApi({ index, outDir }).entries[0].source?.file).toBe("src/card.css");
     expect(() => buildCssApi({ index, css, sourceKey: "card.css", outDir })).toThrow(
