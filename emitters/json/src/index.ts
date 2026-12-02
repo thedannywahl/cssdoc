@@ -133,7 +133,7 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
       ...(options.perRecord ? ["index.json"] : []),
       ...(options.schema ? ["model.schema.json"] : []),
     ],
-    "records",
+    options.perRecord ? "records" : "",
   );
   mkdirSync(options.outDir, { recursive: true });
 

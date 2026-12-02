@@ -551,6 +551,20 @@ test("per-record output preflights collisions and supports nested destinations",
   }
 });
 
+test("preflights the records directory even when there are no records", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-empty-records-"));
+  try {
+    writeFileSync(join(outDir, "records"), "not a directory");
+    writeFileSync(join(outDir, "model.json"), "unchanged");
+    expect(() => writeJson({ entries: [], outDir, perRecord: true })).toThrow(/not a directory/u);
+    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("unchanged");
+    expect(readFileSync(join(outDir, "records"), "utf8")).toBe("not a directory");
+    expect(() => writeJson({ entries: [], outDir })).not.toThrow();
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("per-record output distinguishes source-qualified destinations", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-source-destinations-"));
   try {

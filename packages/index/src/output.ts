@@ -69,6 +69,7 @@ export function preflightOutputDestinations(
     validateOutputPath(outDir, path);
   };
   for (const path of reserved) register(join(outDir, path), path);
+  validateParent(outDir, join(outDir, directory));
   for (const entry of entries) {
     const path = join(
       outDir,
