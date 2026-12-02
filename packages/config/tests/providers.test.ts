@@ -43,7 +43,7 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   const reads = vi.spyOn(utf8, "readUtf8File");
   const initial = load(config);
   expect(load(config).entries).toEqual(initial.entries);
-  expect(reads).toHaveBeenCalledOnce();
+  expect(reads).toHaveBeenCalledTimes(1);
   initial.entries[0].name = "mutated";
   expect(load(config).entries[0].name).toBe("button");
 
