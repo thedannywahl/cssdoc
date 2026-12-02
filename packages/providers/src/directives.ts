@@ -311,9 +311,12 @@ function invalidRuleDiagnostic(
   return {
     aspect: "directive",
     rule: "cssdoc-directive",
-    message: Object.hasOwn(RULE_CATALOG, rule)
-      ? `Rule "${rule}" doesn't apply to CSS authoring directives.`
-      : `Unknown cssdoc rule "${rule}" in directive.`,
+    message:
+      rule === "--"
+        ? 'Use " - " to introduce a directive reason, not "--".'
+        : Object.hasOwn(RULE_CATALOG, rule)
+          ? `Rule "${rule}" doesn't apply to CSS authoring directives.`
+          : `Unknown cssdoc rule "${rule}" in directive.`,
     severity: severity === "error" ? "error" : "warning",
     span: {
       start: { line, column },

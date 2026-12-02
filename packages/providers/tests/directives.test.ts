@@ -29,6 +29,19 @@ test("legacy renamed-rule directives suppress only their replacement diagnostic"
   expect(applyDirectives([violation], source)).toEqual([]);
 });
 
+test("suggests the supported separator for ESLint-style directive reasons", () => {
+  const source = "/* cssdoc-disable missing-summary -- generated */";
+  const result = applyDirectives([], source);
+  expect(result.map(({ message }) => message)).toEqual([
+    'Use " - " to introduce a directive reason, not "--".',
+    'Unknown cssdoc rule "generated" in directive.',
+  ]);
+  expect(result[0].span).toEqual({
+    start: { line: 1, column: 35 },
+    end: { line: 1, column: 37 },
+  });
+});
+
 test("legacy structure directive aliases stay scoped to structure references", () => {
   const source = [
     "/* cssdoc-disable-next-line structure-unknown-record */",
