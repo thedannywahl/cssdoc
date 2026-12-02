@@ -224,11 +224,16 @@ function runMigrationAction(
   }
   try {
     const result = executeMigration(runtime, files, options, kind);
-    writeLine((message) => runtime.writeOut(message), JSON.stringify(result.report, null, 2));
-    runtime.setExitCode(result.report.files.some((file) => file.status === "needs-review") ? 1 : 0);
+    writeMigrationReport(runtime, result.report);
   } catch (error) {
     reportMigrationFailure(runtime, error);
   }
+}
+
+/** Writes a migration report and sets its review exit status. */
+function writeMigrationReport(runtime: CliRuntime, report: CssDocConfigMigrationReport): void {
+  writeLine((message) => runtime.writeOut(message), JSON.stringify(report, null, 2));
+  runtime.setExitCode(report.files.some((file) => file.status === "needs-review") ? 1 : 0);
 }
 
 /** Writes a coded state error or the original failure message to standard error. */
@@ -363,8 +368,7 @@ function registerResolutionCommand(program: Command, runtime: CliRuntime): void 
           reportPath: options.report,
           journalPath: options.journal,
         });
-        writeLine((message) => runtime.writeOut(message), JSON.stringify(report, null, 2));
-        runtime.setExitCode(report.files.some((file) => file.status === "needs-review") ? 1 : 0);
+        writeMigrationReport(runtime, report);
       } catch (error) {
         reportMigrationFailure(runtime, error);
       }
