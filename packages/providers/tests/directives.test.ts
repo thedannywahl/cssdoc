@@ -34,12 +34,30 @@ test("suggests the supported separator for ESLint-style directive reasons", () =
   const result = applyDirectives([], source);
   expect(result.map(({ message }) => message)).toEqual([
     'Use " - " to introduce a directive reason, not "--".',
-    'Unknown cssdoc rule "generated" in directive.',
   ]);
   expect(result[0].span).toEqual({
     start: { line: 1, column: 35 },
     end: { line: 1, column: 37 },
   });
+});
+
+test("an invalid reason separator never turns an empty rule list into global suppression", () => {
+  const source = "/* cssdoc-disable-next-line -- generated */\n.card {}";
+  const violation = diagnostic("missing-summary", 2);
+  expect(applyDirectives([violation], source)).toEqual([
+    violation,
+    expect.objectContaining({
+      rule: "cssdoc-directive",
+      message: 'Use " - " to introduce a directive reason, not "--".',
+    }),
+  ]);
+});
+
+test("an invalid reason separator preserves the preceding rule scope", () => {
+  const source = "/* cssdoc-disable-next-line missing-summary -- generated source */\n.card {}";
+  const unrelated = diagnostic("undocumented-surface", 2, "part");
+  const result = applyDirectives([diagnostic("missing-summary", 2), unrelated], source);
+  expect(result).toEqual([unrelated, expect.objectContaining({ rule: "cssdoc-directive" })]);
 });
 
 test("legacy structure directive aliases stay scoped to structure references", () => {

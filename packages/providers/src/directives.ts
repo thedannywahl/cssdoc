@@ -78,6 +78,13 @@ function directiveRuleTokens(text: string): Array<{ start: number; end: number }
   return tokens;
 }
 
+/** Keeps the invalid separator for a diagnostic but excludes its reason text from rule names. */
+function directiveEntries(text: string): Array<{ start: number; end: number }> {
+  const tokens = directiveRuleTokens(text);
+  const reason = tokens.findIndex(({ start, end }) => text.slice(start, end) === "--");
+  return reason === -1 ? tokens : tokens.slice(0, reason + 1);
+}
+
 /** Tracks nested parentheses while preserving unmatched closing tokens for validation. */
 function nextDirectiveDepth(character: string, depth: number): number {
   if (character === "(") return depth + 1;
@@ -130,7 +137,7 @@ export function highlightDirectives(source: string): DirectiveHighlight[] {
     });
     const reasonAt = match[2].search(REASON_SEPARATOR);
     const ruleText = reasonAt < 0 ? match[2] : match[2].slice(0, reasonAt);
-    for (const rule of directiveRuleTokens(ruleText)) {
+    for (const rule of directiveEntries(ruleText)) {
       result.push({
         start: start + rules[0] + rule.start,
         end: start + rules[0] + rule.end,
@@ -171,7 +178,7 @@ export function parseDirectives(source: string): Directive[] {
     out.push({
       kind,
       rules: rulesPart
-        ? directiveRuleTokens(rulesPart).map(({ start, end }) => rulesPart.slice(start, end))
+        ? directiveEntries(rulesPart).map(({ start, end }) => rulesPart.slice(start, end))
         : null,
       reason: reason || undefined,
       startLine: lineAt(source, at),
