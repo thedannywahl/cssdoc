@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +17,7 @@ import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
 import { renderEntry } from "../../../emitters/markdown/src/render.ts";
+import { lintCssDocs, lintOptionsForFile } from "../../lint-core/src/index.ts";
 import { CssDocConfigFile, loadProject } from "../src/index.ts";
 import {
   MigrationStateError,
@@ -281,6 +290,155 @@ test("resolves the migrated frozen 0.20 corpus", () => {
     );
   });
 });
+
+test.each([
+  ["0.18.x", "../../../docs/archive/0.18/examples/"],
+  ["0.20.x", "../../../docs/releases/0.20.1/examples/"],
+] as const)(
+  "records reviews of the frozen %s corpus against live scenarios",
+  (version, location) => {
+    withProject((root) => {
+      const corpus = fileURLToPath(new URL(location, import.meta.url));
+      const files = readdirSync(corpus).toSorted();
+      const cssFiles = files.filter((name) => name.endsWith(".css"));
+      const configFiles = files.filter((name) => name.endsWith(".json") || name.endsWith(".jsonc"));
+      for (const file of files) writeFileSync(join(root, file), readFileSync(join(corpus, file)));
+      const config = migrateConfigFiles({ root, files: configFiles, sourceVersion: version });
+      const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion: version });
+      expect(config.report.files.flatMap(({ issues }) => issues)).toEqual([]);
+      let reviewedReport = source.report;
+      for (const [file, scenario, liveFile, configFile] of [
+        ["tabs.css", "tabs-bem", "tabs.css", "cssdoc.json"],
+        ["tabs.bare.css", "tabs-bare", "tabs.css", "cssdoc.bare.jsonc"],
+        ["tabs.rscss.css", "tabs-rscss", "tabs.css", "cssdoc.rscss.json"],
+        ["x-banner.css", "x-banner", "banner.css", "cssdoc.web-component.jsonc"],
+      ]) {
+        const reportFile = source.report.files.find(({ path }) => path === file);
+        if (!reportFile || reportFile.issues.length === 0) {
+          throw new Error(`Missing review: ${file}`);
+        }
+        expect(reportFile.issues.map(({ code }) => code)).toEqual(
+          scenario === "x-banner"
+            ? [
+                "unsupported-legacy-syntax",
+                "unsupported-legacy-syntax",
+                "unsupported-legacy-syntax",
+              ]
+            : ["ambiguous-legacy-syntax", "unsupported-legacy-syntax"],
+        );
+        expect(reportFile.issues.map(({ reason }) => reason)).toEqual(
+          scenario === "x-banner"
+            ? Array.from(
+                { length: 3 },
+                () =>
+                  "Review the positional property syntax and migrate it to explicit header metadata.",
+              )
+            : [
+                'The 1.0 parser doesn\'t recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.',
+                'The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".',
+              ],
+        );
+        const reviewed = reviewFrozenExample(readFileSync(join(root, file), "utf8"), scenario);
+        const liveRoot = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+        expect(reviewed).toBe(readFileSync(join(liveRoot, liveFile), "utf8"));
+        writeFileSync(join(root, file), reviewed);
+        writeFileSync(
+          join(root, "resolution.json"),
+          JSON.stringify({
+            path: file,
+            resolvedIssueIds: reportFile.issues.map(({ id }) => id),
+            issueRanges: {},
+          }),
+        );
+        reviewedReport = recordMigrationResolution({
+          root,
+          resolutionPath: "resolution.json",
+          reportPath: ".cssdoc-source-migration-report.json",
+          journalPath: ".cssdoc-source-migration-journal.json",
+        });
+        assertReviewedProject(root, scenario, liveFile, configFile, reviewed, liveRoot);
+      }
+      const rerun = migrateCssDocDirectiveFiles({ root, sourceVersion: version, resume: true });
+      expect(rerun.changedFiles).toEqual([]);
+      expect(rerun.report.files.flatMap(({ issues }) => issues)).toEqual([]);
+      expect(rerun.report).toEqual(reviewedReport);
+      const configRerun = migrateConfigFiles({ root, sourceVersion: version, resume: true });
+      expect(configRerun.changedFiles).toEqual([]);
+      expect(configRerun.report).toEqual(config.report);
+    });
+  },
+);
+
+function assertReviewedProject(
+  root: string,
+  scenario: string,
+  liveFile: string,
+  configFile: string,
+  reviewed: string,
+  liveRoot: string,
+): void {
+  const scenarioRoot = join(root, scenario);
+  mkdirSync(scenarioRoot);
+  writeFileSync(join(scenarioRoot, liveFile), reviewed);
+  const migratedConfig = readFileSync(join(root, configFile), "utf8").replace(
+    "{",
+    `{\n  "sources": [${JSON.stringify(liveFile)}],`,
+  );
+  writeFileSync(join(scenarioRoot, "cssdoc.jsonc"), migratedConfig);
+  const migrated = resolvedProjectSnapshot(scenarioRoot, ["cssdoc.jsonc"])[0];
+  const liveConfig =
+    scenario === "tabs-bare" || scenario === "x-banner" ? "cssdoc.jsonc" : "cssdoc.json";
+  const live = resolvedProjectSnapshot(liveRoot, [liveConfig])[0];
+  expect(migrated.messages).toEqual([]);
+  expect(migrated.linkErrors).toEqual(live.linkErrors);
+  expect(migrated.sources).toEqual(live.sources);
+  const migratedPolicy = CssDocConfigFile.loadFile(join(scenarioRoot, "cssdoc.jsonc"));
+  const livePolicy = CssDocConfigFile.loadFile(join(liveRoot, liveConfig));
+  expect(
+    lintCssDocs(reviewed, lintOptionsForFile(migratedPolicy, join(scenarioRoot, liveFile))),
+  ).toEqual(lintCssDocs(reviewed, lintOptionsForFile(livePolicy, join(liveRoot, liveFile))));
+}
+
+function reviewFrozenExample(source: string, scenario: string): string {
+  let reviewed = source;
+  const tabsEdits = [
+    [
+      "@remarks Roving focus: only the selected tab is in the tab order.",
+      '@remarks a11y - Only the selected tab is in the tab order. The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.',
+    ],
+    [
+      "@property --tabs-gap — Space between the tabs.",
+      "@property --tabs-gap — Space between the tabs.\n * @property --tabs-active-color - Foreground colour for the selected tab.",
+    ],
+    [
+      '@remarks a11y - The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.',
+      "@cssstate disabled - Prevents interaction with a tab.",
+    ],
+    [
+      "/* No @cssproperty tag: cssdoc still registers this from the @property at-rule, syntax and all. */",
+      "/* cssdoc reads property metadata from the @property at-rule. */",
+    ],
+  ];
+  const bannerEdits = [
+    [
+      "@property --banner-bg <color> — Background colour.",
+      "@token --banner-bg — Background colour (`<color>`).",
+    ],
+    [
+      "@property --banner-fg <color> — Foreground (text) colour.",
+      "@token --banner-fg — Foreground (text) colour (`<color>`).",
+    ],
+    [
+      "@property --banner-radius <length> — Corner radius.",
+      "@token --banner-radius — Corner radius (`<length>`).",
+    ],
+  ];
+  for (const [before, after] of scenario === "x-banner" ? bannerEdits : tabsEdits) {
+    expect(reviewed.split(before)).toHaveLength(2);
+    reviewed = reviewed.replace(before, after);
+  }
+  return reviewed;
+}
 
 test("migrates selected files and persists a report after writing", () => {
   withProject((root) => {
