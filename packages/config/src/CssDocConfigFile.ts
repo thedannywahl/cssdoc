@@ -115,6 +115,35 @@ const DEFAULT_MEMBERSHIP: MembershipConfig = {
   reciprocity: "infer",
 };
 
+/** A merge operation for every authored field. */
+type FieldMergers<T, A extends object> = {
+  [K in keyof A]-?: (target: T, value: A[K]) => void;
+};
+
+/** Applies a typed per-field merge policy to one authored settings object. */
+function mergeFields<T, A extends object>(target: T, next: A, mergers: FieldMergers<T, A>): void {
+  for (const key in mergers) {
+    if (Object.hasOwn(mergers, key)) mergers[key](target, next[key]);
+  }
+}
+
+/** Clears exactly the fields described by a merge table. */
+function clearFields<T extends object>(target: T, fields: { [K in keyof T]-?: unknown }): void {
+  for (const key in fields) {
+    if (Object.hasOwn(fields, key)) delete target[key];
+  }
+}
+
+/** Membership resets restore defaults rather than deleting fields. */
+const MEMBERSHIP_MERGERS: FieldMergers<MembershipConfig, NonNullable<AuthoredMembershipConfig>> = {
+  conflicts: (target, value) => {
+    if (value !== undefined) target.conflicts = value ?? DEFAULT_MEMBERSHIP.conflicts;
+  },
+  reciprocity: (target, value) => {
+    if (value !== undefined) target.reciprocity = value ?? DEFAULT_MEMBERSHIP.reciprocity;
+  },
+};
+
 /** Merges membership policy fields, applying explicit null resets to their defaults. */
 function mergeMembership(
   target: MembershipConfig,
@@ -125,11 +154,7 @@ function mergeMembership(
     return;
   }
   if (next === undefined) return;
-  const { conflicts, reciprocity } = next;
-  if (conflicts === null) target.conflicts = DEFAULT_MEMBERSHIP.conflicts;
-  else if (conflicts !== undefined) target.conflicts = conflicts;
-  if (reciprocity === null) target.reciprocity = DEFAULT_MEMBERSHIP.reciprocity;
-  else if (reciprocity !== undefined) target.reciprocity = reciprocity;
+  mergeFields(target, next, MEMBERSHIP_MERGERS);
 }
 
 /** Merge policies for inherited prose, selected by field or remark kind. */
@@ -147,6 +172,12 @@ interface AuthoredInheritanceConfig {
   remarkKinds?: Readonly<Record<string, Exclude<InheritancePolicy, "fill"> | null>> | null;
 }
 
+/** Mutable maps accumulated across inheritance layers. */
+type MutableInheritanceConfig = {
+  fields: Record<string, InheritancePolicy>;
+  remarkKinds: Record<string, Exclude<InheritancePolicy, "fill">>;
+};
+
 /** Merges string entries, deleting an inherited override when a value is reset. */
 function mergeStringMap<T extends string>(
   target: Record<string, T>,
@@ -162,12 +193,15 @@ function mergeStringMap<T extends string>(
   }
 }
 
+/** Inheritance policy maps merge by key. */
+const INHERITANCE_MERGERS: FieldMergers<MutableInheritanceConfig, AuthoredInheritanceConfig> = {
+  fields: (target, value) => mergeStringMap(target.fields, value),
+  remarkKinds: (target, value) => mergeStringMap(target.remarkKinds, value),
+};
+
 /** Merges inheritance maps, preserving omission and explicit resets. */
 function mergeInheritance(
-  target: {
-    fields: Record<string, InheritancePolicy>;
-    remarkKinds: Record<string, Exclude<InheritancePolicy, "fill">>;
-  },
+  target: MutableInheritanceConfig,
   next: AuthoredInheritanceConfig | null | undefined,
 ): void {
   if (next === null) {
@@ -176,8 +210,7 @@ function mergeInheritance(
     return;
   }
   if (!next) return;
-  mergeStringMap(target.fields, next.fields);
-  mergeStringMap(target.remarkKinds, next.remarkKinds);
+  mergeFields(target, next, INHERITANCE_MERGERS);
 }
 
 /** Authored rule settings can clear one or all inherited explicit values. */
@@ -238,16 +271,19 @@ function mergeSetting<T extends object, K extends keyof T>(
   else if (value !== undefined) target[key] = value;
 }
 
+/** Naming fields replace or clear inherited values. */
+const NAMING_MERGERS: FieldMergers<NamingOverride, AuthoredNamingOverride> = {
+  component: (target, value) => mergeSetting(target, "component", value),
+  part: (target, value) => mergeSetting(target, "part", value),
+};
+
 /** Applies naming conventions and resets in one config layer. */
 function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null): void {
   if (next === null) {
-    delete target.component;
-    delete target.part;
+    clearFields(target, NAMING_MERGERS);
     return;
   }
-  for (const key of ["component", "part"] as const) {
-    mergeSetting(target, key, next[key]);
-  }
+  mergeFields(target, next, NAMING_MERGERS);
 }
 
 /**
@@ -309,34 +345,26 @@ function validateRenderDestinations(
   }
 }
 
-/** Render settings that merge independently from destination and example-filter maps. */
-const RENDER_SETTING_KEYS = [
-  "includeInternal",
-  "sectionOrder",
-  "headingPrefix",
-  "baseHref",
-  "structureView",
-  "structureVariantView",
-  "groups",
-] as const satisfies ReadonlyArray<keyof RenderConfig>;
-
-/** Removes every render setting when an extending layer resets the render object. */
-function clearRenderSettings(target: RenderConfig): void {
-  delete target.exampleFilters;
-  delete target.destinations;
-  for (const key of RENDER_SETTING_KEYS) delete target[key];
-}
+/** Render maps merge by key while other render fields replace. */
+const RENDER_MERGERS: FieldMergers<RenderConfig, AuthoredRenderConfig> = {
+  includeInternal: (target, value) => mergeSetting(target, "includeInternal", value),
+  sectionOrder: (target, value) => mergeSetting(target, "sectionOrder", value),
+  headingPrefix: (target, value) => mergeSetting(target, "headingPrefix", value),
+  baseHref: (target, value) => mergeSetting(target, "baseHref", value),
+  structureView: (target, value) => mergeSetting(target, "structureView", value),
+  structureVariantView: (target, value) => mergeSetting(target, "structureVariantView", value),
+  groups: (target, value) => mergeSetting(target, "groups", value),
+  exampleFilters: mergeExampleFilters,
+  destinations: mergeDestinations,
+};
 
 /** Merges render settings in layer order, with filters merged by surface. */
 function mergeRender(target: RenderConfig, next: AuthoredRenderConfig | null): void {
   if (next === null) {
-    clearRenderSettings(target);
+    clearFields(target, RENDER_MERGERS);
     return;
   }
-  const { destinations, exampleFilters, ...settings } = next;
-  for (const key of RENDER_SETTING_KEYS) mergeSetting(target, key, settings[key]);
-  mergeExampleFilters(target, exampleFilters);
-  mergeDestinations(target, destinations);
+  mergeFields(target, next, RENDER_MERGERS);
 }
 
 /** Merges or resets surface-specific example filters. */
@@ -429,31 +457,34 @@ function mergeOptionFamily<T extends object, A extends object>(
   return Object.keys(result).length === 0 ? undefined : result;
 }
 
+/** Rule option families merge by field; arrays and scalar values replace. */
+const RULE_OPTION_MERGERS: FieldMergers<RuleOptionsConfig, AuthoredRuleOptionsConfig> = {
+  values: (target, value) => {
+    target.values = mergeOptionFamily(target.values, value, (previous, { allowInherit }) =>
+      allowInherit === null
+        ? {}
+        : { ...previous, ...(allowInherit === undefined ? {} : { allowInherit }) },
+    );
+  },
+  sealed: (target, value) => {
+    target.sealed = mergeOptionFamily(target.sealed, value, (previous, { mode }) =>
+      mode === null ? {} : { ...previous, ...(mode === undefined ? {} : { mode }) },
+    );
+  },
+  tagOrder: (target, value) => mergeArrayOption(target, "tagOrder", value),
+  propertyNameForm: (target, value) => mergeSetting(target, "propertyNameForm", value),
+  propertyNamespaces: (target, value) => mergeArrayOption(target, "propertyNamespaces", value),
+  structureIgnore: (target, value) => mergeArrayOption(target, "structureIgnore", value),
+  sinceFormat: (target, value) => mergeSetting(target, "sinceFormat", value),
+};
+
 /** Merges explicitly authored options and removes cleared values. */
 function mergeRuleOptions(target: RuleOptionsConfig, next: AuthoredRuleOptionsConfig | null): void {
   if (next === null) {
-    delete target.values;
-    delete target.sealed;
-    delete target.tagOrder;
-    delete target.propertyNameForm;
-    delete target.propertyNamespaces;
-    delete target.structureIgnore;
-    delete target.sinceFormat;
+    clearFields(target, RULE_OPTION_MERGERS);
     return;
   }
-  target.values = mergeOptionFamily(target.values, next.values, (previous, { allowInherit }) =>
-    allowInherit === null
-      ? {}
-      : { ...previous, ...(allowInherit === undefined ? {} : { allowInherit }) },
-  );
-  target.sealed = mergeOptionFamily(target.sealed, next.sealed, (previous, { mode }) =>
-    mode === null ? {} : { ...previous, ...(mode === undefined ? {} : { mode }) },
-  );
-  mergeArrayOption(target, "tagOrder", next.tagOrder);
-  mergeArrayOption(target, "propertyNamespaces", next.propertyNamespaces);
-  mergeArrayOption(target, "structureIgnore", next.structureIgnore);
-  mergeSetting(target, "propertyNameForm", next.propertyNameForm);
-  mergeSetting(target, "sinceFormat", next.sinceFormat);
+  mergeFields(target, next, RULE_OPTION_MERGERS);
 }
 
 /** Applies the lint policies explicitly present in an override block. */

@@ -1059,6 +1059,31 @@ test("render resets clear inherited options and restore surface defaults", () =>
   }
 });
 
+test("whole render resets clear every inherited setting", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-all-reset-"));
+  try {
+    writeConfigFile(join(dir, "base.json"), {
+      render: {
+        exampleFilters: { hover: "all" },
+        destinations: { "component:button": "button" },
+        includeInternal: true,
+        sectionOrder: ["examples"],
+        headingPrefix: "Base",
+        baseHref: "/docs/",
+        structureView: "text",
+        structureVariantView: "sections",
+        groups: ["Components"],
+      },
+    });
+    writeConfigFile(join(dir, "reset.json"), { extends: ["./base.json"], render: null });
+    const config = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+    expect(config.getErrorSummary()).toBe("");
+    expect(config.render).toEqual({});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resets inherited prose settings and ignores overrides outside their config directory", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-reset-"));
   try {
