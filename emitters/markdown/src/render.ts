@@ -32,7 +32,6 @@ import {
   type TargetedModifierRemark,
 } from "@cssdoc/index";
 import {
-  type NamedRegExp,
   CSS_CLASS_REFERENCE,
   CSSDOC_STRUCTURE_SLOT_FULL,
   WHITESPACE_RUN,
@@ -44,7 +43,6 @@ import {
   PIPE_CHAR,
 } from "@cssdoc/regex";
 
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import {
   linkedProse,
   safeMarkdownBlock,
@@ -428,12 +426,6 @@ const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches class references while scanning structure selectors. */
 const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
-/** Recognizes inline alias notes at the start of modifier descriptions. */
-const ALIAS_PREFIX: RegExp = /^@alias\b\s*/u;
-/** Captures an inline documentation link reference. */
-const INLINE_LINK = /\{@link\s+(?!\s)(?<reference>[^}]+)\}/u as NamedRegExp<
-  LocalCaptureNames["render.INLINE_LINK"]
->;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Every bare class in a selector, e.g. a comma-separated alternation list `.a, .b` → `["a", "b"]`. */
 const allClasses = (selector: string): string[] =>
@@ -985,22 +977,9 @@ function modifierRow(
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
 ): string[] {
-  const aliasFromDescription: { canonical?: string; note?: string } | undefined =
-    !m.alias && m.description?.match(ALIAS_PREFIX)
-      ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
-      : undefined;
-  const alias = m.alias ?? aliasFromDescription;
   const row =
-    m.deprecated || alias
-      ? modifierStatusRow(
-          m,
-          options,
-          alias,
-          Boolean(aliasFromDescription),
-          targeted,
-          description,
-          references,
-        )
+    m.deprecated || m.alias
+      ? modifierStatusRow(m, options, targeted, description, references)
       : m.interaction
         ? interactionModifierRow(m, options, description)
         : [surfaceLabel(m), description(m.description)];
@@ -1062,20 +1041,12 @@ function aliasModifierNote(
   references: ReferenceRenderContext,
 ): string | undefined {
   if (!alias) return undefined;
-  const canonicalLink = aliasCanonicalLink(alias);
-  const via = canonicalLink
-    ? `maps to ${code(explicitModifierTarget(alias.target) ?? `.${canonicalLink}`)}.`
-    : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
+  const via = alias.canonical
+    ? `maps to ${code(explicitModifierTarget(alias.target) ?? `.${alias.canonical}`)}.`
+    : (alias.note ?? "");
   const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
   const details = modifierNoteDetails(via, "alias", targeted, references);
   return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
-}
-
-/** Extracts a legacy link target when an alias has no explicit canonical. */
-function aliasCanonicalLink(alias: { canonical?: string; note?: string }): string | undefined {
-  if (alias.canonical) return alias.canonical;
-  const link = alias.note?.match(INLINE_LINK)?.[1];
-  return link?.startsWith(DOT_CHAR) ? link.slice(1) : link;
 }
 
 /** Escapes the base relationship note and any targeted prose for one status marker. */
@@ -1097,19 +1068,17 @@ function modifierNoteDetails(
 function modifierStatusRow(
   m: CssDocEntry["modifiers"][number],
   options: RenderEntryOptions,
-  alias: { canonical?: string; target?: string; note?: string } | undefined,
-  aliasFromDescription: boolean,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
 ): string[] {
   const notes = [
     deprecatedModifierNote(m, options, targeted, references),
-    aliasModifierNote(alias, options, targeted, references),
+    aliasModifierNote(m.alias, options, targeted, references),
   ]
     .filter((note): note is string => note !== undefined)
     .map((note) => note.replaceAll(PIPE_CHAR, String.raw`\|`));
-  if (m.description && !aliasFromDescription) notes.push(description(m.description));
+  if (m.description) notes.push(description(m.description));
   return [surfaceLabel(m), notes.join(" ")];
 }
 

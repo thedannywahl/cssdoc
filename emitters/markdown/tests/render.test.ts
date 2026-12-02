@@ -21,6 +21,18 @@ test("renders documentation names with their CSS selectors", () => {
   expect(page).toContain("shell (.frame)");
 });
 
+test("renders legacy-looking modifier descriptions as prose, not alias relationships", () => {
+  const [entry] = parseCssDocs(`/** @component button - Button.
+ * @modifier .button--alt - @alias {@link url("https://example.com") | guide} is prose.
+ */
+.button {}
+.button--alt {}`);
+  const page = renderEntry(entry);
+  expect(page).toContain("@alias [guide](https://example.com) is prose.");
+  expect(page).not.toContain("_Alias_");
+  expect(page).not.toContain("maps to");
+});
+
 test("renders member, declaration, and modifier facets with optional details", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.since = "1.0";
@@ -65,7 +77,7 @@ test("renders member, declaration, and modifier facets with optional details", (
     "use `.new`.",
     "Retired",
     "maps to `.new`.",
-    "Same as new",
+    "@alias Same as new",
     "`::part(label)`",
     "`::before`",
     "`:state(loading)`",
