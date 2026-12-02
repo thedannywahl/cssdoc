@@ -15,22 +15,7 @@ the next record or the end of the file.
 
 If you followed [Getting started](/guide/getting-started), replace your `button.css` with this example:
 
-```css
-/**
- * @component button - Triggers an action.
- * @modifier button--quiet — Use for secondary actions next to a
- *   primary button.
- * @token --button-radius — Adjusts the rounding of the corners.
- */
-.button {
-  padding: 0.5rem 1rem;
-  border-radius: var(--button-radius, 0.25rem);
-}
-
-.button--quiet {
-  background: transparent;
-}
-```
+<<< ../../../examples/button/button.css#component{css}
 
 cssdoc finds the quiet modifier in the selector and the custom property in the `var()` call.
 `@modifier` adds usage guidance to the modifier, and `@token` describes a custom property the

@@ -131,6 +131,7 @@ function freezeMarkdown(
         "grammarkdown",
       );
       content = freezeSnippet(content, root, "schemas/cssdoc.schema.json", "json");
+      content = freezeExampleSnippet(content, root, "examples/button/button.css", "component");
       content = content.replaceAll(
         "https://cssdoc.dev/schemas/next/",
         `https://cssdoc.dev/schemas/${release.version}/`,
@@ -141,6 +142,29 @@ function freezeMarkdown(
       writeFileSync(file, content);
     }
   });
+}
+
+/** Inlines a shared CSS region without retaining a link to the live source. */
+function freezeExampleSnippet(content: string, root: string, path: string, region: string): string {
+  const include = `<<< ../../../${path}#${region}{css}`;
+  if (!content.includes(include)) return content;
+  const source = readFileSync(join(root, path), "utf8");
+  const start = `/* #region ${region} */\n`;
+  const end = `\n/* #endregion ${region} */`;
+  const first = source.indexOf(start);
+  const last = source.indexOf(end, first + start.length);
+  if (
+    first === -1 ||
+    last === -1 ||
+    source.includes(start, first + start.length) ||
+    source.includes(end, last + end.length)
+  ) {
+    throw new Error(`Cannot freeze ${path}#${region}: region markers are missing or duplicated.`);
+  }
+  return content.replaceAll(
+    include,
+    `\`\`\`css\n${source.slice(first + start.length, last)}\n\`\`\``,
+  );
 }
 
 /** Inlines a known VitePress file include so later releases cannot change its content. */

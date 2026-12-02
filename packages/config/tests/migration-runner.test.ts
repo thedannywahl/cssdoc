@@ -76,6 +76,7 @@ test("persists and resumes a 0.18 source migration without losing review issues"
 });
 
 test.each([
+  ["button", "cssdoc.json", "button.css"],
   ["tabs-bem", "cssdoc.json", "tabs.css"],
   ["tabs-bare", "cssdoc.jsonc", "tabs.css"],
   ["tabs-rscss", "cssdoc.json", "tabs.css"],
@@ -118,6 +119,19 @@ test.each([
     expect(sourceRerun.changedFiles).toEqual([]);
     expect(sourceRerun.report).toEqual(sourceResult.report);
   });
+});
+
+test("the authoring example loads as a project and documents its CSS surface", () => {
+  const corpus = fileURLToPath(new URL("../../../examples/button/", import.meta.url));
+  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.json")));
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources).toHaveLength(1);
+  const [{ index }] = project.workspace.sources;
+  expect(lintModel(index)).toEqual([]);
+  expect(index.entries[0]?.modifiers.map((item) => item.name)).toContain("button--quiet");
+  expect(index.entries[0]?.cssPropertiesConsumed.map((item) => item.name)).toContain(
+    "--button-radius",
+  );
 });
 
 test.each([

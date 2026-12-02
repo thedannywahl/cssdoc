@@ -15,6 +15,12 @@ test("builds a self-contained release playground and freezes API, reference data
     const read = (file) => readFileSync(join(target, file), "utf8");
     expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0.0" />');
     expect(read("docs/guide/grammar.md")).not.toContain("<<<");
+    const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
+      .split("/* #region component */\n")[1]
+      .split("\n/* #endregion component */")[0];
+    expect(read("docs/guide/authoring.md")).toContain(`\`\`\`css\n${example}\n\`\`\``);
+    expect(read("docs/guide/authoring.md")).not.toContain("<<<");
+    expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
     expect(read("docs/guide/config-reference.md")).not.toContain("<<<");
     expect(read("docs/guide/config-reference.md")).not.toContain("schemas/next/");
     expect(read("docs/guide/config.md")).toContain("schemas/1.0.0/cssdoc.schema.json");

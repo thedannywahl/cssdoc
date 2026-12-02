@@ -60,7 +60,7 @@
     "servers/vscode/src/server-main.ts",
     "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/*.data.ts",
-    "examples/x-banner/banner.css",
+    "examples/**/*.css",
     "docs/{src,archive/*}/examples/*.css",
   ],
   "supportEntry": [
