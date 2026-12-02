@@ -40,6 +40,8 @@ export {
   CSS_IDENTIFIER_CONT,
   CSS_IDENTIFIER_CONT_NO_DASH,
   CSS_IDENTIFIER_START_WITH_DASH,
+} from "./definitions/tier-0-primitives.ts";
+export {
   FORWARD_SLASH_CHAR,
   BACKSLASH_CHAR,
   DOC_COMMENT_START_TEXT,
@@ -69,7 +71,7 @@ export {
   BACKTICK_CHAR,
   BRACE_OPEN_CHAR,
   BRACE_CLOSE_CHAR,
-} from "./definitions/tier-0-primitives.ts";
+} from "./definitions/tier-0-punctuation.ts";
 export {
   LINE_ENDING,
   FILE_EXTENSION,

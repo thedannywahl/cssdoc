@@ -10,6 +10,7 @@
 
 import type { UnifiedPatternDef, PatternDefinition } from "../types.ts";
 import { TIER_0_PRIMITIVES_PATTERNS } from "./tier-0-primitives.ts";
+import { TIER_0_PUNCTUATION_PATTERNS } from "./tier-0-punctuation.ts";
 import { TIER_1_COMMON_PATTERNS } from "./tier-1-common.ts";
 import { TIER_1_CSS_PATTERNS } from "./tier-1-css.ts";
 import { TIER_1_HTML_PATTERNS } from "./tier-1-html.ts";
@@ -30,6 +31,7 @@ export const PATTERN_DEFINITIONS: Record<string, UnifiedPatternDef> = /* @__PURE
   const { FILE_EXTENSION, ...commonPatterns } = TIER_1_COMMON_PATTERNS;
   const definitions: Record<string, PatternDefinition> = {
     ...TIER_0_PRIMITIVES_PATTERNS,
+    ...TIER_0_PUNCTUATION_PATTERNS,
     FILE_EXTENSION,
     ...TIER_1_CSS_PATTERNS,
     ...commonPatterns,
