@@ -100,6 +100,28 @@ const NUMBERED_RESERVED_DESTINATION: RegExp = /^(?:com|lpt)[1-9]$/u;
 /** Windows device names aren't portable output path segments. */
 const RESERVED_DESTINATIONS: ReadonlySet<string> = new Set(["con", "nul", "prn", "aux"]);
 
+/** Bounded cache of destination reference syntax, independent of mutable destination maps. */
+const destinationReferences = new Map<string, ReferenceParseResult>();
+/** Maximum number of cached destination references. */
+const DESTINATION_REFERENCE_CACHE_LIMIT = 512;
+/** Avoid retaining unusually large authored keys. */
+const MAX_CACHED_DESTINATION_REFERENCE_LENGTH = 2048;
+
+/** Reuses parsed references without retaining unusually large authored keys. */
+function destinationReference(input: string): ReferenceParseResult {
+  if (input.length > MAX_CACHED_DESTINATION_REFERENCE_LENGTH) return parseReference(input);
+  let parsed = destinationReferences.get(input);
+  if (parsed === undefined) {
+    parsed = parseReference(input);
+    if (destinationReferences.size >= DESTINATION_REFERENCE_CACHE_LIMIT) {
+      const oldest = destinationReferences.keys().next().value;
+      if (oldest !== undefined) destinationReferences.delete(oldest);
+    }
+    destinationReferences.set(input, parsed);
+  }
+  return parsed;
+}
+
 /** Whether an explicit output destination has portable, extensionless path segments. */
 export function isValidOutputDestination(value: string): boolean {
   return value
@@ -126,7 +148,7 @@ export function resolveEntryDestination(
   origin: { providerId?: string } = {},
 ): string {
   for (const [reference, configured] of Object.entries(destinations ?? {})) {
-    const parsed = parseReference(reference);
+    const parsed = destinationReference(reference);
     if (
       parsed.ok &&
       parsed.reference.member === undefined &&

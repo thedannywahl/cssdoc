@@ -58,6 +58,22 @@ test("destination keys distinguish source and provider scopes", () => {
   );
 });
 
+test("destination lookup reflects changed mappings and insertion order across repeated calls", () => {
+  const entry = { name: "button", kind: "component" as const };
+  const destinations: Record<string, string> = {
+    "component:button#part(.icon)": "not-a-record",
+    "component:button": "first",
+    button: "second",
+  };
+  expect(resolveEntryDestination(entry, destinations)).toBe("first");
+  destinations["component:button"] = "updated";
+  expect(resolveEntryDestination(entry, destinations)).toBe("updated");
+  delete destinations["component:button"];
+  expect(resolveEntryDestination(entry, destinations)).toBe("second");
+  delete destinations.button;
+  expect(resolveEntryDestination(entry, destinations)).toBe("button");
+});
+
 test("URL safety handles supplementary characters and rejects control characters", () => {
   expect(safeProseUrl("https://example.com/😀")).toBe(true);
   expect(safeProseUrl("https://example.com/😀\u007F")).toBe(false);
