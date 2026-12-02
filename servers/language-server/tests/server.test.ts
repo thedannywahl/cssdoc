@@ -197,7 +197,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -346,13 +346,18 @@ test("content refresh skips discovery while a queued watched change still discov
   }
 });
 
-test("saving an unrelated document skips discovery while a new project source triggers it", async () => {
+test("saving unrelated documents skips discovery but sources and providers refresh", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-save-discovery-"));
   const configPath = join(dir, "cssdoc.json");
   const unrelated = pathToFileURL(join(dir, "page.js")).href;
   const newPath = join(dir, "new.css");
   const newUri = pathToFileURL(newPath).href;
-  writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
+  const providerUri = pathToFileURL(join(dir, "vendor.css")).href;
+  writeFileSync(
+    configPath,
+    '{"configVersion": 1, "sources": ["new*.css"], "providers": [{"id": "ui", "path": "./vendor.css"}]}',
+  );
+  writeFileSync(join(dir, "vendor.css"), "/** @component widget */ .widget {}");
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -385,6 +390,21 @@ test("saving an unrelated document skips discovery while a new project source tr
     await delay(400);
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: newUri } });
+    await vi.waitFor(() =>
+      expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
+    );
+
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: providerUri,
+        languageId: "css",
+        version: 1,
+        text: "/** @component widget */ .widget {}",
+      },
+    });
+    await delay(400);
+    discover.mockClear();
+    await client.sendNotification("textDocument/didSave", { textDocument: { uri: providerUri } });
     await vi.waitFor(() =>
       expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );

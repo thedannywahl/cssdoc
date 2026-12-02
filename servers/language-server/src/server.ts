@@ -639,6 +639,20 @@ class LanguageServer {
     });
   }
 
+  /** Conservatively includes provider files that may not be project sources. */
+  private mayBeProvider(path: string): boolean {
+    return [...this.configFiles.values()].some((config) =>
+      config.providers.some(
+        (provider) =>
+          !provider.path.startsWith(".") ||
+          matchesGlob(
+            path.split(sep).join("/"),
+            resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
+          ),
+      ),
+    );
+  }
+
   private readonly scheduleRefresh = (
     discover = true,
     changedPaths?: readonly string[],
@@ -968,6 +982,8 @@ class LanguageServer {
         this.scheduleRefresh(true, undefined, true);
       } else if (path && this.cssPaths.includes(path)) {
         this.scheduleRefresh(false, [path]);
+      } else if (path && this.mayBeProvider(path)) {
+        this.scheduleRefresh();
       } else if (path && this.mayBeProjectSource(path)) {
         this.scheduleRefresh(true, [path]);
       }
