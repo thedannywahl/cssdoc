@@ -435,9 +435,11 @@ reference can also define its explanation:
 }
 ```
 
-Annotations and references are public unless marked `{@private}`. A public reference to a private
-definition retains its authored ID without revealing the private definition. Markdown and HTML
-emitters omit annotations unless `includeAnnotations` is enabled.
+Annotations and references are public unless marked `{@private}`. Public projection omits private
+annotation text and private reference prose, but retains each reference's authored ID and attachment
+site as an unlinked reference. A public reference to a private definition likewise keeps its ID
+without revealing the definition. Markdown and HTML emitters omit annotations unless
+`includeAnnotations` is enabled.
 
 ## Object-model decorators
 
