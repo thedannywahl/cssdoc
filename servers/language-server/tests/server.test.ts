@@ -176,7 +176,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -292,9 +292,14 @@ test("unselected documents use an incomplete reference scope", async () => {
 test("editor indexes follow configured source globs and retain per-file definitions", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-discovery-"));
   const source = join(dir, "card.scss");
+  const embedded = join(dir, "panel.vue");
   const hostUri = pathToFileURL(join(dir, "example.html")).href;
-  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.scss"]}');
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.scss", "*.vue"]}');
   writeFileSync(source, "$tone: red;\n/** @component card - Card. */\n.card { color: $tone; }");
+  writeFileSync(
+    embedded,
+    '<template><div /></template>\n<style lang="scss">\n$tone: red;\n/** @component panel - Panel. */\n.panel { color: $tone; }\n</style>',
+  );
   writeFileSync(join(dir, "excluded.css"), "/** @component excluded - Excluded. */ .excluded {}");
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -315,7 +320,7 @@ test("editor indexes follow configured source globs and retain per-file definiti
         uri: hostUri,
         languageId: "html",
         version: 1,
-        text: '<div class="card"></div>\n<div class="excluded"></div>',
+        text: '<div class="card"></div>\n<div class="excluded"></div>\n<div class="panel"></div>',
       },
     });
     const position = { line: 0, character: 13 };
@@ -335,6 +340,17 @@ test("editor indexes follow configured source globs and retain per-file definiti
       position: { line: 1, character: 14 },
     });
     expect(excluded).toBeNull();
+    const embeddedDefinition = await client.sendRequest<{
+      uri: string;
+      range: { start: { line: number } };
+    }>("textDocument/definition", {
+      textDocument: { uri: hostUri },
+      position: { line: 2, character: 14 },
+    });
+    expect(embeddedDefinition).toMatchObject({
+      uri: pathToFileURL(embedded).href,
+      range: { start: { line: 4 } },
+    });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: hostUri } });
     await client.sendRequest("shutdown");
   } finally {
