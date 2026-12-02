@@ -191,7 +191,11 @@ test.each([
     const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion });
     expect({ config: config.report, source: source.report }).toMatchSnapshot();
     for (const name of cssFiles.filter((file) => file.startsWith("tabs"))) {
-      expect(readFileSync(join(root, name), "utf8")).not.toContain("@summary");
+      const migrated = readFileSync(join(root, name), "utf8");
+      expect(migrated).not.toContain("@summary");
+      expect(parseCssDocs(migrated)[0]?.summary).toBe(
+        "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+      );
     }
     const configResume = migrateConfigFiles({ root, sourceVersion, resume: true });
     const sourceResume = migrateCssDocDirectiveFiles({ root, sourceVersion, resume: true });
