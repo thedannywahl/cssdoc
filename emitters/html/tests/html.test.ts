@@ -568,9 +568,7 @@ test("buildHtml omits internal records by default and includes them on request",
 /** @component public-card */
 .public-card {}
 
-/** @component author-note
- * @visibility internal
- */
+/** @component author-note {@private} */
 .author-note {}
 `;
   const result = buildHtml({ css, sourceKey: "fixture.css", outDir });

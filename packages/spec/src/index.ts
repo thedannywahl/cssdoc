@@ -95,11 +95,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Sets release maturity: alpha, beta, experimental, or stable.",
   },
   {
-    name: "visibility",
-    kind: "block",
-    description: "Sets output visibility: public or internal.",
-  },
-  {
     name: "remarks",
     kind: "block",
     allowMultiple: true,

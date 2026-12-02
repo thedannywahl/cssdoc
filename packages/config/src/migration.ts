@@ -224,6 +224,8 @@ const LEGACY_TAG_RENAMES: Readonly<Record<string, string>> = {
   animation: "keyframes",
   responsive: "media",
 };
+/** Tags whose replacement can't carry the same tag-scoped rule settings. */
+const LEGACY_REMOVED_TAG_SETTINGS: ReadonlySet<string> = new Set(["visibility"]);
 /** Registered authoring rules used to identify unknown directive names. */
 const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);
 /** Exact legacy directive renames, indexed without inherited object properties. */
@@ -1162,13 +1164,40 @@ function migrateRuleSettings(
   return content;
 }
 
-/** Renames legacy tag-scoped settings without moving their comments or values. */
-function migrateLegacyTagSeverityKeys(
+/** Reports a removed tag's settings without deleting or guessing their replacement. */
+function reportRemovedTagSetting(
   source: string,
-  config: Record<string, unknown>,
+  key: string,
+  settingPath: JSONPath,
   path: string,
   issues: CssDocConfigMigrationIssue[],
-): string {
+): void {
+  const range = sourceKeyRange(source, [...settingPath, "ruleSeveritiesByTag", key]);
+  if (!range) throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
+  issues.push(
+    migrationIssue(
+      path,
+      "ambiguous-rule-mapping",
+      `"${key}" configures a removed tag; review its rules against record-header privacy metadata.`,
+      range,
+    ),
+  );
+}
+
+/** Detects another tag setting that resolves to the same canonical spelling. */
+function hasTagSettingConflict(keys: string[], key: string, canonical: string): boolean {
+  return keys.some((other) => {
+    const otherBare = other.startsWith("@") ? other.slice(1) : other;
+    const otherName = otherBare.toLowerCase();
+    const otherCanonical = Object.hasOwn(LEGACY_TAG_RENAMES, otherName)
+      ? LEGACY_TAG_RENAMES[otherName]
+      : otherBare;
+    return other !== key && otherCanonical.toLowerCase() === canonical.toLowerCase();
+  });
+}
+
+/** Finds the root and override layers that may contain tag-scoped settings. */
+function tagSettingLayers(config: Record<string, unknown>) {
   const settings: Array<{ value: Record<string, unknown>; path: JSONPath }> = [
     { value: config, path: [] },
   ];
@@ -1177,12 +1206,26 @@ function migrateLegacyTagSeverityKeys(
       if (isRecord(override)) settings.push({ value: override, path: ["overrides", index] });
     }
   }
+  return settings;
+}
+
+/** Renames legacy tag-scoped settings without moving their comments or values. */
+function migrateLegacyTagSeverityKeys(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
   let content = source;
-  for (const setting of settings) {
+  for (const setting of tagSettingLayers(config)) {
     if (!isRecord(setting.value.ruleSeveritiesByTag)) continue;
     const keys = Object.keys(setting.value.ruleSeveritiesByTag);
     for (const key of keys) {
       const bare = key.startsWith("@") ? key.slice(1) : key;
+      if (LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) {
+        reportRemovedTagSetting(content, key, setting.path, path, issues);
+        continue;
+      }
       if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) continue;
       const canonical = LEGACY_TAG_RENAMES[bare.toLowerCase()];
       const tagPath = [...setting.path, "ruleSeveritiesByTag", key];
@@ -1190,16 +1233,7 @@ function migrateLegacyTagSeverityKeys(
       if (!range) {
         throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
       }
-      if (
-        keys.some((other) => {
-          const otherBare = other.startsWith("@") ? other.slice(1) : other;
-          const otherName = otherBare.toLowerCase();
-          const otherCanonical = Object.hasOwn(LEGACY_TAG_RENAMES, otherName)
-            ? LEGACY_TAG_RENAMES[otherName]
-            : otherBare;
-          return other !== key && otherCanonical.toLowerCase() === canonical.toLowerCase();
-        })
-      ) {
+      if (hasTagSettingConflict(keys, key, canonical)) {
         issues.push(
           migrationIssue(
             path,

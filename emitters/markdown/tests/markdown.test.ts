@@ -1230,9 +1230,7 @@ test("buildCssApi omits internal records by default and includes them on request
 /** @component public-card */
 .public-card {}
 
-/** @component author-note
- * @visibility internal
- */
+/** @component author-note {@private} */
 .author-note {}
 `;
   const result = buildCssApi({ css, sourceKey: "fixture.css", outDir });

@@ -3754,9 +3754,9 @@ test("@structure :is(.<class>) extracts a co-located component class from the se
 
 test("prose tags surface on the entry, including stage and visibility", () => {
   const [entry] = parseCssDocs(
-    `/**\n * @component switch\n * @remarks A longer explanation.\n * @since 2.1.0\n` +
+    `/**\n * @component switch {@private}\n * @remarks A longer explanation.\n * @since 2.1.0\n` +
       ` * @group Forms\n * @a11y Announce state changes with aria-checked.\n` +
-      ` * @stage beta\n * @visibility internal\n */\n` +
+      ` * @stage beta\n */\n` +
       `.switch { display: inline-flex; }`,
   );
   expect(entry.remarks).toBe("A longer explanation.");

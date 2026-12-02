@@ -26,7 +26,7 @@ template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embe
 | [Modifier annotations](#modifier-annotations)                 | Scoped modifier metadata and `@affects`                                        |
 | [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                       |
 | [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                |
-| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `@visibility`                                                        |
+| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `{@private}`                                                         |
 | [Annotations and refs](#annotations-and-refs)                 | `@annotation`, `@ref`                                                          |
 | [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                        |
 | [Inline tags](#inline-tags)                                   | `{@link}`, scoped metadata                                                     |
@@ -94,7 +94,7 @@ property. Use `@structure` when the record describes an element composition.
 | `@remarks [kind] {@private} - <text>` | Private prose omitted from public output.                                                                                                                   |
 | `@selector <selector>`                | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
 | `@stage <value>`                      | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
-| `@visibility <value>`                 | Audience: `public` (the default) or `internal`. Internal records are omitted from public emitter output by default.                                         |
+| `{@private}`                          | Marks a record as internal when placed in its header; public emitters omit it by default.                                                                   |
 | `@since <version>`                    | Version introduced.                                                                                                                                         |
 | `@group <name>`                       | Documentation grouping.                                                                                                                                     |
 | `@example [labels] - <markdown>`      | An example with optional comma-separated labels and authored Markdown.                                                                                      |
@@ -399,7 +399,7 @@ A `/* @todo … */` comment is captured as a to-do, not a description. For a doc
 
 Use `@stage alpha`, `@stage beta`, `@stage experimental`, or `@stage stable` to describe release
 maturity. [Config](./config-reference.md#stages) can add custom names or remove stages. Use
-`@visibility internal` for records intended for author documentation; collection emitters omit them
+`{@private}` in a record header for author-only records; collection emitters omit them
 by default and accept `includeInternal: true` to include them. Unmarked records are public.
 
 ## Annotations and refs

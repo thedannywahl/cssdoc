@@ -502,8 +502,7 @@ test("structure recognizes aliased part selectors and skips name checks for non-
 });
 
 test("compact and full hovers preserve internal release and deprecation details", () => {
-  const index = createIndex(`/** @component card
- * @visibility internal
+  const index = createIndex(`/** @component card {@private}
  * @stage beta
  * @since 1.2.0
  * @summary Internal card.

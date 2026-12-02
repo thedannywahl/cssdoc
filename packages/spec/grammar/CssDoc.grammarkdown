@@ -382,15 +382,9 @@ ReleaseStageCharacter ::
     ReleaseStageStart
     Digit
 
-Visibility :: one of
-    `public` `internal`
-
 StageTag :
     `@stage` WhiteSpace ReleaseStage
     `@stage` WhiteSpace ReleaseStage WhiteSpace Separator WhiteSpace Description
-
-VisibilityTag :
-    `@visibility` WhiteSpace Visibility
 
 RemarkMetadata :
     PrivateTag
@@ -720,7 +714,6 @@ BlockTag :
     SelectorTag
     SummaryTag
     StageTag
-    VisibilityTag
     RemarksTag
     PrivateRemarksTag
     TodoTag

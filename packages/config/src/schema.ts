@@ -520,7 +520,7 @@ export const cssDocSchema: Record<string, unknown> = {
           ],
         },
         includeInternal: {
-          description: "Include records marked @visibility internal in generated API pages.",
+          description: "Include records marked {@private} in generated API pages.",
           type: ["boolean", "null"],
           default: false,
         },

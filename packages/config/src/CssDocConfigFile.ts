@@ -250,7 +250,7 @@ function mergeNaming(target: NamingOverride, next: AuthoredNamingOverride | null
 interface RenderConfig {
   exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | "all">>;
   destinations?: Readonly<Record<string, string>>;
-  /** Include records marked `@visibility internal` in public-facing Markdown output. */
+  /** Include records marked `{@private}` in public-facing Markdown output. */
   includeInternal?: boolean;
   sectionOrder?: readonly string[];
   headingPrefix?: string;

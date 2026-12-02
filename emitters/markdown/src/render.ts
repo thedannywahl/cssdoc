@@ -261,7 +261,7 @@ export interface RenderIndexOptions {
    * in first-appearance order). Omitted → the default order. See {@link groupEntries}.
    */
   groups?: readonly string[];
-  /** Include records marked `@visibility internal`; defaults to false. */
+  /** Include records marked `{@private}`; defaults to false. */
   includeInternal?: boolean;
 }
 

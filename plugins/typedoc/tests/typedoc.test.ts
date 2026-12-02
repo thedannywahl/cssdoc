@@ -282,7 +282,7 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
   writeFileSync(
     cssPath,
     `/** @component public-card */\n.public-card {}\n` +
-      `/** @component author-note\n * @visibility internal\n */\n.author-note {}`,
+      `/** @component author-note {@private} */\n.author-note {}`,
   );
   writeFileSync(
     configPath,

@@ -199,9 +199,8 @@ test("keeps stage and since identifiers separate from header prose", () => {
 
 test("parses annotation references, state descriptions, examples, and membership", () => {
   const doc = parsePlainDocComment(`/**
- * @component card
+ * @component card {@private}
  * @stage beta
- * @visibility internal
  * @memberOf panel {@restricted}
  * @member title {@restricted}
  * @property --gap <length> - Spacing.
@@ -333,7 +332,6 @@ test("handles incomplete tags and unannotated members without inventing descript
   const doc = parsePlainDocComment(`/**
  * @component card
  * @stage not-a-stage
- * @visibility invalid
  * @property not-a-property
  * @property --tone
  * @cssstate [disabled]

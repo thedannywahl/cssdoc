@@ -1172,7 +1172,7 @@ consumer default.
 
 | Property               | Type                                    | Purpose                                                                                                       |
 | ---------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `includeInternal`      | `boolean \| null`                       | Include records marked `@visibility internal`; `null` resets to `false`.                                      |
+| `includeInternal`      | `boolean \| null`                       | Include records marked `{@private}`; `null` resets to `false`.                                                |
 | `sectionOrder`         | `string[] \| null`                      | Order and include record-page sections; `null` restores the consumer default.                                 |
 | `headingPrefix`        | `string \| null`                        | Prefix each record-page title; `null` removes an inherited prefix.                                            |
 | `baseHref`             | `string \| null`                        | Base URL for `@related` links and index/sidebar links; `null` removes an inherited base URL.                  |

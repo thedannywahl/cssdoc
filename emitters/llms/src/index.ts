@@ -36,7 +36,7 @@ export interface RenderLlmsOptions {
   title?: string;
   /** A one-line summary rendered as a blockquote under the title. */
   intro?: string;
-  /** Include records marked `@visibility internal`; defaults to false. */
+  /** Include records marked `{@private}`; defaults to false. */
   includeInternal?: boolean;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;

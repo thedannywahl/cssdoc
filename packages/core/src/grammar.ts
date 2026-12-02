@@ -355,7 +355,7 @@ export interface ParsedDoc {
   accessibility?: string;
   /** Release maturity from `@stage`. */
   releaseStage?: CssReleaseStage;
-  /** Audience visibility from `@visibility`. */
+  /** Audience visibility from the record's privacy metadata. */
   visibility?: CssVisibility;
   /** `@modifier` prose, keyed by the derived modifier name (e.g. `-color-secondary`, `data-variant="ghost"`). */
   modifiers: Map<string, DocModifier>;
@@ -1263,9 +1263,6 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   stage: (doc, rest) => {
     doc.releaseStage = splitQuery(rest).query;
-  },
-  visibility: (doc, rest) => {
-    if (rest === "internal" || rest === "public") doc.visibility = rest;
   },
   remarks: (doc, rest) => {
     doc.remarks = normalizeMultilineDescription(rest);

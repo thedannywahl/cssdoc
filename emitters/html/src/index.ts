@@ -522,7 +522,7 @@ export interface BuildHtmlOptions extends Omit<ModelInput, "css"> {
   title?: string;
   /** Optional example-label filter for record pages. */
   exampleFilter?: ExampleFilter | null;
-  /** Include records marked `@visibility internal`; defaults to false. */
+  /** Include records marked `{@private}`; defaults to false. */
   includeInternal?: boolean;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;

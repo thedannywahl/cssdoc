@@ -212,9 +212,7 @@ test("JSON output omits internal records by default and includes them on request
 /** @component public-card */
 .public-card {}
 
-/** @component author-note
- * @visibility internal
- */
+/** @component author-note {@private} */
 .author-note {}
 `);
   expect(parseModel(renderJson(entries)).map((entry) => entry.name)).toEqual(["public-card"]);
