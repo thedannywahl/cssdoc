@@ -16,7 +16,7 @@
  */
 import { dirname } from "node:path";
 
-import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
+import { createConfigLoader, createProviderLoader } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
@@ -35,6 +35,8 @@ const utils: typeof stylelint.utils = stylelint.utils;
 
 /** Loads and caches valid configs per source folder. */
 const loadConfig = createConfigLoader();
+/** Reuses parsed providers across files. */
+const loadProviders = createProviderLoader();
 
 /** The rule name; enable it as `"cssdoc/valid-doc-comments": true` (optionally with rule toggles). */
 export const ruleName = "cssdoc/valid-doc-comments";
@@ -106,7 +108,7 @@ function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | unde
     root.toString(),
     lintOptionsForFile(configFile, file, {
       ...secondaryOptions,
-      providerEntries: resolveProvidersOrThrow(configFile).entries,
+      providerEntries: loadProviders(configFile).entries,
     }),
   );
 }

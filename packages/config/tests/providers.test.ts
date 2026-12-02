@@ -6,7 +6,7 @@ import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs, type CssDocEntry } from "@cs
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
-import { resolveProviders } from "../src/providers.ts";
+import { createProviderLoader, resolveProviders } from "../src/providers.ts";
 
 const directories: string[] = [];
 
@@ -27,6 +27,39 @@ function fixture(providers: object[]) {
 function modelSnapshot(entries: ReturnType<typeof parseCssDocs>) {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
+
+test("cached provider files refresh on source, config-chain, and glob changes", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./vendor/*.css" }]);
+  const vendor = join(dir, "vendor");
+  mkdirSync(vendor);
+  const base = join(dir, "base.json");
+  const file = join(vendor, "button.css");
+  writeFileSync(base, '{"configVersion": 1}');
+  writeFileSync(join(vendor, "cssdoc.json"), '{"configVersion": 1, "extends": ["../base.json"]}');
+  writeFileSync(file, "/** @component button - First. */ .button {}");
+  const load = createProviderLoader();
+  const initial = load(config);
+  expect(load(config).entries).toEqual(initial.entries);
+  initial.entries[0].name = "mutated";
+  expect(load(config).entries[0].name).toBe("button");
+
+  writeFileSync(file, "/** @component button - Updated. */ .button {}");
+  const changed = load(config);
+  expect(changed.entries[0]).not.toBe(initial.entries[0]);
+  expect(changed.entries[0].summary).toContain("Updated.");
+
+  writeFileSync(base, '{"configVersion": 1, "extends": []}');
+  const changedConfig = load(config);
+  expect(changedConfig.entries[0]).not.toBe(changed.entries[0]);
+
+  writeFileSync(join(vendor, "card.css"), "/** @component card */ .card {}");
+  expect(load(config).entries.map((entry) => entry.name)).toEqual(["button", "card"]);
+  rmSync(join(vendor, "card.css"));
+  expect(load(config).entries.map((entry) => entry.name)).toEqual(["button"]);
+
+  writeFileSync(base, "{ invalid");
+  expect(() => load(config)).toThrow("Cannot load provider");
+});
 
 test("applies the selected policy when provider paths repeat", () => {
   const { dir, config } = fixture([{ path: "./button.css" }, { path: "./button.css" }]);

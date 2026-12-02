@@ -38,7 +38,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import type { CssDocConfigFile } from "@cssdoc/config";
-import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
+import { createConfigLoader, createProviderLoader } from "@cssdoc/config";
 import type { ModifierConventionInput } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
@@ -140,6 +140,8 @@ function ruleContext(value: unknown): RuleContext {
 
 /** Loads and caches valid configs per source folder. */
 const loadDocConfig = createConfigLoader();
+/** Reuses parsed providers across files. */
+const loadProviders = createProviderLoader();
 
 /** Describes the metadata and visitor factory for a plugin rule. */
 interface RuleModule {
@@ -214,7 +216,7 @@ function docViolations(
         context.sourceCode.text,
         lintOptionsForFile(configFile, context.filename, {
           ...options,
-          providerEntries: resolveProvidersOrThrow(configFile).entries,
+          providerEntries: loadProviders(configFile).entries,
         }),
       ),
     };

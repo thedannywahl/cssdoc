@@ -24,6 +24,7 @@ import {
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { DOT_CHAR } from "@cssdoc/regex";
 
+import { configFileVersion, createConfigLoader } from "./config-loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
 import { readUtf8File } from "./read-utf8.ts";
 
@@ -135,8 +136,10 @@ function validateSourceKeys(entries: readonly CssDocEntry[]): void {
 }
 
 /** Parse a provider source stylesheet with its own governing `cssdoc.json` convention. */
-function loadStylesheet(file: string): CssDocEntry[] {
-  const config = CssDocConfigFile.loadForFolder(dirname(file));
+function loadStylesheet(
+  file: string,
+  config: CssDocConfigFile = CssDocConfigFile.loadForFolder(dirname(file)),
+): CssDocEntry[] {
   if (config.hasErrors) throw new Error(config.getErrorSummary());
   const configuration = config.toConfiguration();
   const sourceKey = relative(dirname(config.filePath), file).split(sep).join("/");
@@ -222,10 +225,11 @@ function collectProviderFile(
   path: string,
   provider: ProviderRef,
   collection: ProviderCollection,
+  load: (path: string) => CssDocEntry[],
 ): void {
   let loaded: CssDocEntry[];
   try {
-    loaded = path.endsWith(".json") ? loadModel(path) : loadStylesheet(path);
+    loaded = load(path);
   } catch (error) {
     const message = isErrorInstance(error) ? error.message : String(error);
     collection.messages.push(
@@ -252,6 +256,7 @@ interface ProviderResolutionContext {
   circularReferenceMode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>;
   seen: Map<string, Set<string>>;
   hrefByClass: Map<string, string>;
+  load: (path: string) => CssDocEntry[];
 }
 
 /** Resolves one provider's files while retaining its independent availability. */
@@ -282,7 +287,7 @@ function collectProvider(
       continue;
     }
     seenPaths.add(path);
-    collectProviderFile(path, provider, collection);
+    collectProviderFile(path, provider, collection, context.load);
   }
   return { collection, skipped };
 }
@@ -298,6 +303,17 @@ export function resolveProviders(
   configFile: CssDocConfigFile,
   options?: ResolveProvidersOptions,
 ): ResolvedProviders {
+  return resolveProvidersWithLoader(configFile, options, (path) =>
+    path.endsWith(".json") ? loadModel(path) : loadStylesheet(path),
+  );
+}
+
+/** Resolves providers using the supplied source loader. */
+function resolveProvidersWithLoader(
+  configFile: CssDocConfigFile,
+  options: ResolveProvidersOptions | undefined,
+  load: (path: string) => CssDocEntry[],
+): ResolvedProviders {
   const entries: CssDocEntry[] = [];
   const messages: string[] = [];
   const hrefByClass = new Map<string, string>();
@@ -308,6 +324,7 @@ export function resolveProviders(
     from: dirname(configFile.filePath),
     seen: new Map(),
     hrefByClass,
+    load,
   };
   const byId = new Map<string, ResolvedProvider>();
   let complete = true;
@@ -335,6 +352,43 @@ export function resolveProviders(
     complete,
     byId,
     href: (className) => hrefByClass.get(stripDot(className)),
+  };
+}
+
+/**
+ * Create a lint-host provider loader that reuses unchanged parsed files.
+ *
+ * Globs and resolution failures are checked on every call. Cached stylesheets are invalidated when
+ * their content metadata, nearest config, or an inherited config layer changes.
+ *
+ * @returns A loader that rejects provider resolution failures.
+ */
+export function createProviderLoader(): (config: CssDocConfigFile) => ResolvedProviders {
+  const loadConfig = createConfigLoader();
+  const cache = new Map<
+    string,
+    { version: string; config?: CssDocConfigFile; entries: CssDocEntry[] }
+  >();
+  const load = (path: string): CssDocEntry[] => {
+    const version = configFileVersion(path);
+    const config = path.endsWith(".json") ? undefined : loadConfig(dirname(path));
+    const cacheConfig = config?.fileNotFound ? undefined : config;
+    const cached = cache.get(path);
+    if (cached?.version === version && cached.config === cacheConfig) {
+      return structuredClone(cached.entries);
+    }
+    const entries = config ? loadStylesheet(path, config) : loadModel(path);
+    if (cache.size >= 256 && !cache.has(path)) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(path, { version, config: cacheConfig, entries });
+    return structuredClone(entries);
+  };
+  return (config) => {
+    const providers = resolveProvidersWithLoader(config, undefined, load);
+    if (providers.messages.length > 0) throw new Error(providers.messages.join("\n"));
+    return providers;
   };
 }
 

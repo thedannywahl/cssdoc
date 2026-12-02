@@ -1,0 +1,45 @@
+import { statSync } from "node:fs";
+
+import { CssDocConfigFile, findConfigFile } from "./CssDocConfigFile.ts";
+
+/**
+ * Create a config loader that refreshes cached results when the file or an inherited layer changes.
+ *
+ * @returns A loader for the nearest config to a source folder.
+ */
+export function createConfigLoader(): (folder: string) => CssDocConfigFile {
+  const cache = new Map<string, { config: CssDocConfigFile; versions: Map<string, string> }>();
+  return (folder) => {
+    const path = findConfigFile(folder);
+    if (path === undefined) return CssDocConfigFile.loadForFolder(folder);
+    const cached = cache.get(path);
+    if (cached && configVersionsMatch(cached.versions)) return cached.config;
+    const config = CssDocConfigFile.loadFile(path);
+    if (config.hasErrors) throw new Error(config.getErrorSummary());
+    cache.set(path, { config, versions: configFileVersions(config) });
+    return config;
+  };
+}
+
+/** Identifies a file using its metadata, including atomic replacements. */
+export function configFileVersion(path: string): string {
+  const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+  return stat ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}` : "missing";
+}
+
+/** Captures the versions of every inherited configuration layer. */
+function configFileVersions(config: CssDocConfigFile): Map<string, string> {
+  const versions = new Map<string, string>();
+  const visit = (file: CssDocConfigFile): void => {
+    if (versions.has(file.filePath)) return;
+    versions.set(file.filePath, configFileVersion(file.filePath));
+    for (const parent of file.extendsFiles) visit(parent);
+  };
+  visit(config);
+  return versions;
+}
+
+/** Tests whether all cached configuration layers are still current. */
+function configVersionsMatch(versions: ReadonlyMap<string, string>): boolean {
+  return [...versions].every(([path, version]) => configFileVersion(path) === version);
+}

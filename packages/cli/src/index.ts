@@ -8,7 +8,7 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
-import { createConfigLoader, resolveProvidersOrThrow } from "@cssdoc/config";
+import { createConfigLoader, createProviderLoader } from "@cssdoc/config";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
@@ -176,10 +176,11 @@ export function lintFiles(
   cwd: string,
   options: Pick<LintCliOptions, "fix"> = {},
 ): FileResult[] {
+  const loadProviders = createProviderLoader();
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
     const lintOptions = lintOptionsForFile(configFile, file, {
-      providerEntries: resolveProvidersOrThrow(configFile).entries,
+      providerEntries: loadProviders(configFile).entries,
     });
     let source = readFileSync(file, "utf8");
     let violations = lintCssDocs(source, lintOptions);
