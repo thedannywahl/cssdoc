@@ -2,7 +2,7 @@
 // shadow tree with ::part()) and custom states (@cssstate :state(...)) the same way it documents
 // class parts and modifiers — here inside a Lit `css` template (the JS/TS embedded host). The doc
 // comment sits above the class; the projection keeps it in place. Clean by default. TRY:
-//   - Delete the `@summary` line ............... "missing-summary" on .switch
+//   - Delete the summary from `@component` ..... "missing-summary" on .switch
 //   - Remove the "— The rail…" text after ..... "undocumented-surface" on the
 //     `@csspart track` ..........................  track part (a part needs a description)
 //   - Hover <x-switch> ......................... See all examples in hover card
@@ -11,8 +11,7 @@ import { LitElement, css, html } from "lit";
 import type { CSSResult, TemplateResult } from "lit";
 
 /**
- * @component switch
- * @summary An on/off toggle web component with custom part styling and state tracking.
+ * @component switch - An on/off toggle web component with custom part styling and state tracking.
  * @csspart track — The rail the thumb slides along, targetable with ::part(track).
  * @csspart thumb — The sliding knob, targetable with ::part(thumb).
  * @cssstate :state(on) — Set on the host while the switch is on.

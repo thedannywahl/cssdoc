@@ -16,8 +16,7 @@ const css = String.raw;
 /** Form field stylesheet demonstrating rscss modifiers. */
 export const formField: string = css`
   /**
-   * @component form-field
-   * @summary A flexible form input container with size and variant modifiers.
+   * @component form-field - A flexible form input container with size and variant modifiers.
    * @modifier form-field.-size-small — Compact form field for tight layouts
    * @modifier form-field.-size-medium — Standard form field size (default)
    * @modifier form-field.-size-large — Spacious form field for prominence
@@ -153,8 +152,7 @@ export const formField: string = css`
 /** Select control stylesheet demonstrating rscss modifiers. */
 export const selectControl: string = css`
   /**
-   * @component select-control
-   * @summary A custom select/dropdown component.
+   * @component select-control - A custom select/dropdown component.
    * @modifier select-control.-size-small — Compact select control
    * @modifier select-control.-size-large — Spacious select control
    * @modifier select-control.-search-enabled — Searchable select (with filter input)
@@ -238,8 +236,7 @@ export const selectControl: string = css`
 /** Textarea stylesheet demonstrating rscss modifiers. */
 export const textareaControl: string = css`
   /**
-   * @component textarea-control
-   * @summary A multi-line text input field.
+   * @component textarea-control - A multi-line text input field.
    * @modifier textarea-control.-size-small — Compact textarea (3 rows)
    * @modifier textarea-control.-size-large — Large textarea (10 rows)
    * @modifier textarea-control.-variant-resize-none — Prevent resizing

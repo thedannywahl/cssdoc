@@ -1,7 +1,7 @@
 // A CSS-in-JS *authoring* example. cssdoc reads doc comments inside a `css` (or
 // `styled`, Lit, …) tagged template exactly like a .css file — the same diagnostics
 // run here. Clean by default. Things to TRY inside the template below:
-//   - Delete the `@summary` line ............... "missing-summary" on .badge
+//   - Delete the summary from `@component` ..... "missing-summary" on .badge
 //   - Add a bare `@example -` tag .......... "empty-prose" diagnostic
 //   - Hover .badge { padding } to see the ..... ref annotation prose in the tooltip
 //   - Hover .chip to see labeled examples .... multi-example feature in action
@@ -12,8 +12,7 @@ const css = String.raw; // any tag named `css`/`styled`/… is treated as a CSS 
 /** Badge stylesheet demonstrating CSS-in-JS documentation and labeled examples. */
 export const badge: string = css`
   /**
-   * @component badge
-   * @summary A small inline status label.
+   * @component badge - A small inline status label.
    * @modifier badge--success — A positive status.
    * @modifier badge--warning — A cautionary status.
    * @ref 1. Matching browser default so badges align with surrounding text.
@@ -53,8 +52,7 @@ export const badge: string = css`
  * @param scale - Padding multiplier for the chip.
  * @returns The chip's CSS as a string.
  *
- * @component chip
- * @summary A compact, inline label or tag.
+ * @component chip - A compact, inline label or tag.
  * @modifier chip--removable — Leaves room for a dismiss button.
  * @example default - Compact label chip
  * <span class="chip">CSS</span>

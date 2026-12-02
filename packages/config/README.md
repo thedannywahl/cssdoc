@@ -78,7 +78,7 @@ const model = parseCssDocs(css, { configuration: configFile.toConfiguration() })
     "missing-prose-divider": "error",
   },
   "ruleSeveritiesByTag": {
-    "@summary": { "empty-prose": "off" },
+    "@remarks": { "empty-prose": "off" },
   },
 }
 ```

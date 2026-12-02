@@ -14,8 +14,7 @@ const css = String.raw;
 /** Alert stylesheet demonstrating labeled examples and modifiers. */
 export const alertComponent: string = css`
   /**
-   * @component alert
-   * @summary A dismissable notification message.
+   * @component alert - A dismissable notification message.
    * @modifier alert--success — Positive confirmation or success message.
    * @modifier alert--warning — Cautionary message requiring user attention.
    * @modifier alert--error — Error or critical state requiring action.
@@ -118,8 +117,7 @@ export const alertComponent: string = css`
 /** Badge stylesheet demonstrating labeled examples and modifiers. */
 export const badgeComponent: string = css`
   /**
-   * @component badge
-   * @summary A small inline label for status, tags, or categories.
+   * @component badge - A small inline label for status, tags, or categories.
    * @modifier badge--primary — Primary brand color badge.
    * @modifier badge--secondary — Secondary neutral badge.
    * @modifier badge--success — Positive/success state badge.
@@ -183,8 +181,7 @@ export const badgeComponent: string = css`
 /** Button stylesheet demonstrating labeled examples and modifiers. */
 export const buttonComponent: string = css`
   /**
-   * @component button
-   * @summary A clickable button for user interactions.
+   * @component button - A clickable button for user interactions.
    * @modifier button--primary — Primary action button.
    * @modifier button--secondary — Secondary action button.
    * @modifier button--large — Large button for prominence.

@@ -42,7 +42,7 @@ Demonstrates positional example labels and per-surface filtering.
 - Add an empty `@example -` tag
   - An `empty-prose` diagnostic appears
   - Hover the diagnostic to see the problem
-- Delete the `@summary` tag on `.alert`
+- Delete the summary from the `@component` header on `.alert`
   - A "missing-summary" diagnostic appears
 - In `cssdoc.jsonc`, modify `render.exampleFilters.markdown.labels`
   - Remove an example label (e.g., `with-icon`)
@@ -199,7 +199,7 @@ Configuration file controlling parser behavior and output filtering.
 
 | Edit                                                                   | Expect                          |
 | ---------------------------------------------------------------------- | ------------------------------- |
-| Delete a `@summary` line                                               | `missing-summary`               |
+| Delete a record header's summary                                       | `missing-summary`               |
 | Remove the `— description` after a `@modifier`, `@part`, or `@csspart` | `undocumented-surface`          |
 | Delete the `{@link …}` from the deprecated `button--ghost`             | `deprecated-requires-canonical` |
 | Point an `@structure` selector at an undefined class                   | `structure-unknown-selector`    |
@@ -216,8 +216,7 @@ const css = String.raw;
 
 export const myComponent = css`
   /**
-   * @component my-component
-   * @summary A brief description of the component.
+   * @component my-component - A brief description of the component.
    * @modifier my-component--variant — What this variant does.
    * @ref 1. An inline note or explanation.
    * @example basic - Default usage
@@ -238,8 +237,7 @@ export const myComponent = css`
 
 ```typescript
 /**
- * @component x-widget
- * @summary A web component widget.
+ * @component x-widget - A web component widget.
  * @csspart root — The main container.
  * @cssstate :state(open) — Expanded state.
  * @example closed - Default state

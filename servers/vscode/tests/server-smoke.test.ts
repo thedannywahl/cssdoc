@@ -528,13 +528,13 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
             uri,
             languageId: "css",
             version: 1,
-            text: '/** @component widget\n * @summary A widget.\n * @example -\n * ```html\n * <button class="widget">Save</button>\n * ```\n */\n.widget {}',
+            text: '/** @component widget - A widget.\n * @example -\n * ```html\n * <button class="widget">Save</button>\n * ```\n */\n.widget {}',
           },
         },
       });
       const reply = await request("textDocument/hover", {
         textDocument: { uri },
-        position: { line: 5, character: 2 },
+        position: { line: 6, character: 2 },
       });
       const { result } = reply;
       const contents = hoverText(result);

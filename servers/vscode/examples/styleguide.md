@@ -7,8 +7,7 @@ The `alert` component:
 
 ```css
 /**
- * @component alert
- * @summary A prominent message banner.
+ * @component alert - A prominent message banner.
  * @modifier alert--error — A critical message.
  * @modifier alert--success — A positive confirmation.
  */
@@ -26,6 +25,6 @@ The `alert` component:
 }
 ```
 
-TRY: delete the `@summary` line inside the fence — a `missing-summary` warning appears on `.alert`,
+TRY: delete the summary after `@component alert` inside the fence — a `missing-summary` warning appears on `.alert`,
 right there in the code block. Only fenced `css`/`scss`/`less` blocks are read; prose and other
 languages are ignored.

@@ -115,12 +115,11 @@ they exist, so it's standards-aligned:
 
 ```css
 /**
- * @component button
- * @summary An accessible action control.
+ * @component button - An accessible action control.
  * @modifier -color-secondary — A lower-emphasis action.
  * @part .icon — A leading glyph.
- * @property --ring <color> — The focus-ring colour.
- * @deprecated Use the button utility instead.
+ * @property --ring {@syntax "<color>"} — The focus-ring colour.
+ * @deprecated - Use the button utility instead.
  */
 .button {
   /* … */
@@ -133,18 +132,17 @@ they exist, so it's standards-aligned:
 }
 ```
 
-| Tag                                     | Meaning                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| `@component` / `@name <id>`             | Names the record (required; marks a boundary).                                 |
-| `@utility <id>`                         | Marks a single-purpose class record.                                           |
-| `@declaration <id>`                     | Marks a custom-property/function declaration record.                           |
-| `@selector <selector>`                  | An explicit base selector (otherwise inferred from the first bare-class rule). |
-| `@summary <text>`                       | One-line intro.                                                                |
-| `@modifier -<x> — <desc>`               | Prose for a modifier (the list itself is AST-derived).                         |
-| `@part` / `@csspart .<x> — <desc>`      | Prose for a sub-element part.                                                  |
-| `@property [--]<x> [<syntax>] — <desc>` | A declared custom property; CSS escapes are decoded for its canonical name.    |
-| `@cssstate <x> — <desc>`                | A component state.                                                             |
-| `@example`, `@deprecated`, `@see`       | As in TSDoc.                                                                   |
+| Tag                                             | Meaning                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| `@component` / `@name <id> - <summary>`         | Names the record and provides its summary (marks a boundary).                  |
+| `@utility <id>`                                 | Marks a single-purpose class record.                                           |
+| `@declaration <id>`                             | Marks a custom-property/function declaration record.                           |
+| `@selector <selector>`                          | An explicit base selector (otherwise inferred from the first bare-class rule). |
+| `@modifier -<x> — <desc>`                       | Prose for a modifier (the list itself is AST-derived).                         |
+| `@part` / `@csspart .<x> — <desc>`              | Prose for a sub-element part.                                                  |
+| `@property [--]<x> {@syntax <syntax>} — <desc>` | A declared custom property; CSS escapes are decoded for its canonical name.    |
+| `@cssstate <x> — <desc>`                        | A component state.                                                             |
+| `@example`, `@deprecated`, `@remarks`           | Examples, deprecation details, and extended prose.                             |
 
 Unknown tags don't populate interpreted fields, but remain available in `parseDocComment`'s `blocks`.
 
