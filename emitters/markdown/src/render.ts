@@ -23,9 +23,8 @@ import {
 } from "@cssdoc/core";
 import { explicitModifierTarget } from "@cssdoc/core/selectors";
 import {
-  projectPublicSnapshot,
+  projectRenderSnapshot,
   linkedProseBody,
-  resolveSnapshotProseLinks,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
@@ -1578,15 +1577,12 @@ export function renderEntry(
   context?: ReferenceRenderContext,
 ): string {
   const references = context ?? { baseHref: options.baseHref ?? "./", extension: ".md" };
-  const projection = {
+  const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
     includeInternal: sourceEntry.visibility === "internal",
     literalText: projectionLiteral,
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const [entry] = options.includePrivate
-    ? resolveSnapshotProseLinks([sourceEntry], projection)
-    : projectPublicSnapshot([sourceEntry], projection);
+  });
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
@@ -1630,15 +1626,12 @@ export function renderIndex(
   options: RenderIndexOptions = {},
   context?: ReferenceRenderContext,
 ): string {
-  const projection = {
+  const projected = projectRenderSnapshot(entries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
     literalText: projectionLiteral,
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const projected = options.includePrivate
-    ? resolveSnapshotProseLinks(entries, projection)
-    : projectPublicSnapshot(entries, projection);
+  });
   const baseHref = options.baseHref ?? "/";
   const references = context ?? { baseHref, extension: ".md" };
   const visibleEntries = options.includeInternal

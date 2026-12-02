@@ -179,6 +179,22 @@ export function resolveSnapshotProseLinks(
   );
 }
 
+/**
+ * Prepare a model snapshot for rendering in the requested public or author view.
+ *
+ * @param entries - Original records, including private reference targets.
+ * @param options - Rendering and privacy options.
+ * @returns Projected public records or author records with prose links resolved.
+ */
+export function projectRenderSnapshot(
+  entries: readonly CssDocEntry[],
+  options: Partial<PublicModelOptions> & { includePrivate?: boolean } = {},
+): readonly CssDocEntry[] {
+  return options.includePrivate
+    ? resolveSnapshotProseLinks(entries, options)
+    : projectPublicSnapshot(entries, options);
+}
+
 /** Checks whether every source-preserved prose body has a resolution result. */
 function hasResolvedProseLinks(entry: CssDocEntry): boolean {
   return (

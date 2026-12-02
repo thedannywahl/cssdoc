@@ -20,8 +20,7 @@ import { type CssDialect, resolveParser } from "@cssdoc/dialects";
 import { parseCssDocsFromSource } from "@cssdoc/embedded";
 import {
   entriesForProject,
-  projectPublicSnapshot,
-  resolveSnapshotProseLinks,
+  projectRenderSnapshot,
   type PublicProseContext,
   type ReferenceLookup,
   type ResolvedProject,
@@ -190,16 +189,13 @@ export function buildSidebar(
  */
 export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
   const originalEntries = entriesFromBuildInput(options);
-  const projection = {
+  const projectedEntries = projectRenderSnapshot(originalEntries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.project?.lookupFor ?? options.lookupFor,
     configuration: options.project?.configuration ?? options.configuration,
     literalText: (text) => literalMarkdownText(text),
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const projectedEntries = options.includePrivate
-    ? resolveSnapshotProseLinks(originalEntries, projection)
-    : projectPublicSnapshot(originalEntries, projection);
+  });
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));

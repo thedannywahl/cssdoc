@@ -21,8 +21,7 @@ import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/em
 import {
   entriesForProject,
   linkedProseBody,
-  projectPublicSnapshot,
-  resolveSnapshotProseLinks,
+  projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
@@ -242,15 +241,12 @@ export function renderPage(
   context?: ReferenceRenderContext,
 ): string {
   const references = context ?? { baseHref: "./", extension: ".html" };
-  const projection = {
+  const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const [entry] = options.includePrivate
-    ? resolveSnapshotProseLinks([sourceEntry], projection)
-    : projectPublicSnapshot([sourceEntry], projection);
+  });
   return renderProjectedPage(entry, options, references);
 }
 
@@ -634,15 +630,12 @@ export function renderIndex(
     extension: ".html",
     destinations: options.destinations,
   };
-  const projection = {
+  const projected = projectRenderSnapshot(entries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
     literalText: (text) => esc(text),
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const projected = options.includePrivate
-    ? resolveSnapshotProseLinks(entries, projection)
-    : projectPublicSnapshot(entries, projection);
+  });
   const visibleEntries = options.includeInternal
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
@@ -709,16 +702,13 @@ export interface BuildHtmlResult {
  */
 export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const originalEntries = entriesFromBuildInput(options);
-  const projection = {
+  const projectedEntries = projectRenderSnapshot(originalEntries, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.project?.lookupFor ?? options.lookupFor,
     configuration: options.project?.configuration ?? options.configuration,
     literalText: (text) => esc(text),
-  } satisfies Parameters<typeof projectPublicSnapshot>[1];
-  const projectedEntries = options.includePrivate
-    ? resolveSnapshotProseLinks(originalEntries, projection)
-    : projectPublicSnapshot(originalEntries, projection);
+  });
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .toSorted((a, b) => a.name.localeCompare(b.name));
