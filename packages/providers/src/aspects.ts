@@ -42,7 +42,6 @@ import {
   type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
-  type InheritanceResolution,
   type RecordInfo,
   type SelectorMemberOccurrence,
   type SourceSpan,
@@ -57,7 +56,6 @@ import {
   resolveContainerMemberReference,
   resolveEntryProseLinks,
   resolveMediaMemberReference,
-  resolveInheritanceGraph,
   resolveRecordReference,
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
@@ -91,11 +89,11 @@ import {
   PAREN_CLOSE_CHAR,
   PAREN_OPEN_CHAR,
   UNDERSCORE_CHAR,
-  WORD_BOUNDARY,
 } from "@cssdoc/regex";
 
 import { scaffoldDocLine, warn } from "./aspects/diagnostics.ts";
 import { partModel } from "./aspects/part.ts";
+import { recordModelContext, type RecordModelContext } from "./aspects/record-context.ts";
 import { matchesSelectorDefinition, stripDot } from "./aspects/selector-matching.ts";
 import { checkElementUsage, checkPartUsage, checkStateUsage } from "./aspects/usage.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -103,7 +101,6 @@ import { linkSyntax } from "./mdn.ts";
 import { matchesSyntax } from "./syntax.ts";
 import {
   HOVER_SECTION_KEYS,
-  resolveRuleOptions,
   type Completion,
   type Diagnostic,
   type Hover,
@@ -233,29 +230,6 @@ const SHORTHAND_CUSTOM_MEDIA =
 /** Stores the parsed identity and optional profile of a structure reference. */
 type StructureRecordRef = { kind?: string; name: string; profile?: string; private?: boolean };
 
-/** Holds sibling indexes and lookup data for record diagnostics. */
-interface RecordModelContext {
-  siblingIndex: CssDocIndex;
-  referenceLookup: ReferenceLookup;
-  inheritance: ReadonlyMap<RecordInfo, InheritanceResolution>;
-  membership: {
-    conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
-    reciprocity: "infer" | "require";
-  };
-  releaseStages: ReadonlySet<string>;
-  naming?: ResolvedNaming;
-  structureIgnore: readonly string[];
-  sameKindCounts: Map<string, number>;
-  nameKinds: Map<string, Set<string>>;
-  siblingNameCounts: Map<string, number>;
-  siblingNameKinds: Map<string, Set<string>>;
-  siblingMemberClaims: Map<string, RecordInfo[]>;
-  siblingByClassName: Map<string, Set<string>>;
-  siblingClasses: Set<string>;
-  siblingNames: Set<string>;
-  disallowedKeyword: (value: string) => string | undefined;
-}
-
 /** Tracks known selectors, visited references, and diagnostics during structure checks. */
 interface StructureValidationContext {
   info: RecordInfo;
@@ -268,94 +242,6 @@ interface StructureValidationContext {
   seen: Set<string>;
   seenRefs: Set<string>;
   out: Diagnostic[];
-}
-
-/** Adds a record kind to a name's kind set. */
-function addKind(map: Map<string, Set<string>>, name: string, kind: string): void {
-  const kinds = map.get(name) ?? new Set<string>();
-  kinds.add(kind);
-  map.set(name, kinds);
-}
-
-/** Resolves membership policy values for record model diagnostics. */
-function resolvedMembership(options: RuleOptions | undefined): RecordModelContext["membership"] {
-  return resolveRuleOptions(options).membership;
-}
-
-/** Builds cross-record lookup data for model diagnostics. */
-function recordModelContext(
-  index: CssDocIndex,
-  naming: ResolvedNaming | undefined,
-  structureIgnore: readonly string[],
-  siblingIndex: CssDocIndex,
-  options: RuleOptions | undefined,
-  referenceLookup: ReferenceLookup | undefined,
-): RecordModelContext {
-  const sameKindCounts = new Map<string, number>();
-  const nameKinds = new Map<string, Set<string>>();
-  for (const info of index.records) {
-    const key = `${info.entry.kind}:${info.entry.name}`;
-    sameKindCounts.set(key, (sameKindCounts.get(key) ?? 0) + 1);
-    addKind(nameKinds, info.entry.name, info.entry.kind);
-  }
-  const siblingNameCounts = new Map<string, number>();
-  const siblingNameKinds = new Map<string, Set<string>>();
-  const siblingMemberClaims = new Map<string, RecordInfo[]>();
-  const siblingByClassName = new Map<string, Set<string>>();
-  for (const info of siblingIndex.records) {
-    siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
-    addKind(siblingNameKinds, info.entry.name, info.entry.kind);
-    addKind(siblingByClassName, info.entry.className, info.entry.kind);
-    for (const declaration of info.entry.memberDeclarations ?? []) {
-      const claims = siblingMemberClaims.get(declaration.name) ?? [];
-      claims.push(info);
-      siblingMemberClaims.set(declaration.name, claims);
-    }
-  }
-  const ruleOptions = resolveRuleOptions(options);
-  const lookup = referenceLookup ?? {
-    workspace: { complete: true, sources: [{ index: siblingIndex }] },
-  };
-  return {
-    siblingIndex,
-    referenceLookup: lookup,
-    inheritance: resolveInheritanceGraph(lookup, index.records),
-    membership: resolvedMembership(options),
-    releaseStages: index.releaseStages,
-    naming,
-    structureIgnore,
-    sameKindCounts,
-    nameKinds,
-    siblingNameCounts,
-    siblingNameKinds,
-    siblingMemberClaims,
-    siblingByClassName,
-    siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
-    siblingNames: new Set(
-      siblingIndex.records.flatMap((r) => (r.entry.kind === "component" ? [r.entry.name] : [])),
-    ),
-    disallowedKeyword: (value) => disallowedRecordKeyword(value, ruleOptions),
-  };
-}
-
-/** Finds the first reset keyword disallowed by the active rule options. */
-function disallowedRecordKeyword(
-  value: string,
-  options: ReturnType<typeof resolveRuleOptions>,
-): string | undefined {
-  const keywords =
-    options.sealed.mode === "compat"
-      ? ["unset", "initial"]
-      : [
-          "unset",
-          "initial",
-          "revert",
-          "revert-layer",
-          ...(options.values.allowInherit ? [] : ["inherit"]),
-        ];
-  return keywords.find((keyword) =>
-    new RegExp(`${WORD_BOUNDARY.source}${keyword}${WORD_BOUNDARY.source}`, "u").test(value),
-  );
 }
 
 /** Reports duplicate record IDs within and across kinds. */
