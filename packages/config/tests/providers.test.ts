@@ -48,14 +48,15 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   initial.entries[0].name = "mutated";
   expect(load(config).entries[0].name).toBe("button");
 
-  writeFileSync(file, "/** @component button - Updated. */ .button {}");
+  writeFileSync(file, "/** @component button - Updated. */ .button {} .button.-color-x {}");
   const changed = load(config);
   expect(changed.entries[0]).not.toBe(initial.entries[0]);
   expect(changed.entries[0].summary).toContain("Updated.");
 
-  writeFileSync(base, '{"configVersion": 1, "extends": []}');
+  expect(changed.entries[0].modifiers).toHaveLength(0);
+  writeFileSync(base, '{"configVersion": 1, "modifierConvention": "rscss"}');
   const changedConfig = load(config);
-  expect(changedConfig.entries[0]).not.toBe(changed.entries[0]);
+  expect(changedConfig.entries[0].modifiers.map((item) => item.name)).toEqual(["-color-x"]);
 
   writeFileSync(join(vendor, "card.css"), "/** @component card */ .card {}");
   expect(load(config).entries.map((entry) => entry.name)).toEqual(["button", "card"]);
