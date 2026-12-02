@@ -4,6 +4,7 @@ import tab from "@bomb.sh/tab/commander";
 import * as clack from "@clack/prompts";
 import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
 import {
+  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -226,10 +227,20 @@ function runMigrationAction(
     writeLine((message) => runtime.writeOut(message), JSON.stringify(result.report, null, 2));
     runtime.setExitCode(result.report.files.some((file) => file.status === "needs-review") ? 1 : 0);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    writeLine((line) => runtime.writeErr(line), message);
-    runtime.setExitCode(1);
+    reportMigrationFailure(runtime, error);
   }
+}
+
+/** Writes a coded state error or the original failure message to standard error. */
+function reportMigrationFailure(runtime: CliRuntime, error: unknown): void {
+  const message =
+    error instanceof MigrationStateError
+      ? JSON.stringify({ code: error.code, path: error.path, message: error.message })
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  writeLine((line) => runtime.writeErr(line), message);
+  runtime.setExitCode(1);
 }
 
 /** Runs the interactive prompt sequence for a terminal-only lint invocation. */
@@ -355,11 +366,7 @@ function registerResolutionCommand(program: Command, runtime: CliRuntime): void 
         writeLine((message) => runtime.writeOut(message), JSON.stringify(report, null, 2));
         runtime.setExitCode(report.files.some((file) => file.status === "needs-review") ? 1 : 0);
       } catch (error) {
-        writeLine(
-          (message) => runtime.writeErr(message),
-          error instanceof Error ? error.message : String(error),
-        );
-        runtime.setExitCode(1);
+        reportMigrationFailure(runtime, error);
       }
     });
 }

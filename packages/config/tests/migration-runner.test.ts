@@ -10,6 +10,7 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/index.ts";
 import {
+  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -27,6 +28,35 @@ function withProject(run: (root: string) => void): void {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+test("reports invalid or missing migration state with stable codes without modifying files", () => {
+  withProject((root) => {
+    const config = join(root, "cssdoc.json");
+    const report = join(root, ".cssdoc-migration-report.json");
+    const journal = join(root, ".cssdoc-migration-journal.json");
+    const source = '{ "rules": {} }\n';
+    const options = { root, sourceVersion: "0.20.x" as const, resume: true };
+    writeFileSync(config, source);
+    const expectCode = (code: string, path: string) => {
+      const run = () => migrateConfigFiles(options);
+      expect(run).toThrow(MigrationStateError);
+      expect(run).toThrow(expect.objectContaining({ code, path }));
+      expect(readFileSync(config, "utf8")).toBe(source);
+    };
+
+    expectCode("report-missing", ".cssdoc-migration-report.json");
+    writeFileSync(report, "{ invalid");
+    expectCode("report-invalid", ".cssdoc-migration-report.json");
+    writeFileSync(report, Buffer.from([0xff]));
+    expectCode("report-invalid", ".cssdoc-migration-report.json");
+    writeFileSync(report, JSON.stringify({ reportVersion: 2 }));
+    expectCode("report-version-unsupported", ".cssdoc-migration-report.json");
+    rmSync(report);
+    writeFileSync(journal, "{}");
+    expectCode("journal-invalid", ".cssdoc-migration-journal.json");
+    expect(readFileSync(journal, "utf8")).toBe("{}");
+  });
+});
 
 function expectBannerReview(
   root: string,

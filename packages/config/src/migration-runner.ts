@@ -131,6 +131,26 @@ interface ProjectPath {
   relative: string;
 }
 
+/** A migration state failure that cannot safely be written into its own report. */
+export class MigrationStateError extends Error {
+  readonly code:
+    | "report-missing"
+    | "report-invalid"
+    | "report-version-unsupported"
+    | "report-write-failed"
+    | "journal-invalid"
+    | "journal-write-failed";
+
+  readonly path: string;
+
+  constructor(code: MigrationStateError["code"], path: string, message: string, cause?: unknown) {
+    super(message, { cause });
+    this.name = "MigrationStateError";
+    this.code = code;
+    this.path = path;
+  }
+}
+
 /** Signals that an author edit was detected before the atomic rename. */
 class MigrationFileChangedError extends Error {
   constructor(path: string) {
@@ -204,7 +224,35 @@ function validatePathComponent(path: string, isParent: boolean, value: string): 
 /** Parses the saved migration report when the path already exists. */
 function readReport(path: ProjectPath): CssDocConfigMigrationReport | undefined {
   if (!existsSync(path.absolute)) return undefined;
-  return parseCssDocConfigMigrationReport(readFileSync(path.absolute, "utf8"));
+  return readReportBytes(path).report;
+}
+
+/** Reads the exact report bytes that were parsed, for optimistic write checks. */
+function readReportBytes(path: ProjectPath): {
+  bytes: Buffer;
+  report: CssDocConfigMigrationReport;
+} {
+  try {
+    const bytes = readFileSync(path.absolute);
+    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    const value: unknown = JSON.parse(source);
+    if (isRecord(value) && typeof value.reportVersion === "number" && value.reportVersion !== 1) {
+      throw new MigrationStateError(
+        "report-version-unsupported",
+        path.relative,
+        `Unsupported migration report version: ${value.reportVersion}.`,
+      );
+    }
+    return { bytes, report: parseCssDocConfigMigrationReport(source) };
+  } catch (error) {
+    if (error instanceof MigrationStateError) throw error;
+    throw new MigrationStateError(
+      "report-invalid",
+      path.relative,
+      `Cannot read migration report ${path.relative}: ${String(error)}`,
+      error,
+    );
+  }
 }
 
 /** Narrows JSON values to plain records without accepting arrays. */
@@ -272,6 +320,20 @@ function parseJournal(source: string): MigrationJournal {
     targetVersion: "1.0",
     files: parseJournalFiles(value.files, value.sourceVersion),
   };
+}
+
+/** Reads and validates a journal without changing its contents. */
+function readJournal(path: ProjectPath): MigrationJournal {
+  try {
+    return parseJournal(readMigrationInput(path.absolute));
+  } catch (error) {
+    throw new MigrationStateError(
+      "journal-invalid",
+      path.relative,
+      `Cannot read migration journal ${path.relative}: ${String(error)}`,
+      error,
+    );
+  }
 }
 
 /** Serializes the pending journal with stable formatting. */
@@ -349,7 +411,34 @@ function cleanupFailedAtomicWrite(
 
 /** Writes the latest journal state durably. */
 function persistJournal(path: ProjectPath, journal: MigrationJournal): void {
-  atomicWrite(path.absolute, serializeJournal(journal));
+  try {
+    atomicWrite(path.absolute, serializeJournal(journal));
+  } catch (error) {
+    throw new MigrationStateError(
+      "journal-write-failed",
+      path.relative,
+      `Cannot write migration journal ${path.relative}: ${String(error)}`,
+      error,
+    );
+  }
+}
+
+/** Writes a report atomically and preserves any pending journal if it fails. */
+function persistReport(
+  path: ProjectPath,
+  report: CssDocConfigMigrationReport,
+  expectedCurrentHash?: string,
+): void {
+  try {
+    atomicWrite(path.absolute, `${JSON.stringify(report, null, 2)}\n`, expectedCurrentHash);
+  } catch (error) {
+    throw new MigrationStateError(
+      "report-write-failed",
+      path.relative,
+      `Cannot write migration report ${path.relative}: ${String(error)}`,
+      error,
+    );
+  }
 }
 
 /** Merges newly processed files into an existing report without dropping prior outcomes. */
@@ -574,7 +663,7 @@ function runJournal(
     journal.files.map(({ file }) => file),
     journal.sourceVersion,
   );
-  atomicWrite(reportPath.absolute, `${JSON.stringify(report, null, 2)}\n`);
+  persistReport(reportPath, report);
   unlinkSync(journalPath.absolute);
   return report;
 }
@@ -600,7 +689,11 @@ function loadRunState(options: MigrateConfigFilesOptions, root: string): Migrati
     throw new Error("Migration state already exists; pass resume: true to continue safely.");
   }
   if (options.resume === true && previousReport === undefined && !hasJournal) {
-    throw new Error("Migration report or journal is missing; no saved run can be resumed.");
+    throw new MigrationStateError(
+      "report-missing",
+      reportPath.relative,
+      "Migration report or journal is missing; no saved run can be resumed.",
+    );
   }
   if (previousReport !== undefined && previousReport.sourceVersion !== options.sourceVersion) {
     throw new TypeError("Migration source version doesn't match the saved report.");
@@ -707,7 +800,7 @@ function resumeMigration(
   changedFiles: string[],
   migrateText: MigrationTextTransform,
 ): MigrateConfigFilesResult {
-  const journal = parseJournal(readFileSync(state.journalPath.absolute, "utf8"));
+  const journal = readJournal(state.journalPath);
   if (journal.sourceVersion !== options.sourceVersion) {
     throw new TypeError("Migration source version doesn't match the pending journal.");
   }
@@ -1083,7 +1176,7 @@ export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateC
   return migrateFiles(options, migrateText, DEFAULT_REPORT_PATH, DEFAULT_JOURNAL_PATH, (state) => {
     rememberLegacyOperations(root, state.previousReport?.files ?? [], operations);
     if (state.hasJournal) {
-      const journal = parseJournal(readFileSync(state.journalPath.absolute, "utf8"));
+      const journal = readJournal(state.journalPath);
       rememberLegacyOperations(
         root,
         journal.files.map(({ file }) => file),
@@ -1134,10 +1227,14 @@ export function recordMigrationResolution(
   if (existsSync(journalPath.absolute)) {
     throw new Error("Resume the pending migration journal before recording a resolution.");
   }
-  const reportBytes = readFileSync(reportPath.absolute);
-  const report = parseCssDocConfigMigrationReport(
-    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(reportBytes),
-  );
+  if (!existsSync(reportPath.absolute)) {
+    throw new MigrationStateError(
+      "report-missing",
+      reportPath.relative,
+      `Migration report ${reportPath.relative} is missing.`,
+    );
+  }
+  const { bytes: reportBytes, report } = readReportBytes(reportPath);
   const resolution = ResolutionInput.assert(
     JSON.parse(readMigrationInput(resolutionPath.absolute)),
   );
@@ -1152,6 +1249,6 @@ export function recordMigrationResolution(
   const content = readMigrationInput(inputPath.absolute);
   const updated = recordCssDocConfigMigrationResolution(report, { ...resolution, content });
   assertExpectedCurrentHash(inputPath.absolute, hash(content));
-  atomicWrite(reportPath.absolute, `${JSON.stringify(updated, null, 2)}\n`, hash(reportBytes));
+  persistReport(reportPath, updated, hash(reportBytes));
   return updated;
 }

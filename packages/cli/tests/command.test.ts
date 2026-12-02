@@ -1,11 +1,12 @@
 import { resolve } from "node:path";
 
-import type {
-  MigrateConfigFilesOptions,
-  MigrateConfigFilesResult,
-  MigrateCssDocDirectiveFilesOptions,
-  MigrateCssDocHostConfigFilesOptions,
-  RecordMigrationResolutionOptions,
+import {
+  MigrationStateError,
+  type MigrateConfigFilesOptions,
+  type MigrateConfigFilesResult,
+  type MigrateCssDocDirectiveFilesOptions,
+  type MigrateCssDocHostConfigFilesOptions,
+  type RecordMigrationResolutionOptions,
 } from "@cssdoc/config/migrate";
 import { expect, test } from "vite-plus/test";
 
@@ -177,6 +178,37 @@ test("resolve-migration forwards the reviewed file and state paths", async () =>
     },
   ]);
   expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("migration commands print coded state errors as JSON", async () => {
+  const harness = createHarness();
+  harness.runtime.migrateConfig = () => {
+    throw new MigrationStateError("report-invalid", "report.json", "Invalid report.");
+  };
+  await runCli(["migrate-config", "--source-version", "0.20.x", "--resume"], harness.runtime);
+  expect(JSON.parse(harness.err.join(""))).toEqual({
+    code: "report-invalid",
+    path: "report.json",
+    message: "Invalid report.",
+  });
+  expect(harness.exits.at(-1)).toBe(1);
+});
+
+test("resolve-migration prints coded state errors as JSON", async () => {
+  const harness = createHarness();
+  harness.runtime.recordResolution = () => {
+    throw new MigrationStateError("report-missing", "report.json", "Missing report.");
+  };
+  await runCli(
+    ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
+    harness.runtime,
+  );
+  expect(JSON.parse(harness.err.join(""))).toEqual({
+    code: "report-missing",
+    path: "report.json",
+    message: "Missing report.",
+  });
+  expect(harness.exits.at(-1)).toBe(1);
 });
 
 test("migrate-config requires and forwards a source version and explicit paths", async () => {

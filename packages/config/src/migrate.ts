@@ -18,6 +18,7 @@ export {
   type CssDocHostConfigMigrationOptions,
 } from "./migration.ts";
 export {
+  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,

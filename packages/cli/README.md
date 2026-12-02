@@ -140,6 +140,9 @@ cssdoc migrate-source --source-version 0.20.x --resume
 ```
 
 The report is printed as JSON, and the command exits non-zero while any file needs review.
+If a migration report or journal can't be read or written, the command prints a JSON object with
+`code`, `path`, and `message` to standard error. A failed report write leaves the journal in place
+for recovery.
 
 ## Record reviewed migration issues
 
