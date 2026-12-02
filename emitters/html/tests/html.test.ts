@@ -8,17 +8,7 @@ import { expect, test } from "vite-plus/test";
 
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
-
-const CSS = `
-/**
- * @component button - The primary action control.
- * @annotation 1 - Keyboard focus stays visible.
- * @ref 1
- * @modifier -color-secondary — A lower-emphasis action.
- */
-.button { color: red; }
-.button.-color-secondary { color: blue; }
-`;
+import { CSS } from "./html-fixture.ts";
 
 test.each(["plain", "markdown"] as const)(
   "renders structured HTML links in %s prose with nested output paths",
@@ -520,20 +510,6 @@ test("escaped inline openers lose one backslash outside protected code", () => {
   expect(plain).toContain(String.raw`{@link inline}`);
   expect(plain).toContain(String.raw`    {@link indented}`);
   expect(plain).toContain(String.raw`\{@link fenced}`);
-});
-
-test("renderPage produces a standalone, escaped HTML document", () => {
-  const [button] = parseCssDocs(CSS);
-  const html = renderPage(button);
-  expect(html.startsWith("<!doctype html>")).toBe(true);
-  expect(html).toContain("<style>"); // self-contained styling
-  expect(html).toContain('<link rel="icon" href="data:image/svg+xml;base64,'); // embedded favicon
-  expect(html).toContain("<code>.button</code>");
-  expect(html).toContain("<h2>Modifiers</h2>");
-  expect(html).toContain(".-color-secondary");
-  expect(html).toContain("<h2>Annotations</h2>");
-  expect(html).toContain("Keyboard focus stays visible.");
-  expect(html).toContain("<strong>Refs:</strong>");
 });
 
 test("renders declaration, state, and member facets with missing and supplied descriptions", () => {
