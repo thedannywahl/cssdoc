@@ -303,7 +303,7 @@ export type DocSurfaceDeclaration =
   | { kind: "modifier"; name: string; selector: string; documentation: DocModifier }
   | { kind: "part" | "wrapper"; name: string; selector: string; description: string };
 
-/** An authored conditional-support tag (`@container`/`@supports`/`@media`/`@responsive`). */
+/** An authored conditional-support tag (`@container`/`@supports`/`@media`). */
 export interface DocCondition {
   /** Condition kind; responsive tags are represented as media conditions. */
   type: "container" | "supports" | "media";
@@ -406,11 +406,11 @@ export interface ParsedDoc {
   elementDeclarations: CssElementDeclaration[];
   /** `@function` descriptions, keyed by function name (e.g. `--negate`). */
   functions: Map<string, string>;
-  /** `@keyframes`/`@animation` descriptions, keyed by animation name. */
+  /** `@keyframes` descriptions, keyed by animation name. */
   animations: Map<string, string>;
   /** `@layer` descriptions, keyed by layer name. */
   layers: Map<string, string>;
-  /** `@container`/`@supports`/`@media`/`@responsive` authored conditions. */
+  /** `@container`/`@supports`/`@media` authored conditions. */
   conditions: DocCondition[];
   /** `@scope` descriptions, matched against AST-derived CSS scopes during model assembly. */
   scopes: DocScope[];

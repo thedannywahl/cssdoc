@@ -588,9 +588,8 @@ AnimationName :
 
 KeyframesKeyword :
     `@keyframes`
-    `@animation`
 
-// An animation the component exposes (`@keyframes`/`@animation`), derived from the `@keyframes` at-rule.
+// An animation the component exposes (`@keyframes`), derived from the `@keyframes` at-rule.
 KeyframesTag :
     KeyframesKeyword WhiteSpace AnimationName
     KeyframesKeyword WhiteSpace AnimationName WhiteSpace Separator WhiteSpace Description
@@ -624,9 +623,8 @@ SupportsTag :
 
 MediaKeyword :
     `@media`
-    `@responsive`
 
-// Responsive behavior (`@media`/`@responsive`), derived from `@media` conditions.
+// Media conditions the component responds to, derived from `@media` rules.
 MediaTag :
     MediaKeyword WhiteSpace ConditionPrelude
     MediaKeyword WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description

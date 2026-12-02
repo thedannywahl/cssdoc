@@ -282,13 +282,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     description: "Documents a @keyframes animation.",
   },
   {
-    name: "animation",
-    kind: "block",
-    allowMultiple: true,
-    aliasFor: "keyframes",
-    description: "Alias for @keyframes.",
-  },
-  {
     name: "layer",
     kind: "block",
     allowMultiple: true,
@@ -318,13 +311,6 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
     kind: "block",
     allowMultiple: true,
     description: "Documents an @media query the component responds to.",
-  },
-  {
-    name: "responsive",
-    kind: "block",
-    allowMultiple: true,
-    aliasFor: "media",
-    description: "Alias for @media.",
   },
   // Accessibility.
   {

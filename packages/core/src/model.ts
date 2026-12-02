@@ -191,11 +191,11 @@ export interface CssFunction {
   description?: string;
 }
 
-/** An animation the component exposes (`@keyframes` at-rule / `@animation` doc tag). */
+/** An animation the component exposes (`@keyframes` at-rule / doc tag). */
 export interface CssAnimation {
   /** The animation (keyframes) name. */
   name: string;
-  /** Prose from an `@animation`/`@keyframes` doc tag, when authored. */
+  /** Prose from a `@keyframes` doc tag, when authored. */
   description?: string;
 }
 
@@ -215,7 +215,7 @@ export interface CssCondition {
   query: string;
   /** A container name, for `@container` blocks that target a named container. */
   containerName?: string;
-  /** Prose from a `@container`/`@supports`/`@media`/`@responsive` doc tag, when authored. */
+  /** Prose from a `@container`/`@supports`/`@media` doc tag, when authored. */
   description?: string;
 }
 

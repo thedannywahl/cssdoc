@@ -76,7 +76,7 @@ test("host tag severities resolve aliases before overriding configuration", () =
   ).toThrow(/doesn't support tag-scoped severities/u);
 });
 
-test.each(["@category controls", "@noextend"])(
+test.each(["@category controls", "@noextend", "@animation fade", "@responsive screen"])(
   "the removed synonym %s is diagnosed instead of changing the record",
   (legacy) => {
     const css = `/** @component card\n * ${legacy}\n */\n.card {}`;

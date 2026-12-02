@@ -163,7 +163,7 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
 | `@token — <desc>`                                      | General token guidance                                                    | authored               |
 | `@function --<x> — <desc>`                             | A CSS custom function                                                     | `@function` at-rules   |
-| `@keyframes` / `@animation <x> — <desc>`               | An exposed animation                                                      | `@keyframes` at-rules  |
+| `@keyframes <x> — <desc>`                              | An exposed animation                                                      | `@keyframes` at-rules  |
 | `@layer <x> — <desc>`                                  | A cascade layer                                                           | `@layer` at-rules      |
 | `@scope [<prelude>] — <desc>`                          | A CSS scope enclosing the component's rules                               | `@scope` at-rules      |
 | `@container` / `@supports` / `@media <query> — <desc>` | A conditional block                                                       | those at-rules         |
@@ -183,14 +183,14 @@ modifier conventions — see [modifier and state conventions](/guide/config-refe
 | `@member <name>, <name>, …`                            | Declares one or more members from the parent's side                       | authored               |
 | `@members <name>, <name>, …`                           | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |
 
-`@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`/`@animation`, `@layer`, and `@scope`
+`@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`, `@layer`, and `@scope`
 add prose to surfaces found in CSS; they don't create model entries. `@cssproperty` adds property
 documentation to the record and merges it with matching CSS `@property` registrations. Registered
 `@property` definitions without an authored `@cssproperty` description are reported as undocumented
 surfaces. A `@cssstate` subject must be a custom state name, pseudo-class, state-prefixed class, or
 ARIA/data-state attribute selector that matches a selector in the record. Invalid subjects and valid
 subjects with no match are reported separately. `@container`, `@supports`, and
-`@media`/`@responsive` likewise annotate matching CSS condition occurrences. A tag without a matching
+`@media` likewise annotates matching CSS condition occurrences. A tag without a matching
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.
 
