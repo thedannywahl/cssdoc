@@ -67,6 +67,15 @@ test("resolves prose links with source offsets and explicit incomplete or ambigu
     "{@link absent}",
     '{@link url("https://example.com") | Guide}',
   ]);
+  expect(result.links[0].target).toEqual({
+    scope: { kind: "source", sourceKey: "first.css" },
+    kind: "component",
+    name: "card",
+  });
+  expect(result.links[1].target).toEqual({
+    scope: { kind: "workspace" },
+    name: "duplicate",
+  });
   expect(result.links[3].target).toEqual({ url: "https://example.com" });
   expect(result.invalid).toHaveLength(1);
   expect(text.slice(result.invalid[0].start, result.invalid[0].end)).toBe(
@@ -85,7 +94,13 @@ test("resolves provider-qualified and typed member links without accepting unsaf
   const lookup = {
     workspace: { complete: true, sources: [] },
     providers: new Map([
-      ["ui", { complete: true, sources: [{ index: provider, membersComplete: true }] }],
+      [
+        "ui",
+        {
+          complete: true,
+          sources: [{ index: provider, sourceKey: "card.css", membersComplete: true }],
+        },
+      ],
     ]),
   };
   const result = resolveProseLinks(
@@ -97,7 +112,11 @@ test("resolves provider-qualified and typed member links without accepting unsaf
   expect(result.links[0]).toMatchObject({
     label: "action",
     status: "resolved",
-    target: { scope: { kind: "provider", providerId: "ui" }, member: { kind: "slot" } },
+    target: {
+      scope: { kind: "provider", providerId: "ui", sourceKey: "card.css" },
+      kind: "component",
+      member: { kind: "slot" },
+    },
   });
   expect(result.invalid.map((item) => item.error)).toEqual(["invalid-url"]);
 });

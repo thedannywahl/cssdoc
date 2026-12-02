@@ -27,6 +27,7 @@ import {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
+  type ReferenceCandidate,
   type ReferenceLookup,
 } from "./reference.ts";
 
@@ -65,6 +66,40 @@ export interface InvalidProseLink {
   error: string;
 }
 
+/** Retains the uniquely resolved record identity for later destination lookup. */
+function resolvedTarget(
+  reference: CssDocReference,
+  candidate: ReferenceCandidate,
+): CssDocReference {
+  const { sourceKey } = candidate;
+  const scope =
+    sourceKey === undefined
+      ? reference.scope
+      : reference.scope.kind === "provider"
+        ? { ...reference.scope, sourceKey }
+        : { kind: "source" as const, sourceKey };
+  return { ...reference, kind: candidate.record.entry.kind, scope };
+}
+
+/** Resolves a record or member while retaining the identity of a unique match. */
+function resolveProseReference(reference: CssDocReference, lookup: ReferenceLookup) {
+  if (reference.member) {
+    const result = resolveVisibilityMember(reference, lookup);
+    return {
+      status: result.status,
+      target:
+        result.status === "resolved"
+          ? resolvedTarget(reference, result.candidate.record)
+          : reference,
+    };
+  }
+  const result = resolveRecordReference(reference, lookup);
+  return {
+    status: result.status,
+    target: result.status === "resolved" ? resolvedTarget(reference, result.candidate) : reference,
+  };
+}
+
 /** Resolves one parsed tag or retains its invalid syntax for diagnostics. */
 function resolveProseLink(
   text: string,
@@ -87,9 +122,7 @@ function resolveProseLink(
   const parsed = parseReference(link.target.value);
   if (!parsed.ok) return { invalid: { ...range, error: parsed.error } };
   const { reference } = parsed;
-  const result = reference.member
-    ? resolveVisibilityMember(reference, lookup)
-    : resolveRecordReference(reference, lookup);
+  const result = resolveProseReference(reference, lookup);
   if (result.status === "invalid-subject") {
     return { invalid: { ...range, error: result.status } };
   }
@@ -97,7 +130,7 @@ function resolveProseLink(
     link: {
       ...range,
       label: link.label ?? reference.member?.subject.trim() ?? reference.name,
-      target: reference,
+      target: result.target,
       status: result.status,
     },
   };
