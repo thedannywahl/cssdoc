@@ -11,7 +11,11 @@ export const RULE_CATALOG = {
   "alias-requires-canonical": { severity: "warn", applicability: "authoring" },
   "duplicate-record-id": { severity: "error", applicability: "authoring" },
   "duplicate-record-id-cross-kind": { severity: "warn", applicability: "authoring" },
-  "structure-unknown-selector": { severity: "warn", applicability: "authoring" },
+  "structure-unknown-selector": {
+    severity: "warn",
+    applicability: "authoring",
+    tags: ["structure"],
+  },
   "unknown-annotation-ref": { severity: "warn", applicability: "authoring" },
   "readonly-redefinition": { severity: "warn", applicability: "authoring" },
   "sealed-reset-value": { severity: "warn", applicability: "authoring" },
@@ -48,7 +52,7 @@ export const RULE_CATALOG = {
       "affects",
     ],
   },
-  "inheritance-cycle": { severity: "error", applicability: "authoring" },
+  "inheritance-cycle": { severity: "error", applicability: "authoring", tags: ["extends"] },
   "conflicting-annotation-definition": {
     severity: "error",
     applicability: "authoring",

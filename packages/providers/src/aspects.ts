@@ -861,6 +861,7 @@ function structureClassDiagnostics(node: StructureNode, context: StructureValida
         "structure-unknown-selector",
         `${AT_CHAR}structure references "${DOT_CHAR}${className}", which isn't the component class or a documented member (add it, or list it under ruleOptions.structureIgnore).`,
         { maskedName: className },
+        "structure",
       ),
     );
   }

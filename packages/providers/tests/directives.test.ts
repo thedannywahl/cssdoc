@@ -69,6 +69,8 @@ test.each([
   ["modifier-guidance-mismatch", "remarks"],
   ["public-ref-to-private-annotation", "ref"],
   ["record-deprecation-requires-replacement", "deprecated"],
+  ["inheritance-cycle", "extends"],
+  ["structure-unknown-selector", "structure"],
 ] as const)("%s accepts its authored tag scope", (rule, tag) => {
   const source = `/* cssdoc-disable-next-line ${rule}(${tag}) */\n.card {}`;
   expect(applyDirectives([diagnostic(rule, 2, tag)], source)).toEqual([]);
