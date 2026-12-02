@@ -1181,8 +1181,8 @@ test("record deprecation replacement requirements are opt-in and use the authore
   expect(
     diagnostics
       .filter((diagnostic) => diagnostic.rule === "record-deprecation-requires-replacement")
-      .map((diagnostic) => diagnostic.record),
-  ).toEqual(["legacy"]);
+      .map(({ record, tag }) => ({ record, tag })),
+  ).toEqual([{ record: "legacy", tag: "deprecated" }]);
 });
 
 test("unclosed Markdown fences are opt-in and point to the authored prose block", () => {

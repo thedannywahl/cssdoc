@@ -639,6 +639,7 @@ function recordDeprecationDiagnostic(info: RecordInfo): Diagnostic | undefined {
   return warn({
     aspect: "record",
     rule: "record-deprecation-requires-replacement",
+    tag: "deprecated",
     message: `Deprecated record "${info.entry.name}" doesn't identify a replacement.`,
     record: info.entry.name,
     span: tag.span ?? info.docCommentSpan ?? info.span,

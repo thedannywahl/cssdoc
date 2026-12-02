@@ -68,6 +68,7 @@ test.each([
   ["property-descriptor-conflict", "cssproperty"],
   ["modifier-guidance-mismatch", "remarks"],
   ["public-ref-to-private-annotation", "ref"],
+  ["record-deprecation-requires-replacement", "deprecated"],
 ] as const)("%s accepts its authored tag scope", (rule, tag) => {
   const source = `/* cssdoc-disable-next-line ${rule}(${tag}) */\n.card {}`;
   expect(applyDirectives([diagnostic(rule, 2, tag)], source)).toEqual([]);
@@ -79,6 +80,16 @@ test.each([
     )?.tags,
   ).toEqual([tag]);
 });
+
+test.each(["missing-membership-reciprocity", "restricted-member-outside-structure"] as const)(
+  "%s accepts both membership tag scopes",
+  (rule) => {
+    const source = `/* cssdoc-disable-next-line ${rule}(member, memberOf) */\n.card {}`;
+    expect(
+      applyDirectives([diagnostic(rule, 2, "member"), diagnostic(rule, 2, "memberOf")], source),
+    ).toEqual([]);
+  },
+);
 
 test("legacy rule names require migration rather than suppressing diagnostics", () => {
   const source = ["/* cssdoc-disable-next-line private-member-orphaned */", ".tabs {}"].join("\n");
