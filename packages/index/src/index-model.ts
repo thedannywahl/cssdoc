@@ -15,7 +15,7 @@ import {
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   ModifierMatcher,
-  parseCssDocs,
+  parseCssDocsWithPartNames,
   resolveModifierConvention,
   splitModifierArg,
 } from "@cssdoc/core";
@@ -355,7 +355,7 @@ export function createIndex(
   const modifierConvention =
     options.configuration?.modifierConvention ?? options.modifierConvention;
   const matcher = new ModifierMatcher(resolveModifierConvention(modifierConvention));
-  const entries = parseCssDocs(css, {
+  const { entries, partNames } = parseCssDocsWithPartNames(css, {
     configuration: options.configuration,
     modifierConvention,
     parse: options.parse,
@@ -365,9 +365,10 @@ export function createIndex(
   const root = (options.parse ?? parsePostcss)(css);
   const builds = collectBuilds(root, css, entries, matcher, options.configuration);
 
-  const records = entries.map((entry) =>
-    recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
-  );
+  const records = entries.map((entry, index) => ({
+    ...recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
+    cssPartNames: partNames[index],
+  }));
 
   // The custom-property value graph, for dev-tools-style `var()` resolution: seed each `@property`'s
   // `initial-value`, then let plain `--x: value` declarations (the actual assignments) win.

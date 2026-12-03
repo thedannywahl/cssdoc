@@ -1,4 +1,4 @@
-import { selectorPartClassNames, splitAstPartArg } from "@cssdoc/core";
+import { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "@cssdoc/core";
 import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -81,14 +81,8 @@ function ambiguousPartDiagnostic(
   span: Diagnostic["span"],
 ): Diagnostic | undefined {
   const classes = new Set(selectorPartClassNames(selector));
-  const candidates = info.entry.parts.filter(
-    (part) =>
-      classes.has(part.name) ||
-      (part.selector !== undefined &&
-        selectorPartClassNames(part.selector).length > 0 &&
-        matchSelectorSubject(part.selector, [selector], "part") === "found"),
-  );
-  if (candidates.length < 2) return undefined;
+  const partNames = info.cssPartNames ?? info.entry.parts.map((part) => part.name);
+  if (partNames.filter((name) => classes.has(name)).length < 2) return undefined;
   return warn({
     aspect: "part",
     rule: "ambiguous-surface",
@@ -107,7 +101,7 @@ function authoredPartDiagnostic(
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
   if (subjectStatus === "unsupported") return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
-  if (subjectStatus === "invalid") {
+  if (subjectStatus === "invalid" || isStandalonePartUnion(selector)) {
     return warn({
       aspect: "part",
       rule: "invalid-surface-subject",

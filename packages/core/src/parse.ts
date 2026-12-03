@@ -53,7 +53,7 @@ import {
   entryConsumedTokens,
   applyWrapperDescriptions,
 } from "./parse/surfaces.ts";
-import { selectorPartCandidates } from "./part-identity.ts";
+import { isStandalonePartUnion, selectorPartCandidates } from "./part-identity.ts";
 import { segmentCssDocRecords } from "./record-segments.ts";
 import {
   createSelectorSubjectMatcher,
@@ -183,7 +183,7 @@ function buildEntry(
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
   source?: CssSource,
-): CssDocEntry {
+): { entry: CssDocEntry; partNames: readonly string[] } {
   const className = inferEntryClass(name, doc, nodes);
   const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");
@@ -206,6 +206,7 @@ function buildEntry(
     inlineMode,
     ownScopeEligible,
   });
+  const partNames = [...acc.parts.keys()];
   const matchSurface = createSelectorSubjectMatcher(acc.selectors);
   const selectedDoc = selectUniqueSurfaceDeclarations(doc, acc, matcher, matchSurface);
   mergeAuthoredModifiers(selectedDoc, acc, matcher, inlineMode, matchSurface);
@@ -221,7 +222,7 @@ function buildEntry(
   mergeDirectDescriptions(selectedDoc.layers, acc.layers);
   mergeConditionDescriptions(selectedDoc, acc);
   mergeScopeDescriptions(selectedDoc, acc);
-  return assembleEntry(name, selectedDoc, acc, source);
+  return { entry: assembleEntry(name, selectedDoc, acc, source), partNames };
 }
 
 /** Resolves a part declaration against its CSS-derived candidates. */
@@ -230,6 +231,7 @@ function reconcilePartDeclaration(
   partNames: Pick<ReadonlySet<string>, "has">,
 ): DocSurfaceDeclaration | undefined {
   if (authored.kind !== "part") return authored;
+  if (isStandalonePartUnion(authored.selector)) return undefined;
   const candidates = selectorPartCandidates(authored.selector, partNames);
   if (candidates.length > 1) return undefined;
   return candidates.length === 1 && authored.explicitName === undefined
@@ -719,11 +721,19 @@ function collectDocRecords(
  * ```
  */
 export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEntry[] {
+  return parseCssDocsWithPartNames(css, options).entries;
+}
+
+/** Parses the model and preserves the CSS-derived part identities before authored aliases. */
+export function parseCssDocsWithPartNames(
+  css: string,
+  options: ParseOptions = {},
+): { entries: CssDocEntry[]; partNames: ReadonlyArray<readonly string[]> } {
   const configuration = options.configuration ?? new CssDocConfiguration();
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );
-  const entries = collectDocRecords(css, configuration, options).map((record) =>
+  const records = collectDocRecords(css, configuration, options).map((record) =>
     buildEntry(
       record.name,
       record.doc,
@@ -733,9 +743,13 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
       record.source,
     ),
   );
-  return options.deferInheritance
-    ? entries
-    : resolveDocumentationInheritance(entries, configuration);
+  const entries = records.map((record) => record.entry);
+  return {
+    entries: options.deferInheritance
+      ? entries
+      : resolveDocumentationInheritance(entries, configuration),
+    partNames: records.map((record) => record.partNames),
+  };
 }
 
 export { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "./parse/scope.ts";

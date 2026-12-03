@@ -38,6 +38,24 @@ export function selectorPartCandidates(
   return [...new Set(selectorPartClassNames(selector))].filter((name) => names.has(name));
 }
 
+/** A bare `:is()` can refer to multiple parts rather than one authored part. */
+export function isStandalonePartUnion(selector: string): boolean {
+  try {
+    const ast = parse(selector, {
+      context: "selector",
+      onParseError(error) {
+        throw error;
+      },
+    });
+    if (ast.type !== "Selector" || ast.children.size !== 1) return false;
+    const node = ast.children.first;
+    return node?.type === "PseudoClassSelector" && ident.decode(node.name).toLowerCase() === "is";
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
+
 /** Returns the first class in a subject's final compound, or its existing non-class name. */
 export function selectorPartName(selector: string): string {
   const fallback = deriveSelectorName(finalSelectorCompound(selector) || selector);

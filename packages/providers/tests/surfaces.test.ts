@@ -219,16 +219,32 @@ test("part identity ignores classes in ancestor compounds and repeated class sel
   );
 });
 
-test("reports a compound ambiguity when an individual part has an explicit alias", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part .card__icon {@as glyph} - Icon.
+test.each([".card__icon", ".active.card__icon"])(
+  "reports a compound ambiguity when an individual part has an explicit alias on %s",
+  (aliasedSelector) => {
+    const indexed = createIndex(`/** @component card - A card.
+ * @part ${aliasedSelector} {@as glyph} - Icon.
  * @part .card__icon.card__label - Ambiguous.
  */
 .card {}
-.card__icon {}
+${aliasedSelector} {}
 .card__label {}
 .card__icon.card__label {}`);
-  expect(lintModel(indexed)).toContainEqual(
+    expect(lintModel(indexed)).toContainEqual(
+      expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
+    );
+  },
+);
+
+test("a shared state class on an alias doesn't make another part ambiguous", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .active.card__icon {@as glyph} - Icon.
+ * @part .active.card__label - Label.
+ */
+.card {}
+.active.card__icon {}
+.active.card__label {}`);
+  expect(lintModel(indexed)).not.toContainEqual(
     expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
   );
 });

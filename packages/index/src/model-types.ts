@@ -216,6 +216,8 @@ export interface RecordInfo {
   selectorText: string;
   /** Individual source selectors, when source CSS is available. */
   selectorSources?: readonly string[];
+  /** Class-based part identities collected from CSS before authored aliases are applied. */
+  cssPartNames?: readonly string[];
   /** Distinct values seen for each property declared inside this record's rules. */
   propertyValues: Map<string, Set<string>>;
   /** Declarations that include reset-like keywords (`unset`/`initial`/`inherit`/`revert`). */
