@@ -501,11 +501,10 @@ function authoredAtRuleSurfaceDiagnostic(
   info: RecordInfo,
   tag: AuthoredRecordTag,
   lookup: ReferenceLookup,
+  subject: string,
 ): Diagnostic | undefined {
   if (!isAtRuleSurfaceTag(tag)) return undefined;
   const { canonicalName: surface } = tag;
-  const subject = tag.argument.trim();
-  if (!subject) return undefined;
   const span = tag.span ?? info.docCommentSpan ?? info.span;
   if (surface === "function" && CSSDOC_CUSTOM_FUNCTION_PREFIX.exec(subject)?.[0] !== subject) {
     return atRuleSurfaceDiagnostic(
@@ -526,6 +525,18 @@ function authoredAtRuleSurfaceDiagnostic(
     lookup,
   );
   return atRuleSurfaceResolutionDiagnostic(resolution, info, surface, subject, span);
+}
+
+/** Validates each documented layer separately while sharing the tag's source span. */
+function authoredAtRuleSurfaceDiagnostics(info: RecordInfo, lookup: ReferenceLookup): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    if (!isAtRuleSurfaceTag(tag) || !tag.argument.trim()) return [];
+    const subjects = tag.canonicalName === "layer" ? tag.argument.split(",") : [tag.argument];
+    return subjects.flatMap((subject) => {
+      const diagnostic = authoredAtRuleSurfaceDiagnostic(info, tag, lookup, subject.trim());
+      return diagnostic ? [diagnostic] : [];
+    });
+  });
 }
 
 /** Reports AST-derived at-rule surfaces that lack an authored description. */
@@ -608,7 +619,7 @@ export function createRecordSurfaceDiagnostics(
     ...undocumentedPseudoElementDiagnostics(info),
     ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
     ...undocumentedStateDiagnostics(info),
-    ...authoredSurfaceDiagnostics(info, atRuleLookup, authoredAtRuleSurfaceDiagnostic),
+    ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
     ...undocumentedAtRuleSurfaceDiagnostics(info),
     ...undocumentedCssPropertyDiagnostics(info),
   ];

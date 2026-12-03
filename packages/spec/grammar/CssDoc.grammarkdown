@@ -567,9 +567,13 @@ KeyframesTag :
     KeyframesKeyword WhiteSpace AnimationName WhiteSpace Separator WhiteSpace Description
 
 // A cascade layer (`@layer`), derived from `@layer` names.
+LayerNameList :
+    LayerName
+    LayerNameList WhiteSpace? `,` WhiteSpace? LayerName
+
 LayerTag :
-    `@layer` WhiteSpace LayerName
-    `@layer` WhiteSpace LayerName WhiteSpace Separator WhiteSpace Description
+    `@layer` WhiteSpace LayerNameList
+    `@layer` WhiteSpace LayerNameList WhiteSpace Separator WhiteSpace Description
 
 ScopePrelude ::
     > a CSS scope root selector list, optionally followed by a limit selector list

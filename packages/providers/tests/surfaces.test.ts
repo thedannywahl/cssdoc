@@ -225,7 +225,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
     createIndex(`/** @component spinner - A spinner.
  * @function spin - Invalid function.
  * @keyframes fade-in, fade-out - Invalid animation.
- * @layer components, utilities - Invalid layer.
+ * @layer components, - Invalid layer.
  */
 .spinner {}`),
   );
@@ -258,6 +258,23 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
     "function",
     "keyframes",
     "layer",
+  ]);
+});
+
+test("validates and documents each layer in a comma-separated subject", () => {
+  const index = createIndex(`/** @component card - A card.
+ * @layer theme.dark, theme.light - Themes.
+ * @layer missing, theme.extra - Missing and present.
+ */
+@layer theme.dark, theme.light, theme.extra;
+.card {}`);
+  const diagnostics = lintModel(index).filter(({ tag }) => tag === "layer");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["surface-not-found"]);
+  expect(diagnostics[0].message).toContain('"missing"');
+  expect(index.entries[0].layers.map(({ name, description }) => [name, description])).toEqual([
+    ["theme.dark", "Themes."],
+    ["theme.extra", "Missing and present."],
+    ["theme.light", "Themes."],
   ]);
 });
 
