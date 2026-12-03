@@ -84,7 +84,7 @@ export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustom
     add(stripDot(entry.className), entry.summary);
     for (const m of entry.modifiers) {
       add(
-        `-${m.name.startsWith("-") ? m.name.slice(1) : m.name}`,
+        m.name,
         [m.description, m.deprecated && "(deprecated)"].filter(Boolean).join(" ") || undefined,
       );
     }

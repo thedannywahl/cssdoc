@@ -35,6 +35,15 @@ test("htmlCustomData exposes component classes and modifiers as class values", (
   expect(values).toEqual(expect.arrayContaining(["button", "-color-secondary"]));
 });
 
+test("htmlCustomData preserves AST-derived BEM modifier class names", () => {
+  const bem = createIndex(`/** @component card */
+.card {}
+.card--large {}`);
+  const values = htmlCustomData(bem).globalAttributes[0].values.map(({ name }) => name);
+  expect(values).toContain("card--large");
+  expect(values).not.toContain("-card--large");
+});
+
 test("custom data omits internal records and private link identities", () => {
   const entry = index.entries[0];
   const privateIndex = indexFromEntries([
@@ -90,7 +99,7 @@ test("formats optional property details, deprecated modifiers, and duplicate cla
   ]);
   expect(htmlCustomData(varied).globalAttributes[0].values).toEqual([
     { name: "[data-button]", description: "The primary action control." },
-    { name: "-primary", description: undefined },
+    { name: "primary", description: undefined },
     { name: "-old", description: "Use primary (deprecated)" },
   ]);
 });
