@@ -46,7 +46,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -182,11 +182,20 @@ test("project diagnostics resolve source-qualified references against unsaved si
     );
     writeFileSync(base, "/** @component renamed */\n.renamed {}");
     expectMatchingCliReference(publications.at(-1), dir);
-    writeFileSync(base, "/** @component base */\n.base {}");
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri: baseUri } });
+    await client.sendNotification("textDocument/didChange", {
+      textDocument: { uri: baseUri, version: 2 },
+      contentChanges: [{ text: "/** @component base */\n.base {}" }],
+    });
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", false),
     );
+    writeFileSync(base, "/** @component base */\n.base {}");
+    publications.length = 0;
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: baseUri } });
+    await vi.waitFor(() => {
+      expect(publications.length).toBeGreaterThan(0);
+      expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
+    });
     expect(forget).toHaveBeenCalledWith(base);
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: childUri } });
     await client.sendRequest("shutdown");
@@ -417,16 +426,18 @@ test("content refresh rebuilds only the affected project scope", async () => {
   const betaDir = join(dir, "beta");
   mkdirSync(alphaDir);
   mkdirSync(betaDir);
-  const alphaConfig = join(alphaDir, "cssdoc.json");
-  const betaConfig = join(betaDir, "cssdoc.json");
   const alpha = join(alphaDir, "style.css");
   const beta = join(betaDir, "style.css");
   const alphaUri = pathToFileURL(alpha).href;
   const betaUri = pathToFileURL(beta).href;
   const alphaText = "/** @component alpha */\n.alpha {}";
   const betaText = "/** @component beta */\n.beta {}";
-  writeFileSync(alphaConfig, '{"configVersion": 1, "sources": ["*.css"]}');
-  writeFileSync(betaConfig, '{"configVersion": 1, "sources": ["*.css"]}');
+  writeFileSync(join(alphaDir, "vendor.scss"), "/** @component shared */\n.shared {}");
+  writeFileSync(
+    join(alphaDir, "cssdoc.json"),
+    '{"configVersion":1,"sources":["*.css"],"providers":[{"id":"vendor","path":"./vendor.scss"}]}',
+  );
+  writeFileSync(join(betaDir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(alpha, alphaText);
   writeFileSync(beta, betaText);
   const resolve = vi.spyOn(configApi, "resolveProviders");
@@ -465,13 +476,8 @@ test("content refresh rebuilds only the affected project scope", async () => {
       textDocument: { uri: alphaUri, version: 2 },
       contentChanges: [{ text: "/** @component alpha-updated */\n.alpha-updated {}" }],
     });
-    await vi.waitFor(() =>
-      expect(resolve).toHaveBeenCalledWith(
-        expect.objectContaining({ filePath: alphaConfig }),
-        expect.anything(),
-      ),
-    );
-    expect(resolve.mock.calls.map(([config]) => config.filePath)).toEqual([alphaConfig]);
+    await vi.waitFor(() => expect(publications).toContain(alphaUri));
+    expect(resolve).not.toHaveBeenCalled();
     await delay(200);
     expect(publications.filter((uri) => uri === alphaUri)).toHaveLength(1);
     expect(publications.filter((uri) => uri === betaUri)).toHaveLength(0);

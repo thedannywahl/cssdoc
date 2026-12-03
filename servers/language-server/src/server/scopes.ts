@@ -34,9 +34,17 @@ interface ScopeContext {
   console: { warn: (message: string) => void; error: (message: string) => void };
 }
 
+/** Immutable configuration and provider inputs for a scope. */
+interface ScopeInputs {
+  configuration: CssDocConfiguration;
+  providers: ReturnType<typeof resolveProviders>;
+}
+
 /** Builds scopes while retaining live document and configuration callbacks. */
 export class ScopeBuilder {
   private readonly context: ScopeContext;
+
+  private readonly inputs = new WeakMap<CssDocConfigFile, Map<string, ScopeInputs>>();
 
   constructor(context: ScopeContext) {
     this.context = context;
@@ -128,11 +136,25 @@ export class ScopeBuilder {
     }
   }
 
-  createScope(group: ScopeGroup): ConfigScope {
-    this.context.reportConfigErrors(group.configFile);
+  private scopeInputs(group: ScopeGroup, reuseInputs: boolean): ScopeInputs {
+    const root = group.workspaceRoot ?? "";
+    const cached = reuseInputs ? this.inputs.get(group.configFile)?.get(root) : undefined;
+    if (cached) return cached;
+    this.inputs.get(group.configFile)?.delete(root);
     const configuration = group.configFile.toConfiguration();
-    const index = this.groupIndex(group, configuration);
     const providers = this.groupProviders(group);
+    if (providers.complete) {
+      const byRoot = this.inputs.get(group.configFile) ?? new Map<string, ScopeInputs>();
+      byRoot.set(root, { configuration, providers });
+      this.inputs.set(group.configFile, byRoot);
+    }
+    return { configuration, providers };
+  }
+
+  createScope(group: ScopeGroup, reuseInputs = false): ConfigScope {
+    this.context.reportConfigErrors(group.configFile);
+    const { configuration, providers } = this.scopeInputs(group, reuseInputs);
+    const index = this.groupIndex(group, configuration);
     for (const message of providers.messages) this.context.console.warn(message);
     const siblingIndex =
       providers.entries.length > 0

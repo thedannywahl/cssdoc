@@ -35,7 +35,7 @@ import {
 } from "vscode-languageserver/node";
 
 import { registerFeatures } from "./server/features.ts";
-import { fsPathOf } from "./server/paths.ts";
+import { documentOverrides, fsPathOf } from "./server/paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
 import {
   canRefreshConfigScope,
@@ -73,6 +73,17 @@ class LanguageServer {
   >();
 
   private readonly loadProject = createProjectLoader();
+
+  private readonly scopeBuilder = new ScopeBuilder({
+    loadProject: this.loadProject,
+    documentOverrides: () => this.documentOverrides(),
+    reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
+    readIndexable: (path) => this.readIndexable(path),
+    optionsFor: (root) => this.optionsFor(root),
+    providerInputs: this.providerInputs,
+    reportConfigErrors: (config) => this.reportConfigErrors(config),
+    console: this.connection.console,
+  });
 
   private readonly reportedConfigErrors = new Map<string, string>();
 
@@ -266,23 +277,12 @@ class LanguageServer {
     groups: Map<string, ScopeGroup>,
     rebuildAll: boolean,
     affectedKeys: Set<string>,
+    reuseInputs: boolean,
   ): void => {
     for (const [key, group] of groups) {
       if (!this.scopeCache.has(key)) affectedKeys.add(key);
       if (rebuildAll || affectedKeys.has(key)) {
-        this.scopeCache.set(
-          key,
-          new ScopeBuilder({
-            loadProject: this.loadProject,
-            documentOverrides: () => this.documentOverrides(),
-            reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
-            readIndexable: this.readIndexable,
-            optionsFor: this.optionsFor,
-            providerInputs: this.providerInputs,
-            reportConfigErrors: (config) => this.reportConfigErrors(config),
-            console: this.connection.console,
-          }).createScope(group),
-        );
+        this.scopeCache.set(key, this.scopeBuilder.createScope(group, reuseInputs));
       }
     }
     for (const key of this.scopeCache.keys()) {
@@ -303,7 +303,10 @@ class LanguageServer {
     }
   };
 
-  private readonly rebuild = (affectedPaths?: readonly string[]): Set<string> => {
+  private readonly rebuild = (
+    affectedPaths?: readonly string[],
+    reuseInputs = false,
+  ): Set<string> => {
     // Group the documented CSS by the nearest `cssdoc.json` (walking up per file), so a monorepo with
     // a config per package gets one scope per config — each with its own convention/severities/naming.
     const groups = new Map<string, ScopeGroup>();
@@ -321,7 +324,7 @@ class LanguageServer {
       this.watchChangeContext(),
     );
     this.scopeKeys = new Set(groups.keys());
-    this.updateScopeCache(groups, rebuildAll, affectedKeys);
+    this.updateScopeCache(groups, rebuildAll, affectedKeys, reuseInputs && !rebuildAll);
     this.service.setScopes([...groups.keys()].map((key) => this.scopeCache.get(key)!));
     this.cleanInactiveConfigState(groups);
     return rebuildAll ? new Set(groups.keys()) : affectedKeys;
@@ -392,14 +395,8 @@ class LanguageServer {
     }
   }
 
-  /** Collects live source text without retaining closed documents. */
   private documentOverrides(): Map<string, string> {
-    const overrides = new Map<string, string>();
-    for (const document of this.documents.all()) {
-      const file = fsPathOf(document.uri);
-      if (file) overrides.set(file, document.getText());
-    }
-    return overrides;
+    return documentOverrides(this.documents.all());
   }
 
   private discoverProjectFiles(): string[] {
@@ -481,7 +478,11 @@ class LanguageServer {
       this.refreshWatcherRegistration = false;
       this.refreshPaths.clear();
       if (needsDiscovery) this.discover();
-      const affectedScopes = this.rebuild(pathsToRefresh);
+      const reuseInputs =
+        !needsDiscovery &&
+        pathsToRefresh !== undefined &&
+        pathsToRefresh.every((path) => !mayBeProvider(this.watchChangeContext(), path));
+      const affectedScopes = this.rebuild(pathsToRefresh, reuseInputs);
       if (needsWatcherRegistration) void this.registerWatchers();
       for (const doc of this.documents.all()) {
         const path = fsPathOf(doc.uri);
