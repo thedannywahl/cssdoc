@@ -14,18 +14,21 @@ const props = defineProps<{
   assignedValue: string | undefined;
   mdnUrlForType?: typeof defaultMdnUrlForType;
 }>();
+const initialValue = computed(() => {
+  const { property } = props;
+  if ("initialValue" in property) return property.initialValue;
+  return "defaultValue" in property ? property.defaultValue : undefined;
+});
 const resolvedValue = computed(() => {
-  const { assignedValue, property } = props;
-  return assignedValue && assignedValue !== property.defaultValue?.trim()
-    ? assignedValue
-    : undefined;
+  const { assignedValue } = props;
+  return assignedValue && assignedValue !== initialValue.value?.trim() ? assignedValue : undefined;
 });
 const metadata = computed(() =>
   [
     {
-      value: props.property.defaultValue,
+      value: initialValue.value,
       className: "pg__meta",
-      text: `default ${props.property.defaultValue}`,
+      text: `${"initialValue" in props.property ? "initial" : "default"} ${initialValue.value}`,
     },
     {
       value: resolvedValue.value,

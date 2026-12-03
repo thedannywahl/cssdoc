@@ -17,7 +17,7 @@ test("renders declared and consumed properties only when present", async () => {
   await wrapper.setProps({
     entry: {
       ...entry,
-      cssPropertiesDeclared: [{ name: "--size", defaultValue: "1rem" }, { name: "--color" }],
+      cssPropertiesDeclared: [{ name: "--size", initialValue: "1rem" }, { name: "--color" }],
       cssPropertiesConsumed: [{ name: "--theme" }, { name: "--spacing" }],
     },
   });
