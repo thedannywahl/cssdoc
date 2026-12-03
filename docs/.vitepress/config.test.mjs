@@ -22,6 +22,10 @@ test("the site disables live announcements for version banners", () => {
   expect(config.themeConfig.banner.role).toBe(false);
 });
 
+test("the docs build checks dead links", () => {
+  expect(config.ignoreDeadLinks).toBe(false);
+});
+
 test("current and preview docs use their own trees and workspace API routes", () => {
   expect(config.rewrites("docs/src/guide/playground.md")).toBe("0.20/guide/playground.md");
   expect(config.rewrites("docs/src/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(

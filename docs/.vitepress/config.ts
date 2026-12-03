@@ -154,7 +154,7 @@ const config: VitepressConfigInterface & {
   };
 } = {
   base,
-  ignoreDeadLinks: true,
+  ignoreDeadLinks: false,
   locales: {
     root: { lang: "en-US", label: "English" },
   },

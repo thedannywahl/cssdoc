@@ -91,6 +91,7 @@ describe("createSidebars guide navigation", () => {
       find(find(sidebar, "Publish and export")?.items ?? [], "Publish alongside TypeDoc")?.link,
     ).toBe("/guide/publish-with-typedoc");
     expect(find(sidebar, "Configure cssdoc")?.link).toBe("/guide/config");
+    expect(find(sidebar, "Migrate to 1.0")?.link).toBe("/guide/migrating-to-1");
     expect(find(sidebar, "API")?.link).toBe("/api/");
     expect(find(sidebar, "Reference")?.link).toBe("/guide/reference");
   });

@@ -12,6 +12,7 @@ const guides: SidebarItem[] = [
     items: [
       { text: "What is cssdoc?", link: "/guide/introduction" },
       { text: "Getting started", link: "/guide/getting-started" },
+      { text: "Migrate to 1.0", link: "/guide/migrating-to-1" },
     ],
   },
   {
