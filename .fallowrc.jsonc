@@ -269,6 +269,7 @@
         "patterns": [
           "packages/core/src/grammar.ts",
           "packages/core/src/grammar-captures.ts",
+          "packages/core/src/grammar-model.ts",
           "packages/core/src/grammar-structure.ts",
           "packages/core/src/blocks.ts",
           "packages/core/src/structure-boundaries.ts",
