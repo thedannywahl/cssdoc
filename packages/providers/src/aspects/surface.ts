@@ -1,3 +1,4 @@
+import { identifierKey } from "@cssdoc/core/selectors";
 import {
   memberKey,
   resolveNamedMemberReference,
@@ -19,6 +20,7 @@ import {
   PAREN_OPEN_CHAR,
 } from "@cssdoc/regex";
 
+import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 
@@ -33,7 +35,7 @@ function authoredCssPartDiagnostic(
   tag: AuthoredRecordTag,
   lookup: ReferenceLookup,
 ): Diagnostic | undefined {
-  const name = tag.argument.trim();
+  const name = headerArgumentWithoutMetadata(tag);
   if (tag.canonicalName !== "csspart" || !tag.known || !tag.enabled || !tag.hasDivider || !name) {
     return undefined;
   }
@@ -140,6 +142,23 @@ function undocumentedCssPartDiagnostics(info: RecordInfo): Diagnostic[] {
     memberKind: "shadow-part",
     aspect: "css-part",
     tag: "csspart",
+    hasPrivateDescription: (name) =>
+      (info.authoredDocTags ?? []).some(
+        (tag) =>
+          tag.canonicalName === "csspart" &&
+          tag.known &&
+          tag.enabled &&
+          tag.hasDivider &&
+          Boolean(tag.prose?.text.trim()) &&
+          tag.headerMetadata.some(
+            (metadata) =>
+              metadata.tag === "private" &&
+              metadata.closed &&
+              metadata.nameEnd === metadata.end - 1,
+          ) &&
+          JSON.stringify(identifierKey(headerArgumentWithoutMetadata(tag), false, false)) ===
+            JSON.stringify(identifierKey(name, false, false)),
+      ),
     message: (name) =>
       `Shadow part "${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${name}${PAREN_CLOSE_CHAR}" of "${info.entry.name}" has no ${AT_CHAR}csspart description.`,
     scaffold: (name) => `${AT_CHAR}csspart ${name} — TODO.`,
@@ -156,11 +175,18 @@ function undocumentedNamedSurfaces(
     tag: string;
     message: (name: string) => string;
     scaffold: (name: string) => string;
+    hasPrivateDescription?: (name: string) => boolean;
   },
 ): Diagnostic[] {
   return members.flatMap((member) => {
     const key = memberKey(options.memberKind, member.name);
-    if (!info.memberSpans.has(key) || member.description?.trim()) return [];
+    if (
+      !info.memberSpans.has(key) ||
+      member.description?.trim() ||
+      options.hasPrivateDescription?.(member.name)
+    ) {
+      return [];
+    }
     return [
       warn({
         aspect: options.aspect,

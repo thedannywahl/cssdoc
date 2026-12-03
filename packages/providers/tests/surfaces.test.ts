@@ -1,5 +1,5 @@
 import { CssDocConfiguration } from "@cssdoc/core";
-import { createIndex } from "@cssdoc/index";
+import { createIndex, projectPublicModel } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -30,6 +30,41 @@ test("undocumented-surface flags a @csspart without a description", () => {
 .switch {}
 .switch::part(thumb) {}`;
   expect(lintModel(createIndex(ok)).map((d) => d.rule)).not.toContain("undocumented-surface");
+});
+
+test("invalid private csspart metadata doesn't cause cascades or expose prose", () => {
+  const shadowIndex = createIndex(`/** @component switch - A toggle.
+ * @csspart thumb {@private} - Secret description.
+ */
+.switch {}
+.switch::part(thumb) {}`);
+  const diagnostics = lintModel(shadowIndex);
+  expect(diagnostics.filter(({ tag }) => tag === "csspart").map(({ rule }) => rule)).toEqual([
+    "invalid-inline-tag",
+  ]);
+  expect(shadowIndex.entries[0].shadowParts).toMatchObject([{ name: "thumb" }]);
+  expect(shadowIndex.entries[0].prose).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ text: "Secret description.", private: true }),
+    ]),
+  );
+  const projected = projectPublicModel(shadowIndex.entries, {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index: shadowIndex }] } }),
+  });
+  expect(JSON.stringify(projected)).not.toContain("Secret description.");
+});
+
+test("private csspart recovery resolves escaped identifiers", () => {
+  const shadowIndex = createIndex(`/** @component switch - A toggle.
+ * @csspart \\74 humb {@private} - Secret description.
+ */
+.switch {}
+.switch::part(thumb) {}`);
+  expect(
+    lintModel(shadowIndex)
+      .filter(({ tag }) => tag === "csspart")
+      .map(({ rule }) => rule),
+  ).toEqual(["invalid-inline-tag"]);
 });
 
 test("surface-not-found flags documented shadow parts absent from CSS", () => {
