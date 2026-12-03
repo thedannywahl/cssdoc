@@ -751,7 +751,7 @@ export function renderIndex(
   if (options.intro) lines.push(safeMarkdownBlock(options.intro), "");
   for (const group of groupEntries(visibleEntries, options.groups)) {
     lines.push(
-      `## ${group.label}`,
+      `## ${escProse(group.label)}`,
       "",
       ...table(
         ["Name", "Class", "Summary"],

@@ -1,7 +1,18 @@
 import { parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { renderEntry } from "../src/render.ts";
+import { renderEntry, renderIndex } from "../src/render.ts";
+
+test("escapes authored group headings on the index page", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @group {{ group }} <script>
+ */
+.card {}`);
+  const page = renderIndex(entries);
+  expect(page).toContain("## &#123;&#123; group }} &lt;script>");
+  expect(page).not.toContain("{{ group }}");
+  expect(page).not.toContain("<script>");
+});
 
 test("renders documentation names with their CSS selectors", () => {
   const [entry] = parseCssDocs(`/** @component button - Button.
