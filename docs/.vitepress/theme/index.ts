@@ -13,10 +13,10 @@ import DocNext from "./DocNext.vue";
 import HomeArchive from "./HomeArchive.vue";
 import HomeCurrent from "./HomeCurrent.vue";
 import HomeNext from "./HomeNext.vue";
+import VersionBanner from "./layouts/VersionBanner.vue";
 import PageArchive from "./PageArchive.vue";
 import PageNext from "./PageNext.vue";
 import { versionLayoutName } from "./version-layout.ts";
-import VersionBanner from "./VersionBanner.vue";
 
 import "./styles/custom.css";
 

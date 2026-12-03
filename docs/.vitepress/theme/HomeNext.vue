@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import VersionBanner from "./VersionBanner.vue";
+import VersionBanner from "./layouts/VersionBanner.vue";
 </script>
 
 <template>
