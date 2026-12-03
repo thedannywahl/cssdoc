@@ -48,7 +48,12 @@ import {
   lintCssDocs,
   lintOptionsForFile,
 } from "@cssdoc/lint-core";
-import { type RuleSeverity, checkClassUsage } from "@cssdoc/providers";
+import {
+  type RuleSeverity,
+  type RuleSeverities,
+  checkClassUsage,
+  resolveRuleSeverities,
+} from "@cssdoc/providers";
 import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
 import css from "@eslint/css";
 import type { JSSyntaxElement, Linter, Rule } from "eslint";
@@ -325,16 +330,23 @@ interface ClassUsageLocation {
   message: string;
 }
 
+/** Shared project index and per-file policy for usage diagnostics. */
+interface UsageContext {
+  index: CssDocIndex;
+  severities: RuleSeverities;
+}
+
 /** Collects class-usage diagnostics from an embedded source document. */
-function classUsageDiagnosticsForSource(source: string, index: CssDocIndex): ClassUsageLocation[] {
-  return scanClassUsages(source).flatMap((site) => classUsageDiagnosticsForSite(site, index));
+function classUsageDiagnosticsForSource(source: string, usage: UsageContext): ClassUsageLocation[] {
+  return scanClassUsages(source).flatMap((site) => classUsageDiagnosticsForSite(site, usage));
 }
 
 /** Checks all class tokens at one component usage site. */
 function classUsageDiagnosticsForSite(
   site: ReturnType<typeof scanClassUsages>[number],
-  index: CssDocIndex,
+  usage: UsageContext,
 ): ClassUsageLocation[] {
+  const { index } = usage;
   const baseToken = site.tokens.find((token) => index.componentForClass(token.token));
   if (!baseToken) return [];
   const tokens = site.tokens.map((token) => token.token);
@@ -345,12 +357,12 @@ function classUsageDiagnosticsForSite(
     baseToken.token,
     tokens,
     site.elementName,
-    index,
+    usage,
   );
   for (const token of site.tokens) {
     if (index.matcher.usageKind(token.token, baseToken.token) === undefined) continue;
     locations.push(
-      ...diagnosticsForToken(token, baseToken.token, token.token, tokens, site.elementName, index),
+      ...diagnosticsForToken(token, baseToken.token, token.token, tokens, site.elementName, usage),
     );
   }
   return locations;
@@ -363,13 +375,15 @@ function diagnosticsForToken(
   token: string,
   tokens: string[],
   elementName: string | undefined,
-  index: CssDocIndex,
+  usage: UsageContext,
 ): ClassUsageLocation[] {
-  return checkClassUsage([{ base, tokens, token, elementName }], index).map((diagnostic) => ({
-    start: location.start,
-    end: location.end,
-    message: `[${diagnostic.rule}] ${diagnostic.message}`,
-  }));
+  return checkClassUsage([{ base, tokens, token, elementName }], usage.index, usage.severities).map(
+    (diagnostic) => ({
+      start: location.start,
+      end: location.end,
+      message: `[${diagnostic.rule}] ${diagnostic.message}`,
+    }),
+  );
 }
 
 /** Describes the JSX attribute fields read by class-usage analysis. */
@@ -416,9 +430,13 @@ function jsxBaseUsageDiagnostics(
   base: string,
   tokens: string[],
   elementName: string | undefined,
-  index: CssDocIndex,
+  usage: UsageContext,
 ): JsxUsageDiagnostic[] {
-  return checkClassUsage([{ base, tokens, token: base, elementName }], index).map((diagnostic) => ({
+  return checkClassUsage(
+    [{ base, tokens, token: base, elementName }],
+    usage.index,
+    usage.severities,
+  ).map((diagnostic) => ({
     node,
     message: `[${diagnostic.rule}] ${diagnostic.message}`,
   }));
@@ -430,7 +448,7 @@ function jsxAttributeUsageDiagnostics(
   base: string,
   tokens: string[],
   elementName: string | undefined,
-  index: CssDocIndex,
+  usage: UsageContext,
 ): JsxUsageDiagnostic[] {
   const diagnostics: JsxUsageDiagnostic[] = [];
   for (const attribute of attributes) {
@@ -438,12 +456,14 @@ function jsxAttributeUsageDiagnostics(
     const value = jsxLiteral(attribute);
     if (!name || name === "class" || name === "className" || value === undefined) continue;
     const token = `${name}="${value}"`;
-    if (!index.matcher.looksLikeUsage(token, base)) continue;
+    if (!usage.index.matcher.looksLikeUsage(token, base)) continue;
     diagnostics.push(
-      ...checkClassUsage([{ base, tokens, token, elementName }], index).map((diagnostic) => ({
-        node: attribute.value ?? attribute,
-        message: `[${diagnostic.rule}] ${diagnostic.message}`,
-      })),
+      ...checkClassUsage([{ base, tokens, token, elementName }], usage.index, usage.severities).map(
+        (diagnostic) => ({
+          node: attribute.value ?? attribute,
+          message: `[${diagnostic.rule}] ${diagnostic.message}`,
+        }),
+      ),
     );
   }
   return diagnostics;
@@ -452,17 +472,17 @@ function jsxAttributeUsageDiagnostics(
 /** Collects component and attribute diagnostics for one JSX element. */
 function jsxElementUsageDiagnostics(
   node: JsxOpeningElement,
-  index: CssDocIndex,
+  usage: UsageContext,
 ): JsxUsageDiagnostic[] {
   const attributes = node.attributes ?? [];
   const tokens = jsxClassTokens(attributes);
-  const base = tokens.find((token) => index.componentForClass(token));
+  const base = tokens.find((token) => usage.index.componentForClass(token));
   if (!base) return [];
   const elementName = jsxTagName(node);
   // The base usage checks `@element` constraints against the host tag.
   return [
-    ...jsxBaseUsageDiagnostics(node, base, tokens, elementName, index),
-    ...jsxAttributeUsageDiagnostics(attributes, base, tokens, elementName, index),
+    ...jsxBaseUsageDiagnostics(node, base, tokens, elementName, usage),
+    ...jsxAttributeUsageDiagnostics(attributes, base, tokens, elementName, usage),
   ];
 }
 
@@ -478,13 +498,17 @@ const validClassUsage: RuleModule = {
     const config = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
     if (config.fileNotFound) return {};
     const index = usageIndex(config);
+    const usage = {
+      index,
+      severities: resolveRuleSeverities(lintOptionsForFile(config, context.filename).rules),
+    };
     const isAttribute = index.matcher.convention.structure === "attribute";
 
     // Attribute conventions (e.g. CUBE `data-variant="ghost"`): inspect JSX element attributes.
     if (isAttribute) {
       return {
         JSXOpeningElement(node: JsxOpeningElement): void {
-          for (const diagnostic of jsxElementUsageDiagnostics(node, index)) {
+          for (const diagnostic of jsxElementUsageDiagnostics(node, usage)) {
             context.report({ node: diagnostic.node, message: diagnostic.message });
           }
         },
@@ -493,7 +517,7 @@ const validClassUsage: RuleModule = {
 
     const reportSourceDiagnostics = (): void => {
       const sc = context.sourceCode;
-      for (const d of classUsageDiagnosticsForSource(sc.text, index)) {
+      for (const d of classUsageDiagnosticsForSource(sc.text, usage)) {
         context.report({
           loc: { start: sc.getLocFromIndex(d.start), end: sc.getLocFromIndex(d.end) },
           message: d.message,

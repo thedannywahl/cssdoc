@@ -117,6 +117,8 @@ export default [
 The usage rule loads the nearest cssdoc project and its providers. Without a governing config, it
 doesn't report class-usage diagnostics. It leaves utility classes alone when no documented component
 class is present.
+The rule respects cssdoc's per-file rule settings, including `off`. ESLint assigns the severity
+configured for `cssdoc/valid-class-usage` to all reports from that rule.
 
 The JS/JSX usage rule also runs through oxlint's `jsPlugins` bridge. The HTML visitor and the CSS
 doc-hygiene rules need ESLint or Stylelint instead.

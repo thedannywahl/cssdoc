@@ -76,6 +76,92 @@ test("JSX className: flags an unknown modifier and a deprecated one on the compo
   ).toBe(true);
 });
 
+test("class usage honors configured rule severities and file overrides", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-severity-"));
+  try {
+    writeFileSync(join(root, "button.css"), "/** @component button */ .button {}");
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        rules: { "unknown-modifier": "off" },
+        overrides: [{ files: "checked.jsx", rules: { "unknown-modifier": "warn" } }],
+      }),
+    );
+    const linter = new Linter({ cwd: root });
+    const config: Linter.Config[] = [
+      {
+        files: ["**/*.jsx"],
+        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+        plugins: { cssdoc: plugin },
+        rules,
+      },
+    ];
+    const code = 'const button = <button className="button button--missing" />;';
+    expect(linter.verify(code, config, join(root, "ignored.jsx"))).toEqual([]);
+    expect(
+      linter.verify(code, config, join(root, "checked.jsx")).map(({ message }) => message),
+    ).toEqual([expect.stringContaining("unknown-modifier")]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("class usage severity policy also applies to HTML and JSX attribute conventions", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-severity-hosts-"));
+  try {
+    writeFileSync(join(root, "button.css"), "/** @component button */ .button {}");
+    const configPath = join(root, "cssdoc.json");
+    const linter = new Linter({ cwd: root });
+    const verifyHtml = () =>
+      linter.verify(
+        '<button class="button button--missing"></button>',
+        [
+          {
+            files: ["**/*.html"],
+            languageOptions: { parser: htmlParser },
+            plugins: { cssdoc: plugin },
+            rules,
+          },
+        ],
+        join(root, "page.html"),
+      );
+    writeFileSync(configPath, JSON.stringify({ configVersion: 1 }));
+    expect(verifyHtml().some(({ message }) => message.includes("unknown-modifier"))).toBe(true);
+    writeFileSync(
+      configPath,
+      JSON.stringify({ configVersion: 1, rules: { "unknown-modifier": "off" } }),
+    );
+    expect(verifyHtml()).toEqual([]);
+    const attributeConfig = {
+      configVersion: 1,
+      modifierConvention: { structure: "attribute", separator: "data-" },
+    };
+    const verifyJsx = () =>
+      linter.verify(
+        'const button = <button className="button" data-variant="missing" />;',
+        [
+          {
+            files: ["**/*.jsx"],
+            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+            plugins: { cssdoc: plugin },
+            rules,
+          },
+        ],
+        join(root, "page.jsx"),
+      );
+    writeFileSync(configPath, JSON.stringify(attributeConfig));
+    expect(verifyJsx().some(({ message }) => message.includes("unknown-modifier"))).toBe(true);
+    writeFileSync(
+      configPath,
+      JSON.stringify({ ...attributeConfig, rules: { "unknown-modifier": "off" } }),
+    );
+    expect(verifyJsx()).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("class usage honors the governing tag vocabulary and updates it after config changes", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-usage-config-"));
   const stylesheet = join(root, "button.css");
