@@ -4,10 +4,10 @@ import { parseCssDocs } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundEntry from "./playground/components/PlaygroundEntry.vue";
-import PlaygroundEntryFacets from "./playground/components/PlaygroundEntryFacets.vue";
-import PlaygroundEntryIntro from "./playground/components/PlaygroundEntryIntro.vue";
-import PlaygroundEntryStructure from "./playground/components/PlaygroundEntryStructure.vue";
+import PlaygroundEntry from "../../.vitepress/theme/playground/components/PlaygroundEntry.vue";
+import PlaygroundEntryFacets from "../../.vitepress/theme/playground/components/PlaygroundEntryFacets.vue";
+import PlaygroundEntryIntro from "../../.vitepress/theme/playground/components/PlaygroundEntryIntro.vue";
+import PlaygroundEntryStructure from "../../.vitepress/theme/playground/components/PlaygroundEntryStructure.vue";
 
 test("passes the entry and assigned values to its three sections", () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];

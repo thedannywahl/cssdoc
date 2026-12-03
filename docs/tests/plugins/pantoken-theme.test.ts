@@ -6,7 +6,12 @@ import postcss, { parse as parsePostcss } from "postcss";
 import { build, type Plugin } from "vite-plus";
 import { describe, expect, test } from "vite-plus/test";
 
-import { expandTheme, pruneTheme, pruneThemeBundle, themeCss } from "./pantoken-theme/index.js";
+import {
+  expandTheme,
+  pruneTheme,
+  pruneThemeBundle,
+  themeCss,
+} from "../../.vitepress/plugins/pantoken-theme/index.js";
 
 const SVG_DATA = /data:image\/svg\+xml,(?<data>[^"]+)/gu;
 const CUSTOM_PROPERTY_REFERENCE = /var\((?<dependency>[^)]+)\)/gu;
@@ -84,7 +89,10 @@ describe("Pantoken theme expansion", () => {
   });
 
   test("keeps the info badge's themed colors and their dependencies after pruning", async () => {
-    const styles = readFileSync(new URL("../theme/styles/custom.css", import.meta.url), "utf8");
+    const styles = readFileSync(
+      new URL("../../.vitepress/theme/styles/custom.css", import.meta.url),
+      "utf8",
+    );
     const expanded = await postcss([expandTheme()]).process(styles, { from: undefined });
     const result = await pruneTheme(expanded.css);
     const tokens = byTheme("rebrand");
@@ -109,7 +117,10 @@ describe("Pantoken theme expansion", () => {
 
 describe("Pantoken theme pruning", () => {
   test("retains only the Aurora stops referenced by the actual docs theme", async () => {
-    const source = readFileSync(new URL("../theme/styles/custom.css", import.meta.url), "utf8");
+    const source = readFileSync(
+      new URL("../../.vitepress/theme/styles/custom.css", import.meta.url),
+      "utf8",
+    );
     const expanded = await postcss([expandTheme()]).process(source, { from: undefined });
     const result = await pruneTheme(expanded.css);
     const names = [...new Set(result.match(/--instui-primitive-color-aurora-aurora\d+/gu))];

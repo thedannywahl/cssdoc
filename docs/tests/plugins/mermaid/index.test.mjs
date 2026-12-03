@@ -1,7 +1,7 @@
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
 
-import { mermaidPlugin } from "./index.js";
+import { mermaidPlugin } from "../../../.vitepress/plugins/mermaid/index.js";
 
 test("turns Mermaid fences into encoded components and preserves other code fences", () => {
   const markdown = new MarkdownExit().use(mermaidPlugin);

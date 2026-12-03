@@ -4,7 +4,7 @@ import { parseCssDocs } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundMembers from "./playground/components/PlaygroundMembers.vue";
+import PlaygroundMembers from "../../.vitepress/theme/playground/components/PlaygroundMembers.vue";
 
 test("groups populated member facets and presents modifier metadata", async () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];

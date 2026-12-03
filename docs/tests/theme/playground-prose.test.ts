@@ -1,7 +1,11 @@
 import { mdnUrlForType } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { block, inline, syntaxHtml as renderSyntax } from "./playground/model/playground-prose.ts";
+import {
+  block,
+  inline,
+  syntaxHtml as renderSyntax,
+} from "../../.vitepress/theme/playground/model/playground-prose.ts";
 
 const syntaxHtml = (syntax: string): string => renderSyntax(syntax, mdnUrlForType);
 

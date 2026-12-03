@@ -4,7 +4,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { computed, nextTick, reactive, ref } from "vue";
 
-import VersionBanner from "./layouts/VersionBanner.vue";
+import VersionBanner from "../../.vitepress/theme/layouts/VersionBanner.vue";
 
 const vitepress = vi.hoisted(() => ({ data: undefined, router: undefined }));
 

@@ -4,8 +4,8 @@ import { parseCssDocs } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundDeclaredProperty from "./playground/components/PlaygroundDeclaredProperty.vue";
-import PlaygroundProperties from "./playground/components/PlaygroundProperties.vue";
+import PlaygroundDeclaredProperty from "../../.vitepress/theme/playground/components/PlaygroundDeclaredProperty.vue";
+import PlaygroundProperties from "../../.vitepress/theme/playground/components/PlaygroundProperties.vue";
 
 test("renders declared and consumed properties only when present", async () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];

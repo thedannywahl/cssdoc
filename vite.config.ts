@@ -28,7 +28,6 @@ const config: UserConfig = mergeConfig(
       // Match the root runner to `vp run test`, including docs tests outside package test directories.
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",
-        "docs/.vitepress/**/*.test.?(c|m)[jt]s?(x)",
         "docs/tests/**/*.test.?(c|m)[jt]s?(x)",
         "scripts/**/*.test.mjs",
       ],

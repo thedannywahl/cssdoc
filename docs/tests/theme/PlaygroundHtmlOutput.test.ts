@@ -4,7 +4,7 @@ import type { Diagnostic } from "@cssdoc/providers";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundHtmlOutput from "./playground/components/PlaygroundHtmlOutput.vue";
+import PlaygroundHtmlOutput from "../../.vitepress/theme/playground/components/PlaygroundHtmlOutput.vue";
 
 test("switches between a clean result and referenced bases with findings", async () => {
   const wrapper = mount(PlaygroundHtmlOutput, { props: { bases: [], diagnostics: [] } });

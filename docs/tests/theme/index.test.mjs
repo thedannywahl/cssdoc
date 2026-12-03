@@ -3,7 +3,7 @@
 import { expect, test, vi } from "vite-plus/test";
 import { createApp } from "vue";
 
-import theme from "./index.ts";
+import theme from "../../.vitepress/theme/index.ts";
 
 vi.mock(import("vitepress/theme"), () => ({ default: {} }));
 vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({

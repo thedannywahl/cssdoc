@@ -3,7 +3,7 @@
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundMemberRows from "./playground/components/PlaygroundMemberRows.vue";
+import PlaygroundMemberRows from "../../.vitepress/theme/playground/components/PlaygroundMemberRows.vue";
 
 test("renders member metadata and safely formats description prose", () => {
   const wrapper = mount(PlaygroundMemberRows, {

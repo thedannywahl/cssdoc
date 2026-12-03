@@ -5,7 +5,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { nextTick, ref } from "vue";
 
-import MermaidDiagram from "./index.vue";
+import MermaidDiagram from "../../../.vitepress/plugins/mermaid/index.vue";
 
 const isDark = ref(false);
 const mermaid = vi.hoisted(() => ({

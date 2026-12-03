@@ -3,7 +3,7 @@
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundPresetBar from "./playground/components/PlaygroundPresetBar.vue";
+import PlaygroundPresetBar from "../../.vitepress/theme/playground/components/PlaygroundPresetBar.vue";
 
 test("marks the active preset and emits the selected key", async () => {
   const wrapper = mount(PlaygroundPresetBar, {

@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { versionLayoutName } from "./version-layout.ts";
+import { versionLayoutName } from "../../.vitepress/theme/version-layout.ts";
 
 const versioning = {
   versions: ["preview", "stable", "old"],

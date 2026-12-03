@@ -3,21 +3,21 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 
-import { docsVersions } from "../versions/versions.ts";
-import CodeEditor from "./playground/components/CodeEditor.vue";
-import VersionedPlayground from "./VersionedPlayground.vue";
+import CodeEditor from "../../.vitepress/theme/playground/components/CodeEditor.vue";
+import VersionedPlayground from "../../.vitepress/theme/VersionedPlayground.vue";
+import { docsVersions } from "../../.vitepress/versions/versions.ts";
 
 test("switches the pinned runtime and forwards custom inputs", async () => {
   await Promise.all([
-    import("./PlaygroundInputs018.vue"),
-    import("./PlaygroundInputs019.vue"),
-    import("./PlaygroundInputs020.vue"),
-    import("./Playground018.vue"),
-    import("./Playground019.vue"),
-    import("./Playground020.vue"),
-    import("./WorkspacePlayground.vue"),
-    import("./PlaygroundInputsNext.vue"),
-    import("./playground/components/CssdocPlayground.vue"),
+    import("../../.vitepress/theme/PlaygroundInputs018.vue"),
+    import("../../.vitepress/theme/PlaygroundInputs019.vue"),
+    import("../../.vitepress/theme/PlaygroundInputs020.vue"),
+    import("../../.vitepress/theme/Playground018.vue"),
+    import("../../.vitepress/theme/Playground019.vue"),
+    import("../../.vitepress/theme/Playground020.vue"),
+    import("../../.vitepress/theme/WorkspacePlayground.vue"),
+    import("../../.vitepress/theme/PlaygroundInputsNext.vue"),
+    import("../../.vitepress/theme/playground/components/CssdocPlayground.vue"),
   ]);
   const presets = {
     custom: {

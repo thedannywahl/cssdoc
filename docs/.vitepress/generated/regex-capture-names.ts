@@ -5,7 +5,5 @@ export interface CaptureNames {
   "config/markdown.EXAMPLE_DIAGNOSTIC": "level" | "target";
   "config/markdown.GRAMMAR_PRODUCTION": "name";
   "data/pattern-reference.data.CODE_GROUP_ATTRIBUTE": "attribute" | "identifier";
-  "plugins/pantoken-theme.test.CUSTOM_PROPERTY_REFERENCE": "dependency";
-  "plugins/pantoken-theme.test.SVG_DATA": "data";
   "theme/playground/model/playground-prose.ESCAPED_VALUE_TYPE": "type";
 }
