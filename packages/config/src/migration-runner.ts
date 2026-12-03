@@ -12,12 +12,13 @@ import {
   isRecord,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
+  runnerMigrationIssue as createIssue,
   type CssDocConfigMigrationFile,
   type CssDocConfigMigrationIssue,
-  type CssDocConfigMigrationIssueCode,
   type CssDocConfigMigrationReport,
   type CssDocConfigSourceVersion,
 } from "./migration/report.ts";
+import { prepareMovedResolution } from "./migration/resolution.ts";
 import {
   MigrationFileChangedError,
   assertExpectedCurrentHash,
@@ -37,16 +38,6 @@ import {
   type LegacyOperationMap,
 } from "./migration/structure-context.ts";
 import { readUtf8File as readMigrationInput } from "./read-utf8.ts";
-
-/** Input for recording an author's reviewed issue IDs and remaining ranges. */
-const ResolutionInput = type({
-  path: "string",
-  resolvedIssueIds: "string[]",
-  issueRanges: {
-    "[string]": type({ start: "number.integer >= 0", end: "number.integer >= 0" }).or("null"),
-  },
-  "+": "reject",
-});
 
 /** Default path for the finalized migration report. */
 const DEFAULT_REPORT_PATH = ".cssdoc-migration-report.json";
@@ -124,19 +115,16 @@ export class MigrationStateError extends Error {
   }
 }
 
-/** Creates a stable report issue for a runner-level file failure. */
-function createIssue(
-  path: string,
-  code: CssDocConfigMigrationIssueCode,
-  reason: string,
-): CssDocConfigMigrationIssue {
-  const identity = `${path}\0${code}\0${reason}`;
-  return {
-    id: `config-${hash(identity).slice(0, 16)}`,
-    code,
-    reason,
-  };
-}
+/** Input for recording an author's reviewed issue IDs and remaining ranges. */
+const ResolutionInput = type({
+  path: "string",
+  "movedFrom?": "string",
+  resolvedIssueIds: "string[]",
+  issueRanges: {
+    "[string]": type({ start: "number.integer >= 0", end: "number.integer >= 0" }).or("null"),
+  },
+  "+": "reject",
+});
 
 /** Parses the saved migration report when the path already exists. */
 function readReport(path: ProjectPath): CssDocConfigMigrationReport | undefined {
@@ -289,7 +277,7 @@ function readJournalInput(
 ): { resolved: ProjectPath; source: string } | JournalFile {
   let resolved: ProjectPath;
   try {
-    resolved = resolveProjectPath(root, file.path);
+    resolved = resolveProjectPath(root, file.path, true);
   } catch (error) {
     const issue = createIssue(
       file.path,
@@ -505,7 +493,7 @@ function validateSelectedPaths(
   reportPath: ProjectPath,
   journalPath: ProjectPath,
 ): string[] {
-  const canonicalPaths = paths.map((path) => resolveProjectPath(root, path).relative);
+  const canonicalPaths = paths.map((path) => resolveProjectPath(root, path, true).relative);
   if (new Set(canonicalPaths).size !== canonicalPaths.length) {
     throw new TypeError("Config migration paths must be unique.");
   }
@@ -527,7 +515,7 @@ function planMigrationFiles(
 ): JournalFile[] {
   const previousFiles = new Map((previousReport?.files ?? []).map((file) => [file.path, file]));
   return paths.map((path): JournalFile => {
-    const resolved = resolveProjectPath(root, path);
+    const resolved = resolveProjectPath(root, path, true);
     const previous = previousFiles.get(resolved.relative);
     if (!existsSync(resolved.absolute)) {
       return migrationOutcome(missingFileOutcome(resolved.relative, previous), "needs-review");
@@ -786,8 +774,20 @@ export function recordMigrationResolution(
     throw new TypeError("The reviewed file must differ from the migration state files.");
   }
   const content = readMigrationInput(inputPath.absolute);
-  const updated = recordCssDocConfigMigrationResolution(report, { ...resolution, content });
+  const moved =
+    resolution.movedFrom === undefined
+      ? undefined
+      : prepareMovedResolution(
+          root,
+          report,
+          { ...resolution, movedFrom: resolution.movedFrom },
+          inputPath,
+          content,
+        );
+  const updated =
+    moved?.report ?? recordCssDocConfigMigrationResolution(report, { ...resolution, content });
   assertExpectedCurrentHash(inputPath.absolute, hash(content));
+  moved?.verify();
   persistReport(reportPath, updated, hash(reportBytes));
   return updated;
 }

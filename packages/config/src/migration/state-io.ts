@@ -62,7 +62,11 @@ function isWithinRoot(root: string, candidate: string): boolean {
 }
 
 /** Resolves a project-relative POSIX path and rejects symlinks or traversal. */
-export function resolveProjectPath(root: string, value: string): ProjectPath {
+export function resolveProjectPath(
+  root: string,
+  value: string,
+  allowMissingParents = false,
+): ProjectPath {
   if (!isMigrationProjectRelativePath(value)) {
     throw new TypeError(`Expected a project-relative POSIX path, got ${JSON.stringify(value)}.`);
   }
@@ -71,31 +75,46 @@ export function resolveProjectPath(root: string, value: string): ProjectPath {
     throw new TypeError(`Path escapes the project root: ${value}.`);
   }
   const normalized = relative(root, absolute).split(sep).join("/");
-  validatePathComponents(root, normalized, value);
+  validatePathComponents(root, normalized, value, allowMissingParents);
   return { absolute, relative: normalized };
 }
 
 /** Rejects missing parent directories, symlink components, and non-directory parents. */
-function validatePathComponents(root: string, normalized: string, value: string): void {
+function validatePathComponents(
+  root: string,
+  normalized: string,
+  value: string,
+  allowMissingParents: boolean,
+): void {
   let current = root;
   const segments = normalized.split("/");
   for (let index = 0; index < segments.length; index++) {
     current = resolve(current, segments[index]);
-    validatePathComponent(current, index < segments.length - 1, value);
+    if (!validatePathComponent(current, index < segments.length - 1, value, allowMissingParents)) {
+      break;
+    }
   }
 }
 
 /** Rejects an unsafe existing path component or a missing parent directory. */
-function validatePathComponent(path: string, isParent: boolean, value: string): void {
-  if (!existsSync(path)) {
-    if (isParent) throw new Error(`Parent directory does not exist for ${value}.`);
-    return;
+function validatePathComponent(
+  path: string,
+  isParent: boolean,
+  value: string,
+  allowMissingParents: boolean,
+): boolean {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat) {
+    if (isParent && !allowMissingParents) {
+      throw new Error(`Parent directory does not exist for ${value}.`);
+    }
+    return false;
   }
-  const stat = lstatSync(path);
   if (stat.isSymbolicLink()) throw new TypeError(`Symbolic links are not allowed in ${value}.`);
   if (isParent && !stat.isDirectory()) {
     throw new TypeError(`A parent path component is not a directory in ${value}.`);
   }
+  return true;
 }
 
 /** Narrows the journal's progress state. */

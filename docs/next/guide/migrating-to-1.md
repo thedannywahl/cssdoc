@@ -97,6 +97,25 @@ If a migrated file is missing, its report retains its fingerprints and structure
 Restore the file before resolving the `file-missing` issue. Changing its contents during review
 invalidates the saved structure-policy provenance.
 
+To explicitly associate a missing entry with a moved file, first resume to record `file-missing`.
+Then use a separate resolution file:
+
+```json
+{
+  "path": "src/new.css",
+  "movedFrom": "src/old.css",
+  "resolvedIssueIds": [],
+  "issueRanges": {}
+}
+```
+
+Run `resolve-migration` with the matching report and journal. The old path must be absent, the new
+path must not already have a report entry, and its nonempty contents must match the saved migrated
+fingerprint. The command doesn't change either source file. It retains other issues and adds a
+`file-moved` issue for review. Resolve that issue with the usual resolution format before resuming.
+Reports containing structure-policy provenance can't be remapped this way; restore the original
+path instead.
+
 ## Programmatic migration
 
 Import text and file migration APIs from `@cssdoc/config/migrate`. The text APIs return proposed

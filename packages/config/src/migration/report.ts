@@ -565,6 +565,20 @@ export function migrationIssue(
   };
 }
 
+/** Creates the historic stable ID for a runner-level file failure. */
+export function runnerMigrationIssue(
+  path: string,
+  code: CssDocConfigMigrationIssueCode,
+  reason: string,
+): CssDocConfigMigrationIssue {
+  const identity = `${path}\0${code}\0${reason}`;
+  return {
+    id: `config-${createHash("sha256").update(identity).digest("hex").slice(0, 16)}`,
+    code,
+    reason,
+  };
+}
+
 /** Reuses a prior outcome when the source matches a recorded migration fingerprint. */
 export function priorDirectiveMigrationResult(
   source: string,
