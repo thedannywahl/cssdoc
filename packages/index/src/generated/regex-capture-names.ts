@@ -2,5 +2,5 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "index.AUTHORED_MEMBER": "kind" | "text";
+  "authored.AUTHORED_MEMBER": "kind" | "text";
 }
