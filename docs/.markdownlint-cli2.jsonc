@@ -11,7 +11,7 @@
     "next/reference/**",
     "archive/0.18/reference/**",
     "releases/**",
-    "src/**",
+    "current/**",
     "archive/**",
     "internal/**"
   ],

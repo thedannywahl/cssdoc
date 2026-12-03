@@ -6,7 +6,7 @@ const current = {
   latest: "0.20",
   versions: {
     0.18: { release: "0.18.1", path: "archive/0.18", label: "0.18", runtime: "0.18" },
-    "0.20": { release: "0.20.1", path: "src", label: "0.20", runtime: "0.20" },
+    "0.20": { release: "0.20.1", path: "current", label: "0.20", runtime: "0.20" },
   },
 };
 
@@ -47,7 +47,7 @@ test("stable promotion removes next, retains old current, and freezes the promot
     release: "1.0.0",
     label: "1.0",
     npmTag: "latest",
-    path: "src",
+    path: "current",
     runtime: "releases/1.0.0/playground/dist/playground.js",
     examples: "releases/1.0.0/examples",
   });
@@ -56,7 +56,7 @@ test("stable promotion removes next, retains old current, and freezes the promot
     ...current.versions["0.20"],
     path: "archive/0.20",
   });
-  expect(current.versions["0.20"].path).toBe("src");
+  expect(current.versions["0.20"].path).toBe("current");
   const nextCycle = advanceDocsVersion(stable, "1.1.0-beta.1");
   expect(nextCycle.versions["1.1.0"].vscode).toEqual({
     version: "1.0.1000",
@@ -87,7 +87,7 @@ test("stable patches update one line, and direct minors and majors rotate curren
   expect(() => advanceDocsVersion(current, "0.20.1")).toThrow("already current");
   const patch = advanceDocsVersion(current, "0.20.2");
   expect(patch.latest).toBe("0.20");
-  expect(patch.versions["0.20"].path).toBe("src");
+  expect(patch.versions["0.20"].path).toBe("current");
   expect(Object.keys(patch.versions)).toEqual(["0.18", "0.20"]);
   const minor = advanceDocsVersion(patch, "0.21.0");
   const major = advanceDocsVersion(minor, "1.0.0");

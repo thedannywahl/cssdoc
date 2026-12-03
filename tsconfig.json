@@ -5,7 +5,7 @@
     "servers/vscode/examples",
     "fixtures/consumers",
     "docs/releases",
-    "docs/src",
+    "docs/current",
     "docs/archive"
   ]
 }

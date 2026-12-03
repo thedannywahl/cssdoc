@@ -185,7 +185,7 @@ export function advanceDocsVersion(
   }
   versions[key] = {
     release: version,
-    path: candidate.prerelease ? "next" : "src",
+    path: candidate.prerelease ? "next" : "current",
     label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
     runtime: candidate.prerelease
       ? "workspace"

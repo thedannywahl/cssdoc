@@ -38,7 +38,7 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
 
   docsVersions.versions["2.0.0"] = {
     release: "2.0.0-alpha.1",
-    path: "src",
+    path: "current",
     label: "2.0.0 (next)",
     runtime: "workspace",
   };

@@ -192,7 +192,7 @@ function promoteDocs(
   writeRegistry: () => void,
 ): void {
   const docs = join(root, "docs");
-  const current = join(docs, "src");
+  const current = join(docs, "current");
   const archive = archiveKey ? join(docs, "archive", archiveKey) : undefined;
   if (archive && existsSync(archive)) throw new Error(`Refusing to overwrite archive ${archive}`);
   const staging = mkdtempSync(join(docs, ".promotion-"));

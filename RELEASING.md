@@ -50,7 +50,7 @@ The command then runs `git push --follow-tags` to ship the release.
 The release hook updates `docs/.vitepress/versions/versions.jsonc`; don't rotate versions by hand.
 Its leading comment marks it as release-managed and is retained on every update:
 
-- **Source layout:** edit `docs/next/`. The published current release lives in `docs/src/`;
+- **Source layout:** edit `docs/next/`. The published current release lives in `docs/current/`;
   superseded current releases move to `docs/archive/<version>/`. The authoring tree remains in
   `docs/next/` after promotion, but it isn't published as a preview until the registry has `next`.
   TypeDoc generates the workspace API into `docs/next/reference/`.
@@ -91,8 +91,8 @@ without changing the registry or release artifacts.
 An untagged preview already listed in the registry can be cut at that same version: the release
 hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
 snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
-Promotion copies the frozen release docs into `docs/src/` and archives the previous current tree.
-Stable patches replace `docs/src/` without adding another archive entry. The current and archive
+Promotion copies the frozen release docs into `docs/current/` and archives the previous current tree.
+Stable patches replace `docs/current/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
 
 The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer

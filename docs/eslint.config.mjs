@@ -7,7 +7,7 @@ export default defineConfig([
   ...jsonConfig,
   {
     basePath: import.meta.dirname,
-    ignores: ["releases/**", "src/**", "archive/**", "next/reference/**"],
+    ignores: ["releases/**", "current/**", "archive/**", "next/reference/**"],
   },
   {
     basePath: import.meta.dirname,

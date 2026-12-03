@@ -23,7 +23,7 @@ test.each([
         versions: {
           current: {
             release: vscode ? "0.20.1" : serverVersion,
-            path: "src",
+            path: "current",
             label: "current",
             runtime: "workspace",
           },
@@ -72,7 +72,7 @@ test("refuses an unrecorded preview allocation without changing the manifest", (
         latest: "current",
         next: "next",
         versions: {
-          current: { release: "0.20.1", path: "src", label: "current", runtime: "workspace" },
+          current: { release: "0.20.1", path: "current", label: "current", runtime: "workspace" },
           next: { release: "1.0.0-beta.1", path: "next", label: "next", runtime: "workspace" },
         },
       }),
@@ -99,7 +99,7 @@ test("syncs a stable patch while retaining a newer preview allocation", () => {
         latest: "current",
         next: "next",
         versions: {
-          current: { release: "0.20.2", path: "src", label: "current", runtime: "workspace" },
+          current: { release: "0.20.2", path: "current", label: "current", runtime: "workspace" },
           next: {
             release: "1.0.0-beta.1",
             path: "next",
@@ -134,7 +134,7 @@ test("rejects stable extension versions in the reserved preview patch range", ()
       JSON.stringify({
         latest: "current",
         versions: {
-          current: { release: "1.0.1000", path: "src", label: "current", runtime: "workspace" },
+          current: { release: "1.0.1000", path: "current", label: "current", runtime: "workspace" },
         },
       }),
     );

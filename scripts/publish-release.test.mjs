@@ -34,7 +34,7 @@ function fixture(version, npmTag) {
           [prerelease ? "next" : "current"]: {
             release: version,
             npmTag,
-            path: "src",
+            path: "current",
             runtime: "workspace",
             label: "test",
           },
@@ -153,7 +153,7 @@ test("publishes a stable patch without replacing a newer prepared preview tag", 
         current: {
           release: "0.20.2",
           npmTag: "latest",
-          path: "src",
+          path: "current",
           runtime: "workspace",
           label: "current",
         },

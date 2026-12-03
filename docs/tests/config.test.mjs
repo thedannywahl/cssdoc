@@ -51,8 +51,8 @@ test("the site head includes each light and dark favicon variant", () => {
 });
 
 test("current and preview docs use their own trees and workspace API routes", () => {
-  expect(config.rewrites("docs/src/guide/playground.md")).toBe("0.20/guide/playground.md");
-  expect(config.rewrites("docs/src/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
+  expect(config.rewrites("docs/current/guide/playground.md")).toBe("0.20/guide/playground.md");
+  expect(config.rewrites("docs/current/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
     "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
   );
   expect(config.themeConfig.versioning.routes["0.20"]).toContain(
@@ -71,11 +71,11 @@ test("stable package catalog links remain available in current and archived vers
 
 test("the 0.20 API and its frozen navigation come from the tagged release", () => {
   const reference = readFileSync(
-    new URL("../src/reference/@cssdoc/core/functions/parseCssDocs.md", import.meta.url),
+    new URL("../current/reference/@cssdoc/core/functions/parseCssDocs.md", import.meta.url),
     "utf8",
   );
   const sidebar = JSON.parse(
-    readFileSync(new URL("../src/snapshot/sidebar.json", import.meta.url)),
+    readFileSync(new URL("../current/snapshot/sidebar.json", import.meta.url)),
   );
   expect(reference).toContain("blob/v0.20.1/packages/core/");
   expect(JSON.stringify(sidebar["/reference/"])).toContain("/reference/@cssdoc/core/");
@@ -184,7 +184,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
         },
         "1.0.0": {
           label: "1.0.0",
-          path: "src",
+          path: "current",
           runtime: "releases/1.0.0/playground/dist/playground.js",
         },
       },
@@ -195,7 +195,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     return {
       ...original,
       readFileSync(path, ...args) {
-        return String(path).endsWith("/src/snapshot/sidebar.json")
+        return String(path).endsWith("/current/snapshot/sidebar.json")
           ? JSON.stringify({
               "/": [{ text: "Frozen guides", items: [{ link: "/guide/introduction" }] }],
             })
@@ -224,7 +224,7 @@ test("the site loads without the legacy archive in the registry", async () => {
     docsVersions: {
       latest: "0.20",
       versions: {
-        "0.20": { label: "0.20", path: "src", runtime: "0.20" },
+        "0.20": { label: "0.20", path: "current", runtime: "0.20" },
       },
     },
   }));
@@ -261,7 +261,7 @@ test("legacy navigation is selected by registry metadata rather than version num
           runtime: "0.18",
           navigation: "legacy",
         },
-        "0.20": { label: "0.20", path: "src", runtime: "0.20" },
+        "0.20": { label: "0.20", path: "current", runtime: "0.20" },
       },
     },
   }));
@@ -284,7 +284,7 @@ test("a missing modern navigation snapshot fails instead of falling back to lega
     return {
       ...original,
       readFileSync(path, ...args) {
-        if (String(path).endsWith("/src/snapshot/sidebar.json")) {
+        if (String(path).endsWith("/current/snapshot/sidebar.json")) {
           throw new Error("Missing modern snapshot");
         }
         return original.readFileSync(path, ...args);
