@@ -3,7 +3,7 @@ import type { BannerConfig } from "vitepress-plugin-banner";
 
 import { search } from "./search.ts";
 import { createSidebars } from "./sidebar.js";
-import { apiSidebar, frozenSidebars, legacyArchiveSidebars } from "./versions.ts";
+import { apiSidebar, frozenSidebars } from "./versions.ts";
 
 /** Shared theme navigation and presentation. */
 export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
@@ -51,42 +51,6 @@ export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
   sidebar: {
     ...createSidebars(apiSidebar),
     ...frozenSidebars(),
-    ...Object.fromEntries<DefaultTheme.SidebarItem[]>(
-      Object.entries(legacyArchiveSidebars).flatMap(([version, sidebar]) => [
-        [`/${version}/reference/`, sidebar],
-        [
-          `/${version}/`,
-          [
-            {
-              text: "Guide",
-              items: [
-                { text: "Introduction", link: "/guide/introduction" },
-                { text: "Getting started", link: "/guide/getting-started" },
-                { text: "Authoring doc comments", link: "/guide/authoring" },
-                { text: "Layouts", link: "/guide/layouts" },
-                { text: "Modifier conventions", link: "/guide/modifier-conventions" },
-                { text: "Configuration", link: "/guide/config" },
-                { text: "Embedded CSS", link: "/guide/embedded-css" },
-                { text: "Emitting docs", link: "/guide/emitters" },
-                { text: "Standard formats", link: "/guide/generators" },
-                { text: "Linting", link: "/guide/linting" },
-                { text: "Editor support", link: "/guide/editor" },
-              ],
-            },
-            {
-              text: "Reference",
-              items: [
-                { text: "Playground", link: "/guide/playground" },
-                { text: "Packages", link: "/guide/packages" },
-                { text: "Grammar", link: "/guide/grammar" },
-                { text: "Config reference", link: "/guide/config-reference" },
-                { text: "API reference", link: "/reference/" },
-              ],
-            },
-          ],
-        ],
-      ]),
-    ),
   },
   outline: "deep",
   search,

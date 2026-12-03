@@ -108,6 +108,15 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
     ]),
   );
   expect(config.themeConfig.versioning.latestVersion).toBe("0.20");
+  const sidebar = JSON.parse(
+    readFileSync(new URL(`../archive/${version}/snapshot/sidebar.json`, import.meta.url), "utf8"),
+  );
+  expect(sidebar["/reference/"].length).toBeGreaterThan(0);
+  expect(sidebar["/reference/"]).toContainEqual({
+    text: "@cssdoc/core",
+    link: "/reference/@cssdoc/core/",
+  });
+  expect(sidebar["/reference/"].every((item) => item.link && !item.items)).toBe(true);
 });
 
 test("per-page metadata uses canonical clean URLs and page-specific content", () => {

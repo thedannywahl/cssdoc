@@ -7,7 +7,7 @@ import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
 import { pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
-import { latestDocsDir, legacyArchiveSidebars, versionsConfig } from "./config/versions.ts";
+import { latestDocsDir, legacyArchiveVersions, versionsConfig } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
 import { docsVersions } from "./versions/versions-node.ts";
@@ -87,7 +87,7 @@ const resolvedConfig: UserConfig<DefaultTheme.Config> = (
 
 // The plugin's root locale doesn't retain version-specific nav entries.
 /** Restore version-specific navigation for legacy archives. */
-for (const version of Object.keys(legacyArchiveSidebars)) {
+for (const version of legacyArchiveVersions) {
   const archiveLocale = resolvedConfig.locales?.[version];
   if (!archiveLocale) continue;
   archiveLocale.themeConfig = {

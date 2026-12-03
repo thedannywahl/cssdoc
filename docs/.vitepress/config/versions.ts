@@ -20,22 +20,10 @@ export const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
   : [];
 
-/** TypeDoc sidebars generated from the legacy releases. */
-export const legacyArchiveSidebars: Record<string, DefaultTheme.SidebarItem[]> = Object.fromEntries(
-  Object.entries(docsVersions.versions).flatMap(([key, version]) => {
-    if (version.navigation !== "legacy") return [];
-    return [
-      [
-        key,
-        parseSidebar(
-          JSON.parse(
-            readFileSync(join(docsRoot, version.path, "reference/typedoc-sidebar.json"), "utf8"),
-          ),
-        ),
-      ],
-    ];
-  }),
-);
+/** Legacy locales requiring the plugin's navigation workaround. */
+export const legacyArchiveVersions: string[] = Object.entries(docsVersions.versions)
+  .filter(([, version]) => version.navigation === "legacy")
+  .map(([key]) => key);
 
 /** Version sources and labels used by the site and the LLM documentation generator. */
 export const versionsConfig: {
@@ -79,7 +67,7 @@ const FrozenSidebar = scope({
 export function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
   const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
   for (const [key, version] of Object.entries(docsVersions.versions)) {
-    if (version.runtime === "workspace" || key in legacyArchiveSidebars) continue;
+    if (version.runtime === "workspace") continue;
     const file = join(docsRoot, version.path, "snapshot/sidebar.json");
     const source: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (source === null || typeof source !== "object" || Array.isArray(source)) {

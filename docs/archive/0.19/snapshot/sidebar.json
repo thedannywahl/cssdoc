@@ -1,0 +1,168 @@
+{
+  "/": [
+    {
+      "text": "Guide",
+      "items": [
+        {
+          "text": "Introduction",
+          "link": "/guide/introduction"
+        },
+        {
+          "text": "Getting started",
+          "link": "/guide/getting-started"
+        },
+        {
+          "text": "Authoring doc comments",
+          "link": "/guide/authoring"
+        },
+        {
+          "text": "Layouts",
+          "link": "/guide/layouts"
+        },
+        {
+          "text": "Modifier conventions",
+          "link": "/guide/modifier-conventions"
+        },
+        {
+          "text": "Configuration",
+          "link": "/guide/config"
+        },
+        {
+          "text": "Embedded CSS",
+          "link": "/guide/embedded-css"
+        },
+        {
+          "text": "Emitting docs",
+          "link": "/guide/emitters"
+        },
+        {
+          "text": "Standard formats",
+          "link": "/guide/generators"
+        },
+        {
+          "text": "Linting",
+          "link": "/guide/linting"
+        },
+        {
+          "text": "Editor support",
+          "link": "/guide/editor"
+        }
+      ]
+    },
+    {
+      "text": "Reference",
+      "items": [
+        {
+          "text": "Playground",
+          "link": "/guide/playground"
+        },
+        {
+          "text": "Packages",
+          "link": "/guide/packages"
+        },
+        {
+          "text": "Grammar",
+          "link": "/guide/grammar"
+        },
+        {
+          "text": "Config reference",
+          "link": "/guide/config-reference"
+        },
+        {
+          "text": "API reference",
+          "link": "/reference/"
+        }
+      ]
+    }
+  ],
+  "/reference/": [
+    {
+      "text": "@cssdoc/cem",
+      "link": "/reference/@cssdoc/cem/"
+    },
+    {
+      "text": "@cssdoc/cli",
+      "link": "/reference/@cssdoc/cli/"
+    },
+    {
+      "text": "@cssdoc/config",
+      "link": "/reference/@cssdoc/config/"
+    },
+    {
+      "text": "@cssdoc/core",
+      "link": "/reference/@cssdoc/core/"
+    },
+    {
+      "text": "@cssdoc/cssdoc",
+      "link": "/reference/@cssdoc/cssdoc/"
+    },
+    {
+      "text": "@cssdoc/dialects",
+      "link": "/reference/@cssdoc/dialects/"
+    },
+    {
+      "text": "@cssdoc/dtcg",
+      "link": "/reference/@cssdoc/dtcg/"
+    },
+    {
+      "text": "@cssdoc/embedded",
+      "link": "/reference/@cssdoc/embedded/"
+    },
+    {
+      "text": "@cssdoc/eslint-plugin",
+      "link": "/reference/@cssdoc/eslint-plugin/"
+    },
+    {
+      "text": "@cssdoc/html",
+      "link": "/reference/@cssdoc/html/"
+    },
+    {
+      "text": "@cssdoc/index",
+      "link": "/reference/@cssdoc/index/"
+    },
+    {
+      "text": "@cssdoc/json",
+      "link": "/reference/@cssdoc/json/"
+    },
+    {
+      "text": "@cssdoc/language-server",
+      "link": "/reference/@cssdoc/language-server/"
+    },
+    {
+      "text": "@cssdoc/lint-core",
+      "link": "/reference/@cssdoc/lint-core/"
+    },
+    {
+      "text": "@cssdoc/llms",
+      "link": "/reference/@cssdoc/llms/"
+    },
+    {
+      "text": "@cssdoc/markdown",
+      "link": "/reference/@cssdoc/markdown/"
+    },
+    {
+      "text": "@cssdoc/providers",
+      "link": "/reference/@cssdoc/providers/"
+    },
+    {
+      "text": "@cssdoc/spec",
+      "link": "/reference/@cssdoc/spec/"
+    },
+    {
+      "text": "@cssdoc/stylelint-plugin",
+      "link": "/reference/@cssdoc/stylelint-plugin/"
+    },
+    {
+      "text": "@cssdoc/typedoc",
+      "link": "/reference/@cssdoc/typedoc/"
+    },
+    {
+      "text": "@cssdoc/vscode-custom-data",
+      "link": "/reference/@cssdoc/vscode-custom-data/"
+    },
+    {
+      "text": "@cssdoc/regex",
+      "link": "/reference/packages/regex/src/"
+    }
+  ]
+}
