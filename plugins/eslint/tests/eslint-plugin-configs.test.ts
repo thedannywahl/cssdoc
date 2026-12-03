@@ -266,9 +266,9 @@ test.each(["doc-errors", "doc-warnings"])("%s schema has all expected properties
   const rule = plugin.rules[name];
   const properties = record(record(rule.meta.schema[0]).properties);
   expect(properties.rules).toBeDefined();
-  expect(properties.modifierConvention).toBeDefined();
+  expect(properties.modifierConvention).toBeUndefined();
+  expect(properties.structureIgnore).toBeUndefined();
   expect(properties.naming).toBeDefined();
-  expect(properties.structureIgnore).toBeDefined();
 });
 
 test("valid-class-usage takes no separate project options", () => {

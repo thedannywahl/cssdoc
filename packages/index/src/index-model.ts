@@ -352,14 +352,12 @@ export function createIndex(
     deferInheritance?: boolean;
   } = {},
 ): CssDocIndex {
-  const matcher = new ModifierMatcher(
-    resolveModifierConvention(
-      options.modifierConvention ?? options.configuration?.modifierConvention,
-    ),
-  );
+  const modifierConvention =
+    options.configuration?.modifierConvention ?? options.modifierConvention;
+  const matcher = new ModifierMatcher(resolveModifierConvention(modifierConvention));
   const entries = parseCssDocs(css, {
     configuration: options.configuration,
-    modifierConvention: options.modifierConvention,
+    modifierConvention,
     parse: options.parse,
     fileName: options.file,
     deferInheritance: options.deferInheritance,

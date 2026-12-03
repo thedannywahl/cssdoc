@@ -3,6 +3,29 @@ import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocHostConfigText } from "../../src/migrate.ts";
 
+test.each(["eslint", "stylelint"] as const)(
+  "reports removed %s parser-policy options without discarding them",
+  (host) => {
+    const source = JSON.stringify({
+      rules: {
+        "cssdoc/valid-doc-comments": [
+          host === "eslint" ? "warn" : true,
+          { modifierConvention: "rscss", structureIgnore: ["vendor-*"] },
+        ],
+      },
+    });
+    const result = migrateCssDocHostConfigText(source, {
+      host,
+      sourceVersion: "0.20.x",
+      path: "config.json",
+    });
+    expect(result.content).toBe(source);
+    const issues = result.report.files[0]?.issues ?? [];
+    expect(issues.map(({ reason }) => reason).join("\n")).toContain("ruleOptions.structureIgnore");
+    expect(issues.map(({ reason }) => reason).join("\n")).toContain("modifierConvention");
+  },
+);
+
 test("reports boolean host severities for manual migration", () => {
   const source = JSON.stringify({
     rules: { "cssdoc/valid-doc-comments": [true, { rules: { "missing-summary": false } }] },

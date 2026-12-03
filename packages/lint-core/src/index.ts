@@ -197,8 +197,6 @@ export interface LintPolicySource {
   readonly naming: Readonly<NamingRules>;
   /** Project membership policy. */
   readonly membership: NonNullable<RuleOptions["membership"]>;
-  /** Configured modifier convention, when present. */
-  readonly modifierConvention?: ModifierConventionInput | null;
   /** Effective rule severities for a source file. */
   ruleSeveritiesForFile: (filePath: string) => Record<string, RuleSeverity>;
   /** Effective rule and naming policy for a source file. */
@@ -208,6 +206,19 @@ export interface LintPolicySource {
     filePath?: string,
     hostRules?: Readonly<Record<string, RuleSeverity | undefined>>,
   ) => Record<string, Record<string, RuleSeverity>>;
+}
+
+/** Rejects parser policy in host-level overrides. */
+function validateHostParserPolicy(host: {
+  ruleOptions?: Omit<RuleOptions, "structureIgnore">;
+}): void {
+  if (
+    "modifierConvention" in host ||
+    "structureIgnore" in host ||
+    (host.ruleOptions && "structureIgnore" in host.ruleOptions)
+  ) {
+    throw new TypeError("Configure modifierConvention and structureIgnore in cssdoc.json.");
+  }
 }
 
 /**
@@ -221,8 +232,12 @@ export interface LintPolicySource {
 export function lintOptionsForFile(
   config: LintPolicySource,
   filePath?: string,
-  host: Omit<LintOptions, "configuration"> = {},
+  host: Omit<
+    LintOptions,
+    "configuration" | "modifierConvention" | "structureIgnore" | "ruleOptions"
+  > & { ruleOptions?: Omit<RuleOptions, "structureIgnore"> } = {},
 ): LintOptions {
+  validateHostParserPolicy(host);
   const configuration = config.toConfiguration();
   const policy = filePath
     ? config.lintPolicyForFile(filePath)
@@ -251,9 +266,9 @@ export function lintOptionsForFile(
     ),
     ruleOptions,
     membership: { ...config.membership, ...host.ruleOptions?.membership, ...host.membership },
-    modifierConvention: host.modifierConvention ?? config.modifierConvention ?? undefined,
+    modifierConvention: configuration.modifierConvention,
     naming: { ...policy.naming, ...host.naming },
-    structureIgnore: host.structureIgnore ?? ruleOptions.structureIgnore,
+    structureIgnore: ruleOptions.structureIgnore,
   };
 }
 

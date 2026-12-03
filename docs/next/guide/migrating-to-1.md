@@ -94,6 +94,9 @@ recovery journals as the CLI. `parseCssDocConfigMigrationReport` validates a sav
 When migrating `structureIgnore` through an `extends` chain, use the file runner with the inherited
 configs selected as inputs. With the text API, supply the effective legacy inherited list as
 `inheritedStructureIgnore`; otherwise the migration reports the setting for review.
+Move linter host options `modifierConvention` and `structureIgnore` into `cssdoc.json` as
+`modifierConvention` and `ruleOptions.structureIgnore`, respectively. The host migrator reports
+these settings for manual review.
 
 `migrateConfigText` preserves JSONC comments, adds `configVersion`, updates cssdoc-hosted schema
 URLs, and leaves custom schema URLs intact. Pass a validated previous report entry as `previousFile`

@@ -39,6 +39,17 @@ const CSS = `
 
 let sharedIndex: CssDocIndex;
 
+test("configured modifier convention governs both indexing and parsing", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setModifierConvention("rscss");
+  const index = createIndex("/** @component button - Button. */\n.button {}\n.button.-busy {}", {
+    configuration,
+    modifierConvention: "bem",
+  });
+  expect(index.isModifier("button", "-busy")).toBe(true);
+  expect(index.matcher.convention.structure).toBe("chained");
+});
+
 test("indexes nested records with source spans and their own CSS", () => {
   const index = createIndex(`@layer components {
   /** @component card
@@ -1184,6 +1195,7 @@ test("globalPrecedence controls which definition wins when a base and a @global 
   // "global": the @global record's (deprecated) definition wins instead.
   const configuration = new CssDocConfiguration();
   configuration.setGlobalPrecedence("global");
+  configuration.setModifierConvention("rscss");
   const preferGlobal = createIndex(css, { modifierConvention: "rscss", configuration });
   expect(preferGlobal.deprecationOf("button", "-color-secondary")?.canonical).toBe(
     "-color-primary",

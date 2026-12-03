@@ -62,7 +62,7 @@ test("the two severity rules share one lint pass and release it after each run",
   try {
     const linter = new Linter();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledOnce();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
     expect(spy).toHaveBeenCalledTimes(2);
   } finally {
@@ -89,6 +89,20 @@ test("rejects differing severity-rule options instead of producing inconsistent 
     ),
   ).toThrow("must use identical options");
 });
+
+test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
+  "rejects removed host parser policy %o",
+  (options) => {
+    const [recommended] = plugin.configs.recommended;
+    expect(() =>
+      new Linter().verify(
+        CSS,
+        [{ ...recommended, rules: { "cssdoc/doc-errors": ["error", options] } }],
+        "test.css",
+      ),
+    ).toThrow(Object.keys(options)[0]);
+  },
+);
 
 test("the rule passes configured rule options to authoring checks", () => {
   for (const allowInherit of [false, true]) {
@@ -120,14 +134,12 @@ test("the rule accepts tag-scoped severities in host options", () => {
         "cssdoc/doc-errors": [
           "error",
           {
-            modifierConvention: "bem",
             ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
           },
         ],
         "cssdoc/doc-warnings": [
           "warn",
           {
-            modifierConvention: "bem",
             ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
           },
         ],

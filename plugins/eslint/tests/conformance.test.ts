@@ -300,12 +300,14 @@ test("normalization strips stylelint's rule suffix and surrounding whitespace", 
 });
 
 function runEslint(fixture: Fixture): Diagnostic[] {
-  const filename = fixture.filename ?? resolve(FIXTURES_DIR, "unscoped.css");
+  const filename =
+    fixture.filename ??
+    resolve(
+      FIXTURES_DIR,
+      fixture.modifierConvention === "rscss" ? "rscss/input.css" : "unscoped.css",
+    );
   const recommended = eslintPlugin.configs.recommended[0];
-  const options = {
-    ...(fixture.modifierConvention ? { modifierConvention: fixture.modifierConvention } : {}),
-    ...(fixture.naming ? { naming: fixture.naming } : {}),
-  };
+  const options = fixture.naming ? { naming: fixture.naming } : {};
   const config: Linter.Config[] = [
     {
       files: ["**/*.css"],
@@ -336,19 +338,16 @@ function runEslint(fixture: Fixture): Diagnostic[] {
 async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
   const result = await stylelint.lint({
     code: fixture.css,
-    codeFilename: fixture.filename ?? resolve(FIXTURES_DIR, "unscoped.css"),
+    codeFilename:
+      fixture.filename ??
+      resolve(
+        FIXTURES_DIR,
+        fixture.modifierConvention === "rscss" ? "rscss/input.css" : "unscoped.css",
+      ),
     config: {
       plugins: [stylelintPlugin],
       rules: {
-        [ruleName]: [
-          true,
-          {
-            ...(fixture.modifierConvention
-              ? { modifierConvention: fixture.modifierConvention }
-              : {}),
-            ...(fixture.naming ? { naming: fixture.naming } : {}),
-          },
-        ],
+        [ruleName]: [true, fixture.naming ? { naming: fixture.naming } : {}],
       },
     },
   });
@@ -630,7 +629,11 @@ test("shared lint options apply host overrides after file policy and canonicaliz
         configVersion: 1,
         rules: { "empty-prose": "error" },
         ruleSeveritiesByTag: { component: { "empty-prose": "warn" } },
-        ruleOptions: { values: { allowInherit: true }, sealed: { mode: "compat" } },
+        ruleOptions: {
+          values: { allowInherit: true },
+          sealed: { mode: "compat" },
+          structureIgnore: [],
+        },
         membership: { reciprocity: "require" },
         overrides: [{ files: "src/*.css", naming: { component: "pascalCase" } }],
       }),
@@ -643,7 +646,6 @@ test("shared lint options apply host overrides after file policy and canonicaliz
       naming: { part: "camelCase" },
       ruleOptions: { values: {}, sealed: {} },
       membership: { conflicts: "prefer-child" },
-      structureIgnore: [],
     });
     expect(options.rules?.["empty-prose"]).toBe("off");
     expect(options.ruleSeveritiesByTag?.component?.["empty-prose"]).toBe("error");
@@ -656,6 +658,19 @@ test("shared lint options apply host overrides after file policy and canonicaliz
     expect(options.structureIgnore).toEqual([]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("shared lint options reject legacy parser policy from untyped hosts", () => {
+  const config = CssDocConfigFile.loadFile(resolve(FIXTURES_DIR, "rscss/cssdoc.json"));
+  for (const host of [
+    { modifierConvention: "bem" },
+    { structureIgnore: [] },
+    { ruleOptions: { structureIgnore: [] } },
+  ]) {
+    expect(() => {
+      Reflect.apply(lintOptionsForFile, undefined, [config, undefined, host]);
+    }).toThrow("Configure modifierConvention and structureIgnore in cssdoc.json.");
   }
 });
 

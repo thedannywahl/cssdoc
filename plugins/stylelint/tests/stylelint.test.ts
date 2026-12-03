@@ -16,14 +16,28 @@ const CSS = `
 .button.-size-sm { font-size: small; }
 `;
 
-// The fixtures use the rscss convention; pass it as a secondary option (the parser defaults to BEM).
+const rscssFile = join(import.meta.dirname, "fixtures/rscss/input.css");
+
+test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
+  "rejects removed host parser policy %o",
+  async (options) => {
+    const result = await stylelint.lint({
+      code: CSS,
+      config: { plugins: [plugin], rules: { [ruleName]: [true, options] } },
+    });
+    expect(result.results[0].invalidOptionWarnings).not.toEqual([]);
+  },
+);
+
+// The fixtures use the rscss convention from their cssdoc configuration.
 const lint = async (code: string): Promise<Array<{ text: string; rule: string | undefined }>> => {
   const result = await stylelint.lint({
     code,
+    codeFilename: rscssFile,
     config: {
       plugins: [plugin],
       rules: {
-        [ruleName]: [true, { modifierConvention: "rscss", rules: { "missing-summary": "warn" } }],
+        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
       },
     },
   });
@@ -35,10 +49,11 @@ const lintRanged = async (
 ): Promise<Array<{ text: string; line: number; endLine?: number }>> => {
   const result = await stylelint.lint({
     code,
+    codeFilename: rscssFile,
     config: {
       plugins: [plugin],
       rules: {
-        [ruleName]: [true, { modifierConvention: "rscss", rules: { "missing-summary": "warn" } }],
+        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
       },
     },
   });
@@ -90,10 +105,11 @@ test("the rule reports doc-hygiene violations from lint-core", async () => {
 test("the rule preserves lint-core warning severity", async () => {
   const result = await stylelint.lint({
     code: CSS,
+    codeFilename: rscssFile,
     config: {
       plugins: [plugin],
       rules: {
-        [ruleName]: [true, { modifierConvention: "rscss", rules: { "missing-summary": "warn" } }],
+        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
       },
     },
   });
@@ -131,13 +147,13 @@ test.each([false, true])(
 test("the rule preserves cssdoc-configured error severity", async () => {
   const result = await stylelint.lint({
     code: CSS,
+    codeFilename: rscssFile,
     config: {
       plugins: [plugin],
       rules: {
         [ruleName]: [
           true,
           {
-            modifierConvention: "rscss",
             rules: {
               "missing-summary": "error",
             },
@@ -206,21 +222,30 @@ test.each([
   ).rejects.toThrow(error);
 });
 
-test("secondary naming and structure-ignore options reach the shared rules", async () => {
-  const code = `/** @component card
+test("host naming and configured structure-ignore reach the shared rules", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-stylelint-structure-ignore-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ configVersion: 1, ruleOptions: { structureIgnore: ["external"] } }),
+    );
+    const code = `/** @component card
  * @structure
  * .card { .external {} }
  */ .card {}`;
-  const config = {
-    plugins: [plugin],
-    rules: {
-      [ruleName]: [true, { naming: { component: "pascalCase" }, structureIgnore: ["external"] }],
-    },
-  };
-  const result = await stylelint.lint({ code, config });
-  const messages = result.results[0].warnings.map((warning) => warning.text);
-  expect(messages.some((message) => message.includes("component-name-case"))).toBe(true);
-  expect(messages.some((message) => message.includes("structure-unknown-selector"))).toBe(false);
+    const config = {
+      plugins: [plugin],
+      rules: {
+        [ruleName]: [true, { naming: { component: "pascalCase" } }],
+      },
+    };
+    const result = await stylelint.lint({ code, codeFilename: join(dir, "a.css"), config });
+    const messages = result.results[0].warnings.map((warning) => warning.text);
+    expect(messages.some((message) => message.includes("component-name-case"))).toBe(true);
+    expect(messages.some((message) => message.includes("structure-unknown-selector"))).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("invalid secondary options are reported without running cssdoc diagnostics", async () => {
@@ -269,10 +294,11 @@ const lintWith = async (code: string, customSyntax: string): Promise<string[]> =
   const result = await stylelint.lint({
     code,
     customSyntax,
+    codeFilename: rscssFile,
     config: {
       plugins: [plugin],
       rules: {
-        [ruleName]: [true, { modifierConvention: "rscss", rules: { "missing-summary": "warn" } }],
+        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
       },
     },
   });

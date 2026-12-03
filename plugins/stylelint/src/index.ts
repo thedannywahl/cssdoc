@@ -17,7 +17,6 @@
 import { dirname, extname, resolve } from "node:path";
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
-import type { ModifierConventionInput } from "@cssdoc/core";
 import {
   type NamingRules,
   type RuleName,
@@ -53,15 +52,13 @@ export const meta = {
 };
 
 /**
- * Secondary options: per-rule and tag-scoped severities plus parser conventions, e.g.
+ * Secondary options: per-rule and tag-scoped severities, e.g.
  * `{ ruleSeveritiesByTag: { modifier: { "undocumented-surface": "error" } } }`.
  */
 interface SecondaryOptions {
   rules?: Partial<Record<RuleName, RuleSeverity>>;
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
-  modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;
-  structureIgnore?: string[];
 }
 
 /** The callback returned by Stylelint's rule factory. */
@@ -88,10 +85,7 @@ function validateRuleOptions(
         ruleSeveritiesByTag: [
           (value) => value !== null && typeof value === "object" && !Array.isArray(value),
         ],
-        modifierConvention: [(value) => typeof value === "string" || typeof value === "object"],
         naming: [(value) => typeof value === "object"],
-        // stylelint validates array options per element, so this must test the item type, not array-ness.
-        structureIgnore: [(value) => typeof value === "string"],
       },
       optional: true,
     },

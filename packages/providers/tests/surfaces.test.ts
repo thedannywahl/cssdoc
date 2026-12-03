@@ -585,6 +585,7 @@ test("completions: a same-named global modifier is deduped, resolved per globalP
   // "global": the global record's (deprecated) definition wins instead, still deduped to one item.
   const configuration = new CssDocConfiguration();
   configuration.setGlobalPrecedence("global");
+  configuration.setModifierConvention("rscss");
   const preferGlobal = createIndex(css, { modifierConvention: "rscss", configuration });
   const globalCompletions = completeClasses("button", preferGlobal);
   expect(globalCompletions.map((c) => c.label)).toEqual(["-color-secondary"]);

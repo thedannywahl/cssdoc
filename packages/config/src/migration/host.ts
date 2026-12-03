@@ -97,6 +97,28 @@ function reportRemovedHostTagSettings(
   }
 }
 
+/** Reports parser policy that must move to cssdoc configuration. */
+function reportHostParserPolicy(
+  source: string,
+  host: CssDocHostConfigMigrationOptions["host"],
+  { options, path: optionsPath }: HostRuleOptionsLocation,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  for (const key of ["modifierConvention", "structureIgnore"]) {
+    if (!Object.hasOwn(options, key)) continue;
+    const target = key === "structureIgnore" ? "ruleOptions.structureIgnore" : key;
+    issues.push(
+      migrationIssue(
+        path,
+        "unsupported-config-setting",
+        `Move ${host} option "${key}" to "${target}" in cssdoc.json and review its scope.`,
+        sourceKeyRange(source, [...optionsPath, key]) ?? sourceRange(source, [...optionsPath, key]),
+      ),
+    );
+  }
+}
+
 /** Reports unknown or usage-only names in supported host rule-option maps. */
 function reportUnknownHostRuleOptions(
   source: string,
@@ -105,9 +127,11 @@ function reportUnknownHostRuleOptions(
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): void {
-  for (const { options, path: optionsPath } of locations) {
+  for (const location of locations) {
+    const { options, path: optionsPath } = location;
     reportRemovedSummaryConflictRule(source, options, optionsPath, path, issues);
     reportRemovedHostTagSettings(source, options, optionsPath, path, issues);
+    reportHostParserPolicy(source, host, location, path, issues);
     if (!isRecord(options.rules)) continue;
     reportUnknownHostRuleMap(source, host, options.rules, optionsPath, path, issues);
   }

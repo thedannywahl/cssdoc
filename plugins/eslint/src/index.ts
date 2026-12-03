@@ -38,7 +38,7 @@ import { dirname, extname, resolve } from "node:path";
 
 import type { CssDocConfigFile } from "@cssdoc/config";
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
-import { ModifierMatcher, type ModifierConventionInput } from "@cssdoc/core";
+import { ModifierMatcher } from "@cssdoc/core";
 import { scanClassUsages } from "@cssdoc/embedded";
 import { CssDocIndex } from "@cssdoc/index";
 import {
@@ -167,9 +167,7 @@ interface Plugin {
 interface DocCommentsOptions {
   rules?: Partial<Record<RuleName, RuleSeverity>>;
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
-  modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;
-  structureIgnore?: string[];
 }
 
 /** Shares one lint pass between the two severity-specific ESLint rules. */
@@ -258,9 +256,7 @@ function docCommentsRule(severity: "error" | "warning"): RuleModule {
           properties: {
             rules: { type: "object", additionalProperties: { enum: ["off", "warn", "error"] } },
             ruleSeveritiesByTag: { type: "object" },
-            modifierConvention: { type: ["string", "object"] },
             naming: { type: "object" },
-            structureIgnore: { type: "array", items: { type: "string" } },
           },
           additionalProperties: false,
         },
