@@ -3,20 +3,6 @@ import type { RuleFixtures } from "../types.ts";
 
 /** Pass and fail examples for doc-comment content, metadata, and policy rules. */
 export const DOC_COMMENT_FIXTURES: Partial<Record<keyof typeof DOC_COMMENTS, RuleFixtures>> = {
-  "alias-requires-canonical": {
-    passes: [
-      {
-        css: `/** @component card - Card.
- * @modifier .card--compact {@alias .card--dense} - Old name for dense.
- * @modifier .card--dense - Dense spacing.
- */
-.card {}
-.card--compact {}
-.card--dense {}`,
-      },
-    ],
-    fails: [],
-  },
   "deprecated-requires-canonical": {
     passes: [
       {

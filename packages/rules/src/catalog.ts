@@ -42,11 +42,6 @@ export const RULE_CATALOG = {
     severity: "warn",
     applicability: "authoring",
   },
-  "alias-requires-canonical": {
-    category: "doc-comments",
-    severity: "warn",
-    applicability: "authoring",
-  },
   "duplicate-record-id": {
     category: "structure-and-record-relationships",
     severity: "error",

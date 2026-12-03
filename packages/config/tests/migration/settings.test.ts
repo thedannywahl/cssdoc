@@ -206,7 +206,7 @@ test("reports conflicting scoped legacy rule settings without choosing a severit
   );
 });
 
-test("reports ambiguous alias rule mappings in global and file-scoped settings", () => {
+test("keeps removed alias rule settings and flags them for review", () => {
   const source = `{
   "rules": { "alias-requires-canonical": "error" },
   "overrides": [
@@ -220,9 +220,13 @@ test("reports ambiguous alias rule mappings in global and file-scoped settings",
     overrides: [{ rules: { "alias-requires-canonical": "warn" } }],
   });
   expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(result.report.files[0]?.issues).toHaveLength(2);
-  expect(
-    result.report.files[0]?.issues.every((issue) => issue.code === "ambiguous-rule-mapping"),
-  ).toBe(true);
-  expect(result.report.files[0]?.issues.every((issue) => issue.range !== undefined)).toBe(true);
+  const removed = result.report.files[0]?.issues.filter((issue) =>
+    issue.reason.startsWith('"alias-requires-canonical" was removed'),
+  );
+  expect(removed).toHaveLength(2);
+  for (const issue of removed ?? []) {
+    expect(issue.code).toBe("ambiguous-rule-mapping");
+    expect(issue.range).toBeDefined();
+    expect(issue.reason).toContain("invalid-inline-tag");
+  }
 });

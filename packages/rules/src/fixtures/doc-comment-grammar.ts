@@ -116,6 +116,14 @@ export const DOC_COMMENT_GRAMMAR_FIXTURES: Partial<
         css: "/** @component {@private} card - Internal. */\n.card {}",
         reason: "`{@private}` must follow the record name.",
       },
+      {
+        css: `/** @component card - Card.
+ * @modifier .card--compact {@alias} - Old name.
+ */
+.card {}
+.card--compact {}`,
+        reason: "`{@alias}` requires the canonical modifier it stands in for.",
+      },
     ],
   },
   "malformed-tag-header": {

@@ -1,6 +1,5 @@
 /** Reference descriptions for doc-comments rules. */
 export const DOC_COMMENTS = {
-  "alias-requires-canonical": "An aliased modifier has no canonical target in `{@alias}` metadata.",
   "deprecated-requires-canonical":
     "A deprecated modifier has neither a `{@replacement}` target nor a note.",
   "missing-summary": "A record lacks a summary in its header.",

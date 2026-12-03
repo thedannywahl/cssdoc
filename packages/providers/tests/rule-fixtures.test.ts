@@ -121,14 +121,10 @@ function summary(diagnostics: readonly Diagnostic[]): string[] {
 
 const ruleIds = Object.keys(RULE_CATALOG).filter((id) => isRuleId(id));
 
-// The index only builds a modifier alias that has a canonical target, so no stylesheet can make
-// this defensive check fire. It keeps a passing example and no failing one.
-const NO_FAILING_EXAMPLE = new Set<string>(["alias-requires-canonical"]);
-
 test("every catalog rule has fixtures to run", () => {
   const missing = ruleIds.filter((id) => {
     const { passes, fails } = RULE_DOCS[id].fixtures;
-    return passes.length === 0 || (fails.length === 0 && !NO_FAILING_EXAMPLE.has(id));
+    return passes.length === 0 || fails.length === 0;
   });
   expect(missing).toEqual([]);
 });

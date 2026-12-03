@@ -201,8 +201,7 @@ export function migrateRuleSettings(
       content = migrateExactRuleMap(content, value.rules, [...settingsPath, "rules"], path, issues);
     }
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
-    reportAmbiguousAliasRule(content, value, settingsPath, path, issues);
-    reportRemovedSummaryConflictRule(content, value, settingsPath, path, issues);
+    reportRemovedRules(content, value, settingsPath, path, issues);
   }
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
@@ -299,8 +298,17 @@ function migrateParserTagKeys(
   return content;
 }
 
-/** Reports removed summary-conflict settings without discarding them. */
-export function reportRemovedSummaryConflictRule(
+/** Rules removed in 1.0, with what replaces each one. */
+export const REMOVED_RULES: ReadonlyMap<string, string> = new Map([
+  ["record-summary-conflict", "was removed with @summary"],
+  [
+    "alias-requires-canonical",
+    "was removed; an {@alias} without a target now reports invalid-inline-tag",
+  ],
+]);
+
+/** Reports settings for removed rules without discarding them. */
+export function reportRemovedRules(
   source: string,
   settings: Record<string, unknown>,
   settingsPath: JSONPath,
@@ -314,17 +322,18 @@ export function reportRemovedSummaryConflictRule(
     }
   }
   for (const mapPath of maps) {
-    const keyPath = [...mapPath, "record-summary-conflict"];
-    const range = sourceKeyRange(source, keyPath);
-    if (!range) continue;
-    issues.push(
-      migrationIssue(
-        path,
-        "ambiguous-rule-mapping",
-        '"record-summary-conflict" was removed with @summary; review this rule setting.',
-        range,
-      ),
-    );
+    for (const [rule, replacement] of REMOVED_RULES) {
+      const range = sourceKeyRange(source, [...mapPath, rule]);
+      if (!range) continue;
+      issues.push(
+        migrationIssue(
+          path,
+          "ambiguous-rule-mapping",
+          `"${rule}" ${replacement}; review this rule setting.`,
+          range,
+        ),
+      );
+    }
   }
 }
 
@@ -501,26 +510,6 @@ function replaceTagSetting(
     });
   }
   return `${source.slice(0, range.start)}${replacement}${source.slice(range.end)}`;
-}
-
-/** Keeps the legacy alias rule but flags its context-dependent 1.0 scope for review. */
-export function reportAmbiguousAliasRule(
-  source: string,
-  settings: Record<string, unknown>,
-  settingsPath: JSONPath,
-  path: string,
-  issues: CssDocConfigMigrationIssue[],
-): void {
-  const { rules } = settings;
-  if (!isRecord(rules) || !Object.hasOwn(rules, "alias-requires-canonical")) return;
-  issues.push(
-    migrationIssue(
-      path,
-      "ambiguous-rule-mapping",
-      `"alias-requires-canonical" needs review: config-only migration cannot determine whether its severity should apply to the 1.0 missing-argument check without also affecting other alias diagnostics.`,
-      sourceRange(source, [...settingsPath, "rules", "alias-requires-canonical"]),
-    ),
-  );
 }
 
 /** Registered authoring rules used to identify unknown directive names. */

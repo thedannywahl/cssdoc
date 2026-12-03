@@ -42,6 +42,15 @@ cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-version 0
 Dynamic host configs aren't rewritten; the report identifies them for manual migration.
 Replace boolean cssdoc rule severities in host options with `"off"`, `"warn"`, or `"error"`.
 
+Two rules are gone in 1.0. `record-summary-conflict` went with `@summary`, and
+`alias-requires-canonical` went because an `{@alias}` without a target now reports
+`invalid-inline-tag`. The migrators keep any setting for either rule and flag it for review, so
+remove it once you've checked the new rule's severity.
+
+`unknown-custom-property` now checks `var()` names in your
+[`ruleOptions.propertyNamespaces`](/reference/project/config#ruleoptions). Set the namespaces you own,
+for example `["acme"]`, to turn it on for `--acme-*` properties.
+
 ## Review reports and resume
 
 Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `needs-review`

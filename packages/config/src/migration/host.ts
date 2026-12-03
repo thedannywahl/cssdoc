@@ -18,8 +18,8 @@ import {
   LEGACY_REMOVED_TAG_SETTINGS,
   migrateExactRuleMap,
   migrateScopedRuleMap,
-  reportAmbiguousAliasRule,
-  reportRemovedSummaryConflictRule,
+  REMOVED_RULES,
+  reportRemovedRules,
   reportRemovedTagSetting,
 } from "./settings.ts";
 
@@ -76,7 +76,6 @@ function migrateHostRuleOptions(
   if (!isRecord(options.rules)) return source;
   let content = migrateExactRuleMap(source, options.rules, [...optionsPath, "rules"], path, issues);
   content = migrateScopedRuleMap(content, options, optionsPath, path, issues);
-  reportAmbiguousAliasRule(content, options, optionsPath, path, issues);
   return content;
 }
 
@@ -129,7 +128,7 @@ function reportUnknownHostRuleOptions(
 ): void {
   for (const location of locations) {
     const { options, path: optionsPath } = location;
-    reportRemovedSummaryConflictRule(source, options, optionsPath, path, issues);
+    reportRemovedRules(source, options, optionsPath, path, issues);
     reportRemovedHostTagSettings(source, options, optionsPath, path, issues);
     reportHostParserPolicy(source, host, location, path, issues);
     if (!isRecord(options.rules)) continue;
@@ -157,7 +156,7 @@ function reportUnknownHostRuleMap(
         ),
       );
     }
-    if (rule === "record-summary-conflict") continue;
+    if (REMOVED_RULES.has(rule)) continue;
     if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
     issues.push(
       migrationIssue(

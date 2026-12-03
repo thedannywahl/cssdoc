@@ -572,16 +572,6 @@
           "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
           "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
         },
-        "alias-requires-canonical": {
-          "enum": [
-            "off",
-            "warn",
-            "error",
-            null
-          ],
-          "description": "An aliased modifier has no canonical target in {@alias} metadata.",
-          "markdownDescription": "An aliased modifier has no canonical target in `{@alias}` metadata.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#alias-requires-canonical)"
-        },
         "duplicate-record-id": {
           "enum": [
             "off",
@@ -1190,16 +1180,6 @@
                 ],
                 "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
                 "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
-              },
-              "alias-requires-canonical": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ],
-                "description": "An aliased modifier has no canonical target in {@alias} metadata.",
-                "markdownDescription": "An aliased modifier has no canonical target in `{@alias}` metadata.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#alias-requires-canonical)"
               },
               "duplicate-record-id": {
                 "enum": [
@@ -1832,16 +1812,6 @@
                 "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
                 "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
               },
-              "alias-requires-canonical": {
-                "enum": [
-                  "off",
-                  "warn",
-                  "error",
-                  null
-                ],
-                "description": "An aliased modifier has no canonical target in {@alias} metadata.",
-                "markdownDescription": "An aliased modifier has no canonical target in `{@alias}` metadata.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#alias-requires-canonical)"
-              },
               "duplicate-record-id": {
                 "enum": [
                   "off",
@@ -2450,16 +2420,6 @@
                       ],
                       "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
                       "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
-                    },
-                    "alias-requires-canonical": {
-                      "enum": [
-                        "off",
-                        "warn",
-                        "error",
-                        null
-                      ],
-                      "description": "An aliased modifier has no canonical target in {@alias} metadata.",
-                      "markdownDescription": "An aliased modifier has no canonical target in `{@alias}` metadata.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#alias-requires-canonical)"
                     },
                     "duplicate-record-id": {
                       "enum": [

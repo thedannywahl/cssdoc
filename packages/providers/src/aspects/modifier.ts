@@ -67,24 +67,6 @@ function undocumentedModifierDiagnostic(
   ];
 }
 
-/** Reports aliases that do not specify a canonical target. */
-function modifierAliasDiagnostics(
-  info: RecordInfo,
-  modifier: RecordInfo["entry"]["modifiers"][number],
-  selector: string,
-): Diagnostic[] {
-  if (!modifier.alias || modifier.alias.canonical) return [];
-  return [
-    warn({
-      aspect: "modifier",
-      rule: "alias-requires-canonical",
-      message: `Aliased modifier "${selector}" of "${info.entry.name}" needs a canonical target in ${BRACE_OPEN_CHAR}${AT_CHAR}alias …${BRACE_CLOSE_CHAR}.`,
-      record: info.entry.name,
-      span: modifierSpan(info, modifier.name),
-    }),
-  ];
-}
-
 /** Resolves a selector to one AST-backed modifier on the current record. */
 export function resolveAstBackedModifier(
   index: CssDocIndex,
@@ -204,7 +186,6 @@ function modifierMemberDiagnostics(
   const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
   return [
     ...undocumentedModifierDiagnostic(info, modifier, selector, index),
-    ...modifierAliasDiagnostics(info, modifier, selector),
     ...modifierDeprecationDiagnostics(info, modifier, selector, index),
     ...globalModifierConflicts(info, modifier, selector, index),
   ];
