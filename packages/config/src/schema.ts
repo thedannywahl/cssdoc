@@ -467,7 +467,8 @@ export const cssDocSchema: Record<string, unknown> = {
             },
             propertyNamespaces: {
               type: ["array", "null"],
-              description: "Accepted custom-property namespaces; null resets to no requirement.",
+              description:
+                "The project's custom-property namespaces. Documented subjects must use one, and unknown-custom-property checks var() names in them. null resets to none.",
               uniqueItems: true,
               items: { type: "string", pattern: releaseStagePattern },
             },

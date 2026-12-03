@@ -72,7 +72,7 @@
     "invalid-default-value": "warn", // documented property defaults don't match the @property syntax
     "invalid-property-value": "warn", // a custom-property value doesn't match its @property syntax
     "invalid-fallback-value": "warn", // a var() fallback doesn't match the property syntax
-    "unknown-custom-property": "off", // a used --custom-property isn't documented (needs a prefix opt-in)
+    "unknown-custom-property": "off", // a var() in ruleOptions.propertyNamespaces isn't documented
     "cssdoc-directive": "warn", // a `cssdoc-expect-error` directive matched no problem
   },
 

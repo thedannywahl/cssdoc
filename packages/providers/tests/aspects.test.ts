@@ -173,8 +173,15 @@ test("validates property values and resolves custom function documentation", () 
     customProperty.propertyUsage({ name: "--size", fallback: "red" }, index, {}),
   ).toMatchObject([{ rule: "invalid-fallback-value" }]);
   expect(
-    customProperty.propertyUsage({ name: "--missing" }, index, { propertyPrefix: "--" }),
+    customProperty.propertyUsage({ name: "--acme-missing" }, index, {
+      propertyNamespaces: ["acme"],
+    }),
   ).toMatchObject([{ rule: "unknown-custom-property" }]);
+  expect(
+    customProperty.propertyUsage({ name: "--vendor-missing" }, index, {
+      propertyNamespaces: ["acme"],
+    }),
+  ).toEqual([]);
   expect(customProperty.hover("--size", index)?.contents).toContain("4px");
   expect(customProperty.hover("--missing", index)).toBeUndefined();
   expect(func.hover("--scale", index)?.contents).toContain("Scale a value.");

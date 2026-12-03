@@ -177,7 +177,12 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
     [
       ...scopedModel,
       ...checkPropertyAssignments(assignments, index, severities),
-      ...checkPropertyUsage(usages, index, {}, severities),
+      ...checkPropertyUsage(
+        usages,
+        index,
+        { propertyNamespaces: options.ruleOptions?.propertyNamespaces },
+        severities,
+      ),
     ],
     css,
     severities["cssdoc-directive"],

@@ -83,3 +83,19 @@ test("a value rule can be toggled off", () => {
   const off = lintCssDocs(CSS, { rules: { "invalid-property-value": "off" } });
   expect(off.filter((v) => v.rule === "invalid-property-value")).toEqual([]);
 });
+
+test("unknown-custom-property checks var() names in the configured namespaces only", () => {
+  const css = `/** @component slider - A slider.
+ * @property --acme-track - The rail.
+ */
+.slider { width: var(--acme-track); height: var(--acme-missing); margin: var(--vendor-gap); }`;
+  const lint = (propertyNamespaces?: string[]) =>
+    lintCssDocs(css, {
+      rules: { "unknown-custom-property": "warn" },
+      ruleOptions: propertyNamespaces ? { propertyNamespaces } : undefined,
+    })
+      .filter((v) => v.rule === "unknown-custom-property")
+      .map((v) => v.message);
+  expect(lint(["acme"])).toEqual(["`--acme-missing` is not a documented custom property."]);
+  expect(lint()).toEqual([]);
+});

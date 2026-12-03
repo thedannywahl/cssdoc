@@ -46,7 +46,7 @@ export function hasExplicitRuleSeverity(severities: RuleSeverities, rule: RuleId
 /**
  * The default rule severities. `unknown-modifier` defaults to `warn` — safe under the BEM default's
  * strong `--` signal; lower it to `off` for weak-signal conventions (bare/OOCSS) where every chained
- * class is a candidate. `unknown-custom-property` stays `off` (it needs an opt-in `propertyPrefix`).
+ * class is a candidate. `unknown-custom-property` stays `off`, and only checks names in `propertyNamespaces`.
  */
 export const DEFAULT_RULE_SEVERITIES: RuleSeverities = RULE_DEFAULT_SEVERITIES;
 
@@ -326,10 +326,11 @@ export type HoverSectionOrder = readonly HoverSectionKey[];
 /** Options that tune usage checks. */
 export interface UsageOptions {
   /**
-   * When set, a `var(--name)` whose name starts with this prefix but isn't a declared custom property
-   * is flagged as unknown. Off by default, since consumed properties are often external tokens.
+   * The project's own custom-property namespaces, from `ruleOptions.propertyNamespaces`. A
+   * `var(--name)` in one of them that isn't a declared custom property is flagged as unknown.
+   * Properties outside them, such as external tokens, are never flagged.
    */
-  propertyPrefix?: string;
+  propertyNamespaces?: readonly string[];
 }
 
 /**

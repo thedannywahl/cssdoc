@@ -499,7 +499,7 @@ export function checkClassUsage(
  *
  * @param usages - Custom-property reference sites to check.
  * @param index - The index containing property registrations.
- * @param options - Consumer usage options, including the prefix for unknown-property checks.
+ * @param options - Consumer usage options, including the namespaces for unknown-property checks.
  * @param severities - Resolved rule severities; defaults to {@link DEFAULT_RULE_SEVERITIES}.
  * @returns Enabled diagnostics with their resolved severity.
  */

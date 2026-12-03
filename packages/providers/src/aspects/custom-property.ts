@@ -10,6 +10,7 @@ import {
 } from "@cssdoc/index";
 import { PAREN_CLOSE_CHAR, PAREN_OPEN_CHAR } from "@cssdoc/regex";
 
+import { matchesPropertyNamespace } from "../property-namespace.ts";
 import { registrationSyntax } from "../property-syntax.ts";
 import { matchesSyntax } from "../syntax.ts";
 import type { Completion, Diagnostic, Hover, UsageOptions } from "../types.ts";
@@ -163,10 +164,11 @@ export const customProperty = {
         }
       }
     }
-    // Unknown custom property (opt-in via prefix).
+    // Unknown custom property, checked only inside the project's own namespaces.
     if (
-      options.propertyPrefix &&
-      usage.name.startsWith(options.propertyPrefix) &&
+      options.propertyNamespaces?.some((namespace) =>
+        matchesPropertyNamespace(usage.name, namespace),
+      ) &&
       !findProperty(index, usage.name)
     ) {
       out.push(

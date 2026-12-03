@@ -31,21 +31,13 @@ function codeFence(language: string, source: string): string {
   return `${fence}${language}\n${source.trim()}\n${fence}`;
 }
 
-/** The fixture's `cssdoc.json` override. `usage` holds runner-only host options, not config. */
-function configOverride(fixture: RuleFixture): Record<string, unknown> | undefined {
-  if (!fixture.config) return undefined;
-  const { usage: _usage, ...config } = fixture.config;
-  return Object.keys(config).length > 0 ? config : undefined;
-}
-
-/** Markdown for one fixture: its stylesheet, then any consumer markup and config override. */
+/** Markdown for one fixture: its stylesheet, then any consumer markup and `cssdoc.json` override. */
 function fixtureMarkdown(heading: string, fixture: RuleFixture): string {
-  const config = configOverride(fixture);
   return [
     `**${heading}**`,
     codeFence("css", fixture.css),
     ...(fixture.consumer ? [codeFence(fixture.consumer.language, fixture.consumer.source)] : []),
-    ...(config ? [codeFence("json", JSON.stringify(config, null, 2))] : []),
+    ...(fixture.config ? [codeFence("json", JSON.stringify(fixture.config, null, 2))] : []),
     ...(fixture.note ? [fixture.note] : []),
   ].join("\n\n");
 }

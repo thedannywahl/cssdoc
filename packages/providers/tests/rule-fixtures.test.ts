@@ -26,7 +26,6 @@ import {
   resolveRuleSeverities,
   type Diagnostic,
   type RuleSeverities,
-  type UsageOptions,
 } from "../src/index.ts";
 
 const root = mkdtempSync(join(tmpdir(), "cssdoc-rule-fixtures-"));
@@ -35,19 +34,16 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** Fixture config keys the runner reads itself; no host exposes them through `cssdoc.json`. */
+/** The parts of a fixture's `cssdoc.json` fragment the runner reads directly. */
 interface RunnerConfig {
-  /** Consumer usage options for `var()` checks. */
-  usage?: UsageOptions;
   /** Rule severities from the fixture's `cssdoc.json` fragment. */
   rules?: Record<string, unknown>;
 }
 
 /** Loads a fixture's `cssdoc.json` fragment the way the language server loads a project config. */
 function loadConfig(config: Record<string, unknown>): CssDocConfigFile {
-  const { usage: _usage, ...file } = config;
   const path = join(mkdtempSync(join(root, "config-")), CSSDOC_CONFIG_FILENAME);
-  writeFileSync(path, JSON.stringify({ configVersion: 1, ...file }));
+  writeFileSync(path, JSON.stringify({ configVersion: 1, ...config }));
   const loaded = CssDocConfigFile.loadFile(path);
   if (loaded.messages.length > 0) {
     throw new Error(`Invalid fixture config: ${loaded.messages.join("; ")}`);
@@ -101,7 +97,12 @@ function diagnosticsFor(rule: RuleId, fixture: RuleFixture): Diagnostic[] {
         options.ruleSeveritiesByTag,
       ),
       ...checkPropertyAssignments(assignments, index, severities),
-      ...checkPropertyUsage(usages, index, config.usage ?? {}, severities),
+      ...checkPropertyUsage(
+        usages,
+        index,
+        { propertyNamespaces: options.ruleOptions?.propertyNamespaces },
+        severities,
+      ),
     ],
     fixture.css,
     severities["cssdoc-directive"],

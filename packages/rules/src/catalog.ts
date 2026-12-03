@@ -392,7 +392,7 @@ export const RULE_CATALOG = {
   "unknown-custom-property": {
     category: "properties-and-values",
     severity: "off",
-    applicability: "usage",
+    applicability: "authoring",
   },
 } as const;
 

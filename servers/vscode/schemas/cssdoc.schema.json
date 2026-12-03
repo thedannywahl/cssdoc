@@ -1089,8 +1089,8 @@
             "error",
             null
           ],
-          "description": "Usage references a custom property that isn't documented.",
-          "markdownDescription": "Usage references a custom property that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
+          "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
+          "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
         }
       }
     },
@@ -1708,8 +1708,8 @@
                   "error",
                   null
                 ],
-                "description": "Usage references a custom property that isn't documented.",
-                "markdownDescription": "Usage references a custom property that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
+                "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
+                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
               }
             }
           }
@@ -2349,8 +2349,8 @@
                   "error",
                   null
                 ],
-                "description": "Usage references a custom property that isn't documented.",
-                "markdownDescription": "Usage references a custom property that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
+                "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
+                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
               }
             }
           },
@@ -2968,8 +2968,8 @@
                         "error",
                         null
                       ],
-                      "description": "Usage references a custom property that isn't documented.",
-                      "markdownDescription": "Usage references a custom property that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
+                      "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
+                      "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
                     }
                   }
                 }
@@ -3062,7 +3062,7 @@
                 "array",
                 "null"
               ],
-              "description": "Accepted custom-property namespaces; null resets to no requirement.",
+              "description": "The project's custom-property namespaces. Documented subjects must use one, and unknown-custom-property checks var() names in them. null resets to none.",
               "uniqueItems": true,
               "items": {
                 "type": "string",

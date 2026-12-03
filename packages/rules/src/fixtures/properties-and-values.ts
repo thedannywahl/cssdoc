@@ -11,6 +11,16 @@ const SLIDER = `/** @component slider - A slider.
   initial-value: 4px;
 }`;
 
+/** A slider whose documented property sits in the `acme` namespace. */
+const ACME_SLIDER = `/** @component slider - A slider.
+ * @property --acme-track - The rail width.
+ */
+@property --acme-track {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 4px;
+}`;
+
 /** Pass and fail examples for properties-and-values rules. */
 export const PROPERTY_AND_VALUE_FIXTURES: Partial<
   Record<keyof typeof PROPERTIES_AND_VALUES, RuleFixtures>
@@ -93,15 +103,16 @@ export const PROPERTY_AND_VALUE_FIXTURES: Partial<
   "unknown-custom-property": {
     passes: [
       {
-        css: `${SLIDER}\n.slider { width: var(--track); }`,
-        config: { usage: { propertyPrefix: "--" } },
+        css: `${ACME_SLIDER}\n.slider { width: var(--acme-track); margin: var(--vendor-gap); }`,
+        config: { ruleOptions: { propertyNamespaces: ["acme"] } },
+        note: "`--vendor-gap` is outside the `acme` namespace, so it isn't checked.",
       },
     ],
     fails: [
       {
-        css: `${SLIDER}\n.slider { width: var(--missing); }`,
-        config: { usage: { propertyPrefix: "--" } },
-        reason: "`--missing` starts with the checked prefix but isn't a documented property.",
+        css: `${ACME_SLIDER}\n.slider { width: var(--acme-missing); }`,
+        config: { ruleOptions: { propertyNamespaces: ["acme"] } },
+        reason: "`--acme-missing` is in the project's `acme` namespace but isn't documented.",
       },
     ],
   },

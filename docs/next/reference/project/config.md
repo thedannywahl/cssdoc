@@ -106,8 +106,9 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
   // Configure rule severities
   "rules": {
     "missing-summary": "off", // Allow components without summaries
-    "unknown-custom-property": "warn", // Warn about unknown CSS custom properties
+    "unknown-custom-property": "warn", // Warn about undocumented --acme-* properties
   },
+  "ruleOptions": { "propertyNamespaces": ["acme"] },
 }
 ```
 
@@ -857,9 +858,10 @@ don't widen suppression to unrelated surfaces or references.
   "configVersion": 1,
   "rules": {
     "missing-summary": "off", // Allow components without a summary
-    "unknown-custom-property": "warn", // Warn about undefined custom properties
+    "unknown-custom-property": "warn", // Warn about undocumented --acme-* properties
     "duplicate-record-id": "error", // Error on duplicate IDs
   },
+  "ruleOptions": { "propertyNamespaces": ["acme"] },
 }
 ```
 
@@ -976,6 +978,12 @@ The CLI, language server, Stylelint, and ESLint use these options for authoring 
 | `values.allowInherit` | `boolean \| null`              | Allow `inherit` in sealed/frozen value checks; `null` uses the default (`false`).                             |
 | `sealed.mode`         | `"strict" \| "compat" \| null` | `strict` checks the full reset-keyword set; `compat` checks only `unset` and `initial`; `null` uses `strict`. |
 | `structureIgnore`     | `string[] \| null`             | Exempt external classes from `structure-unknown-selector`; lists replace inherited values.                    |
+| `propertyNamespaces`  | `string[] \| null`             | The project's custom-property namespaces. See the note after this table.                                      |
+
+`propertyNamespaces` names the custom properties your project owns. With `["acme"]`, documented
+`@property` subjects must start with `--acme-`, and `unknown-custom-property` reports a
+`var(--acme-…)` that isn't documented. Properties outside those namespaces, such as external tokens,
+are never reported. Without namespaces, `unknown-custom-property` reports nothing.
 
 Set `ruleOptions` to `null` to clear all inherited options. Set `values` or `sealed` to `null` to
 clear that inherited policy family, or an individual option to `null` to use its default.

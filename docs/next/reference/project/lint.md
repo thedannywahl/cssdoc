@@ -12,7 +12,7 @@ see [lint settings](/reference/project/config#lint-rules).
 ## Rule index
 
 Defaults apply when you enable the relevant checks and leave the rule severity unset. Some rules
-also need project settings, such as a naming convention or a custom-property prefix.
+also need project settings, such as a naming convention or custom-property namespaces.
 
 <section v-for="group in data" :key="group.id">
   <h3 :id="group.id">{{ group.title }}</h3>

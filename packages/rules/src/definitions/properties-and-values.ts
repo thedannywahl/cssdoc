@@ -9,7 +9,8 @@ export const PROPERTIES_AND_VALUES = {
   "readonly-redefinition":
     "A `@readonly` or `@frozen` record redefines a property with incompatible values.",
   "sealed-reset-value": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.",
-  "unknown-custom-property": "Usage references a custom property that isn't documented.",
+  "unknown-custom-property":
+    "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.",
   "conflicting-token-description":
     "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
   "property-descriptor-conflict":

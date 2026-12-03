@@ -21,10 +21,10 @@ test("the lint reference lists each rule once with its configured default", asyn
   expect(rules.map((rule) => rule.name)).not.toContain("record-summary-conflict");
 });
 
-test("examples render highlighted CSS and leave runner-only options out of the config", async () => {
+test("examples render highlighted CSS and their cssdoc.json override", async () => {
   const rules = (await loader.load()).flatMap((group) => group.rules);
-  const prefixed = rules.find((rule) => rule.name === "unknown-custom-property");
-  expect(prefixed?.examplesHtml).toContain("<strong>Fails:");
-  expect(prefixed?.examplesHtml).toContain("language-css");
-  expect(prefixed?.examplesHtml).not.toContain("propertyPrefix");
+  const namespaced = rules.find((rule) => rule.name === "unknown-custom-property");
+  expect(namespaced?.examplesHtml).toContain("<strong>Fails:");
+  expect(namespaced?.examplesHtml).toContain("language-css");
+  expect(namespaced?.examplesHtml).toContain("propertyNamespaces");
 });

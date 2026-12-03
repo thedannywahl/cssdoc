@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core/lite";
 import { sourcePositionAt, validateSelectorMemberSubject, type CssDocIndex } from "@cssdoc/index";
 
+import { matchesPropertyNamespace } from "../property-namespace.ts";
 import type { Diagnostic, RuleOptions } from "../types.ts";
 import { privateMetadataBeforeRecordName } from "./record-header.ts";
 
@@ -175,12 +176,6 @@ function propertyFormDiagnostic(
     recordName,
     argumentTokenRange(tag, property.authoredName),
   );
-}
-
-/** Checks whether a decoded property name has a configured namespace and nonempty suffix. */
-function matchesPropertyNamespace(name: string, namespace: string): boolean {
-  const prefix = `--${namespace}-`;
-  return name.startsWith(prefix) && name.length > prefix.length;
 }
 
 /** Reports a custom property outside the configured decoded namespaces. */
