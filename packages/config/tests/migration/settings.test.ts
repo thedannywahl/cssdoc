@@ -128,7 +128,7 @@ test("keeps commented JSONC valid when migrating its only trailing-comma rule", 
   });
   expect(errors).toEqual([]);
   expect(first.content).toContain(
-    "// @selector / @part declare selectors explicitly; CSS-drift detection is off.",
+    "  // @selector / @part declare selectors explicitly; CSS-drift detection is off.",
   );
   expect(parse(first.content)).not.toHaveProperty("rules");
   expect(first.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
@@ -151,6 +151,9 @@ test("preserves repeated comments while deleting legacy rules without copying st
 }`;
   const result = migrateConfigText(source, migrationOptions);
   expect(result.content.match(/\/\/ shared explanation/gu)).toHaveLength(2);
+  expect(
+    result.content.split("\n").filter((line) => line.startsWith("    // shared explanation")),
+  ).toHaveLength(2);
   expect(parse(result.content)).toMatchObject({
     rules: { "missing-summary": "warn" },
     ruleSeveritiesByTag: {
@@ -178,7 +181,7 @@ test("preserves inline block comments and CRLF when removing an emptied rules ma
     ruleSeveritiesByTag: { part: { "undocumented-surface": "off" } },
   });
   expect(errors).toEqual([]);
-  expect(result.content).toContain("/* scope explanation */");
+  expect(result.content).toContain("  /* scope explanation */");
   expect(result.content.replaceAll("\r\n", "")).not.toContain("\n");
   expect(parse(result.content)).not.toHaveProperty("rules");
 });

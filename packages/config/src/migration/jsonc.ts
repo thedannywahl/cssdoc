@@ -82,7 +82,21 @@ export function removeValue(source: string, path: JSONPath): string {
   const edits = modify(withoutTrailingComma, path, undefined, {
     formattingOptions: { insertSpaces: true, tabSize: 2, eol },
   });
-  return applyEdits(withoutTrailingComma, preserveEditedComments(withoutTrailingComma, edits, eol));
+  const keyOffset = sourceKeyRange(withoutTrailingComma, path)?.start ?? 0;
+  const lineStart =
+    Math.max(
+      withoutTrailingComma.lastIndexOf("\n", keyOffset - 1),
+      withoutTrailingComma.lastIndexOf("\r", keyOffset - 1),
+    ) + 1;
+  let indentEnd = lineStart;
+  while (withoutTrailingComma[indentEnd] === " " || withoutTrailingComma[indentEnd] === "\t") {
+    indentEnd++;
+  }
+  const indent = withoutTrailingComma.slice(lineStart, indentEnd);
+  return applyEdits(
+    withoutTrailingComma,
+    preserveEditedComments(withoutTrailingComma, edits, eol, indent),
+  );
 }
 
 /** Lists comments as lexical tokens so strings that resemble comments aren't moved. */
@@ -99,7 +113,12 @@ function jsoncComments(text: string): string[] {
 }
 
 /** Retains comments discarded by jsonc-parser when it deletes a property and its surrounding trivia. */
-function preserveEditedComments(source: string, edits: Edit[], eol: string): Edit[] {
+function preserveEditedComments(
+  source: string,
+  edits: Edit[],
+  eol: string,
+  indent: string,
+): Edit[] {
   return edits.map((edit) => {
     const remaining = jsoncComments(edit.content);
     const lost = jsoncComments(source.slice(edit.offset, edit.offset + edit.length)).filter(
@@ -111,7 +130,10 @@ function preserveEditedComments(source: string, edits: Edit[], eol: string): Edi
       },
     );
     if (lost.length === 0) return edit;
-    return { ...edit, content: `${edit.content}${eol}${lost.join(eol)}${eol}` };
+    return {
+      ...edit,
+      content: `${edit.content}${eol}${indent}${lost.join(`${eol}${indent}`)}${eol}`,
+    };
   });
 }
 

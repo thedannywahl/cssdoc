@@ -26,7 +26,7 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
         "status": "migrated",
       },
       {
-        "afterSha256": "a4a7523b383a52f769c2506521c5b19866b1dbdcc82613023378c7ca722bf245",
+        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
         "beforeSha256": "67866cd8187db3ebedd33eb1b9117db50e995f3e9f742ea3a5df0dd47662e68e",
         "issues": [],
         "path": "cssdoc.web-component.jsonc",
@@ -212,7 +212,7 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
         "status": "migrated",
       },
       {
-        "afterSha256": "a4a7523b383a52f769c2506521c5b19866b1dbdcc82613023378c7ca722bf245",
+        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
         "beforeSha256": "8c8562c1dad01cd1ef3e973d21761f08adfc2cf080852161f199bd20eaef19ca",
         "issues": [],
         "path": "cssdoc.web-component.jsonc",
