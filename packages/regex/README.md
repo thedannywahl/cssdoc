@@ -13,13 +13,8 @@ Patterns are native `RegExp` literals. Import them directly and use their `.sour
 when composing patterns. Clone a pattern before adding a global or sticky flag so its `lastIndex`
 remains independent:
 
-```typescript
-import { CSS_IDENTIFIER } from "@cssdoc/regex";
-
-const globalIdentifier = new RegExp(CSS_IDENTIFIER.source, `${CSS_IDENTIFIER.flags}g`);
-const match = CSS_IDENTIFIER.exec("button");
-if (match?.groups.identifier !== undefined) console.log(match.groups.identifier);
-```
+For example, ``new RegExp(CSS_IDENTIFIER.source, `${CSS_IDENTIFIER.flags}g`)`` creates a global
+copy of `CSS_IDENTIFIER`.
 
 Patterns with named captures expose a `NamedRegExp` contract: `.exec()` returns typed groups or
 `null`, and each group can be `undefined`. Escape literal runtime input with `RegExp.escape`;
