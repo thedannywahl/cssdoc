@@ -217,12 +217,19 @@ class LanguageServer {
     options: ClientSettings,
   ): void {
     try {
-      for (const dir of discoverConfigDirectories(root, options.providerScanDepth ?? 3)) {
+      for (const dir of this.discoverConfigDirectories(root, options)) {
         this.addScopeGroup(groups, this.configForFolder(dir), root);
       }
     } catch (error) {
       this.connection.console.warn(`Cannot discover configs in ${root}: ${String(error)}`);
     }
+  }
+
+  private discoverConfigDirectories(root: string, options: ClientSettings): string[] {
+    if (options.providerDiscovery === false) return [];
+    return discoverConfigDirectories(root, options.providerScanDepth ?? 3, (directory, error) => {
+      this.connection.console.warn(`Cannot discover configs in ${directory}: ${String(error)}`);
+    });
   }
 
   private addCssScopeGroups(groups: Map<string, ScopeGroup>): void {
@@ -406,7 +413,7 @@ class LanguageServer {
       if (!config.fileNotFound && !config.hasErrors) configs.set(config.filePath, config);
     };
     for (const root of this.workspaceRoots) {
-      const directories = [root, ...discoverConfigDirectories(root, Number.MAX_SAFE_INTEGER)];
+      const directories = [root, ...this.discoverConfigDirectories(root, this.optionsFor(root))];
       for (const directory of directories) rememberConfig(directory);
     }
     for (const document of this.documents.all()) {

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import {
   discoverConfigDirectories,
@@ -83,6 +83,10 @@ test("configuration discovery respects depth and skips dependency directories", 
   try {
     mkdirSync(join(root, "nested", "deep"), { recursive: true });
     mkdirSync(join(root, "node_modules", "pkg"), { recursive: true });
+    for (const name of ["coverage", "out", "target"]) {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, "cssdoc.json"), "{}");
+    }
     for (const dir of [
       root,
       join(root, "nested"),
@@ -95,6 +99,19 @@ test("configuration discovery respects depth and skips dependency directories", 
     expect(discoverConfigDirectories(root, 3)).toEqual(
       [root, join(root, "nested"), join(root, "nested", "deep")].toSorted(),
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("configuration discovery reports unreadable directories instead of failing when requested", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-config-missing-"));
+  try {
+    const missing = join(root, "missing");
+    const onError = vi.fn<(directory: string, error: unknown) => void>();
+    expect(discoverConfigDirectories(missing, 3, onError)).toEqual([]);
+    expect(onError).toHaveBeenCalledWith(missing, expect.any(Error));
+    expect(() => discoverConfigDirectories(missing, 3)).toThrow(/ENOENT/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

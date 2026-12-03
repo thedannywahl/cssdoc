@@ -202,12 +202,17 @@ export function parseInitializationOptions(value: unknown): ClientSettings {
  *
  * @param root - The absolute workspace folder path.
  * @param depth - Maximum directory depth below the root.
+ * @param onError - Reports an unreadable directory and continues with the remaining directories.
  * @returns Sorted, unique directories containing a cssdoc configuration.
  */
-export function discoverConfigDirectories(root: string, depth: number): string[] {
+export function discoverConfigDirectories(
+  root: string,
+  depth: number,
+  onError?: (directory: string, error: unknown) => void,
+): string[] {
   const found = new Set<string>();
   const pending = [{ dir: root, level: 0 }];
-  const excluded = new Set(["node_modules", "dist", "build"]);
+  const excluded = new Set(["node_modules", "dist", "build", "coverage", "out", "target"]);
   const scanDirectory = (dir: string, level: number): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === "cssdoc.json" || entry.name === "cssdoc.jsonc") found.add(dir);
@@ -223,7 +228,12 @@ export function discoverConfigDirectories(root: string, depth: number): string[]
   };
   while (pending.length > 0) {
     const { dir, level } = pending.pop()!;
-    scanDirectory(dir, level);
+    try {
+      scanDirectory(dir, level);
+    } catch (error) {
+      if (!onError) throw error;
+      onError(dir, error);
+    }
   }
   return [...found].toSorted();
 }

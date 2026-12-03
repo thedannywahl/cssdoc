@@ -46,7 +46,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -59,6 +59,47 @@ test("loads each governing config once per rebuild and reloads after a watched c
     disposeServer(client, dir);
   }
 });
+
+test.each([
+  [{ providerDiscovery: false }, false, false],
+  [{ providerScanDepth: 0 }, false, false],
+  [{ providerScanDepth: 1 }, true, false],
+  [{ providerScanDepth: 2 }, true, true],
+] as const)(
+  "project source discovery respects %j",
+  async (initializationOptions, expectNested, expectDeep) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-discovery-settings-"));
+    const nested = join(dir, "nested");
+    const deep = join(nested, "deep");
+    mkdirSync(deep, { recursive: true });
+    for (const folder of [dir, nested, deep]) {
+      writeFileSync(join(folder, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
+    }
+    const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: pathToFileURL(dir).href,
+        initializationOptions,
+        capabilities: {},
+      });
+      const loaded = new Set(loadFile.mock.calls.map(([path]) => path));
+      expect(loaded.has(join(nested, "cssdoc.json"))).toBe(expectNested);
+      expect(loaded.has(join(deep, "cssdoc.json"))).toBe(expectDeep);
+      await client.sendRequest("shutdown");
+    } finally {
+      loadFile.mockRestore();
+      disposeServer(client, dir);
+    }
+  },
+);
 
 test("project diagnostics resolve source-qualified references against unsaved sibling documents", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-"));
