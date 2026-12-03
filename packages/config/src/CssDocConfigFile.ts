@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
+import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
 
 import {
   CSSDOC_HEADER_METADATA_PARENTS,
@@ -32,7 +32,10 @@ import type {
 import { Ajv, type ValidateFunction } from "ajv";
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 
+import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 import { cssDocSchema } from "./schema.ts";
+
+export { CSSDOC_CONFIG_FILENAME, CSSDOC_CONFIG_FILENAMES, findConfigFile } from "./discovery.ts";
 
 /** A per-rule severity override, as spelled in `cssdoc.json`. */
 type RuleSeverityOverride = "off" | "warn" | "error";
@@ -596,29 +599,6 @@ function validateConfigVersion(raw: unknown, messages: string[]): boolean {
     return false;
   }
   return true;
-}
-
-/**
- * The conventional file names loaders look for, in preference order. Both are parsed the same way
- * (JSON with comments); `.jsonc` just makes the comments explicit.
- */
-export const CSSDOC_CONFIG_FILENAMES = ["cssdoc.json", "cssdoc.jsonc"] as const;
-
-/** The primary config file name (`cssdoc.json`). See {@link CSSDOC_CONFIG_FILENAMES} for all names. */
-export const CSSDOC_CONFIG_FILENAME: string = CSSDOC_CONFIG_FILENAMES[0];
-
-/** Finds the nearest configuration path without loading its contents. */
-export function findConfigFile(folderPath: string): string | undefined {
-  let current = resolve(folderPath);
-  const { root } = parsePath(current);
-  for (;;) {
-    for (const name of CSSDOC_CONFIG_FILENAMES) {
-      const candidate = resolve(current, name);
-      if (existsSync(candidate)) return candidate;
-    }
-    if (current === root) return undefined;
-    current = dirname(current);
-  }
 }
 
 /** Constructor state after parsing, validation, and parent-config resolution. */
