@@ -127,3 +127,11 @@ test("still reports mismatches that don't involve an uncheckable function", () =
   expect(matchesSyntax("<length>", "rgb(0 0 0)")).toEqual({ ok: false, skipped: false });
   expect(matchesSyntax("<color>", "10px")).toEqual({ ok: false, skipped: false });
 });
+
+test.each([
+  ["<length>", String.raw`\76 ar(--x)`],
+  ["<length>", String.raw`calc(\76 ar(--x) + 1px)`],
+  ["<length>", "VAR(--x)"],
+])("skips the escaped or uppercase substitution function in %s with %s", (syntax, value) => {
+  expect(matchesSyntax(syntax, value)).toEqual({ ok: true, skipped: true });
+});

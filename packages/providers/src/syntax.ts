@@ -3,12 +3,13 @@
  * css-tree's lexer. This is what lets the value rules reject `--gap: red` when `--gap` is declared
  * `<length>`. Values that are runtime-substituted (`var()`, `env()`) or CSS-wide keywords can't be
  * validated statically, so they're skipped rather than flagged (we never warn on what we can't check).
+ * Function names are decoded first, so an escaped name like `\76 ar(` is skipped too.
  *
  * @module
  */
 
 import { CSS_SUBSTITUTION_FUNCTION, CSS_WIDE_KEYWORD } from "@cssdoc/regex";
-import { type Lexer, fork } from "css-tree";
+import { type CssNode, type Lexer, fork, ident, parse, walk } from "css-tree";
 
 import { CSS_SYNTAX } from "./generated/css-syntax.ts";
 import { propertySyntaxError } from "./property-syntax.ts";
@@ -37,12 +38,49 @@ function lexerFor(syntax: string): Lexer | null {
   return lexer;
 }
 
+/**
+ * Lists a value's function names, with CSS escapes decoded and lowercased, or returns null when
+ * css-tree can't parse the value.
+ */
+function functionNames(value: string): string[] | null {
+  let ast: CssNode;
+  try {
+    ast = parse(value, { context: "value" });
+  } catch {
+    return null;
+  }
+  const names: string[] = [];
+  walk(ast, (node) => {
+    if (node.type === "Function") names.push(ident.decode(node.name).toLowerCase());
+  });
+  return names;
+}
+
 /** The result of matching a value against a syntax. */
 export interface SyntaxMatch {
   /** Whether the value conforms. True when skipped — we don't flag what we can't check. */
   ok: boolean;
-  /** True when the value couldn't be checked statically (universal `*`, `var()`/`env()`, CSS-wide keyword). */
+  /**
+   * True when the value couldn't be checked statically: universal `*`, a substitution function, or a
+   * CSS-wide keyword.
+   */
   skipped: boolean;
+}
+
+/** The result for a value that can't be checked statically. */
+const SKIPPED: SyntaxMatch = Object.freeze({ ok: true, skipped: true });
+
+/**
+ * Returns the value's function names when the pair can be checked, or null when the syntax is
+ * universal or invalid, or the value is empty, a CSS-wide keyword, or uses a substitution function.
+ */
+function checkableFunctions(syntax: string, value: string): string[] | null {
+  if (!syntax || syntax === "*" || propertySyntaxError(syntax)) return null;
+  if (!value || CSS_WIDE_KEYWORD.test(value) || CSS_SUBSTITUTION_FUNCTION.test(value)) return null;
+  const functions = functionNames(value);
+  // An escaped name such as `\76 ar(` is still `var()`.
+  if (functions?.some((name) => CSS_SUBSTITUTION_FUNCTION.test(`${name}(`))) return null;
+  return functions;
 }
 
 /**
@@ -56,20 +94,15 @@ export interface SyntaxMatch {
 export function matchesSyntax(syntax: string, value: string): SyntaxMatch {
   const s = syntax.trim();
   const v = value.trim();
-  if (!s || s === "*" || propertySyntaxError(s)) return { ok: true, skipped: true };
-  if (!v || CSS_WIDE_KEYWORD.test(v) || CSS_SUBSTITUTION_FUNCTION.test(v)) {
-    return { ok: true, skipped: true };
-  }
-  const lexer = lexerFor(s);
-  if (!lexer) return { ok: true, skipped: true };
+  const functions = checkableFunctions(s, v);
+  const lexer = functions && lexerFor(s);
+  if (!functions || !lexer) return SKIPPED;
   // css-tree reports a match by leaving `error` null.
   try {
     const result = lexer.matchProperty(PROBE, v);
     return { ok: result.error === null, skipped: false };
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith("Bad syntax reference:")) {
-      return { ok: true, skipped: true };
-    }
+    if (error instanceof Error && error.message.startsWith("Bad syntax reference:")) return SKIPPED;
     throw error;
   }
 }
