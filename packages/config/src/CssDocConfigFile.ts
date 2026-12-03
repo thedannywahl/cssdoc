@@ -9,13 +9,12 @@
  */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import {
   CSSDOC_HEADER_METADATA_PARENTS,
   CssDocConfiguration,
   CssDocTagDefinition,
-  RULE_CATALOG,
 } from "@cssdoc/core";
 import type {
   InlineCommentMode,
@@ -32,10 +31,16 @@ import {
   mergeNullableFields,
   mergeMembership,
   mergeInheritance,
-  mergeStringMap,
   validateRenderDestinations,
   mergeOverridePolicies,
 } from "./config-merge.ts";
+import {
+  matchesOverride,
+  applyRuleSeverities,
+  applyTagRuleSeverities,
+  supersedeTagSeverities,
+  resolveSources,
+} from "./config-overrides.ts";
 import { readConfig } from "./config-reader.ts";
 import type {
   RuleSeverityOverride,
@@ -56,7 +61,12 @@ import type {
   AuthoredParserSettings,
   RawConfig,
 } from "./config-types.ts";
-import { isErrorInstance, readStages, validatedRuleOptions } from "./config-validation.ts";
+import {
+  isErrorInstance,
+  readStages,
+  validatedRuleOptions,
+  validatedTagRuleSeverities,
+} from "./config-validation.ts";
 import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 
 export { validateRawConfigSchema } from "./config-validator.ts";
@@ -83,53 +93,6 @@ function effectiveTagConfiguration(
   applyParserLayers(configuration, configLayers(extendsFiles));
   configuration.addTagDefinitions(definitions, true);
   return configuration;
-}
-
-/** Validates rule applicability for one canonical block tag. */
-function validateTagRules(
-  tag: string,
-  severities: AuthoredRuleSeverities,
-  messages: string[],
-): void {
-  if (severities === null) return;
-  const catalog: Readonly<
-    Record<string, { severity: RuleSeverityOverride; tags?: "*" | readonly string[] }>
-  > = RULE_CATALOG;
-  for (const rule of Object.keys(severities)) {
-    const applicable = catalog[rule]?.tags;
-    if (applicable === undefined) {
-      messages.push(`Rule ${JSON.stringify(rule)} doesn't support tag-scoped severities.`);
-    } else if (applicable !== "*" && !applicable.includes(tag)) {
-      messages.push(`Rule ${JSON.stringify(rule)} doesn't report for "@${tag}".`);
-    }
-  }
-}
-
-/** Resolves authored tag keys to canonical names and rejects unknown or duplicate targets. */
-function validatedTagRuleSeverities(
-  authored: AuthoredRuleSeveritiesByTag | undefined,
-  configuration: CssDocConfiguration,
-  messages: string[],
-): AuthoredRuleSeveritiesByTag | undefined {
-  if (authored === undefined || authored === null) return authored;
-  const resolved: Record<string, AuthoredRuleSeverities> = {};
-  for (const [authoredTag, severities] of Object.entries(authored)) {
-    const definition = configuration.tryGetTagDefinition(authoredTag);
-    if (!definition || definition.syntaxKind === "inline") {
-      messages.push(`Unknown block tag ${JSON.stringify(authoredTag)} in ruleSeveritiesByTag.`);
-      continue;
-    }
-    const canonical = definition.canonicalName;
-    if (Object.hasOwn(resolved, canonical)) {
-      messages.push(
-        `Duplicate tag ${JSON.stringify(canonical)} in ruleSeveritiesByTag after alias resolution.`,
-      );
-      continue;
-    }
-    validateTagRules(canonical, severities, messages);
-    resolved[canonical] = severities;
-  }
-  return resolved;
 }
 
 /** Constructor state after parsing, validation, and parent-config resolution. */
@@ -421,81 +384,6 @@ function providerAndRenderSettings(
     globalPrecedence: raw.globalPrecedence,
     render: raw.render === undefined ? {} : raw.render,
   };
-}
-
-/** Matches a source path against an override relative to the declaring config. */
-function matchesOverride(override: ResolvedRuleOverrideBlock, absoluteFilePath: string): boolean {
-  const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
-  return (
-    relativeFilePath !== ".." &&
-    !relativeFilePath.startsWith("../") &&
-    override.files.some((pattern) =>
-      matchesGlob(relativeFilePath, pattern.startsWith("./") ? pattern.slice(2) : pattern),
-    )
-  );
-}
-
-/** Applies authored severities, clearing explicit settings where requested. */
-function applyRuleSeverities(
-  target: Record<string, RuleSeverityOverride>,
-  authored: AuthoredRuleSeverities,
-): void {
-  mergeStringMap(target, authored);
-}
-
-/** Applies canonical-tag severity maps, preserving omission and explicit resets. */
-function applyTagRuleSeverities(
-  target: Record<string, Record<string, RuleSeverityOverride>>,
-  authored: AuthoredRuleSeveritiesByTag | undefined,
-): void {
-  if (authored === null) {
-    for (const tag of Object.keys(target)) delete target[tag];
-    return;
-  }
-  if (authored === undefined) return;
-  for (const [tag, rules] of Object.entries(authored)) {
-    applyTagRuleSeverity(target, tag, rules);
-  }
-}
-
-/** Applies one tag's rules and removes empty effective maps after resets. */
-function applyTagRuleSeverity(
-  target: Record<string, Record<string, RuleSeverityOverride>>,
-  tag: string,
-  rules: AuthoredRuleSeverities | null,
-): void {
-  if (rules === null) {
-    delete target[tag];
-    return;
-  }
-  const severities = target[tag] ?? {};
-  target[tag] = severities;
-  applyRuleSeverities(severities, rules);
-  if (Object.keys(severities).length === 0) delete target[tag];
-}
-
-/** A later general severity supersedes an earlier per-tag severity for the same rule. */
-function supersedeTagSeverities(
-  target: Record<string, Record<string, RuleSeverityOverride>>,
-  authored: Readonly<Record<string, RuleSeverityOverride | boolean | null | undefined>> | null,
-): void {
-  if (authored === null) return;
-  for (const [rule, severity] of Object.entries(authored)) {
-    if (severity === null || severity === undefined) continue;
-    for (const [tag, severities] of Object.entries(target)) {
-      delete severities[rule];
-      if (Object.keys(severities).length === 0) delete target[tag];
-    }
-  }
-}
-
-/** Applies replacement and reset semantics to source lists across config layers. */
-function resolveSources(layers: readonly AuthoredParserSettings[]): readonly string[] | undefined {
-  let sources: readonly string[] | undefined;
-  for (const layer of layers) {
-    if (layer.sources !== undefined) sources = layer.sources ?? undefined;
-  }
-  return sources === undefined ? undefined : [...sources];
 }
 
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */

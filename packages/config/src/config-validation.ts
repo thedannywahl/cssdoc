@@ -1,4 +1,13 @@
-import type { AuthoredRuleOptionsConfig, AuthoredStages, RawConfig } from "./config-types.ts";
+import { RULE_CATALOG, type CssDocConfiguration } from "@cssdoc/core";
+
+import type {
+  AuthoredRuleSeverities,
+  AuthoredRuleSeveritiesByTag,
+  RuleSeverityOverride,
+  AuthoredRuleOptionsConfig,
+  AuthoredStages,
+  RawConfig,
+} from "./config-types.ts";
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 export const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
@@ -63,4 +72,51 @@ export function validatedRuleOptions(
     valid = false;
   }
   return valid ? options : undefined;
+}
+
+/** Validates rule applicability for one canonical block tag. */
+function validateTagRules(
+  tag: string,
+  severities: AuthoredRuleSeverities,
+  messages: string[],
+): void {
+  if (severities === null) return;
+  const catalog: Readonly<
+    Record<string, { severity: RuleSeverityOverride; tags?: "*" | readonly string[] }>
+  > = RULE_CATALOG;
+  for (const rule of Object.keys(severities)) {
+    const applicable = catalog[rule]?.tags;
+    if (applicable === undefined) {
+      messages.push(`Rule ${JSON.stringify(rule)} doesn't support tag-scoped severities.`);
+    } else if (applicable !== "*" && !applicable.includes(tag)) {
+      messages.push(`Rule ${JSON.stringify(rule)} doesn't report for "@${tag}".`);
+    }
+  }
+}
+
+/** Resolves authored tag keys to canonical names and rejects unknown or duplicate targets. */
+export function validatedTagRuleSeverities(
+  authored: AuthoredRuleSeveritiesByTag | undefined,
+  configuration: CssDocConfiguration,
+  messages: string[],
+): AuthoredRuleSeveritiesByTag | undefined {
+  if (authored === undefined || authored === null) return authored;
+  const resolved: Record<string, AuthoredRuleSeverities> = {};
+  for (const [authoredTag, severities] of Object.entries(authored)) {
+    const definition = configuration.tryGetTagDefinition(authoredTag);
+    if (!definition || definition.syntaxKind === "inline") {
+      messages.push(`Unknown block tag ${JSON.stringify(authoredTag)} in ruleSeveritiesByTag.`);
+      continue;
+    }
+    const canonical = definition.canonicalName;
+    if (Object.hasOwn(resolved, canonical)) {
+      messages.push(
+        `Duplicate tag ${JSON.stringify(canonical)} in ruleSeveritiesByTag after alias resolution.`,
+      );
+      continue;
+    }
+    validateTagRules(canonical, severities, messages);
+    resolved[canonical] = severities;
+  }
+  return resolved;
 }
