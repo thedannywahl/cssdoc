@@ -42,6 +42,16 @@ test("client configuration maps hover settings and rejects malformed values", ()
 });
 
 test("initialization validates settings", () => {
+  const warn = vi.fn<(message: string) => void>();
+  expect(
+    parseInitializationOptions({ css: [], include: [], hoverDetail: "compact" }, warn),
+  ).toEqual({
+    hoverDetail: "compact",
+  });
+  expect(warn.mock.calls).toEqual([
+    ["cssdoc.css was removed; use sources in cssdoc.json"],
+    ["cssdoc.include was removed; use sources in cssdoc.json"],
+  ]);
   expect(parseInitializationOptions({ hoverDetail: "compact" })).toEqual({
     hoverDetail: "compact",
   });

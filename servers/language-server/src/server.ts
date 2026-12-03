@@ -547,7 +547,9 @@ class LanguageServer {
 
   private registerInitialize(): void {
     this.connection.onInitialize((params) => {
-      const options = parseInitializationOptions(params.initializationOptions);
+      const options = parseInitializationOptions(params.initializationOptions, (message) =>
+        this.connection.console.warn(message),
+      );
       this.initializeWorkspaceRoots(params.workspaceFolders, params.rootUri);
       this.initialOptions = options;
       this.configureHover(

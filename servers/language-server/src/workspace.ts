@@ -157,19 +157,37 @@ function initializationFields(
   return result;
 }
 
+/** Reports removed initialization fields without discarding supported options. */
+function removedInitializationFields(
+  options: Record<string, unknown>,
+  warn?: (message: string) => void,
+): void {
+  for (const key of ["css", "include", "exclude"]) {
+    if (!(key in options)) continue;
+    const message = `cssdoc.${key} was removed; use sources in cssdoc.json`;
+    if (!warn) throw new TypeError(message);
+    warn(message);
+  }
+}
+
 /**
  * Validate initialization options.
  *
  * @param value - Initialization options supplied by the client.
+ * @param warn - Reports removed options; without a reporter they are rejected.
  * @returns Validated server options.
  * @throws If a supplied option has an invalid shape.
  */
-export function parseInitializationOptions(value: unknown): ClientSettings {
+export function parseInitializationOptions(
+  value: unknown,
+  warn?: (message: string) => void,
+): ClientSettings {
   if (value === null || value === undefined) return {};
   if (!isRecord(value)) {
     throw new TypeError("cssdoc initialization options must be an object");
   }
   const options = value;
+  removedInitializationFields(options, warn);
   if (
     "hoverPresentation" in options &&
     options.hoverPresentation !== "vscode" &&
@@ -178,7 +196,6 @@ export function parseInitializationOptions(value: unknown): ClientSettings {
     throw new TypeError("cssdoc initialization hoverPresentation must be vscode or markdown");
   }
   const settings = parseClientSettings({
-    ...initializationFields(options, { css: "css", include: "include", exclude: "exclude" }),
     hover: initializationFields(options, {
       hoverDetail: "detail",
       hoverSections: "sections",

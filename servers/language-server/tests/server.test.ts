@@ -46,7 +46,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -56,6 +56,34 @@ test("loads each governing config once per rebuild and reloads after a watched c
     await client.sendRequest("shutdown");
   } finally {
     loadFile.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
+test("initialization warns about removed source options and starts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-legacy-initialize-"));
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const warnings: string[] = [];
+  client.onNotification("window/logMessage", (message: { message: string }) => {
+    warnings.push(message.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      initializationOptions: { css: [], include: [], exclude: [] },
+      capabilities: {},
+    });
+    await vi.waitFor(() => expect(warnings).toHaveLength(3));
+    expect(warnings.every((message) => message.includes("use sources in cssdoc.json"))).toBe(true);
+    await client.sendRequest("shutdown");
+  } finally {
     disposeServer(client, dir);
   }
 });
