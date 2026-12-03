@@ -35,6 +35,30 @@ test("migrates source-directive renames and reports unknown rule names", () => {
   expect(rerun.report).toEqual(result.report);
 });
 
+test("migrates double-dash directive reasons without touching strings or dropping scope", () => {
+  const source = [
+    '.x { content: "/* cssdoc-disable -- string */"; }',
+    "/* cssdoc-disable-next-line private-member-orphaned -- generated * output */",
+    ".card {}",
+    "/* cssdoc-disable -- */",
+  ].join("\n");
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/components.css",
+  });
+  expect(result.content).toBe(
+    [
+      '.x { content: "/* cssdoc-disable -- string */"; }',
+      "/* cssdoc-disable-next-line restricted-member-outside-structure - generated * output */",
+      ".card {}",
+      "/* cssdoc-disable -- */",
+    ].join("\n"),
+  );
+  expect(result.report.files[0]?.issues.map(({ reason }) => reason)).toEqual([
+    'Directive rule "--" isn\'t a registered authoring rule; review it instead of changing its suppression scope.',
+  ]);
+});
+
 test("reports unparsable CSS for review while preserving safe directive edits", () => {
   const source = "/* cssdoc-disable private-member-orphaned */\n.x {";
   const result = migrateCssDocDirectivesText(source, {
