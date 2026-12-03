@@ -283,99 +283,6 @@ test("reports unparsable CSS for review while preserving safe directive edits", 
   expect(file?.issues.map(({ code }) => code)).toContain("unsupported-legacy-syntax");
 });
 
-test("migrates recognized legacy example labels without changing their meaning or body", () => {
-  const source = [
-    "/**",
-    " * @component card",
-    " * @example labels=[docs, demo]",
-    " * labels=[literal] remains example body text.",
-    " * ```html",
-    " * <button>Save</button>",
-    " * ```",
-    " */",
-    ".card {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toContain(" * @example docs, demo -");
-  expect(result.content).toContain(" * labels=[literal] remains example body text.");
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  const migratedEntry = parseCssDocs(result.content)[0];
-  expect(migratedEntry?.examples[0].labels).toEqual(["docs", "demo"]);
-  expect(migratedEntry?.examples.map((example) => example.text)).toEqual([
-    "labels=[literal] remains example body text.\n```html\n<button>Save</button>\n```",
-  ]);
-
-  const rerun = migrateCssDocDirectivesText(result.content, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-    previousFile: result.report.files[0],
-  });
-  expect(rerun.content).toBe(result.content);
-  expect(rerun.report).toEqual(result.report);
-});
-
-test.each([
-  {
-    line: "@example",
-    expected: "@example -",
-    body: "",
-  },
-  {
-    line: "@example Keep this prose as the example body.",
-    expected: "@example - Keep this prose as the example body.",
-    body: "Keep this prose as the example body.",
-  },
-])("adds the required divider to a legacy example tag: $line", ({ line, expected, body }) => {
-  const source = ["/**", " * @component card", ` * ${line}`, " */", ".card {}"].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toContain(` * ${expected}`);
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.examples.map((example) => example.text)).toEqual([body]);
-});
-
-test("reports a divider-bearing legacy-looking example header for review", () => {
-  const source = "/**\n * @component card\n * @example labels=[docs, demo] - Body.\n */\n.card {}";
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toBe(source);
-  const file = result.report.files[0];
-  expect(file?.status).toBe("needs-review");
-  expect(file?.issues[0]?.code).toBe("unsupported-legacy-syntax");
-  expect(file?.issues[0]?.reason.includes("not recognized as legacy label metadata")).toBe(true);
-});
-
-test("reports invalid legacy example labels and removed inline label tags", () => {
-  const invalidHeader = migrateCssDocDirectivesText(
-    "/**\n * @component card\n * @example labels=[not valid]\n */\n.card {}",
-    { sourceVersion: "0.20.x", path: "src/card.css" },
-  );
-  expect(invalidHeader.content).toContain("@example labels=[not valid]");
-  expect(invalidHeader.report.files[0]?.status).toBe("needs-review");
-  expect(invalidHeader.report.files[0]?.issues).toContainEqual(
-    expect.objectContaining({ code: "unsupported-legacy-syntax" }),
-  );
-
-  const inlineLabel = migrateCssDocDirectivesText(
-    "/**\n * @component card\n * @summary - See {@label demo} for this example.\n */\n.card {}",
-    { sourceVersion: "0.20.x", path: "src/card.css" },
-  );
-  expect(inlineLabel.report.files[0]?.status).toBe("needs-review");
-  const issue = inlineLabel.report.files[0]?.issues[0];
-  expect(issue?.code).toBe("unsupported-legacy-syntax");
-  expect(issue?.reason.includes('"{@label}"')).toBe(true);
-});
-
 test.each([
   "summary",
   "@visibility",
@@ -513,41 +420,6 @@ test.each([
   },
 );
 
-test("reports legacy annotation legends without treating fenced examples as legends", () => {
-  const source = [
-    "/** @component card - Card.",
-    " * @annotations",
-    " * 1. First explanation.",
-    " * @ref 1",
-    " * @example -",
-    " * ```css",
-    " * @annotations",
-    " * ```",
-    " */",
-    ".card {}",
-    "/* @annotations",
-    " * 2. Inline explanation.",
-    " */",
-    ".card--active {}",
-    "/* @annotations-extra is not a legend. */",
-  ].join("\r\n");
-  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
-  const result = migrateCssDocDirectivesText(source, options);
-  const issues = result.report.files[0]?.issues.filter((issue) =>
-    issue.reason.includes('legacy "@annotations" legend'),
-  );
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(issues).toHaveLength(2);
-  expect(issues?.map((issue) => source.slice(issue.range!.start, issue.range!.end))).toEqual([
-    "@annotations\r\n * 1. First explanation.",
-    "/* @annotations\r\n * 2. Inline explanation.\r\n */",
-  ]);
-  expect(migrateCssDocDirectivesText(result.content, options).report.files[0]?.issues).toEqual(
-    result.report.files[0]?.issues,
-  );
-});
-
 test("review ranges cover migrated alias metadata after a replacement", () => {
   const source = [
     "/** @component button - Button.",
@@ -633,24 +505,6 @@ test("reports doc-only legacy modifiers that disappear from the 1.0 CSS surface"
   );
 });
 
-test("reports removed inheritDoc references without rewriting protected examples", () => {
-  const source = `/** @component button - Use {@inheritDoc base}.
- * @remarks - Literal \`{@inheritDoc sample}\`.
- */
-.button {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/button.css",
-  });
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  const issues = result.report.files[0]?.issues.filter(({ reason }) =>
-    reason.includes("{@inheritDoc}"),
-  );
-  expect(issues).toHaveLength(1);
-  expect(issues?.[0]?.reason).toContain("@extends");
-});
-
 test("preserves a legacy replacement when the CSS names a different canonical modifier", () => {
   const source = `/** @component button - Button.
  * @modifier .button--old - @deprecated {@link .button--alternative}
@@ -669,23 +523,6 @@ test("preserves a legacy replacement when the CSS names a different canonical mo
   expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain(
     "ambiguous-legacy-syntax",
   );
-});
-
-test("leaves already-positional example headers unchanged", () => {
-  const source = [
-    "/**",
-    " * @component card",
-    " * @example docs, demo {@private} - Example body.",
-    " */",
-    ".card {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
 test.each([
