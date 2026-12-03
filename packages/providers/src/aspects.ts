@@ -21,11 +21,7 @@ import {
   splitPartArg,
   structureSelectorOccurrences,
 } from "@cssdoc/core";
-import {
-  markdownCodeRanges,
-  sanitizeMarkdownLinks,
-  unescapeInlineOpeners,
-} from "@cssdoc/core/prose";
+import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
 import {
   explicitModifierTarget,
   matchSelectorSubject,
@@ -64,30 +60,35 @@ import {
 } from "@cssdoc/index";
 import {
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  LINE_ENDING as REGEX_LINE_ENDING,
   ASTERISK_CHAR,
   AT_CHAR,
-  BACKTICK_CHAR,
   BRACE_CLOSE_CHAR,
   BRACE_OPEN_CHAR,
-  BRACKET_CLOSE_CHAR,
   BRACKET_OPEN_CHAR,
   COLON_CHAR,
   COMMENT_END_TEXT,
-  DOLLAR_CHAR,
   DOT_CHAR,
   FORWARD_SLASH_CHAR,
   GREATER_THAN_CHAR,
   LESS_THAN_CHAR,
-  LINE_FEED_CHAR,
   MARKDOWN_BACKTICK_FENCE_LINE_PREFIX,
   MARKDOWN_BACKTICK_FENCE_TEXT,
   PAREN_CLOSE_CHAR,
   PAREN_OPEN_CHAR,
-  UNDERSCORE_CHAR,
 } from "@cssdoc/regex";
 
 import { scaffoldDocLine, warn } from "./aspects/diagnostics.ts";
+import {
+  bold,
+  codeSpan,
+  codicon,
+  dash,
+  emptySection,
+  escapeHoverHtml,
+  escapeHoverProse,
+  linkedSyntax,
+  plainHoverProse,
+} from "./aspects/hover-format.ts";
 import { partModel } from "./aspects/part.ts";
 import { recordModelContext, type RecordModelContext } from "./aspects/record-context.ts";
 import { matchesSelectorDefinition, stripDot } from "./aspects/selector-matching.ts";
@@ -98,7 +99,6 @@ import {
   structureWarning,
 } from "./aspects/structure.ts";
 import { checkElementUsage, checkPartUsage, checkStateUsage } from "./aspects/usage.ts";
-import { linkSyntax } from "./mdn.ts";
 import { matchesSyntax } from "./syntax.ts";
 import {
   HOVER_SECTION_KEYS,
@@ -115,54 +115,6 @@ import {
   type UsageOptions,
 } from "./types.ts";
 
-/** Render a `@property` syntax descriptor with each `<type>` linked to its MDN reference page. */
-const linkedSyntax = (syntax: string): string => {
-  const linked = linkSyntax(
-    syntax,
-    (type, url) =>
-      `${BRACKET_OPEN_CHAR}${BACKTICK_CHAR}${LESS_THAN_CHAR}${type}${GREATER_THAN_CHAR}${BACKTICK_CHAR}${BRACKET_CLOSE_CHAR}${PAREN_OPEN_CHAR}${url}${PAREN_CLOSE_CHAR}`,
-  );
-  return linked === syntax ? `${BACKTICK_CHAR}${syntax}${BACKTICK_CHAR}` : linked; // no `<type>` to link → plain code span
-};
-
-/** Wraps text in a Markdown inline-code span. */
-const codeSpan = (text: string): string => `${BACKTICK_CHAR}${text}${BACKTICK_CHAR}`;
-/** Escapes authored HTML outside Markdown code spans and blocks. */
-function escapeHoverProse(text: string): string {
-  if (!text.includes(LESS_THAN_CHAR)) return text;
-  let result = "";
-  let cursor = 0;
-  for (const range of markdownCodeRanges(text)) {
-    result += text.slice(cursor, range.start).replaceAll(LESS_THAN_CHAR, "&lt;");
-    result += text.slice(range.start, range.end);
-    cursor = range.end;
-  }
-  return result + text.slice(cursor).replaceAll(LESS_THAN_CHAR, "&lt;");
-}
-
-/** Escapes an authored value inserted inside generated HTML. */
-function escapeHoverHtml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-/** Matches line endings when formatting hover prose. */
-const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
-/** Escapes plain prose for Markdown hover while preserving line breaks. */
-const plainHoverProse = (text: string): string =>
-  literalMarkdownText(unescapeInlineOpeners(text, "plain")).replaceAll(
-    LINE_ENDING,
-    `  ${LINE_FEED_CHAR}`,
-  );
-/** Wraps a label in Markdown bold markers. */
-const bold = (text: string): string =>
-  `${ASTERISK_CHAR.repeat(2)}${text}${ASTERISK_CHAR.repeat(2)}`;
-/** Formats a VS Code codicon reference. */
-const codicon = (name: string): string =>
-  `${DOLLAR_CHAR}${PAREN_OPEN_CHAR}${name}${PAREN_CLOSE_CHAR}`;
-/** Formats an optional description after a separator. */
-const dash = (d?: string): string => (d ? ` — ${escapeHoverProse(d)}` : "");
-/** Marks an explicitly requested hover section with no content. */
-const emptySection = `${UNDERSCORE_CHAR}—${UNDERSCORE_CHAR}`;
 /** Adds a record description only when the header has an unambiguous bare name. */
 function scaffoldRecordSummary(info: RecordInfo): Diagnostic["fix"] {
   const tag = info.authoredDocTags?.find(
