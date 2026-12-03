@@ -8,5 +8,5 @@ export interface CaptureNames {
   "class-usage.TAG": "attributes" | "name";
   "class-usage.VUE_BOUND": "doubleValue" | "quoted" | "singleValue";
   "index.LANG_ATTRIBUTE": "language";
-  "index.open": "attributes";
+  "index.open": "attributes" | "tag";
 }

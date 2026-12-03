@@ -523,6 +523,20 @@ test("Markdown container prefixes are masked without moving CSS offsets", () => 
   ]);
 });
 
+test("HTML projection ignores style markup inside scripts without skipping real styles", () => {
+  const source = [
+    '<script>const text = "<style>.fake { color: red }</style>";</script>',
+    '<style>/** @component real - Real. */ .real { content: "<script>"; }</style>',
+    '<script>const text = "<style>.other {}</style>";</script>',
+  ].join("\n");
+  const projection = projectCss(source, { host: "html" });
+  expect(projection).not.toContain(".fake");
+  expect(projection).not.toContain(".other");
+  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
+    "real",
+  ]);
+});
+
 test("an unclosed container fence stops when its container ends", () => {
   const source = "> ```css\n> .inside {}\noutside\n```css\n.after {}\n```\n";
   expect(extractCssBlocks(source, { host: "markdown" }).map(({ css }) => css)).toEqual([

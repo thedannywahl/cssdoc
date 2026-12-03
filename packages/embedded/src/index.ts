@@ -479,33 +479,43 @@ function scanJs(
   return { regions, masks, comments };
 }
 
+/** Builds a style region from the opener's attributes. */
+function htmlStyleRegion(attributes: string | undefined, start: number, end: number): Region {
+  if (attributes === undefined) throw new Error("Style opener is missing its attributes capture");
+  const lang = LANG_ATTRIBUTE.exec(attributes)?.groups.language;
+  return { start, end, host: "html", dialect: dialectFromLang(lang) };
+}
+
+/** Finds the end of one raw-text HTML element. */
+function htmlRawTextEnd(source: string, start: number, closing: RegExp): number {
+  closing.lastIndex = start;
+  return closing.exec(source)?.index ?? source.length;
+}
+
 /**
- * Find `<style …>…</style>` regions in HTML-like sources. Scanning runs over a comment-masked copy (same
- * length, so offsets still map to `src`) so a `<style>` written inside a comment — e.g. a
- * `<!-- move this into a <style> block -->` note — isn't treated as a real opener. Left unmasked, a
- * commented, unclosed `<style>` would pair with the next real `</style>` (or run to end of file) and
- * project the wrong region, silently breaking every check in the document.
+ * Find `<style …>…</style>` regions in HTML-like sources, ignoring HTML comments and script bodies.
  */
 function scanHtml(src: string): { regions: Region[] } {
   const regions: Region[] = [];
   const maskedSource = maskComments(src);
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const open = /<style(?=[\s/>])(?<attributes>[^>]*)>/giu as NamedRegExp<
+  const open = /<(?<tag>style|script)(?=[\s/>])(?<attributes>[^>]*)>/giu as NamedRegExp<
     LocalCaptureNames["index.open"]
   >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const closeTag = /<\/style(?=[\s/>])/giu;
+  const closeScript = /<\/script(?=[\s/>])/giu;
   let m = open.exec(maskedSource);
   while (m) {
     const contentStart = m.index + m[0].length;
-    closeTag.lastIndex = contentStart;
-    const close = closeTag.exec(maskedSource)?.index ?? -1;
-    const end = close === -1 ? maskedSource.length : close;
-    const { attributes } = m.groups;
-    if (attributes === undefined) throw new Error("Style opener is missing its attributes capture");
-    const lang = LANG_ATTRIBUTE.exec(attributes)?.groups.language;
-    regions.push({ start: contentStart, end, host: "html", dialect: dialectFromLang(lang) });
-    open.lastIndex = close === -1 ? maskedSource.length : close;
+    const tag = m.groups.tag?.toLowerCase();
+    if (!tag) throw new Error("HTML opener is missing its tag capture");
+    const closing = tag === "script" ? closeScript : closeTag;
+    const end = htmlRawTextEnd(maskedSource, contentStart, closing);
+    if (tag === "style") {
+      regions.push(htmlStyleRegion(m.groups.attributes, contentStart, end));
+    }
+    open.lastIndex = end;
     m = open.exec(maskedSource);
   }
   return { regions };
