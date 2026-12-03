@@ -791,7 +791,7 @@ three replace earlier fingerprints for the same distinct policies.
 | ---------------- | ----------------------------------------------------------------------------------------------- |
 | `dup:ca1cdb54:2` | Media and container reference wrappers select different key and uncertainty policies.           |
 | `dup:c1f330d2:2` | Markdown section coordinators retain different output ordering.                                 |
-| `dup:ff8ab991:2` | Config and provider rule-option contracts remain independent.                                   |
+| `dup:92ad088d:4` | Config and provider rule-option contracts remain independent.                                   |
 | `dup:4baad364:4` | HTML and Markdown accept different inputs and report different errors.                          |
 | `dup:60b1bd39:2` | Migration comment scans inspect different source stages and handle syntax errors independently. |
 | `dup:7084f16f:2` | Property and function completions use different member types and detail formats.                |
