@@ -7,7 +7,13 @@ import {
 } from "@cssdoc/embedded";
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
-export const CSS_LANGUAGES: ReadonlySet<string> = new Set(["css", "scss", "less", "postcss"]);
+export const CSS_LANGUAGES: ReadonlySet<string> = new Set([
+  "css",
+  "scss",
+  "sass",
+  "less",
+  "postcss",
+]);
 
 /** Map an editor `languageId` to an embedded host, for docs whose path extension isn't decisive. */
 export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined => {

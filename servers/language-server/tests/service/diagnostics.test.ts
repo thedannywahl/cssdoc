@@ -24,3 +24,21 @@ test("reuses the embedded parser analysis for unchanged diagnostics", () => {
     parser.mockRestore();
   }
 });
+
+test("reports a parser diagnostic for unsupported indented Sass documents", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source = "/** @component card - Card. */\n.card\n  color: red";
+  const diagnostics = service.diagnostics(source, "sass", "/app/card.sass");
+  const parserError = diagnostics.find(({ code }) => code === "cssdoc-parser");
+  expect(parserError?.severity).toBe(1);
+  expect(parserError?.message).toContain("Indented Sass syntax isn't supported");
+  expect(
+    service
+      .diagnostics(
+        "/** @component card - Card. */\n.card { color: red; }",
+        "sass",
+        "/app/card.sass",
+      )
+      .some(({ code }) => code === "cssdoc-parser"),
+  ).toBe(false);
+});
