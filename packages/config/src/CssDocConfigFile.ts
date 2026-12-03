@@ -7,7 +7,7 @@
  *
  * @module
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, matchesGlob, relative, resolve, sep } from "node:path";
 
@@ -23,7 +23,6 @@ import type {
   ProseSettings,
   RemarksSettings,
 } from "@cssdoc/core";
-import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 
 import {
   DEFAULT_MEMBERSHIP,
@@ -37,6 +36,7 @@ import {
   validateRenderDestinations,
   mergeOverridePolicies,
 } from "./config-merge.ts";
+import { readConfig } from "./config-reader.ts";
 import type {
   RuleSeverityOverride,
   MembershipConfig,
@@ -56,7 +56,6 @@ import type {
   AuthoredParserSettings,
   RawConfig,
 } from "./config-types.ts";
-import { validateRawConfigSchema } from "./config-validator.ts";
 import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 
 export { validateRawConfigSchema } from "./config-validator.ts";
@@ -135,24 +134,6 @@ function validatedTagRuleSeverities(
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
 
-/** Rejects unsupported config versions before interpreting any other fields. */
-function validateConfigVersion(raw: unknown, messages: string[]): boolean {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    messages.push("Config must be a JSON object with configVersion 1.");
-    return false;
-  }
-  if (!Object.hasOwn(raw, "configVersion")) {
-    messages.push("Missing required configVersion; expected 1.");
-    return false;
-  }
-  const configVersion: unknown = Reflect.get(raw, "configVersion");
-  if (configVersion !== 1) {
-    messages.push(`Unsupported configVersion ${JSON.stringify(configVersion)}; expected 1.`);
-    return false;
-  }
-  return true;
-}
-
 /** Constructor state after parsing, validation, and parent-config resolution. */
 interface ConfigFileInit extends AuthoredParserSettings {
   filePath: string;
@@ -178,51 +159,6 @@ function authoredResolutionPolicies(
   raw: RawConfig,
 ): Pick<ConfigFileInit, "inheritance" | "membership"> {
   return { inheritance: raw.inheritance, membership: raw.membership };
-}
-
-/** Parses JSONC from disk and records syntax errors without throwing. */
-function parseConfig(filePath: string, messages: string[]): unknown {
-  const parseErrors: ParseError[] = [];
-  const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
-    allowTrailingComma: true,
-  });
-  if (parseErrors.length > 0 || raw === undefined) {
-    for (const err of parseErrors) {
-      messages.push(`Invalid JSON at offset ${err.offset}: ${printParseErrorCode(err.error)}`);
-    }
-    if (parseErrors.length === 0) messages.push("Invalid JSON: empty or unparseable config.");
-    return undefined;
-  }
-  return raw;
-}
-
-/** Validates the parsed value against the config schema and collects failures. */
-function validateConfig(raw: unknown, messages: string[]): RawConfig | undefined {
-  if (!validateConfigVersion(raw, messages)) return undefined;
-  if (validateRawConfigSchema(raw)) return raw;
-  reportSchemaErrors(messages);
-  return undefined;
-}
-
-/** Adds schema validation failures to the config diagnostics. */
-function reportSchemaErrors(messages: string[]): undefined {
-  for (const err of validateRawConfigSchema.errors ?? []) {
-    const property: unknown = err.params.additionalProperty;
-    const detail =
-      err.keyword === "additionalProperties" && typeof property === "string"
-        ? `: ${JSON.stringify(property)}`
-        : "";
-    messages.push(
-      `Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}${detail}`,
-    );
-  }
-  return undefined;
-}
-
-/** Reads and validates one config file, returning undefined when it is invalid. */
-function readConfig(filePath: string, messages: string[]): RawConfig | undefined {
-  const raw = parseConfig(filePath, messages);
-  return raw === undefined ? undefined : validateConfig(raw, messages);
 }
 
 /** Constructs custom tag definitions and records invalid definition errors. */
