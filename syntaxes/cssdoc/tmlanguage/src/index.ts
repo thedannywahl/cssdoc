@@ -357,11 +357,34 @@ function structureRules(): InjectionGrammar["repository"] {
       ],
     },
     "custom-property": {
-      match: `(?![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
+      match: `(?<![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
       name: "support.type.custom-property.cssdoc",
     },
   };
 }
+
+/** Native CSS at-rules aren't untyped cssdoc references. */
+const NATIVE_CSS_AT_RULES = alt([
+  "charset",
+  "color-profile",
+  "container",
+  "counter-style",
+  "document",
+  "font-face",
+  "font-feature-values",
+  "font-palette-values",
+  "import",
+  "keyframes",
+  "layer",
+  "media",
+  "namespace",
+  "page",
+  "property",
+  "scope",
+  "starting-style",
+  "supports",
+  "view-transition",
+]);
 
 /**
  * Build an injection grammar that highlights cssdoc record-reference at-rules in source CSS, for
@@ -369,32 +392,12 @@ function structureRules(): InjectionGrammar["repository"] {
  */
 export function buildAtRuleInjectionGrammar(): InjectionGrammar {
   const recordTags = alt(cssdocTagNamesByKind("record"));
-  const nativeCssAtRules = alt([
-    "charset",
-    "color-profile",
-    "container",
-    "counter-style",
-    "document",
-    "font-face",
-    "font-feature-values",
-    "font-palette-values",
-    "import",
-    "keyframes",
-    "layer",
-    "media",
-    "namespace",
-    "page",
-    "property",
-    "scope",
-    "starting-style",
-    "supports",
-    "view-transition",
-  ]);
   return {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     name: "cssdoc-at-rules",
     scopeName: "source.css.cssdoc.atrules",
-    injectionSelector: "L:meta.at-rule.css, L:meta.at-rule.scss, L:meta.at-rule.less",
+    injectionSelector:
+      "L:source.css - comment - string, L:source.scss - comment - string, L:source.less - comment - string",
     patterns: [
       { include: "#record-ref-atrule" },
       { include: "#untyped-ref-atrule" },
@@ -405,7 +408,7 @@ export function buildAtRuleInjectionGrammar(): InjectionGrammar {
       "record-ref-atrule": {
         match:
           `(${AT.source}(?:${recordTags}))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${buildIdentifier()}))?` +
-          `(?:${SPACE_TAB.source}+(?:${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
+          `(?:${SPACE_TAB.source}+(${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
         captures: {
           "1": { name: TAG_SCOPE },
           "2": { name: "entity.name.type.cssdoc" },
@@ -415,15 +418,15 @@ export function buildAtRuleInjectionGrammar(): InjectionGrammar {
       // Untyped refs: @nav / @header, with optional profile marker. Excludes native CSS at-rules.
       "untyped-ref-atrule": {
         match:
-          `(${AT.source}(?!(?:${nativeCssAtRules})${WORD_BOUNDARY.source})(?:${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))` +
-          `(?:${SPACE_TAB.source}+(?:${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
+          `(${AT.source}(?!(?:${NATIVE_CSS_AT_RULES})${WORD_BOUNDARY.source})(?:${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))` +
+          `(?:${SPACE_TAB.source}+(${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
         captures: {
           "1": { name: TAG_SCOPE },
           "2": { name: "support.type.custom-property.cssdoc" },
         },
       },
       "custom-property": {
-        match: `(?![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
+        match: `(?<![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
         name: "support.type.custom-property.cssdoc",
       },
     },

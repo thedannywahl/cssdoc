@@ -4,7 +4,11 @@ import { expect, test } from "vite-plus/test";
 
 import atRuleGrammar from "../cssdoc.atrules.injection.tmLanguage.json" with { type: "json" };
 import grammar from "../cssdoc.injection.tmLanguage.json" with { type: "json" };
-import cssdocGrammar, { buildAtRuleInjectionGrammar, buildInjectionGrammar } from "../src/index.ts";
+import cssdocGrammar, {
+  buildAtRuleInjectionGrammar,
+  buildInjectionGrammar,
+  cssdocAtRules,
+} from "../src/index.ts";
 
 function addIncludeValue(
   key: string,
@@ -260,9 +264,66 @@ test("the committed JSON is in sync with the builder (run `vp run build && vp ru
 
 test("at-rule grammar is a well-formed injection grammar", () => {
   expect(atRuleGrammar.scopeName).toBe("source.css.cssdoc.atrules");
-  expect(atRuleGrammar.injectionSelector).toContain("meta.at-rule.css");
+  expect(atRuleGrammar.injectionSelector).toContain("source.css");
   expect(Array.isArray(atRuleGrammar.patterns)).toBe(true);
   expect(atRuleGrammar.patterns.length).toBeGreaterThan(0);
+});
+
+test.each(["css", "scss", "less"] as const)(
+  "injects custom record at-rules into real %s grammar without touching native at-rules or comments",
+  async (lang) => {
+    const highlighter = await createHighlighter({
+      langs: [cssdocAtRules, lang],
+      themes: ["github-light"],
+    });
+    try {
+      const lines = highlighter.codeToTokensBase(
+        "@component card (--wide) {}\n@media screen {}\n/* @component hidden */\n",
+        { lang, theme: "github-light", includeExplanation: "scopeName" },
+      );
+      const tagged = (line: number) =>
+        lines[line].filter((token) =>
+          token.explanation?.some((part) =>
+            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+          ),
+        );
+      expect(tagged(0).map((token) => token.content)).toEqual(["@component"]);
+      expect(tagged(1)).toEqual([]);
+      expect(tagged(2)).toEqual([]);
+      const profile = lines[0].find((token) => token.content.includes("--wide"));
+      expect(
+        profile?.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "support.type.custom-property.cssdoc"),
+        ),
+      ).toBe(true);
+    } finally {
+      highlighter.dispose();
+    }
+  },
+);
+
+test("highlights a standalone custom property in a doc comment, not an identifier suffix", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const lines = highlighter.codeToTokensBase("/** Use --theme and foo--suffix. */", {
+      lang: "css",
+      theme: "github-light",
+      includeExplanation: "scopeName",
+    });
+    const highlighted = lines[0]
+      .filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "support.type.custom-property.cssdoc"),
+        ),
+      )
+      .map((token) => token.content);
+    expect(highlighted).toEqual(["--theme"]);
+  } finally {
+    highlighter.dispose();
+  }
 });
 
 test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {

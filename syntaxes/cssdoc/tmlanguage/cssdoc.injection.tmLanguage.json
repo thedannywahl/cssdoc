@@ -268,7 +268,7 @@
       ]
     },
     "custom-property": {
-      "match": "(?![\\w-])--[A-Za-z][\\w\\-]*",
+      "match": "(?<![\\w-])--[A-Za-z][\\w\\-]*",
       "name": "support.type.custom-property.cssdoc"
     }
   }
