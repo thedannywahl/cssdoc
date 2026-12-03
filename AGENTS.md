@@ -75,8 +75,9 @@ Owner of author-side doc hygiene.
 
 - `@cssdoc/providers` — host-agnostic aspect providers: diagnostics, completions, hover, definitions.
 - `@cssdoc/lint-core` — doc-hygiene rules as a façade over the providers.
-- `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` — the two linter adapters exposing
-  `cssdoc/valid-doc-comments` over `.css` (eslint via `@eslint/css`).
+- `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` — linter adapters over `.css` (ESLint via
+  `@eslint/css`). Stylelint exposes `cssdoc/valid-doc-comments`; ESLint exposes `cssdoc/doc-errors`
+  and `cssdoc/doc-warnings`.
 
 ### Instructions
 
