@@ -3,15 +3,17 @@
  * css-tree's lexer. This is what lets the value rules reject `--gap: red` when `--gap` is declared
  * `<length>`. Values that are runtime-substituted (`var()`, `env()`) or CSS-wide keywords can't be
  * validated statically, so they're skipped rather than flagged (we never warn on what we can't check).
- * Function names are decoded first, so an escaped name like `\76 ar(` is skipped too.
+ * Function names are decoded first, so an escaped name like `\76 ar(` is skipped too. A mismatch is
+ * skipped as well when the value uses a function the lexer doesn't define, a vendor-prefixed name,
+ * or a function whose spec grammar still has placeholder keywords.
  *
  * @module
  */
 
-import { CSS_SUBSTITUTION_FUNCTION, CSS_WIDE_KEYWORD } from "@cssdoc/regex";
+import { CSS_SUBSTITUTION_FUNCTION, CSS_VENDOR_PREFIX, CSS_WIDE_KEYWORD } from "@cssdoc/regex";
 import { type CssNode, type Lexer, fork, ident, parse, walk } from "css-tree";
 
-import { CSS_SYNTAX } from "./generated/css-syntax.ts";
+import { CSS_SYNTAX, UNVERIFIED_FUNCTIONS } from "./generated/css-syntax.ts";
 import { propertySyntaxError } from "./property-syntax.ts";
 
 // css-tree matches values against *property* grammars, so we register the syntax under a throwaway
@@ -38,6 +40,9 @@ function lexerFor(syntax: string): Lexer | null {
   return lexer;
 }
 
+/** Functions whose spec grammar uses placeholder keywords, so a mismatch is skipped. */
+const UNVERIFIED = new Set(UNVERIFIED_FUNCTIONS);
+
 /**
  * Lists a value's function names, with CSS escapes decoded and lowercased, or returns null when
  * css-tree can't parse the value.
@@ -56,13 +61,24 @@ function functionNames(value: string): string[] | null {
   return names;
 }
 
+/**
+ * Whether a mismatch comes from something the lexer can't judge: a function it doesn't define, a
+ * vendor-prefixed name, or a spec grammar with placeholder keywords.
+ */
+function uncheckable(lexer: Lexer, value: string, functions: string[]): boolean {
+  return (
+    CSS_VENDOR_PREFIX.test(value) ||
+    functions.some((name) => UNVERIFIED.has(name) || !lexer.getType(`${name}()`))
+  );
+}
+
 /** The result of matching a value against a syntax. */
 export interface SyntaxMatch {
   /** Whether the value conforms. True when skipped — we don't flag what we can't check. */
   ok: boolean;
   /**
-   * True when the value couldn't be checked statically: universal `*`, a substitution function, or a
-   * CSS-wide keyword.
+   * True when the value couldn't be checked statically: universal `*`, a substitution function, a
+   * CSS-wide keyword, or a mismatch involving an unknown, vendor-prefixed, or placeholder function.
    */
   skipped: boolean;
 }
@@ -100,7 +116,8 @@ export function matchesSyntax(syntax: string, value: string): SyntaxMatch {
   // css-tree reports a match by leaving `error` null.
   try {
     const result = lexer.matchProperty(PROBE, v);
-    return { ok: result.error === null, skipped: false };
+    if (result.error === null) return { ok: true, skipped: false };
+    return uncheckable(lexer, v, functions) ? SKIPPED : { ok: false, skipped: false };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Bad syntax reference:")) return SKIPPED;
     throw error;

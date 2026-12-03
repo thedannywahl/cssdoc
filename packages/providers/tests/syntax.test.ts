@@ -123,6 +123,15 @@ test("rejects channel keywords outside relative color syntax", () => {
   });
 });
 
+test.each([
+  ["<color>", "contrast-color(red)", "placeholder grammar"],
+  ["<integer>", "sibling-index()", "function the lexer doesn't define"],
+  ["<color>", "-webkit-focus-ring-color", "vendor-prefixed keyword"],
+  ["<image>", "-webkit-linear-gradient(red, blue)", "vendor-prefixed function"],
+])("skips %s with %s (%s)", (syntax, value) => {
+  expect(matchesSyntax(syntax, value)).toEqual({ ok: true, skipped: true });
+});
+
 test("still reports mismatches that don't involve an uncheckable function", () => {
   expect(matchesSyntax("<length>", "rgb(0 0 0)")).toEqual({ ok: false, skipped: false });
   expect(matchesSyntax("<color>", "10px")).toEqual({ ok: false, skipped: false });
