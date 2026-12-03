@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -19,6 +20,18 @@ import buttonExample from "../../.vitepress/data/button-example.data.ts";
 import { createDataFreezer } from "../../scripts/freeze-data.mts";
 import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 import { snapshotRelease } from "../../scripts/snapshot-release.mts";
+
+test("the release snapshot module loads in native Node", () => {
+  const moduleUrl = new URL("../../scripts/snapshot-release.mts", import.meta.url).href;
+  expect(() =>
+    execFileSync(process.execPath, [
+      "--input-type=module",
+      "-e",
+      "await import(process.argv[1])",
+      moduleUrl,
+    ]),
+  ).not.toThrow();
+});
 
 function markdownFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
