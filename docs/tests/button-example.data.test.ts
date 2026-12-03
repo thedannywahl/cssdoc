@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildCssApi } from "@cssdoc/markdown";
 import { expect, test } from "vite-plus/test";
 
-import loader from "./data/button-example.data.ts";
+import loader from "../.vitepress/data/button-example.data.ts";
 
 test("the button preview matches the Markdown build output", () => {
   const source = fileURLToPath(new URL("../../examples/button/button.css", import.meta.url));

@@ -29,7 +29,7 @@ const config: UserConfig = mergeConfig(
       include: [
         "**/tests/**/*.test.?(c|m)[jt]s?(x)",
         "docs/.vitepress/**/*.test.?(c|m)[jt]s?(x)",
-        "docs/tests/scripts/**/*.test.mjs",
+        "docs/tests/**/*.test.?(c|m)[jt]s?(x)",
         "scripts/**/*.test.mjs",
       ],
       exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],

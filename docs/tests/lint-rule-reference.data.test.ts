@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
 import { DEFAULT_RULE_SEVERITIES } from "../../packages/providers/src/index.ts";
-import loader from "./data/lint-rule-reference.data.js";
+import loader from "../.vitepress/data/lint-rule-reference.data.js";
 
 test("the lint reference lists each rule once with its configured default", () => {
   const groups = loader.load();

@@ -82,7 +82,7 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/guide/authoring.md")).not.toContain("<<<");
     expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
     expect(read("docs/guide/authoring.md")).toContain("../snapshot/button-example");
-    expect(read("docs/guide/authoring.md")).not.toContain(".vitepress/button-example");
+    expect(read("docs/guide/authoring.md")).not.toContain(".vitepress/data/button-example");
     expect(read("docs/snapshot/button-example.ts")).toBe(
       `export const data = ${JSON.stringify(buttonExample.load())};\n`,
     );

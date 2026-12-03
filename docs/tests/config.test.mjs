@@ -4,7 +4,7 @@ import { MarkdownExit } from "markdown-exit";
 import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 
-import config from "./config.ts";
+import config from "../.vitepress/config.ts";
 
 const headFor = (page) =>
   config.transformHead({
@@ -157,7 +157,7 @@ test("the configured Markdown plugin renders Mermaid fences", () => {
 
 test("frozen navigation leaves link prefixes to the version plugin", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions/versions-node.ts"), () => ({
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "1.0.0",
       versions: {
@@ -190,14 +190,14 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
   });
 
   try {
-    const { default: frozen } = await import("./config.ts");
+    const { default: frozen } = await import("../.vitepress/config.ts");
     const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
     expect(group.base).toBe("/1.0.0/");
     expect(group.items[0].link).toBe("/guide/introduction");
     expect(frozen.srcExclude).toContain("next/**");
     expect(frozen.srcExclude).toContain("reference/**");
   } finally {
-    vi.doUnmock("./versions/versions-node.ts");
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }
@@ -205,7 +205,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
 
 test("the site loads without the legacy archive in the registry", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions/versions-node.ts"), () => ({
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "0.20",
       versions: {
@@ -224,11 +224,11 @@ test("the site loads without the legacy archive in the registry", async () => {
     };
   });
   try {
-    const { default: withoutArchive } = await import("./config.ts");
+    const { default: withoutArchive } = await import("../.vitepress/config.ts");
     expect(withoutArchive.locales).not.toHaveProperty("0.18");
     expect(withoutArchive.themeConfig.versioning.routes).not.toHaveProperty("0.18");
   } finally {
-    vi.doUnmock("./versions/versions-node.ts");
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }
@@ -236,7 +236,7 @@ test("the site loads without the legacy archive in the registry", async () => {
 
 test("legacy navigation is selected by registry metadata rather than version number", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions/versions-node.ts"), () => ({
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "0.20",
       versions: {
@@ -251,13 +251,13 @@ test("legacy navigation is selected by registry metadata rather than version num
     },
   }));
   try {
-    const { default: site } = await import("./config.ts");
+    const { default: site } = await import("../.vitepress/config.ts");
     expect(site.locales["0.17"].themeConfig.nav).toContainEqual({
       text: "API reference",
       link: "/0.17/reference/",
     });
   } finally {
-    vi.doUnmock("./versions/versions-node.ts");
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.resetModules();
   }
 });
@@ -277,7 +277,7 @@ test("a missing modern navigation snapshot fails instead of falling back to lega
     };
   });
   try {
-    await expect(import("./config.ts")).rejects.toThrow("Missing modern snapshot");
+    await expect(import("../.vitepress/config.ts")).rejects.toThrow("Missing modern snapshot");
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
