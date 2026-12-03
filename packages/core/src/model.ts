@@ -173,8 +173,6 @@ export interface CssPropertyDeclared {
   initialValue?: string;
   /** Whether `initialValue` came from the CSS registration or authored metadata. */
   initialValueSource?: "css" | "authored";
-  /** An authored documentation default from the legacy `@defaultValue` tag, when present. */
-  defaultValue?: string;
   /** Prose from a `@property` doc tag, when authored. */
   description?: string;
 }

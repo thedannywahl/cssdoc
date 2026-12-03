@@ -9,7 +9,7 @@ import { offsetAt, positionMapper } from "./service-utils.ts";
 function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {
   const parts = [`Property: ${property.name}`, `Declared in: ${record}`];
   if (property.description) parts.push(`Description: ${property.description}`);
-  if (property.defaultValue) parts.push(`Default: ${property.defaultValue}`);
+  if (property.initialValue) parts.push(`Initial value: ${property.initialValue}`);
   if (property.inherits !== undefined) parts.push(`Inherits: ${property.inherits ? "yes" : "no"}`);
   return parts.join("\n");
 }

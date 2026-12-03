@@ -85,7 +85,6 @@ const model = scope(
       "inheritsSource?": "'css' | 'authored'",
       "initialValue?": "string",
       "initialValueSource?": "'css' | 'authored'",
-      "defaultValue?": "string",
     },
     Function: { "...": "Named", "+": "reject", parameters: "string[]", "result?": "string" },
     Condition: {

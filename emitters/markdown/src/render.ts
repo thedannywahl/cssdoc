@@ -476,11 +476,11 @@ function declarationSections(
   appendTableSection(
     fragments.cssProperties,
     "Custom properties",
-    ["Property", "Type", "Default", "Description"],
+    ["Property", "Type", "Initial value", "Description"],
     entry.cssPropertiesDeclared.map((property) => [
       `\`${property.name}\``,
       code(property.syntax),
-      code(property.defaultValue),
+      code(property.initialValue),
       description(property.description),
     ]),
   );

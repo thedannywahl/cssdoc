@@ -46,7 +46,7 @@ type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][
 
 /** Converts one declared custom property into a DTCG token. */
 function dtcgToken(property: DeclaredProperty): DtcgToken {
-  const token: DtcgToken = { $value: property.initialValue ?? property.defaultValue ?? "" };
+  const token: DtcgToken = { $value: property.initialValue ?? "" };
   const type = dtcgType(property.syntax);
   if (type) token.$type = type;
   if (property.description) token.$description = property.description;

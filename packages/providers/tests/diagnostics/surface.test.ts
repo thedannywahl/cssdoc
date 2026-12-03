@@ -86,12 +86,11 @@ test("conflicting authored property descriptors are diagnosed without overriding
   expect(diagnostics.every(({ tag }) => tag === "property")).toBe(true);
   expect(
     sourceIndex.records[0]?.entry.cssPropertiesDeclared.map(
-      ({ name, syntax, inherits, initialValue, defaultValue }) => ({
+      ({ name, syntax, inherits, initialValue }) => ({
         name,
         syntax,
         inherits,
         initialValue,
-        defaultValue,
       }),
     ),
   ).toEqual([
@@ -100,28 +99,24 @@ test("conflicting authored property descriptors are diagnosed without overriding
       syntax: "*",
       inherits: true,
       initialValue: "4px",
-      defaultValue: undefined,
     },
     {
       name: "--inherits",
       syntax: "*",
       inherits: true,
       initialValue: undefined,
-      defaultValue: undefined,
     },
     {
       name: "--initial",
       syntax: "*",
       inherits: true,
       initialValue: "2px",
-      defaultValue: undefined,
     },
     {
       name: "--syntax",
       syntax: "<color>",
       inherits: undefined,
       initialValue: undefined,
-      defaultValue: undefined,
     },
   ]);
 });

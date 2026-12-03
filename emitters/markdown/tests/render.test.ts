@@ -5,6 +5,14 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("renders registered initial values instead of legacy defaults", () => {
+  const [entry] = parseCssDocs(`/** @component card - Card. */ .card {}
+@property --color { syntax: "<color>"; inherits: false; initial-value: red; }`);
+  const page = renderEntry(entry);
+  expect(page).toContain("| Property | Type | Initial value | Description |");
+  expect(page).toContain("`red`");
+});
+
 test("table code containing Vue interpolation remains literal", async () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.cssPropertiesDeclared.push({ name: "--test", syntax: "{{danger}} | <tag>" });

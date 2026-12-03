@@ -38,7 +38,7 @@ test("omits empty records and handles missing, unknown, and whitespace-padded sy
       cssPropertiesDeclared: [
         { name: "--missing" },
         { name: "plain", syntax: "<unknown>", description: "Custom value" },
-        { name: "--color", syntax: " <color> ", defaultValue: "red" },
+        { name: "--color", syntax: " <color> ", initialValue: "red" },
       ],
     },
     { ...entry, name: "empty", cssPropertiesDeclared: [] },

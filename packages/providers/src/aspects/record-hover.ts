@@ -466,7 +466,7 @@ function stateHoverRow(
   return `- ${context.styled(name, "variable")}${hoverDescriptionDash(entry, state.description, context)}`;
 }
 
-/** Formats one custom-property row with its registered initial and documentation default values. */
+/** Formats one custom-property row with its registered initial value. */
 function customPropertyHoverRow(
   property: RecordHoverEntry["cssPropertiesDeclared"][number],
   entry: RecordHoverEntry,
@@ -475,11 +475,7 @@ function customPropertyHoverRow(
   const syntax = property.syntax ? `: ${linkedSyntax(property.syntax)}` : "";
   const initialValue =
     property.initialValue === undefined ? "" : ` (initial ${codeSpan(property.initialValue)})`;
-  const defaultValue =
-    property.defaultValue === undefined || property.defaultValue === property.initialValue
-      ? ""
-      : ` (default ${codeSpan(property.defaultValue)})`;
-  return `- ${context.styled(property.name, "variable")}${syntax}${initialValue}${defaultValue}${hoverDescriptionDash(entry, property.description, context)}`;
+  return `- ${context.styled(property.name, "variable")}${syntax}${initialValue}${hoverDescriptionDash(entry, property.description, context)}`;
 }
 
 /** Renders a projected member description in a hover list. */

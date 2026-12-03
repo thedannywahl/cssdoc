@@ -545,7 +545,7 @@ test("renders declaration, state, and member facets with missing and supplied de
   );
   entry.slots.push({ name: "", description: "Default content" }, { name: "actions" });
   entry.cssPropertiesDeclared.push(
-    { name: "--card-color", syntax: "<color>", defaultValue: "red", description: "Color" },
+    { name: "--card-color", syntax: "<color>", initialValue: "red", description: "Color" },
     { name: "--card-gap" },
   );
   entry.functions.push(

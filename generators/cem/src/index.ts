@@ -86,7 +86,7 @@ export function toCem(
     cssProperties: entry.cssPropertiesDeclared.map((p) => ({
       name: p.name,
       syntax: p.syntax,
-      default: p.initialValue ?? p.defaultValue,
+      default: p.initialValue,
       description: linkedMarkdownDescription(entry, p.description, references),
     })),
     // CEM `cssParts` are shadow-DOM `::part()` parts; class-based `parts` have no CEM slot.

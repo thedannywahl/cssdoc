@@ -20,6 +20,7 @@ test("inlay hints target exact var references, not prefixes, comments, or string
     [3, 20, "<length>"],
     [3, 30, "<color>"],
   ]);
+  expect(hints[0].tooltip).toContain("Initial value: red");
   expect(
     service.inlayHints(css, undefined, {
       start: { line: 3, character: 0 },

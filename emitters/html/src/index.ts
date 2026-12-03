@@ -403,11 +403,11 @@ function htmlDeclarationSections(
   section(
     "Custom properties",
     table(
-      ["Property", "Type", "Default", "Description"],
+      ["Property", "Type", "Initial value", "Description"],
       entry.cssPropertiesDeclared.map((p) => [
         code(p.name),
         code(p.syntax),
-        code(p.defaultValue),
+        code(p.initialValue),
         description(p.description) || "—",
       ]),
     ),

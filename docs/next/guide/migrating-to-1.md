@@ -98,6 +98,9 @@ Move linter host options `modifierConvention` and `structureIgnore` into `cssdoc
 `modifierConvention` and `ruleOptions.structureIgnore`, respectively. The host migrator reports
 these settings for manual review.
 
+The 1.0 model no longer contains the legacy property `defaultValue` field. Use `initialValue` for
+registered or authored initial values, and regenerate saved JSON models with the current producer.
+
 `migrateConfigText` preserves JSONC comments, adds `configVersion`, updates cssdoc-hosted schema
 URLs, and leaves custom schema URLs intact. Pass a validated previous report entry as `previousFile`
 to retain unresolved issues on a rerun or detect a file changed since migration. File runners persist

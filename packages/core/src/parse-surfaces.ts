@@ -422,15 +422,6 @@ function descriptorFields<K extends "syntax" | "inherits" | "initialValue">(
   });
 }
 
-/** Retains legacy documentation defaults separately from registered initial values. */
-function legacyDefaultValueFields(
-  existing: CssPropertyDeclared | undefined,
-  authored: ParsedDoc["cssProperties"][number],
-): Pick<CssPropertyDeclared, "defaultValue"> {
-  const defaultValue = existing?.defaultValue ?? authored.defaultValue;
-  return defaultValue === undefined ? {} : { defaultValue };
-}
-
 /** Combines authored property prose and descriptor gaps with the current entry. */
 function mergePropertyDescription(
   prop: ParsedDoc["cssProperties"][number],
@@ -441,7 +432,6 @@ function mergePropertyDescription(
     ...descriptorFields("syntax", existing, prop),
     ...descriptorFields("inherits", existing, prop),
     ...descriptorFields("initialValue", existing, prop),
-    ...legacyDefaultValueFields(existing, prop),
     description: prop.description ?? existing?.description,
   };
 }

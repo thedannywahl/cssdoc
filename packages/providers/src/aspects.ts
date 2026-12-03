@@ -424,17 +424,13 @@ function appendPropertyHoverValue(lines: string[], label: string, value: string 
   if (value) lines.push("", `${label}: ${codeSpan(value)}`);
 }
 
-/** Appends the registered/current value and any distinct authored documentation default. */
+/** Appends the registered or current value. */
 function appendDocumentedPropertyValues(
   lines: string[],
   declared: string | undefined,
   initialValue: string | undefined,
-  defaultValue: string | undefined,
 ): void {
-  appendPropertyHoverValue(lines, "Value", declared ?? initialValue ?? defaultValue);
-  if (defaultValue !== undefined && defaultValue !== initialValue) {
-    appendPropertyHoverValue(lines, "Default", defaultValue);
-  }
+  appendPropertyHoverValue(lines, "Value", declared ?? initialValue);
 }
 
 /** Builds the property card from projected documentation and resolved values. */
@@ -449,7 +445,7 @@ function propertyHoverCard(
   const lines = [
     `${codeSpan(name)}${property?.syntax ? ` — ${linkedSyntax(property.syntax)}` : ""}`,
   ];
-  appendDocumentedPropertyValues(lines, declared, property?.initialValue, property?.defaultValue);
+  appendDocumentedPropertyValues(lines, declared, property?.initialValue);
   appendPropertyHoverValue(lines, "Resolves to", resolved);
   if (property?.description && entry) {
     lines.push("", hoverDescription(entry, property.description, references));
@@ -457,7 +453,7 @@ function propertyHoverCard(
   return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
 }
 
-/** Validates one registered initial value or authored documentation default. */
+/** Validates one registered initial value. */
 function propertyValueDiagnostic(
   property: CssPropertyDeclared,
   recordName: string,
@@ -479,19 +475,20 @@ function propertyValueDiagnostic(
 
 /** Providers for custom property documentation and usage. */
 export const customProperty = {
-  /** Author-side: registered initial values and authored defaults must match their syntax. */
+  /** Author-side: registered initial values must match their syntax. */
   model(index: CssDocIndex): Diagnostic[] {
     const out: Diagnostic[] = [];
     for (const { property, record: propertyRecord } of index.allCustomProperties()) {
       const span = index.location(propertyRecord, memberKey("property", property.name))?.span;
-      for (const [label, value] of [
-        ["Initial value", property.initialValue],
-        ["Default", property.defaultValue],
-      ] as const) {
-        if (value === undefined) continue;
-        const diagnostic = propertyValueDiagnostic(property, propertyRecord, label, value, span);
-        if (diagnostic) out.push(diagnostic);
-      }
+      if (property.initialValue === undefined) continue;
+      const diagnostic = propertyValueDiagnostic(
+        property,
+        propertyRecord,
+        "Initial value",
+        property.initialValue,
+        span,
+      );
+      if (diagnostic) out.push(diagnostic);
     }
     return out;
   },

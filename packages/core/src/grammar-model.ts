@@ -29,8 +29,6 @@ export interface DocCssProperty {
   inherits?: boolean;
   /** Authored initial-value descriptor, when supplied. */
   initialValue?: string;
-  /** Legacy authored documentation default, when supplied. */
-  defaultValue?: string;
   /** Authored descriptive prose, when supplied. */
   description?: string;
 }

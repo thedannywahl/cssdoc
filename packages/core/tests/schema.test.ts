@@ -16,6 +16,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.9": "a3be6ac9072e6af89b35e7df0e763a1a4c8e50ba7da9c557cf83709e298c9458",
     "1.0.0-preview.10": "871e2a5b3b5001d83851d11c47bc899232cbf032d0725747ac7cbd80d7aee399",
     "1.0.0-preview.11": "1d248d1d03173c121484ce96b978900aa4a72ca73795942275a8f870a0ce7588",
+    "1.0.0-preview.12": "f61710a3f4e0eb46fc3b5cafab548ffe9ac17feecd36b6e4c3f34e8ad0d4a503",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
@@ -95,6 +96,20 @@ test("rejects malformed entries and reports their paths", () => {
   expect(result).toBeInstanceOf(ArkErrors);
   if (!(result instanceof ArkErrors)) throw new TypeError("Expected model validation errors");
   expect(result.summary).toContain("[0].kind");
+});
+
+test("rejects removed legacy property defaults", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  expect(
+    validateCssDocModel([
+      { ...entry, cssPropertiesDeclared: [{ name: "--color", defaultValue: "red" }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, cssPropertiesDeclared: [{ name: "--color", initialValue: "red" }] },
+    ]),
+  ).not.toBeInstanceOf(ArkErrors);
 });
 
 test("validates label uniqueness and stored structure cardinality", () => {

@@ -628,7 +628,6 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
     name: "--tone",
     syntax: undefined,
     inherits: undefined,
-    defaultValue: undefined,
     description: "Tone.",
   });
   expect(entry.functions).toContainEqual({
