@@ -1,0 +1,51 @@
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { join } from "node:path";
+
+export function createRootFixture(root: string, prefix: string): string {
+  const directory = join(root, ".test-tmp");
+  mkdirSync(directory, { recursive: true });
+  return mkdtempSync(join(directory, prefix));
+}
+
+interface LintDiagnostic {
+  code: string;
+  severity: string;
+  filename: string;
+  message: string;
+  help?: string;
+  labels: Array<{ span: { line: number } }>;
+}
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return (typeof value === "object" && value !== null) || typeof value === "function";
+}
+
+function isLintDiagnostic(diagnostic: unknown): diagnostic is LintDiagnostic {
+  if (
+    !isObject(diagnostic) ||
+    typeof diagnostic.code !== "string" ||
+    typeof diagnostic.severity !== "string" ||
+    typeof diagnostic.filename !== "string" ||
+    typeof diagnostic.message !== "string" ||
+    (diagnostic.help !== undefined && typeof diagnostic.help !== "string") ||
+    !Array.isArray(diagnostic.labels)
+  ) {
+    return false;
+  }
+  return diagnostic.labels.every(
+    (label: unknown) =>
+      isObject(label) && isObject(label.span) && typeof label.span.line === "number",
+  );
+}
+
+export function parseLintOutput(json: string): { diagnostics: LintDiagnostic[] } {
+  const value: unknown = JSON.parse(json);
+  if (
+    !isObject(value) ||
+    !Array.isArray(value.diagnostics) ||
+    !value.diagnostics.every(isLintDiagnostic)
+  ) {
+    throw new Error("Unexpected lint JSON output");
+  }
+  return { diagnostics: value.diagnostics };
+}
