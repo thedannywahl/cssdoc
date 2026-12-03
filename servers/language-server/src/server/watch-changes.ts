@@ -84,29 +84,47 @@ function configUsesProvider(
   path: string,
 ): boolean {
   const inputs = context.providerInputs.get(config.filePath);
-  return config.providers.some((provider) =>
-    provider.path.startsWith(".")
-      ? matchesGlob(
+  return (
+    config.providers.some(
+      (provider) =>
+        provider.path.startsWith(".") &&
+        matchesGlob(
           path.split(sep).join("/"),
           resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
-        )
-      : packageProviderUsesPath(context, inputs, path),
+        ),
+    ) ||
+    (config.providers.length > 0 &&
+      resolvedProviderUsesPath(
+        context,
+        inputs,
+        path,
+        config.providers.some((provider) => !provider.path.startsWith(".")),
+      ))
   );
 }
 
-/** Conservatively matches package provider inputs, including resolved paths. */
-function packageProviderUsesPath(
+/** Conservatively matches provider inputs through either side of a symlink. */
+function resolvedProviderUsesPath(
   context: WatchChangeContext,
   inputs: { sourcePaths: readonly string[]; complete: boolean } | undefined,
   path: string,
+  missingMayMatch: boolean,
 ): boolean {
   if (!inputs?.complete || inputs.sourcePaths.includes(path)) return true;
+  let realPath: string;
   try {
-    return inputs.sourcePaths.includes(realpathSync(path));
+    realPath = realpathSync(path);
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-      context.warn(`Cannot resolve changed path ${path}: ${String(error)}`);
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return missingMayMatch;
     }
+    context.warn(`Cannot resolve changed path ${path}: ${String(error)}`);
+    return true;
+  }
+  try {
+    return inputs.sourcePaths.some((source) => realpathSync(source) === realPath);
+  } catch (error) {
+    context.warn(`Cannot resolve provider inputs for ${path}: ${String(error)}`);
     return true;
   }
 }
