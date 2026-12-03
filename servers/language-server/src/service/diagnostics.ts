@@ -114,7 +114,9 @@ export function cssDiagnostics(
     const scope = scopeForPath(path);
     const severities = severitiesForPath(scope, path);
     const policy = lintPolicyForPath(scope, path);
-    const parse = parseOverride?.() ?? resolveParser(dialect);
+    let selectedParser: CssParse | undefined;
+    const parse: CssParse = (input) =>
+      (selectedParser ??= parseOverride?.() ?? resolveParser(dialect))(input);
     const { index, valueSites } = documentIndex(
       text,
       path,
