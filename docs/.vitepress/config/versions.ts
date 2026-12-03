@@ -83,7 +83,7 @@ const FrozenSidebar = scope({
 export function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
   const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
   for (const [key, version] of Object.entries(docsVersions.versions)) {
-    if (version.runtime === "workspace") continue;
+    if (key === docsVersions.next) continue;
     const file = join(docsRoot, version.path, "snapshot/sidebar.json");
     const source: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (source === null || typeof source !== "object" || Array.isArray(source)) {

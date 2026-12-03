@@ -21,7 +21,6 @@ test("prereleases advance next without replacing current or archived versions", 
     release: "1.0.0-beta.1",
     npmTag: "preview",
     path: "next",
-    runtime: "workspace",
     vscode: { version: "0.20.1001", serverVersion: "1.0.0-beta.1" },
   });
   expect(alpha.versions["1.0.0"].vscode).toEqual({
@@ -47,7 +46,6 @@ test("stable promotion removes next, retains old current, and freezes the promot
     label: "1.0",
     npmTag: "latest",
     path: "current",
-    runtime: "releases/1.0.0/playground/dist/playground.js",
   });
   expect(stable.versions).not.toHaveProperty("1.0.0");
   expect(stable.versions["0.20"]).toEqual({

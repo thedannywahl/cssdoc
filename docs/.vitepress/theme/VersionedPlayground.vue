@@ -29,9 +29,9 @@ const metadata = computed(() => {
   return entry;
 });
 const selected = computed(() => {
-  const { runtime } = metadata.value;
-  if (runtime === "workspace") return { component: workspace };
-  if (runtime === "0.20") return versions[runtime];
+  if (version.value === docsVersions.next) return { component: workspace };
+  if (metadata.value.release === "0.20.1") return versions["0.20"];
+  const runtime = `releases/${metadata.value.release}/playground/dist/playground.js`;
   const load = snapshots[`../../${runtime}`];
   if (!load) throw new Error(`Missing playground runtime: ${runtime}`);
   return { component: defineAsyncComponent(load) };

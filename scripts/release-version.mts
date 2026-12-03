@@ -175,9 +175,6 @@ function versionEntry(
     release: candidate.version,
     path: candidate.prerelease ? "next" : "current",
     label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
-    runtime: candidate.prerelease
-      ? "workspace"
-      : `releases/${candidate.version}/playground/dist/playground.js`,
     npmTag: candidate.npmTag,
     ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };

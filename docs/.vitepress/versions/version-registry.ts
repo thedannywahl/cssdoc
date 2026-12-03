@@ -10,7 +10,6 @@ const docsVersionsDefinition = {
       release: "string",
       path: "string",
       label: "string",
-      runtime: "string",
       "navigation?": "'legacy' | 'snapshot'",
       "npmTag?": "string",
       "vscode?": { version: "string", serverVersion: "string" },

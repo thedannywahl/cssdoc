@@ -40,8 +40,9 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
     release: "2.0.0-alpha.1",
     path: "current",
     label: "2.0.0 (next)",
-    runtime: "workspace",
   };
+  const previousNext = docsVersions.next;
+  docsVersions.next = "2.0.0";
   try {
     await wrapper.setProps({ version: "2.0.0" });
     await vi.waitFor(
@@ -56,6 +57,7 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
     expect(wrapper.text()).toContain(".widget");
   } finally {
     delete docsVersions.versions["2.0.0"];
+    docsVersions.next = previousNext;
     wrapper.unmount();
   }
 }, 20_000);
@@ -65,7 +67,6 @@ test("reports a missing release bundle instead of falling back to another runtim
     release: "2.0.0",
     path: "archive/2.0.0",
     label: "2.0.0",
-    runtime: "releases/2.0.0/playground/dist/playground.js",
   };
   try {
     expect(() => mount(VersionedPlayground, { props: { version: "2.0.0" } })).toThrow(
