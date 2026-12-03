@@ -532,6 +532,36 @@
           "description": "Part name must match the configured naming convention.",
           "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
         },
+        "unknown-element": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "An @element name isn't a known element or a valid custom element name.",
+          "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
+        },
+        "obsolete-element": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "An @element name is obsolete in the web platform.",
+          "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
+        },
+        "invalid-property-syntax": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
+          "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
+        },
         "deprecated-requires-canonical": {
           "enum": [
             "off",
@@ -1120,6 +1150,36 @@
                 ],
                 "description": "Part name must match the configured naming convention.",
                 "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
+              },
+              "unknown-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "An @element name isn't a known element or a valid custom element name.",
+                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
+              },
+              "obsolete-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "An @element name is obsolete in the web platform.",
+                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
+              },
+              "invalid-property-syntax": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
+                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
               },
               "deprecated-requires-canonical": {
                 "enum": [
@@ -1732,6 +1792,36 @@
                 "description": "Part name must match the configured naming convention.",
                 "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
               },
+              "unknown-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "An @element name isn't a known element or a valid custom element name.",
+                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
+              },
+              "obsolete-element": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "An @element name is obsolete in the web platform.",
+                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
+              },
+              "invalid-property-syntax": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
+                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
+              },
               "deprecated-requires-canonical": {
                 "enum": [
                   "off",
@@ -2320,6 +2410,36 @@
                       ],
                       "description": "Part name must match the configured naming convention.",
                       "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
+                    },
+                    "unknown-element": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "An @element name isn't a known element or a valid custom element name.",
+                      "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
+                    },
+                    "obsolete-element": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "An @element name is obsolete in the web platform.",
+                      "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
+                    },
+                    "invalid-property-syntax": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
+                      "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
                     },
                     "deprecated-requires-canonical": {
                       "enum": [

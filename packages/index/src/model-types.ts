@@ -189,7 +189,7 @@ export interface RecordInfo {
   /** Raw descriptors from CSS `@property` registrations, before authored documentation is merged. */
   cssPropertyRegistrations?: Map<
     string,
-    { syntax?: string; inherits?: string; initialValue?: string }
+    { syntax?: string; syntaxSpan?: SourceSpan; inherits?: string; initialValue?: string }
   >;
   /** CSS scope occurrences; absent when the index was built without source CSS. */
   scopeOccurrences?: readonly ScopeOccurrence[];

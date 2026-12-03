@@ -15,15 +15,15 @@ import {
   UNDERSCORE_CHAR,
 } from "@cssdoc/regex";
 
-import { linkSyntax } from "../mdn.ts";
+import { linkSyntax, specUrlForType } from "../mdn.ts";
 
 /** Render a `@property` syntax descriptor with each `<type>` linked to its MDN reference page. */
 export const linkedSyntax = (syntax: string): string => {
-  const linked = linkSyntax(
-    syntax,
-    (type, url) =>
-      `${BRACKET_OPEN_CHAR}${BACKTICK_CHAR}${LESS_THAN_CHAR}${type}${GREATER_THAN_CHAR}${BACKTICK_CHAR}${BRACKET_CLOSE_CHAR}${PAREN_OPEN_CHAR}${url}${PAREN_CLOSE_CHAR}`,
-  );
+  const linked = linkSyntax(syntax, (type, url) => {
+    const mdn = `${BRACKET_OPEN_CHAR}${BACKTICK_CHAR}${LESS_THAN_CHAR}${type}${GREATER_THAN_CHAR}${BACKTICK_CHAR}${BRACKET_CLOSE_CHAR}${PAREN_OPEN_CHAR}${url}${PAREN_CLOSE_CHAR}`;
+    const spec = specUrlForType(type);
+    return spec ? `${mdn} ([spec](${spec}))` : mdn;
+  });
   return linked === syntax ? `${BACKTICK_CHAR}${syntax}${BACKTICK_CHAR}` : linked; // no `<type>` to link → plain code span
 };
 

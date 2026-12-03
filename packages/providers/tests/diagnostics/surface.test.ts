@@ -3,6 +3,62 @@ import { expect, test } from "vite-plus/test";
 
 import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
 
+test("reports invalid registered and authored syntax on their own spans without value cascades", () => {
+  const index = createIndex(`/** @component example - Component.
+ * @property --authored {@syntax "<transform-list>+"} - A value.
+ */
+.example { --bad: red; }
+@property --bad {
+  syntax: "<colour>";
+  inherits: false;
+  initial-value: 10px;
+}`);
+  const diagnostics = lintModel(index);
+  const syntax = diagnostics.filter(({ rule }) => rule === "invalid-property-syntax");
+  expect(syntax).toHaveLength(2);
+  expect(syntax[0]?.message).toContain("<color>");
+  expect(syntax[0]?.span?.start.line).toBe(6);
+  expect(syntax[1]?.message).toContain("multiplier");
+  expect(syntax[1]?.span?.start.line).toBe(2);
+  expect(syntax[1]?.tag).toBe("property");
+  expect(diagnostics.some(({ rule }) => rule === "invalid-default-value")).toBe(false);
+});
+
+test("decodes CSS string escapes for validation and comparison with documentation", () => {
+  const index = createIndex(`/** @component example - Component.
+ * @property --size {@syntax "<length>"} - A size.
+ */
+.example {}
+@property --size { syntax: "\\3c length\\3e"; inherits: false; initial-value: red; }`);
+  expect(lintModel(index).some(({ rule }) => rule === "invalid-property-syntax")).toBe(false);
+  expect(lintModel(index).some(({ rule }) => rule === "property-descriptor-conflict")).toBe(false);
+  expect(lintModel(index).some(({ rule }) => rule === "invalid-default-value")).toBe(true);
+});
+
+test("rejects an unquoted CSS syntax descriptor without a default-value cascade", () => {
+  const index = createIndex(`/** @component example - Component. */
+.example {}
+@property --size { syntax: <length>; inherits: false; initial-value: red; }`);
+  const diagnostics = lintModel(index);
+  expect(diagnostics.find(({ rule }) => rule === "invalid-property-syntax")?.message).toContain(
+    "quoted string",
+  );
+  expect(diagnostics.some(({ rule }) => rule === "invalid-default-value")).toBe(false);
+});
+
+test("accepts comments around a registered syntax string", () => {
+  const index = createIndex(`/** @component example - Component.
+ * @property --size {@syntax "<length>"} - A size.
+ */
+.example {}
+@property --size { syntax: /* before */ "<length>" /* after */; inherits: false; initial-value: red; }`);
+  const diagnostics = lintModel(index);
+  expect(index.records[0]?.entry.cssPropertiesDeclared[0]?.syntax).toBe("<length>");
+  expect(diagnostics.some(({ rule }) => rule === "invalid-property-syntax")).toBe(false);
+  expect(diagnostics.some(({ rule }) => rule === "property-descriptor-conflict")).toBe(false);
+  expect(diagnostics.some(({ rule }) => rule === "invalid-default-value")).toBe(true);
+});
+
 test("conflicting consumed-token descriptions diagnose later prose but retain the first nonempty value", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
  * @token --color -

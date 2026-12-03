@@ -35,6 +35,7 @@
     "@cssdoc/core": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/regex": "workspace:*",
+    "@cssdoc/spec": "workspace:*",
     "css-tree": "catalog:"
   },
   "devDependencies": {

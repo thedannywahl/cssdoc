@@ -7,18 +7,18 @@
  * @module
  */
 
+import { CSS_SUBSTITUTION_FUNCTION, CSS_WIDE_KEYWORD } from "@cssdoc/regex";
 import { type Lexer, fork } from "css-tree";
+
+import { CSS_SYNTAX } from "./generated/css-syntax.ts";
+import { propertySyntaxError } from "./property-syntax.ts";
 
 // css-tree matches values against *property* grammars, so we register the syntax under a throwaway
 // property name and match against that. Forked lexers are cached per syntax string.
 /** Temporary property name used to register custom syntax descriptors with css-tree. */
 const PROBE = "-cssdoc-syntax-probe";
-// CSS-wide keywords: initial, inherit, unset, revert, revert-layer.
-/** Matches CSS-wide keywords that should bypass static syntax validation. */
-const CSS_WIDE: RegExp = /^(?:inherit|initial|revert-layer|revert|unset)$/iu;
-// var() or env() substitution: use CSS_FUNCTION pattern which matches function calls
-/** Matches function-call-shaped values that may depend on runtime substitution. */
-const SUBSTITUTION: RegExp = /\b[a-z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*[ \t]*\(/iu;
+/** Reuses the spec data when compiling each descriptor. */
+const baseSyntax = fork(CSS_SYNTAX);
 
 /** Caches css-tree lexers, including null for syntax descriptors that cannot be parsed. */
 const lexerCache = new Map<string, Lexer | null>();
@@ -29,7 +29,7 @@ function lexerFor(syntax: string): Lexer | null {
   if (cached !== undefined) return cached;
   let lexer: Lexer | null;
   try {
-    lexer = fork({ properties: { [PROBE]: syntax } }).lexer;
+    lexer = baseSyntax.fork({ properties: { [PROBE]: syntax } }).lexer;
   } catch {
     lexer = null; // unparseable syntax — treat as "can't check"
   }
@@ -56,11 +56,20 @@ export interface SyntaxMatch {
 export function matchesSyntax(syntax: string, value: string): SyntaxMatch {
   const s = syntax.trim();
   const v = value.trim();
-  if (!s || s === "*") return { ok: true, skipped: true };
-  if (!v || CSS_WIDE.test(v) || SUBSTITUTION.test(v)) return { ok: true, skipped: true };
+  if (!s || s === "*" || propertySyntaxError(s)) return { ok: true, skipped: true };
+  if (!v || CSS_WIDE_KEYWORD.test(v) || CSS_SUBSTITUTION_FUNCTION.test(v)) {
+    return { ok: true, skipped: true };
+  }
   const lexer = lexerFor(s);
   if (!lexer) return { ok: true, skipped: true };
   // css-tree reports a match by leaving `error` null.
-  const result = lexer.matchProperty(PROBE, v);
-  return { ok: result.error === null, skipped: false };
+  try {
+    const result = lexer.matchProperty(PROBE, v);
+    return { ok: result.error === null, skipped: false };
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Bad syntax reference:")) {
+      return { ok: true, skipped: true };
+    }
+    throw error;
+  }
 }

@@ -1,6 +1,46 @@
 import { expect, test } from "vite-plus/test";
 
+import { mdnUrlForType, specUrlForType } from "../src/mdn.ts";
+import { propertySyntaxError, registrationSyntax } from "../src/property-syntax.ts";
 import { matchesSyntax } from "../src/syntax.ts";
+
+test("type links ignore inherited object properties", () => {
+  expect(specUrlForType("constructor")).toBeUndefined();
+  expect(mdnUrlForType("constructor")).toBe(
+    "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/constructor",
+  );
+});
+
+test("reads only complete CSS string tokens as registration syntax", () => {
+  expect(registrationSyntax(String.raw`/* before */ "\3c length\3e" /* after */`)).toBe("<length>");
+  expect(registrationSyntax(String.raw`"<length>\"`)).toBeUndefined();
+  expect(registrationSyntax('"<length>" extra')).toBeUndefined();
+  expect(registrationSyntax("<length>")).toBeUndefined();
+});
+
+test.each([
+  "<length>",
+  "<length> | auto",
+  "<color>#",
+  "<transform-list>",
+  "small | large",
+  "*",
+  String.raw`foo\|bar`,
+])("accepts property syntax %s", (syntax) => expect(propertySyntaxError(syntax)).toBeUndefined());
+
+test.each([
+  ["<colour>", "<color>"],
+  ["<length-percent>", "Unknown syntax component"],
+  ["<transform-list>+", "multiplier"],
+  ["<length> | *", "alone"],
+  ["inherit", "Reserved"],
+  [String.raw`\69 nherit`, "Reserved"],
+  ["", "empty"],
+  ["<length> |", "Invalid"],
+])("rejects property syntax %s", (syntax, reason) => {
+  expect(propertySyntaxError(syntax)).toContain(reason);
+  expect(matchesSyntax(syntax, "red")).toEqual({ ok: true, skipped: true });
+});
 
 test("matches basic data types", () => {
   expect(matchesSyntax("<length>", "4px").ok).toBe(true);
@@ -27,4 +67,26 @@ test("skips what can't be checked statically", () => {
   expect(matchesSyntax("<length>", "inherit").skipped).toBe(true);
   // A skipped value never counts as a failure.
   expect(matchesSyntax("<length>", "var(--x)").ok).toBe(true);
+  for (const value of [
+    "attr(data-size)",
+    "if(style(--x: 1): 2px)",
+    "inherit(foo)",
+    "calc(1px + var(--x))",
+  ]) {
+    expect(matchesSyntax("<length>", value)).toEqual({ ok: true, skipped: true });
+  }
+  expect(matchesSyntax("<unknown-cssdoc-type>", "anything")).toEqual({ ok: true, skipped: true });
+});
+
+test.each([
+  ["<length>", "calc(1px + 2px)", true],
+  ["<color>", "rgb(0 0 0)", true],
+  ["<length>", "rgb(0 0 0)", false],
+  ["<color>", "color-mix(in oklch, red, blue)", true],
+  ["<color>", "oklch(70% 0.1 200)", true],
+  ["<color>", "rgb(from red r g b)", true],
+  ["<length>", "round(10px, 3px)", true],
+  ["<color>", "light-dark(#fff, #000)", true],
+])("checks modern values for %s: %s", (syntax, value, ok) => {
+  expect(matchesSyntax(syntax, value)).toEqual({ ok, skipped: false });
 });

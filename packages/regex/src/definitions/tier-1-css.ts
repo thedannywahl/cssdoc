@@ -58,6 +58,13 @@ export const CSS_PROPERTY_NAME =
 
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 
+/** A CSS-wide keyword, excluding property-specific keywords such as auto. */
+export const CSS_WIDE_KEYWORD: RegExp = /^(?:inherit|initial|revert-layer|revert|unset)$/iu;
+
+/** A runtime substitution function at a CSS identifier boundary. */
+export const CSS_SUBSTITUTION_FUNCTION: RegExp =
+  /(?<![\w\-\u0080-\uFFFF])(?:var|env|attr|if|inherit)[ \t]*\(/iu;
+
 /** Pseudo-selector with arguments like :is(), :has(), :not() */
 export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][\w\-]*\([^)]*\)/;
 
@@ -250,6 +257,48 @@ export const TIER_1_CSS_PATTERNS: Record<string, PatternDefinition> = {
         { input: "normal", reason: "not a reserved keyword" },
         { input: "", reason: "empty" },
         { input: "inheritance", reason: "keyword followed by additional characters" },
+      ],
+    },
+  },
+  CSS_WIDE_KEYWORD: {
+    name: "CSS_WIDE_KEYWORD",
+    tier: 1,
+    regex: CSS_WIDE_KEYWORD,
+    description: "CSS-wide keyword",
+    fixtures: {
+      passes: [
+        { input: "initial" },
+        { input: "inherit" },
+        { input: "unset" },
+        { input: "revert" },
+        { input: "revert-layer" },
+      ],
+      fails: [
+        { input: "auto", reason: "property-specific keyword" },
+        { input: "none", reason: "property-specific keyword" },
+      ],
+    },
+  },
+  CSS_SUBSTITUTION_FUNCTION: {
+    name: "CSS_SUBSTITUTION_FUNCTION",
+    tier: 1,
+    regex: CSS_SUBSTITUTION_FUNCTION,
+    description: "CSS runtime substitution function",
+    fixtures: {
+      passes: [
+        { input: "var(" },
+        { input: "env(" },
+        { input: "attr(" },
+        { input: "if(" },
+        { input: "inherit(" },
+        { input: "VAR(" },
+      ],
+      fails: [
+        { input: "rgb(", reason: "ordinary color function" },
+        { input: "calc(", reason: "ordinary math function" },
+        { input: "color-mix(", reason: "ordinary color function" },
+        { input: "variable(", reason: "different function name" },
+        { input: "my-var(", reason: "different function name" },
       ],
     },
   },

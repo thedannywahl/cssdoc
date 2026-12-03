@@ -222,7 +222,14 @@ function atRuleMemberKey(node: AtRule): string | undefined {
 /** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
   if (node.name === "property") {
-    build.cssPropertyRegistrations.set(node.params.trim(), readCssPropertyDescriptors(node));
+    const declaration = node.nodes?.find(
+      (child) => child.type === "decl" && child.prop === "syntax",
+    );
+    const syntaxSpan = declaration && spanOf(declaration);
+    build.cssPropertyRegistrations.set(node.params.trim(), {
+      ...readCssPropertyDescriptors(node),
+      ...(syntaxSpan ? { syntaxSpan } : {}),
+    });
   }
   if (node.name === "layer") {
     scanLayerMembers(node, build);

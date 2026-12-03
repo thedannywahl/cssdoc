@@ -824,7 +824,7 @@ test("component hover card: full renders every present facet, compact shows coun
   expect(full).toContain("**$(symbol-field) Parts**");
   // The `<length>` syntax links out to its MDN reference page.
   expect(full).toContain(
-    '- <code style="color:var(--vscode-symbolIcon-variableForeground);">--button-radius</code>: [`<length>`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) (initial `4px`) — The corner radius.',
+    '- <code style="color:var(--vscode-symbolIcon-variableForeground);">--button-radius</code>: [`<length>`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/length) ([spec](https://drafts.csswg.org/css-values-4/#length-value)) (initial `4px`) — The corner radius.',
   );
   // Accessibility renders; a deprecated modifier gets the themed HTML accent.
   expect(full).toContain("Give icon-only buttons an aria-label.");

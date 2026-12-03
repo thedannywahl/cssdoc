@@ -27,6 +27,9 @@ catalog:
   # The VS Code server bundles css-tree's dist entry; rerun its smoke tests on major upgrades.
   css-tree: ^3.2.1
   "@types/css-tree": ^3.2.0
+  # Spec snapshots are updated deliberately; generated data ships without these packages.
+  "@webref/css": 8.8.2
+  "@webref/elements": 2.9.2
   # Config
   ajv: ^8.20.0
   jsonc-parser: ^3.3.1
@@ -148,8 +151,8 @@ minimumReleaseAgeExclude:
   - fallow-similar-code
   - fallow-type-aware
   - vitepress
-  - "@pantoken/*"
   - vitepress-plugin-banner@1.0.1
+  - "@webref/css@8.8.2"
 peerDependencyRules:
   allowAny:
     - vitest

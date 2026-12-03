@@ -14,6 +14,7 @@ import type {
 import { cssPart, elementUsage, part, partUsage, record, stateUsage } from "./aspects.ts";
 import { customProperty } from "./aspects/custom-property.ts";
 import { modifier } from "./aspects/modifier.ts";
+import { elementNameDiagnostics } from "./diagnostics/element.ts";
 import {
   authoredGrammarDiagnostics,
   authoredTagRange,
@@ -32,6 +33,7 @@ import {
   conflictingTokenDescriptionDiagnostics,
   consumedTokenSurfaceDiagnostics,
   propertyDescriptorConflictDiagnostics,
+  invalidPropertySyntaxDiagnostics,
   conditionSurfaceDiagnostics,
   scopeSurfaceDiagnostics,
   modifierGuidanceDiagnostics,
@@ -133,6 +135,7 @@ function authoredTagDiagnosticsForRecord(recordInfo: CssDocIndex["records"][numb
         [
           ...authoredTagSupportDiagnostics(tag, recordInfo.entry.name),
           ...authoredGrammarDiagnostics(tag, recordInfo.entry.name),
+          ...elementNameDiagnostics(tag, recordInfo.entry.name),
           ...markdownInPlainProseDiagnostics(tag, recordInfo.entry.name),
           ...unsafeProseLinkDiagnostics(tag, recordInfo.entry.name),
           ...unclosedMarkdownFenceDiagnostics(tag, recordInfo.entry.name),
@@ -371,6 +374,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
     ...index.records.flatMap(consumedTokenSurfaceDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...index.records.flatMap(propertyDescriptorConflictDiagnostics),
+    ...index.records.flatMap(invalidPropertySyntaxDiagnostics),
     ...index.records.flatMap(publicRefToPrivateAnnotationDiagnostics),
     ...index.records.flatMap(conflictingAnnotationDefinitionDiagnostics),
     ...conditionSurfaceDiagnostics(index),

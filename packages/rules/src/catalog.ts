@@ -19,6 +19,24 @@ export const RULE_CATALOG = {
     severity: "warn",
     applicability: "authoring",
   },
+  "unknown-element": {
+    category: "selectors-and-class-usage",
+    severity: "warn",
+    applicability: "authoring",
+    tags: ["element"],
+  },
+  "obsolete-element": {
+    category: "selectors-and-class-usage",
+    severity: "warn",
+    applicability: "authoring",
+    tags: ["element"],
+  },
+  "invalid-property-syntax": {
+    category: "properties-and-values",
+    severity: "error",
+    applicability: "authoring",
+    tags: ["property"],
+  },
   "deprecated-requires-canonical": {
     category: "doc-comments",
     severity: "warn",

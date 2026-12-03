@@ -63,3 +63,21 @@ test("property diagnostics respect severity for assignments and fallback values"
   expect(checkPropertyAssignments(sites.assignments, index, disabled)).toEqual([]);
   expect(checkPropertyUsage(sites.usages, index, {}, disabled)).toEqual([]);
 });
+
+test("invalid registration syntax doesn't cascade into assignment or fallback diagnostics", () => {
+  const invalid = createIndex(`/** @component widget - A widget. */
+@property --size { syntax: "<colour>"; inherits: false; initial-value: red; }
+.widget { --size: red; width: var(--size, red); }`);
+  const sites = cssValueSites(".widget { --size: red; width: var(--size, red); }");
+  expect(checkPropertyAssignments(sites.assignments, invalid)).toEqual([]);
+  expect(checkPropertyUsage(sites.usages, invalid, {})).toEqual([]);
+});
+
+test("unquoted registration syntax doesn't cause cascading value diagnostics", () => {
+  const invalid = createIndex(`/** @component widget - A widget. */
+@property --size { syntax: <length>; inherits: false; initial-value: red; }
+.widget { --size: red; width: var(--size, red); }`);
+  const sites = cssValueSites(".widget { --size: red; width: var(--size, red); }");
+  expect(checkPropertyAssignments(sites.assignments, invalid)).toEqual([]);
+  expect(checkPropertyUsage(sites.usages, invalid, {})).toEqual([]);
+});

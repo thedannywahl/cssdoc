@@ -10,6 +10,8 @@ export const SELECTORS_AND_CLASS_USAGE = {
   "unknown-modifier": "Applied or referenced modifier isn't documented for the component.",
   "unknown-part": "Applied or referenced part isn't documented for the component.",
   "unknown-state": "Applied or referenced pseudo-class state isn't documented for the component.",
+  "unknown-element": "An `@element` name isn't a known element or a valid custom element name.",
+  "obsolete-element": "An `@element` name is obsolete in the web platform.",
   "ambiguous-surface":
     "A valid authored surface subject matches more than one AST-derived surface.",
   "invalid-surface-subject":

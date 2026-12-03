@@ -10,6 +10,7 @@ import { DOC_COMMENT_FIXTURES } from "./fixtures/doc-comments.ts";
 import { PROPERTY_AND_VALUE_FIXTURES } from "./fixtures/properties-and-values.ts";
 import { SELECTOR_AND_CLASS_USAGE_FIXTURES } from "./fixtures/selectors-and-class-usage.ts";
 import { STRUCTURE_AND_RECORD_RELATIONSHIP_FIXTURES } from "./fixtures/structure-and-record-relationships.ts";
+import { WEBREF_FIXTURES } from "./fixtures/webref.ts";
 import type { RuleDoc, RuleFixtures } from "./types.ts";
 
 export { RULE_CATEGORIES } from "./categories.ts";
@@ -49,6 +50,7 @@ const RULE_FIXTURES: Partial<Record<RuleId, RuleFixtures>> = {
   ...STRUCTURE_AND_RECORD_RELATIONSHIP_FIXTURES,
   ...PROPERTY_AND_VALUE_FIXTURES,
   ...DIRECTIVE_FIXTURES,
+  ...WEBREF_FIXTURES,
 };
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Entries preserve every description key exactly once. */

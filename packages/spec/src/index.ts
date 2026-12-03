@@ -378,10 +378,36 @@ export const cssdocTagNamesByArgument = (argument: CssdocTagArgument): string[] 
   CSSDOC_TAGS.filter((t) => t.argument === argument).map((t) => t.name);
 
 /**
+ * Syntax component names supported by CSS Properties and Values API registrations.
+ * https://drafts.css-houdini.org/css-properties-values-api-1/#supported-names
+ */
+export const PROPERTY_SYNTAX_COMPONENT_NAMES: readonly string[] = [
+  "angle",
+  "color",
+  "custom-ident",
+  "image",
+  "integer",
+  "length",
+  "length-percentage",
+  "number",
+  "percentage",
+  "resolution",
+  "string",
+  "time",
+  "transform-function",
+  "transform-list",
+  "url",
+];
+
+export { KNOWN_ELEMENTS, OBSOLETE_ELEMENTS } from "./generated/html-elements.ts";
+
+/**
  * MDN-style HTML element group aliases used by `@element` declarations.
  *
  * Keys are kebab-cased aliases; values are the concrete HTML element names in that group.
  * This is a versioned local snapshot (not live-fetched at runtime) so parsing/linting is deterministic.
+ * The obsolete-and-deprecated group intentionally preserves historical names, including names absent
+ * from the current webref element list.
  */
 export const HTML_ELEMENT_GROUPS: Readonly<Record<string, readonly string[]>> = {
   "main-root": ["html"],

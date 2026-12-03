@@ -40,6 +40,7 @@ export type { DocCommentBlock, DocCommentSegment } from "./blocks.ts";
 export type { DocCommentHeaderAnalysis } from "./structure-boundaries.ts";
 export type { CssDocProseLink, DocCommentProse } from "./prose/shared.ts";
 export { isCssIdentifier } from "./identifier.ts";
+export { parseCssString } from "./css-string.ts";
 export { parseElementToken } from "./element.ts";
 export { AUTHOR_RULE_NAMES, RULE_CATALOG, RULE_DEFAULT_SEVERITIES } from "./rules.ts";
 export type { AuthorRuleId, RuleId, RuleSeverity } from "./rules.ts";

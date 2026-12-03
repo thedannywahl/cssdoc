@@ -17,6 +17,7 @@ import {
 import type { ChildNode, Comment } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
+import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
 import type {
@@ -224,13 +225,18 @@ function collectConsumedTokens(value: string, acc: Collected): void {
   }
 }
 
+/** Decodes CSS string escapes in a registered syntax descriptor. */
+function decodePropertySyntax(syntax: string | undefined): string | undefined {
+  return syntax === undefined ? undefined : (parseCssString(syntax) ?? unquote(syntax));
+}
+
 /** Collects the descriptors declared by an `@property` rule. */
 function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
   const name = node.params.trim();
   const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
   acc.declared.set(name, {
     name,
-    syntax: syntax === undefined ? undefined : unquote(syntax),
+    syntax: decodePropertySyntax(syntax),
     ...(syntax === undefined ? {} : { syntaxSource: "css" as const }),
     inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
     ...(inherits === undefined ? {} : { inheritsSource: "css" as const }),

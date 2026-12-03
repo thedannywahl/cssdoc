@@ -26,6 +26,10 @@ cssdoc finds the quiet modifier in the selector and the custom property in the `
 component reads. The token must occur in a `var()` reference; both descriptions appear alongside their
 names in the generated docs.
 
+Checks for registered custom-property values follow current CSS specifications. Values containing
+substitution functions such as `var()` and `env()` are skipped because their result isn't known
+statically.
+
 <details>
 <summary>Show the generated Markdown</summary>
 

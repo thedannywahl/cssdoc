@@ -10,6 +10,7 @@ import {
 } from "@cssdoc/index";
 import { PAREN_CLOSE_CHAR, PAREN_OPEN_CHAR } from "@cssdoc/regex";
 
+import { registrationSyntax } from "../property-syntax.ts";
 import { matchesSyntax } from "../syntax.ts";
 import type { Completion, Diagnostic, Hover, UsageOptions } from "../types.ts";
 import { warn } from "./diagnostics.ts";
@@ -33,6 +34,12 @@ function findProperty(
     if (i !== -1) return { record: rec, index: i };
   }
   return undefined;
+}
+
+/** Uses the original CSS string when the syntax comes from a registration. */
+function propertySyntax(property: CssPropertyDeclared, record: RecordInfo): string | undefined {
+  const raw = record.cssPropertyRegistrations?.get(property.name)?.syntax;
+  return raw === undefined ? property.syntax : registrationSyntax(raw);
 }
 
 /** Adds a resolved custom-property value to the hover when available. */
@@ -76,14 +83,15 @@ function propertyValueDiagnostic(
   label: string,
   value: string,
   span: Diagnostic["span"],
+  syntax: string | undefined,
 ): Diagnostic | undefined {
-  if (!property.syntax) return undefined;
-  const match = matchesSyntax(property.syntax, value);
+  if (!syntax) return undefined;
+  const match = matchesSyntax(syntax, value);
   if (match.skipped || match.ok) return undefined;
   return warn({
     aspect: "custom-property",
     rule: "invalid-default-value",
-    message: `${label} ${codeSpan(value)} of ${codeSpan(property.name)} doesn't match its syntax ${codeSpan(property.syntax)}.`,
+    message: `${label} ${codeSpan(value)} of ${codeSpan(property.name)} doesn't match its syntax ${codeSpan(syntax)}.`,
     record: recordName,
     span,
   });
@@ -94,17 +102,21 @@ export const customProperty = {
   /** Author-side: registered initial values must match their syntax. */
   model(index: CssDocIndex): Diagnostic[] {
     const out: Diagnostic[] = [];
-    for (const { property, record: propertyRecord } of index.allCustomProperties()) {
-      const span = index.location(propertyRecord, memberKey("property", property.name))?.span;
-      if (property.initialValue === undefined) continue;
-      const diagnostic = propertyValueDiagnostic(
-        property,
-        propertyRecord,
-        "Initial value",
-        property.initialValue,
-        span,
-      );
-      if (diagnostic) out.push(diagnostic);
+    for (const record of index.records) {
+      for (const property of record.entry.cssPropertiesDeclared) {
+        const propertyRecord = record.entry.name;
+        const span = index.location(propertyRecord, memberKey("property", property.name))?.span;
+        if (property.initialValue === undefined) continue;
+        const diagnostic = propertyValueDiagnostic(
+          property,
+          propertyRecord,
+          "Initial value",
+          property.initialValue,
+          span,
+          propertySyntax(property, record),
+        );
+        if (diagnostic) out.push(diagnostic);
+      }
     }
     return out;
   },
@@ -114,14 +126,15 @@ export const customProperty = {
     const found = findProperty(index, a.name);
     if (!found) return [];
     const property = found.record.entry.cssPropertiesDeclared[found.index];
-    if (!property.syntax) return [];
-    const m = matchesSyntax(property.syntax, a.value);
+    const syntax = propertySyntax(property, found.record);
+    if (!syntax) return [];
+    const m = matchesSyntax(syntax, a.value);
     if (m.skipped || m.ok) return [];
     return [
       warn({
         aspect: "custom-property",
         rule: "invalid-property-value",
-        message: `${codeSpan(a.value)} doesn't match the declared syntax ${codeSpan(property.syntax)} of ${codeSpan(a.name)}.`,
+        message: `${codeSpan(a.value)} doesn't match the declared syntax ${codeSpan(syntax)} of ${codeSpan(a.name)}.`,
         record: found.record.entry.name,
         span: a.loc,
       }),
@@ -135,14 +148,15 @@ export const customProperty = {
     if (usage.fallback) {
       const found = findProperty(index, usage.name);
       const property = found?.record.entry.cssPropertiesDeclared[found.index];
-      if (property?.syntax) {
-        const m = matchesSyntax(property.syntax, usage.fallback);
+      const syntax = property && found ? propertySyntax(property, found.record) : undefined;
+      if (syntax) {
+        const m = matchesSyntax(syntax, usage.fallback);
         if (!m.skipped && !m.ok) {
           out.push(
             warn({
               aspect: "custom-property",
               rule: "invalid-fallback-value",
-              message: `${codeSpan(`var${PAREN_OPEN_CHAR}${usage.name}, …${PAREN_CLOSE_CHAR}`)} fallback ${codeSpan(usage.fallback)} doesn't match the declared syntax ${codeSpan(property.syntax)}.`,
+              message: `${codeSpan(`var${PAREN_OPEN_CHAR}${usage.name}, …${PAREN_CLOSE_CHAR}`)} fallback ${codeSpan(usage.fallback)} doesn't match the declared syntax ${codeSpan(syntax)}.`,
               span: usage.loc,
             }),
           );

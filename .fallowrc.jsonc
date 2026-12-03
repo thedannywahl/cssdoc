@@ -310,6 +310,7 @@
           "packages/core/src/rules.ts",
           "packages/core/src/generated/model-schema.ts",
           "packages/core/src/inline.ts",
+          "packages/core/src/css-string.ts",
           "packages/core/src/identifier.ts",
           "packages/core/src/element.ts",
           "packages/core/src/reference.ts",

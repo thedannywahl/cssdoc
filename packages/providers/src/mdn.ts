@@ -8,6 +8,7 @@
  */
 import type { NamedRegExp } from "@cssdoc/regex";
 
+import { CSS_SPEC_LINKS } from "./generated/css-spec-links.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -22,9 +23,14 @@ const MDN_URL: Record<string, string> = {
 
 /** The MDN reference URL for a bare CSS value-type name (e.g. `color`, `length-percentage`). */
 export function mdnUrlForType(type: string): string {
-  return (
-    MDN_URL[type] ?? `https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/${type}`
-  );
+  return Object.hasOwn(MDN_URL, type)
+    ? MDN_URL[type]
+    : `https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/${type}`;
+}
+
+/** The specification URL for a CSS value type, when webref provides one. */
+export function specUrlForType(type: string): string | undefined {
+  return Object.hasOwn(CSS_SPEC_LINKS, type) ? CSS_SPEC_LINKS[type] : undefined;
 }
 
 /**

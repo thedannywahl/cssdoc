@@ -4,6 +4,8 @@ export const PROPERTIES_AND_VALUES = {
   "invalid-fallback-value":
     "A `var()` fallback doesn't match the custom property's declared syntax.",
   "invalid-property-value": "Custom property value doesn't match declared syntax.",
+  "invalid-property-syntax":
+    "A custom property's syntax descriptor isn't a valid registration syntax.",
   "readonly-redefinition":
     "A `@readonly` or `@frozen` record redefines a property with incompatible values.",
   "sealed-reset-value": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.",

@@ -12,6 +12,11 @@ the full gate (`build`, `check`, `test`, `publint`, and Are the Types Wrong?).
 The type-package check uses pnpm-packed tarballs and ATTW's ESM-only profile, matching the published
 packages' module format.
 
+Webref data is pinned and updated deliberately, not as part of grouped dependency updates. Bump
+`@webref/css` and `@webref/elements` in their own commit, run `vp install` and `vp run sync:webref`,
+and describe changed accepted values or diagnostics in the changelog. Updates that only accept more
+values or add warnings can ship in a patch; new error diagnostics wait for a minor release.
+
 CI also runs `vp run smoke:consumer`. It builds the umbrella, CLI, and Stylelint runtime dependency
 closure, packs each candidate with `vp pm pack`, and installs the tarballs outside the checkout.
 Installed resolution must stay inside that installation and use the same candidates for transitive

@@ -2,7 +2,39 @@ import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
+import { applyDirectives, lintModel, resolveRuleSeverities } from "../../src/index.ts";
+
+test("validates well-formed element names without rejecting groups or custom elements", () => {
+  const index = createIndex(`/** @component card - A card.
+ * @element buton, !marquee, my-widget, svg, text-content, ?, div
+ */
+.card {}`);
+  const diagnostics = lintModel(index).filter(
+    ({ rule }) => rule === "unknown-element" || rule === "obsolete-element",
+  );
+  expect(diagnostics).toMatchObject([
+    { rule: "unknown-element", tag: "element", span: { start: { line: 2, column: 13 } } },
+    { rule: "obsolete-element", tag: "element", span: { start: { line: 2, column: 20 } } },
+  ]);
+  expect(lintModel(index).some(({ rule }) => rule === "invalid-surface-subject")).toBe(true);
+  const scoped = lintModel(index, undefined, undefined, undefined, undefined, undefined, {
+    element: { "unknown-element": "off", "obsolete-element": "error" },
+  });
+  expect(scoped.some(({ rule }) => rule === "unknown-element")).toBe(false);
+  expect(scoped.find(({ rule }) => rule === "obsolete-element")?.severity).toBe("error");
+});
+
+test("element-scoped directives suppress only the requested element rule", () => {
+  const source = `/* cssdoc-disable unknown-element(element) */
+/** @component card - A card.
+ * @element buton, marquee
+ */
+.card {}
+/* cssdoc-enable unknown-element(element) */`;
+  const diagnostics = applyDirectives(lintModel(createIndex(source)), source);
+  expect(diagnostics.some(({ rule }) => rule === "unknown-element")).toBe(false);
+  expect(diagnostics.some(({ rule }) => rule === "obsolete-element")).toBe(true);
+});
 
 test("selector tags reject prose and invalid CSS selector subjects", () => {
   const index = createIndex(`/** @component first - First.

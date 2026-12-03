@@ -89,6 +89,9 @@ const config: UserConfig = mergeConfig(
         "fixtures/migration/0.19/runtime.js",
         "**/cssdoc.schema.json",
         "packages/core/src/generated/model-schema.ts",
+        "packages/providers/src/generated/css-syntax.ts",
+        "packages/providers/src/generated/css-spec-links.ts",
+        "packages/spec/src/generated/html-elements.ts",
         "plugins/stylelint/src/index.d.ts",
         "scripts/sync-schema.d.ts",
         ...WORKTREE_IGNORE,
@@ -106,6 +109,9 @@ const config: UserConfig = mergeConfig(
       ignorePatterns: [
         "plugins/stylelint/src/index.d.ts",
         "packages/core/src/generated/model-schema.ts",
+        "packages/providers/src/generated/css-syntax.ts",
+        "packages/providers/src/generated/css-spec-links.ts",
+        "packages/spec/src/generated/html-elements.ts",
         "fixtures/consumers/**",
         "fixtures/migration/0.19/runtime.js",
         "docs/releases/**",
@@ -187,12 +193,14 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "node scripts/check-docs-snapshots.mts && vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
+            "node scripts/check-docs-snapshots.mts && vp run sync:regex:check && vp run sync:webref:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
         "sync:regex": { cache: false, command: "node scripts/sync-regex.mts" },
         "sync:regex:check": { cache: false, command: "node scripts/sync-regex.mts --check" },
+        "sync:webref": { cache: false, command: "node scripts/sync-webref.mts" },
+        "sync:webref:check": { cache: false, command: "node scripts/sync-webref.mts --check" },
         "fallow:report": {
           cache: false,
           command:

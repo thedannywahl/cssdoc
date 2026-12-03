@@ -230,6 +230,26 @@ const FIXTURES: Fixture[] = [
       ".slider { width: var(--track, green); }",
     ].join("\n"),
   },
+  {
+    name: "invalid-property-value",
+    css: [
+      "/** @component slider - A slider. */",
+      '@property --track { syntax: "<length>"; inherits: false; initial-value: 4px; }',
+      ".slider { --track: auto; }",
+    ].join("\n"),
+  },
+  {
+    name: "invalid-property-syntax",
+    css: [
+      "/** @component slider - A slider. */",
+      '@property --track { syntax: "<colour>"; inherits: false; initial-value: 4px; }',
+      ".slider { --track: red; }",
+    ].join("\n"),
+  },
+  {
+    name: "unknown-element",
+    css: "/** @component slider - A slider.\n * @element buton, marquee, my-widget\n */\n.slider {}",
+  },
 ];
 
 // A nested `cssdoc.jsonc` scope (`fixtures/scoped/`) turns `surface-not-found` off, resolves a sibling
@@ -766,6 +786,42 @@ function languageServiceSignatures(
     },
   }));
 }
+
+test("language service and lint adapters agree on webref diagnostics", async () => {
+  const fixture = {
+    name: "webref",
+    css: [
+      "/** @component slider - A slider.",
+      " * @element buton, marquee, my-widget",
+      " */",
+      '@property --track { syntax: "<length>"; inherits: false; initial-value: 4px; }',
+      ".slider { --track: auto; }",
+    ].join("\n"),
+  };
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-webref-hosts-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1}');
+    const path = join(dir, "input.css");
+    const relevant = new Set(["unknown-element", "obsolete-element", "invalid-property-value"]);
+    const signature = (diagnostics: ReadonlyArray<{ rule: string; line: number }>) =>
+      diagnostics
+        .filter(({ rule }) => relevant.has(rule))
+        .map(({ rule, line }) => ({ rule, line }))
+        .sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
+    const service = createCrossHostService(dir);
+    const lintFixture = { ...fixture, filename: path };
+    const expected = signature(runEslint(lintFixture));
+    expect(expected.map(({ rule }) => rule)).toEqual([
+      "obsolete-element",
+      "unknown-element",
+      "invalid-property-value",
+    ]);
+    expect(signature(await runStylelint(lintFixture))).toEqual(expected);
+    expect(signature(languageServiceSignatures(service, fixture.css, path))).toEqual(expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("CLI, language service, Stylelint, and ESLint agree on a shared configured fixture", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cross-host-"));

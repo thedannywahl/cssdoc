@@ -11,6 +11,7 @@ import {
 } from "@cssdoc/index";
 
 import { resolveAstBackedModifier } from "../aspects/modifier.ts";
+import { propertySyntaxError, registrationSyntax } from "../property-syntax.ts";
 import type { Diagnostic } from "../types.ts";
 import {
   WHITESPACE_SEQUENCE,
@@ -26,8 +27,6 @@ import {
 
 /** Recognizes numeric local annotation identifiers. */
 const NUMERIC_ANNOTATION_ID: RegExp = /^\d+$/u;
-/** Matches one CSS syntax descriptor wrapped in a string. */
-const PROPERTY_SYNTAX_QUOTES: RegExp = /^(['"]).*\1$/u;
 /** Descriptor fields that authored property metadata can declare. */
 const PROPERTY_DESCRIPTOR_FIELDS: ReadonlySet<string> = new Set(["syntax", "initial", "inherits"]);
 /** Parses a prefixed custom-property name when the complete argument is one token subject. */
@@ -163,7 +162,7 @@ function isPropertyDescriptorField(tag: string): tag is PropertyDescriptorField 
 /** Removes matching quotes around a CSS syntax descriptor. */
 function normalizedPropertyDescriptor(field: PropertyDescriptorField, value: string): string {
   const trimmed = value.trim();
-  if (field === "syntax" && PROPERTY_SYNTAX_QUOTES.test(trimmed)) return trimmed.slice(1, -1);
+  if (field === "syntax") return registrationSyntax(trimmed) ?? trimmed;
   if (field === "inherits") return trimmed.toLowerCase();
   return field === "initial" ? normalizeCssPropertyValue(trimmed) : trimmed;
 }
@@ -269,6 +268,61 @@ export function propertyDescriptorConflictDiagnostics(
       if (property) {
         diagnostics.push(
           ...cssPropertyTagDescriptorDiagnostics(recordInfo, tag, property.canonicalName),
+        );
+      }
+    }
+  }
+  return diagnostics;
+}
+
+/** Reports invalid registration syntax and authored syntax metadata independently. */
+export function invalidPropertySyntaxDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const [name, registration] of recordInfo.cssPropertyRegistrations ?? []) {
+    if (registration.syntax === undefined) continue;
+    const value = registrationSyntax(registration.syntax);
+    const reason =
+      value === undefined
+        ? "The CSS syntax descriptor must be a single quoted string."
+        : propertySyntaxError(value);
+    if (reason) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "invalid-property-syntax",
+          `Invalid syntax for "${name}": ${reason}`,
+          recordInfo.entry.name,
+          registration.syntaxSpan,
+        ),
+      );
+    }
+  }
+  diagnostics.push(...invalidAuthoredPropertySyntaxDiagnostics(recordInfo));
+  return diagnostics;
+}
+
+function invalidAuthoredPropertySyntaxDiagnostics(
+  recordInfo: CssDocIndex["records"][number],
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const tag of recordInfo.authoredDocTags ?? []) {
+    if (!tag.known || !tag.enabled || tag.canonicalName !== "property") continue;
+    for (const metadata of tag.headerMetadata) {
+      if (metadata.tag !== "syntax") continue;
+      const end = metadata.end - (metadata.closed ? 1 : 0);
+      const raw = tag.headerText.slice(metadata.nameEnd, end).trim();
+      const value = registrationSyntax(raw) ?? raw;
+      const reason = propertySyntaxError(value);
+      if (reason) {
+        diagnostics.push(
+          grammarDiagnostic(
+            "invalid-property-syntax",
+            `Invalid authored property syntax: ${reason}`,
+            recordInfo.entry.name,
+            authoredTagRange(tag, metadata.start, metadata.end),
+            "property",
+          ),
         );
       }
     }

@@ -32,6 +32,8 @@
     "@vitest/coverage-v8": "catalog:",
     "@vue/compiler-dom": "catalog:",
     "@vue/test-utils": "catalog:root",
+    "@webref/css": "catalog:",
+    "@webref/elements": "catalog:",
     "arktype": "catalog:",
     "bumpp": "catalog:root",
     "changelogen": "catalog:root",
