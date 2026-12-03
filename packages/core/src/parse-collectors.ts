@@ -1,0 +1,629 @@
+import {
+  CSSDOC_BASE_CLASS_REFERENCE,
+  CSSDOC_ATTRIBUTE_SELECTOR,
+  CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+  CSSDOC_CUSTOM_FUNCTION_PREFIX,
+  CSSDOC_CUSTOM_STATE_SELECTOR,
+  CSSDOC_FINAL_COMPOUND,
+  CSSDOC_SCANNED_PSEUDO_SELECTOR,
+  CSSDOC_SHADOW_PART_SELECTOR,
+  WHITESPACE_RUN,
+  BRACKET_CLOSE_CHAR,
+  BRACKET_OPEN_CHAR,
+  EQUALS_CHAR,
+  PAREN_OPEN_CHAR,
+  type NamedRegExp,
+} from "@cssdoc/regex";
+import type { ChildNode, Comment } from "postcss";
+
+import type { InlineCommentMode } from "./configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { stripCommentFraming } from "./grammar.ts";
+import type {
+  CssAnimation,
+  CssCondition,
+  CssFunction,
+  CssLayer,
+  CssModifier,
+  CssPart,
+  CssPropertyDeclared,
+  CssPseudoElement,
+  CssScope,
+  CssSourceSpan,
+  CssState,
+} from "./model.ts";
+import type { ModifierMatcher } from "./modifier.ts";
+import {
+  ampStaysAtScope,
+  neutralizeAmp,
+  scopeMatchesBase,
+  scopePreludeBase,
+} from "./parse-scope.ts";
+
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Matches the shared prefix for CSS custom-function names. */
+const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
+/** Captures a custom function's parameter list. */
+const PARAMETERS = /^[^(]*\((?<parameters>[^)]*)\)/u as NamedRegExp<
+  LocalCaptureNames["parse-collectors.PARAMETERS"]
+>;
+/** Captures the return type from custom function parameters. */
+const RETURNS = /\breturns\s(?<result>.+)$/iu as NamedRegExp<
+  LocalCaptureNames["parse-collectors.RETURNS"]
+>;
+/** Captures the replacement selector from an inline deprecation comment. */
+const DEPRECATED = /@deprecated.*?use\s+(?<reference>\.[\w-]+|\[[^\]]*\])/u as NamedRegExp<
+  LocalCaptureNames["parse-collectors.DEPRECATED"]
+>;
+/** Recognizes TODO markers in inline comments. */
+const TODO: RegExp = /(?:^|\s)@todo\b/u;
+/** Removes a leading TODO marker and its separator. */
+const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
+/** Recognizes cssdoc control directives that are not prose. */
+const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
+/** Parses a true value in a CSS property descriptor. */
+const TRUE: RegExp = /^true$/iu;
+/** Reuses the shared final-compound selector pattern. */
+const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
+/** Removes complete attribute selectors before matching chained state classes. */
+const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches whitespace runs when normalizing inline comment prose. */
+const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
+/** Returns a required named capture or throws when it did not participate. */
+export function requiredCapture(value: string | undefined): string {
+  if (value === undefined) throw new Error("A required regex capture did not participate");
+  return value;
+}
+
+/** Trims surrounding quotes from a CSS string value. */
+export const unquote = (value: string): string => {
+  const QUOTES: RegExp = /^["']|["']$/gu;
+  return value.trim().replaceAll(QUOTES, "");
+};
+/** Accumulates AST-derived and inline-comment facts for one record. */
+export interface Collected {
+  className: string;
+  selectors: string[];
+  modifiers: Map<string, CssModifier>;
+  parts: Map<string, CssPart>;
+  shadowParts: Map<string, CssPart>;
+  pseudoElements: Map<string, CssPseudoElement>;
+  states: Map<string, CssState>;
+  consumed: Set<string>;
+  declared: Map<string, CssPropertyDeclared>;
+  functions: Map<string, CssFunction>;
+  animations: Map<string, CssAnimation>;
+  layers: Map<string, CssLayer>;
+  conditions: CssCondition[];
+  conditionOccurrences: CssCondition[];
+  scopes: CssScope[];
+  todos: string[];
+  annotations: Map<number, string>;
+  refs: number[];
+}
+
+/** Parse inline refs from plain text, capturing optional prose (`@ref 1. Prevent…`). */
+function parseInlineRefs(text: string): { refs: number[]; annotations: Map<number, string> } {
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const INLINE_REF = /@ref\s+(?<number>\d+)\.?\s*(?<description>[^\n]*)/gu as NamedRegExp<
+    LocalCaptureNames["parse-collectors.INLINE_REF"]
+  >;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  const refs: number[] = [];
+  const annotations = new Map<number, string>();
+  for (let m = INLINE_REF.exec(text); m; m = INLINE_REF.exec(text)) {
+    const n = Number(requiredCapture(m.groups.number));
+    refs.push(n);
+    const prose = requiredCapture(m.groups.description).trim();
+    if (prose) annotations.set(n, prose);
+  }
+  return { refs, annotations };
+}
+
+/** Record a conditional-support block, de-duplicating by type + query. */
+function addCondition(acc: Collected, condition: CssCondition): void {
+  acc.conditionOccurrences.push(condition);
+  const exists = acc.conditions.some(
+    (c) => c.type === condition.type && c.query === condition.query,
+  );
+  if (!exists) acc.conditions.push(condition);
+}
+
+/** Derive a CSS custom function from an `@function` at-rule. */
+function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const PARAMETER = /(?<name>--[\w-]+)/gu as NamedRegExp<
+    LocalCaptureNames["parse-collectors.PARAMETER"]
+  >;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  const params = node.params.trim();
+  const nameMatch = FUNCTION_NAME.exec(params);
+  if (!nameMatch) return;
+  const name = requiredCapture(nameMatch.groups.name);
+  const paren = PARAMETERS.exec(params);
+  const parameters: string[] = [];
+  if (paren) {
+    const text = requiredCapture(paren.groups.parameters);
+    for (let match = PARAMETER.exec(text); match; match = PARAMETER.exec(text)) {
+      parameters.push(requiredCapture(match.groups.name));
+    }
+  }
+  const returns = RETURNS.exec(params);
+  let result = returns?.groups.result?.trim();
+  if (!result) {
+    const resultDecl = node.nodes?.find((n) => n.type === "decl" && n.prop === "result");
+    if (resultDecl && "value" in resultDecl) result = resultDecl.value.trim();
+  }
+  acc.functions.set(name, { name, parameters, result });
+}
+
+/** Holds traversal-local selector, scope, and inline-comment settings. */
+interface CollectionContext {
+  matcher: ModifierMatcher;
+  baseNoDot: string;
+  prefixNoDot: string;
+  inScope: boolean;
+  inStyleRule: boolean;
+  inlineMode: InlineCommentMode;
+  // Always the record's own base or undefined, never a different scope's base.
+  ampBase?: string;
+  // Descendant @selector compounds must not borrow their parent's truncated base.
+  ownScopeEligible: boolean;
+}
+
+/** Holds prose and deprecation data until the next CSS rule consumes it. */
+interface PendingMemberDocumentation {
+  canonical?: string;
+  target?: string;
+  targetSpan?: CssSourceSpan;
+  description?: string;
+}
+
+/** Captures the source range of an inline CSS comment when available. */
+function commentSourceSpan(node: Comment): CssSourceSpan | undefined {
+  const start = node.source?.start;
+  const end = node.source?.end ?? start;
+  return start && end
+    ? {
+        start: { line: start.line, column: start.column },
+        end: { line: end.line, column: end.column },
+      }
+    : undefined;
+}
+
+/** Collects annotation refs, TODOs, and pending prose from an inline comment. */
+function collectComment(
+  node: Comment,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  const { text } = node;
+  const references = parseInlineRefs(stripCommentFraming(text));
+  for (const [ref, prose] of references.annotations) acc.annotations.set(ref, prose);
+  for (const ref of references.refs) acc.refs.push(ref);
+  const dep = DEPRECATED.exec(text);
+  if (dep) {
+    pending.target = requiredCapture(dep.groups.reference);
+    pending.canonical = context.matcher.normalizeMember(pending.target);
+    pending.targetSpan = commentSourceSpan(node);
+  } else if (TODO.test(text)) {
+    const todo = stripCommentFraming(text).replace(TODO_PREFIX, "").trim();
+    if (todo) acc.todos.push(todo);
+  } else if (!CSSDOC_DIRECTIVE.test(text) && context.inlineMode !== "ignore") {
+    const prose = stripCommentFraming(text).replaceAll(WHITESPACE, " ").trim();
+    if (prose) pending.description = prose;
+  }
+}
+
+/** Collects custom properties consumed by var() references. */
+function collectConsumedTokens(value: string, acc: Collected): void {
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const VAR = /var\(\s*(?<name>--[A-Za-z][\w\-]*)/gu as NamedRegExp<
+    LocalCaptureNames["parse-collectors.VAR"]
+  >;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  for (let match = VAR.exec(value); match; match = VAR.exec(value)) {
+    acc.consumed.add(requiredCapture(match.groups.name));
+  }
+}
+
+/** Collects the descriptors declared by an `@property` rule. */
+function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+  const name = node.params.trim();
+  const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
+  acc.declared.set(name, {
+    name,
+    syntax: syntax === undefined ? undefined : unquote(syntax),
+    ...(syntax === undefined ? {} : { syntaxSource: "css" as const }),
+    inherits: inherits === undefined ? undefined : TRUE.test(inherits.trim()),
+    ...(inherits === undefined ? {} : { inheritsSource: "css" as const }),
+    initialValue: initial === undefined ? undefined : initial.trim(),
+    ...(initial === undefined ? {} : { initialValueSource: "css" as const }),
+  });
+}
+
+/**
+ * Read the authored descriptor values from a CSS property registration.
+ *
+ * @param node - Parsed property at-rule.
+ * @returns Raw syntax, inheritance, and initial-value descriptors without model normalization.
+ */
+export function readCssPropertyDescriptors(node: Extract<ChildNode, { type: "atrule" }>): {
+  syntax: string | undefined;
+  inherits: string | undefined;
+  initialValue: string | undefined;
+} {
+  const decl = (prop: string): string | undefined => {
+    const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
+    return d && "value" in d ? d.value : undefined;
+  };
+  return {
+    syntax: decl("syntax"),
+    inherits: decl("inherits"),
+    initialValue: decl("initial-value"),
+  };
+}
+
+/** Adds a container condition from an `@container` prelude. */
+function collectContainer(params: string, acc: Collected): void {
+  let containerName: string | undefined;
+  let query = params;
+  if (params && !params.startsWith(PAREN_OPEN_CHAR)) {
+    const sp = params.indexOf(" ");
+    if (sp > 0) {
+      containerName = params.slice(0, sp);
+      query = params.slice(sp + 1).trim();
+    }
+  }
+  addCondition(acc, { type: "container", query, containerName });
+}
+
+/**
+ * Check for a style rule or an in-rule declaration, excluding keyframe steps.
+ *
+ * @param nodes - Parsed nodes to inspect.
+ * @param inStyleRule - Whether declarations already belong to a style rule.
+ * @returns Whether the nodes contain a style surface.
+ */
+export function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
+  return nodes.some((node) => {
+    if (node.type === "rule") return true;
+    if (node.type === "decl") return inStyleRule;
+    if (node.type !== "atrule" || !node.nodes) return false;
+    const name = node.name.toLowerCase();
+    return (
+      name !== "keyframes" &&
+      !name.endsWith("-keyframes") &&
+      containsStyleRule(node.nodes, inStyleRule)
+    );
+  });
+}
+
+/** Collects model facts represented by supported CSS at-rules. */
+function collectAtRule(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  inStyleRule: boolean,
+): void {
+  if (
+    node.name.toLowerCase() === "scope" &&
+    node.nodes &&
+    containsStyleRule(node.nodes, inStyleRule)
+  ) {
+    acc.scopes.push({ prelude: node.params.trim() });
+  }
+  switch (node.name) {
+    case "property":
+      collectProperty(node, acc);
+      break;
+    case "function":
+      collectFunction(node, acc);
+      break;
+    case "keyframes": {
+      const name = node.params.trim();
+      if (name) acc.animations.set(name, { name });
+      break;
+    }
+    case "layer":
+      for (const raw of node.params.split(",")) {
+        const name = raw.trim();
+        if (name) acc.layers.set(name, { name });
+      }
+      break;
+    case "container":
+      collectContainer(node.params.trim(), acc);
+      break;
+    case "supports":
+    case "media":
+      addCondition(acc, { type: node.name, query: node.params.trim() });
+      break;
+    default:
+      break;
+  }
+}
+
+/** Updates selector-scope context when traversing an `@scope` rule. */
+function atRuleContext(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  context: CollectionContext,
+): CollectionContext {
+  if (node.name !== "scope") return context;
+  const ampBase =
+    context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
+      ? context.baseNoDot
+      : undefined;
+  return { ...context, inScope: true, ampBase };
+}
+
+/** Collect custom-state names matched by the shared CSS selector pattern. */
+function collectCustomStateSelectors(
+  selector: string,
+  acc: Collected,
+  pattern: typeof CSSDOC_CUSTOM_STATE_SELECTOR,
+): void {
+  collectNamedSelectorMatches(selector, acc.states, pattern, (name) => ({ name, kind: "custom" }));
+}
+
+/** Collect pseudo-class states exposed by the modifier convention. */
+function collectPseudoClassStates(
+  selector: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  for (const state of matcher.pseudoStatesIn(selector)) {
+    if (!acc.states.has(state.name)) {
+      acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
+    }
+  }
+}
+
+/** Collect aria/data-state selectors with their source selector spelling. */
+function collectAttributeStates(
+  selector: string,
+  acc: Collected,
+  pattern: typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+): void {
+  for (let match = pattern.exec(selector); match; match = pattern.exec(selector)) {
+    const attribute = requiredCapture(match.groups.name);
+    const value = requiredCapture(match.groups.value);
+    const attrSelector = `${BRACKET_OPEN_CHAR}${attribute}${EQUALS_CHAR}${value}${BRACKET_CLOSE_CHAR}`;
+    const name = `${attribute}${EQUALS_CHAR}${unquote(value)}`;
+    if (!acc.states.has(name)) {
+      acc.states.set(name, { name, kind: "attribute", selector: attrSelector });
+    }
+  }
+}
+
+/** Collect shadow-part names matched by the shared CSS selector pattern. */
+function collectShadowPartSelectors(
+  selector: string,
+  acc: Collected,
+  pattern: typeof CSSDOC_SHADOW_PART_SELECTOR,
+): void {
+  collectNamedSelectorMatches(selector, acc.shadowParts, pattern, (name) => ({ name }));
+}
+
+/** Adds unique named captures from a global selector pattern to its destination map. */
+function collectNamedSelectorMatches<T>(
+  selector: string,
+  target: Map<string, T>,
+  pattern: RegExp,
+  create: (name: string) => T,
+): void {
+  for (const match of selector.matchAll(pattern)) {
+    const name = requiredCapture(match.groups?.name);
+    if (!target.has(name)) target.set(name, create(name));
+  }
+}
+
+/** Discover custom, pseudo-class, attribute, and shadow-part states in one authored selector. */
+function collectSelectorStates(selector: string, acc: Collected, matcher: ModifierMatcher): void {
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const CUSTOM_STATE = new RegExp(
+    CSSDOC_CUSTOM_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_CUSTOM_STATE_SELECTOR;
+  const ATTRIBUTE_STATE = new RegExp(
+    CSSDOC_ATTRIBUTE_STATE_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
+  const SHADOW_PART = new RegExp(
+    CSSDOC_SHADOW_PART_SELECTOR,
+    "gu",
+  ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  collectCustomStateSelectors(selector, acc, CUSTOM_STATE);
+  collectPseudoClassStates(selector, acc, matcher);
+  collectAttributeStates(selector, acc, ATTRIBUTE_STATE);
+  collectShadowPartSelectors(selector, acc, SHADOW_PART);
+}
+
+/** Collects pseudo-elements and removes scanned pseudo selectors. */
+function collectSelectorPseudos(
+  selector: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  description?: string,
+): string {
+  for (const pe of matcher.pseudoElementsIn(selector)) {
+    if (!acc.pseudoElements.has(pe.name)) {
+      acc.pseudoElements.set(pe.name, { name: pe.name, description });
+    }
+  }
+  const PSEUDO = new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu");
+  return selector.replaceAll(PSEUDO, "");
+}
+
+/** Collects modifiers found in a selector and returns their names. */
+function collectSelectorModifiers(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): Set<string> {
+  const mods = context.matcher.modifiersIn(selector, context.baseNoDot);
+  for (const mod of mods) {
+    const entry: CssModifier = acc.modifiers.get(mod.name) ?? {
+      name: mod.name,
+      prop: mod.prop,
+      value: mod.value,
+      ...(mod.pattern ? { pattern: true } : {}),
+    };
+    applyPendingModifierDocumentation(entry, pending);
+    acc.modifiers.set(mod.name, entry);
+  }
+  return new Set(mods.map((mod) => mod.name));
+}
+
+/** Applies the inline CSS comment that immediately precedes a modifier. */
+function applyPendingModifierDocumentation(
+  entry: CssModifier,
+  pending: PendingMemberDocumentation,
+): void {
+  if (pending.canonical) {
+    entry.deprecated = {
+      canonical: pending.canonical,
+      target: pending.target,
+      ...(pending.targetSpan ? { targetSpan: pending.targetSpan } : {}),
+      canonicalSource: "css",
+    };
+  }
+  if (pending.description && !entry.description) entry.description = pending.description;
+}
+
+/** Collects class-based parts and their modifier variants. */
+function collectSelectorElements(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  for (const el of context.matcher.elementsIn(selector, context.baseNoDot)) {
+    const part = acc.parts.get(el.name) ?? { name: el.name };
+    if (description && !part.description) part.description = description;
+    for (const m of el.modifiers) {
+      part.modifiers ??= [];
+      if (!part.modifiers.some((x) => x.name === m.name)) {
+        part.modifiers.push({ name: m.name, prop: m.prop, value: m.value });
+      }
+    }
+    acc.parts.set(el.name, part);
+  }
+}
+
+/** Return the final compound selector, leaving ancestor compounds as scope only. */
+function finalCompoundSelector(selector: string): string {
+  const match = FINAL_COMPOUND.exec(selector);
+  return match ? requiredCapture(match.groups.selector) : selector;
+}
+
+/** Add a scoped class as a part only when it isn't a modifier, base, or configured prefix. */
+function recordScopedPart(
+  name: string,
+  modNames: Set<string>,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  if (modNames.has(name) || name === context.baseNoDot) return;
+  if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
+  if (!acc.parts.has(name)) acc.parts.set(name, { name, description });
+}
+
+/** Collect class parts from only the final compound of a scoped selector. */
+function collectScopedParts(
+  selector: string,
+  modNames: Set<string>,
+  acc: Collected,
+  context: CollectionContext,
+  description?: string,
+): void {
+  // Ancestor compounds provide scope, not parts.
+  const finalBare = finalCompoundSelector(selector);
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const CLASS_REF = new RegExp(
+    CSSDOC_BASE_CLASS_REFERENCE,
+    "gu",
+  ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  for (let match = CLASS_REF.exec(finalBare); match; match = CLASS_REF.exec(finalBare)) {
+    recordScopedPart(requiredCapture(match.groups.name), modNames, acc, context, description);
+  }
+}
+
+/** Collects selector-derived states, modifiers, parts, and scoped classes. */
+function collectSelector(
+  selector: string,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  // Read states and shadow parts before stripping pseudo selectors.
+  collectSelectorStates(selector, acc, context.matcher);
+  const bare = collectSelectorPseudos(selector, acc, context.matcher, pending.description);
+  const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
+  const modNames = collectSelectorModifiers(matchable, acc, context, pending);
+  collectSelectorElements(bare, acc, context, pending.description);
+  for (const state of context.matcher.statesIn(
+    matchable.replaceAll(ATTRIBUTE_SELECTOR, ""),
+    context.baseNoDot,
+  )) {
+    if (!acc.states.has(state.name)) {
+      acc.states.set(state.name, { name: state.name, kind: "class" });
+    }
+  }
+  if (context.inScope) collectScopedParts(bare, modNames, acc, context, pending.description);
+}
+
+/** Processes a CSS rule and traverses its children with updated scope. */
+function collectRule(
+  node: Extract<ChildNode, { type: "rule" }>,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  acc.selectors.push(node.selector);
+  const { selectors } = node;
+  for (const selector of selectors) collectSelector(selector, acc, context, pending);
+  for (const child of node.nodes ?? []) {
+    if (child.type === "decl") collectConsumedTokens(child.value, acc);
+  }
+  if (node.nodes !== undefined) {
+    // Every branch must keep the same root; a descendant compound changes what nested & means.
+    const ampBase =
+      context.ampBase === context.baseNoDot && selectors.every((branch) => ampStaysAtScope(branch))
+        ? context.ampBase
+        : undefined;
+    collect(node.nodes, acc, { ...context, ampBase, inStyleRule: true });
+  }
+}
+
+/** Extract facts with traversal-local scope and pending prose. Only a rule consumes pending prose. */
+export function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext): void {
+  const pending: PendingMemberDocumentation = {};
+  for (const node of nodes) {
+    switch (node.type) {
+      case "comment":
+        collectComment(node, acc, context, pending);
+        break;
+      case "decl":
+        collectConsumedTokens(node.value, acc);
+        break;
+      case "atrule":
+        collectAtRule(node, acc, context.inStyleRule);
+        if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
+        break;
+      case "rule":
+        collectRule(node, acc, context, pending);
+        pending.canonical = undefined;
+        pending.target = undefined;
+        pending.targetSpan = undefined;
+        pending.description = undefined;
+        break;
+      default:
+        break;
+    }
+  }
+}

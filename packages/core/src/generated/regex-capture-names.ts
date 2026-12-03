@@ -32,12 +32,12 @@ export interface CaptureNames {
   "modifier.PSEUDO_ELEMENT": "name";
   "modifier.PSEUDO_STATE": "name";
   "modifier.QUOTED": "quote" | "value";
+  "parse-collectors.DEPRECATED": "reference";
+  "parse-collectors.INLINE_REF": "description" | "number";
+  "parse-collectors.PARAMETER": "name";
+  "parse-collectors.PARAMETERS": "parameters";
+  "parse-collectors.RETURNS": "result";
+  "parse-collectors.VAR": "name";
   "parse-scope.SCOPE_CLASS": "name";
-  "parse.DEPRECATED": "reference";
-  "parse.INLINE_REF": "description" | "number";
-  "parse.PARAMETER": "name";
-  "parse.PARAMETERS": "parameters";
-  "parse.RETURNS": "result";
-  "parse.VAR": "name";
   "prose-shared.FIRST_WORD": "word";
 }
