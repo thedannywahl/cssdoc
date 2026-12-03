@@ -23,11 +23,18 @@ with its source list. The docs playground uses the same files, and stable releas
 
 ### Adding a lint rule
 
-Add the ID, default severity, applicability, and category to the catalog in
-[`@cssdoc/rules`](packages/rules/). Add its description to the matching category definition, then
-cover passing and failing inputs in provider tests. Implement the diagnostic in the appropriate
-provider aspect; adapters should forward it rather than duplicate its logic. Keep descriptions safe
-for VitePress, and use the shared rule ID in diagnostics.
+Work in this order:
+
+1. Add the ID, default severity, applicability, and category to the catalog in
+   [`@cssdoc/rules`](packages/rules/).
+2. Add its description to the matching file in `packages/rules/src/definitions/`.
+3. Add at least one passing and one failing example to the matching file in
+   `packages/rules/src/fixtures/`. The lint reference page shows them, and
+   `packages/providers/tests/rule-fixtures.test.ts` checks that each one behaves as described.
+4. Implement the diagnostic in the appropriate provider aspect. Adapters forward it rather than
+   duplicate its logic, and every host message starts with the `[rule-id]` prefix.
+
+Keep descriptions and example notes safe for VitePress: no raw `<tag>` or `{{` outside backticks.
 
 The [basic consumer fixture](fixtures/consumers/basic) exercises the installed umbrella parser,
 `@cssdoc/core/lite`, public TypeScript declarations, CLI, and Stylelint adapter. `smoke:consumer`
