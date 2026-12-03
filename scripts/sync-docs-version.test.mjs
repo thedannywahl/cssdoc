@@ -84,7 +84,7 @@ function fixture() {
 test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
   const { root, registry, schema } = fixture();
   await syncDocsVersion(root, "1.0.0-beta.1");
-  expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("1.0.0");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("next");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
   const first = readFileSync(
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
@@ -151,12 +151,12 @@ test("resuming requires the same prepared release tag at HEAD", async () => {
   expect(readFileSync(registry, "utf8")).toBe(before);
 });
 
-test("cuts the untagged preview from the committed registry and refreshes its stale snapshots", async () => {
+test("refreshes stale snapshots for an untagged prepared preview", async () => {
   const { root, registry, schema } = fixture();
-  const committed = readFileSync(
-    new URL("../docs/.vitepress/versions/versions.jsonc", import.meta.url),
-    "utf8",
-  );
+  const state = parseDocsVersions(readFileSync(registry, "utf8"));
+  state.next = "next";
+  state.versions.next = { release: "1.0.0-beta.1", label: "1.0.0 (next)" };
+  const committed = JSON.stringify(state);
   writeFileSync(registry, committed);
   const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot");
   mkdirSync(snapshot, { recursive: true });

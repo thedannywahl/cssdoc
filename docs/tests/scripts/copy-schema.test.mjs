@@ -6,28 +6,7 @@ import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
 import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
-import { publishNextRedirect, publishSchemas } from "../../scripts/copy-schema.mts";
-
-test("the next URL follows preview and promotion without shadowing a next route", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-next-redirect-"));
-  const { next } = docsVersions;
-  try {
-    docsVersions.next = "1.0.0";
-    publishNextRedirect(dir);
-    const redirect = join(dir, "next/index.html");
-    expect(readFileSync(redirect, "utf8")).toContain("url=../1.0.0/");
-    delete docsVersions.next;
-    publishNextRedirect(dir);
-    expect(readFileSync(redirect, "utf8")).toContain(`url=../${docsVersions.latest}/`);
-    docsVersions.next = "next";
-    publishNextRedirect(dir);
-    expect(existsSync(redirect)).toBe(false);
-  } finally {
-    if (next === undefined) delete docsVersions.next;
-    else docsVersions.next = next;
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+import { publishSchemas } from "../../scripts/copy-schema.mts";
 
 test("publishes release schemas, preview schemas, and latest-stable aliases", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-schemas-"));
@@ -36,7 +15,6 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
     for (const name of ["cssdoc", "model"]) {
       const versions = new Set([
         ...Object.values(docsVersions.versions).map((version) => version.release),
-        "1.0.0-beta.1",
         ...(docsVersions.next ? ["next"] : []),
       ]);
       for (const version of versions) {
@@ -88,7 +66,7 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
   }
 });
 
-test("removes next aliases after promotion without removing exact prerelease schemas", () => {
+test("removes next aliases after promotion without removing exact release schemas", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-schema-promotion-"));
   const { next } = docsVersions;
   try {
@@ -101,7 +79,7 @@ test("removes next aliases after promotion without removing exact prerelease sch
     publishSchemas(directory);
     for (const name of ["cssdoc", "model"]) {
       expect(existsSync(join(directory, "schemas/next", `${name}.schema.json`))).toBe(false);
-      expect(existsSync(join(directory, "schemas/1.0.0-beta.1", `${name}.schema.json`))).toBe(true);
+      expect(existsSync(join(directory, "schemas/0.20.1", `${name}.schema.json`))).toBe(true);
     }
   } finally {
     if (next === undefined) delete docsVersions.next;

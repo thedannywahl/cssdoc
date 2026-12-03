@@ -50,7 +50,7 @@ test("the site head includes each light and dark favicon variant", () => {
   });
 });
 
-test("current and preview docs use their own trees and workspace API routes", () => {
+test("current docs use their own tree while preview is inactive", () => {
   expect(config.rewrites("docs/current/guide/playground.md")).toBe("0.20/guide/playground.md");
   expect(config.rewrites("docs/current/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
     "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
@@ -58,9 +58,35 @@ test("current and preview docs use their own trees and workspace API routes", ()
   expect(config.themeConfig.versioning.routes["0.20"]).toContain(
     "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
   );
-  expect(config.rewrites("docs/next/guide/playground.md")).toBe("1.0.0/guide/playground.md");
-  expect(config.rewrites("docs/next/reference/index.md")).toBe("1.0.0/reference/index.md");
+  expect(config.srcExclude).toContain("next/**");
+  expect(config.themeConfig.versioning.versions).not.toContain("next");
   expect(config.srcExclude).toContain("releases/**");
+});
+
+test("an active preview uses the next route", async () => {
+  vi.resetModules();
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      docsVersions: {
+        ...original.docsVersions,
+        next: "next",
+        versions: {
+          ...original.docsVersions.versions,
+          next: { release: "1.0.0-beta.1", label: "1.0.0 (next)" },
+        },
+      },
+    };
+  });
+  try {
+    const { default: preview } = await import("../.vitepress/config.ts");
+    expect(preview.rewrites("docs/next/guide/playground.md")).toBe("next/guide/playground.md");
+    expect(preview.themeConfig.versioning.versions).toContain("next");
+    expect(preview.srcExclude).not.toContain("next/**");
+  } finally {
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
+    vi.resetModules();
+  }
 });
 
 test("stable package catalog links remain available in current and archived versions", () => {
@@ -155,8 +181,8 @@ test("per-page metadata uses canonical clean URLs and page-specific content", ()
   );
 });
 
-test("archive and preview pages point search engines to the current release", () => {
-  for (const version of ["0.18", "0.19", "1.0.0"]) {
+test("archive pages point search engines to the current release", () => {
+  for (const version of ["0.18", "0.19"]) {
     const head = headFor({ relativePath: `${version}/guide/authoring.md` });
     expect(head).toContainEqual([
       "link",

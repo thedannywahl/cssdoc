@@ -15,7 +15,7 @@ test("derives version source paths and rejects unregistered or unsafe archive ke
   const preview = advanceDocsVersion(current, "1.0.0-beta.1");
   expect(docsVersionPath(preview, "0.18")).toBe("archive/0.18");
   expect(docsVersionPath(preview, "0.20")).toBe("current");
-  expect(docsVersionPath(preview, "1.0.0")).toBe("next");
+  expect(docsVersionPath(preview, "next")).toBe("next");
   expect(() => docsVersionPath(preview, "missing")).toThrow("Unknown documentation version");
   preview.versions["../outside"] = { release: "0.1.0", label: "bad" };
   expect(() => docsVersionPath(preview, "../outside")).toThrow("Invalid documentation archive key");
@@ -25,14 +25,14 @@ test("prereleases advance next without replacing current or archived versions", 
   const alpha = advanceDocsVersion(current, "1.0.0-alpha.1");
   const beta = advanceDocsVersion(alpha, "1.0.0-beta.1", "preview");
   expect(beta.latest).toBe("0.20");
-  expect(beta.next).toBe("1.0.0");
+  expect(beta.next).toBe("next");
   expect(beta.versions["0.20"]).toEqual(current.versions["0.20"]);
   expect(beta.versions["0.18"]).toEqual(current.versions["0.18"]);
-  expect(beta.versions["1.0.0"]).toMatchObject({
+  expect(beta.versions.next).toMatchObject({
     release: "1.0.0-beta.1",
   });
-  expect(advanceDocsVersion(beta, "1.0.0-rc.1").versions["1.0.0"].release).toBe("1.0.0-rc.1");
-  expect(current.versions["1.0.0"]).toBeUndefined();
+  expect(advanceDocsVersion(beta, "1.0.0-rc.1").versions.next.release).toBe("1.0.0-rc.1");
+  expect(current.versions.next).toBeUndefined();
   expect(() => advanceDocsVersion(beta, "1.0.0-beta.1", "preview")).toThrow("already next");
 });
 
@@ -45,9 +45,9 @@ test("stable promotion removes next, retains old current, and freezes the promot
     release: "1.0.0",
     label: "1.0",
   });
-  expect(stable.versions).not.toHaveProperty("1.0.0");
+  expect(stable.versions).not.toHaveProperty("next");
   expect(stable.versions["0.20"]).toEqual(current.versions["0.20"]);
-  expect(advanceDocsVersion(stable, "1.1.0-beta.1").next).toBe("1.1.0");
+  expect(advanceDocsVersion(stable, "1.1.0-beta.1").next).toBe("next");
 });
 
 test("stable patches update one line, and direct minors and majors rotate current", () => {

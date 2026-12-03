@@ -53,6 +53,8 @@ Its leading comment marks it as release-managed and is retained on every update:
 - **Source layout:** edit `docs/next/`. The published current release lives in `docs/current/`;
   superseded current releases move to `docs/archive/<version>/`. The authoring tree remains in
   `docs/next/` after promotion, but it isn't published as a preview until the registry has `next`.
+  While active, the preview is served at `/next/`. After promotion, missing `/next/` URLs show a
+  404 page linking to the current docs.
   TypeDoc generates the workspace API into `docs/next/reference/`.
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.

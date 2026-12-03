@@ -34,5 +34,9 @@ function resolveRule(rule: Readonly<BannerRule>): BannerRule | false {
 </script>
 
 <template>
-  <banner.Layout :layout="layout" :resolve-rule="resolveRule" />
+  <banner.Layout :layout="layout" :resolve-rule="resolveRule">
+    <template v-for="(_, name) in $slots" #[name]="slotProps">
+      <slot :name="name" v-bind="slotProps ?? {}" />
+    </template>
+  </banner.Layout>
 </template>

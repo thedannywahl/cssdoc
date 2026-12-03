@@ -131,11 +131,12 @@ function docsVersionKey(
   state: DocsReleaseState,
   candidate: ReturnType<typeof releaseChannel>,
 ): string {
+  if (candidate.prerelease) return "next";
   const stable = state.versions[state.latest];
   if (candidate.line !== releaseChannel(stable.release).line) {
-    return candidate.prerelease ? candidate.key : candidate.line;
+    return candidate.line;
   }
-  return candidate.prerelease ? "next" : state.latest;
+  return state.latest;
 }
 
 /** Retains an unrelated newer preview while preparing a stable patch. */

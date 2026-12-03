@@ -1,7 +1,7 @@
 import type { VersioningPluginInterface } from "@viteplus/versions/components/version-switcher.component.ts";
 import VersionSwitcher from "@viteplus/versions/components/version-switcher.component.vue";
 import { installVersionFallback } from "@viteplus/versions/fallback";
-import { defineClientComponent, useData } from "vitepress";
+import { defineClientComponent, useData, useRoute, withBase } from "vitepress";
 import type { Theme } from "vitepress";
 import type { BannerThemeConfig } from "vitepress-plugin-banner";
 import DefaultTheme from "vitepress/theme";
@@ -22,6 +22,7 @@ const VersionedLayout = {
         versioning: VersioningPluginInterface;
       }
     >();
+    const route = useRoute();
     return () => {
       const { layout } = page.value.frontmatter;
       const { banner } = theme.value;
@@ -34,7 +35,24 @@ const VersionedLayout = {
           ? banner.rules.some((rule) => rule.id === "current-home" && rule.enabled !== false)
           : false,
       );
-      return h(VersionBanner, { kind });
+      const previewPath = withBase("/next");
+      const previewEnded =
+        docsVersions.next === undefined &&
+        (route.path === previewPath || route.path.startsWith(`${previewPath}/`));
+      return h(
+        VersionBanner,
+        { kind },
+        previewEnded
+          ? {
+              "not-found": () =>
+                h("main", { class: "container" }, [
+                  h("h1", "Preview no longer available"),
+                  h("p", "This preview has been released. Visit the current documentation."),
+                  h("a", { href: withBase("/") }, "Current documentation"),
+                ]),
+            }
+          : {},
+      );
     };
   },
 };

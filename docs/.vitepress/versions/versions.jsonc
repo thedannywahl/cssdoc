@@ -1,7 +1,6 @@
 // Release-managed file. Do not edit manually; the release hook updates this registry.
 {
   "latest": "0.20",
-  "next": "1.0.0",
   "versions": {
     "0.18": {
       "release": "0.18.1",
@@ -16,10 +15,6 @@
     "0.20": {
       "release": "0.20.1",
       "label": "0.20",
-    },
-    "1.0.0": {
-      "release": "1.0.0-beta.1",
-      "label": "1.0.0 (next)",
     },
   },
 }

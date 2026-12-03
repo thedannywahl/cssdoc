@@ -31,7 +31,7 @@ export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
         label: "Announcement",
         message: "1.0.0 is coming soon.",
         color: "brand",
-        link: { href: "/1.0.0/", text: "Read more" },
+        link: { href: "/next/", text: "Read more" },
         when: { layouts: ["home"] },
       },
     ],

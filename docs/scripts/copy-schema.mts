@@ -43,7 +43,6 @@ function schemaContent(source: unknown, name: string, release: string): string {
 
 /** Publishes each schema with the canonical ID of the version it represents. */
 export function publishSchemas(outDir: string): void {
-  publishNextRedirect(outDir);
   const docsRoot = fileURLToPath(new URL("../", import.meta.url));
   const snapshots = schemaSnapshots(docsRoot);
   for (const [release, snapshot] of snapshots) {
@@ -77,22 +76,6 @@ function publishLineSchemas(outDir: string, snapshots: Map<string, string>): voi
       );
     }
   }
-}
-
-/** Keeps the package README preview URL available across preview and stable releases. */
-export function publishNextRedirect(outDir: string): void {
-  const file = join(outDir, "next", "index.html");
-  const target = docsVersions.next ?? docsVersions.latest;
-  if (target === "next") {
-    rmSync(file, { force: true });
-    return;
-  }
-  const href = `../${encodeURIComponent(target)}/`;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(
-    file,
-    `<!doctype html>\n<meta http-equiv="refresh" content="0; url=${href}">\n<title>cssdoc documentation</title>\n<a href="${href}">Continue to the documentation</a>\n`,
-  );
 }
 
 /** Collects historical schemas even after their release is no longer a switcher entry. */

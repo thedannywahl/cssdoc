@@ -4,14 +4,20 @@ import { mount } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { computed, nextTick, reactive, ref } from "vue";
 
+import siteTheme from "../../../.vitepress/theme/index.ts";
 import VersionBanner from "../../../.vitepress/theme/layouts/VersionBanner.vue";
 
 const vitepress = vi.hoisted(() => ({ data: undefined, router: undefined }));
+
+vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({
+  default: {},
+}));
 
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
   dataSymbol: Symbol("vitepress-data"),
   useData: () => vitepress.data,
+  withBase: (path) => path,
   useRouter: () => vitepress.router,
   useRoute: () => ({
     get path() {
@@ -30,6 +36,7 @@ vi.mock(import("vitepress/theme"), async () => {
             h("div", { class: "Layout" }, [
               slots["layout-top"]?.(),
               h("header", { class: "VPNav" }, h("div", { class: "VPNavBar" })),
+              slots["not-found"]?.(),
             ]);
         },
       },
@@ -118,6 +125,23 @@ test("the installed plugin retains same-page release links and latest-home fallb
   theme.value.versioning.latestVersion = "1.0.0";
   await settle();
   expect(link()?.getAttribute("href")).toBe("/1.0.0/index.md");
+});
+
+test("expired preview paths show a current-docs link, but unrelated 404s do not", async () => {
+  const { wrapper, route } = setup(
+    "next/guide/missing",
+    { latestVersion: "0.20", versions: ["0.20"], routes: {} },
+    "current",
+  );
+  wrapper.unmount();
+  const layout = mount(siteTheme.Layout, { attachTo: globalThis.document.body });
+  wrappers.push(layout);
+  await settle();
+  expect(layout.text()).toContain("This preview has been released");
+  expect(layout.find("a[href='/']").text()).toBe("Current documentation");
+  route.data.relativePath = "missing";
+  await settle();
+  expect(layout.text()).not.toContain("This preview has been released");
 });
 
 test("archive rules use the current release and the generic warning theme", async () => {
