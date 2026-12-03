@@ -93,6 +93,10 @@ The resolution command doesn't edit your source. The resumed run updates its fin
 unresolved issues in the report. Repeat the review until the report has no `needs-review` files.
 Then run your project's lint and documentation builds against the migrated sources.
 
+If a migrated file is missing, its report retains its fingerprints and structure-policy provenance.
+Restore the file before resolving the `file-missing` issue. Changing its contents during review
+invalidates the saved structure-policy provenance.
+
 ## Programmatic migration
 
 Import text and file migration APIs from `@cssdoc/config/migrate`. The text APIs return proposed

@@ -265,6 +265,7 @@ function missingFileOutcome(
   );
   const issues = previous?.issues ?? [];
   return {
+    ...previous,
     path,
     status: "needs-review",
     beforeSha256: previous?.beforeSha256 ?? EMPTY_SHA256,

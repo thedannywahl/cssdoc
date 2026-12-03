@@ -77,6 +77,44 @@ test("retains known fingerprints when a previously migrated file is missing", ()
   });
 });
 
+test("retains structure-policy provenance when a migrated config is missing", () => {
+  withProject((root) => {
+    const config = join(root, "cssdoc.json");
+    writeFileSync(join(root, "base.json"), JSON.stringify({ structureIgnore: ["shared"] }));
+    writeFileSync(config, JSON.stringify({ extends: ["./base.json"], structureIgnore: ["local"] }));
+    const options = { root, files: ["cssdoc.json"], sourceVersion: "0.20.x" as const };
+    const first = migrateConfigFiles(options).report.files[0];
+    expect(first?.legacyStructureIgnore).toEqual({ kind: "add", patterns: ["local"] });
+    expect(first?.structureIgnoreContext?.inherited).toEqual(["shared"]);
+    expect(first?.changes?.length).toBeGreaterThan(0);
+    const migratedContent = readFileSync(config, "utf8");
+    rmSync(config);
+
+    const missing = migrateConfigFiles({ ...options, resume: true }).report.files[0];
+    expect(missing?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
+    expect(missing?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
+    expect(missing?.changes).toEqual(first?.changes);
+    expect(missing?.issues.map(({ code }) => code)).toContain("file-missing");
+    writeFileSync(config, migratedContent);
+    writeFileSync(
+      join(root, "resolution.json"),
+      JSON.stringify({
+        path: "cssdoc.json",
+        resolvedIssueIds: missing?.issues.map(({ id }) => id),
+        issueRanges: {},
+      }),
+    );
+    const restored = recordMigrationResolution({
+      root,
+      resolutionPath: "resolution.json",
+      reportPath: ".cssdoc-migration-report.json",
+      journalPath: ".cssdoc-migration-journal.json",
+    }).files[0];
+    expect(restored?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
+    expect(restored?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
+  });
+});
+
 test("records reviewed issues in a saved report and resumes the edited file", () => {
   withProject((root) => {
     const source = '{ "render": { "sectionOrder": ["demo"] }, "unknownSetting": true }\n';
