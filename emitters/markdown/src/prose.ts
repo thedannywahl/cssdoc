@@ -1,7 +1,12 @@
-import type { CssDocProseLink } from "@cssdoc/core";
+import type { CssDocEntry, CssDocProseLink } from "@cssdoc/core";
 import { literalMarkdownText } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks as sanitizeLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { mapProseReferences, markdownReference, type ReferenceRenderContext } from "@cssdoc/index";
+import {
+  linkedProseBody,
+  mapProseReferences,
+  markdownReference,
+  type ReferenceRenderContext,
+} from "@cssdoc/index";
 import {
   LINE_ENDING as REGEX_LINE_ENDING,
   BACKTICK_CHAR,
@@ -215,4 +220,54 @@ function applyMarkdownEdits(text: string, edits: Edit[]): string {
 function escapeMarkdown(text: string): string {
   const tree: Node = fromMarkdown(text);
   return applyMarkdownEdits(text, collectMarkdownEdits(text, tree));
+}
+
+/** Recognizes unordered and ordered Markdown list markers. */
+const LIST_ITEM_PREFIX: RegExp = /^(?:[-*+]|\d+\.) /u;
+
+/**
+ * Escape prose for VitePress markdown (which compiles through Vue's SFC parser): a raw `<tag>` reads as
+ * an HTML element and `{{ }}` as interpolation. Code stays literal, including in Vue templates.
+ */
+export function escProse(text: string): string {
+  return safeMarkdownProse(text);
+}
+
+/** A GFM table-cell-safe rendering of prose (escape pipes + Vue-unsafe chars; empty → em dash). */
+export function cell(text: string | undefined): string {
+  return text ? escProse(text).replaceAll(PIPE_CHAR, String.raw`\|`) : "—";
+}
+
+/** Uses a source body when matching descriptions agree on structured links. */
+export function proseCell(
+  entry: CssDocEntry,
+  text: string | undefined,
+  references: ReferenceRenderContext,
+): string {
+  if (!text) return cell(text);
+  const body = linkedProseBody(entry, text);
+  if (!body) return cell(text);
+  return linkedProse(body, references)
+    .replaceAll(PIPE_CHAR, String.raw`\|`)
+    .replaceAll("<br>\n", "<br>")
+    .replaceAll("\n", "<br>");
+}
+
+/**
+ * Normalize block-level prose for CommonMark: insert a blank line before any list marker (`- `, `* `,
+ * `+ `, or `\d+. `) when the preceding non-empty line is not already a list item. Without this,
+ * CommonMark treats the list items as paragraph continuation text.
+ */
+export function normalizeProseMarkdown(text: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  for (const line of lines) {
+    if (LIST_ITEM_PREFIX.exec(line) !== null && out.length > 0) {
+      const prev = out.at(-1)!;
+      // Only insert a blank line when the previous non-empty line is not itself a list item.
+      if (prev !== "" && LIST_ITEM_PREFIX.exec(prev) === null) out.push("");
+    }
+    out.push(line);
+  }
+  return out.join("\n");
 }
