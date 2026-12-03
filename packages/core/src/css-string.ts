@@ -1,4 +1,7 @@
-import { string as cssString, tokenize, tokenTypes } from "css-tree";
+/// <reference path="./css-tree-tokenizer.d.ts" />
+// Subpath imports keep `@cssdoc/core/lite` off css-tree's lexer and bundled syntax data.
+import { tokenize, tokenTypes } from "css-tree/tokenizer";
+import { string as cssString } from "css-tree/utils";
 
 /** Reads a single complete CSS string token, allowing surrounding whitespace and comments. */
 export function parseCssString(input: string): string | undefined {

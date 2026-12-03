@@ -393,3 +393,25 @@ test("prose-only parsing does not bundle the semantic tag interpreter", async ()
     "packages/core/src/grammar.ts",
   );
 });
+
+test("lite reaches css-tree's tokenizer and utils, not its lexer or syntax data", async () => {
+  const graph = await build({
+    absWorkingDir: workspaceRoot,
+    entryPoints: ["packages/core/src/lite.ts"],
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    write: false,
+    metafile: true,
+  });
+  const inputs = Object.keys(graph.metafile.inputs).map((path) => path.replaceAll("\\", "/"));
+  expect(inputs.some((path) => path.includes("css-tree/lib/tokenizer/"))).toBe(true);
+  expect(
+    inputs.filter(
+      (path) =>
+        path.includes("css-tree/lib/lexer/") ||
+        path.includes("css-tree/lib/data") ||
+        path.includes("/mdn-data/"),
+    ),
+  ).toEqual([]);
+});
