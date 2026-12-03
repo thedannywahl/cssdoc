@@ -1072,6 +1072,27 @@ importers:
         specifier: 'catalog:'
         version: 8.5.33
     devDependencies:
+      '@cssdoc/index-018':
+        specifier: npm:@cssdoc/index@0.18.1
+        version: '@cssdoc/index@0.18.1'
+      '@cssdoc/index-020':
+        specifier: npm:@cssdoc/index@0.20.1
+        version: '@cssdoc/index@0.20.1'
+      '@cssdoc/markdown':
+        specifier: workspace:*
+        version: link:../../emitters/markdown
+      '@cssdoc/markdown-018':
+        specifier: npm:@cssdoc/markdown@0.18.1
+        version: '@cssdoc/markdown@0.18.1'
+      '@cssdoc/markdown-020':
+        specifier: npm:@cssdoc/markdown@0.20.1
+        version: '@cssdoc/markdown@0.20.1'
+      '@cssdoc/providers-018':
+        specifier: npm:@cssdoc/providers@0.18.1
+        version: '@cssdoc/providers@0.18.1'
+      '@cssdoc/providers-020':
+        specifier: npm:@cssdoc/providers@0.20.1
+        version: '@cssdoc/providers@0.20.1'
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

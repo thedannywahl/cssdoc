@@ -27,9 +27,9 @@ test.each([
     const currentEntry = current.entries[0];
     if (!currentEntry?.summary) throw new Error("Missing current entry or summary");
     const currentMarkdown = renderEntry(currentEntry);
-    for (const [location, fixture, parse] of [
-      ["../../archive/0.18/examples/", "../../../fixtures/migration/0.18/", historical018],
-      ["../../releases/0.20.1/examples/", "../../../fixtures/migration/0.20/", historical020],
+    for (const [version, fixture, parse] of [
+      ["0.18", "../../../fixtures/migration/0.18/", historical018],
+      ["0.20", "../../../fixtures/migration/0.20/", historical020],
     ] as const) {
       const oldCss = readFileSync(new URL(`${fixture}${file}`, import.meta.url), "utf8");
       const old = parse(oldCss, modifierConvention);
@@ -55,7 +55,7 @@ test.each([
           diagnostics: lintModel(current).map(({ rule, message }) => ({ rule, message })),
           markdown: currentMarkdown,
         },
-      }).toMatchSnapshot(location);
+      }).toMatchSnapshot(version);
     }
   },
 );

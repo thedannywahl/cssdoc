@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > ../../archive/0.18/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > 0.18 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -183,7 +183,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > ../../releases/0.20.1/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > 0.20 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -366,7 +366,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > ../../archive/0.18/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > 0.18 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -549,7 +549,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > ../../releases/0.20.1/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > 0.20 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -732,7 +732,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > ../../archive/0.18/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > 0.18 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -915,7 +915,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > ../../releases/0.20.1/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > 0.20 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -1098,7 +1098,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > ../../archive/0.18/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > 0.18 1`] = `
 {
   "current": {
     "diagnostics": [],
@@ -1200,7 +1200,7 @@ flowchart TD
 }
 `;
 
-exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > ../../releases/0.20.1/examples/ 1`] = `
+exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > 0.20 1`] = `
 {
   "current": {
     "diagnostics": [],

@@ -47,6 +47,13 @@
     "postcss": "catalog:"
   },
   "devDependencies": {
+    "@cssdoc/index-018": "npm:@cssdoc/index@0.18.1",
+    "@cssdoc/index-020": "npm:@cssdoc/index@0.20.1",
+    "@cssdoc/markdown": "workspace:*",
+    "@cssdoc/markdown-018": "npm:@cssdoc/markdown@0.18.1",
+    "@cssdoc/markdown-020": "npm:@cssdoc/markdown@0.20.1",
+    "@cssdoc/providers-018": "npm:@cssdoc/providers@0.18.1",
+    "@cssdoc/providers-020": "npm:@cssdoc/providers@0.20.1",
     "@types/node": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
