@@ -3,7 +3,7 @@ import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { offsetAt, positionAt, positionMapper } from "../src/service-utils.ts";
+import { offsetAt, positionAt, positionMapper } from "../src/service-position.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 test("position and offset conversion agree on mixed line endings", () => {

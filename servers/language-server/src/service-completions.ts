@@ -3,8 +3,9 @@ import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedd
 import { completeDirectiveTags, releaseStageCompletions } from "@cssdoc/providers";
 import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
 
+import { CSS_LANGUAGES, hostForLanguageId } from "./service-embedded-authoring.ts";
+import { rangeOf } from "./service-position.ts";
 import type { LspCompletion } from "./service-types.ts";
-import { CSS_LANGUAGES, hostForLanguageId, rangeOf } from "./service-utils.ts";
 
 /** Recognizes a partially typed documentation tag at the cursor. */
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;

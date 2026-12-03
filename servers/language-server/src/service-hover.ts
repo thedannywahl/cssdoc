@@ -6,7 +6,6 @@ import type { NamedRegExp } from "@cssdoc/regex";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { baseComponentInSelector, cssClassAttrSelectorAt } from "./service-selectors.ts";
 import type { LspHover } from "./service-types.ts";
-import { requiredCapture } from "./service-utils.ts";
 
 /** Matches complete JSDoc-style comments in document text. */
 const DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?\*\//gu;
@@ -16,6 +15,14 @@ const ANNOTATION_REF = /@ref\s+(?<number>\d+)\.?/gu as NamedRegExp<
   LocalCaptureNames["service-hover.ANNOTATION_REF"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Returns a required named capture or throws when it did not participate. */
+function requiredCapture(value: string | undefined): string {
+  if (value === undefined) {
+    throw new Error("A required language-service regex capture did not participate");
+  }
+  return value;
+}
+
 /** Resolves an annotation reference within one comment. */
 function refHoverInComment(
   raw: string,

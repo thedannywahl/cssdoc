@@ -4,8 +4,8 @@ import { checkClassUsage, type RuleSeverities } from "@cssdoc/providers";
 import { HTML_QUOTED_ATTRIBUTE, NON_WHITESPACE_RUN, type NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { rangeOf, spanFromOffsets } from "./service-position.ts";
 import type { ConfigScope, LspDiagnostic } from "./service-types.ts";
-import { rangeOf, spanFromOffsets } from "./service-utils.ts";
 
 const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
 

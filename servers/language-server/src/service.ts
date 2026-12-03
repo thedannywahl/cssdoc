@@ -38,9 +38,15 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
 import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
+import {
+  CSS_LANGUAGES,
+  embeddedAuthoring,
+  hostForLanguageId,
+} from "./service-embedded-authoring.ts";
 import { EmbeddedIndexCache } from "./service-embedded-index.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
 import { propertyInlayHints } from "./service-inlay.ts";
+import { offsetAt, positionMapper } from "./service-position.ts";
 import {
   propertyAt,
   cssClassTokenAt,
@@ -70,13 +76,6 @@ import {
   usageTokenAt,
   type UsageToken,
 } from "./service-usage.ts";
-import {
-  CSS_LANGUAGES,
-  embeddedAuthoring,
-  hostForLanguageId,
-  offsetAt,
-  positionMapper,
-} from "./service-utils.ts";
 
 export type {
   ConfigScope,
