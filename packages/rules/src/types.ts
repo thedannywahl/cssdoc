@@ -28,22 +28,26 @@ export interface RuleFixture {
   note?: string;
 }
 
+/** An example input that triggers a rule. */
+export interface FailingRuleFixture extends RuleFixture {
+  /** Why this input fails. */
+  reason: string;
+  /** Optional diagnostic constraints. */
+  expect?: { count?: number; tag?: string };
+}
+
+/** Inputs that do and do not trigger a rule. */
+export interface RuleFixtures {
+  /** Inputs that don't trigger the rule. */
+  passes: RuleFixture[];
+  /** Inputs that trigger the rule. */
+  fails: FailingRuleFixture[];
+}
+
 /** User-facing explanation and executable examples for a rule. */
 export interface RuleDoc {
   /** Inline Markdown explaining the rule. */
   description: string;
   /** Inputs that do and do not trigger this rule. */
-  fixtures: {
-    /** Inputs that don't trigger the rule. */
-    passes: RuleFixture[];
-    /** Inputs that trigger the rule. */
-    fails: Array<
-      RuleFixture & {
-        /** Why this input fails. */
-        reason: string;
-        /** Optional diagnostic constraints. */
-        expect?: { count?: number; tag?: string };
-      }
-    >;
-  };
+  fixtures: RuleFixtures;
 }
