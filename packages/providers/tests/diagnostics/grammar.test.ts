@@ -450,6 +450,19 @@ test("element profile metadata requires an identifier", () => {
   ]);
 });
 
+test("an unclosed profile before an element reports only the malformed header", () => {
+  const index = createIndex(`/** @component button - Button.
+ * @element {@profile compact span
+ */
+.button {}`);
+  const diagnostics = lintModel(index);
+  expect(diagnostics.filter(({ tag }) => tag === "element").map(({ rule }) => rule)).toEqual([
+    "malformed-tag-header",
+  ]);
+  expect(index.entries[0].elements?.default.include ?? []).toEqual([]);
+  expect(index.entries[0].elements?.profiles ?? {}).toEqual({});
+});
+
 test("reports invalid element selections without interpreting them as profiles", () => {
   const sourceIndex = createIndex(`/** @component card - Card.
  * @element compact: span, button - Controls.

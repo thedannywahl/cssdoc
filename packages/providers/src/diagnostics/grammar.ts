@@ -628,6 +628,7 @@ function invalidIdentifierMetadataArgument(
   recordName: string,
 ): Diagnostic | undefined {
   if (metadata.tag !== "as" && metadata.tag !== "profile") return undefined;
+  if (metadata.tag === "profile" && !metadata.closed) return undefined;
   const value = tag.headerText
     .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
     .trim();
@@ -686,12 +687,12 @@ export function enabledAuthoredGrammarTag(tag: AuthoredTag): boolean {
 /** Reports element constraints that cannot be interpreted as a 1.0 element selection. */
 function invalidElementSubject(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
   if (tag.canonicalName !== "element") return undefined;
-  const invalid = headerArgumentWithoutMetadata(tag)
-    .split(",")
-    .find((item) => {
-      const term = item.trim();
-      return !parseElementToken(term.startsWith("!") ? term.slice(1) : term);
-    });
+  const argument = headerArgumentWithoutMetadata(tag);
+  if (!argument && tag.headerMetadata.some(({ closed }) => !closed)) return undefined;
+  const invalid = argument.split(",").find((item) => {
+    const term = item.trim();
+    return !parseElementToken(term.startsWith("!") ? term.slice(1) : term);
+  });
   if (invalid === undefined) return undefined;
   return grammarDiagnostic(
     "invalid-surface-subject",
