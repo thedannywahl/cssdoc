@@ -1,12 +1,37 @@
+import type { ThemeInterface } from "@viteplus/versions";
 import type { DefaultTheme } from "vitepress";
 import type { BannerConfig } from "vitepress-plugin-banner";
 
+import { docsVersions } from "../versions/versions-node.ts";
 import { search } from "./search.ts";
 import { createSidebars } from "./sidebar.js";
-import { apiSidebar, frozenSidebars } from "./versions.ts";
+import {
+  apiSidebar,
+  frozenSidebars,
+  hasLegacySectionNavigation,
+  legacyArchiveVersions,
+} from "./versions.ts";
+
+/** Navigation for frozen versions that predate the current page layout. */
+function legacyNav(version: string): DefaultTheme.NavItem[] {
+  return [
+    { text: "Guides", link: "/guide/introduction" },
+    ...(hasLegacySectionNavigation(version)
+      ? [
+          { text: "API", link: "/api/" },
+          { text: "Reference", link: "/guide/reference" },
+        ]
+      : [
+          { text: "Packages", link: "/guide/packages" },
+          { text: "API reference", link: "/reference/" },
+        ]),
+    ...(version === docsVersions.latest ? [{ text: "Playground", link: "/guide/playground" }] : []),
+    { component: "VersionSwitcher" },
+  ];
+}
 
 /** Shared theme navigation and presentation. */
-export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
+export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
   banner: {
     position: "nav-bottom",
     role: false,
@@ -41,13 +66,16 @@ export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
     copyright: "Copyright © 2026-present <a href='https://iywahl.com' target='_blank'>iyWahl</a>",
   },
   logo: { light: "/icon.svg", dark: "/icon-dark.svg" },
-  nav: [
-    { text: "Guides", link: "/guide/" },
-    { text: "API", link: "/api/" },
-    { text: "Reference", link: "/reference/" },
-    { text: "Playground", link: "/playground" },
-    { component: "VersionSwitcher" },
-  ],
+  nav: {
+    root: [
+      { text: "Guides", link: "/guide/" },
+      { text: "API", link: "/api/" },
+      { text: "Reference", link: "/reference/" },
+      { text: "Playground", link: "/playground" },
+      { component: "VersionSwitcher" },
+    ],
+    ...Object.fromEntries(legacyArchiveVersions.map((version) => [version, legacyNav(version)])),
+  },
   sidebar: {
     ...createSidebars(apiSidebar),
     ...frozenSidebars(),

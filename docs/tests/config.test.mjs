@@ -81,6 +81,12 @@ test("current docs use their own tree while preview is inactive", () => {
   expect(config.srcExclude).toContain("README.md");
 });
 
+test("version locales don't advertise separate languages", () => {
+  for (const locale of Object.values(config.locales)) {
+    expect(locale.label ?? "").toBe("");
+  }
+});
+
 test("an active preview uses the next route", async () => {
   vi.resetModules();
   vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
@@ -101,6 +107,14 @@ test("an active preview uses the next route", async () => {
     expect(preview.rewrites("docs/next/playground.md")).toBe("next/playground.md");
     expect(preview.themeConfig.versioning.versions).toContain("next");
     expect(preview.srcExclude).not.toContain("next/**");
+    expect(preview.locales.next.themeConfig.nav).toContainEqual({
+      text: "Playground",
+      link: "/next/playground",
+    });
+    expect(preview.locales["0.20"].themeConfig.nav).toContainEqual({
+      text: "Playground",
+      link: "/0.20/guide/playground",
+    });
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.resetModules();

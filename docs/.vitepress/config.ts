@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
+import {
+  defineVersionedConfig,
+  type ThemeInterface,
+  type VitepressConfigInterface,
+} from "@viteplus/versions";
 import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
@@ -11,12 +15,7 @@ import { markdown } from "./config/markdown.ts";
 import { writeGuideRedirects } from "./config/redirects.ts";
 import { currentSitemap, pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
-import {
-  hasLegacySectionNavigation,
-  latestDocsDir,
-  legacyArchiveVersions,
-  versionsConfig,
-} from "./config/versions.ts";
+import { latestDocsDir, versionsConfig } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
 import { checkSiteBudget } from "./plugins/site-budget/index.js";
@@ -38,17 +37,16 @@ const description =
   "Document CSS with comments — parse them plus the CSS AST into a model, then emit docs, catch drift and misuse, and get editor IntelliSense.";
 
 /** VitePress site configuration, including generated reference pages and theme plugins. */
-const config: VitepressConfigInterface & {
+const config: Omit<VitepressConfigInterface, "themeConfig"> & {
   versionsConfig: typeof versionsConfig;
-  themeConfig: DefaultTheme.Config & {
+  themeConfig: ThemeInterface & {
     banner: BannerConfig;
   };
 } = {
   base,
   ignoreDeadLinks: false,
-  locales: {
-    root: { lang: "en-US", label: "English" },
-  },
+  // The plugin creates version locales without language labels or overriding version navigation.
+  locales: {},
   rewrites: {},
   versionsConfig,
   lang: "en-US",
@@ -107,7 +105,7 @@ const config: VitepressConfigInterface & {
 /** VitePress configuration with versioned routes and the plugin's resolved rewrites. */
 const resolvedConfig: UserConfig<DefaultTheme.Config> = (
   defineVersionedConfig as unknown as (
-    configuration: VitepressConfigInterface & {
+    configuration: Omit<VitepressConfigInterface, "themeConfig"> & {
       versionsConfig: {
         current: string;
         latest: string;
@@ -116,42 +114,10 @@ const resolvedConfig: UserConfig<DefaultTheme.Config> = (
         versions: Record<string, { label: string }>;
         versionSwitcher: false;
       };
+      themeConfig: ThemeInterface & { banner: BannerConfig };
     },
   ) => UserConfig<DefaultTheme.Config>
 )(config);
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-
-// The plugin's root locale doesn't retain version-specific nav entries.
-/** Restore version-specific navigation for legacy archives. */
-for (const version of legacyArchiveVersions) {
-  const archiveLocale = resolvedConfig.locales?.[version];
-  if (!archiveLocale) continue;
-  archiveLocale.themeConfig = {
-    ...archiveLocale.themeConfig,
-    nav: [
-      { text: "Guides", link: `/${version}/guide/introduction` },
-      ...(hasLegacySectionNavigation(version)
-        ? [
-            { text: "API", link: `/${version}/api/` },
-            { text: "Reference", link: `/${version}/guide/reference` },
-          ]
-        : [
-            { text: "Packages", link: `/${version}/guide/packages` },
-            { text: "API reference", link: `/${version}/reference/` },
-          ]),
-      ...(version === docsVersions.latest
-        ? [{ text: "Playground", link: `/${version}/guide/playground` }]
-        : []),
-      { component: "VersionSwitcher" },
-    ],
-  };
-}
-
-// Version routes are represented as locales, but they aren't separate languages.
-if (Object.keys(config.locales ?? {}).length === 1) {
-  for (const locale of Object.values(resolvedConfig.locales ?? {})) {
-    locale.label = "";
-  }
-}
 
 export default resolvedConfig;
