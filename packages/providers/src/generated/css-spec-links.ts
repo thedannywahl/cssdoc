@@ -41,6 +41,7 @@ export const CSS_SPEC_LINKS: Record<string, string> = {
   "hwb()": "https://drafts.csswg.org/css-color-5/#funcdef-hwb",
   "ictcp()": "https://drafts.csswg.org/css-color-hdr-1/#funcdef-ictcp",
   "id-selector": "https://drafts.csswg.org/selectors-4/#typedef-id-selector",
+  "ident": "https://drafts.csswg.org/css-values-4/#typedef-ident",
   "image": "https://drafts.csswg.org/css-images-4/#typedef-image",
   "image()": "https://drafts.csswg.org/css-images-5/#funcdef-image",
   "image-set()": "https://drafts.csswg.org/css-images-4/#funcdef-image-set",

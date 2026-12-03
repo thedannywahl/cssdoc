@@ -68,7 +68,31 @@ test("keeps css-tree's url, adds relative color forms, and lists placeholder fun
   expect(syntax).not.toMatch(/"url\(?\)?": /u);
   expect(files["packages/providers/src/generated/css-spec-links.ts"]).toContain('"url": ');
   expect(syntax).toContain(
-    '"oklch()": "[ oklch( [from <color>]? [<number> | none]{3} ) | oklch( from <color> [<number> | none | r | g | b | h | s | l | w | a | c | x | y | z | alpha]{3} ) ]"',
+    '"oklch()": "[ oklch( [from <color>]? [<number> | none]{3} ) | oklch( from <color> [<number> | none | l | c | h | alpha]{3} ) ]"',
   );
   expect(syntax).toMatch(/UNVERIFIED_FUNCTIONS[^\n]*= \[\n {2}"pick"\n\]/u);
+});
+
+test("asks for channel keywords when a new function takes relative color", () => {
+  expect(() =>
+    generateWebref({
+      cssVersion: "1",
+      elementsVersion: "1",
+      elements: [],
+      css: {
+        types: PROPERTY_SYNTAX_COMPONENT_NAMES.map((name) => ({
+          name,
+          href: `https://example.test/${name}`,
+          ...(name === "color" ? { syntax: "<newspace()>" } : {}),
+        })),
+        functions: [
+          {
+            name: "newspace()",
+            href: "https://example.test/newspace",
+            syntax: "newspace( [from <color>]? [<number> | none]{3} )",
+          },
+        ],
+      },
+    }),
+  ).toThrow("Add relative color channel keywords for newspace");
 });

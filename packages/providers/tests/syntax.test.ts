@@ -105,10 +105,24 @@ test.each([
   ["<color>", "rgb(from red b g r)"],
   ["<color>", "color(from red srgb r g b)"],
   ["<color>", "color(from red xyz x y z / 0.5)"],
+  ["<color>", "color(from red srgb r g b / r)"],
+  ["<color>", "color(from red --brand foo bar baz)"],
+  ["<color>", "alpha(from red / alpha)"],
+  ["<color>", "jzczhz(from red jz cz hz)"],
   ["<color>", "oklch(from red calc(l + 0.1) c h)"],
   ["<color>", "lab(from oklch(0.5 0.1 200) l a b)"],
 ])("checks %s with %s and accepts it", (syntax, value) => {
   expect(matchesSyntax(syntax, value)).toEqual({ ok: true, skipped: false });
+});
+
+test.each([
+  "rgb(from red h s l)",
+  "oklch(from red r g b)",
+  "hsl(from red h w b)",
+  "color(from red srgb x y z)",
+  "color(from red xyz r g b)",
+])("rejects another color function's channel keywords in %s", (value) => {
+  expect(matchesSyntax("<color>", value)).toEqual({ ok: false, skipped: false });
 });
 
 test("rejects channel keywords outside relative color syntax", () => {

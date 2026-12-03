@@ -34,29 +34,60 @@ const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("..", import.meta.url));
 /** Types css-tree already matches at the token level, which webref's grammar can't express. */
 const NATIVE_TYPES = new Set(["url"]);
-/** Channel keywords allowed in place of a channel value in relative color syntax. */
-const RELATIVE_CHANNELS = "r | g | b | h | s | l | w | a | c | x | y | z | alpha";
-/** The optional origin color webref writes in each color function. */
-const OPTIONAL_FROM = /\[\s*from <color>\s*\]\?/u;
+/**
+ * Channel keywords each color function accepts in relative color syntax, alpha included. Webref
+ * leaves them out of the channel slots, so `oklch(from red l c h)` would otherwise fail.
+ */
+const RELATIVE_CHANNELS: Record<string, string> = {
+  rgb: "r | g | b | alpha",
+  rgba: "r | g | b | alpha",
+  hsl: "h | s | l | alpha",
+  hsla: "h | s | l | alpha",
+  hwb: "h | w | b | alpha",
+  lab: "l | a | b | alpha",
+  oklab: "l | a | b | alpha",
+  lch: "l | c | h | alpha",
+  oklch: "l | c | h | alpha",
+  ictcp: "i | ct | cp | alpha",
+  jzazbz: "jz | az | bz | alpha",
+  jzczhz: "jz | cz | hz | alpha",
+  alpha: "alpha",
+};
+/**
+ * Relative `color()` forms, one per kind of color space, since the channel keywords depend on it.
+ * Custom spaces name their channels in `@color-profile`, so any identifier is accepted there.
+ */
+const COLOR_RELATIVE_FORMS = [
+  ["<predefined-rgb>", "r | g | b | alpha", "{3}"],
+  ["<xyz-space>", "x | y | z | alpha", "{3}"],
+  ["<dashed-ident>", "<ident>", "+"],
+].map(
+  ([space, channels, count]) =>
+    `color( from <color> ${space} [ <number> | <percentage> | none | ${channels} ]${count} [ / [ <alpha-value> | none | ${channels} ] ]? )`,
+);
+/** The origin color in relative color syntax, which webref marks optional in most functions. */
+const FROM = /\[\s*from <color>\s*\]\?|from <color>/u;
+/** The function a grammar defines, such as `oklch` in `oklch( ... )`. */
+const FUNCTION_NAME = /^\s*(?<name>[a-z][a-z0-9-]*)\(/u;
 /** Spec placeholder keywords such as `tbd-fg`, which no real value uses. */
 const PLACEHOLDER = /(?<![\w-])tbd-/u;
 
 /**
- * Adds a relative-color alternative to a color function grammar. Webref marks `from <color>` as
- * optional but leaves channel keywords out of the channel slots, so `oklch(from red l c h)` would
- * fail. The added form requires `from` and accepts a channel keyword wherever `none` is allowed.
+ * Adds a relative color form to a color function grammar. The added form requires `from` and
+ * accepts the function's own channel keywords wherever `none` is allowed.
  */
 function withRelativeColor(syntax: string): string {
-  if (!OPTIONAL_FROM.test(syntax)) return syntax;
+  if (!FROM.test(syntax)) return syntax;
+  const name = FUNCTION_NAME.exec(syntax)?.groups?.name ?? "";
+  if (name === "color") return `[ ${[syntax, ...COLOR_RELATIVE_FORMS].join(" | ")} ]`;
+  const channels = RELATIVE_CHANNELS[name];
+  if (!channels) {
+    throw new Error(`Add relative color channel keywords for ${name || syntax} in sync-webref.mts`);
+  }
   const relative = syntax
-    .replace(OPTIONAL_FROM, "from <color>")
-    .replaceAll(/(?<![\w-])none(?![\w-])/gu, `none | ${RELATIVE_CHANNELS}`)
-    // `color()` keeps its channel slots in a shared type, so spell them out here.
-    .replace(
-      "<colorspace-params>",
-      `[ [ <predefined-rgb> | <xyz-space> ] [ <number> | <percentage> | none | ${RELATIVE_CHANNELS} ]{3} | <dashed-ident> [ <number> | <percentage> | none | ${RELATIVE_CHANNELS} ]+ ]`,
-    );
-  return `[ ${syntax} | ${relative} ]`;
+    .replace(FROM, "from <color>")
+    .replaceAll(/(?<![\w-])none(?![\w-])/gu, `none | ${channels}`);
+  return relative === syntax ? syntax : `[ ${syntax} | ${relative} ]`;
 }
 
 const ordered = <T,>(record: Record<string, T>): Record<string, T> =>
