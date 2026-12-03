@@ -197,7 +197,7 @@ test("migrates CSS-backed positional part names and preserves ambiguous descenda
 
 test("migrates positional aliases from the frozen 0.20 banner", () => {
   const source = readFileSync(
-    new URL("../../../docs/releases/0.20.1/examples/x-banner.css", import.meta.url),
+    new URL("../../../fixtures/migration/0.20/x-banner.css", import.meta.url),
     "utf8",
   );
   const result = migrateCssDocDirectivesText(source, {

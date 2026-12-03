@@ -13,6 +13,9 @@ const examples = import.meta.glob<string>(
     "../../releases/*/examples/tabs*.css",
     "../../releases/*/examples/cssdoc*.json",
     "../../releases/*/examples/cssdoc*.jsonc",
+    "../../../fixtures/migration/*/tabs*.css",
+    "../../../fixtures/migration/*/cssdoc*.json",
+    "../../../fixtures/migration/*/cssdoc*.jsonc",
   ],
   { eager: true, import: "default", query: "?raw" },
 );

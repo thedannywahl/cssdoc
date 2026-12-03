@@ -27,11 +27,11 @@ test.each([
     const currentEntry = current.entries[0];
     if (!currentEntry?.summary) throw new Error("Missing current entry or summary");
     const currentMarkdown = renderEntry(currentEntry);
-    for (const [location, parse] of [
-      ["../../archive/0.18/examples/", historical018],
-      ["../../releases/0.20.1/examples/", historical020],
+    for (const [location, fixture, parse] of [
+      ["../../archive/0.18/examples/", "../../../fixtures/migration/0.18/", historical018],
+      ["../../releases/0.20.1/examples/", "../../../fixtures/migration/0.20/", historical020],
     ] as const) {
-      const oldCss = readFileSync(new URL(`${location}${file}`, import.meta.url), "utf8");
+      const oldCss = readFileSync(new URL(`${fixture}${file}`, import.meta.url), "utf8");
       const old = parse(oldCss, modifierConvention);
       expect(old.entry.name).toBe(currentEntry.name);
       expect(old.entry.className).toBe(currentEntry.className);

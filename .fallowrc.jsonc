@@ -84,6 +84,7 @@
     "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/data/*.data.ts",
     "examples/**/*.css",
+    "fixtures/migration/*/*.css",
     "docs/{src,archive/*}/examples/*.css",
   ],
   "supportEntry": [
@@ -502,6 +503,7 @@
         "patterns": [
           "docs/.vitepress/**",
           "examples/**",
+          "fixtures/migration/**",
           "docs/src/examples/**",
           "docs/archive/*/examples/**",
           "docs/env.d.ts",

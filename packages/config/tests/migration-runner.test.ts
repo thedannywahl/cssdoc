@@ -191,8 +191,8 @@ test("the banner example documents CSS-backed parts and consumed tokens", () => 
 });
 
 test.each([
-  ["0.18.x", "../../../docs/archive/0.18/examples/"],
-  ["0.20.x", "../../../docs/releases/0.20.1/examples/"],
+  ["0.18.x", "../../../fixtures/migration/0.18/"],
+  ["0.20.x", "../../../fixtures/migration/0.20/"],
 ] as const)("migrates and resumes the frozen %s example corpus", (sourceVersion, location) => {
   withProject((root) => {
     const corpus = fileURLToPath(new URL(location, import.meta.url));
@@ -226,9 +226,7 @@ test.each([
 
 test("resolves the migrated frozen 0.20 corpus", () => {
   withProject((root) => {
-    const corpus = fileURLToPath(
-      new URL("../../../docs/releases/0.20.1/examples/", import.meta.url),
-    );
+    const corpus = fileURLToPath(new URL("../../../fixtures/migration/0.20/", import.meta.url));
     const files = readdirSync(corpus).toSorted();
     const cssFiles = files.filter((name) => name.endsWith(".css"));
     const configFiles = files.filter((name) => name.endsWith(".json") || name.endsWith(".jsonc"));
@@ -245,8 +243,8 @@ test("resolves the migrated frozen 0.20 corpus", () => {
 });
 
 test.each([
-  ["0.18.x", "../../../docs/archive/0.18/examples/"],
-  ["0.20.x", "../../../docs/releases/0.20.1/examples/"],
+  ["0.18.x", "../../../fixtures/migration/0.18/"],
+  ["0.20.x", "../../../fixtures/migration/0.20/"],
 ] as const)(
   "records reviews of the frozen %s corpus against live scenarios",
   (version, location) => {
