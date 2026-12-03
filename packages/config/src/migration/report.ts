@@ -562,3 +562,35 @@ export function migrationIssue(
     reason,
   };
 }
+
+/** Reuses a prior outcome when the source matches a recorded migration fingerprint. */
+export function priorDirectiveMigrationResult(
+  source: string,
+  options: CssDocDirectiveMigrationOptions,
+): CssDocConfigMigrationResult | undefined {
+  const { path, sourceVersion, previousFile } = options;
+  if (previousFile === undefined) return undefined;
+  const beforeSha256 = sha256(source);
+  const previous = parseMigrationFile(previousFile);
+  if (previous.path !== path) {
+    throw new TypeError(`Previous migration report path doesn't match ${path}.`);
+  }
+  if (previous.afterSha256 === beforeSha256) {
+    return migrationResult(source, sourceVersion, previous);
+  }
+  if (previous.beforeSha256 !== beforeSha256) {
+    const issue = migrationIssue(
+      path,
+      "file-changed",
+      "The file matches neither the recorded before nor after hash; review it before migrating again.",
+    );
+    return migrationResult(source, sourceVersion, {
+      path,
+      status: "needs-review",
+      beforeSha256,
+      afterSha256: beforeSha256,
+      issues: [...previous.issues, issue],
+    });
+  }
+  return undefined;
+}

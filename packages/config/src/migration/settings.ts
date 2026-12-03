@@ -1,4 +1,4 @@
-import type { AuthorRuleId } from "@cssdoc/core/lite";
+import { AUTHOR_RULE_NAMES, type AuthorRuleId } from "@cssdoc/core/lite";
 import { findNodeAtLocation, parse, parseTree, type JSONPath } from "jsonc-parser";
 
 import { removeValue, setValue, sourceKeyRange, sourceRange } from "./jsonc.ts";
@@ -396,3 +396,6 @@ export function reportAmbiguousAliasRule(
     ),
   );
 }
+
+/** Registered authoring rules used to identify unknown directive names. */
+export const AUTHOR_RULE_NAME_SET: ReadonlySet<string> = new Set(AUTHOR_RULE_NAMES);

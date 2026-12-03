@@ -336,6 +336,7 @@
           "packages/config/src/migration-runner.ts",
           "packages/config/src/migration/report.ts",
           "packages/config/src/migration/config.ts",
+          "packages/config/src/migration/host.ts",
         ],
       },
       {

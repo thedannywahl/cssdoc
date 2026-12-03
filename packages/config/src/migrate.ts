@@ -1,6 +1,7 @@
 /** Migration APIs are separate so config consumers don't load migration tooling. */
 export { migrateConfigText } from "./migration/config.ts";
-export { migrateCssDocDirectivesText, migrateCssDocHostConfigText } from "./migration.ts";
+export { migrateCssDocDirectivesText } from "./migration.ts";
+export { migrateCssDocHostConfigText } from "./migration/host.ts";
 export {
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
