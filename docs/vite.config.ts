@@ -22,7 +22,7 @@ const config: UserConfig = mergeConfig(
           cache: false,
         },
         "docs:build": {
-          command: "node scripts/copy-schema.mts && typedoc && vitepress build",
+          command: "node scripts/prepare-build.mts && vitepress build",
           cache: false,
         },
         "docs:preview": { command: "vitepress preview", cache: false },
