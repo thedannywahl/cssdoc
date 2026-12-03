@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
 
-import buttonExample from "../.vitepress/data/button-example.data.ts";
-import { snapshotRelease } from "./snapshot-release.mts";
+import buttonExample from "../../.vitepress/data/button-example.data.ts";
+import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
 function markdownFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -67,7 +67,7 @@ test("snapshot link check rejects live example paths and accepts release-local p
 });
 
 test("builds a self-contained release playground and freezes API, reference data, and snippets", async () => {
-  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
   try {
     await snapshotRelease(root, target, { key: "1.0.0", version: "1.0.0" });

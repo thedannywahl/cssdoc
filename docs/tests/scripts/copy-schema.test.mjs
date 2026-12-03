@@ -16,9 +16,12 @@ import { Ajv } from "ajv";
 import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { docsVersions } from "../.vitepress/versions/versions-node.ts";
-import { createIndex as index019, lintModel as lint019 } from "../archive/0.19/snapshot/runtime.js";
-import { publishNextRedirect, publishSchemas } from "./copy-schema.mts";
+import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
+import {
+  createIndex as index019,
+  lintModel as lint019,
+} from "../../archive/0.19/snapshot/runtime.js";
+import { publishNextRedirect, publishSchemas } from "../../scripts/copy-schema.mts";
 
 /** Validate the serialized model, which omits undefined properties. */
 const serialized = (value) => {
@@ -72,7 +75,7 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
           readFileSync(join(dir, "schemas", version, `${name}.schema.json`)),
         );
         const snapshot = JSON.parse(
-          readFileSync(new URL(`../${source}/snapshot/${name}.schema.json`, import.meta.url)),
+          readFileSync(new URL(`../../${source}/snapshot/${name}.schema.json`, import.meta.url)),
         );
         schema.$id = snapshot.$id;
         expect(schema).toEqual(snapshot);
@@ -145,11 +148,11 @@ test("release snapshots and preview schemas validate their own models and config
     }
 
     for (const [version, root, parse, index, lint] of [
-      ["0.18.1", "../archive/0.18/examples/", parse018, index018, lint018],
-      ["0.19.0", "../archive/0.19/examples/", parse019, index019, lint019],
-      ["0.20.1", "../releases/0.20.1/examples/", parse020, index020, lint020],
+      ["0.18.1", "../../archive/0.18/examples/", parse018, index018, lint018],
+      ["0.19.0", "../../archive/0.19/examples/", parse019, index019, lint019],
+      ["0.20.1", "../../releases/0.20.1/examples/", parse020, index020, lint020],
       ...(docsVersions.next
-        ? [["next", "../../examples/tabs-bem/", parseNext, indexNext, lintNext]]
+        ? [["next", "../../../examples/tabs-bem/", parseNext, indexNext, lintNext]]
         : []),
     ]) {
       const readExample = (name) =>
