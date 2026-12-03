@@ -2,7 +2,7 @@
 
 cssdoc reads selectors to identify a record's base and CSS members. Use the examples here to
 handle explicit selectors, relate records, and describe layouts with more than one valid shape.
-See [Doc-comment tags](/guide/doc-comment-tags) for the tag vocabulary and description syntax.
+See [Doc-comment tags](/reference/authoring/doc-comment-tags) for the tag vocabulary and description syntax.
 
 ## Non-class base selectors (`@selector`)
 
@@ -297,7 +297,7 @@ rewrites the legacy trailing `private` keyword to `restricted`.
 }
 ```
 
-With [`render.structureView`](/guide/config-reference#sections-and-structure-views) set to `"text"`,
+With [`render.structureView`](/reference/project/config#sections-and-structure-views) set to `"text"`,
 the generated Structure section shows this tree:
 
 ```text
@@ -307,7 +307,7 @@ the generated Structure section shows this tree:
   .panel
 ```
 
-[`@structure`](/guide/grammar#production-structuretag) uses nested CSS. Each rule's selector
+[`@structure`](/reference/specification/grammar#production-structuretag) uses nested CSS. Each rule's selector
 is an element, and the rules nested inside it are its children. Keep selectors focused on shape:
 document modifiers, states, icons, and utilities in their respective surfaces instead.
 For example, the following tree requires a tab in the list:
@@ -500,7 +500,7 @@ is used for matching against the structure node.
 ## Composition
 
 Use `@component` and `@structure` for a page shell or other composition. See
-[Document composition](/guide/layouts) for a complete example. Use a typed reference such as
+[Document composition](/guide/write/layouts) for a complete example. Use a typed reference such as
 `@component site-header {}` to select another record by kind and ID. Keep node selectors focused on the elements and components in the
 layout. Document their variants and states in the corresponding records.
 
@@ -512,5 +512,5 @@ of a list applies to the whole position, as in `.table-cell, .table-row-header:o
 Attach a profile name to a typed reference, for example
 `@component site-header (--desktop-header) {}`, to identify a breakpoint-specific composition.
 Declare the profile with `@custom-media` or use
-[`compileCustomMediaDeclarations`](/reference/@cssdoc/core/functions/compileCustomMediaDeclarations)
+[`compileCustomMediaDeclarations`](/api/packages/@cssdoc/core/functions/compileCustomMediaDeclarations)
 in your build.

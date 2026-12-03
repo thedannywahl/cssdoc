@@ -3,7 +3,7 @@
 cssdoc turns your CSS and the comments beside it into documentation, editor hints, and lint checks.
 Use it to explain how someone should use a component and which parts of its CSS they can customize.
 
-[Document your first component](/guide/getting-started) or [try the Playground](/guide/playground).
+[Document your first component](/guide/getting-started) or [try the Playground](/playground).
 
 ## How it reads your CSS
 
@@ -14,10 +14,10 @@ modifiers or what changing those properties will do.
 
 ## What you can do with it
 
-- [Generate documentation](/guide/emitters) from your stylesheet.
-- [Export to other tools](/guide/generators), such as editors and design token pipelines.
-- [Check your docs with a linter](/guide/linting) or [get hints in your editor](/guide/editor).
-- [Document embedded CSS](/guide/embedded-css), such as styles in a Vue file or a tagged template.
+- [Generate documentation](/guide/publish/emitters) from your stylesheet.
+- [Export to other tools](/guide/publish/generators), such as editors and design token pipelines.
+- [Check your docs with a linter](/guide/setup/linting) or [get hints in your editor](/guide/setup/editor).
+- [Document embedded CSS](/guide/write/embedded-css), such as styles in a Vue file or a tagged template.
 
-Each workflow uses the same parsed model. See [Packages](/guide/packages) when you need to choose
+Each workflow uses the same parsed model. See [Packages](/api/packages) when you need to choose
 what to install.

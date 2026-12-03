@@ -5,7 +5,7 @@ outline: 2
 # Configuration
 
 `cssdoc.json` and `cssdoc.jsonc` configure tag parsing, lint rules, providers, and rendered output.
-The [configuration guide](/guide/config) shows common setups; this page documents every field accepted
+The [configuration guide](/guide/setup/config) shows common setups; this page documents every field accepted
 by the schema.
 
 ## Field index
@@ -806,7 +806,7 @@ Transform class name prefixes before merging documentation from providers:
 ### `rules`
 
 Set any supported rule to `off`, `warn`, or `error`. Unspecified rules use their defaults.
-See the [rule index](/guide/lint-reference#rule-index) for each rule's default and what triggers it.
+See the [rule index](/reference/project/lint#rule-index) for each rule's default and what triggers it.
 Set a rule to `null` to clear its inherited explicit severity and use its default. Set `rules` to
 `null` to clear all earlier explicit severities.
 

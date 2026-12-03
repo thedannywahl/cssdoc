@@ -28,7 +28,7 @@ Run your usual TypeDoc build. In its output directory, check for `css/button.md`
 in `typedoc-sidebar.json`. The plugin uses the config's `sources`, or discovers authored
 stylesheets when `sources` is omitted. If `cssdocConfig` is omitted, it uses the nearest config from
 the working directory. Only point `sources` at compiled CSS if it retains doc comments.
-See the [TypeDoc integration reference](/reference/@cssdoc/typedoc/) for more options.
+See the [TypeDoc integration reference](/api/packages/@cssdoc/typedoc/) for more options.
 
 ### Plugin options
 

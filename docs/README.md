@@ -32,7 +32,7 @@ vp run docs:lint
 
 For dev-server flags, run `cd docs && vp run docs:dev --host 127.0.0.1 --port 4173`.
 The build publishes schemas and generates the preview API only when a preview is active. TypeDoc
-writes generated API pages to `next/reference/`; `scripts/copy-schema.mts` writes schema aliases
+writes generated API pages to `next/api/packages/`; `scripts/copy-schema.mts` writes schema aliases
 to `public/`. `scripts/gen-og.mts` regenerates committed social images when branding changes.
 VitePress writes its ignored build output to `.vitepress/dist/`.
 

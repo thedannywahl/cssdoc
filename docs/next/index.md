@@ -11,7 +11,7 @@ hero:
       link: /guide/getting-started
     - theme: alt
       text: Try it
-      link: /guide/playground
+      link: /playground
     - theme: alt
       text: Migrate to 1.0
       link: /guide/migrating-to-1

@@ -1,36 +1,36 @@
 # Doc-comment tags
 
-For a worked example, see [Document a component](/guide/authoring).
+For a worked example, see [Document a component](/guide/write/authoring).
 
 A cssdoc comment is a `/** … */` block above a record's CSS. The vocabulary is modeled on TSDoc's
 Block / Modifier / Inline kinds, plus a **record** kind that opens a documented record. It adopts the
 Custom Elements Manifest names (`@csspart`, `@cssstate`) where they exist.
 
 Unknown and disabled tags are retained for authoring diagnostics without being interpreted as
-standard tags. See the [formal grammar](/guide/grammar) for the productions that define
+standard tags. See the [formal grammar](/reference/specification/grammar) for the productions that define
 doc-comment syntax.
 
 You can write these comments in a plain `.css` file or in CSS embedded in a host file — a tagged
-template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/embedded-css).
+template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/write/embedded-css).
 
 ## Tag index
 
-| Look up                                                       | Tags and topics                                                                |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [Record tags](#record-tags)                                   | `@component`, `@name`, `@utility`, `@declaration`                              |
-| [Prose tags](#prose-tags)                                     | Record-header descriptions, `@remarks`, `@example`, and record metadata        |
-| [CSS surface tags](#the-css-surface)                          | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@property`, `@token`, and more |
-| [Example labels](#example-labels)                             | `@example docs, demo - …`                                                      |
-| [Allowed HTML elements](#allowed-html-elements)               | `@element`                                                                     |
-| [Declaring individual members](#declaring-individual-members) | `@member`                                                                      |
-| [Modifier annotations](#modifier-annotations)                 | Scoped modifier metadata and `@affects`                                        |
-| [Comment formatting](#multi-line-tag-descriptions)            | Multi-line tag descriptions and Markdown                                       |
-| [Inline CSS comments](#inline-comments)                       | Member descriptions and `@todo`                                                |
-| [Release stage and visibility](#release-stage-and-visibility) | `@stage`, `{@private}`                                                         |
-| [Annotations and refs](#annotations-and-refs)                 | `@annotation`, `@ref`                                                          |
-| [Object-model decorators](#object-model-decorators)           | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                        |
-| [Inline tags](#inline-tags)                                   | `{@link}`, scoped metadata                                                     |
-| [Selectors and structure](/guide/selectors-and-structure)     | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples         |
+| Look up                                                                 | Tags and topics                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [Record tags](#record-tags)                                             | `@component`, `@name`, `@utility`, `@declaration`                              |
+| [Prose tags](#prose-tags)                                               | Record-header descriptions, `@remarks`, `@example`, and record metadata        |
+| [CSS surface tags](#the-css-surface)                                    | `@modifier`, `@part`, `@csspart`, `@cssstate`, `@property`, `@token`, and more |
+| [Example labels](#example-labels)                                       | `@example docs, demo - …`                                                      |
+| [Allowed HTML elements](#allowed-html-elements)                         | `@element`                                                                     |
+| [Declaring individual members](#declaring-individual-members)           | `@member`                                                                      |
+| [Modifier annotations](#modifier-annotations)                           | Scoped modifier metadata and `@affects`                                        |
+| [Comment formatting](#multi-line-tag-descriptions)                      | Multi-line tag descriptions and Markdown                                       |
+| [Inline CSS comments](#inline-comments)                                 | Member descriptions and `@todo`                                                |
+| [Release stage and visibility](#release-stage-and-visibility)           | `@stage`, `{@private}`                                                         |
+| [Annotations and refs](#annotations-and-refs)                           | `@annotation`, `@ref`                                                          |
+| [Object-model decorators](#object-model-decorators)                     | `@sealed`, `@frozen`, `@preventExtensions`, `@readonly`                        |
+| [Inline tags](#inline-tags)                                             | `{@link}`, scoped metadata                                                     |
+| [Selectors and structure](/reference/authoring/selectors-and-structure) | `@selector`, `@structure`, `@variant`, `@wrapper`, and worked examples         |
 
 ## Record tags
 
@@ -133,7 +133,7 @@ privacy and origin metadata. Single-value inherited prose records its origin in 
 Origins from providers include the consumer-side `providerId` and, when available, the source file.
 Public projections omit private items and fields.
 
-See [example filtering](/guide/config-reference#example-filtering) to choose which labels appear
+See [example filtering](/reference/project/config#example-filtering) to choose which labels appear
 in Markdown, HTML, or editor hovers.
 
 ## The CSS surface
@@ -145,7 +145,7 @@ Document each part or modifier separately; a standalone `:is()` selector isn't a
 Functional selectors can still appear within a complex part selector.
 
 The `@modifier` example below uses the default **BEM** convention (`.base--x`). cssdoc supports other
-modifier conventions — see [modifier and state conventions](/guide/config-reference#modifierconvention).
+modifier conventions — see [modifier and state conventions](/reference/project/config#modifierconvention).
 
 | Tag                                                    | Documents                                                                 | Derived from           |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |
@@ -225,12 +225,12 @@ Use `@element` to declare which HTML elements may carry a component's class. For
 }
 ```
 
-A class usage check reports [`disallowed-element`](/guide/lint-reference#disallowed-element) for a
+A class usage check reports [`disallowed-element`](/reference/project/lint#disallowed-element) for a
 `<div class="notice-dismiss">`. List several elements with commas, or use `any` to allow all
 known HTML elements. Prefix an element or group with `!` to exclude it. Attach a named profile with
 `{@profile compact}`, as in `@element button, a {@profile compact} - Compact controls.`
 The legacy `@element compact: button` form isn't supported; the source migrator reports it for review.
-See [ElementTag](/guide/grammar#production-elementtag) for the formal syntax.
+See [ElementTag](/reference/specification/grammar#production-elementtag) for the formal syntax.
 
 ## Declaring individual members
 
@@ -239,8 +239,8 @@ same restriction. `{@restricted}` marks the relationship as usable only inside t
 parent; it doesn't hide the member or its documentation. The source migrator converts valid legacy
 `@members` lists to a comma-separated `@member` tag. A child can declare the same relationship with
 `@memberOf <parent> {@restricted}`.
-See [family membership](/guide/selectors-and-structure#declaring-family-membership-with-memberof)
-for the relationship rules and [MemberTag](/guide/grammar#production-membertag) for the syntax.
+See [family membership](/reference/authoring/selectors-and-structure#declaring-family-membership-with-memberof)
+for the relationship rules and [MemberTag](/reference/specification/grammar#production-membertag) for the syntax.
 
 ```css
 /**
@@ -280,14 +280,14 @@ between two CSS-backed modifiers:
 ```
 
 cssdoc records `button--subtle` as an alias of `button--quiet`. Use
-[`{@deprecated}`](/guide/selectors-and-structure#deprecating-a-modifier) to mark a deprecated
-modifier, [`{@interaction}`](/guide/selectors-and-structure#documenting-a-js-interaction-hook)
+[`{@deprecated}`](/reference/authoring/selectors-and-structure#deprecating-a-modifier) to mark a deprecated
+modifier, [`{@interaction}`](/reference/authoring/selectors-and-structure#documenting-a-js-interaction-hook)
 for a script-toggled hook, and
-[`@affects`](/guide/selectors-and-structure#documenting-a-modifier-s-effect-on-a-descendant-record)
+[`@affects`](/reference/authoring/selectors-and-structure#documenting-a-modifier-s-effect-on-a-descendant-record)
 to describe an effect on another record. `{@global}` marks a modifier for use across records.
 `{@as name}` changes a documentation name instead of creating an alias relationship.
-See [ModifierTag](/guide/grammar#production-modifiertag) for the grammar and
-[global precedence](/guide/config-reference#globalprecedence) for conflicts with local modifiers.
+See [ModifierTag](/reference/specification/grammar#production-modifiertag) for the grammar and
+[global precedence](/reference/project/config#globalprecedence) for conflicts with local modifiers.
 
 Keep the modifier's general description on `@modifier`. Add repeatable, targeted guidance as a
 remark when a deprecation or alias needs a separate note:
@@ -404,7 +404,7 @@ A `/* @todo … */` comment is captured as a to-do, not a description. For a doc
 ## Release stage and visibility
 
 Use `@stage alpha`, `@stage beta`, `@stage experimental`, or `@stage stable` to describe release
-maturity. [Config](./config-reference.md#stages) can add custom names or remove stages. Put
+maturity. [Config](/reference/project/config#stages) can add custom names or remove stages. Put
 `{@private}` after the record name, as in `@component card {@private}`, for author-only records.
 Lint reports misplaced metadata, but the parser still keeps the record private. Collection emitters
 omit private records by default and accept `includeInternal: true` to include them. Unmarked records
@@ -468,8 +468,8 @@ These flag tags constrain how downstream code can use or extend a record. They a
 }
 ```
 
-The linter reports [`sealed-reset-value`](/guide/lint-reference#sealed-reset-value) for a
-disallowed reset keyword and [`readonly-redefinition`](/guide/lint-reference#readonly-redefinition)
+The linter reports [`sealed-reset-value`](/reference/project/lint#sealed-reset-value) for a
+disallowed reset keyword and [`readonly-redefinition`](/reference/project/lint#readonly-redefinition)
 when a property has multiple values in a read-only record. A frozen record can trigger either
 diagnostic. The browser continues to apply the CSS normally.
 
@@ -491,4 +491,4 @@ Shared references can qualify a record by kind, source, or provider:
 scope isn't treated as a confirmed missing target. A public link to a private target becomes its
 authored label, or `reference` when it has no label.
 
-See [CssReference](/guide/grammar#production-cssreference) for the inline reference grammar.
+See [CssReference](/reference/specification/grammar#production-cssreference) for the inline reference grammar.

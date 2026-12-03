@@ -1,8 +1,8 @@
 # Language server
 
 The cssdoc language server exposes editor features through the Language Server Protocol (LSP).
-For installation and editor-specific setup, see [Set up your editor](/guide/editor). For embedding
-the service in code, see the generated [`@cssdoc/language-server` API](/reference/@cssdoc/language-server/).
+For installation and editor-specific setup, see [Set up your editor](/guide/setup/editor). For embedding
+the service in code, see the generated [`@cssdoc/language-server` API](/api/packages/@cssdoc/language-server/).
 
 The pure service can also be embedded without the LSP runtime:
 
@@ -25,7 +25,7 @@ The server indexes files separately for each workspace folder and groups them by
 `cssdoc.json` or `cssdoc.jsonc`. It also reads the nearest config for open documents. These project
 files configure source discovery, parsing, lint rules, providers, and rendering. Hover settings on
 this page belong to the LSP client. See the
-[configuration reference](/guide/config-reference) for project settings.
+[configuration reference](/reference/project/config) for project settings.
 
 Non-file workspace URIs aren't scanned. Open files outside workspace folders still use their nearest
 config. Without a governing config, an open file uses an incomplete per-file scope.
@@ -59,7 +59,7 @@ Globs are relative to the config file. For example, to select CSS and Vue files 
 
 When `sources` is omitted, cssdoc discovers CSS files under the config directory, excluding
 dependency, build, and hidden directories and stopping at nested configs. Include other supported
-file types explicitly; see [Embedded CSS support](/guide/embedded-css-support).
+file types explicitly; see [Embedded CSS support](/reference/project/embedded-css-support).
 
 ### Hover display
 
@@ -109,7 +109,7 @@ For example, a client can request a shorter card:
 ```
 
 The nearest config's `render.exampleFilters.hover` can also filter examples in hover cards; see
-[render options](/guide/config-reference#render-options).
+[render options](/reference/project/config#render-options).
 
 ### Provider discovery
 
@@ -128,7 +128,7 @@ root: `0` checks only the root. The scan skips hidden directories, `node_modules
 
 #### `cssdoc.editor.providerGlobs`
 
-Provider paths come from the project config's [`providers`](/guide/config-reference#providers)
+Provider paths come from the project config's [`providers`](/reference/project/config#providers)
 field. `cssdoc.editor.providerGlobs` is a boolean, defaulting to `true`; its initialization option
 is `providerGlobs`. When enabled, glob patterns expand to matching paths; when disabled, paths are
 used literally. Provider resolution problems are reported in the server log.
@@ -151,21 +151,21 @@ actions, full-document semantic tokens, inlay hints, and workspace-folder change
 diagnostics for open documents. The client must attach the server to the relevant file types and
 support or enable each feature; it controls how results appear.
 
-| Feature         | Behavior                                                                                                                                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Completion      | Suggests supported doc-comment tags in CSS regions, custom properties in `var()`, and documented classes or modifiers at recognized class usage sites.                                                                     |
-| Hover           | Shows documentation for classes and custom properties in CSS and recognized usages, and resolves `@ref` annotations. Component cards use the hover settings above.                                                         |
-| Definition      | Finds source locations for classes and custom properties in the open document or indexed workspace files. Provider-only entries aren't definition targets.                                                                 |
-| Diagnostics     | Checks doc comments and registered-property usage in CSS, and recognized class usage in host documents. The nearest project config controls rules and severities. See [lint rules and diagnostics](/guide/lint-reference). |
-| Quick fixes     | Replaces a deprecated modifier when its diagnostic includes a canonical replacement.                                                                                                                                       |
-| Semantic tokens | Provides full-document tokens for tags and values in doc comments; the client and theme determine highlighting.                                                                                                            |
-| Inlay hints     | Shows indexed custom-property metadata at matching property names. The client controls whether hints are displayed.                                                                                                        |
+| Feature         | Behavior                                                                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Completion      | Suggests supported doc-comment tags in CSS regions, custom properties in `var()`, and documented classes or modifiers at recognized class usage sites.                                                                       |
+| Hover           | Shows documentation for classes and custom properties in CSS and recognized usages, and resolves `@ref` annotations. Component cards use the hover settings above.                                                           |
+| Definition      | Finds source locations for classes and custom properties in the open document or indexed workspace files. Provider-only entries aren't definition targets.                                                                   |
+| Diagnostics     | Checks doc comments and registered-property usage in CSS, and recognized class usage in host documents. The nearest project config controls rules and severities. See [lint rules and diagnostics](/reference/project/lint). |
+| Quick fixes     | Replaces a deprecated modifier when its diagnostic includes a canonical replacement.                                                                                                                                         |
+| Semantic tokens | Provides full-document tokens for tags and values in doc comments; the client and theme determine highlighting.                                                                                                              |
+| Inlay hints     | Shows indexed custom-property metadata at matching property names. The client controls whether hints are displayed.                                                                                                          |
 
 File-glob rule severity overrides apply to the open document's path, including embedded CSS and
 class usage checks. After a config refresh, the server republishes diagnostics for open documents.
 
 CSS inside supported hosts is projected for editor features; the server also recognizes CSS in the
-open host document itself. See [Embedded CSS support](/guide/embedded-css-support) for supported
+open host document itself. See [Embedded CSS support](/reference/project/embedded-css-support) for supported
 hosts and extraction limits. Workspace lookups depend on indexed files and declared providers.
 
 ## Refreshing the index

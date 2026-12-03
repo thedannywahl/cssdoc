@@ -2,11 +2,11 @@
 
 Pick the format the receiving tool already understands.
 
-| Destination                                | Format                                                                                       |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Web component documentation tools          | [Custom Elements Manifest](/reference/@cssdoc/cem/functions/writeCem)                        |
-| A design token pipeline                    | [DTCG tokens](/reference/@cssdoc/dtcg/functions/writeDtcg) from declared custom properties   |
-| VS Code's built-in CSS and HTML completion | [VS Code custom data](/reference/@cssdoc/vscode-custom-data/functions/writeVscodeCustomData) |
+| Destination                                | Format                                                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Web component documentation tools          | [Custom Elements Manifest](/api/packages/@cssdoc/cem/functions/writeCem)                        |
+| A design token pipeline                    | [DTCG tokens](/api/packages/@cssdoc/dtcg/functions/writeDtcg) from declared custom properties   |
+| VS Code's built-in CSS and HTML completion | [VS Code custom data](/api/packages/@cssdoc/vscode-custom-data/functions/writeVscodeCustomData) |
 
 ## Export a web component's shadow part
 

@@ -4,6 +4,11 @@ import type { Plugin } from "vite-plus";
 
 /** Default compressed and uncompressed limits for ordinary client chunks. */
 const ordinaryBudget = { bytes: 500_000, gzipBytes: 200_000 };
+/** Match any of a payload's module path fragments. */
+const matchesAny =
+  (...paths: string[]) =>
+  (id: string) =>
+    paths.some((path) => id.includes(path));
 /** Per-payload exceptions for large, indivisible documentation assets. */
 const payloadBudgets = [
   {
@@ -26,19 +31,23 @@ const payloadBudgets = [
   },
   {
     name: "pattern reference",
-    matches: (id: string) =>
-      id.includes("/guide/patterns.md") ||
-      id.includes("/.vitepress/data/pattern-reference.data.") ||
-      id.includes("/snapshot/pattern-reference.ts"),
+    matches: matchesAny(
+      "/guide/patterns.md",
+      "/reference/specification/patterns.md",
+      "/.vitepress/data/pattern-reference.data.",
+      "/snapshot/pattern-reference.ts",
+    ),
     bytes: 750_000,
     gzipBytes: 45_000,
   },
   {
     name: "config reference",
-    matches: (id: string) =>
-      id.includes("/guide/config-reference.md") ||
-      id.includes("/.vitepress/theme/playground/components/CssdocPlayground.vue") ||
-      id.includes("guide_config-reference.md"),
+    matches: matchesAny(
+      "/guide/config-reference.md",
+      "/reference/project/config.md",
+      "/.vitepress/theme/playground/components/CssdocPlayground.vue",
+      "guide_config-reference.md",
+    ),
     bytes: 750_000,
     gzipBytes: 50_000,
   },

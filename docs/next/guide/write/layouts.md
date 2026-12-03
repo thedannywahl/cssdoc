@@ -7,7 +7,7 @@ with one reusable component and one layout that contains it.
 
 Save this as `shell.css`:
 
-<<< ../../../examples/layout/shell.css#components{css}
+<<< ../../../../examples/layout/shell.css#components{css}
 
 Inside `@structure`, nested rules represent parent and child elements. `@component site-header` refers to the
 documented component by kind and name. `main` names the element that holds the page content.
@@ -21,8 +21,8 @@ documented component by kind and name. `main` names the element that holds the p
 </div>
 ```
 
-[Generate documentation](/guide/emitters) with `shell.css` as the input. In `app-shell.md`, look for
+[Generate documentation](/guide/publish/emitters) with `shell.css` as the input. In `app-shell.md`, look for
 the Structure section and the link to the site header.
 
-For layouts with multiple valid shapes, see [alternative structures](/guide/selectors-and-structure#alternative-structures-variant).
-For profile names and explicit component references, see the [composition reference](/guide/selectors-and-structure#composition).
+For layouts with multiple valid shapes, see [alternative structures](/reference/authoring/selectors-and-structure#alternative-structures-variant).
+For profile names and explicit component references, see the [composition reference](/reference/authoring/selectors-and-structure#composition).

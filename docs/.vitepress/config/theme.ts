@@ -42,10 +42,10 @@ export const themeConfig: DefaultTheme.Config & { banner: BannerConfig } = {
   },
   logo: { light: "/icon.svg", dark: "/icon-dark.svg" },
   nav: [
-    { text: "Guides", link: "/guide/introduction" },
+    { text: "Guides", link: "/guide/" },
     { text: "API", link: "/api/" },
-    { text: "Reference", link: "/guide/reference" },
-    { text: "Playground", link: "/guide/playground" },
+    { text: "Reference", link: "/reference/" },
+    { text: "Playground", link: "/playground" },
     { component: "VersionSwitcher" },
   ],
   sidebar: {

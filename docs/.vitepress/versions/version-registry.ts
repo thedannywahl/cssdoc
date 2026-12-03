@@ -9,7 +9,6 @@ const docsVersionsDefinition = {
     "[string]": {
       release: "string",
       label: "string",
-      "navigation?": "'legacy' | 'snapshot'",
     },
   },
 } as const;

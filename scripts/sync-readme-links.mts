@@ -1,7 +1,7 @@
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { releaseChannel } from "./release-version.mts";
+import { compareReleases, releaseChannel } from "./release-version.mts";
 
 /** Marks a documentation link maintained by the release hook. */
 const MARKER = "<!-- cssdoc-docs-link -->";
@@ -18,9 +18,10 @@ const WORKSPACE_MANIFESTS = [
 /** Updates release-managed documentation links in public package READMEs. */
 export function syncReadmeLinks(root: string, version: string): void {
   const release = releaseChannel(version);
+  const catalog = compareReleases(version, "1.0.0") < 0 ? "guide/packages" : "api/packages";
   const url = release.prerelease
     ? "https://cssdoc.dev/next/"
-    : `https://cssdoc.dev/${release.line}/guide/packages`;
+    : `https://cssdoc.dev/${release.line}/${catalog}`;
   const updates: Array<{ path: string; text: string }> = [];
   for (const manifest of globSync(WORKSPACE_MANIFESTS, { cwd: root }).toSorted()) {
     const update = readmeLinkUpdate(root, manifest, url);

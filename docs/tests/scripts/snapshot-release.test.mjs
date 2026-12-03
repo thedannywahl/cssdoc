@@ -209,20 +209,20 @@ test("builds a self-contained release playground and freezes API, reference data
     await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" }, join(target, "docs"));
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
-    expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0" />');
-    expect(read("docs/guide/grammar.md")).not.toContain("<<<");
+    expect(read("docs/playground.md")).toContain('<CssdocPlayground version="1.0" />');
+    expect(read("docs/reference/specification/grammar.md")).not.toContain("<<<");
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
       .split("\n/* #endregion component */")[0];
-    expect(read("docs/guide/authoring.md")).toContain(example);
-    expect(read("docs/guide/authoring.md")).not.toContain("<<<");
-    expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
-    expect(read("docs/guide/authoring.md")).toContain("../snapshot/button-example");
-    expect(read("docs/guide/authoring.md")).not.toContain(".vitepress/data/button-example");
+    expect(read("docs/guide/write/authoring.md")).toContain(example);
+    expect(read("docs/guide/write/authoring.md")).not.toContain("<<<");
+    expect(read("docs/guide/write/authoring.md")).not.toContain("examples/button/");
+    expect(read("docs/guide/write/authoring.md")).toContain("../../snapshot/button-example");
+    expect(read("docs/guide/write/authoring.md")).not.toContain(".vitepress/data/button-example");
     for (const [page, source, region] of [
       ["getting-started", "getting-started/button.css", "component"],
-      ["variants-and-states", "button-states/button.css", "component"],
-      ["layouts", "layout/shell.css", "components"],
+      ["write/variants-and-states", "button-states/button.css", "component"],
+      ["write/layouts", "layout/shell.css", "components"],
     ]) {
       const css = readFileSync(join(root, "examples", source), "utf8")
         .split(`/* #region ${region} */\n`)[1]
@@ -233,16 +233,16 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/snapshot/button-example.ts")).toBe(
       `export const data = ${JSON.stringify(buttonExample.load())};\n`,
     );
-    expect(read("docs/guide/config-reference.md")).not.toContain("<<<");
-    expect(read("docs/guide/config-reference.md")).not.toContain("schemas/next/");
-    expect(read("docs/guide/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
-    expect(read("docs/guide/config.md")).not.toContain("schemas/next/");
-    expect(read("docs/guide/lint-reference.md")).toContain("../snapshot/lint-rule-reference");
+    expect(read("docs/reference/project/config.md")).not.toContain("<<<");
+    expect(read("docs/reference/project/config.md")).not.toContain("schemas/next/");
+    expect(read("docs/guide/setup/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
+    expect(read("docs/guide/setup/config.md")).not.toContain("schemas/next/");
+    expect(read("docs/reference/project/lint.md")).toContain("../../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");
     expect(existsSync(join(target, "examples"))).toBe(false);
-    expect(existsSync(join(target, "docs/reference/typedoc-sidebar.json"))).toBe(true);
-    expect(read("docs/snapshot/sidebar.json")).toContain("/reference/");
+    expect(existsSync(join(target, "docs/api/packages/typedoc-sidebar.json"))).toBe(true);
+    expect(read("docs/snapshot/sidebar.json")).toContain("/api/packages/");
     expect(read("playground/dist/playground.js")).toContain('import "./playground.css";');
     expect(read("playground/dist/playground.css")).toContain(".code-editor");
     const scripts = readdirSync(join(target, "playground/dist"))

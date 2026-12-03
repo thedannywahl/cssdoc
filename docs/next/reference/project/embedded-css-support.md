@@ -1,6 +1,6 @@
 # Embedded CSS support
 
-[Document embedded CSS](/guide/embedded-css) shows how to get started with a Vue file.
+[Document embedded CSS](/guide/write/embedded-css) shows how to get started with a Vue file.
 
 | CSS source                                         | File extensions                                              | Emitter options                        | Lint or editor setup                                                                                                                                           |
 | -------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -10,16 +10,16 @@
 | Standalone SCSS or Less                            | `.scss`, `.less`                                             | `dialect: "scss"` or `dialect: "less"` | Include these stylesheets in your editor scan, or configure a Stylelint syntax for the dialect.                                                                |
 
 SCSS and Less also work in supported style blocks with a `lang` attribute. For the editor's
-scan settings, see [Set up your editor](/guide/editor). cssdoc extracts CSS text from these hosts.
+scan settings, see [Set up your editor](/guide/setup/editor). cssdoc extracts CSS text from these hosts.
 Object styles, indented Sass, and Stylus are outside the supported syntax.
 Sass-labeled files and style blocks can use SCSS syntax; parse errors explain that indented Sass
 isn't supported.
 
 ## Extraction
 
-[`parseCssDocsFromSource`](/reference/@cssdoc/embedded/functions/parseCssDocsFromSource) uses
+[`parseCssDocsFromSource`](/api/packages/@cssdoc/embedded/functions/parseCssDocsFromSource) uses
 the filename to select a scanner. When calling an emitter, pass the host or dialect from the
-table above. If you parse directly, use [`@cssdoc/dialects`](/reference/@cssdoc/dialects/)
+table above. If you parse directly, use [`@cssdoc/dialects`](/api/packages/@cssdoc/dialects/)
 to select a parser. cssdoc reads CSS selectors and properties in those files. It skips preprocessor
 constructs such as mixins and masks JavaScript interpolations.
 Parsing or linting errors from the projected CSS are reported to the caller rather than returned as
@@ -116,7 +116,7 @@ Either version writes `generated/css/card.md` with the card's summary.
 Stylelint needs a custom syntax for the host file. Use `postcss-html` for Vue or HTML style blocks
 and `postcss-styled-syntax` for styled templates. Set `customSyntax` for the matching file pattern
 in the Stylelint config. Put doc comments inside the styles so the custom syntax passes them to
-Stylelint. The [language server](/guide/editor) can also read comments above supported declarations.
+Stylelint. The [language server](/guide/setup/editor) can also read comments above supported declarations.
 
 ### Place comments in styled-components
 
@@ -150,7 +150,7 @@ export const Notice = styled.aside`
 :::
 
 With `postcss-styled-syntax` installed, add a matching override to your
-[Stylelint config](/guide/linting#add-cssdoc-to-stylelint):
+[Stylelint config](/guide/setup/linting#add-cssdoc-to-stylelint):
 
 ```js
 export default {
@@ -167,4 +167,4 @@ use cssdoc's embedded parser or the language server.
 
 The language server checks static class names in HTML, JSX, Vue, and Svelte. It can read strings
 inside common dynamic bindings, but skips computed class names. See
-[class usage checks](/guide/lint-reference#class-usage) for linter support.
+[class usage checks](/reference/project/lint#class-usage) for linter support.

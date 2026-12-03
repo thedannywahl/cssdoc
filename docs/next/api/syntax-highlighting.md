@@ -20,7 +20,7 @@ new EditorView({
 
 The extension scans comment nodes, not CSS at-rules. Pass a `CssDocConfiguration` to
 `cssdocHighlight` for custom and disabled tags. Override its base theme using `cm-cssdoc-*`
-classes; the [API](/reference/@cssdoc/codemirror/) lists the token kinds.
+classes; the [API](/api/packages/@cssdoc/codemirror/) lists the token kinds.
 
 For grammarkdown documents, use `grammarkdownHighlight()` from
 `@cssdoc/grammarkdown-codemirror` without another language extension. Its

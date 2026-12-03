@@ -50,8 +50,8 @@ project to `src`, add this to `cssdoc.json`:
 }
 ```
 
-The server uses the nearest [cssdoc config](/guide/config) for each stylesheet. For extension
-settings such as hover display, see the [language server reference](/guide/language-server-reference).
+The server uses the nearest [cssdoc config](/guide/setup/config) for each stylesheet. For extension
+settings such as hover display, see the [language server reference](/reference/project/language-server).
 
 ## Other LSP editors
 
@@ -67,11 +67,11 @@ Start your editor from the project directory in that shell. On Windows, add the 
 `node_modules/.bin` directory to `PATH` using your shell's syntax. The server needs Node.js 26 or
 newer.
 
-The server uses the nearest [cssdoc config](/guide/config) and its `sources`, or discovers CSS in
+The server uses the nearest [cssdoc config](/guide/setup/config) and its `sources`, or discovers CSS in
 that config's directory when `sources` is omitted. Add embedded files to `sources` explicitly.
 Completion, hover, definitions, diagnostics, quick fixes, semantic tokens, and inlay hints
 depend on your client's capabilities and settings. See the
-[language server reference](/guide/language-server-reference) for settings, initialization options,
+[language server reference](/reference/project/language-server) for settings, initialization options,
 and refresh behavior.
 
 ### Neovim

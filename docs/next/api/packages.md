@@ -5,7 +5,7 @@ links to its npm page.
 
 ## Parser and programmatic API
 
-See the [core API](/reference/@cssdoc/core/) for parse-free entries, schemas, and custom media.
+See the [core API](/api/packages/@cssdoc/core/) for parse-free entries, schemas, and custom media.
 
 | Package                                                          | What it is                                                                                                                                                                             |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,7 +14,7 @@ See the [core API](/reference/@cssdoc/core/) for parse-free entries, schemas, an
 
 ## Model, config, and querying
 
-See the [index API](/reference/@cssdoc/index/) and [providers API](/reference/@cssdoc/providers/)
+See the [index API](/api/packages/@cssdoc/index/) and [providers API](/api/packages/@cssdoc/providers/)
 for reference resolution, public projection, and language services.
 
 | Package                                                                | What it is                                                                                                                                  |
@@ -48,10 +48,10 @@ _do_ parse, use `parseCssDocs` (postcss by default) or inject any parser via `Pa
 
 ## Embedded CSS and dialects
 
-| Package                                                              | What it is                                                                                                                                         |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@cssdoc/embedded`](https://www.npmjs.com/package/@cssdoc/embedded) | Reads cssdoc out of host files — JS/TS tagged templates, HTML-like `<style>` blocks, and Markdown fences. See [Embedded CSS](/guide/embedded-css). |
-| [`@cssdoc/dialects`](https://www.npmjs.com/package/@cssdoc/dialects) | Resolves a PostCSS parser for SCSS and Less so cssdoc can read those sources.                                                                      |
+| Package                                                              | What it is                                                                                                                                               |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@cssdoc/embedded`](https://www.npmjs.com/package/@cssdoc/embedded) | Reads cssdoc out of host files — JS/TS tagged templates, HTML-like `<style>` blocks, and Markdown fences. See [Embedded CSS](/guide/write/embedded-css). |
+| [`@cssdoc/dialects`](https://www.npmjs.com/package/@cssdoc/dialects) | Resolves a PostCSS parser for SCSS and Less so cssdoc can read those sources.                                                                            |
 
 ## Emitters
 

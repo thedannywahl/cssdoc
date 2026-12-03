@@ -51,8 +51,8 @@ button--quiet
 
 ## Next steps
 
-[Document a component](/guide/authoring) to explain when to use the quiet button and how to customize
-it. When you're ready to publish, [generate documentation](/guide/emitters).
+[Document a component](/guide/write/authoring) to explain when to use the quiet button and how to customize
+it. When you're ready to publish, [generate documentation](/guide/publish/emitters).
 
-You can also [set up your editor](/guide/editor) or [try a change in the Playground](/guide/playground).
+You can also [set up your editor](/guide/setup/editor) or [try a change in the Playground](/playground).
 If you're upgrading an existing project, follow the [1.0 migration guide](./migrating-to-1.md).

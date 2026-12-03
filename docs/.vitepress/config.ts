@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
 import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
@@ -5,11 +8,18 @@ import llmstxt from "vitepress-plugin-llms";
 
 import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
+import { writeGuideRedirects } from "./config/redirects.ts";
 import { currentSitemap, pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
-import { latestDocsDir, legacyArchiveVersions, versionsConfig } from "./config/versions.ts";
+import {
+  hasLegacySectionNavigation,
+  latestDocsDir,
+  legacyArchiveVersions,
+  versionsConfig,
+} from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
+import { docsVersionPath } from "./versions/version-registry.ts";
 import { docsVersions } from "./versions/versions-node.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still
@@ -69,6 +79,18 @@ const config: VitepressConfigInterface & {
   markdown,
   head: siteHead(base, hostname, description),
   transformHead: pageMetadata(hostname),
+  buildEnd(siteConfig) {
+    const docsRoot = fileURLToPath(new URL("../", import.meta.url));
+    writeGuideRedirects(
+      siteConfig.outDir,
+      base,
+      Object.keys(docsVersions.versions).map((key) => ({
+        key,
+        source: join(docsRoot, docsVersionPath(docsVersions, key)),
+        latest: key === docsVersions.latest,
+      })),
+    );
+  },
   themeConfig,
 };
 
@@ -99,8 +121,18 @@ for (const version of legacyArchiveVersions) {
     ...archiveLocale.themeConfig,
     nav: [
       { text: "Guides", link: `/${version}/guide/introduction` },
-      { text: "Packages", link: `/${version}/guide/packages` },
-      { text: "API reference", link: `/${version}/reference/` },
+      ...(hasLegacySectionNavigation(version)
+        ? [
+            { text: "API", link: `/${version}/api/` },
+            { text: "Reference", link: `/${version}/guide/reference` },
+          ]
+        : [
+            { text: "Packages", link: `/${version}/guide/packages` },
+            { text: "API reference", link: `/${version}/reference/` },
+          ]),
+      ...(version === docsVersions.latest
+        ? [{ text: "Playground", link: `/${version}/guide/playground` }]
+        : []),
       { component: "VersionSwitcher" },
     ],
   };

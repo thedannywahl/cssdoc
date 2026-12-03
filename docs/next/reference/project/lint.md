@@ -1,13 +1,13 @@
 <script setup>
-import { data } from "../../.vitepress/data/lint-rule-reference.data";
+import { data } from "../../../.vitepress/data/lint-rule-reference.data";
 
 const severityBadge = { off: "info", warn: "warning", error: "danger" };
 </script>
 
 # Lint rules and diagnostics
 
-Use [Set up linting](/guide/linting) to enable checks in your project. To change severity or scope,
-see [lint settings](/guide/config-reference#lint-rules).
+Use [Set up linting](/guide/setup/linting) to enable checks in your project. To change severity or scope,
+see [lint settings](/reference/project/config#lint-rules).
 
 ## Rule index
 
@@ -41,14 +41,14 @@ also need project settings, such as a naming convention or a custom-property pre
 
 The ESLint plugin's `cssdoc/valid-class-usage` rule checks how HTML and JSX use documented
 classes. It reports unknown and deprecated modifiers and checks allowed host elements declared with
-[`@element`](/guide/doc-comment-tags#allowed-html-elements). The rule uses the nearest CSSDoc
+[`@element`](/reference/authoring/doc-comment-tags#allowed-html-elements). The rule uses the nearest CSSDoc
 project's sources and providers, or reports no class usage diagnostics without a configuration.
 
 The JSX check also runs through oxlint's `jsPlugins`. Use Stylelint alongside oxlint for CSS
 doc-comment checks. See the [ESLint plugin setup](https://github.com/thedannywahl/cssdoc/tree/main/plugins/eslint)
 for class usage configuration, including HTML and oxlint.
 
-For the [documented button](/guide/authoring), the class usage check accepts `button--quiet`
+For the [documented button](/guide/write/authoring), the class usage check accepts `button--quiet`
 and flags `button--loud`.
 
 ::: code-group

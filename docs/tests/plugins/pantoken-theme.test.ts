@@ -73,7 +73,10 @@ describe("Pantoken theme expansion", () => {
   });
 
   test("keeps both themes' Pantoken colors for passing and failing fixtures", async () => {
-    const page = readFileSync(new URL("../../next/guide/patterns.md", import.meta.url), "utf8");
+    const page = readFileSync(
+      new URL("../../next/reference/specification/patterns.md", import.meta.url),
+      "utf8",
+    );
     const styles = page.split("<style module>")[1].split("</style>")[0];
     const result = await pruneTheme(themeCss() + styles);
     const colors = byTheme("rebrand").filter(({ name }) =>

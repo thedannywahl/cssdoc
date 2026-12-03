@@ -1,7 +1,7 @@
 # Document a component
 
 <script setup>
-import { data as buttonMarkdown } from "../../.vitepress/data/button-example.data";
+import { data as buttonMarkdown } from "../../../.vitepress/data/button-example.data";
 </script>
 
 Give people enough information to use and customize a CSS component. Start with a summary, then
@@ -19,7 +19,7 @@ the next record or the end of the file.
 
 If you followed [Getting started](/guide/getting-started), replace your `button.css` with this example:
 
-<<< ../../../examples/button/button.css#component{css}
+<<< ../../../../examples/button/button.css#component{css}
 
 cssdoc finds the quiet modifier in the selector and the custom property in the `var()` call.
 `@modifier` adds usage guidance to the modifier, and `@token` describes a custom property the
@@ -34,8 +34,8 @@ names in the generated docs.
 
 ## Next steps
 
-- [Generate documentation](/guide/emitters) to see the published component page.
-- [Describe variants and states](/guide/variants-and-states) to document the quiet and disabled buttons.
-- [Document how components fit together](/guide/layouts) or [document styles in a host file](/guide/embedded-css).
+- [Generate documentation](/guide/publish/emitters) to see the published component page.
+- [Describe variants and states](/guide/write/variants-and-states) to document the quiet and disabled buttons.
+- [Document how components fit together](/guide/write/layouts) or [document styles in a host file](/guide/write/embedded-css).
 
-- Look up more forms in [Doc-comment tags](/guide/doc-comment-tags).
+- Look up more forms in [Doc-comment tags](/reference/authoring/doc-comment-tags).

@@ -86,7 +86,7 @@ const config: UserConfig = mergeConfig(
         "docs/releases/**",
         "docs/current/**",
         "docs/archive/**",
-        "docs/next/reference/**",
+        "docs/next/api/packages/**",
         "fixtures/migration/0.19/runtime.js",
         "**/cssdoc.schema.json",
         "packages/core/src/generated/model-schema.ts",
@@ -112,7 +112,7 @@ const config: UserConfig = mergeConfig(
         "docs/releases/**",
         "docs/current/**",
         "docs/archive/**",
-        "docs/next/reference/**",
+        "docs/next/api/packages/**",
         ...WORKTREE_IGNORE,
       ],
       jsPlugins: [

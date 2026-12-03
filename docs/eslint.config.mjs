@@ -7,7 +7,7 @@ export default defineConfig([
   ...jsonConfig,
   {
     basePath: import.meta.dirname,
-    ignores: ["releases/**", "current/**", "archive/**", "next/reference/**"],
+    ignores: ["releases/**", "current/**", "archive/**", "next/api/packages/**"],
   },
   {
     basePath: import.meta.dirname,
@@ -42,7 +42,7 @@ export default defineConfig([
   {
     basePath: import.meta.dirname,
     // These anchors are rendered by the grammar include and Vue rule-reference data.
-    files: ["next/guide/grammar.md", "next/guide/lint-reference.md"],
+    files: ["next/reference/specification/grammar.md", "next/reference/project/lint.md"],
     rules: { "markdown/no-missing-link-fragments": "off" },
   },
 ]);

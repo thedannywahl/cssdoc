@@ -42,6 +42,6 @@ console.log(button.name, button.className);
 
 Run `node inspect-vue.mjs`. It prints `button .button`.
 
-To [generate docs](/guide/emitters) from a Vue file, pass its contents as `css` and set `lang: "html"`.
+To [generate docs](/guide/publish/emitters) from a Vue file, pass its contents as `css` and set `lang: "html"`.
 For tagged templates, preprocessors, and editor or linter setup, see
-[embedded CSS support](/guide/embedded-css-support).
+[embedded CSS support](/reference/project/embedded-css-support).

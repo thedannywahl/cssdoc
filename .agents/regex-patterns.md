@@ -296,7 +296,7 @@ vp test packages/regex/tests/definitions.test.ts
 - [W3C CSS Specification](https://www.w3.org/TR/CSS2/)
 - [HTML custom element names](https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name)
 - [DOM element local names](https://dom.spec.whatwg.org/#valid-element-local-name)
-- [Cssdoc grammar](../docs/next/guide/grammar.md)
+- [Cssdoc grammar](../docs/next/reference/specification/grammar.md)
 - [MDN CSS Data](https://github.com/mdn/data)
 - [OWASP ReDoS Prevention](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)
 

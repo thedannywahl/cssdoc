@@ -11,7 +11,7 @@
     "../servers/language-server/src/index.ts"
   ],
   "tsconfig": "tsconfig.typedoc.json",
-  "out": "next/reference",
+  "out": "next/api/packages",
   "docsRoot": ".",
   "readme": "none",
   "githubPages": false,

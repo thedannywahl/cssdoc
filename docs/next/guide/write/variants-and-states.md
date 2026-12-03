@@ -7,14 +7,14 @@ state to describe how the component behaves under a condition, such as when a bu
 
 Add the quiet modifier and disabled state to your button stylesheet:
 
-<<< ../../../examples/button-states/button.css#component{css}
+<<< ../../../../examples/button-states/button.css#component{css}
 
 Use `class="button button--quiet"` for the quiet appearance. Set the `disabled` attribute on the
 `<button>` when the action is unavailable.
 
 cssdoc discovers `.button--quiet` and `:disabled` from the CSS. The comments attach usage guidance
-to the discovered names. [Generate documentation](/guide/emitters) to see the descriptions in the
+to the discovered names. [Generate documentation](/guide/publish/emitters) to see the descriptions in the
 Modifiers and CSS States tables.
 
 If your project uses a different class pattern or state classes such as `is-loading`, see
-[modifier and state conventions](/guide/config-reference#modifierconvention).
+[modifier and state conventions](/reference/project/config#modifierconvention).

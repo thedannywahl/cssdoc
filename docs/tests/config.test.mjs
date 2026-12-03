@@ -81,7 +81,7 @@ test("an active preview uses the next route", async () => {
   });
   try {
     const { default: preview } = await import("../.vitepress/config.ts");
-    expect(preview.rewrites("docs/next/guide/playground.md")).toBe("next/guide/playground.md");
+    expect(preview.rewrites("docs/next/playground.md")).toBe("next/playground.md");
     expect(preview.themeConfig.versioning.versions).toContain("next");
     expect(preview.srcExclude).not.toContain("next/**");
   } finally {
@@ -94,6 +94,13 @@ test("stable package catalog links remain available in current and archived vers
   for (const version of ["0.18", "0.19", "0.20"]) {
     expect(config.themeConfig.versioning.routes[version]).toContain(`${version}/guide/packages.md`);
   }
+});
+
+test("the current frozen version keeps its original navigation and playground", () => {
+  const { nav } = config.locales["0.20"].themeConfig;
+  expect(nav).toContainEqual({ text: "API", link: "/0.20/api/" });
+  expect(nav).toContainEqual({ text: "Reference", link: "/0.20/guide/reference" });
+  expect(nav).toContainEqual({ text: "Playground", link: "/0.20/guide/playground" });
 });
 
 test("the 0.20 API and its frozen navigation come from the tagged release", () => {
@@ -235,13 +242,11 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
           label: "0.18",
           path: "archive/0.18",
           runtime: "0.18",
-          navigation: "legacy",
         },
         0.19: {
           label: "0.19",
           path: "archive/0.19",
           runtime: "0.19",
-          navigation: "legacy",
         },
         "1.0.0": {
           label: "1.0.0",
@@ -299,7 +304,7 @@ test("the site rejects an archive missing from the registry", async () => {
   }
 });
 
-test("legacy navigation is selected by registry metadata rather than version number", async () => {
+test("legacy navigation follows frozen page layout", async () => {
   vi.resetModules();
   vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
     docsVersions: {
@@ -309,13 +314,11 @@ test("legacy navigation is selected by registry metadata rather than version num
           label: "0.18",
           path: "archive/0.18",
           runtime: "0.18",
-          navigation: "snapshot",
         },
         0.19: {
           label: "0.19",
           path: "archive/0.19",
           runtime: "0.19",
-          navigation: "legacy",
         },
         "0.20": { label: "0.20", path: "current", runtime: "0.20" },
       },
@@ -327,7 +330,7 @@ test("legacy navigation is selected by registry metadata rather than version num
       text: "API reference",
       link: "/0.19/reference/",
     });
-    expect(site.locales["0.18"].themeConfig.nav).not.toContainEqual({
+    expect(site.locales["0.18"].themeConfig.nav).toContainEqual({
       text: "API reference",
       link: "/0.18/reference/",
     });

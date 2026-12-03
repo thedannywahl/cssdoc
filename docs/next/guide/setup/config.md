@@ -115,7 +115,7 @@ literal delimiter or prefix that identifies your modifiers; use an array to acce
 For class-based conventions, enable `propValue` to split modifier names into property/value pairs,
 and set `propValueSeparator` if the split uses something other than `-`. You can also configure
 `elementSeparator` for suffix-based parts and `statePrefixes` for state classes. See the
-[custom convention fields](/guide/config-reference#modifierconvention) for all options.
+[custom convention fields](/reference/project/config#modifierconvention) for all options.
 
 #### Example: approximate CUBE CSS
 
@@ -162,15 +162,15 @@ narrower `separator`, such as `"data-variant"`, if other data attributes aren't 
 
 ## Apply the config
 
-The cssdoc [CLI](/guide/linting) and [editor integration](/guide/editor) pick up the config when
+The cssdoc [CLI](/guide/setup/linting) and [editor integration](/guide/setup/editor) pick up the config when
 they read your CSS. These settings change how cssdoc interprets selectors; they don't rewrite your CSS.
 
 The nearest config applies to each stylesheet. In a monorepo, this lets packages use different
-conventions. Use [extends](/guide/config-reference#inheritance) to share defaults between them.
+conventions. Use [extends](/reference/project/config#inheritance) to share defaults between them.
 
 ## Where to go next
 
-- [Set rule severity](/guide/linting#set-rule-severity) to change what gets reported.
-- [Connect another project's CSS or model](/guide/config-reference#providers) to reuse its documented components.
-- [Load config from a script](/reference/@cssdoc/config/classes/CssDocConfigFile) when using the parser directly.
-- [Look up a field or its default](/guide/config-reference) in the configuration reference.
+- [Set rule severity](/guide/setup/linting#set-rule-severity) to change what gets reported.
+- [Connect another project's CSS or model](/reference/project/config#providers) to reuse its documented components.
+- [Load config from a script](/api/packages/@cssdoc/config/classes/CssDocConfigFile) when using the parser directly.
+- [Look up a field or its default](/reference/project/config) in the configuration reference.

@@ -29,7 +29,7 @@ export async function snapshotDocs(
     `${JSON.stringify(
       createSidebars(
         parseSidebar(
-          JSON.parse(readFileSync(join(docs, "next/reference/typedoc-sidebar.json"), "utf8")),
+          JSON.parse(readFileSync(join(docs, "next/api/packages/typedoc-sidebar.json"), "utf8")),
         ),
       ),
       null,

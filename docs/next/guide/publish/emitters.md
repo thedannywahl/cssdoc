@@ -1,6 +1,6 @@
 # Generate documentation
 
-Turn the `button.css` from [Document a component](/guide/authoring) into a Markdown page and an
+Turn the `button.css` from [Document a component](/guide/write/authoring) into a Markdown page and an
 index. You can open the generated files locally or include them in a docs site.
 
 ## Build Markdown pages
@@ -53,7 +53,7 @@ For in-memory output, use `renderEntry` and `renderIndex` for Markdown, `renderP
 The Markdown renderer accepts a `resolveToken(name)` hook to supply a consumed property's syntax
 and value, `resolveSource(entry)` for source links, `importSnippet(entry)` for usage snippets, and
 `sectionOrder` to reorder or omit sections. Without `resolveToken`, consumed properties appear by
-name. See the [Markdown API](/reference/@cssdoc/markdown/) for the complete options.
+name. See the [Markdown API](/api/packages/@cssdoc/markdown/) for the complete options.
 
 When you set `destinations` programmatically, each slash-separated path segment must use lowercase
 letters or digits, with optional hyphens, and must not be a reserved Windows device name. Don't
@@ -61,13 +61,13 @@ include a file extension. Builds validate destinations before writing files.
 
 ## Choose another output
 
-| I want to…                                                 | Use                                                      |
-| ---------------------------------------------------------- | -------------------------------------------------------- |
-| Publish pages I can open directly in a browser             | [HTML](/reference/@cssdoc/html/functions/buildHtml)      |
-| Pass the full data model to a script or another build step | [JSON](/reference/@cssdoc/json/functions/writeJson)      |
-| Give a language model a condensed description of the CSS   | [llms.txt](/reference/@cssdoc/llms/functions/writeLlms)  |
-| Add CSS pages to an existing TypeDoc site                  | [Publish alongside TypeDoc](/guide/publish-with-typedoc) |
-| Feed another tool a standard file format                   | [Export to other tools](/guide/generators)               |
+| I want to…                                                 | Use                                                              |
+| ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| Publish pages I can open directly in a browser             | [HTML](/api/packages/@cssdoc/html/functions/buildHtml)           |
+| Pass the full data model to a script or another build step | [JSON](/api/packages/@cssdoc/json/functions/writeJson)           |
+| Give a language model a condensed description of the CSS   | [llms.txt](/api/packages/@cssdoc/llms/functions/writeLlms)       |
+| Add CSS pages to an existing TypeDoc site                  | [Publish alongside TypeDoc](/guide/publish/publish-with-typedoc) |
+| Feed another tool a standard file format                   | [Export to other tools](/guide/publish/generators)               |
 
 HTML navigation links accept relative URLs, HTTP(S), and `mailto:`. Unsafe destinations render as
 unlinked text.
@@ -95,5 +95,5 @@ available to the projection.
 If a stylesheet uses `@example docs -` to mark examples for publication, set
 `render.exampleFilters.markdown` to `{ "labels": ["docs"], "includeUnlabeled": false }` in
 `cssdoc.json` for TypeDoc. When calling `buildCssApi` directly, pass the same filter as
-`exampleFilter`. See [example filtering](/guide/config-reference#example-filtering) for the
+`exampleFilter`. See [example filtering](/reference/project/config#example-filtering) for the
 matching rules and the other output surfaces.

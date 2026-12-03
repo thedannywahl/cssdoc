@@ -51,7 +51,7 @@ export default {
 ```
 
 Run `npx stylelint button.css`. For Vue files or tagged templates, see
-[embedded CSS lint setup](/guide/embedded-css-support#linting).
+[embedded CSS lint setup](/reference/project/embedded-css-support#linting).
 
 ## Add cssdoc to ESLint
 
@@ -65,7 +65,7 @@ export default [...cssdoc.configs.recommended];
 ```
 
 Run `npx eslint button.css`. To check the classes used in HTML or JSX, see
-[consumer-side class checks](/guide/lint-reference#class-usage).
+[consumer-side class checks](/reference/project/lint#class-usage).
 
 The recommended preset maps cssdoc error and warning diagnostics to matching ESLint severities.
 Set individual cssdoc rule severities in `cssdoc.json`. The former `strict` and `relaxed` presets
@@ -144,5 +144,5 @@ To require summaries, add this to `cssdoc.json` beside your stylesheet:
 ```
 
 Remove the description after `@component button` and rerun your linter to see the error.
-See [lint settings](/guide/config-reference#lint-rules) for per-file overrides and
-[lint checks](/guide/lint-reference) for rules and suppression directives.
+See [lint settings](/reference/project/config#lint-rules) for per-file overrides and
+[lint checks](/reference/project/lint) for rules and suppression directives.
