@@ -133,7 +133,7 @@
     "threshold": 1,
     // Fingerprint-specific exceptions are reviewed against current clone evidence.
     // Remove stale entries and never replace them with broad path-based ignores.
-    // See docs/fallow-adoption.md for the full review of each finding.
+    // See .agents/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
       // Current and archived examples retain independently authored, release-specific inputs.
       "dup:ab597dd4:4",

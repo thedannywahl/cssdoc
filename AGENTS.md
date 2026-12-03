@@ -2,7 +2,8 @@
 
 Custom agent personas for the cssdoc workspace. Start from `CLAUDE.md` for orientation and `README.md`
 for the full package map. cssdoc is tiered like the TypeScript and CSS/HTML language services — a
-model, host-agnostic providers over it, and thin adapters.
+model, host-agnostic providers over it, and thin adapters. See `.agents/engineering-log.md` for
+previous fixes and gotchas.
 
 ## Module structure
 

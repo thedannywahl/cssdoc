@@ -28,7 +28,7 @@ export default defineConfig([
       "**/.claude/worktrees/**",
       "docs/reference/**",
       "docs/archive/0.18/reference/**",
-      "docs/internal/**",
+      ".agents/local/**",
       "servers/vscode/syntaxes/**",
       "servers/zed/target/**",
     ],

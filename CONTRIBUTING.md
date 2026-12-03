@@ -120,7 +120,7 @@ Timing deltas are advisory.
 Both analyses are uncached and exclude the advisory styling pilot. CI collects PR audit reports
 with read-only permissions; the full `check:fallow` gates still run once through `check`.
 Set `CSSDOC_FALLOW_STAGED=1` to opt into an index audit after the hook's existing staged fixes.
-See [the adoption record](./docs/fallow-adoption.md) for policy, timings, and pilot limitations.
+See [the adoption record](./.agents/fallow-adoption.md) for policy, timings, and pilot limitations.
 
 Additional `fallow:type-aware`, `fallow:similar`, `fallow:css`, `fallow:security`, and
 `fallow:flags` tasks are advisory and uncached. Build before `fallow:runtime`; it records
@@ -182,7 +182,7 @@ Classic complexity above 20 and nesting deeper than four are errors. Function le
 nonblank, noncomment lines remains advisory: fixture payloads, grammar tables, and nested registration
 callbacks aren't control-flow complexity. The required Fallow gate independently requires project
 grade A and rejects cyclomatic complexity above 20 or cognitive complexity above 15. Estimated CRAP
-remains advisory. See the [Fallow rollout](docs/fallow-adoption.md) for the measurements and policy.
+remains advisory. See the [Fallow rollout](.agents/fallow-adoption.md) for the measurements and policy.
 
 Disabled rules remain deliberate, not a waiver for existing diagnostics:
 

@@ -23,7 +23,7 @@
 .test-tmp
 .vitepress
 coverage
-docs/internal
+.agents/local
 docs/reference
 docs/public/cssdoc.schema.json
 servers/vscode/syntaxes

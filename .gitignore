@@ -17,8 +17,8 @@ docs/public/next/index.html
 # Vendored into the extension at build time from @cssdoc/tmlanguage.
 servers/vscode/syntaxes
 .DS_Store
-# Local-only agent notes and personal migration seed — never committed.
-docs/internal/
+# Local-only agent notes — never committed.
+.agents/local/
 coverage/
 .coverage-reports/
 .bench-reports/
