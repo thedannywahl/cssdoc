@@ -388,6 +388,20 @@ function parseSelectorLists(selectors: readonly string[]): {
   return { selectors: parsed, unavailable };
 }
 
+/** Normalizes one window of selector nodes. */
+function selectorWindow(
+  nodes: readonly CssNode[],
+  start: number,
+  kind: SelectorMemberKind,
+  width: number,
+): SelectorKey {
+  const candidate = nodes
+    .slice(start, start + width)
+    .map((node) => generate(node))
+    .join("");
+  return selectorKey(candidate, kind);
+}
+
 /** Builds all normalized windows for one kind and width. */
 function indexSelectorWindows(
   selectors: ReadonlyArray<Extract<CssNode, { type: "Selector" }>>,
@@ -400,11 +414,7 @@ function indexSelectorWindows(
   for (const selector of selectors) {
     const nodes = selector.children.toArray();
     for (let start = 0; start + width <= nodes.length; start++) {
-      const candidate = nodes
-        .slice(start, start + width)
-        .map((node) => generate(node))
-        .join("");
-      const key = selectorKey(candidate, kind);
+      const key = selectorWindow(nodes, start, kind, width);
       if (key.status === "valid") keys.add(key.key);
       if (key.status === "unsupported") unavailable = true;
     }
@@ -422,11 +432,7 @@ function selectorContainsKey(
   const nodes = selector.children.toArray();
   let unavailable = false;
   for (let start = 0; start + width <= nodes.length; start++) {
-    const candidate = nodes
-      .slice(start, start + width)
-      .map((node) => generate(node))
-      .join("");
-    const key = selectorKey(candidate, kind);
+    const key = selectorWindow(nodes, start, kind, width);
     if (key.status === "valid" && key.key === subject) return "found";
     if (key.status === "unsupported") unavailable = true;
   }

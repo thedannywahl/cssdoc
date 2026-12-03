@@ -212,6 +212,17 @@ export function migrateRuleSettings(
   return content;
 }
 
+/** Selects parser support and prose tag maps with their config paths. */
+function parserTagSettingMaps(
+  config: Record<string, unknown>,
+): ReadonlyArray<readonly [unknown, readonly string[]]> {
+  const prose = isRecord(config.prose) ? config.prose : {};
+  return [
+    [config.supportForTags, ["supportForTags"]],
+    [prose.tags, ["prose", "tags"]],
+  ];
+}
+
 /** Migrates legacy names in parser support, prose settings, and custom-tag aliases. */
 function migrateParserTagSettings(
   source: string,
@@ -220,11 +231,7 @@ function migrateParserTagSettings(
   issues: CssDocConfigMigrationIssue[],
 ): string {
   let content = source;
-  const prose = isRecord(config.prose) ? config.prose : {};
-  for (const [object, objectPath] of [
-    [config.supportForTags, ["supportForTags"]],
-    [prose.tags, ["prose", "tags"]],
-  ] as const) {
+  for (const [object, objectPath] of parserTagSettingMaps(config)) {
     if (isRecord(object)) {
       content = migrateParserTagKeys(content, Object.keys(object), objectPath, path, issues);
     }
@@ -328,11 +335,7 @@ function reportRemovedTagSettings(
   path: string,
   issues: CssDocConfigMigrationIssue[],
 ): void {
-  const prose = isRecord(config.prose) ? config.prose : {};
-  for (const [object, objectPath] of [
-    [config.supportForTags, ["supportForTags"]],
-    [prose.tags, ["prose", "tags"]],
-  ] as const) {
+  for (const [object, objectPath] of parserTagSettingMaps(config)) {
     if (!isRecord(object)) continue;
     reportRemovedTagObject(source, object, objectPath, path, issues);
   }

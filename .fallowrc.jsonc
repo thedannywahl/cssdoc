@@ -147,7 +147,9 @@
       // Format-specific build orchestration projects, sorts, and preflights its own pages.
       "dup:cb23876a:2",
       // packages/embedded/src/index.ts: parsing and linting project the same source into different results.
-      "dup:470d0f55:2",
+      "dup:7781ab1d:2",
+      // Separate Markdown tree walks avoid an extra parse and serve different sanitization policies.
+      "dup:7f05e679:2",
       // packages/index/src/index.ts: property and function getters return different public shapes.
       "dup:1d2cb5b7:2",
       // plugins/eslint/src/index.ts and plugins/stylelint/src/index.ts: independent config-cache lifetimes.
