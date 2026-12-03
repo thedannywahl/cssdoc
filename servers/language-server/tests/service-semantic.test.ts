@@ -3,7 +3,15 @@ import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { offsetAt, positionAt } from "../src/service-utils.ts";
 import { CssDocLanguageService } from "../src/service.ts";
+
+test("position and offset conversion agree on mixed line endings", () => {
+  const text = "one\rtwo\r\nthree\nfour";
+  for (const offset of [0, 4, 9, 15, text.length]) {
+    expect(offsetAt(text, positionAt(text, offset))).toBe(offset);
+  }
+});
 
 test("semanticTokens: extracts doc comment tags as tokens", () => {
   const docCss = `

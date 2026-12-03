@@ -78,8 +78,14 @@ export function embeddedAuthoring(
 
 /** Converts a zero-based LSP position into a document offset. */
 export function offsetAt(text: string, position: LspPosition): number {
-  const lines = text.split("\n");
   let offset = 0;
-  for (let i = 0; i < position.line && i < lines.length; i++) offset += lines[i].length + 1;
+  let line = 0;
+  const endings = new RegExp(REGEX_LINE_ENDING, "gu");
+  for (const match of text.matchAll(endings)) {
+    if (line >= position.line) break;
+    offset = match.index + match[0].length;
+    line++;
+  }
+  if (line < position.line) offset = text.length;
   return offset + position.character;
 }
