@@ -28,6 +28,7 @@ test("reports unsupported functional modifier subjects instead of a missing sele
   const diagnostics = lintModel(sourceIndex);
   expect(diagnostics.some((item) => item.rule === "invalid-surface-subject")).toBe(true);
   expect(diagnostics.some((item) => item.rule === "surface-not-found")).toBe(false);
+  expect(sourceIndex.entries[0].prose?.find(({ tag }) => tag === "modifier")?.text).toBe("Either.");
 });
 
 test("directive highlights share diagnostic syntax and ignore strings and reasons", () => {

@@ -141,6 +141,9 @@ in Markdown, HTML, or editor hovers.
 Most of these are **derived from the CSS** — the tag only adds prose. cssdoc reads the selectors and
 at-rules; you don't have to list what's already there.
 
+Document each part or modifier separately; a standalone `:is()` selector isn't a single subject.
+Functional selectors can still appear within a complex part selector.
+
 The `@modifier` example below uses the default **BEM** convention (`.base--x`). cssdoc supports other
 modifier conventions — see [modifier and state conventions](/guide/config-reference#modifierconvention).
 

@@ -3,6 +3,38 @@ import { expect, test } from "vite-plus/test";
 
 import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
 
+test("reports a functional part subject as invalid rather than missing", () => {
+  const index = createIndex(`/** @component card
+ * @part :is(.card__a, .card__b) - Either.
+ */
+.card {}
+.card__a {}
+.card__b {}`);
+  const diagnostics = lintModel(index);
+  expect(
+    diagnostics.some(({ rule, tag }) => rule === "invalid-surface-subject" && tag === "part"),
+  ).toBe(true);
+  expect(diagnostics.some(({ rule, tag }) => rule === "surface-not-found" && tag === "part")).toBe(
+    false,
+  );
+  expect(index.entries[0].prose?.find(({ tag }) => tag === "part")?.text).toBe("Either.");
+});
+
+test("accepts a functional selector in an ancestor of a part", () => {
+  const index = createIndex(`/** @component card
+ * @part :is(.card, .panel) .card__title - The title.
+ */
+.card {}
+:is(.card, .panel) .card__title {}`);
+  const diagnostics = lintModel(index);
+  expect(
+    diagnostics.some(({ rule, tag }) => rule === "invalid-surface-subject" && tag === "part"),
+  ).toBe(false);
+  expect(diagnostics.some(({ rule, tag }) => rule === "surface-not-found" && tag === "part")).toBe(
+    false,
+  );
+});
+
 test("reports an undocumented selector-derived part and offers a doc scaffold", () => {
   const index = createIndex("/** @component card */\n.card {}\n.card__title {}", {
     file: "card.css",

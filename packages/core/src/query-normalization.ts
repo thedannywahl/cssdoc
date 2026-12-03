@@ -159,7 +159,7 @@ function normalizeSupportsFeature(node: Extract<CssNode, { type: "FeatureFunctio
   if (asciiLower(ident.decode(node.feature)) !== "selector" || node.value.type !== "Selector") {
     return false;
   }
-  const selector = selectorKey(generate(node.value), "part");
+  const selector = selectorKey(generate(node.value), "wrapper");
   if (selector.status !== "valid") return false;
   const normalized = parse(selector.key, { context: "selector" });
   if (normalized.type !== "Selector") return false;

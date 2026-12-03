@@ -102,7 +102,7 @@ function scopeComponent(
   const selectors: string[] = [];
   for (const selector of list.children) {
     if (selector.type !== "Selector") return { status: "unsupported" };
-    const key = selectorKey(generate(selector), "part");
+    const key = selectorKey(generate(selector), "wrapper");
     if (key.status !== "valid") return key;
     selectors.push(key.key);
   }
@@ -250,6 +250,16 @@ function isSimpleStateSelector(node: CssNode | null | undefined): boolean {
   );
 }
 
+/** A bare `:is()` can refer to multiple members rather than one part. */
+function isStandaloneIsSelector(ast: Extract<CssNode, { type: "Selector" }>): boolean {
+  const { first } = ast.children;
+  return (
+    ast.children.size === 1 &&
+    first?.type === "PseudoClassSelector" &&
+    asciiLower(ident.decode(first.name)) === "is"
+  );
+}
+
 /** Checks selector structure allowed for the requested member kind. */
 function validSelectorShape(
   ast: Extract<CssNode, { type: "Selector" }>,
@@ -257,6 +267,7 @@ function validSelectorShape(
 ): boolean {
   const { first } = ast.children;
   if (kind === "modifier") return ast.children.size === 1 && isSimpleModifierSelector(first);
+  if (kind === "part" && isStandaloneIsSelector(ast)) return false;
   if (kind === "pseudo-element") {
     return ast.children.size === 1 && first?.type === "PseudoElementSelector" && !first.children;
   }

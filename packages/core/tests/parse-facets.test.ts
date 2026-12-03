@@ -3,6 +3,12 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
+import { scopeKey, supportsKey } from "../src/selectors.ts";
+
+test("functional selectors remain valid in scope and supports queries", () => {
+  expect(scopeKey("(:is(.card, .panel))").status).toBe("valid");
+  expect(supportsKey("selector(:is(.card, .panel))").status).toBe("valid");
+});
 
 test("collects nested record boundaries without mixing their CSS", () => {
   const entries = parseCssDocs(`/** @component before */ .before {}
