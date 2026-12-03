@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { ampStaysAtScope } from "../src/parse-scope.ts";
+import { ampStaysAtScope } from "../../src/parse/scope.ts";
 
 test.each([
   ['&[data-mode="a > b"]', true],

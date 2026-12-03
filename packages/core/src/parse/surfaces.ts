@@ -9,13 +9,13 @@ import {
   EQUALS_CHAR,
 } from "@cssdoc/regex";
 
-import type { InlineCommentMode } from "./configuration.ts";
+import type { InlineCommentMode } from "../configuration.ts";
 import {
   deriveSelectorName,
   splitModifierArg,
   type DocModifier,
   type ParsedDoc,
-} from "./grammar.ts";
+} from "../grammar.ts";
 import type {
   CssCondition,
   CssModifier,
@@ -24,20 +24,20 @@ import type {
   CssState,
   CssTokenConsumed,
   StructureNode,
-} from "./model.ts";
-import type { ModifierMatcher } from "./modifier.ts";
-import { requiredCapture, unquote, type Collected } from "./parse-collectors.ts";
-import { selectorPartName } from "./part-identity.ts";
-import { parseCssDocPropertyName } from "./property-name.ts";
-import { queryKey, supportsKey } from "./query-normalization.ts";
-import { parseReference } from "./reference.ts";
+} from "../model.ts";
+import type { ModifierMatcher } from "../modifier.ts";
+import { selectorPartName } from "../part-identity.ts";
+import { parseCssDocPropertyName } from "../property-name.ts";
+import { queryKey, supportsKey } from "../query-normalization.ts";
+import { parseReference } from "../reference.ts";
 import {
   matchSelectorSubject,
   modifiersMatchingSelector,
   scopeKey,
   selectorKey,
   type SelectorSubjectMatcher,
-} from "./selector-normalization.ts";
+} from "../selector-normalization.ts";
+import { requiredCapture, unquote, type Collected } from "./collectors.ts";
 
 /**
  * Combine a member's authored tag prose with an inline `/* … *\/` comment, per the configured

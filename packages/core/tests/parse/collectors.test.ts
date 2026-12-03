@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
-import { CssDocConfiguration } from "../src/configuration.ts";
-import { parseCssDocs } from "../src/parse.ts";
+import { CssDocConfiguration } from "../../src/configuration.ts";
+import { parseCssDocs } from "../../src/parse.ts";
 
 test("an inline /* */ comment above a rule becomes the modifier's description (default append)", () => {
   const [alert] = parseCssDocs(

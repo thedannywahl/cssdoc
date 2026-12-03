@@ -16,9 +16,9 @@ import {
 } from "@cssdoc/regex";
 import type { ChildNode, Comment } from "postcss";
 
-import type { InlineCommentMode } from "./configuration.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { stripCommentFraming } from "./grammar.ts";
+import type { InlineCommentMode } from "../configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { stripCommentFraming } from "../grammar.ts";
 import type {
   CssAnimation,
   CssCondition,
@@ -31,29 +31,24 @@ import type {
   CssScope,
   CssSourceSpan,
   CssState,
-} from "./model.ts";
-import type { ModifierMatcher } from "./modifier.ts";
-import {
-  ampStaysAtScope,
-  neutralizeAmp,
-  scopeMatchesBase,
-  scopePreludeBase,
-} from "./parse-scope.ts";
+} from "../model.ts";
+import type { ModifierMatcher } from "../modifier.ts";
+import { ampStaysAtScope, neutralizeAmp, scopeMatchesBase, scopePreludeBase } from "./scope.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches the shared prefix for CSS custom-function names. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Captures a custom function's parameter list. */
 const PARAMETERS = /^[^(]*\((?<parameters>[^)]*)\)/u as NamedRegExp<
-  LocalCaptureNames["parse-collectors.PARAMETERS"]
+  LocalCaptureNames["parse/collectors.PARAMETERS"]
 >;
 /** Captures the return type from custom function parameters. */
 const RETURNS = /\breturns\s(?<result>.+)$/iu as NamedRegExp<
-  LocalCaptureNames["parse-collectors.RETURNS"]
+  LocalCaptureNames["parse/collectors.RETURNS"]
 >;
 /** Captures the replacement selector from an inline deprecation comment. */
 const DEPRECATED = /@deprecated.*?use\s+(?<reference>\.[\w-]+|\[[^\]]*\])/u as NamedRegExp<
-  LocalCaptureNames["parse-collectors.DEPRECATED"]
+  LocalCaptureNames["parse/collectors.DEPRECATED"]
 >;
 /** Recognizes TODO markers in inline comments. */
 const TODO: RegExp = /(?:^|\s)@todo\b/u;
@@ -107,7 +102,7 @@ export interface Collected {
 function parseInlineRefs(text: string): { refs: number[]; annotations: Map<number, string> } {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const INLINE_REF = /@ref\s+(?<number>\d+)\.?\s*(?<description>[^\n]*)/gu as NamedRegExp<
-    LocalCaptureNames["parse-collectors.INLINE_REF"]
+    LocalCaptureNames["parse/collectors.INLINE_REF"]
   >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const refs: number[] = [];
@@ -134,7 +129,7 @@ function addCondition(acc: Collected, condition: CssCondition): void {
 function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const PARAMETER = /(?<name>--[\w-]+)/gu as NamedRegExp<
-    LocalCaptureNames["parse-collectors.PARAMETER"]
+    LocalCaptureNames["parse/collectors.PARAMETER"]
   >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const params = node.params.trim();
@@ -221,7 +216,7 @@ function collectComment(
 function collectConsumedTokens(value: string, acc: Collected): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const VAR = /var\(\s*(?<name>--[A-Za-z][\w\-]*)/gu as NamedRegExp<
-    LocalCaptureNames["parse-collectors.VAR"]
+    LocalCaptureNames["parse/collectors.VAR"]
   >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   for (let match = VAR.exec(value); match; match = VAR.exec(value)) {

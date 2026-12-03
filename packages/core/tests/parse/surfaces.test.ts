@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { parseCssDocs } from "../src/parse.ts";
+import { parseCssDocs } from "../../src/parse.ts";
 
 test("authored replacement metadata sets the modifier's canonical", () => {
   const [comp] = parseCssDocs(

@@ -38,7 +38,7 @@ import type {
   ParseOptions,
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
-import { collect, type Collected } from "./parse-collectors.ts";
+import { collect, type Collected } from "./parse/collectors.ts";
 import {
   mergeAuthoredModifiers,
   mergeAuthoredRelationships,
@@ -52,7 +52,7 @@ import {
   mergeScopeDescriptions,
   entryConsumedTokens,
   applyWrapperDescriptions,
-} from "./parse-surfaces.ts";
+} from "./parse/surfaces.ts";
 import { segmentCssDocRecords } from "./record-segments.ts";
 import {
   createSelectorSubjectMatcher,
@@ -707,6 +707,6 @@ export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEnt
     : resolveDocumentationInheritance(entries, configuration);
 }
 
-export { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "./parse-scope.ts";
+export { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "./parse/scope.ts";
 
-export { containsStyleRule, readCssPropertyDescriptors } from "./parse-collectors.ts";
+export { containsStyleRule, readCssPropertyDescriptors } from "./parse/collectors.ts";

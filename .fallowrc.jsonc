@@ -247,9 +247,9 @@
         "patterns": [
           "packages/core/src/index.ts",
           "packages/core/src/parse.ts",
-          "packages/core/src/parse-scope.ts",
-          "packages/core/src/parse-collectors.ts",
-          "packages/core/src/parse-surfaces.ts",
+          "packages/core/src/parse/scope.ts",
+          "packages/core/src/parse/collectors.ts",
+          "packages/core/src/parse/surfaces.ts",
           "packages/core/src/inheritance.ts",
           "packages/core/src/compile.ts",
           "packages/core/src/full-grammar.ts",

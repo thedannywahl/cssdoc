@@ -1,7 +1,7 @@
 import { DOT_CHAR, type NamedRegExp } from "@cssdoc/regex";
 import { parse as parseSelector } from "css-tree";
 
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 
 /** Matches an opening parenthesis at the start of an `@scope` prelude. */
 const OPEN_PAREN: RegExp = /^\(/u;
@@ -10,7 +10,7 @@ const CLOSE_PAREN: RegExp = /\)$/u;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses a simple class selector from an `@scope` prelude. */
 const SCOPE_CLASS = /^\.(?<name>[\w-]+)$/u as NamedRegExp<
-  LocalCaptureNames["parse-scope.SCOPE_CLASS"]
+  LocalCaptureNames["parse/scope.SCOPE_CLASS"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /**
