@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { writeReleaseChannel } from "./release-channel.mts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 import { syncReadmeLinks } from "./sync-readme-links.mts";
+import { syncRuleDocsUrl } from "./sync-rule-docs-url.mts";
 import { syncVsCodeVersion } from "./sync-vscode-version.mts";
 import { syncZedVersion } from "./sync-zed-version.mts";
 
@@ -23,6 +24,7 @@ const pkg: unknown = JSON.parse(readFileSync(new URL("../package.json", import.m
 /** Release version from the root package manifest, when present. */
 const version = isRecord(pkg) ? pkg.version : undefined;
 if (typeof version === "string" && version.length > 0) {
+  syncRuleDocsUrl(fileURLToPath(new URL("..", import.meta.url)), version);
   syncZedVersion(fileURLToPath(new URL("..", import.meta.url)), true);
   writeReleaseChannel(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
   await syncDocsVersion(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);

@@ -9,6 +9,7 @@ import {
   type RuleSeveritiesByTag,
 } from "@cssdoc/lint-core";
 import type { RuleSeverity } from "@cssdoc/providers";
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 
 import { isRecord, loadDocConfig, loadProject, ruleContext, type RuleContext } from "./context.ts";
 import type { RuleModule } from "./types.ts";
@@ -99,7 +100,10 @@ export function docCommentsRule(severity: "error" | "warning"): RuleModule {
   return {
     meta: {
       type: "problem",
-      docs: { description: `Report CSS documentation ${severity} diagnostics.` },
+      docs: {
+        description: `Report CSS documentation ${severity} diagnostics.`,
+        url: RULE_DOCS_BASE_URL,
+      },
       schema: [
         {
           type: "object",

@@ -32,6 +32,7 @@
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/providers-020": "npm:@cssdoc/providers@0.20.1",
     "@cssdoc/regex": "workspace:*",
+    "@cssdoc/rules": "workspace:*",
     "@cssdoc/tmlanguage": "workspace:*",
     "@eslint/markdown": "catalog:docs",
     "@pantoken/css": "catalog:docs",

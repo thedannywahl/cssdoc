@@ -25,6 +25,7 @@ import {
   lintCssDocs,
   lintOptionsForFile,
 } from "@cssdoc/lint-core";
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 import stylelint, { type Rule } from "stylelint";
 
 /** Retains Stylelint's typed plugin factory for the default export. */
@@ -46,9 +47,9 @@ export const messages: Record<string, (message: string) => string> = utils.ruleM
 });
 
 /** Documentation metadata attached to the Stylelint rule. */
-export const meta = {
+export const meta: { url: string } = {
   /** URL for the rule's documentation. */
-  url: "https://cssdoc.dev",
+  url: RULE_DOCS_BASE_URL,
 };
 
 /**

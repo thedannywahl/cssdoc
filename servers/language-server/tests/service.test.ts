@@ -4,6 +4,7 @@ import * as indexApi from "@cssdoc/index";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { lintCssDocs } from "@cssdoc/lint-core";
 import { DEFAULT_RULE_SEVERITIES, resolveRuleSeverities } from "@cssdoc/providers";
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 import { expect, test, vi } from "vite-plus/test";
 
 import { hoverPlaintext } from "../src/plaintext.ts";
@@ -181,6 +182,7 @@ test("CSS diagnostics match lint-core for authoring, values, and directives", ()
   service.setRuleSeverities(resolveRuleSeverities(rules));
   const expected = lintCssDocs(source, { rules }).map((diagnostic) => ({
     code: diagnostic.rule,
+    codeDescription: { href: `${RULE_DOCS_BASE_URL}#${diagnostic.rule}` },
     message: diagnostic.message,
     severity: diagnostic.severity === "error" ? 1 : 2,
     range: diagnostic.span

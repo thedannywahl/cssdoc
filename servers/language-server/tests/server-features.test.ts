@@ -1,10 +1,11 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
+import { ruleDocsUrl } from "@cssdoc/rules/docs";
 import { expect, test, vi } from "vite-plus/test";
 import {
   createMessageConnection,
@@ -24,6 +25,43 @@ import {
 
 const waitForDiagnostics = (uris: string[], previous: number) =>
   vi.waitFor(() => expect(uris.length).toBeGreaterThan(previous), { timeout: 10_000 });
+
+async function waitForSettingsRegistration(
+  configurations: unknown[],
+  registrations: unknown[],
+  uri: string,
+): Promise<void> {
+  await vi.waitFor(() => {
+    expect(configurations.length).toBeGreaterThan(0);
+    expect(JSON.stringify(registrations)).toContain(
+      '"method":"workspace/didChangeConfiguration","registerOptions":{}',
+    );
+  });
+  expect(configurations[0]).toEqual({ items: [{ scopeUri: uri, section: "cssdoc" }] });
+}
+
+function addNestedConfig(dir: string): void {
+  mkdirSync(join(dir, "nested"));
+  writeFileSync(
+    join(dir, "nested", "cssdoc.json"),
+    '{"configVersion": 1, "sources": ["nested-only/**/*.scss"]}',
+  );
+}
+
+async function changeWorkspaceFolders(
+  client: ReturnType<typeof createMessageConnection>,
+  uri: string,
+): Promise<void> {
+  await client.sendNotification("workspace/didChangeWorkspaceFolders", {
+    event: {
+      removed: [{ uri, name: "root" }],
+      added: [
+        { uri, name: "root" },
+        { uri: "https://example.test/workspace", name: "remote" },
+      ],
+    },
+  });
+}
 
 test("the source server handles LSP requests and document lifecycle over streams", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
@@ -124,16 +162,22 @@ test("the source server applies workspace settings and registers watchers", asyn
   );
   const configurations: unknown[] = [];
   const registrations: unknown[] = [];
+  const watcherRegistrations: string[] = [];
   const messages: string[] = [];
+  let providerDiscovery = false;
   client.onNotification("window/logMessage", (params: { message: string }) => {
     messages.push(params.message);
   });
   client.onRequest("workspace/configuration", (params) => {
     configurations.push(params);
-    return [{ editor: { providerDiscovery: false } }];
+    return [{ editor: { providerDiscovery } }];
   });
   client.onRequest("client/registerCapability", (params) => {
     registrations.push(params);
+    const text = JSON.stringify(params);
+    if (text.includes('"method":"workspace/didChangeWatchedFiles"')) {
+      watcherRegistrations.push(text);
+    }
     return null;
   });
   client.onRequest("client/unregisterCapability", () => null);
@@ -145,6 +189,7 @@ test("the source server applies workspace settings and registers watchers", asyn
       capabilities: {
         workspace: {
           configuration: true,
+          didChangeConfiguration: { dynamicRegistration: true },
           workspaceFolders: true,
           didChangeWatchedFiles: {
             dynamicRegistration: true,
@@ -154,25 +199,23 @@ test("the source server applies workspace settings and registers watchers", asyn
       },
     });
     await client.sendNotification("initialized", {});
+    await waitForSettingsRegistration(configurations, registrations, uri);
     await vi.waitFor(() => {
-      expect(configurations.length).toBeGreaterThan(0);
-      expect(registrations.length).toBeGreaterThan(0);
+      expect(watcherRegistrations.length).toBeGreaterThan(1);
+      expect(watcherRegistrations.at(-1)).not.toContain("nested-only/**/*.scss");
     });
-    const watcherRegistration = JSON.stringify(registrations);
+    const watcherRegistration = watcherRegistrations.at(-1);
     expect(watcherRegistration).toContain("components/**/*.vue");
     expect(watcherRegistration).toContain("**/cssdoc.json");
-    expect(watcherRegistration).not.toContain("**/*.{css,scss,less,vue");
-    await client.sendNotification("workspace/didChangeConfiguration", { settings: {} });
+    addNestedConfig(dir);
+    providerDiscovery = true;
+    await client.sendNotification("workspace/didChangeConfiguration", { settings: null });
     await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(1));
-    await client.sendNotification("workspace/didChangeWorkspaceFolders", {
-      event: {
-        removed: [{ uri, name: "root" }],
-        added: [
-          { uri, name: "root" },
-          { uri: "https://example.test/workspace", name: "remote" },
-        ],
-      },
-    });
+    await vi.waitFor(
+      () => expect(watcherRegistrations.at(-1)).toContain("nested/nested-only/**/*.scss"),
+      { timeout: 10_000 },
+    );
+    await changeWorkspaceFolders(client, uri);
     await vi.waitFor(() => expect(configurations.length).toBeGreaterThan(2));
     await vi.waitFor(() =>
       expect(messages.some((message) => message.includes("non-file workspace"))).toBe(true),
@@ -181,12 +224,12 @@ test("the source server applies workspace settings and registers watchers", asyn
   } finally {
     disposeServer(client, dir);
   }
-});
+}, 15_000);
 
-test("the source server handles non-file documents and invalid pushed configuration", async () => {
+test("the source server ignores pushed settings and retains initialization options", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
   const file = join(dir, "card.css");
-  const css = "/** @component card - A card.\n */\n.card {}";
+  const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -194,10 +237,6 @@ test("the source server handles non-file documents and invalid pushed configurat
     new StreamMessageReader(transport.streams.output),
     new StreamMessageWriter(transport.streams.input),
   );
-  const messages: string[] = [];
-  client.onNotification("window/logMessage", (params: { message: string }) => {
-    messages.push(params.message);
-  });
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -207,14 +246,8 @@ test("the source server handles non-file documents and invalid pushed configurat
       capabilities: {},
     });
     await client.sendNotification("initialized", {});
-    await client.sendNotification("workspace/didChangeConfiguration", { settings: "invalid" });
-    await vi.waitFor(() =>
-      expect(
-        messages.some((message) => message.includes("Client settings must be an object")),
-      ).toBe(true),
-    );
     await client.sendNotification("workspace/didChangeConfiguration", {
-      settings: { cssdoc: { hover: { detail: "compact" } } },
+      settings: { cssdoc: { hover: { detail: "full" } } },
     });
     const uri = "untitled:card.css";
     await client.sendNotification("textDocument/didOpen", {
@@ -222,10 +255,11 @@ test("the source server handles non-file documents and invalid pushed configurat
     });
     const hover = await client.sendRequest<{ contents: { kind: string; value: string } }>(
       "textDocument/hover",
-      { textDocument: { uri }, position: { line: 2, character: 2 } },
+      { textDocument: { uri }, position: { line: 3, character: 2 } },
     );
     expect(hover.contents.kind).toBe("plaintext");
     expect(hover.contents.value).toContain("A card.");
+    expect(hover.contents.value).not.toContain("Full-only remarks.");
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -530,7 +564,11 @@ test("the source server refreshes diagnostics after config changes with a docume
     });
     await vi.waitFor(() => {
       expect(latest?.diagnostics).toContainEqual(
-        expect.objectContaining({ code: "missing-summary", severity: 1 }),
+        expect.objectContaining({
+          code: "missing-summary",
+          severity: 1,
+          codeDescription: { href: ruleDocsUrl("missing-summary") },
+        }),
       );
     });
 

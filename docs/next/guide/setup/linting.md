@@ -28,6 +28,9 @@ The ESLint and Stylelint adapters use the same project and overlay the current C
 embedded fragment or a file outside the selected sources has an incomplete reference scope, as does a
 file without a config.
 
+ESLint and Stylelint messages include a `[rule-id]` prefix for catalog diagnostics. Find that ID in
+the [lint rule reference](/reference/project/lint) for the rule's description and default severity.
+
 For scripts and CI, `cssdoc lint` requires at least one path or glob and doesn't prompt. Use
 `--format pretty|json|github` to choose output, `--quiet` to omit warnings, `--max-warnings <n>`
 to set a warning limit, and `--fix` for deterministic doc-scaffold fixes. Errors or an exceeded
@@ -71,6 +74,11 @@ The recommended preset maps cssdoc error and warning diagnostics to matching ESL
 Set individual cssdoc rule severities in `cssdoc.json`. The former `strict` and `relaxed` presets
 were removed; use `recommended` with your chosen cssdoc severities instead. If you configure
 `cssdoc/doc-errors` and `cssdoc/doc-warnings` manually, give both rules identical options.
+
+### Require component docs
+
+The optional ESLint-only `cssdoc/require-component-docs` rule reports component-like selectors that
+lack a doc comment. Configure its `pattern` and `skipUtilities` options to match your naming scheme.
 
 For a manual flat config, enable both severity rules on the CSS language:
 

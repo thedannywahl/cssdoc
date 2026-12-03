@@ -21,6 +21,14 @@ vp run smoke:consumer # build, pack, and test an isolated consumer installation
 The [example projects](examples/) each contain a stylesheet and a `cssdoc.json` or `cssdoc.jsonc`
 with its source list. The docs playground uses the same files, and stable releases snapshot them.
 
+### Adding a lint rule
+
+Add the ID, default severity, applicability, and category to the catalog in
+[`@cssdoc/rules`](packages/rules/). Add its description to the matching category definition, then
+cover passing and failing inputs in provider tests. Implement the diagnostic in the appropriate
+provider aspect; adapters should forward it rather than duplicate its logic. Keep descriptions safe
+for VitePress, and use the shared rule ID in diagnostics.
+
 The [basic consumer fixture](fixtures/consumers/basic) exercises the installed umbrella parser,
 `@cssdoc/core/lite`, public TypeScript declarations, CLI, and Stylelint adapter. `smoke:consumer`
 rebuilds its package dependency closure without task caching, packs with `vp pm pack`, and installs

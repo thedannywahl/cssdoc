@@ -7,6 +7,7 @@ import { CssDocIndex } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { checkClassUsage, resolveRuleSeverities, type RuleSeverities } from "@cssdoc/providers";
 import { WHITESPACE_RUN } from "@cssdoc/regex";
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 import type { JSSyntaxElement } from "eslint";
 
 import { loadDocConfig, loadProject, ruleContext } from "./context.ts";
@@ -203,7 +204,10 @@ function jsxElementUsageDiagnostics(
 export const validClassUsage: RuleModule = {
   meta: {
     type: "problem",
-    docs: { description: "Check that applied CSS classes/modifiers match the documented surface." },
+    docs: {
+      description: "Check that applied CSS classes/modifiers match the documented surface.",
+      url: RULE_DOCS_BASE_URL,
+    },
     schema: [],
   },
   create(rawContext): Record<string, (node: JSSyntaxElement) => void> {

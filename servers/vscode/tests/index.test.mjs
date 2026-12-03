@@ -61,6 +61,7 @@ test("activates the IPC client and formats CSS comments on document changes", as
   expect(mocks.appendLine).toHaveBeenCalledWith("Bundled CSS language server: 1.0.0-beta.1");
   expect(mocks.clients[0].args[2].run.module).toBe("/extension/dist/server.mjs");
   expect(mocks.clients[0].args[3].initializationOptions.hoverPresentation).toBe("vscode");
+  expect(mocks.clients[0].args[3].synchronize?.configurationSection).toBeUndefined();
   expect(context.subscriptions).toEqual([dispose]);
 
   const document = {

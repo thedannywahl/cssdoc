@@ -21,6 +21,7 @@
     "@codemirror/language": "catalog:",
     "@commitlint/cli": "catalog:root",
     "@commitlint/config-conventional": "catalog:root",
+    "@cssdoc/rules": "workspace:*",
     "@e18e/eslint-plugin": "catalog:root",
     "@eslint-community/regexpp": "catalog:root",
     "@eslint/json": "catalog:root",

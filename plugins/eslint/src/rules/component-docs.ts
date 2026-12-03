@@ -1,3 +1,4 @@
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 import type { JSSyntaxElement } from "eslint";
 
 import { isRecord, ruleContext } from "./context.ts";
@@ -45,7 +46,13 @@ function isRuleDocumented(docComment: string, skipUtilities: boolean): boolean {
 export const requireComponentDocs: RuleModule = {
   meta: {
     type: "suggestion",
-    docs: { description: "Require @component documentation for component-like selectors." },
+    docs: {
+      description: "Require @component documentation for component-like selectors.",
+      url: RULE_DOCS_BASE_URL.replace(
+        "/reference/project/lint",
+        "/guide/setup/linting#require-component-docs",
+      ),
+    },
     schema: [
       {
         type: "object",

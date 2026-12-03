@@ -354,6 +354,11 @@
         ],
       },
       {
+        "name": "rules",
+        "patterns": ["packages/rules/src/**"],
+        "publicFiles": ["packages/rules/src/index.ts", "packages/rules/src/docs.ts"],
+      },
+      {
         "name": "spec",
         "patterns": ["packages/spec/src/**"],
         "publicFiles": ["packages/spec/src/index.ts"],
@@ -541,10 +546,11 @@
     ],
     "rules": [
       { "from": "regex", "allow": [] },
+      { "from": "rules", "allow": [] },
       { "from": "spec", "allow": [] },
-      { "from": "core-shared", "allow": ["core-internal", "regex", "spec"] },
-      { "from": "core-internal", "allow": ["core-shared", "regex", "spec"] },
-      { "from": "core-lite", "allow": ["core-shared", "core-internal", "regex", "spec"] },
+      { "from": "core-shared", "allow": ["core-internal", "regex", "rules", "spec"] },
+      { "from": "core-internal", "allow": ["core-shared", "regex", "rules", "spec"] },
+      { "from": "core-lite", "allow": ["core-shared", "core-internal", "regex", "rules", "spec"] },
       {
         "from": "core-full",
         "allow": ["core-lite", "core-shared", "core-internal", "regex", "spec"],
@@ -558,6 +564,7 @@
           "config-migration",
           "config-project",
           "regex",
+          "rules",
           "spec",
         ],
       },
@@ -577,13 +584,14 @@
           "lint-core",
           "providers",
           "regex",
+          "rules",
           "spec",
         ],
       },
       { "from": "index", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
       {
         "from": "providers",
-        "allow": ["core-lite", "core-shared", "core-full", "index", "regex", "spec"],
+        "allow": ["core-lite", "core-shared", "core-full", "index", "regex", "rules", "spec"],
       },
       { "from": "dialects", "allow": ["core-lite", "core-shared", "core-full", "regex"] },
       {
@@ -601,7 +609,7 @@
       },
       {
         "from": "lint-core",
-        "allow": ["core-lite", "core-shared", "core-full", "index", "providers"],
+        "allow": ["core-lite", "core-shared", "core-full", "index", "providers", "rules"],
       },
       {
         "from": "facade",
@@ -623,6 +631,7 @@
           "dtcg",
           "vscode-data",
           "regex",
+          "rules",
           "spec",
         ],
       },
@@ -684,6 +693,7 @@
           "index",
           "lint-core",
           "providers",
+          "rules",
         ],
       },
       {
@@ -698,6 +708,7 @@
           "lint-core",
           "providers",
           "regex",
+          "rules",
         ],
       },
       {
@@ -713,6 +724,7 @@
           "dialects",
           "embedded",
           "regex",
+          "rules",
         ],
       },
       { "from": "vscode-client", "allow": ["regex"] },
@@ -742,6 +754,7 @@
           "dtcg",
           "vscode-data",
           "regex",
+          "rules",
           "spec",
           "typedoc",
           "cssdoc-codemirror",
@@ -784,6 +797,7 @@
           "grammarkdown-codemirror",
           "grammarkdown-tmlanguage",
           "regex",
+          "rules",
           "spec",
           "docs",
         ],

@@ -12,6 +12,7 @@ import { CssDocConfigFile, loadProject } from "@cssdoc/config";
 import { createIndex } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
+import { isRuleId } from "@cssdoc/rules";
 import { Linter } from "eslint";
 import stylelint from "stylelint";
 import { expect, test } from "vite-plus/test";
@@ -374,6 +375,9 @@ test.each([...FIXTURES, SCOPED_FIXTURE, EXTENDS_FIXTURE, OVERRIDES_FIXTURE])(
   async (fixture) => {
     const eslintDiagnostics = sortDiagnostics(runEslint(fixture));
     const stylelintDiagnostics = sortDiagnostics(await runStylelint(fixture));
+    for (const diagnostic of [...eslintDiagnostics, ...stylelintDiagnostics]) {
+      expect(isRuleId(diagnostic.rule)).toBe(true);
+    }
     expect(stylelintDiagnostics).toEqual(eslintDiagnostics);
   },
 );

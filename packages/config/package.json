@@ -41,6 +41,7 @@
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
+    "@cssdoc/rules": "workspace:*",
     "ajv": "catalog:",
     "arktype": "catalog:",
     "jsonc-parser": "catalog:",

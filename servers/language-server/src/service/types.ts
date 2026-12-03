@@ -80,6 +80,8 @@ export interface LspDiagnostic {
   severity: 1 | 2;
   /** Rule identifier, when available. */
   code?: string;
+  /** Link to documentation for a catalog diagnostic. */
+  codeDescription?: { href: string };
   /** Additional data used to create a quick fix. */
   data?: {
     /** Replacement text for the diagnostic range, when a fix is available. */

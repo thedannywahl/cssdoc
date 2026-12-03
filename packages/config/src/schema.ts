@@ -7,6 +7,8 @@
  */
 import { RULE_CATALOG } from "@cssdoc/core/lite";
 import { LOWERCASE_HYPHENATED_NAME } from "@cssdoc/regex";
+import type { RuleId } from "@cssdoc/rules";
+import { RULE_DESCRIPTIONS, ruleDocsUrl } from "@cssdoc/rules/docs";
 
 /** JSON Schema fragment for label-based example filtering. */
 const exampleFilter: Record<string, unknown> = {
@@ -35,7 +37,16 @@ const releaseStagePattern = LOWERCASE_HYPHENATED_NAME.source;
 
 /** JSON Schema fragment enumerating supported lint-rule severity overrides. */
 const ruleSeverities: Record<string, unknown> = Object.fromEntries(
-  Object.keys(RULE_CATALOG).map((name) => [name, { enum: ["off", "warn", "error", null] }]),
+  Object.keys(RULE_CATALOG)
+    .filter((name): name is RuleId => Object.hasOwn(RULE_CATALOG, name))
+    .map((name) => [
+      name,
+      {
+        enum: ["off", "warn", "error", null],
+        description: RULE_DESCRIPTIONS[name].replaceAll("`", ""),
+        markdownDescription: `${RULE_DESCRIPTIONS[name]}\n\n[Rule reference](${ruleDocsUrl(name)})`,
+      },
+    ]),
 );
 /** JSON Schema fragment for tag-keyed severity maps, including explicit reset forms. */
 const ruleSeveritiesByTag: Record<string, unknown> = {

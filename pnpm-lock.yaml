@@ -495,6 +495,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: catalog:root
         version: 21.3.0
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:packages/rules
       '@e18e/eslint-plugin':
         specifier: catalog:root
         version: 0.8.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))(oxlint@1.94.0(vite-plus@1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.65.2)(publint@0.3.25)(typescript@7.1.0-beta)(vitest@5.1.1)(yaml@2.9.1)))
@@ -655,6 +658,9 @@ importers:
       '@cssdoc/regex':
         specifier: workspace:*
         version: link:../packages/regex
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../packages/rules
       '@cssdoc/tmlanguage':
         specifier: workspace:*
         version: link:../syntaxes/cssdoc/tmlanguage
@@ -1044,6 +1050,9 @@ importers:
       '@cssdoc/regex':
         specifier: workspace:*
         version: link:../regex
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../rules
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -1105,6 +1114,9 @@ importers:
       '@cssdoc/regex':
         specifier: workspace:*
         version: link:../regex
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../rules
       '@cssdoc/spec':
         specifier: workspace:*
         version: link:../spec
@@ -1365,6 +1377,30 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
 
+  packages/rules:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(vitest@5.1.1)
+      publint:
+        specifier: 'catalog:'
+        version: 0.3.25
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.0-beta
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(playwright@1.65.2)(publint@0.3.25)(typescript@7.1.0-beta)(vitest@5.1.1)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+
   packages/spec:
     devDependencies:
       '@types/node':
@@ -1415,6 +1451,9 @@ importers:
       '@cssdoc/regex':
         specifier: workspace:*
         version: link:../../packages/regex
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
     devDependencies:
       '@eslint/css':
         specifier: 'catalog:'
@@ -1452,6 +1491,9 @@ importers:
       '@cssdoc/lint-core':
         specifier: workspace:*
         version: link:../../packages/lint-core
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1535,6 +1577,9 @@ importers:
       '@cssdoc/regex':
         specifier: workspace:*
         version: link:../../packages/regex
+      '@cssdoc/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       markdown-exit:
         specifier: 'catalog:'
         version: 2.1.3

@@ -22,6 +22,7 @@ import { resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
   DiagnosticSeverity,
+  DidChangeConfigurationNotification,
   DidChangeWatchedFilesNotification,
   FileChangeType,
   MessageType,
@@ -108,6 +109,8 @@ class LanguageServer {
   private watchWorkspaceFolders = false;
 
   private supportsConfiguration = false;
+
+  private supportsConfigurationChanges = false;
 
   private hoverFormat: "markdown" | "plaintext" = "plaintext";
 
@@ -432,6 +435,7 @@ class LanguageServer {
         message: d.message,
         severity: d.severity === 1 ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
         code: d.code,
+        codeDescription: d.codeDescription,
         data: d.data,
       }));
     void this.connection.sendDiagnostics({ uri: doc.uri, diagnostics });
@@ -564,6 +568,7 @@ class LanguageServer {
         params.capabilities.workspace?.didChangeWatchedFiles?.relativePatternSupport,
         params.capabilities.workspace?.workspaceFolders,
         params.capabilities.workspace?.configuration,
+        params.capabilities.workspace?.didChangeConfiguration?.dynamicRegistration,
       );
       this.discover();
       this.configureHoverDetail(options);
@@ -605,11 +610,13 @@ class LanguageServer {
     relativePatternSupport: boolean | undefined,
     workspaceFolders: boolean | undefined,
     configuration: boolean | undefined,
+    configurationChanges: boolean | undefined,
   ): void {
     this.watchFiles = dynamicFileWatch === true;
     this.supportsRelativePatterns = relativePatternSupport === true;
     this.watchWorkspaceFolders = workspaceFolders === true;
     this.supportsConfiguration = configuration === true;
+    this.supportsConfigurationChanges = configurationChanges === true;
   }
 
   private configureHoverDetail(options: ClientSettings): void {
@@ -655,8 +662,20 @@ class LanguageServer {
         });
       }
       void this.registerWatchers();
-      void this.requestConfiguration();
+      void this.initializeConfiguration();
     });
+  }
+
+  private async initializeConfiguration(): Promise<void> {
+    const generation = this.configurationGeneration;
+    if (this.supportsConfiguration && this.supportsConfigurationChanges) {
+      try {
+        await this.connection.client.register(DidChangeConfigurationNotification.type, {});
+      } catch (error) {
+        this.connection.console.warn(`Cannot register configuration changes: ${String(error)}`);
+      }
+    }
+    if (generation === this.configurationGeneration) await this.requestConfiguration();
   }
 
   private removeWorkspaceFolders(folders: ReadonlyArray<{ uri: string }>): void {
@@ -671,31 +690,6 @@ class LanguageServer {
       return;
     }
     if (!this.workspaceRoots.includes(path)) this.workspaceRoots.push(path);
-  }
-
-  private registerDidChangeConfiguration(): void {
-    this.connection.onDidChangeConfiguration((params) => {
-      if (this.supportsConfiguration) {
-        void this.requestConfiguration();
-        return;
-      }
-      try {
-        const settings: unknown = params.settings;
-        if (
-          settings !== null &&
-          settings !== undefined &&
-          (typeof settings !== "object" || Array.isArray(settings))
-        ) {
-          throw new TypeError("Client settings must be an object");
-        }
-        this.clientSettings = parseClientSettings(
-          settings && "cssdoc" in settings ? settings.cssdoc : undefined,
-        );
-        this.scheduleRefresh(true, undefined, true);
-      } catch (error) {
-        this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
-      }
-    });
   }
 
   private readonly documentClosed = (uri: string): void => {
@@ -780,7 +774,9 @@ class LanguageServer {
   listen(): void {
     this.registerInitialize();
     this.registerInitialized();
-    this.registerDidChangeConfiguration();
+    this.connection.onDidChangeConfiguration(() => {
+      void this.requestConfiguration();
+    });
     this.registerDocuments();
     registerFeatures(this.connection, this.documents, this.service, {
       rootFor: this.rootFor,

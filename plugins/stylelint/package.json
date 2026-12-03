@@ -33,7 +33,8 @@
   },
   "dependencies": {
     "@cssdoc/config": "workspace:*",
-    "@cssdoc/lint-core": "workspace:*"
+    "@cssdoc/lint-core": "workspace:*",
+    "@cssdoc/rules": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

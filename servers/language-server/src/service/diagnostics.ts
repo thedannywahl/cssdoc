@@ -3,6 +3,8 @@ import { resolveParser, type CssDialect, type CssParse } from "@cssdoc/dialects"
 import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import type { Diagnostic, RuleSeverities, RuleSeveritiesByTag } from "@cssdoc/providers";
+import { isRuleId } from "@cssdoc/rules";
+import { ruleDocsUrl } from "@cssdoc/rules/docs";
 
 import type { ConfigScope, LspDiagnostic, LspRange } from "./types.ts";
 
@@ -46,6 +48,7 @@ function authoringDiagnostic(d: Diagnostic, text: string, source: string): LspDi
     message: unmask(d.message, d.data?.maskedName, text, source),
     severity: d.severity === "error" ? 1 : 2,
     code: d.rule,
+    ...(isRuleId(d.rule) ? { codeDescription: { href: ruleDocsUrl(d.rule) } } : {}),
   };
 }
 

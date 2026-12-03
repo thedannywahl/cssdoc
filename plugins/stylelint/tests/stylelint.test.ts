@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { isRuleId } from "@cssdoc/rules";
 import stylelint from "stylelint";
 import { expect, test } from "vite-plus/test";
 
@@ -100,6 +101,15 @@ test("the rule reports doc-hygiene violations from lint-core", async () => {
     true,
   );
   expect(warnings.every((w) => w.rule === ruleName)).toBe(true);
+});
+
+test("catalog diagnostics start with their rule ID", async () => {
+  const warnings = await lint(CSS);
+  expect(warnings.length).toBeGreaterThan(0);
+  for (const warning of warnings) {
+    const id = /^\[([\w-]+)\]/u.exec(warning.text)?.[1];
+    expect(typeof id === "string" && isRuleId(id)).toBe(true);
+  }
 });
 
 test("the rule preserves lint-core warning severity", async () => {

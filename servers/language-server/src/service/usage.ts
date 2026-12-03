@@ -2,6 +2,8 @@ import { scanClassUsages } from "@cssdoc/embedded";
 import type { ClassUsage, CssDocIndex } from "@cssdoc/index";
 import { checkClassUsage, type RuleSeverities } from "@cssdoc/providers";
 import { HTML_QUOTED_ATTRIBUTE, NON_WHITESPACE_RUN, type NamedRegExp } from "@cssdoc/regex";
+import { isRuleId } from "@cssdoc/rules";
+import { ruleDocsUrl } from "@cssdoc/rules/docs";
 
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { rangeOf, spanFromOffsets } from "./position.ts";
@@ -64,6 +66,9 @@ function usageDiagnostic(
     message: diagnostic.message,
     severity: diagnostic.severity === "error" ? 1 : 2,
     code: diagnostic.rule,
+    ...(isRuleId(diagnostic.rule)
+      ? { codeDescription: { href: ruleDocsUrl(diagnostic.rule) } }
+      : {}),
     ...(diagnostic.rule === "deprecated-modifier" && canonical
       ? { data: { replace: canonical } }
       : {}),

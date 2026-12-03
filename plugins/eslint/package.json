@@ -38,7 +38,8 @@
     "@cssdoc/index": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
-    "@cssdoc/regex": "workspace:*"
+    "@cssdoc/regex": "workspace:*",
+    "@cssdoc/rules": "workspace:*"
   },
   "devDependencies": {
     "@eslint/css": "catalog:",

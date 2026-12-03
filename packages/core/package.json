@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@cssdoc/regex": "workspace:*",
+    "@cssdoc/rules": "workspace:*",
     "@cssdoc/spec": "workspace:*",
     "arktype": "catalog:",
     "css-tree": "catalog:",

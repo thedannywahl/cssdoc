@@ -1,3 +1,4 @@
+import { createIndex } from "@cssdoc/index";
 /**
  * Tests for @eslint/css 2.0:
  * - Preset configurations (recommended, classUsage, full)
@@ -8,6 +9,7 @@ import css from "@eslint/css";
 import { Linter } from "eslint";
 import { expect, test, vi } from "vite-plus/test";
 
+import { CssDocLanguageService } from "../../../servers/language-server/src/service.ts";
 import packageMetadata from "../package.json" with { type: "json" };
 import plugin from "../src/index.ts";
 
@@ -206,7 +208,7 @@ test("valid-custom-properties schema is properly defined", () => {
   expect(Array.isArray(schema)).toBe(true);
 });
 
-test("valid-custom-properties create function returns object with Declaration visitor", () => {
+test("valid-custom-properties create function returns a stylesheet visitor", () => {
   const rule = plugin.rules["valid-custom-properties"];
   const mockContext = {
     options: [],
@@ -217,7 +219,7 @@ test("valid-custom-properties create function returns object with Declaration vi
   };
   const visitors = rule.create(mockContext);
   expect(visitors).toBeTypeOf("object");
-  expect(visitors.Declaration).toBeTypeOf("function");
+  expect(visitors.StyleSheet).toBeTypeOf("function");
 });
 
 test("valid-custom-properties reads registrations and values from the CSS AST", () => {
@@ -229,7 +231,7 @@ test("valid-custom-properties reads registrations and values from the CSS AST", 
       @property --length { syntax: "<length>"; }
     }
     @property --count { syntax: "<number>"; }
-    .valid { --color: #fff; --length: 1.5rem; --count: 42; --length: var(--gap); }
+    .valid { --color: #fff; --length: 1.5rem; --count: 42; --length: var(--gap); width: var(--length, blue); }
   `;
   const messages = new Linter()
     .verify(
@@ -246,10 +248,39 @@ test("valid-custom-properties reads registrations and values from the CSS AST", 
     )
     .map(({ message }) => message);
   expect(messages).toEqual([
-    "Custom property --color requires a color value (syntax: <color>), got: invalid",
-    "Custom property --length requires a length value (syntax: <length>), got: invalid",
-    "Custom property --count requires a numeric value (syntax: <number>), got: invalid",
+    "[invalid-property-value] `invalid` doesn't match the declared syntax `<color>` of `--color`.",
+    "[invalid-property-value] `invalid` doesn't match the declared syntax `<length>` of `--length`.",
+    "[invalid-property-value] `invalid` doesn't match the declared syntax `<number>` of `--count`.",
+    "[invalid-fallback-value] `var(--length, …)` fallback `blue` doesn't match the declared syntax `<length>`.",
   ]);
+});
+
+test("valid-custom-properties agrees with language-server value diagnostics", () => {
+  const source = `/** @declaration properties */
+@property --color { syntax: "<color>"; inherits: false; initial-value: red; }
+@property --length { syntax: "<length>"; inherits: false; initial-value: 1px; }
+@property --count { syntax: "<number>"; inherits: false; initial-value: 1; }
+.card { --color: invalid; --length: invalid; --count: invalid; width: var(--length, blue); }`;
+  const messages = new Linter().verify(
+    source,
+    [
+      {
+        files: ["**/*.css"],
+        plugins: { css, cssdoc: plugin },
+        language: "css/css",
+        rules: { "cssdoc/valid-custom-properties": "error" },
+      },
+    ],
+    "test.css",
+  );
+  const service = new CssDocLanguageService(createIndex(source, { file: "test.css" }));
+  const diagnostics = service
+    .diagnostics(source, "css", "test.css")
+    .filter((d) => d.code === "invalid-property-value" || d.code === "invalid-fallback-value");
+  expect(messages.map((m) => m.message).sort()).toEqual(
+    diagnostics.map((d) => `[${String(d.code)}] ${d.message}`).sort(),
+  );
+  expect(messages).toHaveLength(4);
 });
 
 // ── Verify Schemas Are Complete ─────────────────────────────────────────────────
