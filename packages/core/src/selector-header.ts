@@ -1,6 +1,6 @@
 import { parse } from "css-tree";
 
-import type { ParsedDoc } from "./grammar-model.ts";
+import type { ParsedDoc } from "./grammar/model.ts";
 
 /** Resolves the first compound and top-level combinators from an authored selector AST. */
 export function resolveSelectorHeader(doc: ParsedDoc): void {

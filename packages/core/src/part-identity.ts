@@ -1,8 +1,8 @@
 import { ident, parse, type CssNode } from "css-tree";
 
 import type { CssDocConfiguration } from "./configuration.ts";
-import { deriveSelectorName, parsePartArg } from "./grammar-headers.ts";
-import type { ParsedDoc } from "./grammar-model.ts";
+import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
+import type { ParsedDoc } from "./grammar/model.ts";
 import { finalSelectorCompound } from "./structure-boundaries.ts";
 
 /** Reads the first class after the last combinator without visiting nested selector functions. */

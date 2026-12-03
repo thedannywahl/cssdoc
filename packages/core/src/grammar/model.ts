@@ -1,4 +1,4 @@
-import type { DocCommentBlock } from "./blocks.ts";
+import type { DocCommentBlock } from "../blocks.ts";
 import type {
   CssElementDeclaration,
   CssRecordKind,
@@ -7,9 +7,9 @@ import type {
   CssVisibility,
   StructureNode,
   StructureVariant,
-} from "./model.ts";
-import type { DocCommentProse } from "./prose/shared.ts";
-import type { AffectsHeader } from "./reference.ts";
+} from "../model.ts";
+import type { DocCommentProse } from "../prose/shared.ts";
+import type { AffectsHeader } from "../reference.ts";
 
 /** Record-level object-model decorators authored on the record doc comment. */
 interface DocDecorators {

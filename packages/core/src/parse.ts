@@ -23,12 +23,12 @@ import { collectDocCommentBlocks } from "./blocks.ts";
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
 import { parseElementToken } from "./element.ts";
 import { parseDocCommentBlocks } from "./full-grammar.ts";
-import { recordNameOfBlocks } from "./grammar-record.ts";
 import {
   structureSelectorOccurrences,
   type DocSurfaceDeclaration,
   type ParsedDoc,
 } from "./grammar.ts";
+import { recordNameOfBlocks } from "./grammar/record.ts";
 import { resolveDocumentationInheritance } from "./inheritance.ts";
 import type {
   CssDocEntry,

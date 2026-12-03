@@ -48,8 +48,8 @@ import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { requiredCapture } from "./grammar-captures.ts";
-import { applyExampleBlock } from "./grammar-examples.ts";
+import { requiredCapture } from "./grammar/captures.ts";
+import { applyExampleBlock } from "./grammar/examples.ts";
 import {
   SELECTOR,
   DESCRIPTION_MARKER,
@@ -59,15 +59,15 @@ import {
   removeHeaderMetadata,
   splitModifierArg,
   splitQuery,
-} from "./grammar-headers.ts";
-import type { ParsedDoc } from "./grammar-model.ts";
-import { applyCssProperty } from "./grammar-property.ts";
+} from "./grammar/headers.ts";
+import type { ParsedDoc } from "./grammar/model.ts";
+import { applyCssProperty } from "./grammar/property.ts";
 import {
   recordNameFromHeader,
   supportedBlockTag,
   type SupportedBlockTag,
-} from "./grammar-record.ts";
-import { parseStructure, parseStructureVariants, splitStructureBody } from "./grammar-structure.ts";
+} from "./grammar/record.ts";
+import { parseStructure, parseStructureVariants, splitStructureBody } from "./grammar/structure.ts";
 import { isCssIdentifier } from "./identifier.ts";
 import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
 import type { CssParse, CssRecordKind } from "./model.ts";
@@ -741,8 +741,8 @@ function applyBlockTag(
   doc.customBlocks.set(tagName, list);
 }
 
-export { recordNameOf } from "./grammar-record.ts";
-export { parseStructure, parseStructureVariants } from "./grammar-structure.ts";
+export { recordNameOf } from "./grammar/record.ts";
+export { parseStructure, parseStructureVariants } from "./grammar/structure.ts";
 
 export type {
   DocCondition,
@@ -751,13 +751,13 @@ export type {
   DocScope,
   DocSurfaceDeclaration,
   ParsedDoc,
-} from "./grammar-model.ts";
+} from "./grammar/model.ts";
 
-export { isExampleHeader } from "./grammar-examples.ts";
+export { isExampleHeader } from "./grammar/examples.ts";
 
 export {
   deriveSelectorName,
   splitModifierArg,
   splitPartArg,
   structureSelectorOccurrences,
-} from "./grammar-headers.ts";
+} from "./grammar/headers.ts";

@@ -11,18 +11,18 @@ import {
   type NamedRegExp,
 } from "@cssdoc/regex";
 
-import type { CssDocConfiguration } from "./configuration.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import type { DocModifier } from "./grammar-model.ts";
-import { isCssIdentifier } from "./identifier.ts";
-import { type scanInlineMetadata, scanSelectorHeaderMetadata, type InlineTag } from "./inline.ts";
-import type { StructureNode } from "./model.ts";
-import { analyzeDocCommentHeader, finalSelectorCompound } from "./structure-boundaries.ts";
+import type { CssDocConfiguration } from "../configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { isCssIdentifier } from "../identifier.ts";
+import { type scanInlineMetadata, scanSelectorHeaderMetadata, type InlineTag } from "../inline.ts";
+import type { StructureNode } from "../model.ts";
+import { analyzeDocCommentHeader, finalSelectorCompound } from "../structure-boundaries.ts";
+import type { DocModifier } from "./model.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures an attribute selector name before its value operator. */
 const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
-  LocalCaptureNames["grammar-headers.SELECTOR_ATTR_KEY"]
+  LocalCaptureNames["grammar/headers.SELECTOR_ATTR_KEY"]
 >;
 /** Matches leading non-word characters before an identifier. */
 const LEADING_NON_WORD: RegExp = /^\W+/u;

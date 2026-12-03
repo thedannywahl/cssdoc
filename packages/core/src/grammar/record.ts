@@ -1,15 +1,15 @@
 import type { NamedRegExp } from "@cssdoc/regex";
 
-import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
-import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
-import type { CaptureNames } from "./generated/regex-capture-names.ts";
-import { removeHeaderMetadata, splitQuery } from "./grammar-headers.ts";
-import { scanInlineMetadata } from "./inline.ts";
+import { collectDocCommentBlocks, type DocCommentBlock } from "../blocks.ts";
+import { CssDocConfiguration, type CssDocTagDefinition } from "../configuration.ts";
+import type { CaptureNames } from "../generated/regex-capture-names.ts";
+import { scanInlineMetadata } from "../inline.ts";
+import { removeHeaderMetadata, splitQuery } from "./headers.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses a block tag name and its remaining text. */
 const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
-  CaptureNames["grammar-record.BLOCK_HEADER"]
+  CaptureNames["grammar/record.BLOCK_HEADER"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Matches whitespace separating a record name from trailing text. */

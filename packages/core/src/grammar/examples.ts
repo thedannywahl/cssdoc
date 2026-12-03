@@ -6,17 +6,17 @@ import {
   type NamedRegExp,
 } from "@cssdoc/regex";
 
-import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
-import type { CssDocConfiguration } from "./configuration.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import type { ParsedDoc } from "./grammar-model.ts";
-import { scanInlineMetadata } from "./inline.ts";
+import { blockSourceRange, type DocCommentBlock } from "../blocks.ts";
+import type { CssDocConfiguration } from "../configuration.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { scanInlineMetadata } from "../inline.ts";
+import type { ParsedDoc } from "./model.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Parses an example header with labels and privacy metadata. */
 const HEADER =
   /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+\{@private\})?|\{@private\})[ \t]*)?$/u as NamedRegExp<
-    LocalCaptureNames["grammar-examples.HEADER"]
+    LocalCaptureNames["grammar/examples.HEADER"]
   >;
 /**
  * Check whether an example header contains valid labels and privacy metadata.

@@ -1,7 +1,7 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
-import { parseStructure } from "../src/grammar-structure.ts";
+import { parseStructure } from "../../src/grammar/structure.ts";
 
 test("parses scoped and nested structure references and skips invalid references", () => {
   const nodes = parseStructure(

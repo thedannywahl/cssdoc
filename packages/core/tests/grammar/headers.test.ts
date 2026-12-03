@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 
-import { splitModifierArg, splitPartArg } from "../src/grammar-headers.ts";
-import { parsePlainDocComment } from "../src/grammar.ts";
-import { scanSelectorHeaderMetadata } from "../src/inline.ts";
+import { parsePlainDocComment } from "../../src/grammar.ts";
+import { splitModifierArg, splitPartArg } from "../../src/grammar/headers.ts";
+import { scanSelectorHeaderMetadata } from "../../src/inline.ts";
 
 test("recognizes selector metadata only outside CSS strings and nested functions", () => {
   const header =

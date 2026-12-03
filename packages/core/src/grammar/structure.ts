@@ -5,10 +5,10 @@ import {
   cardinalityFromMatch,
   splitTrailingCardinality,
   STRUCTURE_CARDINALITY,
-} from "./cardinality.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { requiredCapture } from "./grammar-captures.ts";
-import type { CssParse, StructureNode, StructureVariant } from "./model.ts";
+} from "../cardinality.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import type { CssParse, StructureNode, StructureVariant } from "../model.ts";
+import { requiredCapture } from "./captures.ts";
 
 /** Matches standalone carriage returns and line feeds. */
 const LINE_ENDING: RegExp = /\r(?!\n)|\n/u;
@@ -19,40 +19,40 @@ const SELECTOR_START: RegExp = /^\s*[.#:[*&>+~]/u;
 const STRUCTURE_REF: RegExp = /^[A-Za-z][\w\-]*(?:\.[\w-]+)*$/u;
 /** Parses a profile introduced by a colon. */
 const STRUCTURE_REF_PROFILE = /^:\s*(?<profile>[\w-]+)$/u as NamedRegExp<
-  LocalCaptureNames["grammar-structure.STRUCTURE_REF_PROFILE"]
+  LocalCaptureNames["grammar/structure.STRUCTURE_REF_PROFILE"]
 >;
 /** Parses a typed structure reference and optional profile. */
 const STRUCTURE_REF_TYPED =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::(?<profile>[\w-]+))?$/u as NamedRegExp<
-    LocalCaptureNames["grammar-structure.STRUCTURE_REF_TYPED"]
+    LocalCaptureNames["grammar/structure.STRUCTURE_REF_TYPED"]
   >;
 /** Parses a custom-media structure profile. */
 const STRUCTURE_REF_CUSTOM_MEDIA = /^\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
-  LocalCaptureNames["grammar-structure.STRUCTURE_REF_CUSTOM_MEDIA"]
+  LocalCaptureNames["grammar/structure.STRUCTURE_REF_CUSTOM_MEDIA"]
 >;
 /** Parses a typed structure reference with a custom-media profile. */
 const STRUCTURE_REF_TYPED_CUSTOM_MEDIA =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)\s+\(\s*(?<profile>--[\w-]+)\s*\)$/u as NamedRegExp<
-    LocalCaptureNames["grammar-structure.STRUCTURE_REF_TYPED_CUSTOM_MEDIA"]
+    LocalCaptureNames["grammar/structure.STRUCTURE_REF_TYPED_CUSTOM_MEDIA"]
   >;
 /** Parses a structure member name and optional metadata. */
 const STRUCTURE_MEMBER =
   /^(?<name>[\w-]+)(?::(?<profile>[\w-]+))?(?:\s+(?<restricted>restricted))?$/u as NamedRegExp<
-    LocalCaptureNames["grammar-structure.STRUCTURE_MEMBER"]
+    LocalCaptureNames["grammar/structure.STRUCTURE_MEMBER"]
   >;
 /** Parses the typed form of a structure record reference. */
 const TYPED =
   /^(?:component|name|utility|declaration)\s+(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+restricted)?$/u as NamedRegExp<
-    LocalCaptureNames["grammar-structure.TYPED"]
+    LocalCaptureNames["grammar/structure.TYPED"]
   >;
 /** Parses the shorthand form of a structure record reference. */
 const SHORTHAND =
   /^(?<identifier>[\w-]+(?:\.[\w-]+)*)(?::[\w-]+)?(?:\s+restricted)?$/u as NamedRegExp<
-    LocalCaptureNames["grammar-structure.SHORTHAND"]
+    LocalCaptureNames["grammar/structure.SHORTHAND"]
   >;
 /** Matches the co-location selector marker. */
 const COLOC = /:is\((?<selector>[^,)]+)\)/u as NamedRegExp<
-  LocalCaptureNames["grammar-structure.COLOC"]
+  LocalCaptureNames["grammar/structure.COLOC"]
 >;
 
 /* oxlint-enable typescript/no-unsafe-type-assertion */

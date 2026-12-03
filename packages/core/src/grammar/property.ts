@@ -1,10 +1,10 @@
 import { LINE_ENDING as FIRST_LINE_END } from "@cssdoc/regex";
 
-import type { CssDocConfiguration } from "./configuration.ts";
-import { DESCRIPTION_MARKER } from "./grammar-headers.ts";
-import type { ParsedDoc } from "./grammar-model.ts";
-import { scanInlineMetadata } from "./inline.ts";
-import { parseCssDocPropertyName } from "./property-name.ts";
+import type { CssDocConfiguration } from "../configuration.ts";
+import { scanInlineMetadata } from "../inline.ts";
+import { parseCssDocPropertyName } from "../property-name.ts";
+import { DESCRIPTION_MARKER } from "./headers.ts";
+import type { ParsedDoc } from "./model.ts";
 
 /** Captures the content of a quoted property syntax descriptor. */
 const QUOTED_PROPERTY_SYNTAX: RegExp = /^(['"])(?<value>[\s\S]*)\1$/u;
