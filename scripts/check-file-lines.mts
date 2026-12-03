@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { extname, matchesGlob, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -256,9 +256,60 @@ export function checkLintConfig(
   }
 }
 
+/** Ensure per-file exceptions are narrow, necessary, and shrink with their files. */
+export function checkFileLineExceptions(
+  policy: ReturnType<typeof readFileLinePolicy>,
+  files: readonly string[],
+  read: (path: string) => string,
+): void {
+  const baseline = policy.overrides.filter(
+    ({ files: patterns }) =>
+      JSON.stringify(patterns) === JSON.stringify(["**/tests/**", "**/*.test.*"]) ||
+      JSON.stringify(patterns) === JSON.stringify(["**/generated/**"]),
+  );
+  for (const override of policy.overrides) {
+    if (baseline.includes(override)) continue;
+    checkFileLineException(override, baseline, policy.limit, files, read);
+  }
+}
+
+/** Check one exception against the tracked file and its applicable baseline. */
+function checkFileLineException(
+  override: ReturnType<typeof readFileLinePolicy>["overrides"][number],
+  baseline: ReturnType<typeof readFileLinePolicy>["overrides"],
+  limit: number,
+  files: readonly string[],
+  read: (path: string) => string,
+): void {
+  const matches = files.filter((file) =>
+    override.files.some((pattern) => matchesGlob(file, pattern)),
+  );
+  if (override.files.length !== 1 || matches.length !== 1 || override.files[0] !== matches[0]) {
+    throw new Error("A file-length exception must name exactly one tracked file.");
+  }
+  const file = matches[0];
+  const baseLimit = baseline.reduce(
+    (current, entry) =>
+      entry.files.some((pattern) => matchesGlob(file, pattern)) ? entry.limit : current,
+    limit,
+  );
+  const source = read(file);
+  const lines = source.length === 0 ? 0 : source.split("\n").length - Number(source.endsWith("\n"));
+  if (
+    baseLimit === 0 ||
+    lines <= baseLimit ||
+    override.limit !== Math.ceil(lines / 50) * 50 ||
+    (baseLimit === limit && lines > 1200)
+  ) {
+    throw new Error(`Invalid file-length exception for ${file}.`);
+  }
+}
+
 /** Check tracked source comments and the live Oxlint configuration. */
 export function checkFileLines(): void {
-  const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
+  const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
   const failures = files
     .filter((file) => sourceExtensions.has(extname(file)))
     .flatMap((file) => sourceSuppressions(file, readFileSync(file, "utf8")).map(() => file));
@@ -268,7 +319,9 @@ export function checkFileLines(): void {
   const lint: unknown = JSON.parse(
     execFileSync("vp", ["lint", "--print-config"], { encoding: "utf8" }),
   );
-  checkLintConfig(lint, readFileLinePolicy());
+  const policy = readFileLinePolicy();
+  checkLintConfig(lint, policy);
+  checkFileLineExceptions(policy, files, (path) => readFileSync(path, "utf8"));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -385,6 +385,20 @@ observations, not reproducible gate evidence. Focused tests prove that coverage 
 rejection preserves the files, CRAP warnings don't block, nested structural complexity
 fails while the grade stays A, and the score threshold fails independently.
 
+#### File length
+
+The shared Fallow policy sets physical-line limits of 800 for source files and 1,500 for tests.
+Generated files are exempt. Oxlint derives the same limits and severity from that policy.
+The source limit reflects the closest comparable projects' 99th percentile; tests have a higher
+limit because they grow by adding cases.
+
+No per-file exceptions are currently needed. An exception requires a documented split attempt
+showing that the remaining file is an indivisible data unit, state machine, or data-driven test,
+or that splitting it would create a cycle or widen the internal API. The guard requires one
+tracked file, a reason, a ceiling rounded to 50 lines, and a reduction when the file shrinks;
+source files over 1,200 lines can't receive an exception. File-level suppression is banned so
+exceptions remain visible and subject to the same ratchet.
+
 ## Stage 5: PR and index orchestration
 
 `vp run fallow:audit --base <sha>` runs the native new-only audit against an explicit target.

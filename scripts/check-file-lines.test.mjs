@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 
 import { expect, test } from "vite-plus/test";
 
-import { checkFileLines, checkLintConfig, sourceSuppressions } from "./check-file-lines.mts";
+import {
+  checkFileLineExceptions,
+  checkFileLines,
+  checkLintConfig,
+  sourceSuppressions,
+} from "./check-file-lines.mts";
 
 test("rejects suppression comments without confusing strings or other rules", () => {
   const source = [
@@ -74,6 +79,34 @@ test("checks severity, limits, and override order in resolved Oxlint config", ()
   expect(() => checkLintConfig(actual, policy)).not.toThrow();
   actual.overrides.reverse();
   expect(() => checkLintConfig(actual, policy)).toThrow("do not match");
+});
+
+test("ratchets exact per-file exceptions and rejects stale or broad overrides", () => {
+  const policy = {
+    severity: "error",
+    limit: 800,
+    overrides: [
+      { files: ["**/tests/**", "**/*.test.*"], limit: 1500, reason: "Tests" },
+      { files: ["**/generated/**"], limit: 0, reason: "Generated" },
+      { files: ["src/large.ts"], limit: 850, reason: "One scanner" },
+    ],
+  };
+  const files = ["src/large.ts", "src/other.ts"];
+  const read = () => "line\n".repeat(801);
+  expect(() => checkFileLineExceptions(policy, files, read)).not.toThrow();
+  policy.overrides[2].limit = 900;
+  expect(() => checkFileLineExceptions(policy, files, read)).toThrow("Invalid file-length");
+  policy.overrides[2].limit = 850;
+  expect(() => checkFileLineExceptions(policy, files, () => "line\n".repeat(800))).toThrow(
+    "Invalid file-length",
+  );
+  expect(() => checkFileLineExceptions(policy, [], read)).toThrow("exactly one tracked file");
+  policy.overrides[2].files = ["src/*.ts"];
+  expect(() => checkFileLineExceptions(policy, files, read)).toThrow("exactly one tracked file");
+  policy.overrides[2] = { files: ["src/large.ts"], limit: 1250, reason: "One scanner" };
+  expect(() => checkFileLineExceptions(policy, files, () => "line\n".repeat(1201))).toThrow(
+    "Invalid file-length",
+  );
 });
 
 test("the live tracked sources and resolved configuration pass the guard", () => {
