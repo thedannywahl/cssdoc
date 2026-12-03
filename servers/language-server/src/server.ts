@@ -27,14 +27,13 @@ import {
   FileChangeType,
   MessageType,
   ShowMessageNotification,
-  type InitializeResult,
   ProposedFeatures,
-  TextDocumentSyncKind,
   TextDocuments,
   type DidChangeWatchedFilesParams,
   createConnection,
 } from "vscode-languageserver/node";
 
+import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
 import { registerFeatures } from "./server/features.ts";
 import { documentOverrides, fsPathOf } from "./server/paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
@@ -574,7 +573,7 @@ class LanguageServer {
       this.configureHoverDetail(options);
       this.rebuild();
       return {
-        capabilities: this.serverCapabilities(),
+        capabilities: SERVER_CAPABILITIES,
       };
     });
   }
@@ -626,29 +625,6 @@ class LanguageServer {
       options.hoverSections ?? {},
       options.hoverSectionOrder,
     );
-  }
-
-  private serverCapabilities(): InitializeResult["capabilities"] {
-    return {
-      textDocumentSync: {
-        openClose: true,
-        change: TextDocumentSyncKind.Incremental,
-        save: { includeText: false },
-      },
-      completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
-      hoverProvider: true,
-      definitionProvider: true,
-      codeActionProvider: true,
-      semanticTokensProvider: {
-        legend: {
-          tokenTypes: ["keyword", "variable", "type", "comment", "decorator"],
-          tokenModifiers: ["deprecated", "modification", "optional"],
-        },
-        full: true,
-      },
-      inlayHintProvider: true,
-      workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
-    };
   }
 
   private registerInitialized(): void {
