@@ -237,6 +237,45 @@ test("migrates positional aliases alongside existing header metadata", () => {
   expect(rerun.report).toEqual(result.report);
 });
 
+test("migrates legacy parser tag settings and alias targets", () => {
+  const source = `{
+    "supportForTags": { "@cssproperty": false },
+    "prose": { "tags": { "cssproperty": "plain" } },
+    "tagDefinitions": [{ "tagName": "customProperty", "syntaxKind": "block", "aliasFor": "cssproperty" }]
+  }`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain('"@property": false');
+  expect(result.content).toContain('"property": "plain"');
+  expect(result.content).toContain('"aliasFor": "property"');
+  expect(result.report.files[0]?.issues).toEqual([]);
+  const rerun = migrateConfigText(result.content, {
+    ...migrationOptions,
+    previousFile: result.report.files[0],
+  });
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+});
+
+test("reports parser tag collisions and removed alias targets without guessing", () => {
+  const source = `{
+    "prose": { "tags": { "tokens": "plain" } },
+    "supportForTags": { "cssproperty": false, "property": true },
+    "tagDefinitions": [{ "tagName": "custom", "syntaxKind": "block", "aliasFor": "summary" }]
+  }`;
+  const result = migrateConfigText(source, migrationOptions);
+  expect(result.content).toContain('"cssproperty": false');
+  expect(result.content).toContain('"aliasFor": "summary"');
+  expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual([
+    "conflicting-declarations",
+    "ambiguous-rule-mapping",
+  ]);
+  expect(
+    result.report.files[0]?.issues.map(({ range }) =>
+      result.content.slice(range?.start, range?.end),
+    ),
+  ).toEqual(['"cssproperty"', '"summary"']);
+});
+
 test.each([
   "summary",
   "@visibility",

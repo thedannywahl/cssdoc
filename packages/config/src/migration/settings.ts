@@ -207,7 +207,88 @@ export function migrateRuleSettings(
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
   content = migrateLegacyTagSeverityKeys(content, updated, path, issues);
+  content = migrateParserTagSettings(content, updated, path, issues);
   reportRemovedTagSettings(content, updated, path, issues);
+  return content;
+}
+
+/** Migrates legacy names in parser support, prose settings, and custom-tag aliases. */
+function migrateParserTagSettings(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  let content = source;
+  const prose = isRecord(config.prose) ? config.prose : {};
+  for (const [object, objectPath] of [
+    [config.supportForTags, ["supportForTags"]],
+    [prose.tags, ["prose", "tags"]],
+  ] as const) {
+    if (isRecord(object)) {
+      content = migrateParserTagKeys(content, Object.keys(object), objectPath, path, issues);
+    }
+  }
+  return migrateTagAliases(content, config, path, issues);
+}
+
+/** Migrates or reports legacy targets in custom tag definitions. */
+function migrateTagAliases(
+  source: string,
+  config: Record<string, unknown>,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  let content = source;
+  if (!Array.isArray(config.tagDefinitions)) return content;
+  for (const [index, definition] of config.tagDefinitions.entries()) {
+    if (!isRecord(definition) || typeof definition.aliasFor !== "string") continue;
+    content = migrateTagAlias(content, definition.aliasFor, index, path, issues);
+  }
+  return content;
+}
+
+/** Migrates one alias target or reports it if no equivalent tag exists. */
+function migrateTagAlias(
+  source: string,
+  alias: string,
+  index: number,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const bare = alias.startsWith("@") ? alias.slice(1) : alias;
+  const aliasPath = ["tagDefinitions", index, "aliasFor"];
+  if (LEGACY_REMOVED_TAG_SETTINGS.has(bare.toLowerCase())) {
+    issues.push(
+      migrationIssue(
+        path,
+        "ambiguous-rule-mapping",
+        `Alias target "${alias}" was removed; review the custom tag definition.`,
+        sourceRange(source, aliasPath),
+      ),
+    );
+    return source;
+  }
+  if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) return source;
+  const replacement = LEGACY_TAG_RENAMES[bare.toLowerCase()];
+  const range = sourceRange(source, aliasPath);
+  if (!range) throw new Error(`Cannot map alias target ${JSON.stringify(alias)} in ${path}.`);
+  const value = JSON.stringify(alias.startsWith("@") ? `@${replacement}` : replacement);
+  return replaceTagSetting(source, range, value, path, issues);
+}
+
+/** Rewrites tag-map keys in place, retaining collisions for manual review. */
+function migrateParserTagKeys(
+  source: string,
+  keys: string[],
+  objectPath: readonly string[],
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  let content = source;
+  for (const key of keys) {
+    content = renameLegacyTagKey(content, key, keys, [...objectPath], path, issues);
+  }
   return content;
 }
 
@@ -358,9 +439,29 @@ function migrateLegacyTagSeverityKey(
     reportRemovedTagSetting(content, key, settingPath, path, issues);
     return content;
   }
+  return renameLegacyTagKey(
+    content,
+    key,
+    keys,
+    [...settingPath, "ruleSeveritiesByTag"],
+    path,
+    issues,
+  );
+}
+
+/** Renames a legacy tag key unless another spelling resolves to the same target. */
+function renameLegacyTagKey(
+  content: string,
+  key: string,
+  keys: string[],
+  objectPath: JSONPath,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const bare = key.startsWith("@") ? key.slice(1) : key;
   if (!Object.hasOwn(LEGACY_TAG_RENAMES, bare.toLowerCase())) return content;
   const canonical = LEGACY_TAG_RENAMES[bare.toLowerCase()];
-  const range = sourceKeyRange(content, [...settingPath, "ruleSeveritiesByTag", key]);
+  const range = sourceKeyRange(content, [...objectPath, key]);
   if (!range) throw new Error(`Cannot map tag-scoped setting ${JSON.stringify(key)} in ${path}.`);
   if (hasTagSettingConflict(keys, key, canonical)) {
     issues.push(
@@ -374,7 +475,29 @@ function migrateLegacyTagSeverityKey(
     return content;
   }
   const replacement = key.startsWith("@") ? `@${canonical}` : canonical;
-  return `${content.slice(0, range.start)}${JSON.stringify(replacement)}${content.slice(range.end)}`;
+  return replaceTagSetting(content, range, JSON.stringify(replacement), path, issues);
+}
+
+/** Keeps earlier issue ranges aligned when a tag-setting edit changes the output length. */
+function replaceTagSetting(
+  source: string,
+  range: { start: number; end: number },
+  replacement: string,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): string {
+  const delta = replacement.length - (range.end - range.start);
+  for (const [index, issue] of issues.entries()) {
+    if (!issue.range || issue.range.end <= range.start) continue;
+    if (issue.range.start < range.end) {
+      throw new Error(`A tag-setting edit overlaps a migration issue in ${path}.`);
+    }
+    issues[index] = migrationIssue(path, issue.code, issue.reason, {
+      start: issue.range.start + delta,
+      end: issue.range.end + delta,
+    });
+  }
+  return `${source.slice(0, range.start)}${replacement}${source.slice(range.end)}`;
 }
 
 /** Keeps the legacy alias rule but flags its context-dependent 1.0 scope for review. */
