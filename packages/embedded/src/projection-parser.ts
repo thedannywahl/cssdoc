@@ -7,6 +7,30 @@ interface DialectRegion {
   dialect: CssDialect;
 }
 
+/** Reject comments that would otherwise close in a later embedded region. */
+function validateRegionComment(projection: string, region: DialectRegion): void {
+  const content = projection.slice(region.start, region.end);
+  if (!content.includes("/*")) return;
+  const parse = resolveParser(region.dialect);
+  try {
+    parse(content);
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+    if (!("reason" in error) || typeof error.reason !== "string") throw error;
+    if (!error.reason.startsWith("Unclosed comment")) return;
+    const prefix = Array.from({ length: region.start }, (_, i) =>
+      projection[i] === "\n" || projection[i] === "\r" ? projection[i] : " ",
+    ).join("");
+    parse(prefix + content);
+    throw new Error("An unclosed embedded CSS comment was not reported.", { cause: error });
+  }
+}
+
+/** Checks each region before parsing the combined projection. */
+function validateRegionComments(projection: string, regions: readonly DialectRegion[]): void {
+  for (const region of regions) validateRegionComment(projection, region);
+}
+
 /** Builds one offset-preserving projection for each stylesheet dialect. */
 function dialectProjections(
   source: string,
@@ -39,10 +63,18 @@ export function createDialectProjectionParser(
 ): CssParse {
   const dialects = new Set(regions.map((region) => region.dialect));
   const parseFallback = resolveParser(fallback);
-  if (dialects.size < 2) return resolveParser(regions[0]?.dialect ?? fallback);
+  if (regions.length < 2) return resolveParser(regions[0]?.dialect ?? fallback);
+  if (dialects.size < 2) {
+    const parse = resolveParser(regions[0]?.dialect ?? fallback);
+    return (css) => {
+      if (css === projection) validateRegionComments(projection, regions);
+      return parse(css);
+    };
+  }
   const groups = dialectProjections(projection, regions);
   return (css) => {
     if (css !== projection) return parseFallback(css);
+    validateRegionComments(projection, regions);
     const roots = [...groups].map(([dialect, content]) => resolveParser(dialect)(content));
     const root = roots[0];
     for (const next of roots.slice(1)) root.append(next.nodes);

@@ -57,6 +57,17 @@ test("reports indented Sass in untitled and embedded documents", () => {
   }
 });
 
+test("reports an unclosed embedded comment at its original position", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source =
+    '😀\r\n<style lang="scss">/** @component broken</style>\r\n<style lang="scss">/** @component valid */ .valid {}</style>';
+  const diagnostic = service
+    .diagnostics(source, "vue", "/app/card.vue")
+    .find(({ code }) => code === "cssdoc-parser");
+  expect(diagnostic?.message).toContain("Unclosed comment");
+  expect(diagnostic?.range.start).toEqual({ line: 1, character: '<style lang="scss">'.length });
+});
+
 test("uses untitled preprocessor language IDs for CSS diagnostics", () => {
   const service = new CssDocLanguageService(createIndex(""));
   expect(

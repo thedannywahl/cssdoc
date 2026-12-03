@@ -83,6 +83,45 @@ test("surfaces syntax errors in the region's own dialect", () => {
   expect(() => parseCssDocsFromSource(source, { host: "html" })).toThrow(/unclosed block/iu);
 });
 
+test("does not close an embedded comment in a later region", () => {
+  for (const [first, second] of [
+    ["css", "css"],
+    ["scss", "scss"],
+    ["less", "scss"],
+    ["scss", "less"],
+  ]) {
+    const source = `😀\r\n<style lang="${first}">/** @component broken</style>\r\n<style lang="${second}">/** @component valid */ .valid {}</style>`;
+    for (const parse of [parseCssDocsFromSource, lintCssDocsFromSource]) {
+      let caught: unknown;
+      try {
+        parse(source, { host: "html" });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toMatchObject({
+        name: "CssSyntaxError",
+        line: 2,
+        column: source.split("\r\n")[1].indexOf("/**") + 1,
+      });
+      expect(String(caught)).toContain("Unclosed comment");
+    }
+  }
+});
+
+test("handles comment-like text in strings and dialect line comments across regions", () => {
+  const source = `<style lang="scss">.first { content: "/*"; } // /* not a block comment
+</style><style lang="scss">/** @component second */ .second {}</style>`;
+  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
+    "second",
+  ]);
+});
+
+test("reports a later unfinished template comment with its UTF-16 position", () => {
+  const source =
+    "const a = css`/** @component a */ .a {}`;\r\n😀 const b = css`/** unfinished`;\r\nconst c = css`/** @component c */ .c {}`;";
+  expect(() => parseCssDocsFromSource(source, { host: "js" })).toThrow(/2:18: Unclosed comment/u);
+});
+
 test("reports unsupported indented Sass in embedded and mixed-dialect sources", () => {
   for (const prefix of ["", '<style lang="less">.box { .mixin(); }</style>\n']) {
     const source = `${prefix}<style lang="sass">\n.card\n  color: red\n</style>`;

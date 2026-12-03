@@ -23,7 +23,8 @@ table above. If you parse directly, use [`@cssdoc/dialects`](/reference/@cssdoc/
 to select a parser. cssdoc reads CSS selectors and properties in those files. It skips preprocessor
 constructs such as mixins and masks JavaScript interpolations.
 Parsing or linting errors from the projected CSS are reported to the caller rather than returned as
-an empty result.
+an empty result. A block comment must close inside the embedded region where it starts; a later
+region can't close it. The editor reports an unclosed comment at its original source position.
 
 `projectCss` preserves source length and line endings while masking non-CSS text and JavaScript
 interpolations, so diagnostics and source spans point back to the host file. For direct calls,
