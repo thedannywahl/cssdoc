@@ -796,8 +796,6 @@
         "ignoreDependencies": [
           "typedoc-plugin-markdown",
           "typedoc-vitepress-theme",
-          "@cssdoc/codemirror-018",
-          "@cssdoc/codemirror-019",
           "@cssdoc/codemirror-020",
           "@cssdoc/core-018",
           "@cssdoc/core-019",

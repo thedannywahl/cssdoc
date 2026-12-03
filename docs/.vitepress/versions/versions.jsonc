@@ -9,7 +9,6 @@
       "label": "0.18",
       "runtime": "0.18",
       "navigation": "legacy",
-      "examples": "../fixtures/migration/0.18",
     },
     "0.19": {
       "release": "0.19.0",
@@ -17,7 +16,6 @@
       "label": "0.19",
       "runtime": "0.19",
       "navigation": "legacy",
-      "examples": "archive/0.19/examples",
     },
     "0.20": {
       "release": "0.20.1",

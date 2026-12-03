@@ -53,10 +53,6 @@
       "text": "Reference",
       "items": [
         {
-          "text": "Playground",
-          "link": "/guide/playground"
-        },
-        {
           "text": "Packages",
           "link": "/guide/packages"
         },

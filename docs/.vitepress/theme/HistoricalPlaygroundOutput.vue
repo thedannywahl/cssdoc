@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Diagnostic } from "@cssdoc/providers-018";
+import type { Diagnostic } from "@cssdoc/providers-020";
 
 import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";

@@ -96,7 +96,6 @@ for (const version of legacyArchiveVersions) {
       { text: "Guides", link: `/${version}/guide/introduction` },
       { text: "Packages", link: `/${version}/guide/packages` },
       { text: "API reference", link: `/${version}/reference/` },
-      { text: "Playground", link: `/${version}/guide/playground` },
       { component: "VersionSwitcher" },
     ],
   };

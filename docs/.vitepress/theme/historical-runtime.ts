@@ -1,11 +1,11 @@
-import type { CssDocEntry, toMermaid } from "@cssdoc/core-018";
-import type { cssValueSites } from "@cssdoc/index-018";
+import type { CssDocEntry, toMermaid } from "@cssdoc/core-020";
+import type { cssValueSites } from "@cssdoc/index-020";
 import type {
   Diagnostic,
   mdnUrlForType,
   resolveNaming,
   resolveRuleSeverities,
-} from "@cssdoc/providers-018";
+} from "@cssdoc/providers-020";
 
 /** Rule severities from the selected release. */
 type Severities = ReturnType<typeof resolveRuleSeverities>;

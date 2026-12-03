@@ -1,5 +1,4 @@
 import { cssValueSites } from "@cssdoc/index";
-import { cssValueSites as cssValueSites018 } from "@cssdoc/index-018";
 import { cssValueSites as cssValueSites020 } from "@cssdoc/index-020";
 import { expect, test } from "vite-plus/test";
 
@@ -8,7 +7,7 @@ import {
   safeModel,
 } from "../../../../.vitepress/theme/playground/model/playground-model.ts";
 
-test.each([cssValueSites, cssValueSites018, cssValueSites020])(
+test.each([cssValueSites, cssValueSites020])(
   "ignores a release parser's malformed CSS error",
   (parse) => {
     expect(assignedValues(() => parse(".tabs {").assignments)).toEqual({});

@@ -20,8 +20,6 @@
     "@codemirror/state": "catalog:",
     "@codemirror/theme-one-dark": "catalog:docs",
     "@cssdoc/codemirror": "workspace:*",
-    "@cssdoc/codemirror-018": "npm:@cssdoc/codemirror@0.18.1",
-    "@cssdoc/codemirror-019": "npm:@cssdoc/codemirror@0.19.0",
     "@cssdoc/codemirror-020": "npm:@cssdoc/codemirror@0.20.1",
     "@cssdoc/core": "workspace:*",
     "@cssdoc/core-018": "npm:@cssdoc/core@0.18.1",

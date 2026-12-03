@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CssDocEntry } from "@cssdoc/core";
-import type { CssDocEntry as HistoricalEntry } from "@cssdoc/core-018";
+import type { CssDocEntry as HistoricalEntry } from "@cssdoc/core-020";
 import { mdnUrlForType as defaultMdnUrlForType } from "@cssdoc/providers";
 import { computed } from "vue";
 

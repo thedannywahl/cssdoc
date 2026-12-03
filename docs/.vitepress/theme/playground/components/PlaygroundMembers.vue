@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CssModifier } from "@cssdoc/core-018";
+import type { CssModifier } from "@cssdoc/core-020";
 import { computed } from "vue";
 
 import type { HistoricalEntry } from "../../historical-runtime.ts";

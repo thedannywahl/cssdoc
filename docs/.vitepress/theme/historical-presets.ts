@@ -7,15 +7,9 @@ import type { Preset } from "./playground/model/playground-presets.ts";
 /** Frozen legacy files, keyed by their build-time import paths. */
 const examples = import.meta.glob<string>(
   [
-    "../../archive/*/examples/tabs*.css",
-    "../../archive/*/examples/cssdoc*.json",
-    "../../archive/*/examples/cssdoc*.jsonc",
-    "../../releases/*/examples/tabs*.css",
-    "../../releases/*/examples/cssdoc*.json",
-    "../../releases/*/examples/cssdoc*.jsonc",
-    "../../../fixtures/migration/*/tabs*.css",
-    "../../../fixtures/migration/*/cssdoc*.json",
-    "../../../fixtures/migration/*/cssdoc*.jsonc",
+    "../../../fixtures/migration/0.20/tabs*.css",
+    "../../../fixtures/migration/0.20/cssdoc*.json",
+    "../../../fixtures/migration/0.20/cssdoc*.jsonc",
   ],
   { eager: true, import: "default", query: "?raw" },
 );

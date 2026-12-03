@@ -8,7 +8,7 @@ const props = defineProps<{
   modelValue: string;
   lang: "css" | "html" | "json";
   readonly?: boolean;
-  version?: "0.18" | "0.19" | "0.20" | "next";
+  version?: "0.20" | "next";
 }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 
@@ -20,8 +20,6 @@ let darkTheme: Extension = [];
 let unmounted = false;
 
 const historicalHighlighters = {
-  "0.18": () => import("@cssdoc/codemirror-018"),
-  "0.19": () => import("@cssdoc/codemirror-019"),
   "0.20": () => import("@cssdoc/codemirror-020"),
 };
 

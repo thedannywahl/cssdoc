@@ -83,6 +83,12 @@ test("the 0.20 API and its frozen navigation come from the tagged release", () =
 });
 
 test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", (version) => {
+  expect(config.themeConfig.versioning.routes[version]).not.toContain(
+    `${version}/guide/playground.md`,
+  );
+  expect(config.locales[version].themeConfig.nav.some((item) => item.text === "Playground")).toBe(
+    false,
+  );
   expect(config.themeConfig.versioning.routes[version]).toContain(
     `${version}/guide/modifier-conventions.md`,
   );
@@ -110,6 +116,7 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
   const sidebar = JSON.parse(
     readFileSync(new URL(`../archive/${version}/snapshot/sidebar.json`, import.meta.url), "utf8"),
   );
+  expect(JSON.stringify(sidebar)).not.toContain("/guide/playground");
   expect(sidebar["/reference/"].length).toBeGreaterThan(0);
   expect(sidebar["/reference/"]).toContainEqual({
     text: "@cssdoc/core",

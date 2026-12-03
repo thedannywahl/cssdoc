@@ -613,12 +613,6 @@ importers:
       '@cssdoc/codemirror':
         specifier: workspace:*
         version: link:../syntaxes/cssdoc/codemirror
-      '@cssdoc/codemirror-018':
-        specifier: npm:@cssdoc/codemirror@0.18.1
-        version: '@cssdoc/codemirror@0.18.1'
-      '@cssdoc/codemirror-019':
-        specifier: npm:@cssdoc/codemirror@0.19.0
-        version: '@cssdoc/codemirror@0.19.0'
       '@cssdoc/codemirror-020':
         specifier: npm:@cssdoc/codemirror@0.20.1
         version: '@cssdoc/codemirror@0.20.1'
@@ -2056,12 +2050,6 @@ packages:
   '@conventional-changelog/template@1.4.1':
     resolution: {integrity: sha512-mHyyEL0eIEqJ6+aF24+AdZRo4bu4W5GdUiCiCx5X7kfDY51ye8GQJ264uOINObrRSKxtSRCOWPpl9hbOy4UzxQ==}
     engines: {node: '>=22'}
-
-  '@cssdoc/codemirror@0.18.1':
-    resolution: {integrity: sha512-qaQRwsnU4IvsWF6mb63tLveEAFcw8YK0rLT8crbIl5sMTNXQ37HHmPEVBCEiG/FN5v640O1/dWsU4DvGkUADow==}
-
-  '@cssdoc/codemirror@0.19.0':
-    resolution: {integrity: sha512-IEhX8jkmuJI79PsEuXwYOq641S61jurShhFzRZyUZYARANGhhe5JuwTZD+aDKxJ9r5Y0V9p1bYEiIGpSBwOZpg==}
 
   '@cssdoc/codemirror@0.20.1':
     resolution: {integrity: sha512-kiN2/hpRy/RDsrVZCCGy7w/P2e0qkJix2lsLXEt69gqjUJodP06otIF+RXlCQ0q+4Z3HRPIkzfPXBojPRYd6Pg==}
@@ -7603,22 +7591,6 @@ snapshots:
       conventional-commits-parser: 7.1.4
 
   '@conventional-changelog/template@1.4.1': {}
-
-  '@cssdoc/codemirror@0.18.1':
-    dependencies:
-      '@codemirror/language': 6.13.1
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
-      '@cssdoc/spec': 0.18.1
-
-  '@cssdoc/codemirror@0.19.0':
-    dependencies:
-      '@codemirror/language': 6.13.1
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.43.15
-      '@cssdoc/regex': 0.19.0
-      '@cssdoc/spec': 0.19.0
-      arkregex: 0.0.15
 
   '@cssdoc/codemirror@0.20.1':
     dependencies:
