@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 
-import type { RawConfig } from "./config-types.ts";
-import { validateRawConfigSchema } from "./config-validator.ts";
+import type { RawConfig } from "./types.ts";
+import { validateRawConfigSchema } from "./validator.ts";
 
 /** Rejects unsupported config versions before interpreting any other fields. */
 function validateConfigVersion(raw: unknown, messages: string[]): boolean {

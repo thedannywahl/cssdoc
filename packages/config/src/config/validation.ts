@@ -8,7 +8,7 @@ import type {
   AuthoredStages,
   AuthoredNamingOverride,
   RawConfig,
-} from "./config-types.ts";
+} from "./types.ts";
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 export const isErrorInstance = (error: unknown): error is Error => error instanceof Error;

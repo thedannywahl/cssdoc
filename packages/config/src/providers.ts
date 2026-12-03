@@ -24,7 +24,7 @@ import {
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { DOT_CHAR } from "@cssdoc/regex";
 
-import { configFileVersion, createConfigLoader } from "./config-loader.ts";
+import { configFileVersion, createConfigLoader } from "./config/loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
 import { readUtf8File } from "./read-utf8.ts";
 

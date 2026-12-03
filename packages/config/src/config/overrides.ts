@@ -1,13 +1,13 @@
 import { matchesGlob, relative, sep } from "node:path";
 
-import { mergeStringMap } from "./config-merge.ts";
+import { mergeStringMap } from "./merge.ts";
 import type {
   AuthoredParserSettings,
   AuthoredRuleSeverities,
   AuthoredRuleSeveritiesByTag,
   ResolvedRuleOverrideBlock,
   RuleSeverityOverride,
-} from "./config-types.ts";
+} from "./types.ts";
 
 /** Matches a source path against an override relative to the declaring config. */
 export function matchesOverride(

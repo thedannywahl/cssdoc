@@ -13,7 +13,7 @@ import type {
   AuthoredRuleOptionsConfig,
   RuleOptionsConfig,
   ResolvedRuleOverrideBlock,
-} from "./config-types.ts";
+} from "./types.ts";
 
 /** Defaults selected by the 1.0 membership contract. */
 export const DEFAULT_MEMBERSHIP: MembershipConfig = {

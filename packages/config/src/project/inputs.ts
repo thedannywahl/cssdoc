@@ -12,7 +12,7 @@ import {
   type ReferenceSource,
 } from "@cssdoc/index";
 
-import { configFileVersion } from "../config-loader.ts";
+import { configFileVersion } from "../config/loader.ts";
 import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
 import {
   createProviderResultLoader,

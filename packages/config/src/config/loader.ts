@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 
-import { CssDocConfigFile, findConfigFile } from "./CssDocConfigFile.ts";
+import { CssDocConfigFile, findConfigFile } from "../CssDocConfigFile.ts";
 
 /**
  * Create a config loader that refreshes cached results when the file or an inherited layer changes.

@@ -370,7 +370,7 @@
           "packages/config/src/project/sources.ts",
           "packages/config/src/providers.ts",
           "packages/config/src/read-utf8.ts",
-          "packages/config/src/config-loader.ts",
+          "packages/config/src/config/loader.ts",
         ],
       },
       {

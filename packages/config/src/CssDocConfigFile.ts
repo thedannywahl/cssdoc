@@ -33,15 +33,15 @@ import {
   mergeInheritance,
   validateRenderDestinations,
   mergeOverridePolicies,
-} from "./config-merge.ts";
+} from "./config/merge.ts";
 import {
   matchesOverride,
   applyRuleSeverities,
   applyTagRuleSeverities,
   supersedeTagSeverities,
   resolveSources,
-} from "./config-overrides.ts";
-import { readConfig } from "./config-reader.ts";
+} from "./config/overrides.ts";
+import { readConfig } from "./config/reader.ts";
 import type {
   RuleSeverityOverride,
   MembershipConfig,
@@ -60,7 +60,7 @@ import type {
   AuthoredStages,
   AuthoredParserSettings,
   RawConfig,
-} from "./config-types.ts";
+} from "./config/types.ts";
 import {
   isErrorInstance,
   readStages,
@@ -68,10 +68,10 @@ import {
   validatedTagRuleSeverities,
   validateNamingSettings,
   validateTagSupport,
-} from "./config-validation.ts";
+} from "./config/validation.ts";
 import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 
-export { validateRawConfigSchema } from "./config-validator.ts";
+export { validateRawConfigSchema } from "./config/validator.ts";
 export type {
   MembershipConfig,
   InheritancePolicy,
@@ -82,7 +82,7 @@ export type {
   SinceFormatPattern,
   SinceFormat,
   ProviderRef,
-} from "./config-types.ts";
+} from "./config/types.ts";
 
 export { CSSDOC_CONFIG_FILENAME, CSSDOC_CONFIG_FILENAMES, findConfigFile } from "./discovery.ts";
 
