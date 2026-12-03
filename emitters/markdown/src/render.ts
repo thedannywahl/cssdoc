@@ -15,23 +15,18 @@ import {
   selectExampleIndices,
 } from "@cssdoc/core";
 import {
-  formatModifierRelationship,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
-  type TargetedModifierRemark,
 } from "@cssdoc/index";
-import {
-  WHITESPACE_RUN,
-  LESS_THAN_CHAR,
-  MARKDOWN_BACKTICK_FENCE_LINE_PREFIX,
-  PIPE_CHAR,
-} from "@cssdoc/regex";
+import { LESS_THAN_CHAR, MARKDOWN_BACKTICK_FENCE_LINE_PREFIX, PIPE_CHAR } from "@cssdoc/regex";
 
 import { fencedBlock } from "./fence.ts";
+import { code, surfaceLabel, table, tag } from "./format.ts";
 import { groupEntries } from "./group.ts";
+import { modifierSections } from "./modifiers.ts";
 import { remarkSections } from "./remarks.ts";
 import { structureSections } from "./structure.ts";
 
@@ -48,9 +43,6 @@ import {
 } from "./prose.ts";
 
 export { cell, escProse, normalizeProseMarkdown } from "./prose.ts";
-
-/** Matches whitespace runs when normalizing code spans. */
-const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 
 /**
  * Resolve a consumed custom property to its type/value for the "Tokens consumed" table. Supplied by the
@@ -254,36 +246,6 @@ export interface RenderIndexOptions {
   includeInternal?: boolean;
 }
 
-/**
- * Render a status marker as a styleable tag. When `cls` is a non-empty class (a
- * {@link RenderEntryOptions.classNames} hook), wrap just the `label` word in `<span class="cls">…</span>`
- * — a compact pill/tag — and leave any surrounding prose (the deprecation reason, etc.) outside it. When
- * no class is given, fall back to `fallback` (defaults to `label`) so the pure-markdown output is
- * unchanged. The span is built outside {@link escProse}, so it passes through while prose stays escaped.
- */
-function tag(cls: string | undefined, label: string, fallback: string = label): string {
-  return cls ? `<span class="${cls}">${label}</span>` : fallback;
-}
-
-/** A code-span cell: collapse whitespace and escape pipes so it survives a GFM table row. */
-function code(text: string | undefined): string {
-  if (!text) return "—";
-  return `\`${text
-    .replaceAll(WHITESPACE, " ")
-    .trim()
-    .replaceAll(PIPE_CHAR, String.raw`\|`)}\``;
-}
-
-/** Render a GFM table from a header row and body rows (already-formatted cells). */
-function table(headers: string[], rows: string[][]): string[] {
-  return [
-    `| ${headers.join(" | ")} |`,
-    `| ${headers.map(() => "---").join(" | ")} |`,
-    ...rows.map((r) => `| ${r.join(" | ")} |`),
-    "",
-  ];
-}
-
 /** Stores the rendered lines for each reorderable page section. */
 type Fragments = Record<string, string[]>;
 
@@ -433,147 +395,6 @@ function annotationSection(
       );
     }
   }
-}
-
-/** Builds the modifier table when the record has modifiers. */
-function modifierSections(
-  entry: CssDocEntry,
-  options: RenderEntryOptions,
-  fragments: Fragments,
-  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
-  references: ReferenceRenderContext,
-): void {
-  if (entry.modifiers.length > 0) {
-    const description = (text: string | undefined) => proseCell(entry, text, references);
-    const rows = entry.modifiers.map((m) =>
-      modifierRow(m, options, targeted.get(m.name) ?? [], description, references),
-    );
-    fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
-  }
-}
-
-/** Renders a documentation name alongside its selector when explicit. */
-function surfaceLabel(item: { name: string; selector?: string }): string {
-  return item.selector ? `${code(item.name)} (${code(item.selector)})` : code(`.${item.name}`);
-}
-
-/** Renders a modifier row with its status, interaction, or affects marker. */
-function modifierRow(
-  m: CssDocEntry["modifiers"][number],
-  options: RenderEntryOptions,
-  targeted: readonly TargetedModifierRemark[],
-  description: (text: string | undefined) => string,
-  references: ReferenceRenderContext,
-): string[] {
-  const row =
-    m.deprecated || m.alias
-      ? modifierStatusRow(m, options, targeted, description, references)
-      : m.interaction
-        ? interactionModifierRow(m, options, description)
-        : [surfaceLabel(m), description(m.description)];
-  if (m.affects?.length) {
-    const note = affectsModifierNote(m, options).replaceAll(PIPE_CHAR, String.raw`\|`);
-    row[1] = row[1] ? `${row[1]} ${note}` : note;
-  }
-  return row;
-}
-
-/** Formats the interaction marker for one modifier row. */
-function interactionModifierRow(
-  modifier: CssDocEntry["modifiers"][number],
-  options: RenderEntryOptions,
-  description: (text: string | undefined) => string,
-): string[] {
-  const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
-  const safeMarker = marker.replaceAll(PIPE_CHAR, String.raw`\|`);
-  const cellText = modifier.description
-    ? `${safeMarker} — ${description(modifier.description)}`
-    : safeMarker;
-  return [surfaceLabel(modifier), cellText];
-}
-
-/** Formats the affects marker and its source-preserving target references. */
-function affectsModifierNote(
-  modifier: CssDocEntry["modifiers"][number],
-  options: RenderEntryOptions,
-): string {
-  const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
-  const notes = (modifier.affects ?? []).map((affect) => {
-    const target = code(affect.target);
-    return affect.description ? `${target} — ${escProse(affect.description)}` : target;
-  });
-  return `${marker}: ${notes.join("; ")}`;
-}
-
-/** Formats a modifier deprecation marker and its replacement advice. */
-function deprecatedModifierNote(
-  modifier: CssDocEntry["modifiers"][number],
-  options: RenderEntryOptions,
-  targeted: readonly TargetedModifierRemark[],
-  references: ReferenceRenderContext,
-): string | undefined {
-  if (!modifier.deprecated) return undefined;
-  const via = formatModifierRelationship(
-    modifier.deprecated,
-    (canonical) => `.${canonical}`,
-    (target) => `use ${code(target)}.`,
-    (note) => note ?? "",
-  );
-  const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-  const details = modifierNoteDetails(via, "deprecation", targeted, references);
-  return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
-}
-
-/** Formats an alias marker and its canonical target or note. */
-function aliasModifierNote(
-  alias: { canonical?: string; target?: string; note?: string } | undefined,
-  options: RenderEntryOptions,
-  targeted: readonly TargetedModifierRemark[],
-  references: ReferenceRenderContext,
-): string | undefined {
-  if (!alias) return undefined;
-  const via = formatModifierRelationship(
-    alias,
-    (canonical) => `.${canonical}`,
-    (target) => `maps to ${code(target)}.`,
-    (note) => note ?? "",
-  );
-  const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-  const details = modifierNoteDetails(via, "alias", targeted, references);
-  return details.length > 0 ? `${marker} — ${details.join(" ")}` : marker;
-}
-
-/** Escapes the base relationship note and any targeted prose for one status marker. */
-function modifierNoteDetails(
-  via: string,
-  kind: "deprecation" | "alias",
-  targeted: readonly TargetedModifierRemark[],
-  references: ReferenceRenderContext,
-): string[] {
-  return [
-    ...(via ? [escProse(via)] : []),
-    ...targeted
-      .filter((remark) => remark.kind === kind)
-      .map((remark) => linkedProse(remark, references)),
-  ];
-}
-
-/** Combines deprecation, alias, and description text for a modifier row. */
-function modifierStatusRow(
-  m: CssDocEntry["modifiers"][number],
-  options: RenderEntryOptions,
-  targeted: readonly TargetedModifierRemark[],
-  description: (text: string | undefined) => string,
-  references: ReferenceRenderContext,
-): string[] {
-  const notes = [
-    deprecatedModifierNote(m, options, targeted, references),
-    aliasModifierNote(m.alias, options, targeted, references),
-  ]
-    .filter((note): note is string => note !== undefined)
-    .map((note) => note.replaceAll(PIPE_CHAR, String.raw`\|`));
-  if (m.description) notes.push(description(m.description));
-  return [surfaceLabel(m), notes.join(" ")];
 }
 
 /** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
