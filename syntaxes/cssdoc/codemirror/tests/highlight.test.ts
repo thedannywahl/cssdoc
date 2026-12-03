@@ -51,6 +51,11 @@ test("does not highlight directive reason prose as a doc-comment property", () =
   expect(label(text)).not.toContainEqual({ type: "property", text: "--internal-token" });
 });
 
+test("does not highlight tags in ordinary CSS comments", () => {
+  expect(label("/* @component card; see @media print and --color */")).toEqual([]);
+  expect(label("/** @component card */")).toContainEqual({ type: "tag", text: "@component" });
+});
+
 test("categorizes cssdoc doc-comment tags", () => {
   const src =
     "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@remarks a11y - ok";

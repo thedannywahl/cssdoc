@@ -142,7 +142,7 @@ export const tokenizeComment = (
 ): CssdocToken[] => {
   const directives = highlightDirectives(text, true);
   const highlights =
-    directives.length > 0
+    directives.length > 0 || (text.startsWith("/*") && !text.startsWith("/**"))
       ? highlightDocComments(text, configuration)
       : highlightDocComment(text, configuration);
   const out: CssdocToken[] = directives.map((range) => ({
