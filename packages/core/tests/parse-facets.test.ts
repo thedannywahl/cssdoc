@@ -803,15 +803,34 @@ test("preserves examples and explicit groups in assembled entries", () => {
 test("supports custom record boundaries and comments without source offsets", () => {
   expect(isCssDocComment(comment({ text: "* @component card" }), "")).toBe(true);
   expect(isCssDocComment(comment({ text: "ordinary comment" }), "")).toBe(false);
+  const visited: string[] = [];
   const entries = parseCssDocs("/** @component card */\n.card {}\n/** ignored */", {
-    isRecordBoundary: (text) => (text.includes("@component card") ? "custom-card" : undefined),
+    isRecordBoundary: (text) => {
+      visited.push(text);
+      return text.includes("@component card") ? "custom-card" : undefined;
+    },
     fileName: "cards.css",
   });
   expect(entries).toHaveLength(1);
+  expect(visited).toHaveLength(2);
   expect(entries[0]).toMatchObject({
     name: "custom-card",
     source: { file: "cards.css", line: 1, column: 1 },
   });
+});
+
+test("uses the first record tag for the boundary and parses following prose", () => {
+  const entries = parseCssDocs(`/**
+ * @component first - First summary.
+ * @component second - Second summary.
+ * @remarks - See {@link first}.
+ */
+.first {}`);
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({ name: "first", summary: "Second summary." });
+  expect(entries[0].prose).toEqual(
+    expect.arrayContaining([expect.objectContaining({ text: "See {@link first}." })]),
+  );
 });
 
 test("merges definitions over references and collects deduplicated conditional rules", () => {

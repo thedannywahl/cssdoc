@@ -19,11 +19,12 @@ import {
 import { HTML_ELEMENT_NAMES } from "@cssdoc/spec";
 import { parse as parsePostcss, type ChildNode } from "postcss";
 
+import { collectDocCommentBlocks } from "./blocks.ts";
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
 import { parseElementToken } from "./element.ts";
-import { parseDocComment } from "./full-grammar.ts";
+import { parseDocCommentBlocks } from "./full-grammar.ts";
+import { recordNameOfBlocks } from "./grammar-record.ts";
 import {
-  recordNameOf,
   structureSelectorOccurrences,
   type DocSurfaceDeclaration,
   type ParsedDoc,
@@ -614,9 +615,11 @@ function recordFromComment(
   options: ParseOptions,
 ): CssDocRecord | undefined {
   if (!isCssDocComment(node, css)) return undefined;
-  const name = options.isRecordBoundary
-    ? options.isRecordBoundary(node.text)
-    : recordNameOf(node.toString(), configuration);
+  const customName = options.isRecordBoundary?.(node.text);
+  if (options.isRecordBoundary && !customName) return undefined;
+  const comment = node.toString();
+  const blocks = collectDocCommentBlocks(comment, configuration);
+  const name = options.isRecordBoundary ? customName : recordNameOfBlocks(blocks, configuration);
   if (!name) return undefined;
   const start = node.source?.start;
   const source: CssSource | undefined =
@@ -625,7 +628,7 @@ function recordFromComment(
       : undefined;
   return {
     name,
-    doc: parseDocComment(node.toString(), configuration, parse),
+    doc: parseDocCommentBlocks(comment, blocks, configuration, parse),
     nodes: [],
     source,
   };

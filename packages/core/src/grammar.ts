@@ -45,7 +45,7 @@ import {
 } from "@cssdoc/regex";
 
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
-import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
+import { CssDocConfiguration } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { requiredCapture } from "./grammar-captures.ts";
@@ -62,6 +62,11 @@ import {
 } from "./grammar-headers.ts";
 import type { ParsedDoc } from "./grammar-model.ts";
 import { applyCssProperty } from "./grammar-property.ts";
+import {
+  recordNameFromHeader,
+  supportedBlockTag,
+  type SupportedBlockTag,
+} from "./grammar-record.ts";
 import { parseStructure, parseStructureVariants, splitStructureBody } from "./grammar-structure.ts";
 import { isCssIdentifier } from "./identifier.ts";
 import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
@@ -72,14 +77,8 @@ import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Reuses the shared leading-dot pattern. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-/** Parses a block tag name and its remaining text. */
-const BLOCK_HEADER = /^@(?<tag>[A-Za-z][\w-]*)(?![\w-])(?<text>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar.BLOCK_HEADER"]
->;
 /** Reuses the private inline-tag grammar. */
 const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
-/** Matches a whitespace character. */
-const WHITESPACE: RegExp = /\s/u;
 /** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
 /** Detects punctuation that begins a selector token. */
@@ -149,7 +148,21 @@ export function parsePlainDocComment(
   configuration: CssDocConfiguration = new CssDocConfiguration(),
   parse?: CssParse,
 ): ParsedDoc {
-  const blocks = collectDocCommentBlocks(raw, configuration);
+  return parsePlainDocCommentBlocks(
+    raw,
+    collectDocCommentBlocks(raw, configuration),
+    configuration,
+    parse,
+  );
+}
+
+/** Parses an already collected set of comment blocks. */
+export function parsePlainDocCommentBlocks(
+  raw: string,
+  blocks: DocCommentBlock[],
+  configuration: CssDocConfiguration,
+  parse?: CssParse,
+): ParsedDoc {
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
   const context: DocBlockContext = { raw, doc, ownership, configuration, parse };
@@ -189,14 +202,6 @@ function inferParentMembership(doc: ParsedDoc): void {
     const dot = doc.component.lastIndexOf(".");
     doc.memberOf = { component: doc.component.slice(0, dot), private: false };
   }
-}
-
-/** Stores a recognized tag header and its configuration definition. */
-interface SupportedBlockTag {
-  tagName: string;
-  text: string;
-  rest: string;
-  definition: CssDocTagDefinition;
 }
 
 /** Tracks the source occurrence that owns each effective prose field. */
@@ -292,31 +297,6 @@ function createParsedDoc(
     memberEntries: [],
     customBlocks: new Map(),
   };
-}
-
-/** Parses a block header and checks whether its tag is enabled. */
-function supportedBlockTag(
-  block: DocCommentBlock,
-  configuration: CssDocConfiguration,
-): SupportedBlockTag | undefined {
-  const match = BLOCK_HEADER.exec(block.text);
-  if (!match) return undefined;
-  const { tag: tagName, text } = match.groups;
-  if (tagName === undefined || text === undefined) {
-    throw new Error("Doc block header is missing its tag or text capture");
-  }
-  const definition = configuration.tryGetTagDefinition(tagName);
-  if (!definition || !configuration.isTagSupported(definition)) return undefined;
-  return { tagName, text, rest: text.trim(), definition };
-}
-
-/** Removes record metadata before reading the record name from its header. */
-function recordNameFromHeader(rest: string, configuration: CssDocConfiguration): string {
-  const { query } = splitQuery(rest);
-  const metadata = scanInlineMetadata(query, configuration).filter(
-    (tag) => tag.tag === "private" && tag.closed,
-  );
-  return removeHeaderMetadata(query, metadata).trim().split(WHITESPACE)[0] ?? "";
 }
 
 /** Detects a private marker in a record-tag header. */
@@ -756,29 +736,7 @@ function applyBlockTag(
   doc.customBlocks.set(tagName, list);
 }
 
-/**
- * Whether a comment's text opens a record — i.e. carries a record tag. Uses the `configuration`'s
- * record tags when given, else the default {@link RECORD_TAGS}.
- *
- * @param commentText - A complete doc comment or unframed comment body.
- * @param configuration - The active configuration (optional).
- * @returns The record name, or `undefined`.
- */
-export function recordNameOf(
-  commentText: string,
-  configuration?: CssDocConfiguration,
-): string | undefined {
-  const activeConfiguration = configuration ?? new CssDocConfiguration();
-  for (const block of collectDocCommentBlocks(commentText, activeConfiguration)) {
-    const tag = supportedBlockTag(block, activeConfiguration);
-    if (tag?.definition.syntaxKind === "record") {
-      const name = recordNameFromHeader(tag.rest, activeConfiguration);
-      if (name) return name;
-    }
-  }
-  return undefined;
-}
-
+export { recordNameOf } from "./grammar-record.ts";
 export { parseStructure, parseStructureVariants } from "./grammar-structure.ts";
 
 export type {

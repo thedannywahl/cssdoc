@@ -14,6 +14,7 @@ export interface CaptureNames {
   "grammar-examples.HEADER": "labels";
   "grammar-headers.SELECTOR_ATTR_KEY": "name";
   "grammar-property.QUOTED_PROPERTY_SYNTAX": "value";
+  "grammar-record.BLOCK_HEADER": "tag" | "text";
   "grammar-structure.COLOC": "selector";
   "grammar-structure.SHORTHAND": "identifier";
   "grammar-structure.STRUCTURE_MEMBER": "name" | "profile" | "restricted";
@@ -23,7 +24,6 @@ export interface CaptureNames {
   "grammar-structure.STRUCTURE_REF_TYPED_CUSTOM_MEDIA": "identifier" | "profile";
   "grammar-structure.TYPED": "identifier";
   "grammar.ANNOTATION_ROW": "description" | "name";
-  "grammar.BLOCK_HEADER": "tag" | "text";
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";

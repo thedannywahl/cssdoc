@@ -9,7 +9,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration, type ProseMode } from "./configuration.ts";
-import { parsePlainDocComment, type ParsedDoc } from "./grammar.ts";
+import { parsePlainDocComment, parsePlainDocCommentBlocks, type ParsedDoc } from "./grammar.ts";
 import {
   fencedProseRanges,
   scanInlineTags,
@@ -321,4 +321,15 @@ export function parseDocComment(
     ...doc,
     prose: interpretProse(doc.prose, configuration),
   };
+}
+
+/** Interprets an already collected comment without scanning its blocks again. */
+export function parseDocCommentBlocks(
+  raw: string,
+  blocks: DocCommentBlock[],
+  configuration: CssDocConfiguration,
+  parse?: CssParse,
+): ParsedDoc {
+  const doc = parsePlainDocCommentBlocks(raw, blocks, configuration, parse);
+  return { ...doc, prose: interpretProse(doc.prose, configuration) };
 }
