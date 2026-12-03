@@ -1,5 +1,7 @@
 import { PIPE_CHAR, WHITESPACE_RUN } from "@cssdoc/regex";
 
+import { vueSafeCode } from "./prose.ts";
+
 /** Matches whitespace runs when normalizing code spans. */
 const WHITESPACE = new RegExp(WHITESPACE_RUN, "gu");
 
@@ -17,10 +19,9 @@ export function tag(cls: string | undefined, label: string, fallback: string = l
 /** A code-span cell: collapse whitespace and escape pipes so it survives a GFM table row. */
 export function code(text: string | undefined): string {
   if (!text) return "—";
-  return `\`${text
-    .replaceAll(WHITESPACE, " ")
-    .trim()
-    .replaceAll(PIPE_CHAR, String.raw`\|`)}\``;
+  const normalized = text.replaceAll(WHITESPACE, " ").trim();
+  if (normalized.includes("{{")) return vueSafeCode(normalized, true);
+  return `\`${normalized.replaceAll(PIPE_CHAR, String.raw`\|`)}\``;
 }
 
 /** Render a GFM table from a header row and body rows (already-formatted cells). */

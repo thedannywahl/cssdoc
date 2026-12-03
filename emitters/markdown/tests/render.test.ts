@@ -1,7 +1,21 @@
 import { parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
+import { createMarkdownRenderer } from "vitepress";
+import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
+
+test("table code containing Vue interpolation remains literal", async () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared.push({ name: "--test", syntax: "{{danger}} | <tag>" });
+  const renderer = await createMarkdownRenderer(process.cwd());
+  const html = renderer.render(renderEntry(entry));
+  const compiled = compileTemplate({ source: html, filename: "fixture.vue", id: "fixture" });
+  expect(compiled.errors).toEqual([]);
+  expect(html).toContain('<code v-pre="">');
+  expect(compiled.code).toContain("{{danger}}");
+  expect(compiled.code).not.toContain("_ctx.danger");
+});
 
 test("escapes authored group headings on the index page", () => {
   const entries = parseCssDocs(`/** @component card

@@ -32,7 +32,7 @@ type Node = {
 type Edit = { start: number; end: number; text: string };
 
 /** Renders code as Vue-protected HTML while escaping Markdown table separators and line feeds. */
-function vueSafeCode(value: string, inline: boolean): string {
+export function vueSafeCode(value: string, inline: boolean): string {
   const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const code = {
     type: "element" as const,
