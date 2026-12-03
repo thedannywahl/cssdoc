@@ -10,7 +10,7 @@ import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
+import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
@@ -199,8 +199,10 @@ export function lintFiles(
       const host = detectEmbeddedHost(file);
       const embeddedOptions = { filename: file, host };
       const css = host ? projectCss(text, embeddedOptions) : text;
-      const dialect = host ? projectionDialect(text, embeddedOptions) : dialectForFilename(file);
-      return lintCssDocs(css, { ...optionsForSource(), parse: resolveParser(dialect) });
+      const parse = host
+        ? projectionParser(text, embeddedOptions)
+        : resolveParser(dialectForFilename(file));
+      return lintCssDocs(css, { ...optionsForSource(), parse });
     };
     let violations = lint(source);
     if (options.fix) {

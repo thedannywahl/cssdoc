@@ -105,14 +105,24 @@ export function cssDiagnostics(
     dialect: CssDialect,
     configuration: CssDocConfiguration | undefined,
     parse: CssParse,
+    cacheKey: string,
   ) => { index: CssDocIndex; valueSites: CssValueSites },
+  parseOverride?: () => CssParse,
+  cacheKey = "",
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
     const severities = severitiesForPath(scope, path);
     const policy = lintPolicyForPath(scope, path);
-    const parse = resolveParser(dialect);
-    const { index, valueSites } = documentIndex(text, path, dialect, scope.configuration, parse);
+    const parse = parseOverride?.() ?? resolveParser(dialect);
+    const { index, valueSites } = documentIndex(
+      text,
+      path,
+      dialect,
+      scope.configuration,
+      parse,
+      cacheKey,
+    );
     const context = scope.lintContext?.(path, source, index);
     const diags = lintIndexedCssDocs(text, {
       index,

@@ -52,6 +52,65 @@ test("projection dialect prefers scss over less regardless of region order", () 
   expect(projectionDialect("<style>.plain {}</style>", { host: "html" })).toBe("css");
 });
 
+test("parses mixed SCSS and Less blocks with their own dialects and source positions", () => {
+  const source = `<style lang="scss">
+/** @component scss - SCSS. */
+.scss { $color: red; color: $color; }
+</style>
+<style lang="less">
+/** @component less - Less. */
+.less { .mixin(); }
+</style>`;
+  const records = parseCssDocsFromSource(source, { host: "html" });
+  expect(records.map((record) => record.name)).toEqual(["scss", "less"]);
+  expect(records.map((record) => record.source?.line)).toEqual([2, 6]);
+  expect(() => lintCssDocsFromSource(source, { host: "html" })).not.toThrow();
+});
+
+test("keeps mixed dialect records in source order and preserves UTF-16 offsets", () => {
+  const source = `😀
+<style lang="less">/** @component first */ .first { .mixin(); }</style>
+<style lang="scss">/** @component second */ .second { $x: 1; }</style>
+<style lang="less">/** @component third */ .third { .mixin(); }</style>`;
+  const records = parseCssDocsFromSource(source, { host: "html" });
+  expect(records.map((record) => record.name)).toEqual(["first", "second", "third"]);
+  expect(records.map((record) => record.source?.line)).toEqual([2, 3, 4]);
+});
+
+test("surfaces syntax errors in the region's own dialect", () => {
+  const source = `<style lang="scss">.scss { $color: red; }</style>
+<style lang="less">.less { color: red;</style>`;
+  expect(() => parseCssDocsFromSource(source, { host: "html" })).toThrow(/unclosed block/iu);
+});
+
+test("keeps an outer JavaScript doc comment and CRLF positions across mixed regions", () => {
+  const source = [
+    "/** @component button - Button. */",
+    "const button = css`color: red;`;",
+    '<style lang="less">',
+    "/** @component less - Less. */",
+    ".less { .mixin(); }",
+    "</style>",
+  ].join("\r\n");
+  const records = parseCssDocsFromSource(source, { host: "auto" });
+  expect(records.map((record) => [record.name, record.source?.line])).toEqual([
+    ["button", 1],
+    ["less", 4],
+  ]);
+});
+
+test("honors a custom parser for mixed embedded regions", () => {
+  const source = '<style lang="scss">.scss {}</style><style lang="less">.less {}</style>';
+  expect(() =>
+    parseCssDocsFromSource(source, {
+      host: "html",
+      parse: () => {
+        throw new Error("custom parser called");
+      },
+    }),
+  ).toThrow("custom parser called");
+});
+
 test("host detection and style language matching retain their case and offset behavior", () => {
   expect(detectEmbeddedHost("component.VUE")).toBe("html");
   expect(detectEmbeddedHost("component.vue1")).toBeUndefined();

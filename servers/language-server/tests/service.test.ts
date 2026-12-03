@@ -37,7 +37,7 @@ test("embedded indexes are reused for unchanged projections and released on clos
   const initial = cache.index(text, path, "html", configuration);
   expect(cache.index(text, path, "html", configuration)).toBe(initial);
   expect(cache.index(text.replace("A", "B"), path, "html", configuration)).toBe(initial);
-  expect(build).toHaveBeenCalledOnce();
+  expect(build).toHaveBeenCalledTimes(1);
   expect(cache.index(text.replace(".card", ".card:hover"), path, "html", configuration)).not.toBe(
     initial,
   );
@@ -45,6 +45,29 @@ test("embedded indexes are reused for unchanged projections and released on clos
   cache.close(path);
   const afterClose = cache.index(text, path, "html", configuration);
   expect(cache.index(text, path, "html", configuration)).not.toBe(afterClose);
+});
+
+test("embedded indexes and diagnostics invalidate when a region's dialect changes", () => {
+  const source = `<style lang="scss">/** @component scss */ .scss { $color: red; }</style>
+<style lang="less">/** @component less */ .less { .mixin(); }</style>`;
+  const changed = source.replace('lang="less"', 'lang="scss"');
+  const path = "/app/mixed.vue";
+  const cache = new EmbeddedIndexCache(createIndex);
+  cache.open(path);
+  expect(cache.index(source, path, "html", undefined).entries.map((entry) => entry.name)).toEqual([
+    "scss",
+    "less",
+  ]);
+  expect(() => cache.index(changed, path, "html", undefined)).toThrow(/unknown word/iu);
+
+  const service = new CssDocLanguageService(createIndex(""));
+  service.openDocument(path);
+  expect(service.diagnostics(source, "vue", path).some((d) => d.code === "cssdoc-parser")).toBe(
+    false,
+  );
+  expect(service.diagnostics(changed, "vue", path).some((d) => d.code === "cssdoc-parser")).toBe(
+    true,
+  );
 });
 
 // Single-line helper: cursor at `character` on line 0.

@@ -1,6 +1,10 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
-import { resolveParser, type CssDialect } from "@cssdoc/dialects";
-import { projectCss, projectionDialect, type EmbeddedHost } from "@cssdoc/embedded";
+import {
+  projectCss,
+  projectionParser,
+  projectionParserKey,
+  type EmbeddedHost,
+} from "@cssdoc/embedded";
 import type { CssDocIndex, createIndex } from "@cssdoc/index";
 
 /** Reuses embedded indexes only while their document remains open. */
@@ -13,7 +17,7 @@ export class EmbeddedIndexCache {
         host: EmbeddedHost;
         configuration: CssDocConfiguration | undefined;
         projection: string;
-        dialect: CssDialect;
+        parserKey: string;
         index: CssDocIndex;
       }
     | undefined
@@ -40,20 +44,24 @@ export class EmbeddedIndexCache {
     host: EmbeddedHost,
     configuration: CssDocConfiguration | undefined,
   ): CssDocIndex {
-    const cached = path === undefined ? undefined : this.documents.get(path);
-    if (cached?.text === text && cached.host === host && cached.configuration === configuration) {
+    const previous = path === undefined ? undefined : this.documents.get(path);
+    const cached =
+      previous?.host === host && previous.configuration === configuration ? previous : undefined;
+    if (cached?.text === text) {
       return cached.index;
     }
     const projection = projectCss(text, { host });
-    const dialect = projectionDialect(text, { host });
+    const parserKey = projectionParserKey(text, { host });
     const index =
-      cached?.projection === projection &&
-      cached.dialect === dialect &&
-      cached.configuration === configuration
+      cached?.projection === projection && cached.parserKey === parserKey
         ? cached.index
-        : this.build(projection, { file: path, configuration, parse: resolveParser(dialect) });
+        : this.build(projection, {
+            file: path,
+            configuration,
+            parse: projectionParser(text, { host }),
+          });
     if (path !== undefined && this.documents.has(path)) {
-      this.documents.set(path, { text, host, configuration, projection, dialect, index });
+      this.documents.set(path, { text, host, configuration, projection, parserKey, index });
     }
     return index;
   }

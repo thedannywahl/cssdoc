@@ -81,6 +81,23 @@ test.each([
   }
 });
 
+test("lintFiles checks each embedded stylesheet with its own dialect", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-mixed-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), configJson({ rules: { "missing-summary": "error" } }));
+    writeFileSync(
+      join(dir, "mixed.vue"),
+      '<style lang="scss">/** @component scss */ .scss { $color: red; }</style>\n<style lang="less">/** @component less */ .less { .mixin(); }</style>',
+    );
+    const [result] = lintFiles(["mixed.vue"], dir);
+    expect(
+      result.violations.filter((v) => v.rule === "missing-summary").map((v) => v.line),
+    ).toEqual([1, 2]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("--fix edits embedded CSS without changing its host", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-fix-"));
   try {

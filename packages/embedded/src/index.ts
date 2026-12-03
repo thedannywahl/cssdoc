@@ -25,7 +25,7 @@ import {
   scanCodeBoundaryLine,
   type CodeBoundaryState,
 } from "@cssdoc/core/lite";
-import { type CssDialect as ParserDialect, resolveParser } from "@cssdoc/dialects";
+import { type CssDialect as ParserDialect, type CssParse, resolveParser } from "@cssdoc/dialects";
 import { type LintOptions, type Violation, lintCssDocs } from "@cssdoc/lint-core";
 import {
   type NamedRegExp,
@@ -47,6 +47,7 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
+import { createDialectProjectionParser } from "./projection-parser.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
 
@@ -735,9 +736,26 @@ export const projectionDialect = (source: string, opts: EmbeddedOptions = {}): P
   return dialect;
 };
 
+/** Identifies region boundaries and dialects for cached projection parsers. */
+export function projectionParserKey(source: string, opts: EmbeddedOptions = {}): string {
+  return JSON.stringify(
+    scan(source, opts).regions.map(({ start, end, dialect }) => [start, end, dialect]),
+  );
+}
+
+/** Selects a projection parser that preserves each embedded region's dialect. */
+export function projectionParser(source: string, opts: EmbeddedOptions = {}): CssParse {
+  const projection = projectCss(source, opts);
+  const regions = scan(source, opts).regions.map((region) => ({
+    ...region,
+    dialect: region.dialect === "sass" ? ("scss" as const) : region.dialect,
+  }));
+  return createDialectProjectionParser(projection, regions, projectionDialect(source, opts));
+}
+
 /**
  * Project a host source and parse its cssdoc records. Unless `opts.parse` is provided, the parser is
- * selected from the detected dialects using {@link projectionDialect}.
+ * selected independently for each detected dialect.
  *
  * @param source - The complete host-language source.
  * @param opts - Projection and core parser options.
@@ -748,13 +766,13 @@ export function parseCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & ParseOptions = {},
 ): CssDocEntry[] {
-  const parse = opts.parse ?? resolveParser(projectionDialect(source, opts));
+  const parse = opts.parse ?? projectionParser(source, opts);
   return parseCssDocs(projectCss(source, opts), { ...opts, parse });
 }
 
 /**
  * Project a host source and lint its cssdoc records. Unless `opts.parse` is provided, the parser is
- * selected from the detected dialects using {@link projectionDialect}.
+ * selected independently for each detected dialect.
  *
  * @param source - The complete host-language source.
  * @param opts - Projection and lint options.
@@ -765,6 +783,6 @@ export function lintCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & LintOptions = {},
 ): Violation[] {
-  const parse = opts.parse ?? resolveParser(projectionDialect(source, opts));
+  const parse = opts.parse ?? projectionParser(source, opts);
   return lintCssDocs(projectCss(source, opts), { ...opts, parse });
 }

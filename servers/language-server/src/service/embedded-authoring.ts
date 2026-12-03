@@ -1,8 +1,8 @@
-import { resolveParser, type CssParse } from "@cssdoc/dialects";
+import type { CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
   projectCss,
-  projectionDialect,
+  projectionParser,
   type EmbeddedHost,
 } from "@cssdoc/embedded";
 
@@ -38,6 +38,6 @@ export function embeddedAuthoring(
 ): { text: string; parse: CssParse } | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host) return undefined;
-  const parse = resolveParser(projectionDialect(text, { host }));
+  const parse = projectionParser(text, { host });
   return { text: projectCss(text, { host }), parse };
 }

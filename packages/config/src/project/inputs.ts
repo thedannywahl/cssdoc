@@ -2,7 +2,7 @@ import { dirname, extname, relative, sep } from "node:path";
 
 import { ModifierMatcher, type CssDocEntry } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
+import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
 import {
   createIndex,
   CssDocIndex,
@@ -62,13 +62,15 @@ function indexProjectSource(
   }
   const embeddedOptions = { filename: path, host };
   const css = host ? projectCss(text, embeddedOptions) : text;
-  const dialect = host ? projectionDialect(text, embeddedOptions) : dialectForFilename(path);
+  const parse = host
+    ? projectionParser(text, embeddedOptions)
+    : resolveParser(dialectForFilename(path));
   return {
     sourceKey,
     index: createIndex(css, {
       file: sourceKey,
       configuration,
-      parse: resolveParser(dialect),
+      parse,
       deferInheritance: true,
     }),
   };

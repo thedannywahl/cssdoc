@@ -15,7 +15,13 @@ import {
   dialectForFilename,
   resolveParser,
 } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
+import {
+  detectEmbeddedHost,
+  projectCss,
+  projectionDialect,
+  projectionParser,
+  projectionParserKey,
+} from "@cssdoc/embedded";
 import { type CssDocIndex, type CssValueSites, createIndex, cssValueSites } from "@cssdoc/index";
 import {
   DEFAULT_RULE_SEVERITIES,
@@ -115,8 +121,7 @@ export class CssDocLanguageService {
   private readonly documentIndexes = new Map<
     string,
     | {
-        text: string;
-        dialect: CssDialect;
+        key: string;
         configuration: CssDocConfiguration | undefined;
         index: CssDocIndex;
         valueSites: CssValueSites;
@@ -161,13 +166,11 @@ export class CssDocLanguageService {
     dialect: CssDialect,
     configuration: CssDocConfiguration | undefined,
     parse: CssParse,
+    cacheKey: string,
   ): { index: CssDocIndex; valueSites: CssValueSites } {
     const cached = path === undefined ? undefined : this.documentIndexes.get(path);
-    if (
-      cached?.text === text &&
-      cached.dialect === dialect &&
-      cached.configuration === configuration
-    ) {
+    const key = JSON.stringify([text, dialect, cacheKey]);
+    if (cached?.key === key && cached.configuration === configuration) {
       return cached;
     }
     let root: ReturnType<CssParse> | undefined;
@@ -176,7 +179,7 @@ export class CssDocLanguageService {
     const index = createIndex(text, { configuration, parse: parseOnce });
     const valueSites = cssValueSites(text, { parse: parseOnce });
     if (path !== undefined && this.documentIndexes.has(path)) {
-      this.documentIndexes.set(path, { text, dialect, configuration, index, valueSites });
+      this.documentIndexes.set(path, { key, configuration, index, valueSites });
     }
     return { index, valueSites };
   }
@@ -697,6 +700,8 @@ export class CssDocLanguageService {
           text,
           (file) => this.scopeForPath(file),
           (...args) => this.documentIndex(...args),
+          () => projectionParser(text, { host }),
+          projectionParserKey(text, { host }),
         ),
       );
     }
@@ -768,7 +773,7 @@ export class CssDocLanguageService {
       ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
           file: path,
           configuration: scope.configuration,
-          parse: resolveParser(host ? projectionDialect(text, { host }) : dialectForFilename(path)),
+          parse: host ? projectionParser(text, { host }) : resolveParser(dialectForFilename(path)),
         })
       : scope.index;
   }

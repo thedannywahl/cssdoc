@@ -627,7 +627,7 @@ test("indexes selected stylesheet and embedded sources separately with portable 
     );
     writeFileSync(
       join(root, "child.vue"),
-      '<template><div /></template>\n<style lang="scss">\n/**\n * @component child\n * @extends base\n */\n.child { $color: red; color: $color; }\n</style>',
+      '<template><div /></template>\n<style lang="scss">\n/**\n * @component child\n * @extends base\n */\n.child { $color: red; color: $color; }\n</style>\n<style lang="less">/** @component less */ .less { .mixin(); }</style>',
     );
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
     expect(result.messages).toEqual([]);
@@ -648,6 +648,7 @@ test("indexes selected stylesheet and embedded sources separately with portable 
       source: { file: "child.vue" },
     });
     expect(child?.index.entries[0]?.summary).toBeUndefined();
+    expect(child?.index.entries[1]?.name).toBe("less");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

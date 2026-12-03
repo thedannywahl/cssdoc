@@ -28,6 +28,8 @@ interpolations, so diagnostics and source spans point back to the host file. For
 `parseCssDocsFromSource` and `lintCssDocsFromSource` select a host from the filename unless you
 specify one. `resolveParser` and `dialectForFilename` from `@cssdoc/dialects` provide parsers for
 SCSS and Less; dialect-specific constructs such as mixins and variables don't become model facts.
+When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
+declared dialect while preserving source locations.
 
 The output adapters' `resolveModelInput` helper accepts entries or CSS source. Supplied entries take
 precedence, including an empty array; source arrays join with newlines. `lang` selects the host and
