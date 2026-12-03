@@ -10,7 +10,7 @@ import {
   type StructureVariant,
 } from "@cssdoc/core";
 
-import { projectResolvedProse } from "./projection.ts";
+import { projectResolvedProse } from "./prose-projection.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Source context for a prose field being projected. */

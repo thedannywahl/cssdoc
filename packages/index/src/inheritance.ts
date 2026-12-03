@@ -1,7 +1,7 @@
 import { mergeInheritedEntry, type CssDocConfiguration, type CssDocEntry } from "@cssdoc/core";
 import { parseReference } from "@cssdoc/core/lite";
 
-import type { RecordInfo } from "./index.ts";
+import type { RecordInfo } from "./model-types.ts";
 import {
   resolveRecordReference,
   type ReferenceCandidate,

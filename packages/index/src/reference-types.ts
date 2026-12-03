@@ -10,15 +10,15 @@ import type {
 } from "@cssdoc/core";
 import type { SelectorKey } from "@cssdoc/core/selectors";
 
+import type { CssDocIndex } from "./index-model.ts";
 import type {
   ContainerOccurrence,
-  CssDocIndex,
   MediaOccurrence,
   RecordInfo,
   ScopeOccurrence,
   SourceSpan,
   SupportsOccurrence,
-} from "./index.ts";
+} from "./model-types.ts";
 
 /** Maps each supported named-member kind to its model type. */
 type NamedMemberByKind = {

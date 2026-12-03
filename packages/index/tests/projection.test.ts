@@ -2,7 +2,7 @@ import { parseReference } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
 import { createIndex } from "../src/index.ts";
-import { referenceVisibility } from "../src/projection.ts";
+import { referenceVisibility } from "../src/prose-projection.ts";
 import type { ReferenceLookup } from "../src/reference.ts";
 
 function visibility(text: string, lookup: ReferenceLookup) {

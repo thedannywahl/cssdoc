@@ -10,7 +10,7 @@ import {
   type SupportsKey,
 } from "@cssdoc/core/selectors";
 
-import type { RecordInfo, SourceSpan } from "./index.ts";
+import type { RecordInfo, SourceSpan } from "./model-types.ts";
 import type {
   SelectorMemberOccurrence,
   ReferenceSource,
