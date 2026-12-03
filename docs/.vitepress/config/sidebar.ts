@@ -154,23 +154,20 @@ const packageEntries = (items: SidebarItem[]): SidebarItem[] =>
     return packageEntries(item.items ?? []);
   });
 
-/** Removes nested symbol navigation unless this is the active package. */
-const compactPackage = (item: SidebarItem, activePackage?: string): SidebarItem => {
-  if (item.link === activePackage) return { ...item, collapsed: true };
+/** Removes nested symbol navigation from a package link. */
+const compactPackage = (item: SidebarItem): SidebarItem => {
   const { items: _items, collapsed: _collapsed, ...entry } = item;
   return entry;
 };
 
 /** Groups package links by category and collects any unlisted packages. */
-const groupedPackages = (packages: SidebarItem[], activePackage?: string): SidebarItem[] => {
+const groupedPackages = (packages: SidebarItem[]): SidebarItem[] => {
   const known = new Set(apiGroups.flatMap((group) => group.packages));
   const groups = apiGroups.map((group) => ({
     text: group.text,
     collapsed: true,
     items: group.packages.flatMap((name) =>
-      packages
-        .filter((item) => item.text === name)
-        .map((item) => compactPackage(item, activePackage)),
+      packages.filter((item) => item.text === name).map((item) => compactPackage(item)),
     ),
   }));
   const other = packages.filter((item) => !item.text || !known.has(item.text));
@@ -178,7 +175,7 @@ const groupedPackages = (packages: SidebarItem[], activePackage?: string): Sideb
     groups.push({
       text: "Other",
       collapsed: true,
-      items: other.map((item) => compactPackage(item, activePackage)),
+      items: other.map((item) => compactPackage(item)),
     });
   }
   return groups.filter((group) => group.items.length > 0);
@@ -186,19 +183,15 @@ const groupedPackages = (packages: SidebarItem[], activePackage?: string): Sideb
 
 /**
  * Build route-specific sidebars from TypeDoc's generated package tree.
- * Only the active package retains its symbol tree; other packages remain linked.
+ * Package links remain available without repeating the symbol tree on every page.
  */
 export function createSidebars(generated: SidebarItem[]): SidebarRoutes {
   const packages = packageEntries(generated);
-  const apiSidebar = (activePackage?: string): SidebarItem[] =>
-    sectionSidebar("api", groupedPackages(packages, activePackage));
+  const apiSidebar = sectionSidebar("api", groupedPackages(packages));
   const routes: SidebarRoutes = {
-    "/api/": apiSidebar(),
-    "/reference/": apiSidebar(),
+    "/api/": apiSidebar,
+    "/reference/": apiSidebar,
   };
-  for (const entry of packages) {
-    if (entry.link) routes[entry.link] = apiSidebar(entry.link);
-  }
   // VitePress sorts by slash count, not string length: register these before /guide/.
   const referenceSidebar = sectionSidebar("reference");
   routes[referenceHome] = referenceSidebar;

@@ -78,9 +78,8 @@ test("the 0.20 API and its frozen navigation come from the tagged release", () =
     readFileSync(new URL("../src/snapshot/sidebar.json", import.meta.url)),
   );
   expect(reference).toContain("blob/v0.20.1/packages/core/");
-  expect(JSON.stringify(sidebar["/reference/@cssdoc/core/"])).toContain(
-    "/reference/@cssdoc/core/functions/parseCssDocs.md",
-  );
+  expect(JSON.stringify(sidebar["/reference/"])).toContain("/reference/@cssdoc/core/");
+  expect(JSON.stringify(sidebar["/reference/"])).not.toContain("/functions/parseCssDocs.md");
 });
 
 test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", (version) => {

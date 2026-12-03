@@ -145,7 +145,7 @@ describe("createSidebars package navigation", () => {
     expect(find(overview, "Reference")?.link).toBe("/guide/reference");
   });
 
-  test("groups packages and expands only the active package's symbols", () => {
+  test("groups packages without repeating symbol trees", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
     const core = sidebarFor(routes, "/reference/@cssdoc/core/functions/parseCssDocs.html");
@@ -155,11 +155,11 @@ describe("createSidebars package navigation", () => {
       "@cssdoc/regex",
     ]);
     expect(find(overview, "@cssdoc/core")?.items).toBeUndefined();
-    expect(find(core, "parseCssDocs")?.link).toBe(
-      "/reference/@cssdoc/core/functions/parseCssDocs.md",
-    );
+    expect(find(core, "@cssdoc/core")?.link).toBe("/reference/@cssdoc/core/");
+    expect(find(core, "parseCssDocs")).toBeUndefined();
     expect(find(core, "buildHtml")).toBeUndefined();
-    expect(find(regex, "ALPHA")).toBeDefined();
+    expect(find(regex, "@cssdoc/regex")?.link).toBe("/reference/packages/regex/src/");
+    expect(find(regex, "ALPHA")).toBeUndefined();
     expect(find(overview, "Syntax highlighting")?.items?.[0]?.link).toBe(
       "/reference/@cssdoc/codemirror/",
     );
@@ -168,7 +168,7 @@ describe("createSidebars package navigation", () => {
         sidebarFor(routes, "/reference/@cssdoc/codemirror/functions/highlight.html"),
         "cssdocHighlight",
       ),
-    ).toBeDefined();
+    ).toBeUndefined();
     expect(find(overview, "Other")?.items?.[0]?.link).toBe("/reference/@cssdoc/new-package/");
   });
 
