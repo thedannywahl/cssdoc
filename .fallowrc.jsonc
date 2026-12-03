@@ -95,7 +95,6 @@
   ],
   "entry": [
     "servers/vscode/src/server-main.ts",
-    "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/data/*.data.ts",
     "docs/scripts/prepare-build.mts",
     "docs/scripts/snapshot-release.mts",
@@ -344,10 +343,7 @@
       {
         "name": "vscode-server",
         "patterns": ["servers/vscode/src/**"],
-        "publicFiles": [
-          "servers/vscode/src/server-main.ts",
-          "servers/vscode/src/shims/css-tree.ts",
-        ],
+        "publicFiles": ["servers/vscode/src/server-main.ts"],
       },
       {
         "name": "regex",

@@ -1,6 +1,6 @@
 /**
  * `@cssdoc/vscode` — a thin VS Code extension that starts `@cssdoc/language-server` (bundled alongside
- * as `dist/server.cjs`). Workspace discovery, configuration, and language features live in the
+ * as `dist/server.mjs`). Workspace discovery, configuration, and language features live in the
  * server and providers; this extension supplies client wiring and comment formatting.
  *
  * @module
@@ -21,7 +21,7 @@ let client: LanguageClient | undefined;
 
 /** Build a language client wired to the bundled server. */
 function createClient(context: ExtensionContext): LanguageClient {
-  const serverModule = context.asAbsolutePath("dist/server.cjs");
+  const serverModule = context.asAbsolutePath("dist/server.mjs");
   const serverOptions: ServerOptions = {
     run: { module: serverModule, transport: TransportKind.ipc },
     debug: { module: serverModule, transport: TransportKind.ipc },

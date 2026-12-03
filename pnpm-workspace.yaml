@@ -24,6 +24,7 @@ catalog:
   postcss-value-parser: ^4.2.0
   grammarkdown: ^3.3.2
   # CSS value / @property syntax matching
+  # The VS Code server bundles css-tree's dist entry; rerun its smoke tests on major upgrades.
   css-tree: ^3.2.1
   "@types/css-tree": ^3.2.0
   # Config

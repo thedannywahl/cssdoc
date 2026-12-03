@@ -4,6 +4,14 @@ Hard-won fixes and gotchas from cssdoc work, including those found in downstream
 Each entry is symptom → root cause → the durable rule. Version and PR numbers are left out; the lesson
 is timeless.
 
+## Bundling the VS Code language server as ESM
+
+The forked server runs as ESM even though the extension client remains CommonJS. Bundled CommonJS
+dependencies still need a `createRequire(import.meta.url)` banner. Bundle css-tree from its
+self-contained `dist/csstree.esm.js`: its `lib/` entry resolves data files relative to itself, which
+fails after bundling. Set the server's esbuild `mainFields` to `["module", "main"]` so jsonc-parser
+and similar packages resolve their ESM builds instead of UMD factories with runtime relative requires.
+
 ## Declaration bundle diffs after module splits
 
 Splitting source modules can reorder bundled declarations, change generated chunk names and aliases,

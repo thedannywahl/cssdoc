@@ -10,11 +10,11 @@ import { expect, test } from "vite-plus/test";
 // Guards against the whole "the bundled server crashes on load" class of bug (e.g. an ESM dependency
 // using `createRequire(import.meta.url)` or a UMD dynamic `require` that esbuild can't follow). Those
 // pass every unit test — the server package's tests exercise the source, not the shipped bundle — yet
-// the extension is dead in the editor. Here we spawn the *actual* `dist/server.cjs`, speak LSP to it,
+// the extension is dead in the editor. Here we spawn the *actual* `dist/server.mjs`, speak LSP to it,
 // and assert it answers, so a broken bundle fails the gate instead of shipping.
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const serverBundle = join(root, "dist", "server.cjs");
+const serverBundle = join(root, "dist", "server.mjs");
 const CONTENT_LENGTH = /Content-Length: (\d+)\r\n\r\n/;
 
 /** LSP framing: `Content-Length` header + JSON body. */
@@ -52,7 +52,7 @@ function initializeSmokeDocument(send: (message: unknown) => void): void {
         uri: "file:///smoke.css",
         languageId: "css",
         version: 1,
-        text: "/**\n * @component smoke\n */\n.smoke { color: red; }", // intentionally lacks a summary
+        text: '/**\n * @component smoke - Smoke.\n * @property --track - Track.\n */\n@property --track { syntax: "<length>"; inherits: false; initial-value: red; }\n.smoke {}',
       },
     },
   });
@@ -103,12 +103,27 @@ function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buf
   return remaining;
 }
 
-test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
+test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
-  const buildArgs = ["scripts/build.mts"];
-  if (process.env.NODE_V8_COVERAGE) buildArgs.push("--sourcemap");
-  execFileSync("node", buildArgs, { cwd: root });
+  execFileSync("node", ["scripts/build.mts", "--sourcemap"], { cwd: root });
+  const bundle = readFileSync(serverBundle, "utf8");
+  expect(bundle).toContain(
+    'import { createRequire as __cssdocCreateRequire } from "node:module"; const require = __cssdocCreateRequire(import.meta.url);',
+  );
+  expect(bundle).not.toContain("patch.json");
+  const map: unknown = JSON.parse(readFileSync(`${serverBundle}.map`, "utf8"));
+  if (
+    !isRecord(map) ||
+    !Array.isArray(map.sources) ||
+    !map.sources.every((source: unknown) => typeof source === "string")
+  ) {
+    throw new TypeError("Expected a source map with source paths");
+  }
+  expect(map.sources.some((source) => source.includes("css-tree/dist/csstree.esm.js"))).toBe(true);
+  expect(map.sources.some((source) => source.includes("css-tree/lib/data.js"))).toBe(false);
+  expect(map.sources.some((source) => source.includes("jsonc-parser/lib/umd/"))).toBe(false);
+  expect(map.sources.some((source) => source.includes("jsonc-parser/lib/esm/"))).toBe(true);
 
   const server: ChildProcessWithoutNullStreams = spawn("node", [serverBundle, "--stdio"]);
   const send = (msg: unknown): void => {
@@ -145,7 +160,7 @@ test("the bundled server.cjs starts and answers LSP diagnostics", async () => {
 
   try {
     const codes = await Promise.race([promise, deadline.promise]);
-    expect(codes).not.toContain("missing-summary");
+    expect(codes).toContain("invalid-default-value");
     send({ jsonrpc: "2.0", id: 2, method: "shutdown" });
     await Promise.race([stopped.promise, deadline.promise]);
   } finally {
@@ -392,6 +407,62 @@ async function assertConfiguredStylesheetLoaded(
   notifyWatchedFile(server, pathToFileURL(config).href, 2);
   await waitForHoverContaining(hover, "Pushed settings");
 }
+
+test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace configuration", async () => {
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
+  const fixture = mkdtempSync(join(tmpdir(), "cssdoc-esm-server-"));
+  const configured = join(fixture, "configured");
+  mkdirSync(configured);
+  writeFileSync(
+    join(configured, "cssdoc.jsonc"),
+    '{\n  // Disable just this rule.\n  "configVersion": 1,\n  "rules": { "surface-not-found": "off", },\n}\n',
+  );
+  const source = `
+/**
+ * @component slider - A slider.
+ * @modifier -missing - Missing.
+ * @property --track - Track.
+ */
+@property --track { syntax: "<length>"; inherits: false; initial-value: red; }
+.slider {}
+`;
+  const { server, request } = ipcServer();
+  try {
+    await request("initialize", {
+      processId: process.pid,
+      rootUri: pathToFileURL(fixture).href,
+      capabilities: {},
+    });
+    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    const defaultDiagnostics = await diagnosticsForDocument(
+      server,
+      pathToFileURL(join(fixture, "default.css")).href,
+      "css",
+      source,
+    );
+    const configuredDiagnostics = await diagnosticsForDocument(
+      server,
+      pathToFileURL(join(configured, "configured.css")).href,
+      "css",
+      source,
+    );
+    expect(defaultDiagnostics.map((diagnostic) => diagnostic.code)).toContain("surface-not-found");
+    expect(defaultDiagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "invalid-default-value",
+    );
+    expect(configuredDiagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
+      "surface-not-found",
+    );
+    expect(configuredDiagnostics.map((diagnostic) => diagnostic.code)).toContain(
+      "invalid-default-value",
+    );
+    await request("shutdown", null);
+    server.send({ jsonrpc: "2.0", method: "exit" });
+  } finally {
+    if (server.exitCode === null) server.kill();
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}, 20_000);
 
 test("the bundled server applies file overrides and reloads them for open documents", async () => {
   execFileSync("node", ["scripts/build.mts"], { cwd: root });

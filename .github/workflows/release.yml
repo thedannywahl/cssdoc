@@ -82,6 +82,15 @@ jobs:
       - name: Package preview extension
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         run: vp run ext:package:preview
+      - name: Verify bundled server in VSIX
+        run: |
+          unzip -Z1 servers/vscode/cssdoc.vsix > "$RUNNER_TEMP/cssdoc-vsix-files.txt"
+          grep -Fx 'extension/dist/extension.cjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"
+          grep -Fx 'extension/dist/server.mjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"
+          if grep -Fx 'extension/dist/server.cjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"; then
+            echo "Unexpected CommonJS language server in VSIX" >&2
+            exit 1
+          fi
       - name: Attach .vsix to the release
         uses: softprops/action-gh-release@v3
         with:

@@ -73,7 +73,7 @@ register(${JSON.stringify(loader)}, import.meta.url);
         "servers/vscode",
         "tests/server-smoke.test.ts",
         "-t",
-        "the bundled server.cjs starts and answers LSP diagnostics",
+        "the bundled server.mjs starts and answers LSP diagnostics",
       ],
     ]);
     const css = readFileSync(join(dir, "card.css"), "utf8");

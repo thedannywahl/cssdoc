@@ -72,7 +72,7 @@ async function workload(dir: string): Promise<void> {
     "servers/vscode",
     "tests/server-smoke.test.ts",
     "-t",
-    "the bundled server.cjs starts and answers LSP diagnostics",
+    "the bundled server.mjs starts and answers LSP diagnostics",
   ]);
 }
 
@@ -88,7 +88,7 @@ function buildIdentity(): Array<{ path: string; sha256: string }> {
       .sort()
       .map((file) => join(directory, file)),
   );
-  artifacts.push("servers/vscode/dist/server.cjs", "servers/vscode/dist/server.cjs.map");
+  artifacts.push("servers/vscode/dist/server.mjs", "servers/vscode/dist/server.mjs.map");
   return artifacts.map((path) => ({
     path,
     sha256: createHash("sha256")
