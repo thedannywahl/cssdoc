@@ -7,7 +7,7 @@ Zed to the [cssdoc language server](../language-server).
 
 Install Rust with rustup, run **zed: install dev extension** in Zed, and select this directory.
 Zed builds the extension for `wasm32-wasip2`. Open a trusted project containing documented CSS.
-The [language server reference](../../docs/src/guide/language-server-reference.md) describes the available
+The [language server reference](../../docs/next/guide/language-server-reference.md) describes the available
 features and settings.
 
 The extension starts a configured binary first, then `cssdoc-language-server` on the worktree's
