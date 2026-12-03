@@ -1,18 +1,15 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { compareReleases, releaseChannel } from "./release-version.mts";
+import { compareReleases, releaseChannel, releaseTags } from "./release-version.mts";
 
 /** Validates the bundled language server's package version. */
 const PackageVersion = type({ version: "string" });
 /** Validates the fields owned by the extension release hook. */
 const ExtensionManifest = type({ version: "string", "cssdoc?": { serverVersion: "string" } });
-/** Valid release tags, excluding build metadata that cssdoc doesn't publish. */
-const Semver = type("string.semver");
 
 /** Derives the Marketplace allocation from the stable and prerelease Git tags. */
 function extensionVersion(root: string, serverVersion: string): string {
@@ -23,12 +20,7 @@ function extensionVersion(root: string, serverVersion: string): string {
     }
     return serverVersion;
   }
-  const output = execFileSync("git", ["tag", "--list", "v*"], { cwd: root, encoding: "utf8" });
-  const versions = output
-    .split("\n")
-    .filter((tag) => tag.startsWith("v"))
-    .map((tag) => tag.slice(1))
-    .filter((version) => Semver.allows(version) && !version.includes("+"));
+  const versions = releaseTags(root);
   const stable = versions
     .filter(
       (version) =>

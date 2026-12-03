@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import { type } from "arktype";
 
 import type { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
@@ -11,8 +13,20 @@ const ReleaseVersion = type("string.semver").narrow(
 const NPM_TAG = /^[a-z][a-z0-9-]*$/u;
 /** Numeric SemVer prerelease identifiers sort before nonnumeric identifiers. */
 const NUMERIC_IDENTIFIER = /^\d+$/u;
+/** Valid release tag versions before applying cssdoc-specific channel checks. */
+const Semver = type("string.semver");
 /** Validated documentation release registry. */
 type DocsReleaseState = ReturnType<typeof parseDocsVersions>;
+
+/** Reads valid local release tags; release workflows fetch the complete tag history. */
+export function releaseTags(root: string): string[] {
+  const output = execFileSync("git", ["tag", "--list", "v*"], { cwd: root, encoding: "utf8" });
+  return output
+    .split("\n")
+    .filter((tag) => tag.startsWith("v"))
+    .map((tag) => tag.slice(1))
+    .filter((version) => Semver.allows(version) && !version.includes("+"));
+}
 
 /** Selects the prepared registry entry for a stable or prerelease version. */
 export function docsReleaseEntry(

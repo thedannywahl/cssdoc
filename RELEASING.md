@@ -68,7 +68,8 @@ Its leading comment marks it as release-managed and is retained on every update:
   current, and removes `next` from the registry and npm. A patch preview can coexist with its
   current stable line.
 
-`release-channel.json` records the exact npm channel, so CI doesn't infer it again or accidentally publish a
+`release-channel.json` records the exact npm channel and any newer preview from Git tags, so CI
+doesn't infer them again or accidentally publish a
 beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
 argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
 Releases must move forward from current. A stable patch on the current line may precede a newer

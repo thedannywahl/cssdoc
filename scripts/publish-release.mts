@@ -6,9 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { readReleaseChannel } from "./release-channel.mts";
-import { compareReleases, docsReleaseEntry, releaseChannel } from "./release-version.mts";
+import { compareReleases, releaseChannel } from "./release-version.mts";
 
 /** Workspace projects reported by the package manager. */
 const WorkspaceProjects = type({ name: "string", version: "string", private: "boolean" }).array();
@@ -105,19 +104,11 @@ function preparedRelease(root: string) {
   const { version } = type({ version: "string" }).assert(
     JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")),
   );
-  const state = parseDocsVersions(
-    readFileSync(resolve(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
-  );
-  const entry = docsReleaseEntry(state, version);
-  if (entry?.release !== version) {
-    throw new Error(`No prepared publication channel for ${version}`);
-  }
-  const channel = releaseChannel(version, readReleaseChannel(root, version));
+  const { npmTag, nextVersion } = readReleaseChannel(root, version);
+  const channel = releaseChannel(version, npmTag);
   if (env.GITHUB_REF_NAME && env.GITHUB_REF_NAME !== `v${version}`) {
     throw new Error(`Git tag ${env.GITHUB_REF_NAME} does not match package version ${version}`);
   }
-  const nextVersion = state.next ? state.versions[state.next]?.release : undefined;
-  if (state.next && !nextVersion) throw new Error("Missing next documentation release");
   return { version, channel, nextVersion };
 }
 

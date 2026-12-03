@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,26 +21,11 @@ afterEach(() => {
 function fixture(version, npmTag) {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-publish-"));
   directories.push(root);
-  mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
-  writeFileSync(join(root, "release-channel.json"), JSON.stringify({ version, npmTag }));
   const prerelease = version.includes("-");
   writeFileSync(
-    join(root, "docs/.vitepress/versions/versions.jsonc"),
-    "// Release-managed file. Do not edit manually.\n" +
-      JSON.stringify({
-        latest: "current",
-        ...(prerelease ? { next: "next" } : {}),
-        versions: {
-          [prerelease ? "next" : "current"]: {
-            release: version,
-            npmTag,
-            path: "current",
-            runtime: "workspace",
-            label: "test",
-          },
-        },
-      }),
+    join(root, "release-channel.json"),
+    JSON.stringify({ version, npmTag, ...(prerelease ? { nextVersion: version } : {}) }),
   );
   vi.stubEnv("GITHUB_REF_NAME", `v${version}`);
   return root;
@@ -146,27 +131,8 @@ test("removes next on stable promotion and refuses to replace a newer preview", 
 test("publishes a stable patch without replacing a newer prepared preview tag", () => {
   const root = fixture("0.20.2", "latest");
   writeFileSync(
-    join(root, "docs/.vitepress/versions/versions.jsonc"),
-    JSON.stringify({
-      latest: "current",
-      next: "next",
-      versions: {
-        current: {
-          release: "0.20.2",
-          npmTag: "latest",
-          path: "current",
-          runtime: "workspace",
-          label: "current",
-        },
-        next: {
-          release: "1.0.0-beta.1",
-          npmTag: "beta",
-          path: "next",
-          runtime: "workspace",
-          label: "next",
-        },
-      },
-    }),
+    join(root, "release-channel.json"),
+    JSON.stringify({ version: "0.20.2", npmTag: "latest", nextVersion: "1.0.0-beta.1" }),
   );
   const tags = mockRegistry("0.20.2", "1.0.0-beta.1");
   publishRelease(root);
