@@ -110,7 +110,6 @@ function registerCssdocRenderer(app: Application): void {
       label: app.options.getValue("cssdocLabel"),
       baseHref: baseHref || undefined,
       configFile,
-      globalPrecedence: app.options.getValue("cssdocGlobalPrecedence"),
     });
   });
 }

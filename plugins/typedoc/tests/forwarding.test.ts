@@ -56,3 +56,18 @@ test("emitCssApi forwards every Markdown render option to the builder", () => {
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test("emitCssApi forwards Markdown builder-specific options", () => {
+  const options = {
+    sidebarFileName: "custom-sidebar.json",
+    providers: { entries: [], href: (name: string) => `/components/${name}` },
+  };
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-forward-builder-"));
+  try {
+    buildCssApi.mockClear();
+    emitCssApi({ outputDirectory: out, ...options });
+    expect(buildCssApi).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(options));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});

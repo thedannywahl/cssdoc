@@ -50,11 +50,6 @@ export interface EmitCssApiOptions extends Omit<BuildCssApiOptions, "outDir"> {
    * `render` block. Any explicit option above still overrides the config file.
    */
   configFile?: CssDocConfigFile;
-  /**
-   * The precedence model when multiple records define the same modifier. Falls back to the `configFile`'s
-   * `globalPrecedence` setting (default `"base"`).
-   */
-  globalPrecedence?: "base" | "global";
   /** Explicit portable output slugs keyed by record reference. */
   destinations?: Readonly<Record<string, string>>;
 }
