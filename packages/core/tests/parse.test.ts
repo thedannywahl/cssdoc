@@ -13,7 +13,6 @@ import {
   stripCommentFraming,
 } from "../src/grammar.ts";
 import {
-  ampStaysAtScope,
   buildCustomMediaDeclarations,
   compileCustomMediaDeclarations,
   CssDocConfiguration,
@@ -2298,17 +2297,6 @@ test("nested selector lists and attribute commas keep the scope root for child m
     { modifierConvention: "rscss" },
   );
   expect(card.modifiers.map((modifier) => modifier.name)).toContain("-size-small");
-});
-
-test.each([
-  ['&[data-mode="a > b"]', true],
-  ["&:is(:not(.a, .b), .c)", true],
-  [":scope:not(.a > .b)", true],
-  ["&:is(.a, .b) > .child", false],
-  [".child &", false],
-  [":scope-other", false],
-])("scope-root tracking classifies %s", (selector, expected) => {
-  expect(ampStaysAtScope(selector)).toBe(expected);
 });
 
 test("`&` is NOT recognized for BEM suffix concatenation (`&--mod` isn't valid CSS)", () => {
