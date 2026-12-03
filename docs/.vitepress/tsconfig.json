@@ -4,5 +4,5 @@
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": ["./**/*.ts", "./**/*.d.ts", "./**/*.vue"]
+  "include": ["../env.d.ts", "./**/*.ts", "./**/*.d.ts", "./**/*.vue"]
 }
