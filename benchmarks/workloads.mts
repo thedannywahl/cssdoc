@@ -30,6 +30,7 @@ export const BENCHMARK_WORKLOADS = {
   scenarioProjectLoad: "scenario-project-load",
   cliLint300Files: "cli-lint-300-files",
   semanticTokens1000Records: "semantic-tokens-1000-records",
+  inlayHints1000Properties: "inlay-hints-1000-properties",
   scalingValid128: "scaling-valid-128",
   scalingValid1024: "scaling-valid-1024",
   scalingValid8192: "scaling-valid-8192",

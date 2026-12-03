@@ -257,6 +257,19 @@ test("semantic tokens scale across a large document", async ({ bench }) => {
   );
 });
 
+test("inlay hints scale across many custom properties", async ({ bench }) => {
+  const css = Array.from(
+    { length: 1000 },
+    (_, i) =>
+      `/** @component item-${i} */\n.item-${i} { color: var(--item-${i}); }\n@property --item-${i} { syntax: "<color>"; inherits: false; initial-value: red; }`,
+  ).join("\n");
+  const service = new CssDocLanguageService(createIndex(css));
+  expect(service.inlayHints(css)).toHaveLength(1000);
+  await bench(workloads.inlayHints1000Properties, () => service.inlayHints(css)).run(
+    BENCHMARK_SAMPLING,
+  );
+});
+
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {
   const markdown = corpusEntries.map((entry) => renderEntry(entry, corpusRenderOptions));
   const html = corpusEntries.map((entry) => renderHtmlPage(entry, corpusRenderOptions));

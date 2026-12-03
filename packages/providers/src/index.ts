@@ -63,3 +63,7 @@ export {
   definitionForCustomProperty,
   definitionForFunction,
 } from "./definition.ts";
+export {
+  customPropertyReferenceSites,
+  type CustomPropertyReferenceSite,
+} from "./custom-property-sites.ts";

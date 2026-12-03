@@ -39,7 +39,7 @@ import { directiveTagCompletions, docTagCompletions } from "./service-completion
 import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
-import { propertyHintTooltip } from "./service-inlay.ts";
+import { propertyInlayHints } from "./service-inlay.ts";
 import {
   propertyAt,
   cssClassTokenAt,
@@ -60,6 +60,7 @@ import type {
   LspDiagnostic,
   LspCodeAction,
   LspInlayHint,
+  LspRange,
 } from "./service-types.ts";
 import {
   classAttrAt,
@@ -73,7 +74,6 @@ import {
   embeddedAuthoring,
   hostForLanguageId,
   offsetAt,
-  positionAt,
   positionMapper,
 } from "./service-utils.ts";
 
@@ -741,37 +741,20 @@ export class CssDocLanguageService {
    * Inlay hints for custom property metadata inline in CSS rules.
    * Shows property syntax, default values, and other metadata.
    */
-  inlayHints(text: string, path?: string): LspInlayHint[] {
-    const hints: LspInlayHint[] = [];
-    const index = this.indexForInlayHints(text, path);
-
-    // Show custom property metadata when used
-    for (const prop of index.allCustomProperties()) {
-      const propName = prop.property.name;
-      // Use escaped pattern to find all property usages
-      const pattern: RegExp = new RegExp(RegExp.escape(propName), "gu");
-      const propMatches = text.matchAll(pattern);
-
-      for (const match of propMatches) {
-        const propStart = match.index ?? 0;
-        const propPos = positionAt(text, propStart);
-        const hintLabel = prop.property.syntax || "custom property";
-
-        hints.push({
-          position: propPos,
-          label: hintLabel,
-          kind: 1, // type hint
-          tooltip: propertyHintTooltip(prop.property, prop.record),
-        });
-      }
-    }
-
-    return hints;
+  inlayHints(text: string, path?: string, range?: LspRange, languageId?: string): LspInlayHint[] {
+    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
+    const projected = host ? projectCss(text, { host }) : text;
+    return propertyInlayHints(
+      text,
+      projected,
+      this.indexForInlayHints(text, path, languageId),
+      range,
+    );
   }
 
-  private indexForInlayHints(text: string, path?: string): CssDocIndex {
+  private indexForInlayHints(text: string, path?: string, languageId?: string): CssDocIndex {
     const scope = this.scopeForPath(path);
-    const host = path ? detectEmbeddedHost(path) : undefined;
+    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     return scope.perFileOnly
       ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
           file: path,
