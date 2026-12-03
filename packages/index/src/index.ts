@@ -10,10 +10,10 @@
  *
  * @module \@cssdoc/index
  */
+import type { CssDocConfiguration } from "@cssdoc/core";
 import {
   type CssAnimation,
   type CssCondition,
-  CssDocConfiguration,
   type CssDocReference,
   type CssDocEntry,
   type CssFunction,
@@ -26,43 +26,16 @@ import {
   type StructureVariant,
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
-  containsStyleRule,
-  docCommentPreludeRange,
-  isCssDocComment,
   isPortableSourceKey,
   ModifierMatcher,
   parseCssDocs,
-  parseDocComment,
-  recordNameOf,
-  readCssPropertyDescriptors,
   resolveModifierConvention,
   splitModifierArg,
 } from "@cssdoc/core";
-import {
-  CSSDOC_ATTRIBUTE_SELECTOR,
-  CSSDOC_ATTRIBUTE_STATE_SELECTOR,
-  CSSDOC_BASE_CLASS_REFERENCE,
-  CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  CSSDOC_CUSTOM_STATE_SELECTOR,
-  CSSDOC_SCANNED_PSEUDO_SELECTOR,
-  CSSDOC_SHADOW_PART_SELECTOR,
-  DOT_CHAR,
-} from "@cssdoc/regex";
-import {
-  parse as parsePostcss,
-  type AtRule,
-  type ChildNode,
-  type Comment,
-  type Rule,
-} from "postcss";
+import { parse as parsePostcss } from "postcss";
 
-import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
-
-export { sourcePositionAt } from "./authored.ts";
-import { spanOf } from "./source-spans.ts";
-import { resolveValue } from "./values.ts";
-
-export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
+import { collectBuilds, recordFromBuild } from "./build.ts";
+import { stripDot } from "./member-key.ts";
 import type {
   SourceSpan,
   AuthoredDocTag,
@@ -71,25 +44,6 @@ import type {
   MediaOccurrence,
   ContainerOccurrence,
   SupportsOccurrence,
-  MemberKind,
-  RecordInfo,
-  CssDocManifest,
-} from "./model-types.ts";
-
-export type {
-  Position,
-  SourceSpan,
-  AuthoredDocTag,
-  Location,
-  ScopeOccurrence,
-  MediaOccurrence,
-  ContainerOccurrence,
-  SupportsOccurrence,
-  ClassUsage,
-  PropertyUsage,
-  PropertyAssignment,
-  CssValueSites,
-  MemberKind,
   RecordInfo,
   CssDocManifest,
 } from "./model-types.ts";
@@ -107,10 +61,28 @@ import {
   resolveSupportsMemberReference,
   type ReferenceLookup,
 } from "./reference.ts";
+import { resolveValue } from "./values.ts";
 
-/** Removes complete attribute selectors before matching chained state classes. */
-const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
-
+export { sourcePositionAt } from "./authored.ts";
+export { memberKey } from "./member-key.ts";
+export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
+export type {
+  Position,
+  SourceSpan,
+  AuthoredDocTag,
+  Location,
+  ScopeOccurrence,
+  MediaOccurrence,
+  ContainerOccurrence,
+  SupportsOccurrence,
+  ClassUsage,
+  PropertyUsage,
+  PropertyAssignment,
+  CssValueSites,
+  MemberKind,
+  RecordInfo,
+  CssDocManifest,
+} from "./model-types.ts";
 export {
   formatModifierRelationship,
   resolveContainerMemberReference,
@@ -265,29 +237,6 @@ export type {
   SupportsMemberCandidate,
   SupportsMemberResolution,
 } from "./reference.ts";
-/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-/**
- * Matches class references in selectors; the shared pattern accepts PascalCase names and excludes
- * modifier- and digit-led identifiers.
- */
-const CLASS_REF = new RegExp(
-  CSSDOC_BASE_CLASS_REFERENCE,
-  "gu",
-) as typeof CSSDOC_BASE_CLASS_REFERENCE;
-/* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Reuses the shared custom-function name pattern. */
-const CUSTOM_FUNCTION: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
-/** Recognizes reset-like CSS keywords in declaration values. */
-const RESET_VALUE = /\b(?:unset|initial|inherit|revert|revert-layer)\b/u;
-
-/** Build a stable span key for a member. */
-export function memberKey(kind: MemberKind, id = ""): string {
-  return id ? `${kind}:${id}` : kind;
-}
-
-/** Removes one leading class-selector dot. */
-const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
-
 /**
  * A queryable view over parsed records and, when available, their source spans.
  *
@@ -577,361 +526,6 @@ export function indexFromEntries(
 }
 
 /** Extends record metadata with source occurrences collected during the CSS pass. */
-interface Build extends RecordInfo {
-  selectorSources: string[];
-  cssPropertyRegistrations: NonNullable<RecordInfo["cssPropertyRegistrations"]>;
-  scopeOccurrences: ScopeOccurrence[];
-  mediaOccurrences: MediaOccurrence[];
-  containerOccurrences: ContainerOccurrence[];
-  supportsOccurrences: SupportsOccurrence[];
-}
-
-/** Collects selector-derived member spans and record selector text. */
-function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierMatcher): void {
-  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const customState = new RegExp(
-    CSSDOC_CUSTOM_STATE_SELECTOR,
-    "gu",
-  ) as typeof CSSDOC_CUSTOM_STATE_SELECTOR;
-  const shadowPart = new RegExp(
-    CSSDOC_SHADOW_PART_SELECTOR,
-    "gu",
-  ) as typeof CSSDOC_SHADOW_PART_SELECTOR;
-  const pseudo = new RegExp(
-    CSSDOC_SCANNED_PSEUDO_SELECTOR,
-    "gu",
-  ) as typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
-  const attributeState = new RegExp(
-    CSSDOC_ATTRIBUTE_STATE_SELECTOR,
-    "gu",
-  ) as typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
-  const set = (key: string): void => setMemberSpan(build, key, node);
-  const baseNoDot = stripDot(base);
-  build.selectorText += ` ${node.selector}`;
-  build.selectorSources.push(node.selector);
-  if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
-  for (const selector of node.selectors) {
-    scanSelectorMembers(selector, baseNoDot, matcher, set, {
-      customState,
-      attributeState,
-      pseudo,
-      shadowPart,
-    });
-  }
-}
-
-/** Collects each selector member span from one selector branch. */
-function scanSelectorMembers(
-  selector: string,
-  base: string,
-  matcher: ModifierMatcher,
-  set: (key: string) => void,
-  patterns: {
-    customState: typeof CSSDOC_CUSTOM_STATE_SELECTOR;
-    attributeState: typeof CSSDOC_ATTRIBUTE_STATE_SELECTOR;
-    pseudo: typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
-    shadowPart: typeof CSSDOC_SHADOW_PART_SELECTOR;
-  },
-): void {
-  for (const state of selector.matchAll(patterns.customState)) {
-    set(memberKey("state", state[1]));
-  }
-  for (const state of selector.matchAll(patterns.attributeState)) {
-    set(memberKey("state", attributeStateName(state)));
-  }
-  for (const state of matcher.pseudoStatesIn(selector)) set(memberKey("state", state.name));
-  for (const part of selector.matchAll(patterns.shadowPart)) {
-    set(memberKey("shadow-part", part[1]));
-  }
-  for (const pseudo of matcher.pseudoElementsIn(selector)) {
-    set(memberKey("pseudo-element", pseudo.name));
-  }
-  scanBareSelector(selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
-}
-
-/** Builds the normalized identity for a matched attribute state. */
-function attributeStateName(match: RegExpMatchArray): string {
-  const name = match.groups?.name;
-  const value = match.groups?.value;
-  if (!name || value === undefined) {
-    throw new Error("Attribute-state selector pattern is missing a capture.");
-  }
-  return `${name}=${value.replaceAll(/^["']|["']$/gu, "")}`;
-}
-
-/** Collects modifier, part, and state spans from a pseudo-stripped selector. */
-function scanBareSelector(
-  bare: string,
-  base: string,
-  matcher: ModifierMatcher,
-  set: (key: string) => void,
-): void {
-  const modNames = new Set<string>();
-  for (const mod of matcher.modifiersIn(bare, base)) {
-    modNames.add(mod.name);
-    set(memberKey("modifier", mod.name));
-  }
-  for (const el of matcher.elementsIn(bare, base)) {
-    set(memberKey("part", el.name));
-    for (const m of el.modifiers) set(memberKey("modifier", m.name));
-  }
-  for (const st of matcher.statesIn(bare.replaceAll(ATTRIBUTE_SELECTOR, ""), base)) {
-    set(memberKey("state", st.name));
-  }
-  for (const p of bare.matchAll(CLASS_REF)) {
-    if (!modNames.has(p[1])) set(memberKey("part", p[1]));
-  }
-}
-
-/** Stores the first source span for a member key. */
-function setMemberSpan(build: Build, key: string, node: ChildNode): void {
-  const span = spanOf(node);
-  if (span && !build.memberSpans.has(key)) build.memberSpans.set(key, span);
-}
-
-/** Collects property values and reset-like declaration usage spans. */
-function scanDeclarations(node: Rule, build: Build): void {
-  for (const child of node.nodes ?? []) {
-    if (child.type !== "decl") continue;
-    const property = child.prop.trim();
-    const value = child.value.trim();
-    const values = build.propertyValues.get(property) ?? new Set<string>();
-    values.add(value);
-    build.propertyValues.set(property, values);
-    if (RESET_VALUE.test(value)) {
-      build.resetValueUsages.push({ property, value, span: spanOf(child) });
-    }
-  }
-}
-
-/** Collects supported condition occurrences and at-rule member spans. */
-function scanAtRule(node: AtRule, build: Build, inStyleRule: boolean): void {
-  const name = node.name.toLowerCase();
-  if (
-    ["scope", "media", "container", "supports"].includes(name) &&
-    node.nodes &&
-    containsStyleRule(node.nodes, inStyleRule)
-  ) {
-    const span = spanOf(node);
-    const occurrence = { prelude: node.params, ...(span ? { span } : {}) };
-    if (name === "scope") build.scopeOccurrences.push(occurrence);
-    else if (name === "media") build.mediaOccurrences.push(occurrence);
-    else if (name === "container") build.containerOccurrences.push(occurrence);
-    else if (name === "supports") build.supportsOccurrences.push(occurrence);
-  }
-  scanAtRuleMember(node, build);
-}
-
-/** Records a source span for each comma-separated layer name. */
-function scanLayerMembers(node: AtRule, build: Build): void {
-  for (const raw of node.params.split(",")) {
-    const layer = raw.trim();
-    if (layer) setMemberSpan(build, memberKey("layer", layer), node);
-  }
-}
-
-/** Maps a supported at-rule to its index member key. */
-function atRuleMemberKey(node: AtRule): string | undefined {
-  if (node.name === "property") return memberKey("property", node.params.trim());
-  if (node.name === "function") {
-    const fn = CUSTOM_FUNCTION.exec(node.params.trim());
-    return fn ? memberKey("function", fn[1]) : undefined;
-  }
-  if (node.name === "keyframes") return memberKey("animation", node.params.trim());
-  if (node.name === "container" || node.name === "supports" || node.name === "media") {
-    return memberKey("condition", `${node.name}:${node.params.trim()}`);
-  }
-  return undefined;
-}
-
-/** Records member spans for layer and other indexed at-rules. */
-function scanAtRuleMember(node: AtRule, build: Build): void {
-  if (node.name === "property") {
-    build.cssPropertyRegistrations.set(node.params.trim(), readCssPropertyDescriptors(node));
-  }
-  if (node.name === "layer") {
-    scanLayerMembers(node, build);
-    return;
-  }
-  const key = atRuleMemberKey(node);
-  if (key) setMemberSpan(build, key, node);
-}
-
-/** Scan a record's nodes for member spans, recording each member's first occurrence. */
-function scanNodes(
-  nodes: ChildNode[],
-  build: Build,
-  base: string,
-  matcher: ModifierMatcher,
-  inStyleRule = false,
-): void {
-  for (const node of nodes) {
-    if (node.type === "rule") {
-      scanSelector(node, build, base, matcher);
-      scanDeclarations(node, build);
-      if (node.nodes !== undefined) scanNodes(node.nodes, build, base, matcher, true);
-    } else if (node.type === "atrule") {
-      scanAtRule(node, build, inStyleRule);
-      if (node.nodes) scanNodes(node.nodes, build, base, matcher, inStyleRule);
-    }
-  }
-}
-
-/** Creates a source-aware record build from its parsed entry and doc comment. */
-function createBuild(
-  entry: CssDocEntry,
-  node: Comment,
-  configuration?: CssDocConfiguration,
-): Build {
-  const raw = node.toString();
-  const activeConfiguration = configuration ?? new CssDocConfiguration();
-  const doc = parseDocComment(raw, activeConfiguration);
-  const { modifierLines, partLines } = scanAuthoredTagLines(
-    node.text,
-    spanOf(node)?.start.line ?? 1,
-  );
-  const docSpan = spanOf(node);
-  const sourceBase = docSpan?.start;
-  const prelude = docCommentPreludeRange(raw, doc.blocks);
-  return {
-    entry,
-    span: docSpan,
-    docCommentSpan: docSpan,
-    ...(prelude && sourceBase
-      ? {
-          docPreludeSpan: {
-            start: sourcePositionAt(raw, prelude.start, sourceBase),
-            end: sourcePositionAt(raw, prelude.end, sourceBase),
-          },
-        }
-      : {}),
-    authoredDocTags: authoredDocTags(doc, raw, sourceBase, activeConfiguration),
-    memberSpans: new Map(),
-    cssPropertyRegistrations: new Map(),
-    scopeOccurrences: [],
-    mediaOccurrences: [],
-    containerOccurrences: [],
-    supportsOccurrences: [],
-    authoredModifiers: new Set(doc.modifiers.keys()),
-    authoredParts: new Map(
-      [...doc.parts.keys()].map((n) => [n, doc.partSelectors.get(n) ?? `.${n}`]),
-    ),
-    authoredShadowParts: new Set(doc.cssParts.keys()),
-    authoredModifierLines: modifierLines,
-    authoredPartLines: partLines,
-    selectorText: "",
-    selectorSources: [],
-    propertyValues: new Map(),
-    resetValueUsages: [],
-  };
-}
-
-/** Combines a parsed entry with collected spans and authored-member metadata. */
-function recordFromBuild(
-  entry: CssDocEntry,
-  build: Build | undefined,
-  customParser: boolean,
-): RecordInfo {
-  return {
-    entry,
-    ...sourceSpansFromBuild(build),
-    ...occurrencesFromBuild(build, customParser),
-    ...authoredFromBuild(build),
-    ...recordDataFromBuild(build),
-  };
-}
-
-/** Returns source spans collected for a CSS record build. */
-function sourceSpansFromBuild(build: Build | undefined) {
-  return {
-    span: build?.span,
-    docCommentSpan: build?.docCommentSpan,
-    docPreludeSpan: build?.docPreludeSpan,
-    authoredDocTags: build?.authoredDocTags,
-    selectorSources: build?.selectorSources,
-    ruleSpan: build?.ruleSpan,
-    memberSpans: build?.memberSpans ?? new Map<string, SourceSpan>(),
-  };
-}
-
-/** Returns condition occurrences only when the native parser collected them. */
-function occurrencesFromBuild(build: Build | undefined, customParser: boolean) {
-  if (!build || customParser) return {};
-  return {
-    scopeOccurrences: build.scopeOccurrences,
-    mediaOccurrences: build.mediaOccurrences,
-    containerOccurrences: build.containerOccurrences,
-    supportsOccurrences: build.supportsOccurrences,
-  };
-}
-
-/** Returns selector and declaration data collected for a CSS record build. */
-function recordDataFromBuild(build: Build | undefined) {
-  return {
-    selectorText: build?.selectorText ?? "",
-    propertyValues: build?.propertyValues ?? new Map<string, Set<string>>(),
-    resetValueUsages: build?.resetValueUsages ?? [],
-    cssPropertyRegistrations: build?.cssPropertyRegistrations ?? new Map(),
-  };
-}
-
-/** Returns authored member metadata or empty collections when unavailable. */
-function authoredFromBuild(build: Build | undefined) {
-  return {
-    authoredModifiers: build?.authoredModifiers ?? new Set<string>(),
-    authoredParts: build?.authoredParts ?? new Map<string, string>(),
-    authoredShadowParts: build?.authoredShadowParts ?? new Set<string>(),
-    authoredModifierLines: build?.authoredModifierLines ?? new Map<string, SourceSpan>(),
-    authoredPartLines: build?.authoredPartLines ?? new Map<string, SourceSpan>(),
-  };
-}
-
-/** Groups parsed entries by name while preserving duplicate record order. */
-function entryQueues(entries: CssDocEntry[]): Map<string, CssDocEntry[]> {
-  return Map.groupBy(entries, (entry) => entry.name);
-}
-
-/** Starts a record build when a comment matches the next parsed record. */
-function buildForComment(
-  node: ChildNode,
-  css: string,
-  queues: Map<string, CssDocEntry[]>,
-  builds: Map<CssDocEntry, Build>,
-  configuration?: CssDocConfiguration,
-): Build | undefined {
-  if (node.type !== "comment" || !isCssDocComment(node, css)) return undefined;
-  const name = recordNameOf(node.toString(), configuration);
-  if (!name) return undefined;
-  const entry = queues.get(name)?.shift();
-  if (!entry) return undefined;
-  const build = createBuild(entry, node, configuration);
-  builds.set(entry, build);
-  return build;
-}
-
-/** Associates parsed entries with source comments and scans their CSS nodes. */
-function collectBuilds(
-  root: ReturnType<typeof parsePostcss>,
-  css: string,
-  entries: CssDocEntry[],
-  matcher: ModifierMatcher,
-  configuration?: CssDocConfiguration,
-): Map<CssDocEntry, Build> {
-  const queues = entryQueues(entries);
-  const builds = new Map<CssDocEntry, Build>();
-  let current: Build | undefined;
-  for (const node of root.nodes) {
-    const build = buildForComment(node, css, queues, builds, configuration);
-    if (build) {
-      current = build;
-      continue;
-    }
-    if (current) scanNodes([node], current, current.entry.className, matcher);
-  }
-  return builds;
-}
-
 /**
  * Build an index from CSS, with source spans. Parses the model via `@cssdoc/core`, then makes a second
  * PostCSS pass to locate each record and member.
