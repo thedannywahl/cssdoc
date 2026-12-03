@@ -8,23 +8,23 @@ import * as indexApi from "@cssdoc/index";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
-import { buildHtml } from "../../../emitters/html/src/index.ts";
-import { renderJson, writeJson } from "../../../emitters/json/src/index.ts";
-import { renderLlms, writeLlms } from "../../../emitters/llms/src/index.ts";
-import { buildCssApi } from "../../../emitters/markdown/src/build.ts";
-import { toCem, writeCem } from "../../../generators/cem/src/index.ts";
-import { toDtcg, writeDtcg } from "../../../generators/dtcg/src/index.ts";
+import { buildHtml } from "../../../../emitters/html/src/index.ts";
+import { renderJson, writeJson } from "../../../../emitters/json/src/index.ts";
+import { renderLlms, writeLlms } from "../../../../emitters/llms/src/index.ts";
+import { buildCssApi } from "../../../../emitters/markdown/src/build.ts";
+import { toCem, writeCem } from "../../../../generators/cem/src/index.ts";
+import { toDtcg, writeDtcg } from "../../../../generators/dtcg/src/index.ts";
 import {
   cssCustomData,
   htmlCustomData,
   writeVscodeCustomData,
-} from "../../../generators/vscode-custom-data/src/index.ts";
-import { emitCssApi } from "../../../plugins/typedoc/src/emit.ts";
-import { hoverForClass } from "../../providers/src/index.ts";
-import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
-import { loadProjectInputs } from "../src/project-inputs.ts";
-import { createProjectLoader, loadProject } from "../src/project.ts";
-import * as utf8 from "../src/read-utf8.ts";
+} from "../../../../generators/vscode-custom-data/src/index.ts";
+import { emitCssApi } from "../../../../plugins/typedoc/src/emit.ts";
+import { hoverForClass } from "../../../providers/src/index.ts";
+import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
+import { loadProjectInputs } from "../../src/project/inputs.ts";
+import { createProjectLoader, loadProject } from "../../src/project/load.ts";
+import * as utf8 from "../../src/read-utf8.ts";
 
 test.each([
   ["button", "cssdoc.json", "button", "Triggers an action.", "--button-radius"],
@@ -35,7 +35,7 @@ test.each([
 ] as const)(
   "shared %s scenario produces consistent public emitter output",
   (scenario, config, name, summary, property) => {
-    const example = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+    const example = fileURLToPath(new URL(`../../../../examples/${scenario}/`, import.meta.url));
     const outDir = mkdtempSync(join(tmpdir(), "cssdoc-example-outputs-"));
     try {
       const project = loadProject(CssDocConfigFile.loadFile(join(example, config)));

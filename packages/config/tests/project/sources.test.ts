@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
-import { CssDocConfigFile, discoverProjectSources } from "../src/index.ts";
+import { CssDocConfigFile, discoverProjectSources } from "../../src/index.ts";
 
 test("discovers project CSS without generated, hidden, or nested project files", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-"));

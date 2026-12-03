@@ -12,15 +12,15 @@ import {
   type ReferenceSource,
 } from "@cssdoc/index";
 
-import { configFileVersion } from "./config-loader.ts";
-import type { CssDocConfigFile } from "./CssDocConfigFile.ts";
-import { discoverProjectSources } from "./project-sources.ts";
+import { configFileVersion } from "../config-loader.ts";
+import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
 import {
   createProviderResultLoader,
   resolveProviders,
   type ResolvedProvider,
-} from "./providers.ts";
-import { readUtf8File } from "./read-utf8.ts";
+} from "../providers.ts";
+import { readUtf8File } from "../read-utf8.ts";
+import { discoverProjectSources } from "./sources.ts";
 
 /** Source indexes and errors collected before project-wide reference resolution. */
 export interface ProjectInputs extends ReferenceLookup {

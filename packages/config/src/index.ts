@@ -39,8 +39,8 @@ export {
 } from "./providers.ts";
 export { createConfigLoader } from "./config-loader.ts";
 export { cssDocSchema } from "./schema.ts";
-export { discoverProjectSources } from "./project-sources.ts";
-export { loadProjectInputs, type ProjectInputs } from "./project-inputs.ts";
+export { discoverProjectSources } from "./project/sources.ts";
+export { loadProjectInputs, type ProjectInputs } from "./project/inputs.ts";
 export {
   createProjectLoader,
   loadProject,
@@ -48,4 +48,4 @@ export {
   type CssDocProject,
   type ProjectLintContext,
   type ProjectLoader,
-} from "./project.ts";
+} from "./project/load.ts";

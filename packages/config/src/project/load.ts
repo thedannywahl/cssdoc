@@ -12,12 +12,8 @@ import {
   type ReferenceSource,
 } from "@cssdoc/index";
 
-import type { CssDocConfigFile } from "./CssDocConfigFile.ts";
-import {
-  createProjectInputLoader,
-  loadProjectInputs,
-  type ProjectInputs,
-} from "./project-inputs.ts";
+import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
+import { createProjectInputLoader, loadProjectInputs, type ProjectInputs } from "./inputs.ts";
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {

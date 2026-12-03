@@ -350,8 +350,14 @@
       },
       {
         "name": "config-project",
-        "patterns": ["packages/config/src/project-inputs.ts", "packages/config/src/project.ts"],
-        "publicFiles": ["packages/config/src/project-inputs.ts", "packages/config/src/project.ts"],
+        "patterns": [
+          "packages/config/src/project/inputs.ts",
+          "packages/config/src/project/load.ts",
+        ],
+        "publicFiles": [
+          "packages/config/src/project/inputs.ts",
+          "packages/config/src/project/load.ts",
+        ],
       },
       {
         "name": "config",
@@ -361,7 +367,7 @@
           "packages/config/src/migrate.ts",
           "packages/config/src/schema.ts",
           "packages/config/src/CssDocConfigFile.ts",
-          "packages/config/src/project-sources.ts",
+          "packages/config/src/project/sources.ts",
           "packages/config/src/providers.ts",
           "packages/config/src/read-utf8.ts",
           "packages/config/src/config-loader.ts",

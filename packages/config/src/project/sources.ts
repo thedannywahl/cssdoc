@@ -1,7 +1,7 @@
 import { existsSync, globSync, readdirSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
-import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "./CssDocConfigFile.ts";
+import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "../CssDocConfigFile.ts";
 
 /** Whether a directory is a boundary owned by a nested configuration. */
 function isNestedProject(directory: string, root: string): boolean {
