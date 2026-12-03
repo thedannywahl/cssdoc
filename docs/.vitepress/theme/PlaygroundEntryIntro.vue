@@ -21,4 +21,4 @@ defineProps<{
   <p v-if="entry.deprecated" class="pg__badge">deprecated &#8594; {{ entry.deprecated }}</p>
 </template>
 
-<style scoped src="./playground.css"></style>
+<style scoped src="./styles/playground.css"></style>

@@ -84,7 +84,7 @@ describe("Pantoken theme expansion", () => {
   });
 
   test("keeps the info badge's themed colors and their dependencies after pruning", async () => {
-    const styles = readFileSync(new URL("../theme/custom.css", import.meta.url), "utf8");
+    const styles = readFileSync(new URL("../theme/styles/custom.css", import.meta.url), "utf8");
     const expanded = await postcss([expandTheme()]).process(styles, { from: undefined });
     const result = await pruneTheme(expanded.css);
     const tokens = byTheme("rebrand");
@@ -109,7 +109,7 @@ describe("Pantoken theme expansion", () => {
 
 describe("Pantoken theme pruning", () => {
   test("retains only the Aurora stops referenced by the actual docs theme", async () => {
-    const source = readFileSync(new URL("../theme/custom.css", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../theme/styles/custom.css", import.meta.url), "utf8");
     const expanded = await postcss([expandTheme()]).process(source, { from: undefined });
     const result = await pruneTheme(expanded.css);
     const names = [...new Set(result.match(/--instui-primitive-color-aurora-aurora\d+/gu))];

@@ -16,4 +16,4 @@ defineProps<{ entry: CssDocEntry; assignedValues: Record<string, string> }>();
   </article>
 </template>
 
-<style scoped src="./playground.css"></style>
+<style scoped src="./styles/playground.css"></style>

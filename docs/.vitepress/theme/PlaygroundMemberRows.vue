@@ -20,4 +20,4 @@ defineProps<{
   </div>
 </template>
 
-<style scoped src="./playground.css"></style>
+<style scoped src="./styles/playground.css"></style>

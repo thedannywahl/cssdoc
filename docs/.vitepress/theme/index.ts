@@ -18,7 +18,7 @@ import PageNext from "./PageNext.vue";
 import { versionLayoutName } from "./version-layout.ts";
 import VersionBanner from "./VersionBanner.vue";
 
-import "./custom.css";
+import "./styles/custom.css";
 
 /** Selects one of the version-specific layouts from route and frontmatter context. */
 const VersionedLayout = {
