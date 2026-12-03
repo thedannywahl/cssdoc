@@ -27,36 +27,23 @@ import { fencedBlock } from "./fence.ts";
 import { code, surfaceLabel, table, tag } from "./format.ts";
 import { groupEntries } from "./group.ts";
 import { modifierSections } from "./modifiers.ts";
-import { remarkSections } from "./remarks.ts";
-import { structureSections } from "./structure.ts";
-
-export { groupEntries, KIND_GROUPS } from "./group.ts";
-export type { EntryGroup } from "./group.ts";
-
 import {
   cell,
   escProse,
+  linkedDescription,
   linkedProse,
   proseCell,
   safeMarkdownBlock,
   sanitizeMarkdownLinks,
 } from "./prose.ts";
+import { remarkSections } from "./remarks.ts";
+import { structureSections } from "./structure.ts";
+import { tokenSection, type ResolveToken } from "./tokens.ts";
 
+export { groupEntries, KIND_GROUPS } from "./group.ts";
+export type { EntryGroup } from "./group.ts";
+export type { ResolveToken } from "./tokens.ts";
 export { cell, escProse, normalizeProseMarkdown } from "./prose.ts";
-
-/**
- * Resolve a consumed custom property to its type/value for the "Tokens consumed" table. Supplied by the
- * caller; when absent, tokens are listed
- * without type/value columns.
- */
-export type ResolveToken = (name: string) =>
-  | {
-      /** Token syntax, when known. */
-      syntax?: string;
-      /** Token value, when known. */
-      value?: string;
-    }
-  | undefined;
 
 /** Resolve a record to a source link (file/line), for the "Source" line. Supplied by the caller. */
 export type ResolveSource = (entry: CssDocEntry) =>
@@ -249,6 +236,7 @@ export interface RenderIndexOptions {
 /** Stores the rendered lines for each reorderable page section. */
 type Fragments = Record<string, string[]>;
 
+/** Markdown reference context with optional build-specific related links. */
 type MarkdownReferenceContext = ReferenceRenderContext & {
   resolveRelated?: (
     entry: CssDocEntry,
@@ -293,17 +281,23 @@ function entryHeader(
   if (entry.summary && summary) {
     lines.push(renderedSummary(summary, references), "");
   }
-  entryNotices(entry, options, lines);
+  entryNotices(entry, options, lines, references);
   entryMetadata(entry, options, lines);
   return lines;
 }
 
 /** Adds deprecation and private-membership notices. */
-function entryNotices(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
+function entryNotices(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  lines: string[],
+  references: ReferenceRenderContext,
+): void {
   if (entry.deprecated) {
+    const reason = linkedDescription(entry, entry.deprecated, references);
     lines.push(
       "> [!WARNING]",
-      `> ${tag(options.classNames?.deprecated, "Deprecated")} — ${escProse(entry.deprecated)}`,
+      `> ${tag(options.classNames?.deprecated, "Deprecated")} — ${reason}`,
       "",
     );
   }
@@ -563,63 +557,6 @@ function canonicalSectionKey(key: SectionKey): SectionKey {
   }
 }
 
-/** Builds one consumed-token row using the configured token resolver. */
-function resolvedTokenRow(
-  token: CssDocEntry["cssPropertiesConsumed"][number],
-  resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
-  hasDescriptions: boolean,
-): string[] {
-  const info = resolve(token.name);
-  const row = [`\`${token.name}\``, code(info?.syntax), code(info?.value)];
-  if (hasDescriptions) row.push(cell(token.description));
-  return row;
-}
-
-/** Renders consumed tokens with resolved type and value columns. */
-function renderResolvedTokens(
-  consumed: CssDocEntry["cssPropertiesConsumed"],
-  resolve: NonNullable<RenderEntryOptions["resolveToken"]>,
-  hasDescriptions: boolean,
-  lines: string[],
-): void {
-  const headers = hasDescriptions
-    ? ["Token", "Type", "Value", "Description"]
-    : ["Token", "Type", "Value"];
-  lines.push(
-    ...table(
-      headers,
-      consumed.map((token) => resolvedTokenRow(token, resolve, hasDescriptions)),
-    ),
-  );
-}
-
-/** Renders consumed tokens as a Markdown bullet list. */
-function renderTokenBullets(consumed: CssDocEntry["cssPropertiesConsumed"], lines: string[]): void {
-  for (const token of consumed) {
-    const description = token.description ? ` — ${escProse(token.description)}` : "";
-    lines.push(`- \`${token.name}\`${description}`);
-  }
-  lines.push("");
-}
-
-/** Renders consumed custom properties not declared by the same record. */
-function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments: Fragments): void {
-  // A `@property`-declared property is the component's own knob — keep it out of "Tokens consumed".
-  const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
-  const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
-  if (consumed.length === 0 && entry.tokenProse.length === 0) return;
-  const lines = fragments.tokensConsumed;
-  lines.push("## Tokens consumed", "");
-  for (const prose of entry.tokenProse) lines.push(escProse(prose.text), "");
-  if (consumed.length === 0) return;
-  const hasDescriptions = consumed.some((token) => token.description);
-  if (options.resolveToken) {
-    renderResolvedTokens(consumed, options.resolveToken, hasDescriptions, lines);
-  } else {
-    renderTokenBullets(consumed, lines);
-  }
-}
-
 /** Renders links or plain names for related records. */
 function relatedSection(
   entry: CssDocEntry,
@@ -632,7 +569,10 @@ function relatedSection(
   fragments.related.push("## Related", "");
   for (const [index, rel] of entry.related.entries()) {
     const link = relatedLink(entry, rel, index, baseHref, references);
-    fragments.related.push(`- ${link}${rel.description ? ` — ${escProse(rel.description)}` : ""}`);
+    const description = rel.description
+      ? ` — ${linkedDescription(entry, rel.description, references)}`
+      : "";
+    fragments.related.push(`- ${link}${description}`);
   }
   fragments.related.push("");
 }
@@ -710,7 +650,7 @@ export function renderEntry(
   memberSections(entry, fragments, references);
   structureSections(entry, options, fragments);
   declarationSections(entry, fragments, references);
-  tokenSection(entry, options, fragments);
+  tokenSection(entry, options.resolveToken, fragments.tokensConsumed, references);
   relatedSection(entry, options, fragments, references);
   const defaultSectionKeys = new Set<string>(DEFAULT_SECTION_ORDER);
   const order = options.sectionOrder ?? [

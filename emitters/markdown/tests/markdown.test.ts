@@ -41,6 +41,34 @@ const CSS = `
 .m-sm { margin: var(--spacing-sm); }
 `;
 
+test("renders public structured links in record deprecation guidance", () => {
+  const index = createIndex(`/** @component card
+ * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const page = renderEntry(index.entries[0], { lookupFor: () => lookup });
+  expect(page).toContain("Use [Other](./other.md); ask Hidden.");
+  expect(page).not.toContain("component:secret");
+});
+
+test("renders related and token prose links in lists and token tables", () => {
+  const index = createIndex(`/** @component card
+ * @related other - Read {@link component:other | Related guide}.
+ * @token --card-color - Read {@link component:other | Token guide}.
+ * @token - Read {@link component:other | General guide}.
+ */ .card { color: var(--card-color); }
+/** @component other */ .other {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  for (const resolveToken of [undefined, () => ({ syntax: "<color>" })]) {
+    const page = renderEntry(index.entries[0], { lookupFor: () => lookup, resolveToken });
+    expect(page).toContain("[Related guide](./other.md)");
+    expect(page).toContain("[Token guide](./other.md)");
+    expect(page).toContain("[General guide](./other.md)");
+  }
+});
+
 test("safe Markdown preserves web and email autolinks without allowing HTML or unsafe links", async () => {
   const text =
     "<https://example.com/guide> <person@example.com> <javascript:alert> <img src=x> {{danger}}";

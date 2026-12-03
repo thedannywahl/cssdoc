@@ -224,7 +224,7 @@ function renderDigestEntry(
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
   if (e.summary) lines.push(digestSummary(e, references));
-  if (e.deprecated) lines.push(`Deprecated: ${clean(e.deprecated)}`);
+  if (e.deprecated) lines.push(`Deprecated: ${digestDescription(e, e.deprecated, references)}`);
   const targeted = resolveTargetedModifierRemarks(e, { includePrivate }).byModifier;
   appendDigestFacets(e, lines, targeted, references);
 }

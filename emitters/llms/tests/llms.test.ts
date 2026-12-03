@@ -34,6 +34,17 @@ const CSS = `
 .m-sm { margin: 0.5rem; }
 `;
 
+test("renders public structured links in record deprecation guidance", () => {
+  const index = createIndex(`/** @component card
+ * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`);
+  const output = renderLlms(index.entries);
+  expect(output).toContain("Use [Other](./other.md); ask Hidden.");
+  expect(output).not.toContain("component:secret");
+});
+
 test("renders public summary links with configured digest destinations", () => {
   const index = createIndex(
     `/** @component card - 😀 See {@link component:other | Other} and {@link component:secret | Hidden}.

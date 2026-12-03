@@ -238,6 +238,16 @@ export function cell(text: string | undefined): string {
   return text ? escProse(text).replaceAll(PIPE_CHAR, String.raw`\|`) : "—";
 }
 
+/** Renders a model field with its unambiguous structured source links. */
+export function linkedDescription(
+  entry: CssDocEntry,
+  text: string,
+  references: ReferenceRenderContext,
+): string {
+  const body = linkedProseBody(entry, text);
+  return body ? linkedProse(body, references) : escProse(text);
+}
+
 /** Uses a source body when matching descriptions agree on structured links. */
 export function proseCell(
   entry: CssDocEntry,

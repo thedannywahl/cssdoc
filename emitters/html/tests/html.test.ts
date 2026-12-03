@@ -10,6 +10,18 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders public structured links in record deprecation guidance", () => {
+  const index = createIndex(`/** @component card
+ * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`);
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const page = renderPage(index.entries[0], { lookupFor: () => lookup });
+  expect(page).toContain('Use <a href="./other.html">Other</a>; ask Hidden.');
+  expect(page).not.toContain("component:secret");
+});
+
 test.each(["plain", "markdown"] as const)(
   "renders structured HTML links in %s prose with nested output paths",
   (mode) => {
