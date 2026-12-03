@@ -35,6 +35,7 @@ import {
   CSS_PERCENTAGE,
   CSS_DIMENSION,
   CSS_FUNCTION,
+  CSS_VENDOR_PREFIX,
 } from "../src/index.ts";
 
 function requiredRegex(def: UnifiedPatternDef): RegExp {
@@ -399,4 +400,11 @@ describe("Pattern Definitions", () => {
       });
     });
   });
+});
+
+test("finds a vendor prefix only at an identifier boundary", () => {
+  expect(CSS_VENDOR_PREFIX.test("1px -webkit-focus-ring-color")).toBe(true);
+  expect(CSS_VENDOR_PREFIX.test("-moz-linear-gradient(red, blue)")).toBe(true);
+  expect(CSS_VENDOR_PREFIX.test("--webkit-x")).toBe(false);
+  expect(CSS_VENDOR_PREFIX.test("my-webkit-x")).toBe(false);
 });

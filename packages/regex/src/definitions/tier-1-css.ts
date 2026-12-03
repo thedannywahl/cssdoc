@@ -61,9 +61,16 @@ export const CSS_PROPERTY_NAME =
 /** A CSS-wide keyword, excluding property-specific keywords such as auto. */
 export const CSS_WIDE_KEYWORD: RegExp = /^(?:inherit|initial|revert-layer|revert|unset)$/iu;
 
-/** A runtime substitution function at a CSS identifier boundary. */
+/**
+ * A runtime substitution function at a CSS identifier boundary. It matches the name as written, so
+ * decode CSS escapes first to catch names like `\76 ar(`.
+ */
 export const CSS_SUBSTITUTION_FUNCTION: RegExp =
   /(?<![\w\-\u0080-\uFFFF])(?:var|env|attr|if|inherit)[ \t]*\(/iu;
+
+/** A vendor-prefixed identifier or function name, such as `-webkit-` or `-moz-`, at an identifier boundary. */
+export const CSS_VENDOR_PREFIX: RegExp =
+  /(?<![\w\-\u0080-\uFFFF])-(?:webkit|moz|ms|o|apple|epub)-/iu;
 
 /** Pseudo-selector with arguments like :is(), :has(), :not() */
 export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][\w\-]*\([^)]*\)/;
@@ -299,6 +306,27 @@ export const TIER_1_CSS_PATTERNS: Record<string, PatternDefinition> = {
         { input: "color-mix(", reason: "ordinary color function" },
         { input: "variable(", reason: "different function name" },
         { input: "my-var(", reason: "different function name" },
+      ],
+    },
+  },
+  CSS_VENDOR_PREFIX: {
+    name: "CSS_VENDOR_PREFIX",
+    tier: 1,
+    regex: CSS_VENDOR_PREFIX,
+    description:
+      "Vendor-prefixed identifier or function name, which standard grammars don't describe",
+    fixtures: {
+      passes: [
+        { input: "-webkit-" },
+        { input: "-moz-" },
+        { input: "-ms-" },
+        { input: "-o-" },
+        { input: "-WEBKIT-" },
+      ],
+      fails: [
+        { input: "webkit-", reason: "no leading hyphen" },
+        { input: "-x-", reason: "not a known vendor prefix" },
+        { input: "-webkit", reason: "no trailing hyphen" },
       ],
     },
   },
