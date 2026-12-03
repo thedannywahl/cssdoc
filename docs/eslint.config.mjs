@@ -45,4 +45,10 @@ export default defineConfig([
     files: ["next/reference/specification/grammar.md", "next/reference/project/lint.md"],
     rules: { "markdown/no-missing-link-fragments": "off" },
   },
+  {
+    basePath: import.meta.dirname,
+    // VitePress snippet tab labels look like references to the Markdown parser.
+    files: ["next/guide/setup/config.md"],
+    rules: { "markdown/no-missing-label-refs": "off" },
+  },
 ]);

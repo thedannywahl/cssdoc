@@ -16,28 +16,9 @@ unless you want to make the default explicit:
 
 ::: code-group
 
-```jsonc [cssdoc.json]
-{
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
-  // "modifierConvention": "bem", (optional)
-}
-```
+<<< ../../../../examples/config-bem/cssdoc.jsonc{jsonc} [cssdoc.json]
 
-```css [button.css]
-/**
- * @component button - A button for user actions.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-.button--primary {
-  background: royalblue;
-}
-.button__label {
-  font-weight: bold;
-}
-```
+<<< ../../../../examples/config-bem/button.css#component{css} [button.css]
 
 :::
 
@@ -49,25 +30,9 @@ RSCSS uses a separate class prefixed with `-`, chained to the component's base c
 
 ::: code-group
 
-```jsonc [cssdoc.json]
-{
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
-  "modifierConvention": "rscss",
-}
-```
+<<< ../../../../examples/config-rscss/cssdoc.jsonc{jsonc} [cssdoc.json]
 
-```css [button.css]
-/**
- * @component button - A button for user actions.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-.button.-color-secondary {
-  background: slategray;
-}
-```
+<<< ../../../../examples/config-rscss/button.css#component{css} [button.css]
 
 :::
 
@@ -80,25 +45,9 @@ The bare preset treats any class chained to the base as a modifier, without a re
 
 ::: code-group
 
-```jsonc [cssdoc.json]
-{
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
-  "modifierConvention": "bare",
-}
-```
+<<< ../../../../examples/config-bare/cssdoc.jsonc{jsonc} [cssdoc.json]
 
-```css [button.css]
-/**
- * @component button - A button for user actions.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-.button.primary {
-  background: royalblue;
-}
-```
+<<< ../../../../examples/config-bare/button.css#component{css} [button.css]
 
 :::
 
@@ -124,31 +73,9 @@ on a block:
 
 ::: code-group
 
-```jsonc [cssdoc.json]
-{
-  "configVersion": 1,
-  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
-  "modifierConvention": {
-    "structure": "attribute",
-    "separator": "data-",
-  },
-}
-```
+<<< ../../../../examples/config-cube/cssdoc.jsonc{jsonc} [cssdoc.json]
 
-```css [button.css]
-/**
- * @component button - A button for user actions.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-.button[data-variant="primary"] {
-  background: royalblue;
-}
-.button[data-size="compact"] {
-  padding: 0.25rem 0.5rem;
-}
-```
+<<< ../../../../examples/config-cube/button.css#component{css} [button.css]
 
 :::
 

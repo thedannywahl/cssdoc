@@ -223,6 +223,7 @@ test("builds a self-contained release playground and freezes API, reference data
       ["getting-started", "getting-started/button.css", "component"],
       ["write/variants-and-states", "button-states/button.css", "component"],
       ["write/layouts", "layout/shell.css", "components"],
+      ["publish/generators", "x-toggle/toggle.css", "component"],
     ]) {
       const css = readFileSync(join(root, "examples", source), "utf8")
         .split(`/* #region ${region} */\n`)[1]
@@ -237,6 +238,12 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/reference/project/config.md")).not.toContain("schemas/next/");
     expect(read("docs/guide/setup/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
     expect(read("docs/guide/setup/config.md")).not.toContain("schemas/next/");
+    for (const scenario of ["config-bem", "config-rscss", "config-bare", "config-cube"]) {
+      const css = readFileSync(join(root, "examples", scenario, "button.css"), "utf8")
+        .split("/* #region component */\n")[1]
+        .split("\n/* #endregion component */")[0];
+      expect(read("docs/guide/setup/config.md")).toContain(css);
+    }
     expect(read("docs/reference/project/lint.md")).toContain("../../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");

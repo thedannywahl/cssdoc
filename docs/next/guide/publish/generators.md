@@ -12,20 +12,7 @@ Pick the format the receiving tool already understands.
 
 For example, put this in `toggle.css` to document a shadow part that consumers can style:
 
-```css
-/**
- * @component x-toggle - Switches a setting on or off.
- * @selector x-toggle
- * @csspart label — The text beside the switch.
- */
-x-toggle {
-  display: inline-flex;
-}
-
-x-toggle::part(label) {
-  font-weight: 600;
-}
-```
+<<< ../../../../examples/x-toggle/toggle.css#component{css}
 
 ```sh
 npm install -D @cssdoc/cssdoc @cssdoc/cem

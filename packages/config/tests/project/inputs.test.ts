@@ -75,6 +75,29 @@ test.each([
   },
 );
 
+test.each([
+  ["config-bem", "button--primary"],
+  ["config-rscss", "-color-secondary"],
+  ["config-bare", "primary"],
+  ["config-cube", '[data-variant="primary"]'],
+] as const)("%s guide project recognizes its documented modifier", (scenario, modifier) => {
+  const example = fileURLToPath(new URL(`../../../../examples/${scenario}/`, import.meta.url));
+  const config = CssDocConfigFile.loadFile(join(example, "cssdoc.jsonc"));
+  expect(config.getErrorSummary()).toBe("");
+  const project = loadProject(config);
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources[0].index.isModifier("button", modifier)).toBe(true);
+});
+
+test("the shadow-part guide project exports its documented part", () => {
+  const example = fileURLToPath(new URL("../../../../examples/x-toggle/", import.meta.url));
+  const project = loadProject(CssDocConfigFile.loadFile(join(example, "cssdoc.json")));
+  expect(project.messages).toEqual([]);
+  const declaration = toCem(project).modules[0].declarations[0];
+  expect(declaration.name).toBe("x-toggle");
+  expect(declaration.cssParts.map((part) => part.name)).toContain("label");
+});
+
 test("public outputs share link and privacy projection while author hover retains private prose", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-projection-outputs-"));
   try {

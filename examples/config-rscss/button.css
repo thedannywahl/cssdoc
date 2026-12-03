@@ -1,0 +1,11 @@
+/* #region component */
+/**
+ * @component button - A button for user actions.
+ */
+.button {
+  padding: 0.5rem 1rem;
+}
+.button.-color-secondary {
+  background: slategray;
+}
+/* #endregion component */
