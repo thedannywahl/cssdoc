@@ -17,11 +17,8 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 import { type } from "arktype";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 
-import {
-  migrateCssDocDirectivesText,
-  migrateCssDocHostConfigText,
-  migrateConfigText,
-} from "./migration.ts";
+import { migrateCssDocDirectivesText, migrateCssDocHostConfigText } from "./migration.ts";
+import { migrateConfigText } from "./migration/config.ts";
 import {
   assertCssDocConfigSourceVersion,
   hasOnlyMigrationRecordKeys,

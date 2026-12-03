@@ -5,11 +5,36 @@ import {
   findNodeAtLocation,
   modify,
   parseTree,
+  printParseErrorCode,
   type Edit,
   type JSONPath,
+  type ParseError,
 } from "jsonc-parser";
 
-import { isRecord, type CssDocConfigMigrationRange } from "./report.ts";
+import {
+  isRecord,
+  migrationIssue,
+  type CssDocConfigMigrationIssue,
+  type CssDocConfigMigrationRange,
+} from "./report.ts";
+
+/** Adds a parse or root-shape issue without changing the source. */
+export function reportInvalidConfig(
+  path: string,
+  errors: readonly ParseError[],
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  const parseIssue = errors[0];
+  const reason =
+    parseIssue === undefined
+      ? "The config root must be a JSON object."
+      : `Invalid JSONC: ${printParseErrorCode(parseIssue.error)}.`;
+  const range =
+    parseIssue === undefined
+      ? undefined
+      : { start: parseIssue.offset, end: parseIssue.offset + parseIssue.length };
+  issues.push(migrationIssue(path, "unsupported-config-setting", reason, range));
+}
 
 /** Matches numeric segments in a JSON pointer. */
 const INTEGER_PATH: RegExp = /^\d+$/u;
