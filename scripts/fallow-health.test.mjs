@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -224,9 +224,15 @@ test.each([
 ])(
   "the production-source Oxlint configuration enforces %s at its boundary",
   (rule, safeSize, unsafeSize) => {
-    const dir = mkdtempSync(join(resolve("packages/core/src"), "fallow-lint-fixture-"));
-    temporary.push(dir);
-    const file = join(dir, "probe.ts");
+    const dir = fixture();
+    const sourceDir = join(dir, "packages/core/src");
+    mkdirSync(sourceDir, { recursive: true });
+    symlinkSync(resolve("node_modules"), join(dir, "node_modules"), "dir");
+    writeFileSync(
+      join(dir, "vite.config.ts"),
+      `export { baseConfig as default } from ${JSON.stringify(resolve("vite.shared.ts"))};\n`,
+    );
+    const file = join(sourceDir, "probe.ts");
     const source = (size) => {
       let body;
       if (rule === "complexity") {
@@ -248,13 +254,13 @@ test.each([
     };
     const lint = () =>
       spawnSync("vp", ["check", "--no-fmt", file], {
-        cwd: resolve("."),
+        cwd: dir,
         env,
         encoding: "utf8",
       });
     writeFileSync(file, source(safeSize));
     const safe = lint();
-    expect(safe.status).toBe(0);
+    expect(safe.status, `${safe.stdout}\n${safe.stderr}`).toBe(0);
     writeFileSync(file, source(unsafeSize));
     const unsafe = lint();
     expect(unsafe.status).toBe(1);
