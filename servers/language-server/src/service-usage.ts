@@ -1,9 +1,10 @@
+import { scanClassUsages } from "@cssdoc/embedded";
 import type { ClassUsage, CssDocIndex } from "@cssdoc/index";
-import type { checkClassUsage } from "@cssdoc/providers";
+import { checkClassUsage, type RuleSeverities } from "@cssdoc/providers";
 import { HTML_QUOTED_ATTRIBUTE, NON_WHITESPACE_RUN, type NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import type { LspDiagnostic } from "./service-types.ts";
+import type { ConfigScope, LspDiagnostic } from "./service-types.ts";
 import { rangeOf, spanFromOffsets } from "./service-utils.ts";
 
 const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
@@ -15,13 +16,13 @@ interface AttrToken {
   end: number;
 }
 /** Stores the component and class tokens associated with a usage site. */
-export interface UsageSiteContext {
+interface UsageSiteContext {
   base: string;
   tokens: string[];
   elementName?: string;
 }
 /** Pairs a class usage with its source offsets. */
-export interface UsageCandidate {
+interface UsageCandidate {
   usage: ClassUsage;
   start: number;
   end: number;
@@ -33,11 +34,7 @@ export interface UsageToken {
 }
 
 /** Builds a class-usage candidate with source coordinates. */
-export function usageCandidate(
-  text: string,
-  site: UsageSiteContext,
-  member: AttrToken,
-): UsageCandidate {
+function usageCandidate(text: string, site: UsageSiteContext, member: AttrToken): UsageCandidate {
   return {
     usage: {
       base: site.base,
@@ -52,7 +49,7 @@ export function usageCandidate(
 }
 
 /** Converts a provider class-usage diagnostic into an LSP diagnostic. */
-export function usageDiagnostic(
+function usageDiagnostic(
   text: string,
   candidate: UsageCandidate,
   diagnostic: ReturnType<typeof checkClassUsage>[number],
@@ -102,7 +99,7 @@ const CLASS_ATTR =
     LocalCaptureNames["service-usage.CLASS_ATTR"]
   >;
 /** Captures an opening HTML-like tag and its attributes. */
-export const ATTRIBUTE_USAGE_TAG =
+const ATTRIBUTE_USAGE_TAG =
   /<(?<name>[A-Za-z][\w-]*)(?![\w-])(?<attributes>[^<>]*?)\/?>/gu as NamedRegExp<
     LocalCaptureNames["service-usage.ATTRIBUTE_USAGE_TAG"]
   >;
@@ -131,7 +128,7 @@ function nonClassAttributeUsages(
 }
 
 /** Builds component and modifier usages for one opening tag. */
-export function attributeUsagesForTag(
+function attributeUsagesForTag(
   text: string,
   tag: RegExpExecArray,
   index: CssDocIndex,
@@ -175,4 +172,63 @@ function classAttributes(text: string): ClassAttr[] {
 /** The class attribute containing `offset`, if the cursor is inside one's value. */
 export function classAttrAt(text: string, offset: number): ClassAttr | undefined {
   return classAttributes(text).find((a) => offset >= a.valueStart && offset <= a.valueEnd);
+}
+
+/** Reports consumer usage diagnostics for one scope. */
+export function usageDiagnostics(
+  text: string,
+  scope: ConfigScope,
+  seen: Set<string>,
+  severities: RuleSeverities,
+): LspDiagnostic[] {
+  const out: LspDiagnostic[] = [];
+  const index = scope.siblingIndex ?? scope.index;
+  for (const candidate of modifierUsages(text, scope)) {
+    const { usage, start, end } = candidate;
+    for (const diagnostic of checkClassUsage([usage], index, severities)) {
+      const key = `${start}:${end}:${diagnostic.rule}:${diagnostic.message}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(usageDiagnostic(text, candidate, diagnostic, index));
+    }
+  }
+  return out;
+}
+
+/**
+ * The modifier-usage candidates in a host document (against one scope), each with its source span.
+ * For class conventions these are class tokens inside `class`/`className`; for the `attribute`
+ * convention they are convention-matching attributes on an element that also carries a component.
+ */
+function modifierUsages(text: string, scope: ConfigScope): UsageCandidate[] {
+  // Providers' components count as documented bases too, so a component only reachable via a
+  // `providers` entry (not this scope's own auto-detected files) is still recognized.
+  const usageIndex = scope.siblingIndex ?? scope.index;
+  const { matcher } = usageIndex;
+  if (matcher.convention.structure === "attribute") {
+    return attributeUsages(text, usageIndex);
+  }
+
+  // One site per element — class tokens across `class`/`className`/`:class`/`class:name` (JSX, Vue,
+  // Svelte, HTML). A documented component among the tokens turns the element into a checkable usage.
+  const results: UsageCandidate[] = [];
+  for (const site of scanClassUsages(text)) {
+    const tokens = site.tokens.map((t) => t.token);
+    const baseToken = site.tokens.find((t) => usageIndex.componentForClass(t.token));
+    const base = baseToken?.token;
+    if (!base) continue; // only check elements that carry a documented component of this scope
+    const context: UsageSiteContext = { base, tokens, elementName: site.elementName };
+    results.push(usageCandidate(text, context, baseToken));
+    for (const member of site.tokens) {
+      if (matcher.usageKind(member.token, base) === undefined) continue;
+      results.push(usageCandidate(text, context, member));
+    }
+  }
+  return results;
+}
+
+function attributeUsages(text: string, index: CssDocIndex): UsageCandidate[] {
+  return [...text.matchAll(ATTRIBUTE_USAGE_TAG)].flatMap((tag) =>
+    attributeUsagesForTag(text, tag, index),
+  );
 }

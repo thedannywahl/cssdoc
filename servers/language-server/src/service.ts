@@ -40,7 +40,6 @@ import {
   type NamingRules,
   type RuleSeverities,
   type RuleSeveritiesByTag,
-  checkClassUsage,
   completeClasses,
   completeCustomProperties,
   definitionForClass,
@@ -76,16 +75,7 @@ import type {
   LspCodeAction,
   LspInlayHint,
 } from "./service-types.ts";
-import {
-  ATTRIBUTE_USAGE_TAG,
-  attributeUsagesForTag,
-  classAttrAt,
-  usageCandidate,
-  usageDiagnostic,
-  type UsageCandidate,
-  type UsageSiteContext,
-  type UsageToken,
-} from "./service-usage.ts";
+import { classAttrAt, usageDiagnostics, type UsageToken } from "./service-usage.ts";
 import { CSS_LANGUAGES, hostForLanguageId, positionAt } from "./service-utils.ts";
 
 export type {
@@ -871,68 +861,9 @@ export class CssDocLanguageService {
     // (e.g. a spacing utility) resolves against a component from this scope's own files.
     const seen = new Set<string>();
     for (const scope of this.scopesFor(text, path, languageId)) {
-      out.push(...this.usageDiagnostics(text, scope, seen, path));
+      out.push(...usageDiagnostics(text, scope, seen, severitiesForPath(scope, path)));
     }
     return out;
-  }
-
-  private usageDiagnostics(
-    text: string,
-    scope: ConfigScope,
-    seen: Set<string>,
-    path?: string,
-  ): LspDiagnostic[] {
-    const out: LspDiagnostic[] = [];
-    const index = scope.siblingIndex ?? scope.index;
-    const severities = severitiesForPath(scope, path);
-    for (const candidate of this.modifierUsages(text, scope)) {
-      const { usage, start, end } = candidate;
-      for (const diagnostic of checkClassUsage([usage], index, severities)) {
-        const key = `${start}:${end}:${diagnostic.rule}:${diagnostic.message}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(usageDiagnostic(text, candidate, diagnostic, index));
-      }
-    }
-    return out;
-  }
-
-  /**
-   * The modifier-usage candidates in a host document (against one scope), each with its source span.
-   * For class conventions these are class tokens inside `class`/`className`; for the `attribute`
-   * convention they are convention-matching attributes on an element that also carries a component.
-   */
-  private modifierUsages(text: string, scope: ConfigScope): UsageCandidate[] {
-    // Providers' components count as documented bases too, so a component only reachable via a
-    // `providers` entry (not this scope's own auto-detected files) is still recognized.
-    const usageIndex = scope.siblingIndex ?? scope.index;
-    const { matcher } = usageIndex;
-    if (matcher.convention.structure === "attribute") {
-      return this.attributeUsages(text, usageIndex);
-    }
-
-    // One site per element — class tokens across `class`/`className`/`:class`/`class:name` (JSX, Vue,
-    // Svelte, HTML). A documented component among the tokens turns the element into a checkable usage.
-    const results: UsageCandidate[] = [];
-    for (const site of scanClassUsages(text)) {
-      const tokens = site.tokens.map((t) => t.token);
-      const baseToken = site.tokens.find((t) => usageIndex.componentForClass(t.token));
-      const base = baseToken?.token;
-      if (!base) continue; // only check elements that carry a documented component of this scope
-      const context: UsageSiteContext = { base, tokens, elementName: site.elementName };
-      results.push(usageCandidate(text, context, baseToken));
-      for (const member of site.tokens) {
-        if (matcher.usageKind(member.token, base) === undefined) continue;
-        results.push(usageCandidate(text, context, member));
-      }
-    }
-    return results;
-  }
-
-  private attributeUsages(text: string, index: CssDocIndex): UsageCandidate[] {
-    return [...text.matchAll(ATTRIBUTE_USAGE_TAG)].flatMap((tag) =>
-      attributeUsagesForTag(text, tag, index),
-    );
   }
 
   /**
