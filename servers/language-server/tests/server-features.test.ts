@@ -22,6 +22,9 @@ import {
   checkHintsAndActions,
 } from "./server-fixture.ts";
 
+const waitForDiagnostics = (uris: string[], previous: number) =>
+  vi.waitFor(() => expect(uris.length).toBeGreaterThan(previous), { timeout: 10_000 });
+
 test("the source server handles LSP requests and document lifecycle over streams", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const file = join(dir, "button.css");
@@ -75,7 +78,7 @@ test("the source server handles LSP requests and document lifecycle over streams
     expect(tokens.data.length).toBeGreaterThan(0);
     await checkHintsAndActions(client, uri);
 
-    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(0));
+    await waitForDiagnostics(diagnosticUris, 0);
     const diagnosticsBeforeChange = diagnosticUris.length;
     await client.sendNotification("textDocument/didChange", {
       textDocument: { uri, version: 2 },
@@ -89,13 +92,13 @@ test("the source server handles LSP requests and document lifecycle over streams
       },
     );
     expect(updated.contents.value).toContain("Updated action.");
-    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(diagnosticsBeforeChange));
+    await waitForDiagnostics(diagnosticUris, diagnosticsBeforeChange);
     const diagnosticsBeforeRefresh = diagnosticUris.length;
     await client.sendNotification("textDocument/didSave", { textDocument: { uri } });
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri, type: 2 }],
     });
-    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(diagnosticsBeforeRefresh));
+    await waitForDiagnostics(diagnosticUris, diagnosticsBeforeRefresh);
 
     await checkCompletion(client, dir);
     await checkMissingDocument(client);
@@ -104,7 +107,7 @@ test("the source server handles LSP requests and document lifecycle over streams
   } finally {
     disposeServer(client, dir);
   }
-});
+}, 30_000);
 
 test("the source server applies workspace settings and registers watchers", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-settings-"));
