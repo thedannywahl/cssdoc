@@ -61,6 +61,7 @@ test("current docs use their own tree while preview is inactive", () => {
   expect(config.srcExclude).toContain("next/**");
   expect(config.themeConfig.versioning.versions).not.toContain("next");
   expect(config.srcExclude).toContain("releases/**");
+  expect(config.srcExclude).toContain("README.md");
 });
 
 test("an active preview uses the next route", async () => {

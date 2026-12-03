@@ -88,20 +88,21 @@ test("removes next aliases after promotion without removing exact release schema
   }
 });
 
-test.runIf(docsVersions.next !== undefined)(
-  "preview configuration schemas require configVersion",
-  () => {
-    const directory = mkdtempSync(join(tmpdir(), "cssdoc-preview-schema-"));
-    try {
-      publishSchemas(directory);
-      const schema = JSON.parse(
-        readFileSync(join(directory, "schemas/next/cssdoc.schema.json"), "utf8"),
-      );
-      expect(schema.required).toContain("configVersion");
-      const validate = new Ajv({ strict: false }).compile(schema);
-      expect(validate({})).toBe(false);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
-  },
-);
+test("preview configuration schemas require configVersion", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-preview-schema-"));
+  const { next } = docsVersions;
+  try {
+    docsVersions.next = "next";
+    publishSchemas(directory);
+    const schema = JSON.parse(
+      readFileSync(join(directory, "schemas/next/cssdoc.schema.json"), "utf8"),
+    );
+    expect(schema.required).toContain("configVersion");
+    const validate = new Ajv({ strict: false }).compile(schema);
+    expect(validate({})).toBe(false);
+  } finally {
+    if (next === undefined) delete docsVersions.next;
+    else docsVersions.next = next;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

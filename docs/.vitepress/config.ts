@@ -45,7 +45,12 @@ const config: VitepressConfigInterface & {
   description,
   cleanUrls: true,
   sitemap: { hostname, transformItems: currentSitemap },
-  srcExclude: ["releases/**", "reference/**", ...(docsVersions.next ? [] : ["next/**"])],
+  srcExclude: [
+    "README.md",
+    "releases/**",
+    "reference/**",
+    ...(docsVersions.next ? [] : ["next/**"]),
+  ],
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
