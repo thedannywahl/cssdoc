@@ -4,7 +4,7 @@ import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import type { Diagnostic, RuleSeverities, RuleSeveritiesByTag } from "@cssdoc/providers";
 
-import type { ConfigScope, LspDiagnostic, LspRange } from "./service-types.ts";
+import type { ConfigScope, LspDiagnostic, LspRange } from "./types.ts";
 
 /**
  * Restore a masked interpolation in a diagnostic message. `projected` is the CSS the linter saw

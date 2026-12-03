@@ -2,9 +2,9 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "service-hover.ANNOTATION_REF": "number";
-  "service-selectors.CSS_CLASS_TOKEN": "name";
-  "service-usage.ATTRIBUTE_USAGE_TAG": "attributes" | "name";
-  "service-usage.CLASS_ATTR": "quote" | "value";
   "service.COMPLETION_VAR": "name";
+  "service/hover.ANNOTATION_REF": "number";
+  "service/selectors.CSS_CLASS_TOKEN": "name";
+  "service/usage.ATTRIBUTE_USAGE_TAG": "attributes" | "name";
+  "service/usage.CLASS_ATTR": "quote" | "value";
 }

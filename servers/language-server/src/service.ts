@@ -35,29 +35,29 @@ import {
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
-import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
-import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
+import { directiveTagCompletions, docTagCompletions } from "./service/completions.ts";
+import { authoringDefinition, classDefinition, propertyDefinition } from "./service/definition.ts";
+import { cssDiagnostics, severitiesForPath } from "./service/diagnostics.ts";
 import {
   CSS_LANGUAGES,
   embeddedAuthoring,
   hostForLanguageId,
-} from "./service-embedded-authoring.ts";
-import { EmbeddedIndexCache } from "./service-embedded-index.ts";
-import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
-import { propertyInlayHints } from "./service-inlay.ts";
-import { offsetAt, positionMapper } from "./service-position.ts";
+} from "./service/embedded-authoring.ts";
+import { EmbeddedIndexCache } from "./service/embedded-index.ts";
+import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
+import { propertyInlayHints } from "./service/inlay.ts";
+import { offsetAt, positionMapper } from "./service/position.ts";
 import {
   propertyAt,
   cssClassTokenAt,
   resolveCssClass,
   siblingComponentClass,
-} from "./service-selectors.ts";
+} from "./service/selectors.ts";
 import {
   semanticDirectiveTokens,
   semanticDocCommentTokens,
   type LspSemanticToken,
-} from "./service-semantic.ts";
+} from "./service/semantic.ts";
 import type {
   ConfigScope,
   LspPosition,
@@ -68,14 +68,14 @@ import type {
   LspCodeAction,
   LspInlayHint,
   LspRange,
-} from "./service-types.ts";
+} from "./service/types.ts";
 import {
   classAttrAt,
   usageDiagnostics,
   usageSiteAt,
   usageTokenAt,
   type UsageToken,
-} from "./service-usage.ts";
+} from "./service/usage.ts";
 
 export type {
   ConfigScope,
@@ -86,7 +86,7 @@ export type {
   LspLocation,
   LspDiagnostic,
   LspCodeAction,
-} from "./service-types.ts";
+} from "./service/types.ts";
 
 /** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {

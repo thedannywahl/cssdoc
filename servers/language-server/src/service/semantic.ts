@@ -1,9 +1,9 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
 import { highlightDirectives, highlightDocComment } from "@cssdoc/providers";
 
-import type { LspPosition, LspSemanticToken } from "./service-types.ts";
+import type { LspPosition, LspSemanticToken } from "./types.ts";
 
-export type { LspSemanticToken } from "./service-types.ts";
+export type { LspSemanticToken } from "./types.ts";
 
 /** Matches documentation comments, including an unfinished comment. */
 const SEMANTIC_DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?(?:\*\/|$)/gu;

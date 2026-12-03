@@ -1,7 +1,7 @@
 import type { CssDocIndex } from "@cssdoc/index";
 import { CSS_CLASS_ATTRIBUTE_SELECTOR, DOT_CHAR, type NamedRegExp } from "@cssdoc/regex";
 
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 
 /** The `--custom-property` under `offset`, if any. */
 export function propertyAt(
@@ -22,7 +22,7 @@ const stripLeadingDot = (s: string): string => (s.startsWith(DOT_CHAR) ? s.slice
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures CSS class selector names while excluding decimal fragments. */
 const CSS_CLASS_TOKEN = /(?<!\d)\.(?<name>[\w\-]+)/gu as NamedRegExp<
-  LocalCaptureNames["service-selectors.CSS_CLASS_TOKEN"]
+  LocalCaptureNames["service/selectors.CSS_CLASS_TOKEN"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** The CSS class name under `offset` in a stylesheet — a `.name` selector token — else undefined. The

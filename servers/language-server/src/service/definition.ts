@@ -2,8 +2,8 @@ import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialec
 import { createIndex, type CssDocIndex } from "@cssdoc/index";
 import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
 
-import { cssClassTokenAt, propertyAt, resolveCssClass } from "./service-selectors.ts";
-import type { ConfigScope, LspLocation } from "./service-types.ts";
+import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
+import type { ConfigScope, LspLocation } from "./types.ts";
 
 /** Finds a class definition across a governing scope's source indexes. */
 export function classDefinition(

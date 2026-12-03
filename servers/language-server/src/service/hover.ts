@@ -3,16 +3,16 @@ import type { CssDocIndex } from "@cssdoc/index";
 import { selectorDefines, type HoverPresentation } from "@cssdoc/providers";
 import type { NamedRegExp } from "@cssdoc/regex";
 
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { baseComponentInSelector, cssClassAttrSelectorAt } from "./service-selectors.ts";
-import type { LspHover } from "./service-types.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { baseComponentInSelector, cssClassAttrSelectorAt } from "./selectors.ts";
+import type { LspHover } from "./types.ts";
 
 /** Matches complete JSDoc-style comments in document text. */
 const DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?\*\//gu;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures annotation reference numbers in comments. */
 const ANNOTATION_REF = /@ref\s+(?<number>\d+)\.?/gu as NamedRegExp<
-  LocalCaptureNames["service-hover.ANNOTATION_REF"]
+  LocalCaptureNames["service/hover.ANNOTATION_REF"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Returns a required named capture or throws when it did not participate. */

@@ -3,9 +3,9 @@ import type { ClassUsage, CssDocIndex } from "@cssdoc/index";
 import { checkClassUsage, type RuleSeverities } from "@cssdoc/providers";
 import { HTML_QUOTED_ATTRIBUTE, NON_WHITESPACE_RUN, type NamedRegExp } from "@cssdoc/regex";
 
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { rangeOf, spanFromOffsets } from "./service-position.ts";
-import type { ConfigScope, LspDiagnostic } from "./service-types.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { rangeOf, spanFromOffsets } from "./position.ts";
+import type { ConfigScope, LspDiagnostic } from "./types.ts";
 
 const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
 
@@ -96,12 +96,12 @@ interface ClassAttr {
 /** Captures the quoted value of a class or className attribute. */
 const CLASS_ATTR =
   /\b(?:className|class)\s*=\s*(?:\{\s*)?(?<quote>["'])(?<value>(?:(?!\1)[\s\S])*)\1/gu as NamedRegExp<
-    LocalCaptureNames["service-usage.CLASS_ATTR"]
+    LocalCaptureNames["service/usage.CLASS_ATTR"]
   >;
 /** Captures an opening HTML-like tag and its attributes. */
 const ATTRIBUTE_USAGE_TAG =
   /<(?<name>[A-Za-z][\w-]*)(?![\w-])(?<attributes>[^<>]*?)\/?>/gu as NamedRegExp<
-    LocalCaptureNames["service-usage.ATTRIBUTE_USAGE_TAG"]
+    LocalCaptureNames["service/usage.ATTRIBUTE_USAGE_TAG"]
   >;
 /** Reuses the shared quoted HTML-attribute pattern. */
 const QUOTED_ATTRIBUTE = new RegExp(HTML_QUOTED_ATTRIBUTE, "gu") as typeof HTML_QUOTED_ATTRIBUTE;

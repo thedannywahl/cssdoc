@@ -2,8 +2,8 @@ import type { CssPropertyDeclared } from "@cssdoc/core";
 import type { CssDocIndex } from "@cssdoc/index";
 import { customPropertyReferenceSites } from "@cssdoc/providers";
 
-import { offsetAt, positionMapper } from "./service-position.ts";
-import type { LspInlayHint, LspRange } from "./service-types.ts";
+import { offsetAt, positionMapper } from "./position.ts";
+import type { LspInlayHint, LspRange } from "./types.ts";
 
 /** Builds an inlay tooltip from custom-property metadata. */
 function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {

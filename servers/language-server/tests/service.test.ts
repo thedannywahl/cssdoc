@@ -7,8 +7,8 @@ import { DEFAULT_RULE_SEVERITIES, resolveRuleSeverities } from "@cssdoc/provider
 import { expect, test, vi } from "vite-plus/test";
 
 import { hoverPlaintext } from "../src/plaintext.ts";
-import { EmbeddedIndexCache } from "../src/service-embedded-index.ts";
 import { CssDocLanguageService } from "../src/service.ts";
+import { EmbeddedIndexCache } from "../src/service/embedded-index.ts";
 
 const CSS = `
 /**
