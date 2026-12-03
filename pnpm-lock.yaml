@@ -1050,6 +1050,9 @@ importers:
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../index
+      '@cssdoc/lint-core':
+        specifier: workspace:*
+        version: link:../lint-core
       '@cssdoc/providers':
         specifier: workspace:*
         version: link:../providers

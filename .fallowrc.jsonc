@@ -543,10 +543,12 @@
         "from": "config-migration",
         "allow": [
           "config",
+          "config-project",
           "core-lite",
           "core-shared",
           "core-full",
           "index",
+          "lint-core",
           "providers",
           "regex",
           "spec",
