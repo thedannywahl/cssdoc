@@ -4,6 +4,15 @@ Hard-won fixes and gotchas from cssdoc work, including those found in downstream
 Each entry is symptom → root cause → the durable rule. Version and PR numbers are left out; the lesson
 is timeless.
 
+## Declaration bundle diffs after module splits
+
+Splitting source modules can reorder bundled declarations, change generated chunk names and aliases,
+and remove private class members from declaration output even when public signatures stay the same.
+Byte-for-byte declaration diffs therefore need review; don't treat a changed bundle as proof of a
+public API change, or a passing package-resolution check as proof of compatibility. Compare exported
+names, kinds, and signatures, including referenced types, and check type assignability against an
+identical-build control to distinguish cross-build private type identities from new differences.
+
 ## Keep release-pinned documentation inputs visible to analysis
 
 Historical playgrounds import npm aliases such as `@cssdoc/core-018`. Fallow resolves those imports
