@@ -27,7 +27,9 @@ Run `node build-css-docs.mjs` from that directory and open `generated/css/button
 the button summary, the quiet modifier, and the description of `--button-radius`. The build also
 writes `index.md` and `css-sidebar.json`.
 
-Use a dedicated output folder so the build can remove generated pages for deleted records.
+The build tracks generated pages in `.cssdoc-pages.json` and removes only previously tracked pages
+that are no longer generated. It leaves other files alone. On the first build after upgrading,
+older generated pages aren't tracked yet; review and remove any stale pages yourself.
 
 For several files, load the configured project and pass it instead of `css`:
 

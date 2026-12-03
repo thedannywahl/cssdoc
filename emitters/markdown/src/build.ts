@@ -5,7 +5,7 @@
  *
  * @module
  */
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
@@ -29,6 +29,7 @@ import {
 import { preflightOutputDestinations } from "@cssdoc/index/output";
 import { DOT_CHAR } from "@cssdoc/regex";
 
+import { PAGE_MANIFEST, readGeneratedPages, writeGeneratedPages } from "./build-manifest.ts";
 import {
   type RenderEntryOptions,
   type RenderIndexOptions,
@@ -188,21 +189,13 @@ export function buildSidebar(
  * ```
  */
 export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
-  const originalEntries = entriesFromBuildInput(options);
-  const projectedEntries = projectRenderSnapshot(originalEntries, {
-    includePrivate: options.includePrivate,
-    includeInternal: options.includeInternal,
-    lookupFor: options.project?.lookupFor ?? options.lookupFor,
-    configuration: options.project?.configuration ?? options.configuration,
-    literalText: (text) => literalMarkdownText(text),
-  });
-  const entries = projectedEntries
-    .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const entries = projectBuildEntries(options);
   preflightOutputDestinations(entries, options.outDir, "md", options.destinations, [
     "index.md",
     options.sidebarFileName ?? "css-sidebar.json",
+    PAGE_MANIFEST,
   ]);
+  const previousPages = readGeneratedPages(options.outDir);
   const baseHref = options.baseHref ?? "/";
 
   mkdirSync(options.outDir, { recursive: true });
@@ -236,8 +229,6 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     );
     pages.push(pagePath);
   }
-  removeStalePages(entries, options.outDir, options.destinations);
-
   const indexPath = join(options.outDir, "index.md");
   writeFileSync(indexPath, renderIndex(entries, { ...options, includePrivate: true }, references));
 
@@ -247,8 +238,28 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     sidebarPath,
     `${JSON.stringify(buildSidebar(entries, baseHref, options.groups, options.destinations), null, 2)}\n`,
   );
+  writeGeneratedPages(
+    options.outDir,
+    previousPages,
+    entries.map((entry) => `${resolveEntryDestination(entry, options.destinations)}.md`),
+    ["index.md", options.sidebarFileName ?? "css-sidebar.json"],
+  );
 
   return { entries, pages, indexPath, sidebarPath };
+}
+
+/** Projects visible entries and orders them for the generated pages. */
+function projectBuildEntries(options: BuildCssApiOptions): CssDocEntry[] {
+  const projected = projectRenderSnapshot(entriesFromBuildInput(options), {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.project?.lookupFor ?? options.lookupFor,
+    configuration: options.project?.configuration ?? options.configuration,
+    literalText: (text) => literalMarkdownText(text),
+  });
+  return projected
+    .filter((entry) => options.includeInternal || entry.visibility !== "internal")
+    .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Selects project records or parses the legacy source input. */
@@ -441,26 +452,4 @@ function memberLookup(
   // this record — merged in, de-duped by name.
   addDeclaredMemberLinks(membersByParent, entries, baseHref, destinations);
   return membersByParent;
-}
-
-/** Removes generated Markdown pages that no longer correspond to current entries. */
-function removeStalePages(
-  entries: CssDocEntry[],
-  outDir: string,
-  destinations: BuildCssApiOptions["destinations"],
-): void {
-  // Clean up stale entry files from previous runs that are no longer being generated
-  // (e.g., internal entries filtered by includeInternal option).
-  try {
-    const currentNames = new Set(
-      entries.map((e) => `${resolveEntryDestination(e, destinations)}.md`),
-    );
-    for (const file of readdirSync(outDir)) {
-      if (file.endsWith(".md") && !currentNames.has(file) && file !== "index.md") {
-        rmSync(join(outDir, file));
-      }
-    }
-  } catch {
-    // If outDir doesn't exist or readdirSync fails, ignore
-  }
 }

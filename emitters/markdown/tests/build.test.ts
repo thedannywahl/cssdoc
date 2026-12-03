@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -181,6 +182,72 @@ test("writes nested destinations and retains renamed top-level pages", () => {
     expect(readFileSync(join(outDir, "renamed.md"), "utf8")).toContain("# second");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("preserves authored files and removes only previously generated stale pages", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-manifest-"));
+  const css = "/** @component button */ .button {}";
+  try {
+    mkdirSync(join(outDir, "forms"));
+    writeFileSync(join(outDir, "README.md"), "# Authored\n");
+    writeFileSync(join(outDir, "forms", "guide.md"), "# Authored guide\n");
+    buildCssApi({
+      css,
+      sourceKey: "fixture.css",
+      outDir,
+      destinations: { button: "forms/button" },
+    });
+    expect(existsSync(join(outDir, "forms", "button.md"))).toBe(true);
+
+    buildCssApi({ css, sourceKey: "fixture.css", outDir, destinations: { button: "button" } });
+
+    expect(existsSync(join(outDir, "forms", "button.md"))).toBe(false);
+    expect(readFileSync(join(outDir, "README.md"), "utf8")).toBe("# Authored\n");
+    expect(readFileSync(join(outDir, "forms", "guide.md"), "utf8")).toBe("# Authored guide\n");
+    expect(readFileSync(join(outDir, "button.md"), "utf8")).toContain("# button");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test.each(["../outside.md", "index.md", String.raw`forms\escaped.md`])(
+  "rejects unsafe page manifest entries before writing: %s",
+  (page) => {
+    const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-manifest-invalid-"));
+    try {
+      writeFileSync(join(outDir, "index.md"), "existing");
+      writeFileSync(
+        join(outDir, ".cssdoc-pages.json"),
+        JSON.stringify({ version: 1, pages: [page] }),
+      );
+      expect(() =>
+        buildCssApi({ css: "/** @component card */ .card {}", sourceKey: "card.css", outDir }),
+      ).toThrow(/Invalid CSS page manifest/u);
+      expect(readFileSync(join(outDir, "index.md"), "utf8")).toBe("existing");
+      expect(existsSync(join(outDir, "card.md"))).toBe(false);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("refuses stale pages behind a symlink without deleting its target", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-manifest-link-"));
+  const target = mkdtempSync(join(tmpdir(), "cssdoc-md-manifest-target-"));
+  try {
+    writeFileSync(join(target, "old.md"), "keep");
+    symlinkSync(target, join(outDir, "forms"), "dir");
+    writeFileSync(
+      join(outDir, ".cssdoc-pages.json"),
+      JSON.stringify({ version: 1, pages: ["forms/old.md"] }),
+    );
+    expect(() => buildCssApi({ css: "", sourceKey: "card.css", outDir })).toThrow(/symbolic link/u);
+    expect(readFileSync(join(target, "old.md"), "utf8")).toBe("keep");
+    expect(existsSync(join(outDir, "index.md"))).toBe(false);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
   }
 });
 
