@@ -5,7 +5,7 @@ links to its npm page.
 
 ## Parser and programmatic API
 
-See [Parser and model APIs](./core-api) for parse-free entries, schemas, and custom media.
+See the [core API](/reference/@cssdoc/core/) for parse-free entries, schemas, and custom media.
 
 | Package                                                          | What it is                                                                                                                                                                             |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,7 +14,8 @@ See [Parser and model APIs](./core-api) for parse-free entries, schemas, and cus
 
 ## Model, config, and querying
 
-See [Index and provider APIs](./index-reference) for reference resolution and public projection.
+See the [index API](/reference/@cssdoc/index/) and [providers API](/reference/@cssdoc/providers/)
+for reference resolution, public projection, and language services.
 
 | Package                                                                | What it is                                                                                                                                  |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

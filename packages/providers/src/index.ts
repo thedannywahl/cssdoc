@@ -4,6 +4,18 @@
  * from modular aspect modules. Every adapter — the Stylelint and ESLint plugins, and the language
  * server — is a thin translation of these into its host's API.
  *
+ * `highlightDocComment` in `@cssdoc/providers/highlighting` reports source-mapped tags, header
+ * arguments, dividers, inline tags, protected code, and Markdown constructs in Markdown-mode prose.
+ * Structure and directive tokens use the shared CSS tokenizer.
+ *
+ * `hoverForClass` accepts a reference render context for destinations and provider prefixes.
+ * Pass the project's `lookupFor` for inherited prose and select `view: "author"` to include
+ * internal records and labeled private guidance. Public view omits private content.
+ *
+ * `@cssdoc/lint-core` adapts providers for standalone linting. Hosts with a loaded config can use
+ * `lintOptionsForFile(config, path, hostOptions)` to apply file overrides before host options.
+ * Editors holding source and sibling indexes can use `lintIndexedCssDocs` with resolved policy.
+ *
  * @module \@cssdoc/providers
  */
 export type { HoverReferenceContext } from "./aspects/record-hover.ts";

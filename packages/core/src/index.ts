@@ -13,6 +13,33 @@
  *
  * Build a project-specific emitter on top  — the way `typedoc-plugin-markdown` builds on TypeDoc's reflections.
  *
+ * ## Parsing comments without CSS
+ *
+ * Import `parseDocComment` from `@cssdoc/core/lite` to inspect complete or unframed comments
+ * without loading a CSS parser. Blocks include unknown and disabled tags and UTF-16 offsets;
+ * `blockSourceRange` maps offsets back to the input, preserving line endings and whitespace. The
+ * lite entry treats prose as plain text.
+ *
+ * `@cssdoc/core/prose` provides Markdown-aware parsing without a CSS parser. `scanInlineTags`
+ * finds enabled inline tags with offsets, `parseInlineLink` decodes labels and validates external
+ * URLs, and `parseReference` validates reference framing. Use `@cssdoc/index` to resolve references
+ * against a project scope.
+ *
+ * ## Schemas and serialization
+ *
+ * `toJson` emits a versioned snapshot. `cssDocSchema` and `cssDocEntrySchema` provide static
+ * draft-07 schemas for a snapshot and a single entry from the main or lite entry. Runtime validators
+ * are available separately from `@cssdoc/core/schema`. Use an emitter or the index's public
+ * projection for cross-record link projection.
+ *
+ * After editing `packages/core/src/schema.ts`, run `vp run @cssdoc/core#sync:model-schema`.
+ *
+ * ## Custom media
+ *
+ * `buildCustomMediaDeclarations` derives declarations from structure profile references in a
+ * model. `compileCustomMediaDeclarations` parses CSS and builds them in one step. Both accept a
+ * `resolveValue` callback for profile values.
+ *
  * @example
  * ```ts
  * import { parseCssDocs, toJson } from "@cssdoc/core";

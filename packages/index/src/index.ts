@@ -8,6 +8,70 @@
  * carried alongside the model. Build with {@link createIndex} (from CSS, with spans) or
  * {@link indexFromEntries} (from a model snapshot, without spans).
  *
+ * Record boundaries follow the core parser; ordinary block comments don't open records.
+ * `sourcePositionAt` maps UTF-16 offsets in source-preserved text to one-based positions, preserving
+ * LF, CRLF, and CR handling.
+ *
+ * ## Reference resolution
+ *
+ * `resolveRecordReference` resolves the record portion across explicitly supplied workspace or
+ * provider indexes. Supply portable source keys and scope completeness; results distinguish
+ * missing, ambiguous, and unavailable lookups. Source-qualified lookups are unavailable if an
+ * otherwise matching input lacks a source key. Member resolution is separate.
+ *
+ * `resolveNamedMemberReference` resolves `csspart`, `slot`, `property`, `token`, `function`,
+ * `keyframes`, and `layer` members. Set `membersComplete` only when every occurrence is available.
+ * If the model collapses duplicates, provide `namedMemberOccurrences` keyed by `RecordInfo`,
+ * including an empty list for records with no named surfaces. Occurrences may include spans; a
+ * missing map entry or incomplete source produces an unavailable result.
+ *
+ * `resolveSelectorMemberReference` resolves modifier, part, wrapper, state, and pseudo-element
+ * subjects from explicit `selectorMemberOccurrences`. Set `selectorMembersComplete` only when
+ * the map preserves every occurrence. Namespaced type selectors and unsupported parser forms
+ * produce an unavailable result. Neither resolver collects occurrences automatically.
+ *
+ * `resolveScopeMemberReference` uses source-backed `@scope` occurrences, including nested scopes
+ * and spans. Model-only indexes and custom dialect parsers return unavailable. The media and
+ * container resolvers similarly use source-backed query occurrences and compare CSS numbers
+ * without losing decimal precision. Container names retain case; numeric spellings that change
+ * integer token types and comparisons of different opaque `style()` values return unavailable.
+ * The supports resolver handles declaration conditions and supported `selector()` functions,
+ * preserving value case and integer token types. Unsupported syntax or interpretation-sensitive
+ * comparisons return unavailable.
+ *
+ * ## Public projection
+ *
+ * `projectPrivateLinksInLookup` preserves labels as literal fragments and reports unavailable
+ * targets. `projectPublicModel` projects model prose, turning missing, ambiguous, and unavailable
+ * references into literal labels. Its strings are plain model text, not Markdown-safe output;
+ * renderers must escape literal fragments.
+ *
+ * `projectPublicSnapshot` wraps projection for a closed model snapshot, retaining private targets
+ * in the default lookup. It accepts renderer `literalText` encoding and bypasses projection only
+ * when `includePrivate` is requested. Supply `lookupFor` when the snapshot isn't the original
+ * complete scope. Public emitters project private content by default.
+ *
+ * `resolveSnapshotProseLinks` attaches authoring link resolutions without removing private content;
+ * it preserves existing resolutions and accepts `lookupFor` for differing original scopes.
+ * `renderReference` maps a projected link to a safe record-page or URL destination, returning a
+ * plain label if unavailable or unsafe. Renderers must escape labels and URLs. Member references
+ * currently link to their owning record's page.
+ *
+ * The Node-only `@cssdoc/index/output` entry exports `preflightOutputDestinations` for filesystem
+ * emitters. It checks paths and collisions without modifying output files; the main entry remains
+ * host-agnostic.
+ *
+ * @example
+ * ```ts
+ * import { createIndex } from "@cssdoc/index";
+ *
+ * const index = createIndex(css, { file: "components.css" });
+ * index.componentForClass(".button");
+ * index.isModifier(".button", "-color-x");
+ * index.deprecationOf(".button", "-old");
+ * index.location("button", "modifier:-color-secondary");
+ * ```
+ *
  * @module \@cssdoc/index
  */
 export { sourcePositionAt } from "./authored.ts";
