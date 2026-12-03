@@ -61,6 +61,24 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
+          {
+            "code": "post-migration-warning",
+            "id": "config-a62c3dc92a7d3e4d",
+            "range": {
+              "end": 1822,
+              "start": 1772,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-045488910ae586cd",
+            "range": {
+              "end": 1291,
+              "start": 1188,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+          },
         ],
         "path": "tabs.bare.css",
         "status": "needs-review",
@@ -87,6 +105,24 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
+          {
+            "code": "post-migration-warning",
+            "id": "config-777666fec48bad61",
+            "range": {
+              "end": 1842,
+              "start": 1792,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-d3e7a0da3598569e",
+            "range": {
+              "end": 1309,
+              "start": 1206,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+          },
         ],
         "path": "tabs.css",
         "status": "needs-review",
@@ -112,6 +148,24 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
               "start": 114,
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-751fe7851a7639f3",
+            "range": {
+              "end": 1879,
+              "start": 1829,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-08d052504094fe29",
+            "range": {
+              "end": 1326,
+              "start": 1223,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
           },
         ],
         "path": "tabs.rscss.css",
@@ -193,6 +247,24 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
+          {
+            "code": "post-migration-warning",
+            "id": "config-a62c3dc92a7d3e4d",
+            "range": {
+              "end": 1822,
+              "start": 1772,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-045488910ae586cd",
+            "range": {
+              "end": 1291,
+              "start": 1188,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+          },
         ],
         "path": "tabs.bare.css",
         "status": "needs-review",
@@ -219,6 +291,24 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
+          {
+            "code": "post-migration-warning",
+            "id": "config-777666fec48bad61",
+            "range": {
+              "end": 1842,
+              "start": 1792,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-d3e7a0da3598569e",
+            "range": {
+              "end": 1309,
+              "start": 1206,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+          },
         ],
         "path": "tabs.css",
         "status": "needs-review",
@@ -244,6 +334,24 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
               "start": 114,
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-751fe7851a7639f3",
+            "range": {
+              "end": 1879,
+              "start": 1829,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
+          },
+          {
+            "code": "post-migration-warning",
+            "id": "config-08d052504094fe29",
+            "range": {
+              "end": 1326,
+              "start": 1223,
+            },
+            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
           },
         ],
         "path": "tabs.rscss.css",
@@ -369,10 +477,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -386,7 +494,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "96c82e6c5e37650184472aaa98a08e713b37ca41c02680332f6e8292a7be7b76",
+        "modelSha256": "ef3546db02faea5b0af13d3030f44d56216fcaf923dfdb66c04814702bb734a8",
         "records": [
           {
             "className": ".tabs",
@@ -625,10 +733,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -642,7 +750,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "5a24883ea99a22e8f1e4b1268d3a6e6dc43b43fcefd92d64863955dbb6558fd9",
+        "modelSha256": "7c7ed7f7d1330618924fae864d1cbb5a55410f18509cbe2e1a4045edb10115c3",
         "records": [
           {
             "className": ".tabs",
@@ -882,10 +990,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -899,7 +1007,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "5ed92df60f164de80a5cbc34b771b422b7a4931f0830b656c90c8cb4b6463ca7",
+        "modelSha256": "d151af8d9a356ad42f07c1a8a9a8391a26ab571796f5ef2f189f4a7b7f152b1b",
         "records": [
           {
             "className": ".tabs",
@@ -1081,7 +1189,7 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
 | \`--banner-bg\` | \`<color>\` | — | Background colour. |
 | \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
@@ -1089,7 +1197,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
         "records": [
           {
             "className": ":host",
@@ -1289,10 +1397,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -1306,7 +1414,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "45a22bd5d91cb98a2f723c71bbf83039fdbdc9ac527ffd77ef2d7040ac6cef9c",
+        "modelSha256": "c27d196bd041ac0c82238bd51b413659646a50e90b586f3e9e24cb5bb2dfe0b2",
         "records": [
           {
             "className": ".tabs",
@@ -1546,10 +1654,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -1563,7 +1671,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "82132346c000830de93c2b706ace5992349790823a93c54deda6333543345028",
+        "modelSha256": "0f1f467ff7c73bcd57ef010a9b730d5f5225f54f7325c30acc8a2e350fee0c17",
         "records": [
           {
             "className": ".tabs",
@@ -1802,10 +1910,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -1819,7 +1927,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "9bf43d4a351b083b22f4d5ff1422e839ba60b73d2f23aff5a4667444f8f8652f",
+        "modelSha256": "b997b531112031f76f6c2379719ed5cfa380333096f80c3926794fb690b68b37",
         "records": [
           {
             "className": ".tabs",
@@ -2002,7 +2110,7 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
 | \`--banner-bg\` | \`<color>\` | — | Background colour. |
 | \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
@@ -2010,7 +2118,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
         "records": [
           {
             "className": ":host",
@@ -2210,10 +2318,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -2227,7 +2335,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "45a22bd5d91cb98a2f723c71bbf83039fdbdc9ac527ffd77ef2d7040ac6cef9c",
+        "modelSha256": "c27d196bd041ac0c82238bd51b413659646a50e90b586f3e9e24cb5bb2dfe0b2",
         "records": [
           {
             "className": ".tabs",
@@ -2467,10 +2575,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -2484,7 +2592,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "98a26fedf5cfc39479379d990509f585b9f2653c98f5c61fddbdf7e1c0007f08",
+        "modelSha256": "9a81e96bc80847a5572701cd3c6310277364f17ac7e0e5e21f9e11b00ef3724e",
         "records": [
           {
             "className": ".tabs",
@@ -2724,10 +2832,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -2741,7 +2849,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "c5741d9b6be4c7cb77854f2b23f57fc19223e2ccbbe193d75446068593ab2571",
+        "modelSha256": "8ea1405b153a04027a5b561db79981083b5a03866628fd6d63c03a8232832945",
         "records": [
           {
             "className": ".tabs",
@@ -2923,7 +3031,7 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
 | \`--banner-bg\` | \`<color>\` | — | Background colour. |
 | \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
@@ -2931,7 +3039,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
         "records": [
           {
             "className": ":host",
@@ -3131,10 +3239,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -3148,7 +3256,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "96c82e6c5e37650184472aaa98a08e713b37ca41c02680332f6e8292a7be7b76",
+        "modelSha256": "ef3546db02faea5b0af13d3030f44d56216fcaf923dfdb66c04814702bb734a8",
         "records": [
           {
             "className": ".tabs",
@@ -3387,10 +3495,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -3404,7 +3512,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "5a24883ea99a22e8f1e4b1268d3a6e6dc43b43fcefd92d64863955dbb6558fd9",
+        "modelSha256": "7c7ed7f7d1330618924fae864d1cbb5a55410f18509cbe2e1a4045edb10115c3",
         "records": [
           {
             "className": ".tabs",
@@ -3644,10 +3752,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | — |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -3661,7 +3769,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "5ed92df60f164de80a5cbc34b771b422b7a4931f0830b656c90c8cb4b6463ca7",
+        "modelSha256": "d151af8d9a356ad42f07c1a8a9a8391a26ab571796f5ef2f189f4a7b7f152b1b",
         "records": [
           {
             "className": ".tabs",
@@ -3843,7 +3951,7 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
 | \`--banner-bg\` | \`<color>\` | — | Background colour. |
 | \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
@@ -3851,7 +3959,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
         "records": [
           {
             "className": ":host",

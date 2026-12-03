@@ -1,5 +1,5 @@
 import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
-import { lintModel } from "@cssdoc/providers";
+import { applyDirectives, lintModel } from "@cssdoc/providers";
 
 import { inspectDirectiveRules } from "./migration/directives.ts";
 import {
@@ -635,7 +635,7 @@ function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
   };
 }
 
-/** Reports source-local grammar errors without assuming project reference completeness. */
+/** Reports source-local diagnostics without assuming project reference completeness. */
 function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
   const index = createIndex(source);
   const grammarErrors = new Set([
@@ -645,8 +645,9 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     "duplicate-singleton-metadata",
     "invalid-surface-subject",
   ]);
-  return lintModel(index).flatMap((diagnostic) => {
-    if (!grammarErrors.has(diagnostic.rule)) return [];
+  return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
+    const surfaceWarning = diagnostic.rule === "undocumented-surface";
+    if (!grammarErrors.has(diagnostic.rule) && !surfaceWarning) return [];
     const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) {
       throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
@@ -654,8 +655,10 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     return [
       migrationIssue(
         path,
-        "unsupported-legacy-syntax",
-        `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
+        surfaceWarning ? "post-migration-warning" : "unsupported-legacy-syntax",
+        surfaceWarning
+          ? `The migrated source has a default 1.0 ${diagnostic.rule} warning; check your project configuration: ${diagnostic.message}`
+          : `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
         range,
       ),
     ];

@@ -269,11 +269,15 @@ test.each([
         if (!reportFile || reportFile.issues.length === 0) {
           throw new Error(`Missing review: ${file}`);
         }
-        expect(reportFile.issues.map(({ code }) => code)).toEqual([
+        const syntaxIssues = reportFile.issues.filter(
+          ({ code }) => code !== "post-migration-warning",
+        );
+        expect(reportFile.issues.some(({ code }) => code === "post-migration-warning")).toBe(true);
+        expect(syntaxIssues.map(({ code }) => code)).toEqual([
           "ambiguous-legacy-syntax",
           "unsupported-legacy-syntax",
         ]);
-        expect(reportFile.issues.map(({ reason }) => reason)).toEqual([
+        expect(syntaxIssues.map(({ reason }) => reason)).toEqual([
           'The 1.0 parser doesn\'t recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.',
           'The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".',
         ]);

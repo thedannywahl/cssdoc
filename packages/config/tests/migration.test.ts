@@ -362,8 +362,12 @@ test.each([
     ].join("\n");
     const options = { sourceVersion: "0.20.x" as const, path: "src/button.css" };
     const result = migrateCssDocDirectivesText(source, options);
-    expect(result.report.files[0]?.status).toBe(marker === "alias" ? "needs-review" : "migrated");
-    expect(result.report.files[0]?.issues.map(({ reason }) => reason)).toEqual(
+    expect(result.report.files[0]?.status).toBe("needs-review");
+    const issues = result.report.files[0]?.issues ?? [];
+    expect(issues.filter(({ code }) => code === "post-migration-warning")).toHaveLength(1);
+    expect(
+      issues.filter(({ code }) => code !== "post-migration-warning").map(({ reason }) => reason),
+    ).toEqual(
       marker === "alias"
         ? [
             "The migrated alias is an authored relationship, not CSS-proven equivalence. Review its endpoints and published output.",

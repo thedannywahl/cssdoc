@@ -94,10 +94,38 @@ test("reports removed tags in scoped directives without broadening the suppressi
     sourceVersion: "0.20.x",
     path: "src/card.css",
   });
+
   expect(result.content).toBe(source);
   const issue = result.report.files[0]?.issues.find((item) =>
     item.reason.includes('Directive tag "@summary"'),
   );
   expect(issue?.code).toBe("unsupported-legacy-syntax");
   expect(source.slice(issue?.range?.start, issue?.range?.end)).toBe("@summary");
+});
+
+test("reports source-local surface warnings and respects migrated suppressions", () => {
+  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
+  const css = `/** @component card - Card. */
+.card {}
+.card:state(disabled) { color: red; }`;
+  const result = migrateCssDocDirectivesText(css, options);
+  const warning = result.report.files[0]?.issues.find((issue) =>
+    issue.reason.includes("undocumented-surface"),
+  );
+  expect(result.report.files[0]?.status).toBe("needs-review");
+  expect(warning?.code).toBe("post-migration-warning");
+  expect(warning?.reason).toContain("@cssstate");
+  expect(result.content.slice(warning?.range?.start, warning?.range?.end)).toContain(
+    ".card:state(disabled)",
+  );
+
+  const suppressed = migrateCssDocDirectivesText(
+    `/* cssdoc-disable undocumented-surface(cssstate) - documented elsewhere */\n${css}`,
+    options,
+  );
+  expect(
+    suppressed.report.files[0]?.issues.some((issue) =>
+      issue.reason.includes("undocumented-surface"),
+    ),
+  ).toBe(false);
 });
