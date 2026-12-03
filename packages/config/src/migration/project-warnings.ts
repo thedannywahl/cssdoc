@@ -4,6 +4,7 @@ import { lintCssDocs, lintOptionsForFile } from "@cssdoc/lint-core";
 
 import { CssDocConfigFile } from "../CssDocConfigFile.ts";
 import { migrateCssDocDirectivesText } from "../migration.ts";
+import { projectSourceParsing } from "../project/inputs.ts";
 import { createProjectLoader, projectLintContext, type CssDocProject } from "../project/load.ts";
 import {
   migrationIssue,
@@ -37,7 +38,8 @@ function configuredWarnings(
   path: string,
 ): CssDocConfigMigrationIssue[] {
   const context = projectLintContext(project, config, path);
-  const diagnostics = lintCssDocs(source, lintOptionsForFile(config, path, context));
+  const { css, parse } = projectSourceParsing(path, source);
+  const diagnostics = lintCssDocs(css, { ...lintOptionsForFile(config, path, context), parse });
   return diagnostics
     .filter(({ severity }) => severity === "warning")
     .map((diagnostic) => {

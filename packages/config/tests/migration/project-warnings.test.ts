@@ -166,3 +166,32 @@ test("recovers planned project warnings from an interrupted source journal", () 
     expect(resumed.report.files[0]).toEqual(planned);
   });
 });
+
+test.each([
+  ["card.scss", "/** @component card */\n.card { // comment\n color: red; }"],
+  ["card.less", "/** @component card */\n.card { .mixin(); }"],
+  [
+    "card.vue",
+    '<template><div /></template>\n<style lang="less">/** @component card */ .card { .mixin(); }</style>',
+  ],
+])("checks configured warnings in %s with its project parser", (filename, source) => {
+  withProject((root) => {
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        sources: [filename],
+        rules: { "missing-summary": "warn" },
+      }),
+    );
+    writeFileSync(join(root, filename), source);
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: [filename],
+      sourceVersion: "0.20.x",
+    });
+    expect(
+      result.report.files[0]?.issues.some(({ reason }) => reason.includes("missing-summary")),
+    ).toBe(true);
+  });
+});

@@ -1,7 +1,7 @@
 import { dirname, extname, relative, sep } from "node:path";
 
 import { ModifierMatcher, type CssDocEntry } from "@cssdoc/core";
-import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
+import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
 import {
   createIndex,
@@ -47,6 +47,16 @@ function providerScope(provider: ResolvedProvider, baseHref?: string): Reference
   return { sources, complete: provider.complete, ...(baseHref === undefined ? {} : { baseHref }) };
 }
 
+/** Projects embedded styles and selects the parser used for a project source. */
+export function projectSourceParsing(path: string, text: string): { css: string; parse: CssParse } {
+  const host = detectEmbeddedHost(path);
+  const embeddedOptions = { filename: path, host };
+  return {
+    css: host ? projectCss(text, embeddedOptions) : text,
+    parse: host ? projectionParser(text, embeddedOptions) : resolveParser(dialectForFilename(path)),
+  };
+}
+
 /** Parse one source independently, preserving its portable key and source positions. */
 function indexProjectSource(
   path: string,
@@ -60,11 +70,7 @@ function indexProjectSource(
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
     throw new TypeError(`Unsupported project source type: ${sourceKey}`);
   }
-  const embeddedOptions = { filename: path, host };
-  const css = host ? projectCss(text, embeddedOptions) : text;
-  const parse = host
-    ? projectionParser(text, embeddedOptions)
-    : resolveParser(dialectForFilename(path));
+  const { css, parse } = projectSourceParsing(path, text);
   return {
     sourceKey,
     index: createIndex(css, {
