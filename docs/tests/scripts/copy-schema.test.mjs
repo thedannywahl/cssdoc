@@ -80,6 +80,16 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
         schema.$id = snapshot.$id;
         expect(schema).toEqual(snapshot);
       }
+      for (const [line, version] of Object.entries(docsVersions.versions)) {
+        if (line === docsVersions.next) continue;
+        const alias = JSON.parse(readFileSync(join(dir, "schemas", line, `${name}.schema.json`)));
+        const release = JSON.parse(
+          readFileSync(join(dir, "schemas", version.release, `${name}.schema.json`)),
+        );
+        expect(alias.$id).toBe(`https://cssdoc.dev/schemas/${line}/${name}.schema.json`);
+        alias.$id = release.$id;
+        expect(alias).toEqual(release);
+      }
       const stable = readFileSync(
         join(
           dir,

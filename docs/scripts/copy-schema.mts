@@ -51,6 +51,7 @@ export function publishSchemas(outDir: string): void {
       writeSchema(join(outDir, "schemas", release, `${name}.schema.json`), content);
     }
   }
+  publishLineSchemas(outDir, snapshots);
   const latest = docsVersions.versions[docsVersions.latest];
   const snapshot = snapshots.get(latest.release);
   if (!snapshot) throw new Error(`Missing latest schemas for ${docsVersions.latest}`);
@@ -59,6 +60,21 @@ export function publishSchemas(outDir: string): void {
     const content = schemaContent(readSnapshot(snapshot, name), name, latest.release);
     writeSchema(join(outDir, "schemas", `${name}.schema.json`), content);
     writeSchema(join(outDir, `${name}.schema.json`), content);
+  }
+}
+
+/** Publishes each stable line's latest registered patch under its own schema ID. */
+function publishLineSchemas(outDir: string, snapshots: Map<string, string>): void {
+  for (const [line, version] of Object.entries(docsVersions.versions)) {
+    if (line === docsVersions.next) continue;
+    const snapshot = snapshots.get(version.release);
+    if (!snapshot) throw new Error(`Missing schemas for documentation line ${line}`);
+    for (const name of ["cssdoc", "model"] as const) {
+      writeSchema(
+        join(outDir, "schemas", line, `${name}.schema.json`),
+        schemaContent(readSnapshot(snapshot, name), name, line),
+      );
+    }
   }
 }
 

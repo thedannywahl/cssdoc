@@ -37,7 +37,7 @@ Add the published schema to your config to get validation and completion in your
 
 ```jsonc
 {
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20/cssdoc.schema.json",
 }
 ```
 
@@ -50,7 +50,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [Basic setup]
 {
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20/cssdoc.schema.json",
   // Require a summary for every documented record
   "rules": { "missing-summary": "warn" },
 }
@@ -58,7 +58,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With custom tags and rules]
 {
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20/cssdoc.schema.json",
   // Add a custom @author tag for author information
   "tagDefinitions": [
     {
@@ -76,7 +76,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With providers and naming]
 {
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20/cssdoc.schema.json",
   // Consume documentation from vendor stylesheets
   "providers": [
     {
@@ -94,7 +94,7 @@ Both file names accept comments and trailing commas. Use `cssdoc.jsonc` to make 
 
 ```jsonc [With render defaults]
 {
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/0.20/cssdoc.schema.json",
   // Configure output rendering defaults
   "render": {
     "includeInternal": false, // Hide internally-marked records

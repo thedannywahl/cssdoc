@@ -70,10 +70,10 @@ test("builds a self-contained release playground and freezes API, reference data
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
   try {
-    await snapshotRelease(root, target, { key: "1.0.0", version: "1.0.0" });
+    await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" });
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
-    expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0.0" />');
+    expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0" />');
     expect(read("docs/guide/grammar.md")).not.toContain("<<<");
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
@@ -88,7 +88,7 @@ test("builds a self-contained release playground and freezes API, reference data
     );
     expect(read("docs/guide/config-reference.md")).not.toContain("<<<");
     expect(read("docs/guide/config-reference.md")).not.toContain("schemas/next/");
-    expect(read("docs/guide/config.md")).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(read("docs/guide/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
     expect(read("docs/guide/config.md")).not.toContain("schemas/next/");
     expect(read("docs/guide/lint-reference.md")).toContain("../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
@@ -96,9 +96,9 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("examples/tabs-bem/tabs.css")).toBe(
       readFileSync(join(root, "examples/tabs-bem/tabs.css"), "utf8"),
     );
-    expect(read("examples/tabs-bem/cssdoc.json")).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(read("examples/tabs-bem/cssdoc.json")).toContain("schemas/1.0/cssdoc.schema.json");
     expect(read("examples/tabs-bem/cssdoc.json")).not.toContain("schemas/next/");
-    expect(read("examples/tabs-bare/cssdoc.jsonc")).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(read("examples/tabs-bare/cssdoc.jsonc")).toContain("schemas/1.0/cssdoc.schema.json");
     expect(readdirSync(join(target, "examples")).toSorted()).toEqual(
       readdirSync(join(root, "examples")).toSorted(),
     );
@@ -110,7 +110,7 @@ test("builds a self-contained release playground and freezes API, reference data
       .filter((name) => name.endsWith(".js"))
       .map((name) => read(`playground/dist/${name}`))
       .join("\n");
-    expect(scripts).toContain("schemas/1.0.0/cssdoc.schema.json");
+    expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
   } finally {
     rmSync(target, { recursive: true, force: true });

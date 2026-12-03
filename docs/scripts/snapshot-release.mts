@@ -24,7 +24,7 @@ export async function snapshotRelease(
   cpSync(join(docs, "next"), output, { recursive: true });
   const examples = join(target, "examples");
   cpSync(join(root, "examples"), examples, { recursive: true });
-  freezeExampleSchemas(examples, release.version);
+  freezeExampleSchemas(examples, release.key);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
   const button = readFileSync(join(examples, "button/button.css"), "utf8");
@@ -65,7 +65,7 @@ export async function snapshotRelease(
         transform(source) {
           return source.replaceAll(
             "https://cssdoc.dev/schemas/next/",
-            `https://cssdoc.dev/schemas/${release.version}/`,
+            `https://cssdoc.dev/schemas/${release.key}/`,
           );
         },
       },
@@ -144,7 +144,7 @@ function freezeMarkdown(
       content = freezeExampleSnippet(content, root, "examples/button/button.css", "component");
       content = content.replaceAll(
         "https://cssdoc.dev/schemas/next/",
-        `https://cssdoc.dev/schemas/${release.version}/`,
+        `https://cssdoc.dev/schemas/${release.key}/`,
       );
       if (content.split("\n").some((line) => line.startsWith("<<<"))) {
         throw new Error(`Unresolved working-tree snippet in release snapshot: ${file}`);
