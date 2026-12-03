@@ -366,7 +366,7 @@ export function releaseStageCompletions(configuration: CssDocConfiguration): Com
   }));
 }
 
-export { modifier, resolveAstBackedModifier } from "./aspects/modifier.ts";
+export { modifier } from "./aspects/modifier.ts";
 
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 

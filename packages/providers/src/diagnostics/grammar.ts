@@ -740,3 +740,12 @@ export function authoredTagSupportDiagnostics(
   }
   return [];
 }
+
+/** Retains the known authored tag on diagnostics created while visiting that tag. */
+export function withAuthoredTag(diagnostics: Diagnostic[], tag: AuthoredTag): Diagnostic[] {
+  if (!tag.canonicalName) return diagnostics;
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    tag: diagnostic.tag ?? tag.canonicalName,
+  }));
+}
