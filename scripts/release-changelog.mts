@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { writeReleaseChannel } from "./release-channel.mts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 import { syncReadmeLinks } from "./sync-readme-links.mts";
 import { syncVsCodeVersion } from "./sync-vscode-version.mts";
@@ -23,6 +24,7 @@ const pkg: unknown = JSON.parse(readFileSync(new URL("../package.json", import.m
 const version = isRecord(pkg) ? pkg.version : undefined;
 if (typeof version === "string" && version.length > 0) {
   syncZedVersion(fileURLToPath(new URL("..", import.meta.url)), true);
+  writeReleaseChannel(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
   await syncDocsVersion(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
   syncReadmeLinks(fileURLToPath(new URL("..", import.meta.url)), version);
   syncVsCodeVersion(fileURLToPath(new URL("..", import.meta.url)));

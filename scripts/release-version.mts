@@ -141,7 +141,6 @@ function versionEntry(
   return {
     release: candidate.version,
     label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
-    npmTag: candidate.npmTag,
   };
 }
 

@@ -10,7 +10,6 @@ const docsVersionsDefinition = {
       release: "string",
       label: "string",
       "navigation?": "'legacy' | 'snapshot'",
-      "npmTag?": "string",
     },
   },
 } as const;

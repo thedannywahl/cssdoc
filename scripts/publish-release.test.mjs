@@ -23,6 +23,7 @@ function fixture(version, npmTag) {
   directories.push(root);
   mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+  writeFileSync(join(root, "release-channel.json"), JSON.stringify({ version, npmTag }));
   const prerelease = version.includes("-");
   writeFileSync(
     join(root, "docs/.vitepress/versions/versions.jsonc"),

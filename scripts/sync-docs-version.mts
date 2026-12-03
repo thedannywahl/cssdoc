@@ -16,6 +16,7 @@ import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
+import { previewReleaseChannel } from "./release-channel.mts";
 import {
   advanceDocsVersion,
   compareReleases,
@@ -126,7 +127,10 @@ function assertPreparedResume(
   npmTag?: string,
 ): void {
   const active = docsReleaseEntry(state, version);
-  if (active?.release !== version || (npmTag !== undefined && active.npmTag !== npmTag)) {
+  if (
+    active?.release !== version ||
+    (npmTag !== undefined && previewReleaseChannel(root, version) !== npmTag)
+  ) {
     throw new Error(`Cannot resume an unprepared release ${version}`);
   }
   assertResumeTag(root, version);
@@ -145,7 +149,7 @@ function prepareDocsRelease(
     return { next: advanceDocsVersion(state, version, npmTag), preparedPreview: false };
   }
   if (
-    active.npmTag !== channel.npmTag ||
+    previewReleaseChannel(root, version) !== channel.npmTag ||
     compareReleases(version, state.versions[state.latest].release) <= 0
   ) {
     throw new Error(`Invalid prepared preview ${version}`);

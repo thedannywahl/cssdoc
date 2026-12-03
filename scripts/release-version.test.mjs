@@ -30,7 +30,6 @@ test("prereleases advance next without replacing current or archived versions", 
   expect(beta.versions["0.18"]).toEqual(current.versions["0.18"]);
   expect(beta.versions["1.0.0"]).toMatchObject({
     release: "1.0.0-beta.1",
-    npmTag: "preview",
   });
   expect(advanceDocsVersion(beta, "1.0.0-rc.1").versions["1.0.0"].release).toBe("1.0.0-rc.1");
   expect(current.versions["1.0.0"]).toBeUndefined();
@@ -45,7 +44,6 @@ test("stable promotion removes next, retains old current, and freezes the promot
   expect(stable.versions["1.0"]).toMatchObject({
     release: "1.0.0",
     label: "1.0",
-    npmTag: "latest",
   });
   expect(stable.versions).not.toHaveProperty("1.0.0");
   expect(stable.versions["0.20"]).toEqual(current.versions["0.20"]);
