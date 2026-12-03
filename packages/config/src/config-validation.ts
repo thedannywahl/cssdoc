@@ -12,6 +12,19 @@ import type {
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 export const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
 
+/** Rejects support settings for tags absent from the inherited and local vocabulary. */
+export function validateTagSupport(
+  support: RawConfig["supportForTags"],
+  configuration: CssDocConfiguration,
+  messages: string[],
+): void {
+  for (const tag of Object.keys(support ?? {})) {
+    if (!configuration.tryGetTagDefinition(tag)) {
+      messages.push(`Unknown tag ${JSON.stringify(tag)} in supportForTags.`);
+    }
+  }
+}
+
 /** Rejects contradictory release-stage operations within one config layer. */
 export function readStages(raw: RawConfig, messages: string[]): AuthoredStages | undefined {
   if (raw.stages === undefined) return undefined;

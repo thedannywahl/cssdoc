@@ -161,6 +161,34 @@ test("noStandardTags can be disabled or reset in a child config", () => {
   }
 });
 
+test("supportForTags reports unknown tags while accepting inherited and local definitions", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-validation-"));
+  try {
+    writeConfigFile(join(dir, "base.json"), {
+      tagDefinitions: [{ tagName: "custom", syntaxKind: "block" }],
+    });
+    writeConfigFile(join(dir, "cssdoc.json"), {
+      extends: ["./base.json"],
+      tagDefinitions: [{ tagName: "local", syntaxKind: "block" }],
+      supportForTags: {
+        custom: false,
+        local: true,
+        property: true,
+        cssproperty: false,
+        bogus: true,
+      },
+    });
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    expect(config.hasErrors).toBe(true);
+    expect(config.getErrorSummary()).toContain('Unknown tag "cssproperty" in supportForTags.');
+    expect(config.getErrorSummary()).toContain('Unknown tag "bogus" in supportForTags.');
+    expect(config.getErrorSummary()).not.toContain('Unknown tag "custom"');
+    expect(config.getErrorSummary()).not.toContain('Unknown tag "local"');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("supportForTags null resets entries or the full inherited map to defaults", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-reset-"));
   const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);

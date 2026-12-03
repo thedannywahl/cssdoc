@@ -66,6 +66,7 @@ import {
   readStages,
   validatedRuleOptions,
   validatedTagRuleSeverities,
+  validateTagSupport,
 } from "./config-validation.ts";
 import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 
@@ -141,7 +142,17 @@ function resolvedTagDefinitions(
   extendsFiles: CssDocConfigFile[],
   messages: string[],
 ): CssDocTagDefinition[] {
-  return validatedTagDefinitions(readTagDefinitions(raw, messages), extendsFiles, messages);
+  const definitions = validatedTagDefinitions(
+    readTagDefinitions(raw, messages),
+    extendsFiles,
+    messages,
+  );
+  validateTagSupport(
+    raw.supportForTags,
+    effectiveTagConfiguration(extendsFiles, definitions),
+    messages,
+  );
+  return definitions;
 }
 
 /** Resolves custom metadata parents after all inherited and local definitions are registered. */
