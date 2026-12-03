@@ -726,8 +726,8 @@ export class CssDocLanguageService {
    * Semantic tokens for syntax highlighting in doc comments (`@component`, `@modifier`, `@deprecated`, etc).
    * Returns encoded tokens in LSP format: each token is [line, startChar, length, tokenType, modifiers].
    */
-  semanticTokens(text: string, path?: string): LspSemanticToken[] {
-    const host = path ? detectEmbeddedHost(path) : undefined;
+  semanticTokens(text: string, path?: string, languageId?: string): LspSemanticToken[] {
+    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     const projected = host ? projectCss(text, { host }) : text;
     const { configuration } = this.scopeForPath(path);
     return [

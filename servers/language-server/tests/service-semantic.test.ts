@@ -53,6 +53,24 @@ test("semantic tokens highlight directives in embedded CSS but not strings or ho
   ).toEqual(["cssdoc-disable-line", "missing-summary"]);
 });
 
+test.each([
+  [
+    "vue",
+    "<script>/** @component script */</script>\n<style>/** @component card */ .card {}</style>",
+  ],
+  ["typescript", "const styles = css`/** @component card */ .card {}`;\n/** @component script */"],
+])("semantic tokens project untitled %s documents", (languageId, text) => {
+  const svc = new CssDocLanguageService(createIndex(""));
+  const lines = text.split("\n");
+  const values = svc
+    .semanticTokens(text, undefined, languageId)
+    .map((token) =>
+      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    );
+  expect(values).toContain("card");
+  expect(values).not.toContain("script");
+});
+
 test("semantic tokens separate directive rules and scoped tags across lines", () => {
   const text = "/* cssdoc-disable undocumented-surface(@modifier,\n part) - generated */";
   const lines = text.split("\n");

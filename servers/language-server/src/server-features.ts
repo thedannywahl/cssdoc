@@ -138,7 +138,7 @@ function registerSemanticTokens(context: FeatureContext): void {
     }) => {
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return { data: [] };
-      const tokens = service.semanticTokens(doc.getText(), fsPathOf(doc.uri));
+      const tokens = service.semanticTokens(doc.getText(), fsPathOf(doc.uri), doc.languageId);
       // Encode tokens in LSP format: build a delta array
       const data: number[] = [];
       let lastLine = 0;
