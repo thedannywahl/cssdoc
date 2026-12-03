@@ -23,12 +23,10 @@ export {
   parseDirectives,
   type DirectiveTagCompletion,
 } from "./directives.ts";
+export { modifier } from "./aspects/modifier.ts";
 export {
   cssPart,
-  customProperty,
   elementUsage,
-  func,
-  modifier,
   part,
   partUsage,
   record,
@@ -36,6 +34,8 @@ export {
   selectorDefines,
   stateUsage,
 } from "./aspects.ts";
+export { customProperty } from "./aspects/custom-property.ts";
+export { func } from "./aspects/function.ts";
 
 /** The aspect names covered, in a stable order (the extension point for future aspects). */
 export const ASPECTS = [

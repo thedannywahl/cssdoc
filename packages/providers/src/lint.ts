@@ -11,16 +11,9 @@ import type {
   ReferenceLookup,
 } from "@cssdoc/index";
 
-import {
-  cssPart,
-  customProperty,
-  elementUsage,
-  modifier,
-  part,
-  partUsage,
-  record,
-  stateUsage,
-} from "./aspects.ts";
+import { cssPart, elementUsage, part, partUsage, record, stateUsage } from "./aspects.ts";
+import { customProperty } from "./aspects/custom-property.ts";
+import { modifier } from "./aspects/modifier.ts";
 import {
   authoredGrammarDiagnostics,
   authoredTagRange,

@@ -1,6 +1,9 @@
 import type { CssDocIndex, Location } from "@cssdoc/index";
 
-import { customProperty, func, modifier, record } from "./aspects.ts";
+import { record } from "./aspects.ts";
+import { customProperty } from "./aspects/custom-property.ts";
+import { func } from "./aspects/function.ts";
+import { modifier } from "./aspects/modifier.ts";
 
 /** Definition of a class token: the modifier's rule, else the component's. */
 export function definitionForClass(

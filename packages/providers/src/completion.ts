@@ -1,6 +1,9 @@
 import type { CssDocIndex } from "@cssdoc/index";
 
-import { customProperty, func, modifier, record } from "./aspects.ts";
+import { record } from "./aspects.ts";
+import { customProperty } from "./aspects/custom-property.ts";
+import { func } from "./aspects/function.ts";
+import { modifier } from "./aspects/modifier.ts";
 import type { HoverReferenceContext } from "./aspects/record-hover.ts";
 import type { Completion } from "./types.ts";
 

@@ -6,22 +6,13 @@
  *
  * @module
  */
-import type { CssDocConfiguration, ExampleFilter, CssPropertyDeclared } from "@cssdoc/core";
+import type { CssDocConfiguration, ExampleFilter } from "@cssdoc/core";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import {
-  type ClassUsage,
-  type CssDocIndex,
-  type Location,
-  type PropertyAssignment,
-  type PropertyUsage,
-  type ReferenceLookup,
-  type RecordInfo,
-  memberKey,
-} from "@cssdoc/index";
-import { AT_CHAR, DOT_CHAR, PAREN_CLOSE_CHAR, PAREN_OPEN_CHAR } from "@cssdoc/regex";
+import type { ClassUsage, CssDocIndex, Location, ReferenceLookup, RecordInfo } from "@cssdoc/index";
+import { AT_CHAR, DOT_CHAR } from "@cssdoc/regex";
 
 import { warn } from "./aspects/diagnostics.ts";
-import { codeSpan, escapeHoverProse, linkedSyntax } from "./aspects/hover-format.ts";
+import { codeSpan, escapeHoverProse } from "./aspects/hover-format.ts";
 import {
   modifierRelationshipDiagnostics,
   surfaceNameCollisionDiagnostics,
@@ -31,12 +22,9 @@ import { recordModelContext, type RecordModelContext } from "./aspects/record-co
 import {
   DEFAULT_HOVER_REFERENCES,
   editorViewEntry,
-  hoverDescription,
   recordSummary,
-  referencesForEntry,
   renderRecordHover,
   type HoverReferenceContext,
-  type RecordHoverEntry,
 } from "./aspects/record-hover.ts";
 import {
   affectsDiagnostics,
@@ -49,7 +37,6 @@ import { matchesSelectorDefinition, stripDot } from "./aspects/selector-matching
 import { structureDiagnostics } from "./aspects/structure.ts";
 import { createRecordSurfaceDiagnostics, cssPartModel } from "./aspects/surface.ts";
 import { checkElementUsage, checkPartUsage, checkStateUsage } from "./aspects/usage.ts";
-import { matchesSyntax } from "./syntax.ts";
 import type {
   Completion,
   Diagnostic,
@@ -60,7 +47,6 @@ import type {
   HoverSectionOrder,
   HoverSections,
   ResolvedNaming,
-  UsageOptions,
 } from "./types.ts";
 
 /** Adds a record description only when the header has an unambiguous bare name. */
@@ -366,8 +352,6 @@ export function releaseStageCompletions(configuration: CssDocConfiguration): Com
   }));
 }
 
-export { modifier } from "./aspects/modifier.ts";
-
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
 /** Providers for documented class-based parts. */
@@ -404,254 +388,3 @@ export function stateUsage(usage: ClassUsage, index: CssDocIndex): Diagnostic[] 
 export function partUsage(usage: ClassUsage, index: CssDocIndex): Diagnostic[] {
   return checkPartUsage(usage, index);
 }
-
-// ── custom-property ─────────────────────────────────────────────────────────────────────────────
-
-/** Finds a declared custom property and its index in the owning record. */
-function findProperty(
-  index: CssDocIndex,
-  name: string,
-): { record: RecordInfo; index: number } | undefined {
-  for (const rec of index.records) {
-    const i = rec.entry.cssPropertiesDeclared.findIndex((p) => p.name === name);
-    if (i !== -1) return { record: rec, index: i };
-  }
-  return undefined;
-}
-
-/** Adds a resolved custom-property value to the hover when available. */
-function appendPropertyHoverValue(lines: string[], label: string, value: string | undefined): void {
-  if (value) lines.push("", `${label}: ${codeSpan(value)}`);
-}
-
-/** Appends the registered or current value. */
-function appendDocumentedPropertyValues(
-  lines: string[],
-  declared: string | undefined,
-  initialValue: string | undefined,
-): void {
-  appendPropertyHoverValue(lines, "Value", declared ?? initialValue);
-}
-
-/** Builds the property card from projected documentation and resolved values. */
-function propertyHoverCard(
-  name: string,
-  declared: string | undefined,
-  resolved: string | undefined,
-  property: CssPropertyDeclared | undefined,
-  entry: RecordHoverEntry | undefined,
-  references: HoverReferenceContext,
-): Hover {
-  const lines = [
-    `${codeSpan(name)}${property?.syntax ? ` — ${linkedSyntax(property.syntax)}` : ""}`,
-  ];
-  appendDocumentedPropertyValues(lines, declared, property?.initialValue);
-  appendPropertyHoverValue(lines, "Resolves to", resolved);
-  if (property?.description && entry) {
-    lines.push("", hoverDescription(entry, property.description, references));
-  }
-  return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
-}
-
-/** Validates one registered initial value. */
-function propertyValueDiagnostic(
-  property: CssPropertyDeclared,
-  recordName: string,
-  label: string,
-  value: string,
-  span: Diagnostic["span"],
-): Diagnostic | undefined {
-  if (!property.syntax) return undefined;
-  const match = matchesSyntax(property.syntax, value);
-  if (match.skipped || match.ok) return undefined;
-  return warn({
-    aspect: "custom-property",
-    rule: "invalid-default-value",
-    message: `${label} ${codeSpan(value)} of ${codeSpan(property.name)} doesn't match its syntax ${codeSpan(property.syntax)}.`,
-    record: recordName,
-    span,
-  });
-}
-
-/** Providers for custom property documentation and usage. */
-export const customProperty = {
-  /** Author-side: registered initial values must match their syntax. */
-  model(index: CssDocIndex): Diagnostic[] {
-    const out: Diagnostic[] = [];
-    for (const { property, record: propertyRecord } of index.allCustomProperties()) {
-      const span = index.location(propertyRecord, memberKey("property", property.name))?.span;
-      if (property.initialValue === undefined) continue;
-      const diagnostic = propertyValueDiagnostic(
-        property,
-        propertyRecord,
-        "Initial value",
-        property.initialValue,
-        span,
-      );
-      if (diagnostic) out.push(diagnostic);
-    }
-    return out;
-  },
-
-  /** Consumer-side: an assignment `--name: value` must match the property's declared syntax. */
-  assignment(a: PropertyAssignment, index: CssDocIndex): Diagnostic[] {
-    const found = findProperty(index, a.name);
-    if (!found) return [];
-    const property = found.record.entry.cssPropertiesDeclared[found.index];
-    if (!property.syntax) return [];
-    const m = matchesSyntax(property.syntax, a.value);
-    if (m.skipped || m.ok) return [];
-    return [
-      warn({
-        aspect: "custom-property",
-        rule: "invalid-property-value",
-        message: `${codeSpan(a.value)} doesn't match the declared syntax ${codeSpan(property.syntax)} of ${codeSpan(a.name)}.`,
-        record: found.record.entry.name,
-        span: a.loc,
-      }),
-    ];
-  },
-
-  /** Check a property reference's fallback and, when configured, whether its name is known. */
-  propertyUsage(usage: PropertyUsage, index: CssDocIndex, options: UsageOptions): Diagnostic[] {
-    const out: Diagnostic[] = [];
-    // A `var(--x, fallback)` fallback must match --x's declared syntax.
-    if (usage.fallback) {
-      const found = findProperty(index, usage.name);
-      const property = found?.record.entry.cssPropertiesDeclared[found.index];
-      if (property?.syntax) {
-        const m = matchesSyntax(property.syntax, usage.fallback);
-        if (!m.skipped && !m.ok) {
-          out.push(
-            warn({
-              aspect: "custom-property",
-              rule: "invalid-fallback-value",
-              message: `${codeSpan(`var${PAREN_OPEN_CHAR}${usage.name}, …${PAREN_CLOSE_CHAR}`)} fallback ${codeSpan(usage.fallback)} doesn't match the declared syntax ${codeSpan(property.syntax)}.`,
-              span: usage.loc,
-            }),
-          );
-        }
-      }
-    }
-    // Unknown custom property (opt-in via prefix).
-    if (
-      options.propertyPrefix &&
-      usage.name.startsWith(options.propertyPrefix) &&
-      !findProperty(index, usage.name)
-    ) {
-      out.push(
-        warn({
-          aspect: "custom-property",
-          rule: "unknown-custom-property",
-          message: `${codeSpan(usage.name)} is not a documented custom property.`,
-          span: usage.loc,
-        }),
-      );
-    }
-    return out;
-  },
-
-  /** Suggest declared custom properties from the index. */
-  completions(
-    index: CssDocIndex,
-    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
-  ): Completion[] {
-    return index.records.flatMap(({ entry: original }) => {
-      const entry = editorViewEntry(original, index, references);
-      if (!entry) return [];
-      const ownerReferences = referencesForEntry(references, original);
-      return entry.cssPropertiesDeclared.map((property) => ({
-        label: property.name,
-        kind: "property" as const,
-        detail: property.syntax,
-        documentation: property.description
-          ? sanitizeMarkdownLinks(hoverDescription(entry, property.description, ownerReferences))
-          : undefined,
-      }));
-    });
-  },
-
-  /** Render property documentation and resolved values, when available. */
-  hover(
-    name: string,
-    index: CssDocIndex,
-    valueIndex: CssDocIndex = index,
-    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
-  ): Hover | undefined {
-    const found = findProperty(index, name);
-    const { declared, resolved } = valueIndex.resolveCustomProperty(name);
-    // Hover a documented `@property`, or any custom property the value graph knows.
-    if (!found && declared === undefined) return undefined;
-    const entry = found && editorViewEntry(found.record.entry, index, references);
-    if (found && !entry) return undefined;
-    const property = found && entry ? entry.cssPropertiesDeclared[found.index] : undefined;
-    return propertyHoverCard(
-      name,
-      declared,
-      resolved,
-      property,
-      entry,
-      referencesForEntry(references, found?.record.entry),
-    );
-  },
-
-  /** Find a custom property's source location, when indexed. */
-  definition(name: string, index: CssDocIndex): Location | undefined {
-    const found = findProperty(index, name);
-    return found ? index.location(found.record.entry.name, memberKey("property", name)) : undefined;
-  },
-};
-
-// ── function ────────────────────────────────────────────────────────────────────────────────────
-
-/** Providers for documented CSS functions. */
-export const func = {
-  /** Suggest documented custom functions from the index. */
-  completions(
-    index: CssDocIndex,
-    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
-  ): Completion[] {
-    return index.records.flatMap(({ entry: original }) => {
-      const entry = editorViewEntry(original, index, references);
-      if (!entry) return [];
-      const ownerReferences = referencesForEntry(references, original);
-      return entry.functions.map((fn) => ({
-        label: fn.name,
-        kind: "function" as const,
-        detail: fn.result
-          ? `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR} → ${fn.result}`
-          : `${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`,
-        documentation: fn.description
-          ? sanitizeMarkdownLinks(hoverDescription(entry, fn.description, ownerReferences))
-          : undefined,
-      }));
-    });
-  },
-
-  /** Render the first matching function's signature and description. */
-  hover(
-    name: string,
-    index: CssDocIndex,
-    references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
-  ): Hover | undefined {
-    const owner = index.records.find((info) => info.entry.functions.some((fn) => fn.name === name));
-    const entry = owner && editorViewEntry(owner.entry, index, references);
-    const fn = entry?.functions.find((item) => item.name === name);
-    if (!fn || !entry) return undefined;
-    const ownerReferences = referencesForEntry(references, owner.entry);
-    const sig = `${codeSpan(`${fn.name}${PAREN_OPEN_CHAR}${fn.parameters.join(", ")}${PAREN_CLOSE_CHAR}`)}${fn.result ? ` → ${codeSpan(fn.result)}` : ""}`;
-    return {
-      contents: sanitizeMarkdownLinks(
-        fn.description
-          ? `${sig}\n\n${hoverDescription(entry, fn.description, ownerReferences)}`
-          : sig,
-      ),
-    };
-  },
-
-  /** Find the first matching custom function's source location, when indexed. */
-  definition(name: string, index: CssDocIndex): Location | undefined {
-    const match = index.allFunctions().find(({ fn }) => fn.name === name);
-    return match ? index.location(match.record, memberKey("function", name)) : undefined;
-  },
-};
