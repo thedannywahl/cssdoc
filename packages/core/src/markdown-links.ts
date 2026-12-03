@@ -1,7 +1,7 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import { literalMarkdownText } from "./prose-text.ts";
-import { safeProseUrl } from "./prose-url.ts";
+import { literalMarkdownText } from "./prose/text.ts";
+import { safeProseUrl } from "./prose/url.ts";
 
 /** Minimal Markdown AST shape needed to inspect links and source ranges. */
 type Node = {

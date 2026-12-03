@@ -1,12 +1,12 @@
-import { CssDocConfiguration } from "./configuration.ts";
-import { markdownCodeRanges } from "./full-grammar.ts";
+import { CssDocConfiguration } from "../configuration.ts";
+import { markdownCodeRanges } from "../full-grammar.ts";
 import {
   fencedProseRanges,
   parseInlineLink,
   scanInlineTagsOutsideCode,
   type InlineTag,
-} from "./inline.ts";
-import { parseReference, type CssDocReference } from "./reference.ts";
+} from "../inline.ts";
+import { parseReference, type CssDocReference } from "../reference.ts";
 
 /** One public prose fragment, with private-link labels distinguished from authored prose. */
 export type PublicProseFragment =

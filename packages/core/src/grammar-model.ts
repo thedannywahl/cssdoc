@@ -8,7 +8,7 @@ import type {
   StructureNode,
   StructureVariant,
 } from "./model.ts";
-import type { DocCommentProse } from "./prose-shared.ts";
+import type { DocCommentProse } from "./prose/shared.ts";
 import type { AffectsHeader } from "./reference.ts";
 
 /** Record-level object-model decorators authored on the record doc comment. */

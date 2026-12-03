@@ -16,7 +16,7 @@ import type { Root } from "postcss";
 
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { ModifierConventionInput } from "./modifier.ts";
-import type { DocCommentProse } from "./prose-shared.ts";
+import type { DocCommentProse } from "./prose/shared.ts";
 
 /**
  * A modifier variation on a component's base class. How modifiers are spelled is configurable (see

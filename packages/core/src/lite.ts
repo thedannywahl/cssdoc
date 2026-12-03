@@ -38,7 +38,7 @@ export {
 } from "./blocks.ts";
 export type { DocCommentBlock, DocCommentSegment } from "./blocks.ts";
 export type { DocCommentHeaderAnalysis } from "./structure-boundaries.ts";
-export type { CssDocProseLink, DocCommentProse } from "./prose-shared.ts";
+export type { CssDocProseLink, DocCommentProse } from "./prose/shared.ts";
 export { isCssIdentifier } from "./identifier.ts";
 export { parseElementToken } from "./element.ts";
 export { AUTHOR_RULE_NAMES, RULE_CATALOG, RULE_DEFAULT_SEVERITIES } from "./rules.ts";
@@ -69,10 +69,10 @@ export type {
   ReferenceParseResult,
   ReferenceScope,
 } from "./reference.ts";
-export { literalMarkdownText } from "./prose-text.ts";
+export { literalMarkdownText } from "./prose/text.ts";
 export { fenceContentOffset, inlineCodeRanges, scanCodeBoundaryLine } from "./code-boundaries.ts";
 export type { CodeBoundaryState } from "./code-boundaries.ts";
-export { safeProseUrl } from "./prose-url.ts";
+export { safeProseUrl } from "./prose/url.ts";
 export { parseCssDocPropertyName } from "./property-name.ts";
 export type { CssDocPropertyName } from "./property-name.ts";
 export {

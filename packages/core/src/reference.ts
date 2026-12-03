@@ -14,7 +14,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CssRecordKind } from "./model.ts";
-import { hasControlCharacters } from "./prose-url.ts";
+import { hasControlCharacters } from "./prose/url.ts";
 import {
   consumeCssLexical,
   startCssQuoteOrComment,

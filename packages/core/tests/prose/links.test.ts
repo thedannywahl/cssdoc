@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { projectPrivateLinks } from "../src/prose-links.ts";
+import { projectPrivateLinks } from "../../src/prose/links.ts";
 
 test("projects adjacent private links while preserving public, invalid, URL, and code text", () => {
   const text = [

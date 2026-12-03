@@ -19,7 +19,7 @@ import {
   type CssDocInlineMetadataOptions,
 } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { safeProseUrl } from "./prose-url.ts";
+import { safeProseUrl } from "./prose/url.ts";
 import {
   consumeCssLexical,
   startCssQuoteOrComment,

@@ -1,8 +1,8 @@
 import { expect, test } from "vite-plus/test";
 
-import { resolveEntryDestination } from "../src/index.ts";
-import { safeProseUrl } from "../src/prose-url.ts";
-import { projectPrivateLinks } from "../src/prose.ts";
+import { resolveEntryDestination } from "../../src/index.ts";
+import { projectPrivateLinks } from "../../src/prose.ts";
+import { safeProseUrl } from "../../src/prose/url.ts";
 
 test("destination keys distinguish source and provider scopes", () => {
   const destinations = {

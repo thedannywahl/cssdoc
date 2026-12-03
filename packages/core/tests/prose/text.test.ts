@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
-import { fencedProseRanges, unclosedMarkdownFenceRange } from "../src/inline.ts";
-import { literalMarkdownText } from "../src/prose-text.ts";
+import { fencedProseRanges, unclosedMarkdownFenceRange } from "../../src/inline.ts";
+import { literalMarkdownText } from "../../src/prose/text.ts";
 
 test("finds only the opener of an unclosed fenced code block", () => {
   expect(unclosedMarkdownFenceRange("Details.\n```css\n.x {}")).toEqual({

@@ -71,7 +71,7 @@ import { parseStructure, parseStructureVariants, splitStructureBody } from "./gr
 import { isCssIdentifier } from "./identifier.ts";
 import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
 import type { CssParse, CssRecordKind } from "./model.ts";
-import { collectProse, type DocCommentProse } from "./prose-shared.ts";
+import { collectProse, type DocCommentProse } from "./prose/shared.ts";
 import { parseAffectsHeader } from "./reference.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */

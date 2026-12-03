@@ -18,7 +18,7 @@ import {
 } from "./inline.ts";
 import type { CssParse } from "./model.ts";
 import { resolvePartDeclarations } from "./part-identity.ts";
-import { collectProse, type DocCommentProse } from "./prose-shared.ts";
+import { collectProse, type DocCommentProse } from "./prose/shared.ts";
 import { resolveSelectorHeader } from "./selector-header.ts";
 
 /**

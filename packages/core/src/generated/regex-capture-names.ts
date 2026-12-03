@@ -38,5 +38,5 @@ export interface CaptureNames {
   "parse-collectors.RETURNS": "result";
   "parse-collectors.VAR": "name";
   "parse-scope.SCOPE_CLASS": "name";
-  "prose-shared.FIRST_WORD": "word";
+  "prose/shared.FIRST_WORD": "word";
 }
