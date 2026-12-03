@@ -8,8 +8,8 @@ export interface CaptureNames {
   "cardinality.STRUCTURE_CARDINALITY": "card" | "kw" | "max" | "oomKw" | "oomMax";
   "cardinality.TRAILING_CARDINALITY": "base" | "kw" | "max" | "oomMax" | "restricted";
   "compile.INLINE_CUSTOM_MEDIA_PARAMS": "name" | "query";
-  "customMedia.TYPED_STRUCTURE_MEDIA": "identifier" | "kind" | "profile";
-  "customMedia.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
+  "custom-media.TYPED_STRUCTURE_MEDIA": "identifier" | "kind" | "profile";
+  "custom-media.UNTYPED_STRUCTURE_MEDIA": "identifier" | "profile";
   "element.ELEMENT_TAG": "name";
   "grammar-examples.HEADER": "labels";
   "grammar-headers.SELECTOR_ATTR_KEY": "name";

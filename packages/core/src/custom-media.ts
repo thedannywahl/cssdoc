@@ -6,12 +6,12 @@ import type { CssDocEntry, CssRecordKind, StructureNode } from "./model.ts";
 /** Matches a typed record reference to a custom-media profile in a structure selector. */
 const TYPED_STRUCTURE_MEDIA =
   /^@(?<kind>component|name|utility|declaration)[ \t]+(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
-    LocalCaptureNames["customMedia.TYPED_STRUCTURE_MEDIA"]
+    LocalCaptureNames["custom-media.TYPED_STRUCTURE_MEDIA"]
   >;
 /** Matches an untyped record reference to a custom-media profile in a structure selector. */
 const UNTYPED_STRUCTURE_MEDIA =
   /^@(?<identifier>[A-Za-z][\w\-]*)[ \t]*\([ \t]*(?<profile>--[A-Za-z][\w\-]*)[ \t]*\)$/u as NamedRegExp<
-    LocalCaptureNames["customMedia.UNTYPED_STRUCTURE_MEDIA"]
+    LocalCaptureNames["custom-media.UNTYPED_STRUCTURE_MEDIA"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Matches reserved structure record-kind names. */

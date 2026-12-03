@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { buildCustomMediaDeclarations, structureCustomMediaRefs } from "../src/customMedia.ts";
+import { buildCustomMediaDeclarations, structureCustomMediaRefs } from "../src/custom-media.ts";
 import { parseCssDocs } from "../src/parse.ts";
 
 test("traverses typed, untyped, and variant references while rejecting malformed selectors", () => {

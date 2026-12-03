@@ -107,8 +107,8 @@ export type { ModifierConvention, ModifierConventionInput, ModifierHit } from ".
 export { parseStructureRecordRef, toMermaid, toMermaidVariants } from "./mermaid.ts";
 export type { MermaidOptions } from "./mermaid.ts";
 export { cardinalityToken, cardinalityIsDashed } from "./cardinality.ts";
-export { buildCustomMediaDeclarations, structureCustomMediaRefs } from "./customMedia.ts";
-export type { BuildCustomMediaOptions, StructureCustomMediaRef } from "./customMedia.ts";
+export { buildCustomMediaDeclarations, structureCustomMediaRefs } from "./custom-media.ts";
+export type { BuildCustomMediaOptions, StructureCustomMediaRef } from "./custom-media.ts";
 export {
   projectPublicExamples,
   projectPublicEntry,

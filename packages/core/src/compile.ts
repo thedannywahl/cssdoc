@@ -1,7 +1,7 @@
 import type { NamedRegExp } from "@cssdoc/regex";
 import { parse as parsePostcss } from "postcss";
 
-import { buildCustomMediaDeclarations, type BuildCustomMediaOptions } from "./customMedia.ts";
+import { buildCustomMediaDeclarations, type BuildCustomMediaOptions } from "./custom-media.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { ParseOptions } from "./model.ts";
 import { parseCssDocs } from "./parse.ts";
