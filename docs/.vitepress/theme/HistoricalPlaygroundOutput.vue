@@ -3,7 +3,7 @@ import type { Diagnostic } from "@cssdoc/providers-018";
 
 import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";
-import PlaygroundFindings from "./PlaygroundFindings.vue";
+import PlaygroundFindings from "./playground/components/PlaygroundFindings.vue";
 
 defineProps<{
   entries: HistoricalEntry[];

@@ -5,7 +5,7 @@ import type { Diagnostic } from "@cssdoc/providers";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
+import PlaygroundCssOutput from "./playground/components/PlaygroundCssOutput.vue";
 
 test("shows clean, error, and diagnostic states without overlapping success messages", async () => {
   const wrapper = mount(PlaygroundCssOutput, {

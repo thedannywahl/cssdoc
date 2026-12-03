@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { toMermaid as defaultToMermaid } from "@cssdoc/core";
 
-import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
+import type { HistoricalEntry, HistoricalRuntime } from "../../historical-runtime.ts";
 
 defineProps<{
   entry: Pick<HistoricalEntry, "structure" | "structureDescription">;
@@ -19,4 +19,4 @@ defineProps<{
   </section>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

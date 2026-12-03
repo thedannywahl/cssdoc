@@ -3,8 +3,8 @@
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import CodeEditor from "./CodeEditor.vue";
-import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
+import CodeEditor from "./playground/components/CodeEditor.vue";
+import PlaygroundConfigEditor from "./playground/components/PlaygroundConfigEditor.vue";
 
 test("forwards edits, displays errors, and keeps the schema editor read-only", async () => {
   const wrapper = mount(PlaygroundConfigEditor, {

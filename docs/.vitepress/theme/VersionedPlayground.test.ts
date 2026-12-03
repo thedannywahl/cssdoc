@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 
 import { docsVersions } from "../versions/versions.ts";
-import CodeEditor from "./CodeEditor.vue";
+import CodeEditor from "./playground/components/CodeEditor.vue";
 import VersionedPlayground from "./VersionedPlayground.vue";
 
 test("switches the pinned runtime and forwards custom inputs", async () => {
@@ -17,7 +17,7 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
     import("./Playground020.vue"),
     import("./WorkspacePlayground.vue"),
     import("./PlaygroundInputsNext.vue"),
-    import("./CssdocPlayground.vue"),
+    import("./playground/components/CssdocPlayground.vue"),
   ]);
   const presets = {
     custom: {

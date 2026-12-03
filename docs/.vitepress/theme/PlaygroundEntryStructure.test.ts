@@ -4,7 +4,7 @@ import { parseCssDocs, toMermaid } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundEntryStructure from "./PlaygroundEntryStructure.vue";
+import PlaygroundEntryStructure from "./playground/components/PlaygroundEntryStructure.vue";
 
 test("renders a diagram only for a nonempty structure, with its optional description", async () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];

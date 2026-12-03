@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { HistoricalEntry } from "./historical-runtime.ts";
-import { inline } from "./playground/model/playground-prose.ts";
+import type { HistoricalEntry } from "../../historical-runtime.ts";
+import { inline } from "../model/playground-prose.ts";
 
 defineProps<{
   entry: Pick<
@@ -21,4 +21,4 @@ defineProps<{
   <p v-if="entry.deprecated" class="pg__badge">deprecated &#8594; {{ entry.deprecated }}</p>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

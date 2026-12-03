@@ -13,16 +13,16 @@ import { nextTick } from "vue";
 
 import { parseCssDocs as parse019 } from "../../archive/0.19/snapshot/runtime.js";
 import { docsVersions } from "../versions/versions.ts";
-import CodeEditor from "./CodeEditor.vue";
 import { historicalPresets } from "./historical-presets.ts";
 import { runtime as runtime018 } from "./historical-runtime-018.ts";
 import { runtime as runtime020 } from "./historical-runtime-020.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";
+import CodeEditor from "./playground/components/CodeEditor.vue";
+import PlaygroundConfigEditor from "./playground/components/PlaygroundConfigEditor.vue";
 import { presets as next } from "./playground/model/presets.ts";
 import Playground018 from "./Playground018.vue";
 import Playground019 from "./Playground019.vue";
 import Playground020 from "./Playground020.vue";
-import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 
 const presets018 = historicalPresets("0.18");
 const presets019 = historicalPresets("0.19");

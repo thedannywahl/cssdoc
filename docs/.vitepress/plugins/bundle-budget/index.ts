@@ -37,7 +37,7 @@ const payloadBudgets = [
     name: "config reference",
     matches: (id: string) =>
       id.includes("/guide/config-reference.md") ||
-      id.includes("/.vitepress/theme/CssdocPlayground.vue") ||
+      id.includes("/.vitepress/theme/playground/components/CssdocPlayground.vue") ||
       id.includes("guide_config-reference.md"),
     bytes: 750_000,
     gzipBytes: 50_000,

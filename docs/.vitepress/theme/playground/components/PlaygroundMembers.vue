@@ -2,7 +2,7 @@
 import type { CssModifier } from "@cssdoc/core-018";
 import { computed } from "vue";
 
-import type { HistoricalEntry } from "./historical-runtime.ts";
+import type { HistoricalEntry } from "../../historical-runtime.ts";
 import PlaygroundMemberRows from "./PlaygroundMemberRows.vue";
 
 const props = defineProps<{
@@ -75,4 +75,4 @@ const facets = computed<MemberFacet[]>(() =>
   </section>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inline } from "./playground/model/playground-prose.ts";
+import { inline } from "../model/playground-prose.ts";
 
 defineProps<{
   items: Array<{
@@ -20,4 +20,4 @@ defineProps<{
   </div>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

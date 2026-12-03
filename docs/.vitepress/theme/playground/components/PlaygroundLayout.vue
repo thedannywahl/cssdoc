@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { PlaygroundDiagnostic } from "../model/playground-types.ts";
+import type { Preset } from "../model/presets.ts";
 import CodeEditor from "./CodeEditor.vue";
-import type { PlaygroundDiagnostic } from "./playground/model/playground-types.ts";
-import type { Preset } from "./playground/model/presets.ts";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
 import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
@@ -62,4 +62,4 @@ const emit = defineEmits<{
   </div>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

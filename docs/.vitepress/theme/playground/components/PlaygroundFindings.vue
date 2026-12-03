@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlaygroundDiagnostic } from "./playground/model/playground-types.ts";
+import type { PlaygroundDiagnostic } from "../model/playground-types.ts";
 
 defineProps<{
   diagnostics: PlaygroundDiagnostic[];
@@ -21,4 +21,4 @@ defineProps<{
   </div>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

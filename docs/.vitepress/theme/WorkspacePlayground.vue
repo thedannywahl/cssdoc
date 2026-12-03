@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import CssdocPlayground from "./CssdocPlayground.vue";
+import CssdocPlayground from "./playground/components/CssdocPlayground.vue";
 import type { Preset } from "./playground/model/presets.ts";
 import PlaygroundInputsNext from "./PlaygroundInputsNext.vue";
 

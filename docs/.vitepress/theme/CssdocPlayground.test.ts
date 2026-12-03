@@ -4,13 +4,13 @@ import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 import { nextTick } from "vue";
 
-import CodeEditor from "./CodeEditor.vue";
-import CssdocPlayground from "./CssdocPlayground.vue";
+import CodeEditor from "./playground/components/CodeEditor.vue";
+import CssdocPlayground from "./playground/components/CssdocPlayground.vue";
+import PlaygroundConfigEditor from "./playground/components/PlaygroundConfigEditor.vue";
+import PlaygroundCssOutput from "./playground/components/PlaygroundCssOutput.vue";
+import PlaygroundHtmlOutput from "./playground/components/PlaygroundHtmlOutput.vue";
+import PlaygroundPresetBar from "./playground/components/PlaygroundPresetBar.vue";
 import { presets } from "./playground/model/presets.ts";
-import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
-import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
-import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
-import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
 
 test("updates parsed output and diagnostics as the editors and preset change", async () => {
   const wrapper = mount(CssdocPlayground, {

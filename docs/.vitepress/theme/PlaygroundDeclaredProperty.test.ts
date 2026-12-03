@@ -4,7 +4,7 @@ import type { CssPropertyDeclared } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundDeclaredProperty from "./PlaygroundDeclaredProperty.vue";
+import PlaygroundDeclaredProperty from "./playground/components/PlaygroundDeclaredProperty.vue";
 
 test("renders syntax, prose, initial value, and a distinct assigned value", () => {
   const property: CssPropertyDeclared = {

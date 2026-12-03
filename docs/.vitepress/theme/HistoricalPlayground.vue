@@ -3,13 +3,13 @@ import { computed } from "vue";
 
 import type { HistoricalRuntime } from "./historical-runtime.ts";
 import HistoricalPlaygroundOutput from "./HistoricalPlaygroundOutput.vue";
+import PlaygroundLayout from "./playground/components/PlaygroundLayout.vue";
 import { usePlaygroundInputs } from "./playground/model/playground-inputs.ts";
 import {
   assignedValues as readAssignedValues,
   safeModel,
 } from "./playground/model/playground-model.ts";
 import type { Preset } from "./playground/model/presets.ts";
-import PlaygroundLayout from "./PlaygroundLayout.vue";
 
 const props = defineProps<{
   schemaJson: string;

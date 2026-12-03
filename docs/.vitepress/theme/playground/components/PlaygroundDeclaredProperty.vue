@@ -4,7 +4,7 @@ import type { CssDocEntry as HistoricalEntry } from "@cssdoc/core-018";
 import { mdnUrlForType as defaultMdnUrlForType } from "@cssdoc/providers";
 import { computed } from "vue";
 
-import { inline, syntaxHtml } from "./playground/model/playground-prose.ts";
+import { inline, syntaxHtml } from "../model/playground-prose.ts";
 
 type DeclaredProperty =
   | CssDocEntry["cssPropertiesDeclared"][number]
@@ -54,4 +54,4 @@ const metadata = computed(() =>
   </div>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

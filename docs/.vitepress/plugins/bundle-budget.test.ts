@@ -42,7 +42,7 @@ test("applies the exceptions only to their corresponding payloads", () => {
     ["/node_modules/@mermaid-js/parser/parser.js"],
     ["/@localSearchIndex"],
     ["/guide/patterns.md", "/.vitepress/data/pattern-reference.data.ts"],
-    ["/guide/config-reference.md", "/.vitepress/theme/CssdocPlayground.vue"],
+    ["/guide/config-reference.md", "/.vitepress/theme/playground/components/CssdocPlayground.vue"],
   ]) {
     expect(() =>
       assertDocsChunkBudget({ fileName: "payload.js", code: "x".repeat(600_000), moduleIds }),

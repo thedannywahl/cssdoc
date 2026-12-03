@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
-import PlaygroundEntryFacets from "./PlaygroundEntryFacets.vue";
-import PlaygroundEntryIntro from "./PlaygroundEntryIntro.vue";
-import PlaygroundEntryStructure from "./PlaygroundEntryStructure.vue";
+import PlaygroundEntryFacets from "./playground/components/PlaygroundEntryFacets.vue";
+import PlaygroundEntryIntro from "./playground/components/PlaygroundEntryIntro.vue";
+import PlaygroundEntryStructure from "./playground/components/PlaygroundEntryStructure.vue";
 
 defineProps<{
   entry: HistoricalEntry;

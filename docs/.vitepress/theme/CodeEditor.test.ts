@@ -7,7 +7,7 @@ import { EditorView } from "codemirror";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { nextTick, ref } from "vue";
 
-import CodeEditor from "./CodeEditor.vue";
+import CodeEditor from "./playground/components/CodeEditor.vue";
 
 const isDark = ref(false);
 // oxlint-disable-next-line vitest/prefer-import-in-mock -- Only the theme ref is needed outside VitePress.

@@ -11,12 +11,9 @@ import {
 } from "@cssdoc/providers";
 import { computed } from "vue";
 
-import { usePlaygroundInputs } from "./playground/model/playground-inputs.ts";
-import {
-  assignedValues as readAssignedValues,
-  safeModel,
-} from "./playground/model/playground-model.ts";
-import type { Preset } from "./playground/model/presets.ts";
+import { usePlaygroundInputs } from "../model/playground-inputs.ts";
+import { assignedValues as readAssignedValues, safeModel } from "../model/playground-model.ts";
+import type { Preset } from "../model/presets.ts";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
 import PlaygroundLayout from "./PlaygroundLayout.vue";
 
@@ -105,4 +102,4 @@ const usage = computed(() => {
   </PlaygroundLayout>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

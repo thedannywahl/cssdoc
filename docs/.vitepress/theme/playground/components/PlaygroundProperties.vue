@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
+import type { HistoricalEntry, HistoricalRuntime } from "../../historical-runtime.ts";
 import PlaygroundDeclaredProperty from "./PlaygroundDeclaredProperty.vue";
 
 defineProps<{
@@ -30,4 +30,4 @@ defineProps<{
   </section>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>

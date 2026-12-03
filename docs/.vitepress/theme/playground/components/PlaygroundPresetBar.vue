@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Preset } from "./playground/model/presets.ts";
+import type { Preset } from "../model/presets.ts";
 
 defineProps<{ active: string; presets: Record<string, Preset> }>();
 const emit = defineEmits<{ select: [key: string] }>();
@@ -20,4 +20,4 @@ const emit = defineEmits<{ select: [key: string] }>();
   </div>
 </template>
 
-<style scoped src="./styles/playground.css"></style>
+<style scoped src="../../styles/playground.css"></style>
