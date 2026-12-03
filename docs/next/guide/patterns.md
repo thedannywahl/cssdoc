@@ -18,7 +18,7 @@ These patterns come from `@cssdoc/regex`. **Actual** shows the TypeScript expres
 including any calls that compose other patterns. **Resolved** shows the resulting regex source.
 Sources are unanchored unless shown otherwise. Callers may add anchors, flags, or surrounding
 context. See the [grammar](./grammar) for the doc-comment productions.
-For pattern authoring and capture types, see [Working with regex patterns](./regex-contributing).
+For usage and capture types, see the [`@cssdoc/regex` README](https://github.com/thedannywahl/cssdoc/tree/main/packages/regex#readme).
 
 An **exact** association matches a whole production when anchored. A **fragment** covers part of a
 production. A **related** pattern is a heuristic, not an equivalent grammar rule. CSS grammar names

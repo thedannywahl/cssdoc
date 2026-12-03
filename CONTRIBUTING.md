@@ -584,6 +584,8 @@ Selected `eslint-plugin-regexp` rules check native regex literals and `RegExp` c
 mistakes and inefficient matching. The plugin doesn't analyze `arkRegex.as` calls or the composed
 strings in `@cssdoc/regex`; review and test those patterns separately. Its analysis doesn't prove
 that a pattern is safe.
+For pattern definitions, generated captures, and test commands, see
+[regex patterns](.agents/regex-patterns.md).
 
 The TypeScript catalog is pinned to the upstream revision targeted by Vite+'s tsrs checker; a test
 checks that they stay aligned. TypeDoc uses TypeScript 6 separately because of its peer dependency;

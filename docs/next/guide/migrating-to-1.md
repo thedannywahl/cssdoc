@@ -8,6 +8,13 @@ Work in a version-controlled project, review the diff, and keep the generated re
 resolved their issues. Run the commands from the project root: file, report, and journal paths are
 relative to the current working directory.
 
+## Update regex imports
+
+`@cssdoc/regex` no longer exports the runtime resolver, compilation helpers, custom escaping
+helpers, or `_SOURCE` constants. Import native patterns and use their `.source` and `.flags` to
+compose new expressions. Use `RegExp.escape` for literal runtime input; it requires Node 24 or a
+current browser.
+
 ## Migrate configs and CSS
 
 Install the 1.0 prerelease of `@cssdoc/cli`, then pass the paths you want to migrate:

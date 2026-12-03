@@ -1,4 +1,4 @@
-# Working with regex patterns
+# Maintaining regex patterns
 
 Native regular expressions and literal syntax primitives for CSS and cssdoc, with grammar metadata and test fixtures.
 
@@ -20,7 +20,6 @@ CSS_IDENTIFIER.test("my-class");
 const global = new RegExp(CSS_IDENTIFIER, `${CSS_IDENTIFIER.flags}g`);
 ```
 
-The runtime resolver, compilation helpers, custom escaping helpers, and `_SOURCE` exports are gone.
 Use the native pattern's `.source` and `.flags` when runtime construction is necessary. Escape
 literal input with `RegExp.escape`; don't escape input explicitly authored as regex syntax.
 There's no compatibility wrapper or polyfill. Runtime escaping requires Node 24 or a modern browser
@@ -297,7 +296,7 @@ vp test packages/regex/tests/definitions.test.ts
 - [W3C CSS Specification](https://www.w3.org/TR/CSS2/)
 - [HTML custom element names](https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name)
 - [DOM element local names](https://dom.spec.whatwg.org/#valid-element-local-name)
-- [CssDoc grammar](./grammar)
+- [Cssdoc grammar](../docs/next/guide/grammar.md)
 - [MDN CSS Data](https://github.com/mdn/data)
 - [OWASP ReDoS Prevention](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)
 

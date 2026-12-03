@@ -35,6 +35,7 @@ Owner of the model and the doc-comment grammar.
 - `@cssdoc/spec`, `@cssdoc/dialects`, `@cssdoc/embedded` — the spec surface, dialects, and the
   embedded-CSS recognizer for CSS-in-TS.
 - `toMermaid` — renders `@structure` as a classified flowchart.
+- Regex maintenance workflow: `.agents/regex-patterns.md`.
 
 ### Instructions
 
