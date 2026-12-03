@@ -32,6 +32,7 @@ export const BENCHMARK_WORKLOADS = {
   semanticTokens1000Records: "semantic-tokens-1000-records",
   inlayHints1000Properties: "inlay-hints-1000-properties",
   selectorSurfaces300: "selector-surfaces-300",
+  completionVue1000Records: "completion-vue-1000-records",
   scalingValid128: "scaling-valid-128",
   scalingValid1024: "scaling-valid-1024",
   scalingValid8192: "scaling-valid-8192",

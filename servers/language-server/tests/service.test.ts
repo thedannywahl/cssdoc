@@ -7,6 +7,7 @@ import { DEFAULT_RULE_SEVERITIES, resolveRuleSeverities } from "@cssdoc/provider
 import { expect, test, vi } from "vite-plus/test";
 
 import { hoverPlaintext } from "../src/plaintext.ts";
+import { EmbeddedIndexCache } from "../src/service-embedded-index.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 const CSS = `
@@ -25,6 +26,26 @@ const sharedService = new CssDocLanguageService(
   createIndex(CSS, { file: "components.css", modifierConvention: "rscss" }),
 );
 const summaryWarnSeverities = resolveRuleSeverities({ "missing-summary": "warn" });
+
+test("embedded indexes are reused for unchanged projections and released on close", () => {
+  const build = vi.fn<typeof createIndex>(createIndex);
+  const cache = new EmbeddedIndexCache(build);
+  const path = "/app/card.vue";
+  const text = "<template>A</template><style>/** @component card */ .card {}</style>";
+  const configuration = new CssDocConfiguration();
+  cache.open(path);
+  const initial = cache.index(text, path, "html", configuration);
+  expect(cache.index(text, path, "html", configuration)).toBe(initial);
+  expect(cache.index(text.replace("A", "B"), path, "html", configuration)).toBe(initial);
+  expect(build).toHaveBeenCalledOnce();
+  expect(cache.index(text.replace(".card", ".card:hover"), path, "html", configuration)).not.toBe(
+    initial,
+  );
+  expect(cache.index(text, path, "html", new CssDocConfiguration())).not.toBe(initial);
+  cache.close(path);
+  const afterClose = cache.index(text, path, "html", configuration);
+  expect(cache.index(text, path, "html", configuration)).not.toBe(afterClose);
+});
 
 // Single-line helper: cursor at `character` on line 0.
 const positionAt = (character: number) => ({ line: 0, character });
@@ -278,6 +299,16 @@ test("malformed authoring CSS returns no hover or definition instead of throwing
   const css = ".card { color:";
   expect(service.hover(css, positionAt(2), "/app/card.css", "css")).toBeUndefined();
   expect(service.definition(css, positionAt(2), "/app/card.css", "css")).toBeUndefined();
+});
+
+test("custom-property completions use embedded CSS in an untitled host document", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text =
+    '<template></template><style>/** @component card */ .card { color: var(--); } @property --card-color { syntax: "<color>"; inherits: false; initial-value: red; }</style>';
+  const cursor = text.indexOf("var(--") + "var(--".length;
+  expect(
+    service.completions(text, positionAt(cursor), undefined, "vue").map((c) => c.label),
+  ).toContain("--card-color");
 });
 
 test("completions in a class attribute suggest the component's modifiers", () => {

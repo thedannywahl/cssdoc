@@ -292,6 +292,17 @@ test("inlay hints scale across many custom properties", async ({ bench }) => {
   );
 });
 
+test("irrelevant completion requests in a large Vue file", async ({ bench }) => {
+  const text = `<template><div>plain text </div></template>\n<style>\n${makeCssFixture(1000)}\n</style>`;
+  const position = { line: 0, character: "<template><div>plain text ".length };
+  const service = new CssDocLanguageService(createIndex(""));
+  service.openDocument("/benchmark.vue");
+  expect(service.completions(text, position, "/benchmark.vue", "vue")).toEqual([]);
+  await bench(workloads.completionVue1000Records, () =>
+    service.completions(text, position, "/benchmark.vue", "vue"),
+  ).run(BENCHMARK_SAMPLING);
+});
+
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {
   const markdown = corpusEntries.map((entry) => renderEntry(entry, corpusRenderOptions));
   const html = corpusEntries.map((entry) => renderHtmlPage(entry, corpusRenderOptions));

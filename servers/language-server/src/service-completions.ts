@@ -15,6 +15,15 @@ const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
 /** Recognizes a release-stage value at the cursor. */
 const RELEASE_STAGE_VALUE = /@stage[ \t]+[\w-]*$/u;
 
+/** Checks for a tag or stage value before projecting an embedded document. */
+function isDocCompletionCandidate(before: string, open: number): boolean {
+  return (
+    RELEASE_STAGE_VALUE.test(before.slice(open)) ||
+    COMPLETION_INLINE_TAG.test(before) ||
+    COMPLETION_TAG.test(before)
+  );
+}
+
 /** Complete canonical tag names inside an authoring directive. */
 export function directiveTagCompletions(
   text: string,
@@ -23,6 +32,8 @@ export function directiveTagCompletions(
   languageId: string | undefined,
   configuration: () => CssDocConfiguration,
 ): LspCompletion[] | undefined {
+  const before = text.slice(0, offset);
+  if (before.lastIndexOf("/*") <= before.lastIndexOf(COMMENT_END_TEXT)) return undefined;
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host && (!languageId || !CSS_LANGUAGES.has(languageId))) return undefined;
   const projected = host ? projectCss(text, { host }) : text;
@@ -51,6 +62,7 @@ export function docTagCompletions(
   if (open === -1 || open <= before.lastIndexOf(COMMENT_END_TEXT)) {
     return undefined;
   }
+  if (!isDocCompletionCandidate(before, open)) return undefined;
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   const authoring =
     (languageId && CSS_LANGUAGES.has(languageId)) ||
@@ -65,7 +77,6 @@ export function docTagCompletions(
   if (COMPLETION_INLINE_TAG.test(before)) {
     return tagCompletions(text, before, offset, config, true);
   }
-  if (!COMPLETION_TAG.test(before)) return undefined;
   return tagCompletions(text, before, offset, config, false);
 }
 

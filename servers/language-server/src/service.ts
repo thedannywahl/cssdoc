@@ -38,6 +38,7 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
 import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
+import { EmbeddedIndexCache } from "./service-embedded-index.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
 import { propertyInlayHints } from "./service-inlay.ts";
 import {
@@ -111,6 +112,7 @@ function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
+  private readonly embeddedIndexes = new EmbeddedIndexCache(safeCreateIndex);
   private readonly documentIndexes = new Map<
     string,
     | {
@@ -144,11 +146,13 @@ export class CssDocLanguageService {
   /** Enables document-index reuse while a document is open. */
   openDocument(path: string): void {
     this.documentIndexes.set(path, undefined);
+    this.embeddedIndexes.open(path);
   }
 
   /** Releases a closed document's index. */
   closeDocument(path: string): void {
     this.documentIndexes.delete(path);
+    this.embeddedIndexes.close(path);
   }
 
   /** Reuses an open document's index only for the same source, dialect, and configuration. */
@@ -260,16 +264,11 @@ export class CssDocLanguageService {
     const scopes = this.workspaceScopes(path);
     if (!host) return scopes;
     const govern = this.scopeForPath(path);
-    const parse = resolveParser(projectionDialect(text, { host }));
     return [
       ...scopes,
       {
         ...govern,
-        index: safeCreateIndex(projectCss(text, { host }), {
-          file: path, // so go-to-definition on a single-file component lands in this file
-          configuration: govern.configuration,
-          parse,
-        }),
+        index: this.embeddedIndexes.index(text, path, host, govern.configuration),
       },
     ];
   }
@@ -311,28 +310,33 @@ export class CssDocLanguageService {
     );
     if (tags !== undefined) return tags;
 
-    const scopes = this.scopesFor(text, path);
-    if (COMPLETION_VAR.exec(before) !== null) {
-      return this.customPropertyCompletions(scopes, path);
-    }
+    const isCustomProperty = COMPLETION_VAR.exec(before) !== null;
     // Class completion — in a `class`/`className` attribute, or a usage helper (`clsx(…)`, Vue
     // `:class`, Svelte `class:name`). Offer the component's modifiers when a base is already present,
     // else the components.
     const tokens = classAttrAt(text, offset)?.tokens ?? usageSiteAt(text, offset);
-    if (tokens) {
-      const governing = this.scopeForPath(path);
-      const scope =
-        this.scopeForBase(tokens, scopes) ??
-        (tokens.some((token) => governing.siblingIndex?.componentForClass(token))
-          ? governing
-          : undefined) ??
-        governing;
-      const index = scope.siblingIndex ?? scope.index;
-      const base = tokens.find((token) => index.componentForClass(token));
-      const references = this.completionReferences(scope, scopes);
-      return completeClasses(base, index, references).map((completion) => toCompletion(completion));
-    }
-    return [];
+    if (!isCustomProperty && !tokens) return [];
+    const scopes = this.scopesFor(text, path, languageId);
+    if (isCustomProperty) return this.customPropertyCompletions(scopes, path);
+    return tokens ? this.classCompletions(tokens, scopes, path) : [];
+  }
+
+  private classCompletions(
+    tokens: string[],
+    scopes: ConfigScope[],
+    path: string | undefined,
+  ): LspCompletion[] {
+    const governing = this.scopeForPath(path);
+    const scope =
+      this.scopeForBase(tokens, scopes) ??
+      (tokens.some((token) => governing.siblingIndex?.componentForClass(token))
+        ? governing
+        : undefined) ??
+      governing;
+    const index = scope.siblingIndex ?? scope.index;
+    const base = tokens.find((token) => index.componentForClass(token));
+    const references = this.completionReferences(scope, scopes);
+    return completeClasses(base, index, references).map((completion) => toCompletion(completion));
   }
 
   private customPropertyCompletions(scopes: ConfigScope[], path?: string): LspCompletion[] {
