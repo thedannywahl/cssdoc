@@ -68,7 +68,13 @@ import {
   usageTokenAt,
   type UsageToken,
 } from "./service-usage.ts";
-import { CSS_LANGUAGES, hostForLanguageId, offsetAt, positionAt } from "./service-utils.ts";
+import {
+  CSS_LANGUAGES,
+  embeddedAuthoring,
+  hostForLanguageId,
+  offsetAt,
+  positionAt,
+} from "./service-utils.ts";
 
 export type {
   ConfigScope,
@@ -411,14 +417,13 @@ export class CssDocLanguageService {
     }
     // Authoring embedded CSS in a host document — run the same resolution over the projected CSS,
     // passing the original text so masked `${…}` interpolations are restored in the card.
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    if (host) {
-      const parse = resolveParser(projectionDialect(text, { host }));
+    const embedded = embeddedAuthoring(text, path, languageId);
+    if (embedded) {
       const h = this.authoringHover(
-        projectCss(text, { host }),
+        embedded.text,
         offset,
         path,
-        parse,
+        embedded.parse,
         text,
         project,
         siblings,
@@ -635,10 +640,9 @@ export class CssDocLanguageService {
         (file) => this.scopeForPath(file),
       );
     }
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    if (host) {
-      const parse = resolveParser(projectionDialect(text, { host }));
-      const d = authoringDefinition(projectCss(text, { host }), offset, path, parse, (file) =>
+    const embedded = embeddedAuthoring(text, path, languageId);
+    if (embedded) {
+      const d = authoringDefinition(embedded.text, offset, path, embedded.parse, (file) =>
         this.scopeForPath(file),
       );
       if (d) return d;

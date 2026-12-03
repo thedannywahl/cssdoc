@@ -166,7 +166,7 @@
       // emitters/markdown/src/render.ts: section coordinators preserve different output ordering.
       "dup:c1f330d2:2",
       // Public loader/provider option shapes remain independent of provider runtime dependencies.
-      "dup:92ad088d:4",
+      "dup:92ad088d:2",
       // Frozen migration mappings and runtime legacy directives have different compatibility lifetimes.
       "dup:dcdf9f14:2",
       // Selector metadata and reference lists scan CSS lexical state with different delimiter rules.
