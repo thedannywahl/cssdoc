@@ -102,6 +102,16 @@ test("retains modifier descriptions and links alongside relationship markers", (
   expect(digest).toContain("Alternate style.");
 });
 
+test("renders BEM modifier names without inventing a prefix", () => {
+  const digest = renderLlms(
+    parseCssDocs(`/** @component card */
+.card {}
+.card--large {}`),
+  );
+  expect(digest).toContain("`card--large`");
+  expect(digest).not.toContain("`-card--large`");
+});
+
 test("includes consumed tokens and guidance without duplicating declarations", () => {
   const entries = parseCssDocs(`/** @component card
  * @token --card-radius - See {@link component:other | Guide}.
@@ -270,8 +280,8 @@ test("summarizes less common component facets and modifier guidance", () => {
   expect(digest).toContain("- Slots: `(default)`, `actions`");
   expect(digest).toContain("- Functions: `--scale(--size)`");
   expect(digest).toContain("- Layers: `components`");
-  expect(digest).toContain("`-old` (deprecated Use the new variant)");
-  expect(digest).toContain("`-alternate` (alias Equivalent)");
+  expect(digest).toContain("`old` (deprecated Use the new variant)");
+  expect(digest).toContain("`alternate` (alias Equivalent)");
   expect(digest).toContain("Deprecated: Replace this component.");
   expect(digest).toContain("- Accessibility: Provide a label.");
 });

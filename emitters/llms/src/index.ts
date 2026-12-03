@@ -82,9 +82,6 @@ function clean(text: string | undefined): string {
 function escapeProse(text: string): string {
   return text.replaceAll("<", "&lt;").replaceAll("{{", "&#123;&#123;");
 }
-/** Removes one leading hyphen from a modifier name. */
-const stripDash = (name: string): string => (name.startsWith("-") ? name.slice(1) : name);
-
 /** Formats a deprecated or alias modifier marker and its optional explanation. */
 function modifierTag(
   label: string,
@@ -96,7 +93,7 @@ function modifierTag(
 ): string {
   const via = formatModifierRelationship(
     relationship,
-    (name) => `-${stripDash(name)}`,
+    (name) => name,
     (selector) => `→ \`${selector}\``,
     description,
   );
@@ -135,7 +132,7 @@ function modifier(
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
 ): string {
-  const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`-${stripDash(m.name)}\``;
+  const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``;
   const tags = modifierTags(m, targeted, description, references);
   if (m.description) tags.push(description(m.description));
   if (m.affects?.length) {
