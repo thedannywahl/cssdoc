@@ -162,10 +162,13 @@ test("collapses Unicode whitespace in summaries without changing literal modifie
 test("sanitizes authored Markdown links and escapes markup outside code", () => {
   const [entry] = parseCssDocs("/** @component button */ .button {}");
   entry.summary =
-    '[unsafe](javascript:alert(1)) [safe](https://example.com) <img src="https://example.com/p"> {{value}} `<tag>`';
+    '[unsafe](javascript:alert(1)) [safe](https://example.com) <https://example.com> <user@example.com> <javascript:alert(1)> <img src="https://example.com/p"> {{value}} `<tag>`';
   const out = renderLlms([entry], { title: "<title> {{name}}" });
-  expect(out).not.toContain("javascript:");
+  expect(out).not.toContain("](javascript:");
+  expect(out).toContain("&lt;javascript:alert(1)>");
   expect(out).toContain("[safe](https://example.com)");
+  expect(out).toContain("<https://example.com>");
+  expect(out).toContain("<user@example.com>");
   expect(out).toContain("&lt;img");
   expect(out).toContain("&#123;&#123;value}}");
   expect(out).toContain("`<tag>`");
@@ -181,7 +184,7 @@ test("summarizes each facet on one line and marks the utility kind", () => {
   expect(out).toContain("- Refs: `1`");
   expect(out).toContain("- Parts: `.icon` (A leading glyph.)");
   expect(out).toContain("- States: `:state(loading)`");
-  expect(out).toContain("- Custom properties: `--button-radius` <length>");
+  expect(out).toContain("- Custom properties: `--button-radius` &lt;length>");
   expect(out).toContain("## spacing (utility) — `.m-sm`");
 });
 

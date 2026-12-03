@@ -15,7 +15,11 @@ import {
   type CssModifier,
   literalMarkdownText,
 } from "@cssdoc/core";
-import { markdownCodeRanges, sanitizeMarkdownLinks } from "@cssdoc/core/prose";
+import {
+  markdownAutolinkRanges,
+  markdownCodeRanges,
+  sanitizeMarkdownLinks,
+} from "@cssdoc/core/prose";
 import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
   entriesForProject,
@@ -62,7 +66,9 @@ const SPACE_BEFORE_CLOSE = /(?<!\s)\s+\)/u;
 /** Collapses prose and escapes HTML and interpolation outside Markdown code. */
 function clean(text: string | undefined): string {
   const prose = (text ?? "").replaceAll(WHITESPACE, " ").trim();
-  const ranges = markdownCodeRanges(prose);
+  const ranges = [...markdownCodeRanges(prose), ...markdownAutolinkRanges(prose)].toSorted(
+    (a, b) => a.start - b.start,
+  );
   let result = "";
   let cursor = 0;
   for (const range of ranges) {
@@ -354,7 +360,7 @@ function appendDigestCssFacets(
   appendDigestFacet(
     lines,
     "Custom properties",
-    e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${p.syntax}` : ""}`),
+    e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${clean(p.syntax)}` : ""}`),
   );
   const declaredNames = new Set(e.cssPropertiesDeclared.map((property) => property.name));
   appendDigestFacet(

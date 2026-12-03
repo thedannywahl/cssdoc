@@ -24,6 +24,38 @@ export interface MarkdownLinkRange {
   end: number;
 }
 
+/** Selects an autolink whose destination and syntax are safe to retain. */
+function safeAutolinkRange(node: Node, text: string): MarkdownLinkRange | undefined {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (node.type !== "link" || node.url === undefined || start === undefined || end === undefined) {
+    return undefined;
+  }
+  const source = text.slice(start, end);
+  return source.startsWith("<") &&
+    source.endsWith(">") &&
+    !source.includes("{{") &&
+    !source.includes("{@") &&
+    safeProseUrl(node.url)
+    ? { start, end }
+    : undefined;
+}
+
+/** Finds safe CommonMark autolinks that can stay literal in escaped prose. */
+export function markdownAutolinkRanges(text: string): MarkdownLinkRange[] {
+  const ranges: MarkdownLinkRange[] = [];
+  const visit = (node: Node): void => {
+    const range = safeAutolinkRange(node, text);
+    if (range) {
+      ranges.push(range);
+      return;
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(fromMarkdown(text));
+  return ranges;
+}
+
 /** Checks whether a node represents an image or image reference. */
 function isImage(node: Node): boolean {
   return node.type === "image" || node.type === "imageReference";
