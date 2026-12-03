@@ -90,8 +90,6 @@ export const CSSDOC_BLOCK_TAG_NAME: RegExp = /[A-Za-z][\w-]*/;
 export const CSSDOC_EXAMPLE_LABEL: RegExp = /[a-z0-9]+(?:-[a-z0-9]+)*/;
 /** Separator between a cssdoc tag argument and its description */
 export const CSSDOC_DESCRIPTION_SEPARATOR: RegExp = /(?:—|-)/;
-/** Optional punctuation before a modifier annotation */
-export const CSSDOC_MODIFIER_ANNOTATION_PREFIX: RegExp = /(?:[-—]\s*)?/;
 /** A bare, class, or bracketed canonical modifier reference */
 export const CSSDOC_MODIFIER_REFERENCE: RegExp =
   /(?:\.?[\w-]+|\[(?:[^[\]"'\\]|\\[\s\S]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')*\])/;
@@ -541,23 +539,6 @@ export const TIER_2_CSSDOC_GRAMMAR_PATTERNS: Record<string, PatternDefinition> =
         { input: "---", reason: "multiple hyphens" },
         { input: "–", reason: "en dash" },
         { input: "", reason: "empty" },
-      ],
-    },
-  },
-  CSSDOC_MODIFIER_ANNOTATION_PREFIX: {
-    name: "CSSDOC_MODIFIER_ANNOTATION_PREFIX",
-    grammarRule: "ModifierTag",
-    grammarSource: "cssdoc",
-    grammarRelation: "fragment",
-    tier: 2,
-    regex: CSSDOC_MODIFIER_ANNOTATION_PREFIX,
-    description: "Optional punctuation before a legacy modifier annotation",
-    composedFrom: ["DASH"],
-    fixtures: {
-      passes: [{ input: "" }, { input: "-" }, { input: "— " }, { input: "-\t" }],
-      fails: [
-        { input: "--", reason: "only one punctuation character is allowed" },
-        { input: " ", reason: "whitespace requires a punctuation character" },
       ],
     },
   },
