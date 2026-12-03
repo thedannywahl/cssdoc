@@ -149,6 +149,16 @@ export function removeHeaderMetadata(text: string, tags: readonly InlineTag[]): 
   return result;
 }
 
+/** Checks that metadata is separated from its subject and neighboring header text. */
+export function isSeparatedHeaderMetadata(tag: InlineTag, header: string): boolean {
+  return (
+    tag.closed &&
+    tag.start > 0 &&
+    WHITESPACE.test(header[tag.start - 1]) &&
+    (tag.end === header.length || WHITESPACE.test(header[tag.end]))
+  );
+}
+
 /** Reads modifier metadata only after the CSS subject and before the prose divider. */
 export function modifierHeader(
   rest: string,
@@ -178,12 +188,7 @@ function selectorDocumentationName(
 ): { text: string; name?: string } {
   const header = selectorHeaderText(rest);
   const tags = scanSelectorHeaderMetadata(header, configuration).filter(
-    (tag) =>
-      tag.tag === "as" &&
-      tag.closed &&
-      tag.start > 0 &&
-      WHITESPACE.test(header[tag.start - 1]) &&
-      (tag.end === header.length || WHITESPACE.test(header[tag.end])),
+    (tag) => tag.tag === "as" && isSeparatedHeaderMetadata(tag, header),
   );
   const first = tags[0];
   const value =

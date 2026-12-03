@@ -4,6 +4,36 @@ import { expect, test } from "vite-plus/test";
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 
+test("annotation privacy comes from header metadata, not prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation examples - Use \`{@private}\` sparingly.
+ * @annotation focus - Focus detail.
+ * @annotation 1 - A literal {@private} in prose.
+ * @ref focus - Refer to \`{@private}\` here.
+ * @ref 2. A literal {@private} in prose.
+ * @annotation secret {@private} - Hidden detail.
+ * @ref 3 {@private} - Hidden reference.
+ */
+.card {}`);
+
+  expect(entry.annotations).toEqual(
+    expect.arrayContaining([
+      { ref: "examples", text: "Use `{@private}` sparingly." },
+      { ref: "focus", text: "Refer to `{@private}` here." },
+      { ref: 1, text: "A literal {@private} in prose." },
+      { ref: 2, text: "A literal {@private} in prose." },
+      { ref: "secret", text: "Hidden detail.", private: true },
+      { ref: 3, text: "Hidden reference.", private: true },
+    ]),
+  );
+  expect(entry.refs).toContainEqual({
+    ref: "focus",
+    text: "Refer to `{@private}` here.",
+    attachment: "record",
+  });
+  expect(entry.refs).toContain(2);
+});
+
 test("applies composed modifier header metadata without consuming the description", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
  * @modifier .button--busy {@interaction} {@global} - Toggled by JavaScript.

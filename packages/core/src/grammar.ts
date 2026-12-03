@@ -53,6 +53,7 @@ import { applyExampleBlock } from "./grammar-examples.ts";
 import {
   SELECTOR,
   DESCRIPTION_MARKER,
+  isSeparatedHeaderMetadata,
   modifierHeader,
   removeHeaderMetadata,
   splitModifierArg,
@@ -476,6 +477,26 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
   return true;
 }
 
+function referenceHeader(rest: string, configuration: CssDocConfiguration) {
+  const { query } = splitQuery(rest);
+  const lineEnd = query.search(FIRST_LINE_END);
+  const header = query.slice(0, lineEnd < 0 ? undefined : lineEnd);
+  const marker = scanInlineMetadata(header, configuration).find((tag) => {
+    const subject = header.slice(0, tag.start).trim();
+    const match = ANNOTATION_ROW.exec(subject);
+    return (
+      tag.tag === "private" &&
+      tag.nameEnd === tag.end - 1 &&
+      isSeparatedHeaderMetadata(tag, header) &&
+      match?.groups.description === ""
+    );
+  });
+  return {
+    privateMarker: marker !== undefined,
+    cleaned: removeHeaderMetadata(rest, marker ? [marker] : []),
+  };
+}
+
 /** Stores a part description and any non-default selector. */
 function applyPartDescription(
   doc: ParsedDoc,
@@ -660,9 +681,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   deprecated: (doc, rest) => {
     doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
   },
-  annotation: (doc, rest) => {
-    const privateMarker = rest.includes("{@private}");
-    const cleaned = rest.replace("{@private}", "").trim();
+  annotation: (doc, rest, _parse, _canonical, configuration) => {
+    const { privateMarker, cleaned } = referenceHeader(rest, configuration);
     const match = ANNOTATION_ROW.exec(cleaned);
     if (!match) return;
     const id = requiredCapture(match.groups.name);
@@ -672,9 +692,8 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     else doc.namedAnnotations.set(ref, { text, ...(privateMarker ? { private: true } : {}) });
     if (privateMarker) doc.privateAnnotationIds.add(ref);
   },
-  ref: (doc, rest) => {
-    const privateMarker = rest.includes("{@private}");
-    const cleaned = rest.replace("{@private}", "").trim();
+  ref: (doc, rest, _parse, _canonical, configuration) => {
+    const { privateMarker, cleaned } = referenceHeader(rest, configuration);
     if (!applyNumericReference(doc, cleaned, privateMarker)) {
       applyNamedReference(doc, cleaned, privateMarker);
     }
