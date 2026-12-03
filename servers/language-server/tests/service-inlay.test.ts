@@ -51,3 +51,41 @@ test("inlay hints require a complete var name argument", () => {
   const hints = service.inlayHints(css);
   expect(hints.map(({ position }) => position.line)).toEqual([3, 3]);
 });
+
+test.each(["scss", "less"])(
+  "inlay hints skip %s line comments without swallowing later CSS",
+  (dialect) => {
+    const css = `/** @component card */
+.card {
+  // var(--tone) url(
+  color: var(--tone); // var(--tone)
+  background: url(https://example.test/var(--tone));
+  content: "// var(--tone)";
+  border-color: var(// ignored
+    --tone // ignored
+  );
+}
+@property --tone { syntax: "<color>"; inherits: false; initial-value: red; }`;
+    const service = new CssDocLanguageService(
+      createIndex(`/** @component card */
+.card { color: var(--tone); }
+@property --tone { syntax: "<color>"; inherits: false; initial-value: red; }`),
+    );
+    const hints = service.inlayHints(css, `card.${dialect}`, undefined, dialect);
+    expect(hints.map(({ position }) => position.line)).toEqual([3, 7]);
+  },
+);
+
+test("inlay hints recognize line comments in embedded SCSS", () => {
+  const css = `/** @component card */
+.card { color: var(--tone); }
+@property --tone { syntax: "<color>"; inherits: false; initial-value: red; }`;
+  const service = new CssDocLanguageService(createIndex(css));
+  const host = `<style lang="scss">
+// var(--tone) url(
+.card { color: var(--tone); }
+</style>`;
+  expect(
+    service.inlayHints(host, "card.vue", undefined, "vue").map(({ position }) => position.line),
+  ).toEqual([2]);
+});

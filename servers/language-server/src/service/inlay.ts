@@ -20,6 +20,7 @@ export function propertyInlayHints(
   projected: string,
   index: CssDocIndex,
   range?: LspRange,
+  lineComments = false,
 ): LspInlayHint[] {
   const properties = new Map<string, ReturnType<CssDocIndex["allCustomProperties"]>>();
   for (const property of index.allCustomProperties()) {
@@ -30,7 +31,7 @@ export function propertyInlayHints(
   const start = range ? offsetAt(text, range.start) : 0;
   const end = range ? offsetAt(text, range.end) : text.length;
   const position = positionMapper(text);
-  return customPropertyReferenceSites(projected).flatMap((site) => {
+  return customPropertyReferenceSites(projected, lineComments).flatMap((site) => {
     if (site.start < start || site.start >= end) return [];
     return (properties.get(site.name) ?? []).map(({ property, record }) => ({
       position: position(site.start),

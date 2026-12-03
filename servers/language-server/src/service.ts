@@ -747,11 +747,17 @@ export class CssDocLanguageService {
   inlayHints(text: string, path?: string, range?: LspRange, languageId?: string): LspInlayHint[] {
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     const projected = host ? projectCss(text, { host }) : text;
+    const dialect = host
+      ? projectionDialect(text, { host })
+      : languageId === "scss" || languageId === "sass" || languageId === "less"
+        ? languageId
+        : dialectForFilename(path);
     return propertyInlayHints(
       text,
       projected,
       this.indexForInlayHints(text, path, languageId),
       range,
+      dialect !== "css",
     );
   }
 

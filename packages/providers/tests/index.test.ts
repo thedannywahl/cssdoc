@@ -5,6 +5,7 @@ import {
   checkPropertyAssignments,
   checkPropertyUsage,
   completeFunctions,
+  customPropertyReferenceSites,
   definitionForClass,
   definitionForCustomProperty,
   definitionForFunction,
@@ -30,6 +31,17 @@ test("provides function completions, hover, and source definitions", () => {
   expect(definitionForCustomProperty("--size", index)?.file).toBe("widget.css");
   expect(definitionForCustomProperty("--missing", index)).toBeUndefined();
   expect(definitionForClass("widget", "widget", index)?.file).toBe("widget.css");
+});
+
+test("custom property reference sites handle dialect comments without changing CSS defaults", () => {
+  const dialectSource = "// var(--hidden) url(\r\nvar(--visible)";
+  expect(customPropertyReferenceSites(dialectSource, true)).toEqual([
+    { name: "--visible", start: dialectSource.indexOf("--visible") },
+  ]);
+  expect(customPropertyReferenceSites("// var(--visible)")).toEqual([
+    { name: "--visible", start: 7 },
+  ]);
+  expect(customPropertyReferenceSites("// var(--hidden)", true)).toEqual([]);
 });
 
 test("property diagnostics respect severity for assignments and fallback values", () => {
