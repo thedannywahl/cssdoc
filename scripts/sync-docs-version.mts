@@ -16,7 +16,12 @@ import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
-import { advanceDocsVersion, docsReleaseEntry, releaseChannel } from "./release-version.mts";
+import {
+  advanceDocsVersion,
+  compareReleases,
+  docsReleaseEntry,
+  releaseChannel,
+} from "./release-version.mts";
 
 /** Retained whenever a release rewrites the registry. */
 const REGISTRY_HEADER =
@@ -47,10 +52,10 @@ export async function syncDocsVersion(
     verifySnapshot(target, schemas, !channel.prerelease);
     return;
   }
-  const next = advanceDocsVersion(state, version, npmTag);
+  const { next, preparedPreview } = prepareDocsRelease(root, state, version, npmTag);
   const stable = !channel.prerelease;
   const key = stable ? next.latest : next.next!;
-  await captureSnapshot(root, version, key, schemas, stable);
+  await captureSnapshot(root, version, key, schemas, stable, preparedPreview);
   const writeRegistry = () => {
     const temporary = mkdtempSync(join(dirname(registry), ".registry-"));
     try {
@@ -69,6 +74,29 @@ export async function syncDocsVersion(
   }
 }
 
+/** Reuses a prepared preview only when its release tag doesn't exist. */
+function prepareDocsRelease(
+  root: string,
+  state: ReturnType<typeof parseDocsVersions>,
+  version: string,
+  npmTag?: string,
+): { next: ReturnType<typeof parseDocsVersions>; preparedPreview: boolean } {
+  const channel = releaseChannel(version, npmTag);
+  const active = docsReleaseEntry(state, version);
+  if (!channel.prerelease || active?.release !== version) {
+    return { next: advanceDocsVersion(state, version, npmTag), preparedPreview: false };
+  }
+  if (
+    active.npmTag !== channel.npmTag ||
+    active.vscode?.serverVersion !== version ||
+    compareReleases(version, state.versions[state.latest].release) <= 0
+  ) {
+    throw new Error(`Invalid prepared preview ${version}`);
+  }
+  assertUnreleasedTag(root, version);
+  return { next: state, preparedPreview: true };
+}
+
 /** Captures a release snapshot or verifies an existing identical snapshot. */
 async function captureSnapshot(
   root: string,
@@ -76,11 +104,13 @@ async function captureSnapshot(
   key: string,
   schemas: Record<string, string>,
   stable: boolean,
+  preparedPreview: boolean,
 ): Promise<void> {
   const releases = join(root, "docs/releases");
   const target = join(releases, version);
   if (existsSync(target)) {
-    verifySnapshot(target, schemas, stable);
+    if (preparedPreview) refreshPreviewSnapshot(target, schemas);
+    else verifySnapshot(target, schemas, stable);
     return;
   }
   mkdirSync(releases, { recursive: true });
@@ -98,6 +128,47 @@ async function captureSnapshot(
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
+}
+
+/** Refreshes an untagged preview's schemas without discarding other snapshot files. */
+function refreshPreviewSnapshot(target: string, schemas: Record<string, string>): void {
+  const snapshot = join(target, "snapshot");
+  const staging = mkdtempSync(join(target, ".snapshot-"));
+  const replacement = join(staging, "replacement");
+  const previous = join(staging, "previous");
+  let committed = false;
+  try {
+    cpSync(snapshot, replacement, { recursive: true });
+    for (const [name, content] of Object.entries(schemas)) {
+      writeFileSync(join(replacement, `${name}.schema.json`), content);
+    }
+    renameSync(snapshot, previous);
+    try {
+      renameSync(replacement, snapshot);
+      committed = true;
+    } catch (error) {
+      renameSync(previous, snapshot);
+      throw error;
+    }
+  } finally {
+    if (committed || !existsSync(previous)) rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+/** Refuses to regenerate artifacts once a release tag exists locally or on origin. */
+function assertUnreleasedTag(root: string, version: string): void {
+  const tag = `v${version}`;
+  const local = execFileSync("git", ["tag", "--list", tag], { cwd: root, encoding: "utf8" }).trim();
+  if (local) throw new Error(`Release tag ${tag} already exists`);
+  const remote = execFileSync(
+    "git",
+    ["ls-remote", "--refs", "--tags", "origin", `refs/tags/${tag}`],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  ).trim();
+  if (remote) throw new Error(`Release tag ${tag} already exists`);
 }
 
 /** Only an existing release tag at HEAD can resume an already prepared release. */

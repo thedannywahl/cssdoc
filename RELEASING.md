@@ -87,6 +87,9 @@ These generated snapshots are committed by `bumpp --all`; lint and format their 
 Release versions can't be reused. To verify an already prepared release, run
 `node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
 without changing the registry or release artifacts.
+An untagged preview already listed in the registry can be cut at that same version: the release
+hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
+snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
 Promotion copies the frozen release docs into `docs/src/` and archives the previous current tree.
 Stable patches replace `docs/src/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.

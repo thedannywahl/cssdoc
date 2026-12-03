@@ -17,7 +17,11 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 
-vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn(() => "commit-id\n") }));
+vi.mock(import("node:child_process"), () => ({
+  execFileSync: vi.fn((_command, args) =>
+    args[0] === "tag" || args[0] === "ls-remote" ? "" : "commit-id\n",
+  ),
+}));
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -120,7 +124,8 @@ test("resuming requires the same prepared release tag at HEAD", async () => {
   const { root, registry } = fixture();
   await syncDocsVersion(root, "1.0.0-beta.1");
   const before = readFileSync(registry, "utf8");
-  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already next");
+  vi.mocked(execFileSync).mockReturnValueOnce("v1.0.0-beta.1\n");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already exists");
   vi.mocked(execFileSync).mockReturnValueOnce("head\n").mockReturnValueOnce("other\n");
   await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
     "doesn't point to HEAD",
@@ -136,6 +141,79 @@ test("resuming requires the same prepared release tag at HEAD", async () => {
   await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
     "missing release tag",
   );
+  expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("cuts the untagged preview from the committed registry and refreshes its stale snapshots", async () => {
+  const { root, registry, schema } = fixture();
+  const committed = readFileSync(
+    new URL("../docs/.vitepress/versions.jsonc", import.meta.url),
+    "utf8",
+  );
+  writeFileSync(registry, committed);
+  const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot");
+  mkdirSync(snapshot, { recursive: true });
+  writeFileSync(join(snapshot, "cssdoc.schema.json"), '{"stale":true}\n');
+  writeFileSync(join(snapshot, "model.schema.json"), '{"stale":true}\n');
+  writeFileSync(join(snapshot, "other.txt"), "preserve\n");
+
+  await syncDocsVersion(root, "1.0.0-beta.1");
+
+  expect(readFileSync(join(snapshot, "cssdoc.schema.json"), "utf8")).toBe(
+    readFileSync(schema, "utf8"),
+  );
+  expect(JSON.parse(readFileSync(join(snapshot, "model.schema.json"), "utf8"))).not.toEqual({
+    stale: true,
+  });
+  expect(readFileSync(join(snapshot, "other.txt"), "utf8")).toBe("preserve\n");
+  expect(parseDocsVersions(readFileSync(registry, "utf8"))).toEqual(parseDocsVersions(committed));
+});
+
+test("refuses to refresh an already tagged preview or change its npm channel", async () => {
+  const { root, registry, schema } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const before = readFileSync(registry, "utf8");
+  const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json");
+  const original = readFileSync(snapshot, "utf8");
+  writeFileSync(schema, '{"changed":true}\n');
+
+  vi.mocked(execFileSync).mockReturnValueOnce("").mockReturnValueOnce("remote-tag\n");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already exists");
+  await expect(syncDocsVersion(root, "1.0.0-beta.1", "other")).rejects.toThrow(
+    "Invalid prepared preview",
+  );
+  expect(readFileSync(snapshot, "utf8")).toBe(original);
+  expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("doesn't change a preview when its remote tag cannot be checked", async () => {
+  const { root, registry } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const before = readFileSync(registry, "utf8");
+  vi.mocked(execFileSync)
+    .mockReturnValueOnce("")
+    .mockImplementationOnce(() => {
+      throw new Error("remote unavailable");
+    });
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("remote unavailable");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+});
+
+test("restores the preview snapshot when replacement fails", async () => {
+  const { root, registry, schema } = fixture();
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const before = readFileSync(registry, "utf8");
+  const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json");
+  const original = readFileSync(snapshot, "utf8");
+  writeFileSync(schema, '{"changed":true}\n');
+  const actualRename = vi.mocked(renameSync).getMockImplementation();
+  vi.mocked(renameSync)
+    .mockImplementationOnce(actualRename)
+    .mockImplementationOnce(() => {
+      throw new Error("replacement failed");
+    });
+  await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("replacement failed");
+  expect(readFileSync(snapshot, "utf8")).toBe(original);
   expect(readFileSync(registry, "utf8")).toBe(before);
 });
 
