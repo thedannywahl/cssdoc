@@ -76,6 +76,16 @@ test("renders structured links in digest member descriptions", () => {
   expect(digest).toContain("[Icon guide](./other.md)");
 });
 
+test("includes declared custom-property descriptions and their links", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @property --card-size {@syntax "<length>"} - See {@link component:other | sizing}.
+ */ .card {}
+@property --card-size { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/** @component other */ .other {}`);
+  const output = renderLlms(entries);
+  expect(output).toContain("`--card-size` &lt;length> (See [sizing](./other.md).)");
+});
+
 test("retains modifier descriptions and links alongside relationship markers", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @modifier .card--old {@deprecated} {@replacement .card--new} - See {@link url("https://example.com") | guide}.

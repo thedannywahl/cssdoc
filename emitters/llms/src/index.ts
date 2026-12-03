@@ -360,7 +360,10 @@ function appendDigestCssFacets(
   appendDigestFacet(
     lines,
     "Custom properties",
-    e.cssPropertiesDeclared.map((p) => `\`${p.name}\`${p.syntax ? ` ${clean(p.syntax)}` : ""}`),
+    e.cssPropertiesDeclared.map((p) => {
+      const description = digestDescription(e, p.description, references);
+      return `\`${p.name}\`${p.syntax ? ` ${clean(p.syntax)}` : ""}${description ? ` (${description})` : ""}`;
+    }),
   );
   const declaredNames = new Set(e.cssPropertiesDeclared.map((property) => property.name));
   appendDigestFacet(
