@@ -1,0 +1,554 @@
+import {
+  parseAffectsHeader,
+  parseReference,
+  structureSelectorOccurrences,
+  type CssDocReference,
+  type StructureNode,
+} from "@cssdoc/core";
+import { matchSelectorSubject, modifiersMatchingSelector } from "@cssdoc/core/selectors";
+import {
+  memberKey,
+  normalizeSelectorMemberSubject,
+  resolveContainerMemberReference,
+  resolveMediaMemberReference,
+  resolveNamedMemberReference,
+  resolveRecordReference,
+  resolveScopeMemberReference,
+  resolveSelectorMemberReference,
+  resolveSupportsMemberReference,
+  type CssDocIndex,
+  type NamedMemberOccurrence,
+  type ReferenceLookup,
+  type RecordInfo,
+  type SelectorMemberOccurrence,
+} from "@cssdoc/index";
+import { AT_CHAR } from "@cssdoc/regex";
+
+import type { Diagnostic } from "../types.ts";
+import { warn } from "./diagnostics.ts";
+import type { RecordModelContext } from "./record-context.ts";
+import { parentStructureReferences, structureGroups, structureWarning } from "./structure.ts";
+import { atRuleSurfaceOccurrences, stateSelector, type AuthoredRecordTag } from "./surface.ts";
+
+/** Resolves the uniquely named parent for an authored `@memberOf` relationship. */
+function memberOfParent(
+  info: RecordInfo,
+  relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
+  context: RecordModelContext,
+): { parent: RecordInfo } | { diagnostics: Diagnostic[] } {
+  const parentCount = context.siblingNameCounts.get(relation.component) ?? 0;
+  if (parentCount === 0) {
+    return {
+      diagnostics: [
+        structureWarning(
+          info,
+          "reference-not-found",
+          `${AT_CHAR}memberOf references "${relation.component}", but no documented record with that name was found.`,
+          undefined,
+          "memberOf",
+        ),
+      ],
+    };
+  }
+  if (parentCount > 1) {
+    return {
+      diagnostics: [
+        ambiguousRecordReference(
+          info,
+          relation.component,
+          parentCount,
+          "memberOf",
+          `${AT_CHAR}memberOf`,
+        ),
+      ],
+    };
+  }
+  const parent = context.siblingIndex.records.find(
+    (record) => record.entry.name === relation.component,
+  );
+  return parent ? { parent } : { diagnostics: [] };
+}
+
+/** Reports missing, ambiguous, self, or cyclic documentation inheritance targets. */
+export function documentationInheritanceDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const target = info.entry.extends?.trim();
+  if (!target) return [];
+  const parsed = parseReference(target);
+  if (!parsed.ok || parsed.reference.member) {
+    return [
+      structureWarning(
+        info,
+        "malformed-tag-header",
+        `Invalid @extends record reference "${target}".`,
+        undefined,
+        "extends",
+      ),
+    ];
+  }
+  const resolution = resolveRecordReference(parsed.reference, context.referenceLookup);
+  if (resolution.status === "missing") {
+    return [
+      structureWarning(
+        info,
+        "reference-not-found",
+        `@extends references "${target}", but no documented record with that name was found.`,
+        undefined,
+        "extends",
+      ),
+    ];
+  }
+  if (resolution.status === "ambiguous") {
+    return [
+      ambiguousRecordReference(info, target, resolution.candidates.length, "extends", "@extends"),
+    ];
+  }
+  if (resolution.status !== "resolved" || context.inheritance.get(info)?.status !== "cycle") {
+    return [];
+  }
+  return [
+    structureWarning(
+      info,
+      "inheritance-cycle",
+      `Documentation inheritance for "${info.entry.name}" contains a cycle through "${resolution.candidate.record.entry.name}".`,
+      undefined,
+      "extends",
+    ),
+  ];
+}
+
+/** Returns a child-side missing-reciprocity diagnostic when the parent has no matching claim. */
+function memberOfReciprocityDiagnostic(
+  info: RecordInfo,
+  parent: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic | undefined {
+  if (context.membership.reciprocity === "infer") return undefined;
+  const declarations = parent.entry.memberDeclarations?.filter(
+    (declaration) => declaration.name === info.entry.name,
+  );
+  if (declarations?.length) return undefined;
+  return structureWarning(
+    info,
+    "missing-membership-reciprocity",
+    `${AT_CHAR}memberOf "${parent.entry.name}" isn't reflected by the parent's ${AT_CHAR}member declaration.`,
+    undefined,
+    "memberOf",
+  );
+}
+
+/** Detects an explicit parent-side claim that conflicts with the child's `@memberOf` target. */
+function hasConflictingParentClaim(
+  info: RecordInfo,
+  relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
+  context: RecordModelContext,
+): boolean {
+  return (context.siblingMemberClaims.get(info.entry.name) ?? []).some(
+    (claim) => claim.entry.name !== relation.component,
+  );
+}
+
+/** Checks child-side membership resolution, reciprocity, and restrictions. */
+export function memberOfRelationDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const relation = info.entry.memberOf;
+  if (!relation) return [];
+  const resolution = memberOfParent(info, relation, context);
+  if ("diagnostics" in resolution) return resolution.diagnostics;
+  const { parent } = resolution;
+  if (hasConflictingParentClaim(info, relation, context)) return [];
+  const diagnostics: Diagnostic[] = [];
+  const reciprocity = memberOfReciprocityDiagnostic(info, parent, context);
+  if (reciprocity) diagnostics.push(reciprocity);
+  const declarations = parent.entry.memberDeclarations?.filter(
+    (declaration) => declaration.name === info.entry.name,
+  );
+  const restricted = relation.private || declarations?.some((declaration) => declaration.private);
+  if (restricted && !parentStructureReferences(parent, info)) {
+    diagnostics.push(
+      restrictedMemberOutsideStructure(info, info.entry.name, relation.component, "memberOf"),
+    );
+  }
+  return diagnostics;
+}
+
+/** Reports member names that do not resolve to documented records. */
+export function unknownMembersDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const memberName of info.entry.members ?? []) {
+    const candidateCount = context.siblingNameCounts.get(memberName) ?? 0;
+    if (candidateCount === 0) {
+      result.push(
+        structureWarning(
+          info,
+          "reference-not-found",
+          `${AT_CHAR}member references "${memberName}", but no documented record with that name was found.`,
+          undefined,
+          "member",
+        ),
+      );
+    } else if (candidateCount > 1) {
+      result.push(
+        ambiguousRecordReference(info, memberName, candidateCount, "member", `${AT_CHAR}member`),
+      );
+    }
+  }
+  return result;
+}
+
+/** Reports an unqualified record reference that matches multiple indexed records. */
+function ambiguousRecordReference(
+  info: RecordInfo,
+  name: string,
+  count: number,
+  tag: string,
+  reference: string,
+): Diagnostic {
+  return structureWarning(
+    info,
+    "ambiguous-reference",
+    `${reference} references "${name}", but ${count} documented records with that name make the reference ambiguous.`,
+    undefined,
+    tag,
+  );
+}
+
+/** Finds a named component record, preferring component-kind matches. */
+function findMemberRecord(
+  info: RecordInfo,
+  name: string,
+  index: CssDocIndex,
+): RecordInfo | undefined {
+  return (
+    index.records.find(
+      (record) => record.entry.name === name && record.entry.kind === "component",
+    ) ?? index.records.find((record) => record.entry.name === name)
+  );
+}
+
+/** Checks parent-side member declarations against their target records. */
+export function parentMemberDeclarationDiagnostics(
+  info: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const result: Diagnostic[] = [];
+  for (const declaration of info.entry.memberDeclarations ?? []) {
+    if ((context.siblingNameCounts.get(declaration.name) ?? 0) !== 1) continue;
+    const member = findMemberRecord(info, declaration.name, context.siblingIndex);
+    if (!member) continue;
+    result.push(...parentMemberClaimDiagnostics(info, declaration, member, context));
+  }
+  return result;
+}
+
+/** Checks a parent-side membership declaration against the child's explicit relationship. */
+function parentMemberClaimDiagnostics(
+  info: RecordInfo,
+  declaration: NonNullable<RecordInfo["entry"]["memberDeclarations"]>[number],
+  member: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const { memberOf } = member.entry;
+  const claimedParents = [
+    ...new Set(
+      (context.siblingMemberClaims.get(declaration.name) ?? []).map((claim) => claim.entry.name),
+    ),
+  ].toSorted();
+  const parents = new Set(claimedParents);
+  if (memberOf) parents.add(memberOf.component);
+  if (parents.size > 1) {
+    if (claimedParents[0] !== info.entry.name) return [];
+    return [
+      structureWarning(
+        info,
+        "relationship-conflict",
+        `Membership declarations for "${declaration.name}" name conflicting parents (${[...parents]
+          .toSorted()
+          .join(", ")}).`,
+        undefined,
+        "member",
+      ),
+    ];
+  }
+  if (!memberOf) {
+    return missingChildMembershipDiagnostics(info, declaration, member, context);
+  }
+  if (declaration.private === memberOf.private) return [];
+  return [
+    structureWarning(
+      info,
+      "restriction-mismatch",
+      `${AT_CHAR}member "${declaration.name}" and its ${AT_CHAR}memberOf declaration disagree about whether membership is restricted.`,
+      undefined,
+      "member",
+    ),
+  ];
+}
+
+/** Reports required reciprocity and invalid restricted membership for an unclaimed child. */
+function missingChildMembershipDiagnostics(
+  info: RecordInfo,
+  declaration: NonNullable<RecordInfo["entry"]["memberDeclarations"]>[number],
+  member: RecordInfo,
+  context: RecordModelContext,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  if (context.membership.reciprocity === "require") {
+    diagnostics.push(
+      structureWarning(
+        info,
+        "missing-membership-reciprocity",
+        `${AT_CHAR}member "${declaration.name}" isn't reflected by the child's ${AT_CHAR}memberOf declaration.`,
+        undefined,
+        "member",
+      ),
+    );
+  }
+  if (declaration.private && !parentStructureReferences(info, member)) {
+    diagnostics.push(
+      restrictedMemberOutsideStructure(info, declaration.name, info.entry.name, "member"),
+    );
+  }
+  return diagnostics;
+}
+
+/** Collects structure nodes whose selectors are backed by the record's CSS. */
+function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] {
+  const sources = info.selectorSources;
+  if (!sources) return [];
+  return structureSelectorOccurrences(structureGroups(info).flat()).flatMap(({ selector }) =>
+    matchSelectorSubject(selector, sources, "wrapper") === "found"
+      ? [{ kind: "wrapper" as const, selector }]
+      : [],
+  );
+}
+
+/** Builds source-backed selector occurrences for effect target resolution. */
+function effectLookup(index: CssDocIndex): ReferenceLookup {
+  const occurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
+  const named = new Map<RecordInfo, NamedMemberOccurrence[]>();
+  for (const info of index.records) {
+    if (!info.docCommentSpan || !info.selectorText.trim()) continue;
+    occurrences.set(info, [
+      ...info.entry.modifiers.map((item) => ({
+        kind: "modifier" as const,
+        selector: item.selector ?? index.matcher.selectorFor(item.name),
+      })),
+      ...info.entry.parts.map((item) => ({
+        kind: "part" as const,
+        selector: item.selector ?? `.${item.name}`,
+      })),
+      ...wrapperEffectOccurrences(info),
+      ...info.entry.states
+        .filter((item) => info.memberSpans.has(memberKey("state", item.name)))
+        .map((item) => ({ kind: "state" as const, selector: stateSelector(item) })),
+      ...info.entry.pseudoElements
+        .filter((item) => info.memberSpans.has(memberKey("pseudo-element", item.name)))
+        .map((item) => ({
+          kind: "pseudo-element" as const,
+          selector: `::${item.name}`,
+        })),
+    ]);
+    named.set(info, [
+      ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),
+      ...info.entry.slots.map((member) => ({ kind: "slot" as const, member })),
+      ...info.entry.cssPropertiesDeclared.map((member) => ({ kind: "property" as const, member })),
+      ...info.entry.cssPropertiesConsumed.map((member) => ({ kind: "token" as const, member })),
+      ...atRuleSurfaceOccurrences(info),
+    ]);
+  }
+  return {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          membersComplete: true,
+          namedMemberOccurrences: named,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: occurrences,
+        },
+      ],
+    },
+  };
+}
+
+/** Checks whether an otherwise matching structure node has indeterminate CSS backing. */
+function wrapperBackingUnavailable(
+  nodes: StructureNode[],
+  sources: readonly string[],
+  subjectKey: string,
+): boolean {
+  return structureSelectorOccurrences(nodes).some(({ selector }) => {
+    const key = normalizeSelectorMemberSubject(selector, "wrapper");
+    return (
+      key.status === "valid" &&
+      key.key === subjectKey &&
+      matchSelectorSubject(selector, sources, "wrapper") === "unavailable"
+    );
+  });
+}
+
+/** Resolves a wrapper only when its structure and CSS evidence are sufficient. */
+function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLookup) {
+  const resolution = resolveSelectorMemberReference(reference, lookup);
+  if (resolution.status === "invalid-subject" || resolution.status === "unavailable") {
+    return resolution;
+  }
+  const record = resolveRecordReference(reference, lookup);
+  if (record.status !== "resolved") return resolution;
+  const info = record.candidate.record;
+  const nodes = structureGroups(info).flat();
+  if (nodes.length === 0 || !info.selectorSources || !reference.member) {
+    return { status: "unavailable" as const };
+  }
+  const subject = normalizeSelectorMemberSubject(reference.member.subject, "wrapper");
+  if (subject.status !== "valid") return { status: "unavailable" as const };
+  if (
+    resolution.status !== "ambiguous" &&
+    wrapperBackingUnavailable(nodes, info.selectorSources, subject.key)
+  ) {
+    return { status: "unavailable" as const };
+  }
+  return resolution;
+}
+
+/** Resolves a record or its typed target through the shared reference resolver. */
+function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup) {
+  switch (reference.member?.kind) {
+    case undefined:
+      return resolveRecordReference(reference, lookup);
+    case "modifier":
+    case "part":
+    case "state":
+    case "pseudo-element":
+      return resolveSelectorMemberReference(reference, lookup);
+    case "wrapper":
+      return resolveWrapperEffect(reference, lookup);
+    case "scope":
+      return resolveScopeMemberReference(reference, lookup);
+    case "media":
+      return resolveMediaMemberReference(reference, lookup);
+    case "supports":
+      return resolveSupportsMemberReference(reference, lookup);
+    case "container":
+      return resolveContainerMemberReference(reference, lookup);
+    default:
+      return resolveNamedMemberReference(reference, lookup);
+  }
+}
+
+/** Reports one effect diagnostic at its authored tag. */
+function effectWarning(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  rule: string,
+  message: string,
+): Diagnostic {
+  return warn({
+    aspect: "record",
+    rule,
+    tag: "affects",
+    message,
+    record: info.entry.name,
+    span: tag.span ?? info.docCommentSpan ?? info.span,
+  });
+}
+
+/** Validates one shared record or member reference in an effects block. */
+function effectTargetDiagnostics(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  target: string,
+  lookup: ReferenceLookup,
+): Diagnostic[] {
+  const parsed = parseReference(target);
+  if (!parsed.ok) {
+    return [
+      effectWarning(info, tag, "malformed-tag-header", `Invalid @affects target "${target}".`),
+    ];
+  }
+  const result = resolveEffectTarget(parsed.reference, lookup);
+  if (result.status === "resolved" || result.status === "unavailable") return [];
+  const rule =
+    result.status === "missing"
+      ? "reference-not-found"
+      : result.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "stage" in result && result.stage === "member"
+          ? "ambiguous-surface"
+          : "ambiguous-reference";
+  return [effectWarning(info, tag, rule, `@affects target "${target}" is ${result.status}.`)];
+}
+
+/** Reports malformed or unresolvable authored effect references. */
+export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
+  const tags = (info.authoredDocTags ?? []).filter(
+    (tag) => tag.canonicalName === "affects" && tag.known && tag.enabled,
+  );
+  if (tags.length === 0) return [];
+  const lookup = effectLookup(context.siblingIndex);
+  return tags.flatMap((tag) => {
+    const header = parseAffectsHeader(tag.argument);
+    if (!header) {
+      return [effectWarning(info, tag, "malformed-tag-header", "Invalid @affects header.")];
+    }
+    const source = normalizeSelectorMemberSubject(header.source, "modifier");
+    const matches =
+      source.status === "valid"
+        ? modifiersMatchingSelector(info.entry.modifiers, source.key, (name) =>
+            context.siblingIndex.matcher.selectorFor(name),
+          )
+        : [];
+    const sourceDiagnostic =
+      source.status === "invalid"
+        ? effectWarning(
+            info,
+            tag,
+            "invalid-surface-subject",
+            `Invalid modifier "${header.source}".`,
+          )
+        : source.status === "valid" && matches.length === 0 && info.selectorText.trim()
+          ? effectWarning(
+              info,
+              tag,
+              "surface-not-found",
+              `Modifier "${header.source}" is not defined in this record.`,
+            )
+          : matches.length > 1
+            ? effectWarning(
+                info,
+                tag,
+                "ambiguous-surface",
+                `Modifier "${header.source}" is ambiguous in this record.`,
+              )
+            : undefined;
+    return [
+      ...(sourceDiagnostic ? [sourceDiagnostic] : []),
+      ...header.targets.flatMap((target) => effectTargetDiagnostics(info, tag, target, lookup)),
+    ];
+  });
+}
+
+/** Creates the restriction diagnostic at the tag that authored the claim. */
+function restrictedMemberOutsideStructure(
+  info: RecordInfo,
+  memberName: string,
+  parentName: string,
+  tag: string,
+): Diagnostic {
+  return structureWarning(
+    info,
+    "restricted-member-outside-structure",
+    `"${memberName}" is restricted to "${parentName}", but the parent's ${AT_CHAR}structure doesn't reference it.`,
+    undefined,
+    tag,
+  );
+}
