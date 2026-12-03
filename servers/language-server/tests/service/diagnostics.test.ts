@@ -3,6 +3,7 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CssDocLanguageService } from "../../src/service.ts";
+import { EmbeddedIndexCache } from "../../src/service/embedded-index.ts";
 
 test("reuses the embedded parser analysis for unchanged diagnostics", () => {
   const source = `<template>A</template>
@@ -66,6 +67,33 @@ test("reports an unclosed embedded comment at its original position", () => {
     .find(({ code }) => code === "cssdoc-parser");
   expect(diagnostic?.message).toContain("Unclosed comment");
   expect(diagnostic?.range.start).toEqual({ line: 1, character: '<style lang="scss">'.length });
+});
+
+test("keeps unaffected embedded records available while reporting an unfinished comment", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source =
+    '<template><div class="good"></div></template><style>/** unfinished</style><style>/** @component good - A good card. */ .good {}</style>';
+  const path = "/app/card.vue";
+  const position = (offset: number) => ({ line: 0, character: offset });
+  const cache = new EmbeddedIndexCache(createIndex);
+  expect(cache.index(source, path, "html", undefined).entries.map((entry) => entry.name)).toEqual([
+    "good",
+  ]);
+  expect(service.diagnostics(source, "vue", path).map(({ code }) => code)).toContain(
+    "cssdoc-parser",
+  );
+  expect(
+    service.hover(source, position(source.lastIndexOf(".good") + 2), path, "vue")?.contents,
+  ).toContain("A good card.");
+  expect(
+    service.hover(source, position(source.indexOf('"good"') + 2), path, "vue")?.contents,
+  ).toContain("A good card.");
+  expect(
+    service.definition(source, position(source.indexOf('"good"') + 2), path, "vue"),
+  ).toMatchObject({
+    uri: path,
+    range: { start: position(source.lastIndexOf(".good")) },
+  });
 });
 
 test("uses untitled preprocessor language IDs for CSS diagnostics", () => {

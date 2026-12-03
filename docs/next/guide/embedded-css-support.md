@@ -25,6 +25,7 @@ constructs such as mixins and masks JavaScript interpolations.
 Parsing or linting errors from the projected CSS are reported to the caller rather than returned as
 an empty result. A block comment must close inside the embedded region where it starts; a later
 region can't close it. The editor reports an unclosed comment at its original source position.
+Hover and navigation can still use records recovered from unaffected regions.
 
 For authoring tools that need partial results, `recoverCssDocsFromSource` returns `entries` and
 `diagnostics`. It masks unfinished block comments without shifting source positions. If that leaves

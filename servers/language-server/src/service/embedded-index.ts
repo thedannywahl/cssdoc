@@ -1,11 +1,8 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
-import {
-  projectCss,
-  projectionParser,
-  projectionParserKey,
-  type EmbeddedHost,
-} from "@cssdoc/embedded";
+import { projectCss, projectionParserKey, type EmbeddedHost } from "@cssdoc/embedded";
 import type { CssDocIndex, createIndex } from "@cssdoc/index";
+
+import { embeddedAuthoringParser } from "./embedded-authoring.ts";
 
 /** Reuses embedded indexes only while their document remains open. */
 export class EmbeddedIndexCache {
@@ -58,7 +55,7 @@ export class EmbeddedIndexCache {
         : this.build(projection, {
             file: path,
             configuration,
-            parse: projectionParser(text, { host }),
+            parse: embeddedAuthoringParser(text, host, projection),
           });
     if (path !== undefined && this.documents.has(path)) {
       this.documents.set(path, { text, host, configuration, projection, parserKey, index });

@@ -3,6 +3,8 @@ import {
   detectEmbeddedHost,
   projectCss,
   projectionParser,
+  recoverCssDocsFromSource,
+  type EmbeddedRecoveryResult,
   type EmbeddedHost,
 } from "@cssdoc/embedded";
 
@@ -45,6 +47,29 @@ export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined
   }
 };
 
+/** Keeps authoring available in valid regions while diagnostics report incomplete comments. */
+export function embeddedAuthoringParser(
+  source: string,
+  host: EmbeddedHost,
+  projection: string,
+): CssParse {
+  const parse = projectionParser(source, { host });
+  let recovered: EmbeddedRecoveryResult | undefined;
+  return (css) => {
+    if (css !== projection) return parse(css);
+    if (recovered) return recovered.parse(recovered.projection);
+    try {
+      return parse(css);
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
+      const result = recoverCssDocsFromSource(source, { host });
+      if (result.diagnostics.length === 0) throw error;
+      recovered = result;
+      return recovered.parse(recovered.projection);
+    }
+  };
+}
+
 /** Projects embedded CSS and selects its parser for authoring requests. */
 export function embeddedAuthoring(
   text: string,
@@ -53,6 +78,6 @@ export function embeddedAuthoring(
 ): { text: string; parse: CssParse } | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host) return undefined;
-  const parse = projectionParser(text, { host });
-  return { text: projectCss(text, { host }), parse };
+  const projection = projectCss(text, { host });
+  return { text: projection, parse: embeddedAuthoringParser(text, host, projection) };
 }
