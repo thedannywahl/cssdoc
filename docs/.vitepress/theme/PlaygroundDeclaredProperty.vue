@@ -4,7 +4,7 @@ import type { CssDocEntry as HistoricalEntry } from "@cssdoc/core-018";
 import { mdnUrlForType as defaultMdnUrlForType } from "@cssdoc/providers";
 import { computed } from "vue";
 
-import { inline, syntaxHtml } from "./playground-prose.ts";
+import { inline, syntaxHtml } from "./playground/model/playground-prose.ts";
 
 type DeclaredProperty =
   | CssDocEntry["cssPropertiesDeclared"][number]

@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 import { docsVersions } from "../versions/versions.ts";
-import { createPresets } from "./playground-presets.ts";
-import type { Preset } from "./playground-presets.ts";
+import { createPresets } from "./playground/model/playground-presets.ts";
+import type { Preset } from "./playground/model/playground-presets.ts";
 
 /** Frozen legacy files, keyed by their build-time import paths. */
 const examples = import.meta.glob<string>(

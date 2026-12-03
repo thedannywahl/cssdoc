@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HistoricalEntry, HistoricalRuntime } from "./historical-runtime.ts";
-import { block, inline } from "./playground-prose.ts";
+import { block, inline } from "./playground/model/playground-prose.ts";
 import PlaygroundMembers from "./PlaygroundMembers.vue";
 import PlaygroundProperties from "./PlaygroundProperties.vue";
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inline } from "./playground-prose.ts";
+import { inline } from "./playground/model/playground-prose.ts";
 
 defineProps<{
   items: Array<{

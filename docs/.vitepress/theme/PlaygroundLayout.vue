@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import CodeEditor from "./CodeEditor.vue";
-import type { PlaygroundDiagnostic } from "./playground-types.ts";
+import type { PlaygroundDiagnostic } from "./playground/model/playground-types.ts";
+import type { Preset } from "./playground/model/presets.ts";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
 import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
-import type { Preset } from "./presets.ts";
 
 defineProps<{
   active: string;

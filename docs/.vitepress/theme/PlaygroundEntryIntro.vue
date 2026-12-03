@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HistoricalEntry } from "./historical-runtime.ts";
-import { inline } from "./playground-prose.ts";
+import { inline } from "./playground/model/playground-prose.ts";
 
 defineProps<{
   entry: Pick<

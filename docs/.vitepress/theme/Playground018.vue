@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { runtime } from "./historical-runtime-018.ts";
 import HistoricalPlayground from "./HistoricalPlayground.vue";
-import type { Preset } from "./presets.ts";
+import type { Preset } from "./playground/model/presets.ts";
 
 defineProps<{ schemaJson: string; presets: Record<string, Preset> }>();
 </script>

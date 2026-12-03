@@ -6,11 +6,11 @@ import { nextTick } from "vue";
 
 import CodeEditor from "./CodeEditor.vue";
 import CssdocPlayground from "./CssdocPlayground.vue";
+import { presets } from "./playground/model/presets.ts";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
 import PlaygroundHtmlOutput from "./PlaygroundHtmlOutput.vue";
 import PlaygroundPresetBar from "./PlaygroundPresetBar.vue";
-import { presets } from "./presets.ts";
 
 test("updates parsed output and diagnostics as the editors and preset change", async () => {
   const wrapper = mount(CssdocPlayground, {

@@ -2,8 +2,8 @@
 import type { Component } from "vue";
 
 import defaultSchema from "../../../packages/config/cssdoc.schema.json?raw";
-import { presets as defaultPresets } from "./presets.ts";
-import type { Preset } from "./presets.ts";
+import { presets as defaultPresets } from "./playground/model/presets.ts";
+import type { Preset } from "./playground/model/presets.ts";
 
 defineProps<{ playground: Component; schema?: string; presets?: Record<string, Preset> }>();
 </script>

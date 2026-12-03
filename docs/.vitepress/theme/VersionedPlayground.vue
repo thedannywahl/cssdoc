@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent } from "vue";
 
 import { docsVersions } from "../versions/versions.ts";
-import type { Preset } from "./presets.ts";
+import type { Preset } from "./playground/model/presets.ts";
 
 const props = defineProps<{
   version?: string;

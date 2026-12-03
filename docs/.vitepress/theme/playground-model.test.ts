@@ -3,7 +3,7 @@ import { cssValueSites as cssValueSites018 } from "@cssdoc/index-018";
 import { cssValueSites as cssValueSites020 } from "@cssdoc/index-020";
 import { expect, test } from "vite-plus/test";
 
-import { assignedValues, safeModel } from "./playground-model.ts";
+import { assignedValues, safeModel } from "./playground/model/playground-model.ts";
 
 test.each([cssValueSites, cssValueSites018, cssValueSites020])(
   "ignores a release parser's malformed CSS error",

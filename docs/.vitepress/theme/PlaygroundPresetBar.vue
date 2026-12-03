@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Preset } from "./presets.ts";
+import type { Preset } from "./playground/model/presets.ts";
 
 defineProps<{ active: string; presets: Record<string, Preset> }>();
 const emit = defineEmits<{ select: [key: string] }>();

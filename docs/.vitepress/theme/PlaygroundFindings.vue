@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlaygroundDiagnostic } from "./playground-types.ts";
+import type { PlaygroundDiagnostic } from "./playground/model/playground-types.ts";
 
 defineProps<{
   diagnostics: PlaygroundDiagnostic[];

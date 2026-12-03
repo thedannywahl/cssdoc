@@ -18,11 +18,11 @@ import { historicalPresets } from "./historical-presets.ts";
 import { runtime as runtime018 } from "./historical-runtime-018.ts";
 import { runtime as runtime020 } from "./historical-runtime-020.ts";
 import HistoricalPlaygroundEntry from "./HistoricalPlaygroundEntry.vue";
+import { presets as next } from "./playground/model/presets.ts";
 import Playground018 from "./Playground018.vue";
 import Playground019 from "./Playground019.vue";
 import Playground020 from "./Playground020.vue";
 import PlaygroundConfigEditor from "./PlaygroundConfigEditor.vue";
-import { presets as next } from "./presets.ts";
 
 const presets018 = historicalPresets("0.18");
 const presets019 = historicalPresets("0.19");

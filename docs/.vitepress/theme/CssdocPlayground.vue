@@ -11,11 +11,14 @@ import {
 } from "@cssdoc/providers";
 import { computed } from "vue";
 
-import { usePlaygroundInputs } from "./playground-inputs.ts";
-import { assignedValues as readAssignedValues, safeModel } from "./playground-model.ts";
+import { usePlaygroundInputs } from "./playground/model/playground-inputs.ts";
+import {
+  assignedValues as readAssignedValues,
+  safeModel,
+} from "./playground/model/playground-model.ts";
+import type { Preset } from "./playground/model/presets.ts";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
 import PlaygroundLayout from "./PlaygroundLayout.vue";
-import type { Preset } from "./presets.ts";
 
 const props = defineProps<{
   schemaJson: string;
