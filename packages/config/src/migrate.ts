@@ -3,6 +3,8 @@ export {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
   migrateConfigText,
+} from "./migration.ts";
+export {
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
@@ -16,7 +18,7 @@ export {
   type CssDocConfigSourceVersion,
   type CssDocDirectiveMigrationOptions,
   type CssDocHostConfigMigrationOptions,
-} from "./migration.ts";
+} from "./migration/report.ts";
 export {
   MigrationStateError,
   migrateCssDocDirectiveFiles,

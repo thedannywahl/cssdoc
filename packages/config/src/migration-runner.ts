@@ -21,6 +21,8 @@ import {
   migrateCssDocDirectivesText,
   migrateCssDocHostConfigText,
   migrateConfigText,
+} from "./migration.ts";
+import {
   assertCssDocConfigSourceVersion,
   hasOnlyMigrationRecordKeys,
   isCssDocConfigSourceVersion,
@@ -33,7 +35,7 @@ import {
   type CssDocConfigMigrationIssueCode,
   type CssDocConfigMigrationReport,
   type CssDocConfigSourceVersion,
-} from "./migration.ts";
+} from "./migration/report.ts";
 import { readUtf8File as readMigrationInput } from "./read-utf8.ts";
 
 /** Input for recording an author's reviewed issue IDs and remaining ranges. */
