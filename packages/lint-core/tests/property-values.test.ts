@@ -102,10 +102,14 @@ test("unknown-custom-property checks var() names in the configured namespaces on
 
 test("an unquoted url() initial-value matches <url> and <image>", () => {
   const css = `
+/** @component card - A card. */
 @property --icon { syntax: "<url>"; inherits: false; initial-value: url(a.png); }
 @property --bg { syntax: "<image>"; inherits: false; initial-value: url(a.png); }
-.card { --icon: url(b.png); --bg: image-set(url(c.png) 1x); }
+.card { --icon: url(b.png); --bg: image-set(url(c.png) 1x); --icon: 3px; }
 `;
   expect(only(css, "invalid-default-value")).toEqual([]);
-  expect(only(css, "invalid-property-value")).toEqual([]);
+  // The one bad assignment shows the values are checked, not skipped.
+  expect(only(css, "invalid-property-value").map((v) => v.message)).toEqual([
+    expect.stringContaining("`3px`"),
+  ]);
 });
