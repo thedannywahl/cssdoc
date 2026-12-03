@@ -16,6 +16,7 @@ function dialectProjections(
   const sorted = regions.toSorted((a, b) => a.start - b.start);
   let previousEnd = 0;
   for (const region of sorted) {
+    if (region.end <= previousEnd) continue;
     if (region.start < previousEnd) throw new TypeError("Embedded CSS regions overlap.");
     let output = groups.get(region.dialect);
     if (!output) {

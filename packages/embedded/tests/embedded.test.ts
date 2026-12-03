@@ -111,6 +111,16 @@ test("honors a custom parser for mixed embedded regions", () => {
   ).toThrow("custom parser called");
 });
 
+test("auto detection ignores a nested style tag inside a CSS template string", () => {
+  const source = `const styles = css\`
+/** @component card */
+.card { content: "<style lang='less'>.mixin();</style>"; }
+\`;`;
+  expect(parseCssDocsFromSource(source, { host: "auto" }).map((entry) => entry.name)).toEqual([
+    "card",
+  ]);
+});
+
 test("host detection and style language matching retain their case and offset behavior", () => {
   expect(detectEmbeddedHost("component.VUE")).toBe("html");
   expect(detectEmbeddedHost("component.vue1")).toBeUndefined();
