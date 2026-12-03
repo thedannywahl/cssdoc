@@ -8,56 +8,51 @@ import { expect, test } from "vite-plus/test";
 import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
 import { publishSchemas } from "../../scripts/copy-schema.mts";
 
+function expectPublishedSchema(dir, name) {
+  const versions = new Set([
+    ...Object.values(docsVersions.versions).map((version) => version.release),
+    ...(docsVersions.next ? ["next"] : []),
+  ]);
+  for (const version of versions) {
+    const schema = JSON.parse(readFileSync(join(dir, "schemas", version, `${name}.schema.json`)));
+    expect(schema.$id).toBe(`https://cssdoc.dev/schemas/${version}/${name}.schema.json`);
+  }
+  for (const [version, source] of [
+    ["0.18.1", "archive/0.18"],
+    ["0.19.0", "archive/0.19"],
+    ["0.20.1", "releases/0.20.1"],
+  ]) {
+    const schema = JSON.parse(readFileSync(join(dir, "schemas", version, `${name}.schema.json`)));
+    const snapshot = JSON.parse(
+      readFileSync(new URL(`../../${source}/snapshot/${name}.schema.json`, import.meta.url)),
+    );
+    schema.$id = snapshot.$id;
+    expect(schema).toEqual(snapshot);
+  }
+  for (const [line, version] of Object.entries(docsVersions.versions)) {
+    if (line === docsVersions.next) continue;
+    const alias = JSON.parse(readFileSync(join(dir, "schemas", line, `${name}.schema.json`)));
+    const release = JSON.parse(
+      readFileSync(join(dir, "schemas", version.release, `${name}.schema.json`)),
+    );
+    expect(alias.$id).toBe(`https://cssdoc.dev/schemas/${line}/${name}.schema.json`);
+    alias.$id = release.$id;
+    expect(alias).toEqual(release);
+  }
+  const stable = readFileSync(
+    join(dir, "schemas", docsVersions.versions[docsVersions.latest].release, `${name}.schema.json`),
+    "utf8",
+  );
+  expect(readFileSync(join(dir, "schemas", `${name}.schema.json`), "utf8")).toBe(stable);
+  expect(readFileSync(join(dir, `${name}.schema.json`), "utf8")).toBe(stable);
+}
+
 test("publishes release schemas, preview schemas, and latest-stable aliases", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-schemas-"));
   try {
     publishSchemas(dir);
     for (const name of ["cssdoc", "model"]) {
-      const versions = new Set([
-        ...Object.values(docsVersions.versions).map((version) => version.release),
-        ...(docsVersions.next ? ["next"] : []),
-      ]);
-      for (const version of versions) {
-        const schema = JSON.parse(
-          readFileSync(join(dir, "schemas", version, `${name}.schema.json`)),
-        );
-        expect(schema.$id).toBe(`https://cssdoc.dev/schemas/${version}/${name}.schema.json`);
-      }
-      for (const [version, source] of [
-        ["0.18.1", "archive/0.18"],
-        ["0.19.0", "archive/0.19"],
-        ["0.20.1", "releases/0.20.1"],
-      ]) {
-        const schema = JSON.parse(
-          readFileSync(join(dir, "schemas", version, `${name}.schema.json`)),
-        );
-        const snapshot = JSON.parse(
-          readFileSync(new URL(`../../${source}/snapshot/${name}.schema.json`, import.meta.url)),
-        );
-        schema.$id = snapshot.$id;
-        expect(schema).toEqual(snapshot);
-      }
-      for (const [line, version] of Object.entries(docsVersions.versions)) {
-        if (line === docsVersions.next) continue;
-        const alias = JSON.parse(readFileSync(join(dir, "schemas", line, `${name}.schema.json`)));
-        const release = JSON.parse(
-          readFileSync(join(dir, "schemas", version.release, `${name}.schema.json`)),
-        );
-        expect(alias.$id).toBe(`https://cssdoc.dev/schemas/${line}/${name}.schema.json`);
-        alias.$id = release.$id;
-        expect(alias).toEqual(release);
-      }
-      const stable = readFileSync(
-        join(
-          dir,
-          "schemas",
-          docsVersions.versions[docsVersions.latest].release,
-          `${name}.schema.json`,
-        ),
-        "utf8",
-      );
-      expect(readFileSync(join(dir, "schemas", `${name}.schema.json`), "utf8")).toBe(stable);
-      expect(readFileSync(join(dir, `${name}.schema.json`), "utf8")).toBe(stable);
+      expectPublishedSchema(dir, name);
     }
     const historical = JSON.parse(readFileSync(join(dir, "schemas/0.20.1/cssdoc.schema.json")));
     expect(historical.required ?? []).not.toContain("configVersion");

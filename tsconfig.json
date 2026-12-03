@@ -6,6 +6,7 @@
     "fixtures/consumers",
     "docs/releases",
     "docs/current",
-    "docs/archive"
+    "docs/archive",
+    "docs/tests/theme/version-layout.test.ts"
   ]
 }

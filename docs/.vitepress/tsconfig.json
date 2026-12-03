@@ -5,5 +5,11 @@
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": ["../env.d.ts", "./**/*.ts", "./**/*.d.ts", "./**/*.vue"]
+  "include": [
+    "../env.d.ts",
+    "../tests/theme/version-layout.test.ts",
+    "./**/*.ts",
+    "./**/*.d.ts",
+    "./**/*.vue"
+  ]
 }

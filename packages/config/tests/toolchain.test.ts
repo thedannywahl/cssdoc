@@ -354,7 +354,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
 test("docs Markdown lint preserves VitePress syntax and validates static content", async () => {
   const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
   const eslint = new ESLint({ cwd: docs, overrideConfigFile: "eslint.config.mjs" });
-  const filePath = join(docs, "next/guide/config.md");
+  const filePath = join(docs, "next/guide/write/authoring.md");
   const valid = [
     "---",
     "title: Guide",
@@ -397,17 +397,19 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     }),
   );
   await Promise.all(
-    ["next/guide/grammar.md", "next/guide/lint-reference.md"].map(async (file) => {
-      const [dynamic] = await eslint.lintText("[generated](#runtime-anchor)", {
-        filePath: join(docs, file),
-      });
-      expect(dynamic?.messages).toEqual([]);
-    }),
+    ["next/reference/specification/grammar.md", "next/reference/project/lint.md"].map(
+      async (file) => {
+        const [dynamic] = await eslint.lintText("[generated](#runtime-anchor)", {
+          filePath: join(docs, file),
+        });
+        expect(dynamic?.messages).toEqual([]);
+      },
+    ),
   );
-  await expect(eslint.isPathIgnored(join(docs, "reference/classes/Generated.md"))).resolves.toBe(
-    true,
-  );
-  await expect(eslint.isPathIgnored(join(docs, "src/guide/config.md"))).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(join(docs, "next/api/packages/classes/Generated.md")),
+  ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(docs, "current/guide/config.md"))).resolves.toBe(true);
   await expect(eslint.isPathIgnored(join(docs, "archive/0.20/guide/config.md"))).resolves.toBe(
     true,
   );
@@ -432,10 +434,10 @@ test("docs Markdown lint ignores frozen sources from the workspace root", async 
   });
   await Promise.all(
     [
-      "src/guide/config.md",
+      "current/guide/config.md",
       "archive/0.20/guide/config.md",
       "releases/0.20.1/docs/guide/config.md",
-      "next/reference/classes/Generated.md",
+      "next/api/packages/classes/Generated.md",
     ].map(async (file) => {
       await expect(fromRoot.isPathIgnored(join(docs, file))).resolves.toBe(true);
     }),

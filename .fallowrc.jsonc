@@ -19,16 +19,30 @@
     },
     {
       "file": "docs/.vitepress/data/button-example.data.ts",
-      "exports": ["renderButtonExample", "data"],
+      "exports": ["renderButtonExample", "data", "default"],
     },
     // VitePress provides these virtual data exports to Markdown pages.
     {
       "file": "docs/.vitepress/data/lint-rule-reference.data.ts",
-      "exports": ["data"],
+      "exports": ["data", "default"],
     },
     {
       "file": "docs/.vitepress/data/pattern-reference.data.ts",
-      "exports": ["data"],
+      "exports": ["data", "default"],
+    },
+    // The redirect map is consumed by its writer and checked by tests.
+    {
+      "file": "docs/.vitepress/config/redirects.ts",
+      "exports": ["guideRedirects"],
+    },
+    // Build and release scripts are also imported by their tests and orchestration.
+    {
+      "file": "docs/scripts/prepare-build.mts",
+      "exports": ["prepareBuild"],
+    },
+    {
+      "file": "docs/scripts/snapshot-release.mts",
+      "exports": ["snapshotDocs", "snapshotRelease"],
     },
     {
       "file": "packages/regex/vite.mutation.config.ts",
@@ -83,6 +97,8 @@
     "servers/vscode/src/server-main.ts",
     "servers/vscode/src/shims/css-tree.ts",
     "docs/.vitepress/data/*.data.ts",
+    "docs/scripts/prepare-build.mts",
+    "docs/scripts/snapshot-release.mts",
     "examples/**/*.css",
     "fixtures/migration/*/*.css",
     "docs/{current,archive/*}/examples/*.css",
@@ -113,7 +129,6 @@
     "vite.bench.config.ts",
     "docs/scripts/copy-schema.mts",
     "docs/scripts/check-search.mts",
-    "docs/scripts/snapshot-release.mts",
     "docs/scripts/gen-og.mts",
     "servers/vscode/scripts/build.mts",
     "servers/vscode/scripts/gen-icon.mts",
@@ -147,11 +162,11 @@
     // Remove stale entries and never replace them with broad path-based ignores.
     // See .agents/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
-      // Current and archived examples retain independently authored, release-specific inputs.
-      "dup:ab597dd4:4",
-      "dup:51c13c6d:4",
-      "dup:df25a929:4",
-      "dup:bbcc9401:4",
+      // Current and migration examples retain independently authored, release-specific inputs.
+      "dup:ab597dd4:5",
+      "dup:51c13c6d:5",
+      "dup:df25a929:5",
+      "dup:bbcc9401:5",
       // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
       "dup:ca1cdb54:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
@@ -806,7 +821,15 @@
         ],
       },
       "packages/config": {
-        "ignoreDependencies": ["@cssdoc/core-018", "@cssdoc/core-020"],
+        // Historical migration tests import npm aliases, which Fallow canonicalizes.
+        "ignoreDependencies": [
+          "@cssdoc/core-018",
+          "@cssdoc/core-020",
+          "@cssdoc/index-018",
+          "@cssdoc/index-020",
+          "@cssdoc/providers-018",
+          "@cssdoc/providers-020",
+        ],
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],

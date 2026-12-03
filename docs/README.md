@@ -43,6 +43,8 @@ to `public/`. `scripts/gen-og.mts` regenerates committed social images when bran
 VitePress writes its ignored build output to `.vitepress/dist/`.
 After building, `test:search` checks each version's results and loaded index in Chromium. Install
 the browser once with `cd docs && vp exec playwright install chromium`.
+The docs type check includes the version-layout test because the version plugin ships TypeScript
+source that requires bundler-style module resolution.
 
 ## Editing and releasing
 
