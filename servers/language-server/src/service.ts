@@ -33,8 +33,6 @@ import {
   type RuleSeverities,
   completeClasses,
   completeCustomProperties,
-  definitionForClass,
-  definitionForCustomProperty,
   hoverForClass,
   hoverForCustomProperty,
   resolveNaming,
@@ -43,6 +41,7 @@ import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
+import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
 import {
@@ -676,74 +675,33 @@ export class CssDocLanguageService {
     const offset = offsetAt(text, position);
 
     if (languageId && CSS_LANGUAGES.has(languageId)) {
-      return this.authoringDefinition(text, offset, path, resolveParser(dialectForFilename(path)));
+      return authoringDefinition(
+        text,
+        offset,
+        path,
+        resolveParser(dialectForFilename(path)),
+        (file) => this.scopeForPath(file),
+      );
     }
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     if (host) {
       const parse = resolveParser(projectionDialect(text, { host }));
-      const d = this.authoringDefinition(projectCss(text, { host }), offset, path, parse);
+      const d = authoringDefinition(projectCss(text, { host }), offset, path, parse, (file) =>
+        this.scopeForPath(file),
+      );
       if (d) return d;
     }
 
     const scopes = this.scopesFor(text, path);
     const prop = propertyAt(text, offset);
-    if (prop) return this.propertyDefinition(prop.name, scopes);
+    if (prop) return propertyDefinition(prop.name, scopes);
     const token = this.usageTokenAt(text, offset, scopes);
-    if (token) return this.classDefinition(token, scopes, path);
-    return undefined;
-  }
-
-  private classDefinition(
-    token: { token: string; base?: string },
-    scopes: ConfigScope[],
-    path?: string,
-  ): LspLocation | undefined {
-    const scope = this.scopeForBase([token.base ?? token.token], scopes) ?? this.scopeForPath(path);
-    for (const index of scope.definitionIndexes?.() ?? [scope.index]) {
-      const location = definitionForClass(token.base ?? token.token, token.token, index);
-      if (location) return this.toLocation(location);
+    if (token) {
+      return classDefinition(
+        token,
+        this.scopeForBase([token.base ?? token.token], scopes) ?? this.scopeForPath(path),
+      );
     }
-    return undefined;
-  }
-
-  private propertyDefinition(name: string, scopes: ConfigScope[]): LspLocation | undefined {
-    for (const scope of scopes) {
-      for (const index of scope.definitionIndexes?.() ?? [scope.index]) {
-        const location = definitionForCustomProperty(name, index);
-        if (location) return this.toLocation(location);
-      }
-    }
-    return undefined;
-  }
-
-  /**
-   * An authoring go-to-definition over CSS `text`: the rule for the property/selector under `offset`, in
-   * the file's own model. `file: path` is set so the jump lands in this file (embedded offsets align).
-   */
-  private authoringDefinition(
-    text: string,
-    offset: number,
-    path?: string,
-    parse?: CssParse,
-  ): LspLocation | undefined {
-    let index: CssDocIndex;
-    try {
-      index = createIndex(text, {
-        file: path,
-        configuration: this.scopeForPath(path).configuration,
-        parse: parse ?? resolveParser(dialectForFilename(path)),
-      });
-    } catch {
-      return undefined;
-    }
-    const prop = propertyAt(text, offset);
-    if (prop) {
-      const loc = definitionForCustomProperty(prop.name, index);
-      if (loc) return this.toLocation(loc);
-    }
-    const cls = cssClassTokenAt(text, offset);
-    const resolved = cls ? resolveCssClass(cls, index) : undefined;
-    if (resolved) return this.toLocation(definitionForClass(resolved.base, resolved.token, index));
     return undefined;
   }
 
@@ -806,24 +764,6 @@ export class CssDocLanguageService {
       }
     }
     return actions;
-  }
-
-  private toLocation(
-    location:
-      | {
-          file?: string;
-          span: { start: { line: number; column: number }; end: { line: number; column: number } };
-        }
-      | undefined,
-  ): LspLocation | undefined {
-    if (!location) return undefined;
-    return {
-      uri: location.file,
-      range: {
-        start: { line: location.span.start.line - 1, character: location.span.start.column - 1 },
-        end: { line: location.span.end.line - 1, character: location.span.end.column - 1 },
-      },
-    };
   }
 
   /**
