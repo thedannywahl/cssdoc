@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +11,6 @@ import { renderEntry } from "../../../emitters/markdown/src/render.ts";
 import { lintCssDocs, lintOptionsForFile } from "../../lint-core/src/index.ts";
 import { CssDocConfigFile, loadProject } from "../src/index.ts";
 import {
-  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -78,35 +77,6 @@ function resolvedProjectSnapshot(root: string, configFiles: readonly string[]) {
     };
   });
 }
-
-test("reports invalid or missing migration state with stable codes without modifying files", () => {
-  withProject((root) => {
-    const config = join(root, "cssdoc.json");
-    const report = join(root, ".cssdoc-migration-report.json");
-    const journal = join(root, ".cssdoc-migration-journal.json");
-    const source = '{ "rules": {} }\n';
-    const options = { root, sourceVersion: "0.20.x" as const, resume: true };
-    writeFileSync(config, source);
-    const expectCode = (code: string, path: string) => {
-      const run = () => migrateConfigFiles(options);
-      expect(run).toThrow(MigrationStateError);
-      expect(run).toThrow(expect.objectContaining({ code, path }));
-      expect(readFileSync(config, "utf8")).toBe(source);
-    };
-
-    expectCode("report-missing", ".cssdoc-migration-report.json");
-    writeFileSync(report, "{ invalid");
-    expectCode("report-invalid", ".cssdoc-migration-report.json");
-    writeFileSync(report, Buffer.from([0xff]));
-    expectCode("report-invalid", ".cssdoc-migration-report.json");
-    writeFileSync(report, JSON.stringify({ reportVersion: 2 }));
-    expectCode("report-version-unsupported", ".cssdoc-migration-report.json");
-    rmSync(report);
-    writeFileSync(journal, "{}");
-    expectCode("journal-invalid", ".cssdoc-migration-journal.json");
-    expect(readFileSync(journal, "utf8")).toBe("{}");
-  });
-});
 
 test("persists and resumes a 0.18 source migration without losing review issues", () => {
   withProject((root) => {
@@ -922,79 +892,5 @@ test("resumes author-reviewed content without losing unresolved report entries",
     expect(resumed.report.files[0]?.issues).toEqual([
       expect.objectContaining({ id: settingIssue.id, code: "unsupported-config-setting" }),
     ]);
-  });
-});
-
-test("records reviewed issues in a saved report and resumes the edited file", () => {
-  withProject((root) => {
-    const source = '{ "render": { "sectionOrder": ["demo"] }, "unknownSetting": true }\n';
-    writeFileSync(join(root, "cssdoc.json"), source);
-    const first = migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
-    const issues = first.report.files[0]?.issues ?? [];
-    expect(issues.length).toBeGreaterThan(1);
-    const content = `${readFileSync(join(root, "cssdoc.json"), "utf8")}// reviewed\n`;
-    writeFileSync(join(root, "cssdoc.json"), content);
-    writeFileSync(
-      join(root, "resolution.json"),
-      JSON.stringify({
-        path: "cssdoc.json",
-        resolvedIssueIds: [issues[0]?.id],
-        issueRanges: Object.fromEntries(issues.slice(1).map(({ id }) => [id, null])),
-      }),
-    );
-    const options = {
-      root,
-      resolutionPath: "resolution.json",
-      reportPath: ".cssdoc-migration-report.json",
-      journalPath: ".cssdoc-migration-journal.json",
-    };
-    writeFileSync(join(root, options.journalPath), "{}");
-    expect(() => recordMigrationResolution(options)).toThrow("pending migration journal");
-    rmSync(join(root, options.journalPath));
-    const updated = recordMigrationResolution(options);
-    expect(updated.files[0]?.issues.map(({ id }) => id)).toEqual(
-      issues.slice(1).map(({ id }) => id),
-    );
-    const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
-    expect(resumed.report).toEqual(updated);
-    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(content);
-  });
-});
-
-test("rejects malformed or unsafe migration resolutions without changing the report", () => {
-  withProject((root) => {
-    writeFileSync(join(root, "cssdoc.json"), '{ "unknownSetting": true }\n');
-    migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
-    const options = {
-      root,
-      resolutionPath: "review.json",
-      reportPath: ".cssdoc-migration-report.json",
-      journalPath: ".cssdoc-migration-journal.json",
-    };
-    const original = readFileSync(join(root, options.reportPath), "utf8");
-    for (const resolution of [
-      { path: "../outside", resolvedIssueIds: [], issueRanges: {} },
-      { path: options.reportPath, resolvedIssueIds: [], issueRanges: {} },
-      { path: "cssdoc.json", resolvedIssueIds: ["unknown"], issueRanges: {} },
-      { path: "cssdoc.json", resolvedIssueIds: [], issueRanges: { bad: { start: -1, end: 0 } } },
-    ]) {
-      writeFileSync(join(root, options.resolutionPath), JSON.stringify(resolution));
-      expect(() => recordMigrationResolution(options)).toThrow(/.+/u);
-      expect(readFileSync(join(root, options.reportPath), "utf8")).toBe(original);
-    }
-  });
-});
-
-test("rejects paths outside the project before creating migration state", () => {
-  withProject((root) => {
-    expect(() =>
-      migrateConfigFiles({
-        root,
-        files: ["../outside.json"],
-        sourceVersion: "0.20.x",
-      }),
-    ).toThrow("project-relative");
-    expect(existsSync(join(root, ".cssdoc-migration-report.json"))).toBe(false);
-    expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
   });
 });

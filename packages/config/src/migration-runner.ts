@@ -1,17 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
-import {
-  closeSync,
-  existsSync,
-  fsyncSync,
-  lstatSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { type } from "arktype";
 
@@ -20,9 +9,6 @@ import { migrateConfigText } from "./migration/config.ts";
 import { migrateCssDocHostConfigText } from "./migration/host.ts";
 import {
   assertCssDocConfigSourceVersion,
-  hasOnlyMigrationRecordKeys,
-  isCssDocConfigSourceVersion,
-  isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
@@ -31,6 +17,18 @@ import {
   type CssDocConfigMigrationReport,
   type CssDocConfigSourceVersion,
 } from "./migration/report.ts";
+import {
+  MigrationFileChangedError,
+  assertExpectedCurrentHash,
+  atomicWrite,
+  hash,
+  isRecord,
+  parseJournal,
+  resolveProjectPath,
+  type JournalFile,
+  type MigrationJournal,
+  type ProjectPath,
+} from "./migration/state-io.ts";
 import {
   attachStructureContext,
   legacyStructureOperation,
@@ -106,26 +104,6 @@ export interface RecordMigrationResolutionOptions {
   journalPath: string;
 }
 
-/** Journal state for one planned migration input. */
-interface JournalFile {
-  file: CssDocConfigMigrationFile;
-  state: "pending" | "written" | "needs-review";
-}
-
-/** Versioned pending migration state persisted before config writes. */
-interface MigrationJournal {
-  journalVersion: 1;
-  sourceVersion: CssDocConfigSourceVersion;
-  targetVersion: "1.0";
-  files: JournalFile[];
-}
-
-/** Absolute and normalized project-relative forms of a validated path. */
-interface ProjectPath {
-  absolute: string;
-  relative: string;
-}
-
 /** A migration state failure that cannot safely be written into its own report. */
 export class MigrationStateError extends Error {
   readonly code:
@@ -146,19 +124,6 @@ export class MigrationStateError extends Error {
   }
 }
 
-/** Signals that an author edit was detected before the atomic rename. */
-class MigrationFileChangedError extends Error {
-  constructor(path: string) {
-    super(`Config file changed while preparing migration: ${path}.`);
-    this.name = "MigrationFileChangedError";
-  }
-}
-
-/** Computes the SHA-256 digest used for migration provenance. */
-function hash(value: string | Uint8Array): string {
-  return createHash("sha256").update(value).digest("hex");
-}
-
 /** Creates a stable report issue for a runner-level file failure. */
 function createIssue(
   path: string,
@@ -171,49 +136,6 @@ function createIssue(
     code,
     reason,
   };
-}
-
-/** Checks that a resolved path is a descendant of the migration root. */
-function isWithinRoot(root: string, candidate: string): boolean {
-  const rel = relative(root, candidate);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-}
-
-/** Resolves a project-relative POSIX path and rejects symlinks or traversal. */
-function resolveProjectPath(root: string, value: string): ProjectPath {
-  if (!isMigrationProjectRelativePath(value)) {
-    throw new TypeError(`Expected a project-relative POSIX path, got ${JSON.stringify(value)}.`);
-  }
-  const absolute = resolve(root, ...value.split("/"));
-  if (!isWithinRoot(root, absolute)) {
-    throw new TypeError(`Path escapes the project root: ${value}.`);
-  }
-  const normalized = relative(root, absolute).split(sep).join("/");
-  validatePathComponents(root, normalized, value);
-  return { absolute, relative: normalized };
-}
-
-/** Rejects missing parent directories, symlink components, and non-directory parents. */
-function validatePathComponents(root: string, normalized: string, value: string): void {
-  let current = root;
-  const segments = normalized.split("/");
-  for (let index = 0; index < segments.length; index++) {
-    current = resolve(current, segments[index]);
-    validatePathComponent(current, index < segments.length - 1, value);
-  }
-}
-
-/** Rejects an unsafe existing path component or a missing parent directory. */
-function validatePathComponent(path: string, isParent: boolean, value: string): void {
-  if (!existsSync(path)) {
-    if (isParent) throw new Error(`Parent directory does not exist for ${value}.`);
-    return;
-  }
-  const stat = lstatSync(path);
-  if (stat.isSymbolicLink()) throw new TypeError(`Symbolic links are not allowed in ${value}.`);
-  if (isParent && !stat.isDirectory()) {
-    throw new TypeError(`A parent path component is not a directory in ${value}.`);
-  }
 }
 
 /** Parses the saved migration report when the path already exists. */
@@ -250,73 +172,6 @@ function readReportBytes(path: ProjectPath): {
   }
 }
 
-/** Narrows JSON values to plain records without accepting arrays. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Narrows the journal's progress state. */
-function isJournalState(value: unknown): value is JournalFile["state"] {
-  return value === "pending" || value === "written" || value === "needs-review";
-}
-
-/** Validates and converts the file entries in a persisted journal. */
-function parseJournalFiles(
-  entries: unknown[],
-  sourceVersion: CssDocConfigSourceVersion,
-): JournalFile[] {
-  const reportFiles = parseCssDocConfigMigrationReport(
-    JSON.stringify({
-      reportVersion: 1,
-      sourceVersion,
-      targetVersion: "1.0",
-      files: entries.map((entry) => (isRecord(entry) ? entry.file : entry)),
-    }),
-  ).files;
-  const files = entries.map((entry, index): JournalFile => {
-    const file = reportFiles[index];
-    if (
-      !isRecord(entry) ||
-      !hasOnlyMigrationRecordKeys(entry, ["file", "state"]) ||
-      !isJournalState(entry.state) ||
-      file === undefined
-    ) {
-      throw new TypeError("Invalid migration journal file entry.");
-    }
-    return { file, state: entry.state };
-  });
-  if (new Set(files.map(({ file }) => file.path)).size !== files.length) {
-    throw new TypeError("Duplicate migration file path in journal.");
-  }
-  return files;
-}
-
-/** Validates a journal document before any pending file is changed. */
-function parseJournal(source: string): MigrationJournal {
-  const value: unknown = JSON.parse(source);
-  if (
-    !isRecord(value) ||
-    !hasOnlyMigrationRecordKeys(value, [
-      "journalVersion",
-      "sourceVersion",
-      "targetVersion",
-      "files",
-    ]) ||
-    value.journalVersion !== 1 ||
-    !isCssDocConfigSourceVersion(value.sourceVersion) ||
-    value.targetVersion !== "1.0" ||
-    !Array.isArray(value.files)
-  ) {
-    throw new TypeError("Invalid migration journal.");
-  }
-  return {
-    journalVersion: 1,
-    sourceVersion: value.sourceVersion,
-    targetVersion: "1.0",
-    files: parseJournalFiles(value.files, value.sourceVersion),
-  };
-}
-
 /** Reads and validates a journal without changing its contents. */
 function readJournal(path: ProjectPath): MigrationJournal {
   try {
@@ -334,74 +189,6 @@ function readJournal(path: ProjectPath): MigrationJournal {
 /** Serializes the pending journal with stable formatting. */
 function serializeJournal(journal: MigrationJournal): string {
   return `${JSON.stringify(journal, null, 2)}\n`;
-}
-
-/** Atomically replaces a file, optionally requiring its current hash to match. */
-function atomicWrite(path: string, content: string, expectedCurrentHash?: string): void {
-  const mode = existsSync(path) ? lstatSync(path).mode & 0o777 : 0o600;
-  const temporary = resolve(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
-  let descriptor: number | undefined;
-  try {
-    descriptor = openSync(temporary, "wx", mode);
-    writeFileSync(descriptor, content, "utf8");
-    fsyncSync(descriptor);
-    closeSync(descriptor);
-    descriptor = undefined;
-    assertExpectedCurrentHash(path, expectedCurrentHash);
-    renameSync(temporary, path);
-    syncParentDirectory(path);
-  } catch (error) {
-    cleanupFailedAtomicWrite(temporary, descriptor, error);
-  }
-}
-
-/** Ensures the target has not changed since its migration was prepared. */
-function assertExpectedCurrentHash(path: string, expectedCurrentHash: string | undefined): void {
-  if (
-    expectedCurrentHash !== undefined &&
-    (!existsSync(path) || hash(readFileSync(path)) !== expectedCurrentHash)
-  ) {
-    throw new MigrationFileChangedError(path);
-  }
-}
-
-/** Makes the directory entry durable after replacing its file. */
-function syncParentDirectory(path: string): void {
-  const descriptor = openSync(dirname(path), "r");
-  try {
-    fsyncSync(descriptor);
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-/** Removes a failed temporary write while retaining both the primary and cleanup errors. */
-function cleanupFailedAtomicWrite(
-  temporary: string,
-  descriptor: number | undefined,
-  error: unknown,
-): never {
-  const cleanupErrors: unknown[] = [];
-  if (descriptor !== undefined) {
-    try {
-      closeSync(descriptor);
-    } catch (closeError) {
-      cleanupErrors.push(closeError);
-    }
-  }
-  if (existsSync(temporary)) {
-    try {
-      unlinkSync(temporary);
-    } catch (unlinkError) {
-      cleanupErrors.push(unlinkError);
-    }
-  }
-  if (cleanupErrors.length > 0) {
-    throw new AggregateError([error, ...cleanupErrors], "Atomic migration write failed.", {
-      cause: error,
-    });
-  }
-  throw error;
 }
 
 /** Writes the latest journal state durably. */
