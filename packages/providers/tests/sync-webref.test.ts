@@ -60,13 +60,16 @@ test("keeps css-tree's url, adds relative color forms, and lists placeholder fun
           href: "https://example.test/oklch",
           syntax: "oklch( [from <color>]? [<number> | none]{3} )",
         },
+        { name: "url()", href: "https://example.test/url-fn", syntax: "url( <string> )" },
         { name: "pick()", href: "https://example.test/pick", syntax: "pick( <color> && tbd-fg )" },
       ],
     },
   });
   const syntax = files["packages/providers/src/generated/css-syntax.ts"];
   expect(syntax).not.toMatch(/"url\(?\)?": /u);
-  expect(files["packages/providers/src/generated/css-spec-links.ts"]).toContain('"url": ');
+  const links = files["packages/providers/src/generated/css-spec-links.ts"];
+  expect(links).toContain('"url": ');
+  expect(links).toContain('"url()": ');
   expect(syntax).toContain(
     '"oklch()": "[ oklch( [from <color>]? [<number> | none]{3} ) | oklch( from <color> [<number> | none | l | c | h | alpha]{3} ) ]"',
   );

@@ -93,8 +93,18 @@ function withRelativeColor(syntax: string): string {
 const ordered = <T,>(record: Record<string, T>): Record<string, T> =>
   Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-/** Computes the grammar closure rooted at the registered-property component names. */
-export function generateWebref(input: WebrefInput): Record<string, string> {
+/** The grammar, spec links, and placeholder functions reachable from the property syntax names. */
+interface Closure {
+  syntax: Record<string, string>;
+  links: Record<string, string>;
+  unverified: Set<string>;
+}
+
+/**
+ * Walks the grammar from the registered-property component names. With `expandNative`, it also
+ * walks into types css-tree matches itself, such as `url`, so their parts still get spec links.
+ */
+function closure(input: WebrefInput, expandNative: boolean): Closure {
   const unverified = new Set<string>();
   const features = [...input.css.types, ...input.css.functions];
   const names = new Set(PROPERTY_SYNTAX_COMPONENT_NAMES);
@@ -119,7 +129,7 @@ export function generateWebref(input: WebrefInput): Record<string, string> {
       progressed = true;
       processed.add(name);
       links[name] = feature.href;
-      if (!feature.syntax || NATIVE_TYPES.has(name)) continue;
+      if (!feature.syntax || (!expandNative && NATIVE_TYPES.has(name))) continue;
       // Keep a placeholder grammar so references to it resolve, and list the function so a value
       // that doesn't match it is skipped rather than reported.
       if (PLACEHOLDER.test(feature.syntax) && name.endsWith("()")) {
@@ -135,6 +145,13 @@ export function generateWebref(input: WebrefInput): Record<string, string> {
       });
     }
   }
+  return { syntax, links, unverified };
+}
+
+/** Computes the grammar closure rooted at the registered-property component names. */
+export function generateWebref(input: WebrefInput): Record<string, string> {
+  const { syntax, unverified } = closure(input, false);
+  const { links } = closure(input, true);
   for (const name of PROPERTY_SYNTAX_COMPONENT_NAMES) {
     if (!input.css.types.some((feature) => feature.name === name)) {
       throw new Error(`Missing webref property syntax component: ${name}`);
