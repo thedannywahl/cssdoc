@@ -233,12 +233,6 @@ AnnotationBody ::
 AnnotationId ::
     > one or more letters, digits, underscores, hyphens, or dots
 
-AnnotationDivider ::
-    `-`
-
-AnnotationText ::
-    > optional prose
-
 ReferenceBody ::
     > digits followed by an optional period and optional prose
 
@@ -658,7 +652,8 @@ MemberTag :
     `@member` WhiteSpace MembersBody WhiteSpace RestrictedMetadata WhiteSpace Separator WhiteSpace Description
 
 AnnotationTag :
-    `@annotation` WhiteSpace AnnotationId AnnotationDivider? WhiteSpace? AnnotationText
+    `@annotation` WhiteSpace AnnotationId WhiteSpace Separator WhiteSpace? Description
+    `@annotation` WhiteSpace AnnotationId WhiteSpace PrivateTag WhiteSpace Separator WhiteSpace? Description
 
 RefTag :
     `@ref` WhiteSpace ReferenceBody

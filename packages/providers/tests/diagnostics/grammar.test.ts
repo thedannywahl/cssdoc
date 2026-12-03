@@ -242,6 +242,23 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
 
+test("annotation prose without a divider receives a missing-divider diagnostic", () => {
+  const sourceIndex = createIndex(`/** @component card
+ * @annotation detail Missing divider.
+ * @annotation secret {@private} Also missing.
+ * @annotation valid - Has a divider.
+ */
+.card {}`);
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ tag, rule }) =>
+      tag === "annotation" && (rule === "missing-prose-divider" || rule === "empty-prose"),
+  );
+  expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
+    ["missing-prose-divider", 2],
+    ["missing-prose-divider", 3],
+  ]);
+});
+
 test("missing remark dividers take precedence over unknown kinds", () => {
   const sourceIndex = createIndex(`/**
  * @component card

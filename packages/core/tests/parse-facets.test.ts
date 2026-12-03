@@ -77,7 +77,19 @@ test("annotation privacy comes from header metadata, not prose", () => {
     text: "Refer to `{@private}` here.",
     attachment: "record",
   });
+
   expect(entry.refs).toContain(2);
+});
+
+test("annotation prose requires a divider", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation invalid This isn't separated.
+ * @annotation secret {@private} Hidden without a divider.
+ * @annotation valid — Separated prose.
+ */
+.card {}`);
+
+  expect(entry.annotations).toEqual([{ ref: "valid", text: "Separated prose." }]);
 });
 
 test("applies composed modifier header metadata without consuming the description", () => {

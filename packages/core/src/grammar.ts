@@ -683,10 +683,12 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   annotation: (doc, rest, _parse, _canonical, configuration) => {
     const { privateMarker, cleaned } = referenceHeader(rest, configuration);
-    const match = ANNOTATION_ROW.exec(cleaned);
-    if (!match) return;
+    const { query, description } = splitQuery(cleaned);
+    if (description === undefined) return;
+    const match = ANNOTATION_ROW.exec(query);
+    if (!match || match.groups.description !== "") return;
     const id = requiredCapture(match.groups.name);
-    const text = requiredCapture(match.groups.description).trim();
+    const text = description.trim();
     const ref = NUMERIC_REF_ID.test(id) ? Number(id) : id;
     if (typeof ref === "number") doc.annotations.set(ref, text);
     else doc.namedAnnotations.set(ref, { text, ...(privateMarker ? { private: true } : {}) });

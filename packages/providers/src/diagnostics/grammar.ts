@@ -382,9 +382,12 @@ function missingPropertyDivider(tag: AuthoredTag, recordName: string): Diagnosti
     : undefined;
 }
 
-/** Finds unseparated prose after a record's required name. */
+/** Finds unseparated prose after a record or annotation name. */
 function missingRecordDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
-  if (!tag.canonicalName || !["component", "utility", "declaration"].includes(tag.canonicalName)) {
+  if (
+    !tag.canonicalName ||
+    !["component", "utility", "declaration", "annotation"].includes(tag.canonicalName)
+  ) {
     return undefined;
   }
   const argument = headerArgumentWithoutMetadata(tag);
