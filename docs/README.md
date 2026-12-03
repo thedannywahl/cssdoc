@@ -8,6 +8,10 @@ when run manually.
 
 - `next/` contains the authored documentation and workspace API output. It appears on the site only
   while a preview is active.
+  - `guide/` groups task-oriented pages under `write/`, `publish/`, and `setup/`.
+  - `reference/` groups authoring, project behavior, and specification references.
+  - `api/` contains the package catalog, syntax guide, and generated `packages/` API.
+  - `playground.md` hosts the preview playground.
 - `current/` contains the frozen latest stable docs. `archive/<line>/` contains older stable lines.
 - `releases/<version>/` holds exact-release schemas and, for stable releases, a playground bundle.
 - `public/` contains static assets. Schema publication also writes ignored generated files here.
@@ -27,6 +31,7 @@ vp run docs:dev
 vp run docs:build
 vp run docs:preview
 vp run @cssdoc/docs#docs:api
+vp run @cssdoc/docs#lint:markdown
 vp run docs:lint
 ```
 
@@ -39,7 +44,9 @@ VitePress writes its ignored build output to `.vitepress/dist/`.
 ## Editing and releasing
 
 Add pages under `next/` and add their links to `.vitepress/config/sidebar.ts` and, when needed,
-`.vitepress/config/theme.ts`. The build checks local links.
+`.vitepress/config/theme.ts`. Put whole example projects in [`examples/`](../examples/) and include
+them with VitePress snippets. Release snapshots inline those snippets and freeze data loaders.
+The build checks local links.
 
 Releases freeze `next/` into `current/` and move superseded lines to `archive/`. Don't hand-edit
 the release-owned trees or registry. For live-doc fixes and release steps, see
