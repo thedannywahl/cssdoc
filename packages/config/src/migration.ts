@@ -645,9 +645,17 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     "duplicate-singleton-metadata",
     "invalid-surface-subject",
   ]);
+  const localWarnings = new Set([
+    "undocumented-surface",
+    "unknown-remark-kind",
+    "invalid-inline-tag",
+    "empty-prose",
+    "unattached-prose",
+    "unsafe-prose-link",
+  ]);
   return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
-    const surfaceWarning = diagnostic.rule === "undocumented-surface";
-    if (!grammarErrors.has(diagnostic.rule) && !surfaceWarning) return [];
+    const warning = localWarnings.has(diagnostic.rule);
+    if (!grammarErrors.has(diagnostic.rule) && !warning) return [];
     const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) {
       throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
@@ -655,8 +663,8 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     return [
       migrationIssue(
         path,
-        surfaceWarning ? "post-migration-warning" : "unsupported-legacy-syntax",
-        surfaceWarning
+        warning ? "post-migration-warning" : "unsupported-legacy-syntax",
+        warning
           ? `The migrated source has a default 1.0 ${diagnostic.rule} warning; check your project configuration: ${diagnostic.message}`
           : `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
         range,

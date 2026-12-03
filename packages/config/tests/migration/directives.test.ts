@@ -129,3 +129,39 @@ test("reports source-local surface warnings and respects migrated suppressions",
     ),
   ).toBe(false);
 });
+
+test("reports source-local prose warnings and respects suppression directives", () => {
+  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
+  const css = `/** @component card - Card.
+ * @extends button
+ * @remarks - See [the guide](javascript:alert).
+ * @example -
+ */
+.card {}`;
+  const result = migrateCssDocDirectivesText(css, options);
+  const warnings = result.report.files[0]?.issues.filter(
+    (issue) => issue.code === "post-migration-warning",
+  );
+  expect(warnings?.map((issue) => issue.reason)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining("unsafe-prose-link"),
+      expect.stringContaining("empty-prose"),
+    ]),
+  );
+  expect(warnings?.some((issue) => issue.reason.includes("reference-not-found"))).toBe(false);
+  for (const warning of warnings ?? []) {
+    expect(warning.reason).toContain("check your project configuration");
+    expect(warning.range).toBeDefined();
+  }
+  const unsafe = warnings?.find((warning) => warning.reason.includes("unsafe-prose-link"));
+  expect(result.content.slice(unsafe?.range?.start, unsafe?.range?.end)).toBe(
+    "[the guide](javascript:alert)",
+  );
+  const suppressed = migrateCssDocDirectivesText(
+    `/* cssdoc-disable unsafe-prose-link, empty-prose - reviewed */\n${css}`,
+    options,
+  );
+  expect(
+    suppressed.report.files[0]?.issues.some((issue) => issue.code === "post-migration-warning"),
+  ).toBe(false);
+});

@@ -41,9 +41,9 @@ Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `
 status, before and after hashes, and any issues with IDs, reasons, and source ranges when available.
 A `source-edit-conflict` leaves that file unchanged for manual review while other files continue. A command
 exits non-zero if files still need review or saved state can't be recovered.
-Source reports also include unsuppressed `undocumented-surface` warnings under the default rules;
-check your project configuration when reviewing them. The migrator doesn't resolve project-wide
-references or apply your project's lint configuration, so run your configured linter afterward.
+Source reports also include selected unsuppressed, source-local surface and prose warnings under the
+default rules; check your project configuration when reviewing them. The migrator doesn't resolve
+project-wide references or apply your project's lint configuration, so run your configured linter afterward.
 
 After command-line options are parsed, migration failures are JSON objects on standard error with
 `code` and `message` fields, and a `path` for state errors. Unclassified failures use
