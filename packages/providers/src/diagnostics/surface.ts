@@ -13,7 +13,6 @@ import {
 import { resolveAstBackedModifier } from "../aspects/modifier.ts";
 import type { Diagnostic } from "../types.ts";
 import {
-  PROPERTY_SYNTAX,
   WHITESPACE_SEQUENCE,
   authoredTagRange,
   grammarDiagnostic,
@@ -208,19 +207,26 @@ function propertyDescriptorConflictDiagnostic(
   );
 }
 
-/** Checks a @property header's legacy and metadata descriptor values. */
+/** Checks a @property header's subject and metadata descriptor values. */
 function cssPropertyTagDescriptorDiagnostics(
   recordInfo: CssDocIndex["records"][number],
   tag: AuthoredTag,
   propertyName: string,
-  authoredName: string,
 ): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-  const legacySyntax = PROPERTY_SYNTAX.exec(tag.argument.slice(authoredName.length))?.[0].trim();
-  const legacyConflict = legacySyntax
-    ? propertyDescriptorConflictDiagnostic(recordInfo, tag, propertyName, "syntax", legacySyntax)
-    : undefined;
-  if (legacyConflict) diagnostics.push(legacyConflict);
+  const argument = headerArgumentWithoutMetadata(tag);
+  const name = parseCssDocPropertyName(argument);
+  if (tag.hasDivider && name && argument.slice(name.authoredName.length).trim()) {
+    diagnostics.push(
+      grammarDiagnostic(
+        "invalid-surface-subject",
+        `Invalid @property subject ${JSON.stringify(argument)}; use {@syntax ...} for descriptors.`,
+        recordInfo.entry.name,
+        tag.span,
+        tag.canonicalName,
+      ),
+    );
+  }
 
   for (const metadata of tag.headerMetadata) {
     const conflict = propertyMetadataConflict(recordInfo, tag, propertyName, metadata);
@@ -262,12 +268,7 @@ export function propertyDescriptorConflictDiagnostics(
       const property = parseCssDocPropertyName(tag.argument);
       if (property) {
         diagnostics.push(
-          ...cssPropertyTagDescriptorDiagnostics(
-            recordInfo,
-            tag,
-            property.canonicalName,
-            property.authoredName,
-          ),
+          ...cssPropertyTagDescriptorDiagnostics(recordInfo, tag, property.canonicalName),
         );
       }
     }

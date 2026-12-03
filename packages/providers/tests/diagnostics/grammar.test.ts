@@ -158,7 +158,7 @@ test("custom-property policy validates authored form and decoded namespaces", ()
   const source = String.raw`/**
  * @component button - A button.
  * @property acme-color - Bare spelling.
- * @property --a\63 me-space <length> - Escaped namespace.
+ * @property --a\63 me-space {@syntax "<length>"} - Escaped namespace.
  * @property --other-color - Wrong namespace.
  * @property -- - Invalid subject.
  */

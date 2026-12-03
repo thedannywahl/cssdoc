@@ -264,33 +264,19 @@ test.each([
         ["tabs.css", "tabs-bem", "tabs.css", "cssdoc.json"],
         ["tabs.bare.css", "tabs-bare", "tabs.css", "cssdoc.bare.jsonc"],
         ["tabs.rscss.css", "tabs-rscss", "tabs.css", "cssdoc.rscss.json"],
-        ["x-banner.css", "x-banner", "banner.css", "cssdoc.web-component.jsonc"],
       ]) {
         const reportFile = source.report.files.find(({ path }) => path === file);
         if (!reportFile || reportFile.issues.length === 0) {
           throw new Error(`Missing review: ${file}`);
         }
-        expect(reportFile.issues.map(({ code }) => code)).toEqual(
-          scenario === "x-banner"
-            ? [
-                "unsupported-legacy-syntax",
-                "unsupported-legacy-syntax",
-                "unsupported-legacy-syntax",
-              ]
-            : ["ambiguous-legacy-syntax", "unsupported-legacy-syntax"],
-        );
-        expect(reportFile.issues.map(({ reason }) => reason)).toEqual(
-          scenario === "x-banner"
-            ? Array.from(
-                { length: 3 },
-                () =>
-                  "Review the positional property syntax and migrate it to explicit header metadata.",
-              )
-            : [
-                'The 1.0 parser doesn\'t recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.',
-                'The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".',
-              ],
-        );
+        expect(reportFile.issues.map(({ code }) => code)).toEqual([
+          "ambiguous-legacy-syntax",
+          "unsupported-legacy-syntax",
+        ]);
+        expect(reportFile.issues.map(({ reason }) => reason)).toEqual([
+          'The 1.0 parser doesn\'t recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.',
+          'The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".',
+        ]);
         const reviewed = reviewFrozenExample(readFileSync(join(root, file), "utf8"), scenario);
         const liveRoot = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
         expect(reviewed).toBe(readFileSync(join(liveRoot, liveFile), "utf8"));

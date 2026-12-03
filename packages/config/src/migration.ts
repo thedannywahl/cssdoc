@@ -17,6 +17,7 @@ import {
   inspectLegacyModifierSyntax,
 } from "./migration/modifier.ts";
 import { inspectPre020Tags } from "./migration/pre020.ts";
+import { inspectLegacyPropertySyntax } from "./migration/properties.ts";
 import {
   assertCssDocConfigSourceVersion,
   migrationOutcome,
@@ -92,12 +93,7 @@ function legacyPropertySyntaxReason(tag: AuthoredDocTag): string | undefined {
   if (name === "defaultvalue") {
     return 'Review the legacy "@defaultValue": a documented default may differ from a CSS registered initial value.';
   }
-  if (name !== "cssproperty" && name !== "property") return undefined;
-  const argument = tag.argument.trim();
-  const tail = argument.slice(firstHeaderToken(argument).length).trimStart();
-  return tail.startsWith("<")
-    ? "Review the positional property syntax and migrate it to explicit header metadata."
-    : undefined;
+  return undefined;
 }
 
 /** Reports legacy element profile prefixes rather than treating them as element names. */
@@ -553,62 +549,70 @@ function inspectUnbackedLegacyModifiers(
   });
 }
 
+/** Inspects parseable source grammar for safe edits and author-review issues. */
+function inspectParsedLegacyTagSyntax(source: string): SourceSyntaxInspection {
+  const index = createIndex(source);
+  const ambiguous = inspectAmbiguousRemarks(source, index);
+  const safeTags = inspectSafeLegacyProseTags(source, index);
+  const summaries = collectRecordMigrations(index, (record) =>
+    inspectLegacySummary(source, record),
+  );
+  const visibility = collectRecordMigrations(index, (record) =>
+    inspectVisibilityRecord(source, record),
+  );
+  const members = inspectLegacyMembers(source, index);
+  const names = inspectLegacyNames(source, index);
+  const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
+  const examples = inspectLegacyExampleSyntax(source, index);
+  const modifiers = collectAuthoredTagMigrations(source, index, (text, tag, record) =>
+    inspectLegacyModifierSyntax(text, index, record, tag),
+  );
+  const effects = inspectLegacyEffects(source, index);
+  const properties = inspectLegacyPropertySyntax(source, index);
+  return {
+    parseable: true,
+    edits: [
+      ...safeTags.edits,
+      ...visibility.edits,
+      ...summaries.edits,
+      ...members.edits,
+      ...names.edits,
+      ...structureRestrictions.edits,
+      ...examples.edits,
+      ...modifiers.edits,
+      ...effects.edits,
+      ...properties.edits,
+    ],
+    issues: [
+      ...ambiguous.issues,
+      ...inspectLegacyUnsupportedTags(source, index),
+      ...inspectLegacyModifierMetadata(source, index),
+      ...inspectUnbackedLegacyModifiers(source, index),
+      ...summaries.issues,
+      ...visibility.issues,
+      ...members.issues,
+      ...names.issues,
+      ...structureRestrictions.issues,
+      ...examples.issues,
+      ...modifiers.issues,
+      ...effects.issues,
+      ...properties.issues,
+      ...inspectMissingProseDividers(source, index, [
+        ...ambiguous.ranges,
+        ...safeTags.ranges,
+        ...summaries.ranges,
+        ...visibility.ranges,
+        ...examples.edits,
+        ...examples.issues,
+      ]),
+    ],
+  };
+}
+
 /** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
 function inspectLegacyTagSyntax(source: string): SourceSyntaxInspection {
   try {
-    const index = createIndex(source);
-    const ambiguous = inspectAmbiguousRemarks(source, index);
-    const safeTags = inspectSafeLegacyProseTags(source, index);
-    const summaries = collectRecordMigrations(index, (record) =>
-      inspectLegacySummary(source, record),
-    );
-    const visibility = collectRecordMigrations(index, (record) =>
-      inspectVisibilityRecord(source, record),
-    );
-    const members = inspectLegacyMembers(source, index);
-    const names = inspectLegacyNames(source, index);
-    const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
-    const examples = inspectLegacyExampleSyntax(source, index);
-    const modifiers = collectAuthoredTagMigrations(source, index, (text, tag, record) =>
-      inspectLegacyModifierSyntax(text, index, record, tag),
-    );
-    const effects = inspectLegacyEffects(source, index);
-    return {
-      parseable: true,
-      edits: [
-        ...safeTags.edits,
-        ...visibility.edits,
-        ...summaries.edits,
-        ...members.edits,
-        ...names.edits,
-        ...structureRestrictions.edits,
-        ...examples.edits,
-        ...modifiers.edits,
-        ...effects.edits,
-      ],
-      issues: [
-        ...ambiguous.issues,
-        ...inspectLegacyUnsupportedTags(source, index),
-        ...inspectLegacyModifierMetadata(source, index),
-        ...inspectUnbackedLegacyModifiers(source, index),
-        ...summaries.issues,
-        ...visibility.issues,
-        ...members.issues,
-        ...names.issues,
-        ...structureRestrictions.issues,
-        ...examples.issues,
-        ...modifiers.issues,
-        ...effects.issues,
-        ...inspectMissingProseDividers(source, index, [
-          ...ambiguous.ranges,
-          ...safeTags.ranges,
-          ...summaries.ranges,
-          ...visibility.ranges,
-          ...examples.edits,
-          ...examples.issues,
-        ]),
-      ],
-    };
+    return inspectParsedLegacyTagSyntax(source);
   } catch (error) {
     if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
     return unparseableLegacyTagSyntax(source);

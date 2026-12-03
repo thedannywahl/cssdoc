@@ -119,7 +119,7 @@ test("parses annotation references, state descriptions, examples, and membership
  * @stage beta
  * @memberOf panel {@restricted}
  * @member title {@restricted}
- * @property --gap <length> - Spacing.
+ * @property --gap {@syntax "<length>"} - Spacing.
  * @cssstate [aria-expanded="true"] - Expanded.
  * @element button {@profile menu}
  * @function --scale - Sizing.

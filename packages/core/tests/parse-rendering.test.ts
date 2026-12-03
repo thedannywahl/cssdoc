@@ -1048,7 +1048,7 @@ test("multi-line tag descriptions: @property with wrapped description", () => {
   const src = [
     "/**",
     " * @component x-banner",
-    " * @property --banner-bg <color> — Background color for the banner.",
+    ' * @property --banner-bg {@syntax "<color>"} — Background color for the banner.',
     " *   Accepts any valid CSS color value.",
     " */",
     ".x-banner {}",

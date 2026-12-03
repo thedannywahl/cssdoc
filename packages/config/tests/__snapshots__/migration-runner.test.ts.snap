@@ -118,39 +118,11 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
         "status": "needs-review",
       },
       {
-        "afterSha256": "7a49f9bf52997bf10e5f312f793a3ee14934b649d2d740ce394695bafebe7378",
+        "afterSha256": "61b53952b96aa6da679139040b3f67f3b1d3410da0a9579edbd672da935ca6cc",
         "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
-        "issues": [
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-774f8e8a9cc8dd46",
-            "range": {
-              "end": 386,
-              "start": 336,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-1e71eaa18b9d4c97",
-            "range": {
-              "end": 447,
-              "start": 390,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-97fea1365307aac7",
-            "range": {
-              "end": 502,
-              "start": 451,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-        ],
+        "issues": [],
         "path": "x-banner.css",
-        "status": "needs-review",
+        "status": "migrated",
       },
     ],
     "reportVersion": 1,
@@ -278,39 +250,11 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
         "status": "needs-review",
       },
       {
-        "afterSha256": "7a49f9bf52997bf10e5f312f793a3ee14934b649d2d740ce394695bafebe7378",
+        "afterSha256": "61b53952b96aa6da679139040b3f67f3b1d3410da0a9579edbd672da935ca6cc",
         "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
-        "issues": [
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-774f8e8a9cc8dd46",
-            "range": {
-              "end": 386,
-              "start": 336,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-1e71eaa18b9d4c97",
-            "range": {
-              "end": 447,
-              "start": 390,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-          {
-            "code": "unsupported-legacy-syntax",
-            "id": "config-97fea1365307aac7",
-            "range": {
-              "end": 502,
-              "start": 451,
-            },
-            "reason": "Review the positional property syntax and migrate it to explicit header metadata.",
-          },
-        ],
+        "issues": [],
         "path": "x-banner.css",
-        "status": "needs-review",
+        "status": "migrated",
       },
     ],
     "reportVersion": 1,
@@ -1145,7 +1089,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "cdff8c5e71c5153943183dc5c76e3761b4971a856c96b5636168ca1c77c78369",
+        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
         "records": [
           {
             "className": ":host",
@@ -2066,7 +2010,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "cdff8c5e71c5153943183dc5c76e3761b4971a856c96b5636168ca1c77c78369",
+        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
         "records": [
           {
             "className": ":host",
@@ -2987,7 +2931,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "cdff8c5e71c5153943183dc5c76e3761b4971a856c96b5636168ca1c77c78369",
+        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
         "records": [
           {
             "className": ":host",
@@ -3907,7 +3851,7 @@ flowchart TD
 
 ",
         ],
-        "modelSha256": "cdff8c5e71c5153943183dc5c76e3761b4971a856c96b5636168ca1c77c78369",
+        "modelSha256": "f0fa4b96cdc930a97824bcc47cc6033bce7f24a55b9e09e1e4e7dbe19543bfde",
         "records": [
           {
             "className": ":host",

@@ -52,6 +52,20 @@ test("consumed-token tags diagnose malformed and unconsumed names", () => {
   ]);
 });
 
+test.each([" - Size.", ""])("rejects positional property syntax before%s", (suffix) => {
+  const index = createIndex(`/** @component card
+ * @property --size <length>${suffix}
+ */
+.card {}
+@property --size { syntax: "<length>"; }`);
+  const diagnostics = lintModel(index);
+  expect(
+    diagnostics.some(({ rule }) =>
+      ["invalid-surface-subject", "missing-prose-divider"].includes(rule),
+    ),
+  ).toBe(true);
+});
+
 test("conflicting authored property descriptors are diagnosed without overriding CSS registrations", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
  * @property --syntax {@syntax "<length>"} - A value with a syntax descriptor.

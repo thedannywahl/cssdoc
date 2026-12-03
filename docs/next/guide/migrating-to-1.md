@@ -22,6 +22,8 @@ preserves JSONC comments, adds `configVersion`, updates supported settings, and 
 instead of choosing between them. The source migrator converts supported legacy tags, header
 metadata, and rule directives. For example, it converts `undocumented-modifier` directives to
 `undocumented-surface(modifier)`. Ambiguous or unsupported syntax remains for review.
+It also converts a positional property type such as `@property --size <length>` to
+`@property --size {@syntax "<length>"}`. Conflicting or malformed descriptors need review.
 
 For static ESLint or Stylelint JSON/JSONC configs, select the host:
 

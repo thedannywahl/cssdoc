@@ -924,7 +924,7 @@ test("parseDocComment reads the grammar, ignoring unknown tags and comment frami
  * @modifier -color-info — Informational.
  * @modifier -render-icon {@deprecated} — Use the \`-icon-<name>\` glyph form.
  * @modifier -size-small {@alias -size-sm}
- * @property --alert-icon-bg <color> — The glyph fill.
+ * @property --alert-icon-bg {@syntax "<color>"} — The glyph fill.
  * @bogus this tag is ignored
  */`);
   expect(doc.component).toBe("alert");

@@ -1279,7 +1279,7 @@ test.each(["—", "-"])("parses %s description separators across tag kinds", (se
  * @media (min-width: 20px) ${separator} Media description
  * @part .label ${separator} Part description
  * @modifier -active ${separator} Modifier description
- * @property --color <color> ${separator} Property description
+ * @property --color {@syntax "<color>"} ${separator} Property description
  * @cssstate [aria-selected] ${separator} State description
  */`);
   expect(doc.slots.get("action")).toBe("Slot description");
@@ -1319,7 +1319,7 @@ test("parses quoted selector tokens and permissive custom-property names in tags
   const doc = parseDocComment(`/**
  * @selector [data-name="a b"].control
  * @cssstate [data-value='a]b'] — State description.
- * @property --123 <number> — Property description.
+ * @property --123 {@syntax "<number>"} — Property description.
  * @function --_helper — Function description.
  */`);
   expect(doc.className).toBe('[data-name="a b"].control');
@@ -1344,11 +1344,16 @@ test("custom-property prose requires a description divider", () => {
   ]);
 });
 
+test("positional property syntax is not interpreted as metadata", () => {
+  const doc = parseDocComment("/** @property --size <length> - Size. */");
+  expect(doc.cssProperties[0]?.syntax).toBeUndefined();
+});
+
 test("custom-property doc subjects normalize bare names and decode CSS escapes", () => {
   const doc = parseDocComment(String.raw`/**
  * @property button-color — Button color.
- * @property --a\63 me-accent <color> — Accent color.
- * @property a\63 me-space <length> — Spacing.
+ * @property --a\63 me-accent {@syntax "<color>"} — Accent color.
+ * @property a\63 me-space {@syntax "<length>"} — Spacing.
  */`);
   expect(doc.cssProperties).toEqual([
     { name: "--button-color", syntax: undefined, description: "Button color." },

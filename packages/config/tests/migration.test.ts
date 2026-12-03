@@ -749,13 +749,30 @@ test("reports legacy property syntax and defaults without conflating registered 
     path: "card.css",
   });
 
-  expect(result.content).toBe(source.replace("@cssproperty", "@property"));
+  expect(result.content).toBe(
+    source
+      .replace("@cssproperty", "@property")
+      .replace("<length> - Size.", '{@syntax "<length>"} - Size.'),
+  );
   expect(result.report.files[0]?.status).toBe("needs-review");
   expect(result.report.files[0]?.issues.map((issue) => issue.reason)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining("positional property syntax"),
-      expect.stringContaining("@defaultValue"),
-    ]),
+    expect.arrayContaining([expect.stringContaining("@defaultValue")]),
+  );
+});
+
+test("leaves ambiguous positional property descriptors for review", () => {
+  const source = `/**
+ * @component card
+ * @property --size <length> {@syntax "<number>"} - Size.
+ */
+.card {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  });
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues.map(({ reason }) => reason)).toContain(
+    "Review the positional property syntax and migrate it to explicit header metadata.",
   );
 });
 

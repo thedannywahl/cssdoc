@@ -22,8 +22,6 @@ const LINE_ENDING: RegExp = /[\r\n]/u;
 const WHITESPACE_CHARACTER: RegExp = /^\s$/u;
 /** Finds the boundary between a record name and unseparated prose. */
 export const WHITESPACE_SEQUENCE: RegExp = /\s/u;
-/** Captures the optional CSS syntax descriptor in a property header. */
-export const PROPERTY_SYNTAX: RegExp = /^<[^>]+>\s*/u;
 /** Tags whose headers require a structured subject. */
 const REQUIRED_SUBJECT_TAGS: ReadonlySet<string> = new Set([
   "component",
@@ -369,14 +367,12 @@ function missingProseOnlyDivider(tag: AuthoredTag, recordName: string): Diagnost
     : undefined;
 }
 
-/** Finds unseparated prose after a custom-property name and optional syntax descriptor. */
+/** Finds unseparated prose after a custom-property name. */
 function missingPropertyDivider(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
   if (tag.canonicalName !== "property") return undefined;
   const property = parseCssDocPropertyName(tag.argument);
   if (!property) return undefined;
-  let tail = tag.argument.slice(property.authoredName.length).trim();
-  const syntax = PROPERTY_SYNTAX.exec(tail);
-  if (syntax) tail = tail.slice(syntax[0].length);
+  const tail = tag.argument.slice(property.authoredName.length).trim();
   return hasMeaningfulProse(tail)
     ? missingDividerDiagnostic(tag, recordName, argumentTokenRange(tag, tail))
     : undefined;

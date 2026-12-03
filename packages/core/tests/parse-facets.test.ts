@@ -504,7 +504,7 @@ test("merges authored facets with declarations and selector-derived members", ()
  * @csspart label - Label text.
  * @cssstate :disabled - Disabled.
  * @cssstate [aria-expanded="true"] - Expanded.
- * @property --gap <length> - Spacing.
+ * @property --gap {@syntax "<length>"} - Spacing.
  * @function --scale - Scale a value.
  * @keyframes fade - Fade in.
  * @layer cards - Card layer.
@@ -656,7 +656,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
 
 test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
- * @property --value <length> - A documented value.
+ * @property --value {@syntax "<length>"} - A documented value.
  */
 .token {}
 @property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`);

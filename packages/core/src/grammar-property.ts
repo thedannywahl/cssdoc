@@ -1,21 +1,13 @@
-import { LINE_ENDING as FIRST_LINE_END, type NamedRegExp } from "@cssdoc/regex";
+import { LINE_ENDING as FIRST_LINE_END } from "@cssdoc/regex";
 
 import type { CssDocConfiguration } from "./configuration.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { requiredCapture } from "./grammar-captures.ts";
 import { DESCRIPTION_MARKER } from "./grammar-headers.ts";
 import type { ParsedDoc } from "./grammar-model.ts";
 import { scanInlineMetadata } from "./inline.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
 
-/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-/** Parses syntax and description after a custom-property subject. */
-const PROPERTY_TAIL = /^(?:\s*(?<syntax><[^>]+>))?(?<description>[\s\S]*)$/u as NamedRegExp<
-  LocalCaptureNames["grammar-property.PROPERTY_TAIL"]
->;
 /** Captures the content of a quoted property syntax descriptor. */
 const QUOTED_PROPERTY_SYNTAX: RegExp = /^(['"])(?<value>[\s\S]*)\1$/u;
-/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** One descriptor value and source range from a property header. */
 interface ParsedPropertyMetadata {
   tag: "syntax" | "inherits" | "initial";
@@ -91,15 +83,13 @@ export function applyCssProperty(
   const propertyName = parseCssDocPropertyName(rest);
   if (!propertyName) return;
   const metadata = cssPropertyMetadata(rest, configuration);
-  const propMatch = PROPERTY_TAIL.exec(metadata.header.slice(propertyName.authoredName.length));
-  if (!propMatch) return;
-  const authoredDescription = requiredCapture(propMatch.groups.description).trim();
+  const authoredDescription = metadata.header.slice(propertyName.authoredName.length).trim();
   const description = DESCRIPTION_MARKER.test(authoredDescription)
     ? authoredDescription.replace(DESCRIPTION_MARKER, "").trim()
     : "";
   doc.cssProperties.push({
     name: propertyName.canonicalName,
-    syntax: metadata.syntax ?? propMatch.groups.syntax,
+    syntax: metadata.syntax,
     ...(metadata.inherits === undefined ? {} : { inherits: metadata.inherits }),
     ...(metadata.initialValue === undefined ? {} : { initialValue: metadata.initialValue }),
     description: description ? description.trim() : undefined,

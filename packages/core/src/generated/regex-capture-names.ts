@@ -13,7 +13,6 @@ export interface CaptureNames {
   "element.ELEMENT_TAG": "name";
   "grammar-examples.HEADER": "labels";
   "grammar-headers.SELECTOR_ATTR_KEY": "name";
-  "grammar-property.PROPERTY_TAIL": "description" | "syntax";
   "grammar-property.QUOTED_PROPERTY_SYNTAX": "value";
   "grammar-structure.COLOC": "selector";
   "grammar-structure.SHORTHAND": "identifier";
