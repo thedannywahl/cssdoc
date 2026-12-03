@@ -10,7 +10,7 @@ import { createSidebars } from "../.vitepress/config/sidebar.ts";
 import { renderButtonExample } from "../.vitepress/data/button-example.data.ts";
 import lintReference from "../.vitepress/data/lint-rule-reference.data.ts";
 import patternReference from "../.vitepress/data/pattern-reference.data.ts";
-import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget.ts";
+import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
 
 /** Freezes the authored guides, generated API, dynamic reference data, and browser runtime. */
 export async function snapshotRelease(

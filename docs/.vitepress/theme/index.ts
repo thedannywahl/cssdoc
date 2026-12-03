@@ -7,7 +7,7 @@ import type { BannerThemeConfig } from "vitepress-plugin-banner";
 import DefaultTheme from "vitepress/theme";
 import { h } from "vue";
 
-import VitePressMermaid from "../plugins/vitepress-mermaid/index.vue";
+import VitePressMermaid from "../plugins/mermaid/index.vue";
 import DocArchive from "./DocArchive.vue";
 import DocNext from "./DocNext.vue";
 import HomeArchive from "./HomeArchive.vue";

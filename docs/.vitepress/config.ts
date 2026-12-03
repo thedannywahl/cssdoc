@@ -11,8 +11,8 @@ import llmstxt from "vitepress-plugin-llms";
 
 import { markdown } from "./config/markdown.ts";
 import { createSidebars } from "./config/sidebar.js";
-import { docsBundleBudget } from "./plugins/bundle-budget.js";
-import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
+import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
+import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
 import { docsVersions } from "./versions/versions-node.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still

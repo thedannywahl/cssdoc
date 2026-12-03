@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { build, type Plugin } from "vite-plus";
 import { expect, test } from "vite-plus/test";
 
-import { assertDocsChunkBudget, docsBundleBudget } from "./bundle-budget.js";
+import { assertDocsChunkBudget, docsBundleBudget } from "./bundle-budget/index.js";
 
 function virtualEntry(code: string): Plugin {
   return {

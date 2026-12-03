@@ -4,7 +4,7 @@ import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
 import type { UserConfig } from "vitepress";
 
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
-import { mermaidPlugin } from "../plugins/vitepress-mermaid/index.js";
+import { mermaidPlugin } from "../plugins/mermaid/index.js";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures a grammar production name from a rendered grammar line. */

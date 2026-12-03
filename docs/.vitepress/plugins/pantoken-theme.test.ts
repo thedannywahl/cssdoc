@@ -6,7 +6,7 @@ import postcss, { parse as parsePostcss } from "postcss";
 import { build, type Plugin } from "vite-plus";
 import { describe, expect, test } from "vite-plus/test";
 
-import { expandTheme, pruneTheme, pruneThemeBundle, themeCss } from "./pantoken-theme.js";
+import { expandTheme, pruneTheme, pruneThemeBundle, themeCss } from "./pantoken-theme/index.js";
 
 const SVG_DATA = /data:image\/svg\+xml,(?<data>[^"]+)/gu;
 const CUSTOM_PROPERTY_REFERENCE = /var\((?<dependency>[^)]+)\)/gu;

@@ -783,8 +783,8 @@
     "ignore": [
       "scripts/**",
       "benchmarks/**",
-      "docs/.vitepress/plugins/bundle-budget.ts",
-      "docs/.vitepress/plugins/pantoken-theme.ts",
+      "docs/.vitepress/plugins/bundle-budget/index.ts",
+      "docs/.vitepress/plugins/pantoken-theme/index.ts",
     ],
   },
   "workspaces": {
