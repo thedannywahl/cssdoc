@@ -1,8 +1,7 @@
 /**
  * `@cssdoc/tmlanguage` — a TextMate injection grammar that highlights cssdoc doc-comment tags inside
- * CSS comments, the way TSDoc highlights JSDoc tags inside `/** … *\/` comments. It layers onto the host
- * CSS grammar's comment scope, so `@component`, `@modifier`, `@property`, `{@link …}`, the release
- * metadata tags, and custom properties light up wherever CSS is highlighted.
+ * CSS comments, the way TSDoc highlights JSDoc tags inside `/** … *\/` comments. It recognizes doc
+ * and directive comments before the host grammar.
  *
  * The grammar is built from the canonical tag vocabulary in `@cssdoc/spec` via
  * {@link buildInjectionGrammar}, so the tag list is defined exactly once. The default export is the
@@ -130,26 +129,37 @@ export function buildInjectionGrammar(): InjectionGrammar {
     name: "cssdoc",
     scopeName: "text.cssdoc",
     injectionSelector:
-      "L:comment.block.css - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc",
-    patterns: [
-      { include: "#directive-comment" },
-      { include: "#backtick-fence" },
-      { include: "#tilde-fence" },
-      { include: "#inline-code" },
-      { include: "#inline-tag" },
-      { include: "#record-tag" },
-      { include: "#modifier-tag" },
-      { include: "#part-tag" },
-      { include: "#property-tag" },
-      { include: "#ref-tag" },
-      { include: "#member-tag" },
-      { include: "#state-tag" },
-      { include: "#scope-tag" },
-      { include: "#structure-tag" },
-      { include: "#block-tag" },
-      { include: "#custom-property" },
-    ],
+      "L:source.css - comment - string, L:source.scss - comment - string, L:source.less - comment - string",
+    patterns: [{ include: "#doc-comment" }, { include: "#directive-outer" }],
     repository: {
+      "directive-outer": {
+        name: "comment.block.cssdoc",
+        begin: `/\\*(?=[ \\t]*(?:cssdoc-${CSSDOC_DIRECTIVE_KIND.source}|$))`,
+        end: String.raw`\*/`,
+        patterns: [{ include: "#directive-comment" }],
+      },
+      "doc-comment": {
+        name: "comment.block.documentation.cssdoc",
+        begin: String.raw`/\*\*(?!/)`,
+        end: String.raw`\*/`,
+        patterns: [
+          { include: "#backtick-fence" },
+          { include: "#tilde-fence" },
+          { include: "#inline-code" },
+          { include: "#inline-tag" },
+          { include: "#record-tag" },
+          { include: "#modifier-tag" },
+          { include: "#part-tag" },
+          { include: "#property-tag" },
+          { include: "#ref-tag" },
+          { include: "#member-tag" },
+          { include: "#state-tag" },
+          { include: "#scope-tag" },
+          { include: "#structure-tag" },
+          { include: "#block-tag" },
+          { include: "#custom-property" },
+        ],
+      },
       ...inlineRules(),
       ...recordRules(),
       ...valueRules(),

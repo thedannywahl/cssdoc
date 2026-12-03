@@ -2,58 +2,78 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "cssdoc",
   "scopeName": "text.cssdoc",
-  "injectionSelector": "L:comment.block.css - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.scss - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc, L:comment.block.less - markup.fenced_code.block.cssdoc - markup.inline.raw.cssdoc - meta.directive.reason.cssdoc",
+  "injectionSelector": "L:source.css - comment - string, L:source.scss - comment - string, L:source.less - comment - string",
   "patterns": [
     {
-      "include": "#directive-comment"
+      "include": "#doc-comment"
     },
     {
-      "include": "#backtick-fence"
-    },
-    {
-      "include": "#tilde-fence"
-    },
-    {
-      "include": "#inline-code"
-    },
-    {
-      "include": "#inline-tag"
-    },
-    {
-      "include": "#record-tag"
-    },
-    {
-      "include": "#modifier-tag"
-    },
-    {
-      "include": "#part-tag"
-    },
-    {
-      "include": "#property-tag"
-    },
-    {
-      "include": "#ref-tag"
-    },
-    {
-      "include": "#member-tag"
-    },
-    {
-      "include": "#state-tag"
-    },
-    {
-      "include": "#scope-tag"
-    },
-    {
-      "include": "#structure-tag"
-    },
-    {
-      "include": "#block-tag"
-    },
-    {
-      "include": "#custom-property"
+      "include": "#directive-outer"
     }
   ],
   "repository": {
+    "directive-outer": {
+      "name": "comment.block.cssdoc",
+      "begin": "/\\*(?=[ \\t]*(?:cssdoc-(?:disable-next-line|disable-line|disable|enable|expect-error)\\b|$))",
+      "end": "\\*/",
+      "patterns": [
+        {
+          "include": "#directive-comment"
+        }
+      ]
+    },
+    "doc-comment": {
+      "name": "comment.block.documentation.cssdoc",
+      "begin": "/\\*\\*(?!/)",
+      "end": "\\*/",
+      "patterns": [
+        {
+          "include": "#backtick-fence"
+        },
+        {
+          "include": "#tilde-fence"
+        },
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#inline-tag"
+        },
+        {
+          "include": "#record-tag"
+        },
+        {
+          "include": "#modifier-tag"
+        },
+        {
+          "include": "#part-tag"
+        },
+        {
+          "include": "#property-tag"
+        },
+        {
+          "include": "#ref-tag"
+        },
+        {
+          "include": "#member-tag"
+        },
+        {
+          "include": "#state-tag"
+        },
+        {
+          "include": "#scope-tag"
+        },
+        {
+          "include": "#structure-tag"
+        },
+        {
+          "include": "#block-tag"
+        },
+        {
+          "include": "#custom-property"
+        }
+      ]
+    },
     "backtick-fence": {
       "name": "markup.fenced_code.block.cssdoc",
       "begin": "^(?!.*\\*\\/)(?:[ \\t]*\\*[ \\t]?)?[ \\t]{0,3}(`{3,})[^`]*$",

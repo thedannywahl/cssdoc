@@ -225,6 +225,7 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
 test.each([
   "/* cssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
   "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",
+  "/*\ncssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
 ])("directives highlight scoped tags separately from reasons", async (code) => {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
@@ -250,9 +251,50 @@ test.each([
   }
 });
 
+test.each(["css", "scss", "less"] as const)(
+  "only doc comments highlight cssdoc tags in %s",
+  async (lang) => {
+    const highlighter = await createHighlighter({
+      langs: [cssdocGrammar, lang],
+      themes: ["github-light"],
+    });
+    try {
+      const code = [
+        "/* @component hidden; /** @component nested; see @media print */",
+        "/** @component visible */",
+        "/* cssdoc-disable missing-summary */",
+      ].join("\n");
+      const lines = highlighter.codeToTokensBase(code, {
+        lang,
+        theme: "github-light",
+        includeExplanation: "scopeName",
+      });
+      const hasTag = (line: number) =>
+        lines[line].some((token) =>
+          token.explanation?.some((part) =>
+            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+          ),
+        );
+      expect(hasTag(0)).toBe(false);
+      expect(hasTag(1)).toBe(true);
+      expect(
+        lines[2].some(
+          (token) =>
+            token.content.includes("cssdoc-disable") &&
+            token.explanation?.some((part) =>
+              part.scopes.some((scope) => scope.scopeName === "keyword.control.directive.cssdoc"),
+            ),
+        ),
+      ).toBe(true);
+    } finally {
+      highlighter.dispose();
+    }
+  },
+);
+
 test("is a well-formed injection grammar", () => {
   expect(grammar.scopeName).toBe("text.cssdoc");
-  expect(grammar.injectionSelector).toContain("comment.block.css");
+  expect(grammar.injectionSelector).toContain("source.css");
   expect(Array.isArray(grammar.patterns)).toBe(true);
   expect(grammar.patterns.length).toBeGreaterThan(0);
 });
