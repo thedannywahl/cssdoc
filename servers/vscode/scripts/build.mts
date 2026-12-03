@@ -64,6 +64,7 @@ await build({
   alias: {
     "css-tree": cssTreeBundle,
     "css-tree/tokenizer": cssTreeBundle,
+    "css-tree/utils": cssTreeBundle,
   },
   outfile: "dist/server.mjs",
 });
