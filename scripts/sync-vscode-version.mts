@@ -1,47 +1,61 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
-import { docsReleaseEntry, releaseChannel } from "./release-version.mts";
+import { compareReleases, releaseChannel } from "./release-version.mts";
 
 /** Validates the bundled language server's package version. */
 const PackageVersion = type({ version: "string" });
 /** Validates the fields owned by the extension release hook. */
 const ExtensionManifest = type({ version: "string", "cssdoc?": { serverVersion: "string" } });
+/** Valid release tags, excluding build metadata that cssdoc doesn't publish. */
+const Semver = type("string.semver");
 
-/** Reads the stored Marketplace allocation for a preview or the npm version for a stable release. */
-function extensionVersion(
-  entry: ReturnType<typeof parseDocsVersions>["versions"][string],
-  serverVersion: string,
-): string {
-  if (!releaseChannel(serverVersion).prerelease) {
+/** Derives the Marketplace allocation from the stable and prerelease Git tags. */
+function extensionVersion(root: string, serverVersion: string): string {
+  const channel = releaseChannel(serverVersion);
+  if (!channel.prerelease) {
     if (BigInt(serverVersion.split(".")[2]) >= 1000n) {
       throw new Error("Stable VS Code patch versions must be below the reserved preview range");
     }
     return serverVersion;
   }
-  if (!entry.vscode || entry.vscode.serverVersion !== serverVersion) {
-    throw new Error(`Missing VS Code preview allocation for ${serverVersion}`);
+  const output = execFileSync("git", ["tag", "--list", "v*"], { cwd: root, encoding: "utf8" });
+  const versions = output
+    .split("\n")
+    .filter((tag) => tag.startsWith("v"))
+    .map((tag) => tag.slice(1))
+    .filter((version) => Semver.allows(version) && !version.includes("+"));
+  const stable = versions
+    .filter(
+      (version) =>
+        !releaseChannel(version).prerelease && compareReleases(version, serverVersion) < 0,
+    )
+    .toSorted(compareReleases)
+    .at(-1);
+  if (!stable) {
+    throw new Error(`No earlier stable release tag for VS Code preview ${serverVersion}`);
   }
-  return entry.vscode.version;
+  const count = versions.filter((version) => {
+    const tag = releaseChannel(version);
+    return (
+      tag.line === channel.line &&
+      tag.prerelease !== "" &&
+      compareReleases(version, serverVersion) < 0
+    );
+  }).length;
+  return `${releaseChannel(stable).line}.${1000 + count}`;
 }
 
 /** Synchronizes the Marketplace version and bundled server version from the prepared release. */
 export function syncVsCodeVersion(root: string, check = false): void {
-  const registry = parseDocsVersions(
-    readFileSync(join(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
-  );
   const { version: serverVersion } = PackageVersion.assert(
     JSON.parse(readFileSync(join(root, "servers/language-server/package.json"), "utf8")),
   );
-  const entry = docsReleaseEntry(registry, serverVersion);
-  if (entry === undefined || entry.release !== serverVersion) {
-    throw new Error(`Docs release does not match language server version ${serverVersion}`);
-  }
-  const version = extensionVersion(entry, serverVersion);
+  const version = extensionVersion(root, serverVersion);
   const path = join(root, "servers/vscode/package.json");
   const manifest = ExtensionManifest.assert(JSON.parse(readFileSync(path, "utf8")));
   if (check) {

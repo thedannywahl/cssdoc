@@ -31,17 +31,8 @@ test("prereleases advance next without replacing current or archived versions", 
   expect(beta.versions["1.0.0"]).toMatchObject({
     release: "1.0.0-beta.1",
     npmTag: "preview",
-    vscode: { version: "0.20.1001", serverVersion: "1.0.0-beta.1" },
   });
-  expect(alpha.versions["1.0.0"].vscode).toEqual({
-    version: "0.20.1000",
-    serverVersion: "1.0.0-alpha.1",
-  });
-  const rc = advanceDocsVersion(beta, "1.0.0-rc.1");
-  expect(rc.versions["1.0.0"].vscode).toEqual({
-    version: "0.20.1002",
-    serverVersion: "1.0.0-rc.1",
-  });
+  expect(advanceDocsVersion(beta, "1.0.0-rc.1").versions["1.0.0"].release).toBe("1.0.0-rc.1");
   expect(current.versions["1.0.0"]).toBeUndefined();
   expect(() => advanceDocsVersion(beta, "1.0.0-beta.1", "preview")).toThrow("already next");
 });
@@ -58,30 +49,7 @@ test("stable promotion removes next, retains old current, and freezes the promot
   });
   expect(stable.versions).not.toHaveProperty("1.0.0");
   expect(stable.versions["0.20"]).toEqual(current.versions["0.20"]);
-  const nextCycle = advanceDocsVersion(stable, "1.1.0-beta.1");
-  expect(nextCycle.versions["1.1.0"].vscode).toEqual({
-    version: "1.0.1000",
-    serverVersion: "1.1.0-beta.1",
-  });
-});
-
-test("refuses to infer a missing stored preview allocation", () => {
-  const preview = advanceDocsVersion(current, "1.0.0-beta.1");
-  delete preview.versions["1.0.0"].vscode;
-  expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow(
-    "Missing stored VS Code preview version",
-  );
-});
-
-test.each([
-  ["0.19.1000", "doesn't match"],
-  ["0.20.999", "Invalid stored"],
-  ["0.20.1e3", "Invalid stored"],
-  ["0.20.9007199254740991", "exhausted"],
-])("rejects invalid stored VS Code preview allocation %s", (version, error) => {
-  const preview = advanceDocsVersion(current, "1.0.0-beta.1");
-  preview.versions["1.0.0"].vscode.version = version;
-  expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow(error);
+  expect(advanceDocsVersion(stable, "1.1.0-beta.1").next).toBe("1.1.0");
 });
 
 test("stable patches update one line, and direct minors and majors rotate current", () => {
@@ -139,7 +107,7 @@ test("rejects regressions while allowing patch previews beside current", () => {
   expect(patched.versions[patched.next]).toEqual(preview.versions[preview.next]);
   expect(patched.versions["0.20"].release).toBe("0.20.2");
   const nextBeta = advanceDocsVersion(patched, "1.0.0-beta.11");
-  expect(nextBeta.versions[nextBeta.next].vscode.version).toBe("0.20.1001");
+  expect(nextBeta.versions[nextBeta.next].release).toBe("1.0.0-beta.11");
   expect(() => advanceDocsVersion(preview, "0.21.0")).toThrow("release branch");
   const laterPatchPreview = advanceDocsVersion(current, "0.20.3-beta.1");
   const earlierPatch = advanceDocsVersion(laterPatchPreview, "0.20.2");

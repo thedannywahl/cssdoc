@@ -75,6 +75,9 @@ Releases must move forward from current. A stable patch on the current line may 
 preview; other releases must also move forward from next. Cut stable patches from the current
 release branch with its matching code and `docs/next/` authoring sources, and carry the newer
 registry entry forward without merging its preview sources into the release branch.
+VS Code preview versions use the latest earlier stable tag's major/minor and a patch starting at
+1000, incremented for each earlier prerelease tag on the candidate line. Fetch all tags before
+preparing a release; the bundled language-server version remains the package release version.
 If publication succeeds but tag synchronization fails, rerun
 `node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
 newer `next` versions before making changes and verifies each package afterward.

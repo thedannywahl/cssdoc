@@ -124,38 +124,6 @@ function docsVersionKey(
   return candidate.prerelease ? "next" : state.latest;
 }
 
-/** Validates the stored Marketplace allocation before incrementing it. */
-function storedPreviewPatch(
-  previous: DocsReleaseState["versions"][string],
-  stableLine: string,
-): number {
-  if (!previous.vscode || previous.vscode.serverVersion !== previous.release) {
-    throw new Error("Missing stored VS Code preview version for next release");
-  }
-  const components = previous.vscode.version.split(".");
-  if (components.length !== 3 || `${components[0]}.${components[1]}` !== stableLine) {
-    throw new Error("Stored VS Code preview version doesn't match the current stable line");
-  }
-  const patch = Number(components[2]);
-  if (!NUMERIC_IDENTIFIER.test(components[2]) || !Number.isSafeInteger(patch) || patch < 1000) {
-    throw new Error("Invalid stored VS Code preview version");
-  }
-  return patch;
-}
-
-/** Allocates the next Marketplace preview version from the previously stored allocation. */
-function previewEditorVersion(
-  state: DocsReleaseState,
-  candidate: ReturnType<typeof releaseChannel>,
-): { version: string; serverVersion: string } {
-  const stable = releaseChannel(state.versions[state.latest].release);
-  const previous = state.next ? state.versions[state.next] : undefined;
-  const priorPatch = previous ? storedPreviewPatch(previous, stable.line) : 999;
-  const patch = priorPatch + 1;
-  if (!Number.isSafeInteger(patch)) throw new TypeError("VS Code preview version exhausted");
-  return { version: `${stable.line}.${patch}`, serverVersion: candidate.version };
-}
-
 /** Retains an unrelated newer preview while preparing a stable patch. */
 function retainNewerPreview(state: DocsReleaseState, candidate: ReturnType<typeof releaseChannel>) {
   return (
@@ -167,7 +135,6 @@ function retainNewerPreview(state: DocsReleaseState, candidate: ReturnType<typeo
 
 /** Builds the metadata for one published documentation version. */
 function versionEntry(
-  state: DocsReleaseState,
   candidate: ReturnType<typeof releaseChannel>,
   key: string,
 ): DocsReleaseState["versions"][string] {
@@ -175,7 +142,6 @@ function versionEntry(
     release: candidate.version,
     label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
     npmTag: candidate.npmTag,
-    ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };
 }
 
@@ -189,7 +155,7 @@ export function advanceDocsVersion(
   assertReleaseProgress(state, candidate);
   const versions = structuredClone(state.versions);
   const key = docsVersionKey(state, candidate);
-  versions[key] = versionEntry(state, candidate, key);
+  versions[key] = versionEntry(candidate, key);
   const preserveNext = retainNewerPreview(state, candidate);
   if (state.next && state.next !== key && !preserveNext) delete versions[state.next];
   if (candidate.prerelease) {

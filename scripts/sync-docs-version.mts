@@ -146,7 +146,6 @@ function prepareDocsRelease(
   }
   if (
     active.npmTag !== channel.npmTag ||
-    active.vscode?.serverVersion !== version ||
     compareReleases(version, state.versions[state.latest].release) <= 0
   ) {
     throw new Error(`Invalid prepared preview ${version}`);
