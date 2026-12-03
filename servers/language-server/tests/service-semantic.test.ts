@@ -3,13 +3,21 @@ import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
-import { offsetAt, positionAt } from "../src/service-utils.ts";
+import { offsetAt, positionAt, positionMapper } from "../src/service-utils.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 test("position and offset conversion agree on mixed line endings", () => {
   const text = "one\rtwo\r\nthree\nfour";
   for (const offset of [0, 4, 9, 15, text.length]) {
     expect(offsetAt(text, positionAt(text, offset))).toBe(offset);
+  }
+});
+
+test("reusable position mapping agrees at every mixed-line-ending offset", () => {
+  const text = "one\rtwo\r\nthree\nfour\r\n";
+  const position = positionMapper(text);
+  for (let offset = 0; offset <= text.length; offset++) {
+    expect(position(offset)).toEqual(positionAt(text, offset));
   }
 });
 

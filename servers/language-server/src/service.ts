@@ -74,6 +74,7 @@ import {
   hostForLanguageId,
   offsetAt,
   positionAt,
+  positionMapper,
 } from "./service-utils.ts";
 
 export type {
@@ -730,12 +731,12 @@ export class CssDocLanguageService {
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     const projected = host ? projectCss(text, { host }) : text;
     const { configuration } = this.scopeForPath(path);
+    const position = positionMapper(text);
     return [
-      ...semanticDirectiveTokens(text, projected),
-      ...semanticDocCommentTokens(text, projected, configuration),
+      ...semanticDirectiveTokens(text, projected, position),
+      ...semanticDocCommentTokens(position, projected, configuration),
     ];
   }
-
   /**
    * Inlay hints for custom property metadata inline in CSS rules.
    * Shows property syntax, default values, and other metadata.

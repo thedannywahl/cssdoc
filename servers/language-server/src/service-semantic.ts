@@ -1,8 +1,7 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
 import { highlightDirectives, highlightDocComment } from "@cssdoc/providers";
 
-import type { LspSemanticToken } from "./service-types.ts";
-import { positionAt } from "./service-utils.ts";
+import type { LspPosition, LspSemanticToken } from "./service-types.ts";
 
 export type { LspSemanticToken } from "./service-types.ts";
 
@@ -45,13 +44,13 @@ function semanticHighlightModifiers(highlight: DocHighlight): number {
 
 /** Converts one documentation highlight into an LSP semantic token. */
 function semanticHighlightToken(
-  text: string,
+  positionAt: (offset: number) => LspPosition,
   blockStart: number,
   highlight: DocHighlight,
 ): LspSemanticToken | undefined {
   if (highlight.role === "code") return undefined;
   const isTag = highlight.role === "inlineTag" || highlight.role === "blockTag";
-  const position = positionAt(text, blockStart + highlight.start + (isTag ? 1 : 0));
+  const position = positionAt(blockStart + highlight.start + (isTag ? 1 : 0));
   return {
     line: position.line,
     startCharacter: position.character,
@@ -62,9 +61,13 @@ function semanticHighlightToken(
 }
 
 /** Converts cssdoc directive highlights into semantic tokens. */
-export function semanticDirectiveTokens(text: string, projected: string): LspSemanticToken[] {
+export function semanticDirectiveTokens(
+  text: string,
+  projected: string,
+  positionAt: (offset: number) => LspPosition,
+): LspSemanticToken[] {
   return highlightDirectives(projected, true).flatMap((directive) =>
-    semanticDirectiveRange(text, directive),
+    semanticDirectiveRange(text, directive, positionAt),
   );
 }
 
@@ -72,13 +75,14 @@ export function semanticDirectiveTokens(text: string, projected: string): LspSem
 function semanticDirectiveRange(
   text: string,
   directive: ReturnType<typeof highlightDirectives>[number],
+  positionAt: (offset: number) => LspPosition,
 ): LspSemanticToken[] {
   const tokenType = semanticDirectiveType(directive.role);
   const tokens: LspSemanticToken[] = [];
   for (let cursor = directive.start; cursor < directive.end;) {
     const newline = text.indexOf("\n", cursor);
     const end = newline === -1 ? directive.end : Math.min(newline, directive.end);
-    const position = positionAt(text, cursor);
+    const position = positionAt(cursor);
     const length = end - cursor - (end > cursor && text[end - 1] === "\r" ? 1 : 0);
     if (length > 0) {
       tokens.push({
@@ -104,7 +108,7 @@ function semanticDirectiveType(
 
 /** Converts all highlights in one comment into semantic tokens. */
 function semanticCommentTokens(
-  text: string,
+  positionAt: (offset: number) => LspPosition,
   blockText: string,
   blockStart: number,
   configuration: CssDocConfiguration | undefined,
@@ -112,7 +116,7 @@ function semanticCommentTokens(
   const tokens: LspSemanticToken[] = [];
   const highlights = highlightDocComment(blockText, configuration);
   for (const highlight of highlights) {
-    const token = semanticHighlightToken(text, blockStart, highlight);
+    const token = semanticHighlightToken(positionAt, blockStart, highlight);
     if (token) tokens.push(token);
   }
   return tokens;
@@ -120,13 +124,13 @@ function semanticCommentTokens(
 
 /** Collects semantic tokens from every doc comment in a document. */
 export function semanticDocCommentTokens(
-  text: string,
+  positionAt: (offset: number) => LspPosition,
   projected: string,
   configuration: CssDocConfiguration | undefined,
 ): LspSemanticToken[] {
   const tokens: LspSemanticToken[] = [];
   for (const block of projected.matchAll(SEMANTIC_DOC_COMMENT)) {
-    tokens.push(...semanticCommentTokens(text, block[0], block.index ?? 0, configuration));
+    tokens.push(...semanticCommentTokens(positionAt, block[0], block.index ?? 0, configuration));
   }
   return tokens;
 }

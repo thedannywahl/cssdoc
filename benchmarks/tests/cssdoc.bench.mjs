@@ -26,6 +26,7 @@ import {
 import { createIndex, indexFromEntries } from "../../packages/index/dist/index.mjs";
 import { lintCssDocs } from "../../packages/lint-core/dist/index.mjs";
 import { highlightDocComment } from "../../packages/providers/dist/index.mjs";
+import { CssDocLanguageService } from "../../servers/language-server/dist/index.mjs";
 import {
   BENCHMARK_LOOKUPS_PER_BATCH,
   BENCHMARK_SAMPLING,
@@ -245,6 +246,15 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("semantic tokens scale across a large document", async ({ bench }) => {
+  const service = new CssDocLanguageService();
+  const css = makeCssFixture(1000);
+  expect(service.semanticTokens(css).length).toBeGreaterThan(1000);
+  await bench(workloads.semanticTokens1000Records, () => service.semanticTokens(css)).run(
+    BENCHMARK_SAMPLING,
+  );
 });
 
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {

@@ -29,6 +29,7 @@ export const BENCHMARK_WORKLOADS = {
   corpusParseMarkdown: "corpus-parse-markdown",
   scenarioProjectLoad: "scenario-project-load",
   cliLint300Files: "cli-lint-300-files",
+  semanticTokens1000Records: "semantic-tokens-1000-records",
   scalingValid128: "scaling-valid-128",
   scalingValid1024: "scaling-valid-1024",
   scalingValid8192: "scaling-valid-8192",
