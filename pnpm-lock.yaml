@@ -1437,9 +1437,6 @@ importers:
       '@cssdoc/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@cssdoc/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@cssdoc/lint-core':
         specifier: workspace:*
         version: link:../../packages/lint-core
