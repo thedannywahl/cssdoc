@@ -38,3 +38,15 @@ test("inlay hints ignore non-CSS content in embedded documents", () => {
   expect(hints).toHaveLength(1);
   expect(hints[0].position.line).toBe(2);
 });
+
+test("inlay hints require a complete var name argument", () => {
+  const css = `/** @component card */
+.card {
+  color: var(--tone extra);
+  border-color: var(--tone /* comment */, var(--tone));
+}
+@property --tone { syntax: "<color>"; inherits: false; initial-value: red; }`;
+  const service = new CssDocLanguageService(createIndex(css));
+  const hints = service.inlayHints(css);
+  expect(hints.map(({ position }) => position.line)).toEqual([3, 3]);
+});

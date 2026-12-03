@@ -10,6 +10,13 @@ export interface CustomPropertyReferenceSite {
   start: number;
 }
 
+/** Identifies a CSS var function token. */
+function isVarFunction(css: string, type: number, start: number, end: number): boolean {
+  return (
+    type === tokenTypes.Function && ident.decode(css.slice(start, end - 1)).toLowerCase() === "var"
+  );
+}
+
 /**
  * Finds the first argument of each CSS `var()` function, excluding strings and comments.
  *
@@ -19,15 +26,18 @@ export interface CustomPropertyReferenceSite {
 export function customPropertyReferenceSites(css: string): CustomPropertyReferenceSite[] {
   const sites: CustomPropertyReferenceSite[] = [];
   let expectsName = false;
+  let candidate: CustomPropertyReferenceSite | undefined;
   tokenize(css, (type, start, end) => {
-    if (expectsName && (type === tokenTypes.WhiteSpace || type === tokenTypes.Comment)) return;
+    if (type === tokenTypes.WhiteSpace || type === tokenTypes.Comment) return;
+    if (candidate) {
+      if (type === tokenTypes.Comma || type === tokenTypes.RightParenthesis) sites.push(candidate);
+      candidate = undefined;
+    }
     if (expectsName && type === tokenTypes.Ident) {
       const name = ident.decode(css.slice(start, end));
-      if (name.startsWith("--")) sites.push({ name, start });
+      if (name.startsWith("--")) candidate = { name, start };
     }
-    expectsName =
-      type === tokenTypes.Function &&
-      ident.decode(css.slice(start, end - 1)).toLowerCase() === "var";
+    expectsName = isVarFunction(css, type, start, end);
   });
   return sites;
 }
