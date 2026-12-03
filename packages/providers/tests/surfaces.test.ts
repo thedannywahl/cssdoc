@@ -774,8 +774,8 @@ test("lintModel flags @ref values that have no matching annotation legend row", 
   cardIndex.entries[0].refs.push({ ref: "named" });
   const diagnostics = lintModel(cardIndex).filter((d) => d.rule === "unknown-annotation-ref");
   expect(diagnostics.map((d) => d.message)).toEqual([
-    '@ref 2 has no matching annotation legend entry in "card".',
-    '@ref named has no matching annotation legend entry in "card".',
+    '@ref 2 has no matching annotation in "card".',
+    '@ref named has no matching annotation in "card".',
   ]);
 });
 

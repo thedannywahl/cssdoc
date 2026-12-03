@@ -122,7 +122,7 @@ function duplicateRecordDiagnostics(info: RecordInfo, context: RecordModelContex
   return result;
 }
 
-/** Reports references without a matching annotation legend entry. */
+/** Reports references without a matching annotation. */
 function annotationRefDiagnostics(info: RecordInfo): Diagnostic[] {
   const refs = info.entry.refs ?? [];
   if (refs.length === 0) return [];
@@ -135,7 +135,7 @@ function annotationRefDiagnostics(info: RecordInfo): Diagnostic[] {
       warn({
         aspect: "record",
         rule: "unknown-annotation-ref",
-        message: `${AT_CHAR}ref ${refId} has no matching annotation legend entry in "${info.entry.name}".`,
+        message: `${AT_CHAR}ref ${refId} has no matching annotation in "${info.entry.name}".`,
         record: info.entry.name,
         span: info.span,
       }),
