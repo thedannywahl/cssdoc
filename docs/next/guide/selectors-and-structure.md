@@ -51,8 +51,11 @@ key in the model) follows these rules:
 | `@part [data-slot="action"] {@as action} — <desc>` | `action`    | `[data-slot="action"]`         |
 
 The last form uses `{@as action}` to override the documentation name without changing the selector.
-For a selector whose final compound contains classes, the first class supplies the part name; pseudo
-classes and later state classes don't become part of that name.
+For a selector whose final compound contains a single CSS-derived part class, that class supplies the
+part name regardless of class order. If the compound matches multiple derived parts, cssdoc doesn't
+attach the prose to either part. The `ambiguous-surface` diagnostic reports identifiable conflicts,
+but an alias with additional state classes can obscure a conflict. Use a selector that identifies one
+part. When no derived part matches, the first class supplies the name.
 
 The `surface-not-found` lint rule checks the stored selector (not the derived name) against the
 stylesheet, so `@part [data-slot="action"]` needs a matching selector in the record's CSS.

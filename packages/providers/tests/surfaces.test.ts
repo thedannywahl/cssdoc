@@ -163,6 +163,76 @@ test("a compound part declaration covers its CSS-derived class without prose", (
   ).toEqual([]);
 });
 
+test("a compound part declaration identifies the CSS-derived class regardless of class order", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .active.card__icon - The icon.
+ */
+.card {}
+.active.card__icon {}`);
+  expect(indexed.records[0].entry.parts).toEqual([
+    expect.objectContaining({ name: "card__icon", description: "The icon." }),
+  ]);
+});
+
+test("an explicit part alias retains its prose when another class precedes the CSS-derived part", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .active.card__icon {@as glyph} - The icon.
+ */
+.card {}
+.active.card__icon {}`);
+  expect(indexed.records[0].entry.parts).toEqual([
+    expect.objectContaining({ name: "glyph", description: "The icon." }),
+  ]);
+});
+
+test.each(["", " {@as combined}"])(
+  "a compound part with multiple CSS-derived classes%s reports ambiguity without assigning prose",
+  (alias) => {
+    const indexed = createIndex(`/** @component card - A card.
+ * @part .card__icon.card__label${alias} - Ambiguous.
+ */
+.card {}
+.card__icon.card__label {}`);
+    expect(indexed.records[0].entry.parts).toEqual([
+      expect.objectContaining({ name: "card__icon" }),
+      expect.objectContaining({ name: "card__label" }),
+    ]);
+    expect(indexed.records[0].entry.parts.every(({ description }) => !description)).toBe(true);
+    expect(lintModel(indexed)).toContainEqual(
+      expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
+    );
+  },
+);
+
+test("part identity ignores classes in ancestor compounds and repeated class selectors", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .card__label > .card__icon.card__icon - The icon.
+ */
+.card {}
+.card__label {}
+.card__label > .card__icon.card__icon {}`);
+  expect(indexed.records[0].entry.parts).toContainEqual(
+    expect.objectContaining({ name: "card__icon", description: "The icon." }),
+  );
+  expect(lintModel(indexed)).not.toContainEqual(
+    expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
+  );
+});
+
+test("reports a compound ambiguity when an individual part has an explicit alias", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .card__icon {@as glyph} - Icon.
+ * @part .card__icon.card__label - Ambiguous.
+ */
+.card {}
+.card__icon {}
+.card__label {}
+.card__icon.card__label {}`);
+  expect(lintModel(indexed)).toContainEqual(
+    expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
+  );
+});
+
 test("@part host selectors match CSS with equivalent functional spacing", () => {
   const indexed = createIndex(`/** @component card - A card.
  * @part :host(.icon) {@as host-icon} - The host icon.

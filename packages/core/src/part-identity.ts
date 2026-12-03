@@ -5,17 +5,17 @@ import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
 import { finalSelectorCompound } from "./structure-boundaries.ts";
 
-/** Reads the first class after the last combinator without visiting nested selector functions. */
-function finalCompoundClass(ast: Extract<CssNode, { type: "Selector" }>): string | undefined {
+/** Reads classes after the last combinator without visiting nested selector functions. */
+function finalCompoundClasses(ast: Extract<CssNode, { type: "Selector" }>): string[] {
   const nodes = ast.children.toArray();
   const lastCombinator = nodes.findLastIndex((node) => node.type === "Combinator");
-  const firstClass = nodes.slice(lastCombinator + 1).find((node) => node.type === "ClassSelector");
-  return firstClass?.type === "ClassSelector" ? ident.decode(firstClass.name) : undefined;
+  return nodes
+    .slice(lastCombinator + 1)
+    .flatMap((node) => (node.type === "ClassSelector" ? [ident.decode(node.name)] : []));
 }
 
-/** Returns the first class in a subject's final compound, or its existing non-class name. */
-export function selectorPartName(selector: string): string {
-  const fallback = deriveSelectorName(finalSelectorCompound(selector) || selector);
+/** Returns the class identities in a selector's final compound. */
+export function selectorPartClassNames(selector: string): string[] {
   try {
     const ast = parse(selector, {
       context: "selector",
@@ -23,12 +23,25 @@ export function selectorPartName(selector: string): string {
         throw error;
       },
     });
-    if (ast.type !== "Selector") return fallback;
-    return finalCompoundClass(ast) ?? fallback;
+    return ast.type === "Selector" ? finalCompoundClasses(ast) : [];
   } catch (error) {
-    if (error instanceof SyntaxError) return fallback;
+    if (error instanceof SyntaxError) return [];
     throw error;
   }
+}
+
+/** Finds distinct CSS-derived part names in a selector's final compound. */
+export function selectorPartCandidates(
+  selector: string,
+  names: Pick<ReadonlySet<string>, "has">,
+): string[] {
+  return [...new Set(selectorPartClassNames(selector))].filter((name) => names.has(name));
+}
+
+/** Returns the first class in a subject's final compound, or its existing non-class name. */
+export function selectorPartName(selector: string): string {
+  const fallback = deriveSelectorName(finalSelectorCompound(selector) || selector);
+  return selectorPartClassNames(selector)[0] ?? fallback;
 }
 
 /** Parses a part header using CSS selector identity while retaining explicit aliases. */

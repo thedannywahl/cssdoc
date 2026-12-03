@@ -53,6 +53,7 @@ import {
   entryConsumedTokens,
   applyWrapperDescriptions,
 } from "./parse/surfaces.ts";
+import { selectorPartCandidates } from "./part-identity.ts";
 import { segmentCssDocRecords } from "./record-segments.ts";
 import {
   createSelectorSubjectMatcher,
@@ -223,15 +224,29 @@ function buildEntry(
   return assembleEntry(name, selectedDoc, acc, source);
 }
 
-/** Keeps the last annotation for a unique CSS-backed selector, not an ambiguous name. */
-function selectUniqueSurfaceDeclarations(
-  doc: ParsedDoc,
-  acc: Collected,
+/** Resolves a part declaration against its CSS-derived candidates. */
+function reconcilePartDeclaration(
+  authored: DocSurfaceDeclaration,
+  partNames: Pick<ReadonlySet<string>, "has">,
+): DocSurfaceDeclaration | undefined {
+  if (authored.kind !== "part") return authored;
+  const candidates = selectorPartCandidates(authored.selector, partNames);
+  if (candidates.length > 1) return undefined;
+  return candidates.length === 1 && authored.explicitName === undefined
+    ? { ...authored, name: candidates[0] }
+    : authored;
+}
+
+/** Groups declarations by their resolved documentation names. */
+function surfaceDeclarationGroups(
+  declarations: readonly DocSurfaceDeclaration[],
+  partNames: Pick<ReadonlySet<string>, "has">,
   matcher: ModifierMatcher,
-  matchSurface: SelectorSubjectMatcher,
-): ParsedDoc {
+): Map<string, DocSurfaceDeclaration[]> {
   const groups = new Map<string, DocSurfaceDeclaration[]>();
-  for (const declaration of doc.surfaceDeclarations) {
+  for (const authored of declarations) {
+    const declaration = reconcilePartDeclaration(authored, partNames);
+    if (!declaration) continue;
     const name =
       declaration.kind === "modifier"
         ? matcher.normalizeMember(declaration.name)
@@ -241,16 +256,30 @@ function selectUniqueSurfaceDeclarations(
     group.push(declaration);
     groups.set(key, group);
   }
+  return groups;
+}
+
+/** Keeps the last annotation for a unique CSS-backed selector, not an ambiguous name. */
+function selectUniqueSurfaceDeclarations(
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  matchSurface: SelectorSubjectMatcher,
+): ParsedDoc {
+  const groups = surfaceDeclarationGroups(doc.surfaceDeclarations, acc.parts, matcher);
   const selected: ParsedDoc = {
     ...doc,
     modifiers: new Map(doc.modifiers),
     modifierSelectors: new Map(doc.modifierSelectors),
-    parts: new Map(doc.parts),
-    partSelectors: new Map(doc.partSelectors),
+    parts: new Map(),
+    partSelectors: new Map(),
     wrappers: new Map(doc.wrappers),
     wrapperSelectors: new Map(doc.wrapperSelectors),
   };
   for (const group of groups.values()) {
+    if (group[0].kind === "part") {
+      for (const declaration of group) storeSurfaceDeclaration(selected, declaration);
+    }
     selectSurfaceGroup(group, selected, acc, matcher, matchSurface);
   }
   return selected;
@@ -387,7 +416,9 @@ function storeSurfaceDeclaration(doc: ParsedDoc, declaration: DocSurfaceDeclarat
   const descriptions = declaration.kind === "part" ? doc.parts : doc.wrappers;
   const selectors = declaration.kind === "part" ? doc.partSelectors : doc.wrapperSelectors;
   descriptions.set(declaration.name, declaration.description);
-  if (declaration.selector !== `.${declaration.name}`) {
+  if (declaration.selector === `.${declaration.name}`) {
+    selectors.delete(declaration.name);
+  } else {
     selectors.set(declaration.name, declaration.selector);
   }
 }

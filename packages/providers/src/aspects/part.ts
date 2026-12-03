@@ -1,4 +1,4 @@
-import { splitAstPartArg } from "@cssdoc/core";
+import { selectorPartClassNames, splitAstPartArg } from "@cssdoc/core";
 import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -74,38 +74,66 @@ function partSelectorDefined(info: RecordInfo, selector: string): boolean {
   );
 }
 
+/** Reports a compound that identifies more than one CSS-derived part. */
+function ambiguousPartDiagnostic(
+  info: RecordInfo,
+  selector: string,
+  span: Diagnostic["span"],
+): Diagnostic | undefined {
+  const classes = new Set(selectorPartClassNames(selector));
+  const candidates = info.entry.parts.filter(
+    (part) =>
+      classes.has(part.name) ||
+      (part.selector !== undefined &&
+        selectorPartClassNames(part.selector).length > 0 &&
+        matchSelectorSubject(part.selector, [selector], "part") === "found"),
+  );
+  if (candidates.length < 2) return undefined;
+  return warn({
+    aspect: "part",
+    rule: "ambiguous-surface",
+    tag: "part",
+    message: `Documented part "${selector}" matches multiple CSS-derived parts.`,
+    record: info.entry.name,
+    span,
+  });
+}
+
+/** Checks one authored part selector against its CSS-backed surfaces. */
+function authoredPartDiagnostic(
+  info: RecordInfo,
+  { name, selector, span }: ReturnType<typeof authoredPartDeclarations>[number],
+): Diagnostic | undefined {
+  const subjectStatus = validateSelectorMemberSubject(selector, "part");
+  if (subjectStatus === "unsupported") return undefined;
+  const location = span ?? info.authoredPartLines.get(name) ?? info.span;
+  if (subjectStatus === "invalid") {
+    return warn({
+      aspect: "part",
+      rule: "invalid-surface-subject",
+      tag: "part",
+      message: `Invalid @part subject ${JSON.stringify(selector)}.`,
+      record: info.entry.name,
+      span: location,
+    });
+  }
+  if (partSelectorDefined(info, selector)) return ambiguousPartDiagnostic(info, selector, location);
+  return warn({
+    aspect: "part",
+    rule: "surface-not-found",
+    tag: "part",
+    message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
+    record: info.entry.name,
+    span: location,
+  });
+}
+
 /** Reports authored part selectors absent from the record's CSS. */
 function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
-  const result: Diagnostic[] = [];
-  for (const { name, selector, span } of authoredPartDeclarations(info)) {
-    const subjectStatus = validateSelectorMemberSubject(selector, "part");
-    if (subjectStatus === "unsupported") continue;
-    if (subjectStatus === "invalid") {
-      result.push(
-        warn({
-          aspect: "part",
-          rule: "invalid-surface-subject",
-          tag: "part",
-          message: `Invalid @part subject ${JSON.stringify(selector)}.`,
-          record: info.entry.name,
-          span: span ?? info.authoredPartLines.get(name) ?? info.span,
-        }),
-      );
-      continue;
-    }
-    if (partSelectorDefined(info, selector)) continue;
-    result.push(
-      warn({
-        aspect: "part",
-        rule: "surface-not-found",
-        tag: "part",
-        message: `Documented part "${selector}" of "${info.entry.name}" is not defined by any selector.`,
-        record: info.entry.name,
-        span: span ?? info.authoredPartLines.get(name) ?? info.span,
-      }),
-    );
-  }
-  return result;
+  return authoredPartDeclarations(info).flatMap((declaration) => {
+    const diagnostic = authoredPartDiagnostic(info, declaration);
+    return diagnostic ? [diagnostic] : [];
+  });
 }
 
 /** Checks documented part descriptions and configured naming conventions. */

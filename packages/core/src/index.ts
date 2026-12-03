@@ -27,7 +27,7 @@
 // Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
 export { parseDocComment } from "./full-grammar.ts";
-export { splitAstPartArg } from "./part-identity.ts";
+export { selectorPartClassNames, splitAstPartArg } from "./part-identity.ts";
 export {
   containsStyleRule,
   isCssDocComment,

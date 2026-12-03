@@ -26,7 +26,7 @@ import type {
   StructureNode,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
-import { selectorPartName } from "../part-identity.ts";
+import { selectorPartCandidates, selectorPartName } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import { queryKey, supportsKey } from "../query-normalization.ts";
 import { parseReference } from "../reference.ts";
@@ -292,6 +292,14 @@ function mergeExistingPart(
   if (selector && !existing.selector) existing.selector = selector;
 }
 
+/** Finds the CSS-derived identity behind an authored part or alias. */
+function partNameForMerge(part: string, selector: string | undefined, acc: Collected): string {
+  if (!selector) return part;
+  const candidates = selectorPartCandidates(selector, acc.parts);
+  if (candidates.length === 1) return candidates[0];
+  return acc.parts.has(part) ? part : selectorPartName(selector);
+}
+
 /** Merge one authored part's prose and selector with any AST-derived part record. */
 function mergePartDescription(
   part: string,
@@ -301,7 +309,7 @@ function mergePartDescription(
   inlineMode: InlineCommentMode,
   matchSurface: SelectorSubjectMatcher,
 ): void {
-  const derivedName = selector ? selectorPartName(selector) : part;
+  const derivedName = partNameForMerge(part, selector, acc);
   const existing = acc.parts.get(derivedName);
   if (derivedName !== part && acc.parts.has(part)) return;
   const subject = selector ?? `.${part}`;
