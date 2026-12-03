@@ -298,3 +298,53 @@ export function mergeInheritedEntry(
   inheritProse(copy, entry, inherited, configuration, providerId);
   return copy;
 }
+
+/** Resolves transitive record documentation inheritance without manufacturing CSS surfaces. */
+export function resolveDocumentationInheritance(
+  entries: readonly CssDocEntry[],
+  configuration: CssDocConfiguration,
+): CssDocEntry[] {
+  const entriesByName = new Map<string, CssDocEntry[]>();
+  for (const entry of entries) {
+    const matches = entriesByName.get(entry.name) ?? [];
+    matches.push(entry);
+    entriesByName.set(entry.name, matches);
+  }
+  const resolved = new Map<CssDocEntry, CssDocEntry | undefined>();
+  const resolving = new Set<CssDocEntry>();
+
+  const resolve = (entry: CssDocEntry): CssDocEntry | undefined => {
+    if (resolved.has(entry)) return resolved.get(entry);
+    if (resolving.has(entry)) return undefined;
+    if (!entry.extends?.trim()) {
+      resolved.set(entry, entry);
+      return entry;
+    }
+    resolving.add(entry);
+    const inherited = inheritanceBase(entry, entriesByName, resolve);
+    resolving.delete(entry);
+    if (!inherited) {
+      resolved.set(entry, undefined);
+      return undefined;
+    }
+
+    const copy = mergeInheritedEntry(entry, inherited, configuration);
+    resolved.set(entry, copy);
+    return copy;
+  };
+
+  return entries.map((entry) => resolve(entry) ?? entry);
+}
+
+/** Resolves an unambiguous inheritance source. */
+function inheritanceBase(
+  entry: CssDocEntry,
+  entriesByName: ReadonlyMap<string, CssDocEntry[]>,
+  resolve: (entry: CssDocEntry) => CssDocEntry | undefined,
+): CssDocEntry | undefined {
+  const source = entry.extends?.trim();
+  if (!source) return undefined;
+  const bases = entriesByName.get(source) ?? [];
+  if (bases.length !== 1 || bases[0].name === entry.name) return undefined;
+  return resolve(bases[0]);
+}
