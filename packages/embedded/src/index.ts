@@ -45,7 +45,6 @@ import {
   QUOTE_SINGLE_CHAR,
 } from "@cssdoc/regex";
 
-import { maskComments } from "./comments.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 
@@ -497,26 +496,30 @@ function htmlRawTextEnd(source: string, start: number, closing: RegExp): number 
  */
 function scanHtml(src: string): { regions: Region[] } {
   const regions: Region[] = [];
-  const maskedSource = maskComments(src);
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const open = /<(?<tag>style|script)(?=[\s/>])(?<attributes>[^>]*)>/giu as NamedRegExp<
+  const open = /<!--|<(?<tag>style|script)(?=[\s/>])(?<attributes>[^>]*)>/giu as NamedRegExp<
     LocalCaptureNames["index.open"]
   >;
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const closeTag = /<\/style(?=[\s/>])/giu;
   const closeScript = /<\/script(?=[\s/>])/giu;
-  let m = open.exec(maskedSource);
+  let m = open.exec(src);
   while (m) {
-    const contentStart = m.index + m[0].length;
     const tag = m.groups.tag?.toLowerCase();
-    if (!tag) throw new Error("HTML opener is missing its tag capture");
+    if (!tag) {
+      const end = src.indexOf("-->", open.lastIndex);
+      open.lastIndex = end === -1 ? src.length : end + 3;
+      m = open.exec(src);
+      continue;
+    }
+    const contentStart = m.index + m[0].length;
     const closing = tag === "script" ? closeScript : closeTag;
-    const end = htmlRawTextEnd(maskedSource, contentStart, closing);
+    const end = htmlRawTextEnd(src, contentStart, closing);
     if (tag === "style") {
       regions.push(htmlStyleRegion(m.groups.attributes, contentStart, end));
     }
     open.lastIndex = end;
-    m = open.exec(maskedSource);
+    m = open.exec(src);
   }
   return { regions };
 }

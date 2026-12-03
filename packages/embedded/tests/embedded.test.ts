@@ -537,6 +537,14 @@ test("HTML projection ignores style markup inside scripts without skipping real 
   ]);
 });
 
+test("script raw text containing HTML comment syntax does not hide later styles", () => {
+  const source = `<script><!-- <style>.fake {}</style></script>
+<style>/** @component real */ .real {}</style>`;
+  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
+    "real",
+  ]);
+});
+
 test("an unclosed container fence stops when its container ends", () => {
   const source = "> ```css\n> .inside {}\noutside\n```css\n.after {}\n```\n";
   expect(extractCssBlocks(source, { host: "markdown" }).map(({ css }) => css)).toEqual([
