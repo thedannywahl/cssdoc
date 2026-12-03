@@ -56,6 +56,50 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   expect(result?.violations).toEqual([]);
 });
 
+test.each([
+  ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
+  ["card.scss", "", ""],
+  ["card.less", "", ""],
+])("lintFiles supports %s and preserves source locations", (filename, prefix, suffix) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), configJson({ rules: { "missing-summary": "error" } }));
+    writeFileSync(
+      join(dir, filename),
+      `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
+    );
+    const [result] = lintFiles([filename], dir);
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({
+        rule: "missing-summary",
+        line: prefix ? 3 : 1,
+        severity: "error",
+      }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--fix edits embedded CSS without changing its host", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-fix-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), configJson({ rules: { "missing-summary": "error" } }));
+    const file = join(dir, "card.vue");
+    writeFileSync(
+      file,
+      "<template><div>Hi</div></template>\n<style>\n/** @component card */\n.card {}\n</style>\n",
+    );
+    const result = runLint({ globs: ["card.vue"], cwd: dir, fix: true });
+    expect(readFileSync(file, "utf8")).toBe(
+      "<template><div>Hi</div></template>\n<style>\n/** @component card - TODO. */\n.card {}\n</style>\n",
+    );
+    expect(result.exitCode).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles applies inherited rule resets and matching file overrides", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-rule-reset-"));
   try {

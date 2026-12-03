@@ -40,6 +40,8 @@
     "@clack/prompts": "catalog:",
     "@commander-js/extra-typings": "catalog:",
     "@cssdoc/config": "workspace:*",
+    "@cssdoc/dialects": "workspace:*",
+    "@cssdoc/embedded": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "commander": "catalog:"

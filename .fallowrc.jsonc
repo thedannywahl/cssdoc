@@ -592,7 +592,7 @@
           "spec",
         ],
       },
-      { "from": "cli", "allow": ["config", "index", "lint-core"] },
+      { "from": "cli", "allow": ["config", "index", "dialects", "embedded", "lint-core"] },
       {
         "from": "markdown",
         "allow": [

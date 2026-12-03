@@ -992,6 +992,12 @@ importers:
       '@cssdoc/config':
         specifier: workspace:*
         version: link:../config
+      '@cssdoc/dialects':
+        specifier: workspace:*
+        version: link:../dialects
+      '@cssdoc/embedded':
+        specifier: workspace:*
+        version: link:../embedded
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../index

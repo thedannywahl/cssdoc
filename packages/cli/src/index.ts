@@ -9,6 +9,8 @@ import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
+import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
+import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
 import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
@@ -188,13 +190,20 @@ export function lintFiles(
       return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
     let source = readFileSync(file, "utf8");
-    let violations = lintCssDocs(source, optionsForSource());
+    const lint = (text: string): Violation[] => {
+      const host = detectEmbeddedHost(file);
+      const embeddedOptions = { filename: file, host };
+      const css = host ? projectCss(text, embeddedOptions) : text;
+      const dialect = host ? projectionDialect(text, embeddedOptions) : dialectForFilename(file);
+      return lintCssDocs(css, { ...optionsForSource(), parse: resolveParser(dialect) });
+    };
+    let violations = lint(source);
     if (options.fix) {
       const fixed = applyFixes(source, violations);
       if (fixed !== source) {
         writeFileSync(file, fixed);
         source = fixed;
-        violations = lintCssDocs(source, optionsForSource());
+        violations = lint(source);
       }
     }
     return { file: relative(cwd, file), violations };
