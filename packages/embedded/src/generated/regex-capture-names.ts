@@ -2,11 +2,11 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "index.JSX_CLASS": "expression";
+  "class-usage.JSX_CLASS": "expression";
+  "class-usage.STATIC_CLASS": "doubleValue" | "quoted" | "singleValue";
+  "class-usage.SVELTE_CLASS": "name";
+  "class-usage.TAG": "attributes" | "name";
+  "class-usage.VUE_BOUND": "doubleValue" | "quoted" | "singleValue";
   "index.LANG_ATTRIBUTE": "language";
-  "index.STATIC_CLASS": "doubleValue" | "quoted" | "singleValue";
-  "index.SVELTE_CLASS": "name";
-  "index.TAG": "attributes" | "name";
-  "index.VUE_BOUND": "doubleValue" | "quoted" | "singleValue";
   "index.open": "attributes";
 }
