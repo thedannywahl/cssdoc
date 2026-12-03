@@ -226,7 +226,35 @@ test("the source server applies workspace settings and registers watchers", asyn
   }
 }, 15_000);
 
-test("the source server ignores pushed settings and retains initialization options", async () => {
+test("the source server warns about invalid pushed settings", async () => {
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const messages: string[] = [];
+  client.onNotification("window/logMessage", (params: { message: string }) => {
+    messages.push(params.message);
+  });
+  client.listen();
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-invalid-settings-"));
+  try {
+    await client.sendRequest("initialize", { processId: null, rootUri: null, capabilities: {} });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("workspace/didChangeConfiguration", { settings: "invalid" });
+    await vi.waitFor(() =>
+      expect(
+        messages.some((message) => message.includes("Client settings must be an object")),
+      ).toBe(true),
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("the source server layers pushed settings over initialization options", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
   const file = join(dir, "card.css");
   const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
@@ -259,7 +287,7 @@ test("the source server ignores pushed settings and retains initialization optio
     );
     expect(hover.contents.kind).toBe("plaintext");
     expect(hover.contents.value).toContain("A card.");
-    expect(hover.contents.value).not.toContain("Full-only remarks.");
+    expect(hover.contents.value).toContain("Full-only remarks.");
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {

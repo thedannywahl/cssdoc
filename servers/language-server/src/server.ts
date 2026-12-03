@@ -51,6 +51,7 @@ import {
   discoverConfigDirectories,
   parseClientSettings,
   parseInitializationOptions,
+  parsePushedSettings,
 } from "./workspace.ts";
 
 /** Connects LSP requests and workspace events to the shared CSSDoc language service. */
@@ -668,6 +669,25 @@ class LanguageServer {
     if (!this.workspaceRoots.includes(path)) this.workspaceRoots.push(path);
   }
 
+  /**
+   * Refreshes settings on change. Clients with configuration requests are asked again; clients
+   * without them push their settings in the notification, layered over initialization options.
+   */
+  private registerDidChangeConfiguration(): void {
+    this.connection.onDidChangeConfiguration(({ settings }: { settings: unknown }) => {
+      if (this.supportsConfiguration) {
+        void this.requestConfiguration();
+        return;
+      }
+      const pushed = parsePushedSettings(settings, (message) =>
+        this.connection.console.warn(message),
+      );
+      if (pushed === undefined) return;
+      this.clientSettings = pushed;
+      this.scheduleRefresh(true, undefined, true);
+    });
+  }
+
   private readonly documentClosed = (uri: string): void => {
     this.cancelValidation(uri);
     this.hoverFilters.delete(uri);
@@ -750,9 +770,7 @@ class LanguageServer {
   listen(): void {
     this.registerInitialize();
     this.registerInitialized();
-    this.connection.onDidChangeConfiguration(() => {
-      void this.requestConfiguration();
-    });
+    this.registerDidChangeConfiguration();
     this.registerDocuments();
     registerFeatures(this.connection, this.documents, this.service, {
       rootFor: this.rootFor,

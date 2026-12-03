@@ -5,8 +5,8 @@ features through LSP. It uses `@cssdoc/providers` and serves the VS Code and Zed
 
 The server reads editor settings through `workspace/configuration`, scoped to each workspace folder.
 Clients that support dynamic registration send configuration-change notifications so the server can
-refresh those settings. Clients without configuration requests can use initialization options instead;
-the server doesn't read settings pushed in change notifications.
+refresh those settings. Clients without configuration requests can pass initialization options and
+push changed settings in configuration-change notifications, which apply on top of those options.
 
 <!-- cssdoc-docs-link -->
 

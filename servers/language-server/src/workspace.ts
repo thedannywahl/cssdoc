@@ -124,6 +124,27 @@ function editorSettings(value: unknown, settings: ClientSettings): void {
 }
 
 /**
+ * Read the settings a client pushes in `workspace/didChangeConfiguration`.
+ *
+ * @param settings - The notification's `settings` payload, with cssdoc options under `cssdoc`.
+ * @param warn - Receives a message when the payload or a setting has an invalid shape.
+ * @returns Settings supplied by the client, or `undefined` when they're invalid.
+ */
+export function parsePushedSettings(
+  settings: unknown,
+  warn: (message: string) => void,
+): ClientSettings | undefined {
+  try {
+    if (settings === null || settings === undefined) return {};
+    if (!isRecord(settings)) throw new TypeError("Client settings must be an object");
+    return parseClientSettings(settings.cssdoc);
+  } catch (error) {
+    warn(`Cannot load cssdoc client settings: ${String(error)}`);
+    return undefined;
+  }
+}
+
+/**
  * Translate a client's `cssdoc` configuration section into server options.
  *
  * @param value - The configuration section returned by the client.
