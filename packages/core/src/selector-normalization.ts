@@ -333,6 +333,87 @@ export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKe
 /** Result of matching an authored subject against a record's CSS selectors. */
 export type SelectorSubjectMatch = "found" | "missing" | "unavailable";
 
+/** Matches subjects against a fixed set of CSS selectors. */
+export type SelectorSubjectMatcher = (
+  subject: string,
+  kind: SelectorMemberKind,
+) => SelectorSubjectMatch;
+
+/** Indexes selector windows once per member kind and subject width. */
+export function createSelectorSubjectMatcher(selectors: readonly string[]): SelectorSubjectMatcher {
+  let parsed: ReturnType<typeof parseSelectorLists> | undefined;
+  const indexes = new Map<string, { keys: Set<string>; unavailable: boolean }>();
+  return (subject, kind) => {
+    const key = selectorKey(subject, kind);
+    if (key.status !== "valid") return "unavailable";
+    const ast = parse(key.key, { context: "selector" });
+    if (ast.type !== "Selector") return "unavailable";
+    const width = ast.children.size;
+    const indexKey = `${kind}:${width}`;
+    let index = indexes.get(indexKey);
+    if (!index) {
+      parsed ??= parseSelectorLists(selectors);
+      index = indexSelectorWindows(parsed.selectors, kind, width, parsed.unavailable);
+      indexes.set(indexKey, index);
+    }
+    return index.keys.has(key.key) ? "found" : index.unavailable ? "unavailable" : "missing";
+  };
+}
+
+/** Parses the source selectors once for an indexed matcher. */
+function parseSelectorLists(selectors: readonly string[]): {
+  selectors: Array<Extract<CssNode, { type: "Selector" }>>;
+  unavailable: boolean;
+} {
+  const parsed: Array<Extract<CssNode, { type: "Selector" }>> = [];
+  let unavailable = false;
+  for (const selector of selectors) {
+    try {
+      const ast = parse(selector, {
+        context: "selectorList",
+        onParseError(error) {
+          throw error;
+        },
+      });
+      walk(ast, (node) => {
+        if (node.type === "PseudoClassSelector" && node.name.toLowerCase() === "not") {
+          return walk.skip;
+        }
+        if (node.type === "Selector") parsed.push(node);
+        return undefined;
+      });
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      unavailable = true;
+    }
+  }
+  return { selectors: parsed, unavailable };
+}
+
+/** Builds all normalized windows for one kind and width. */
+function indexSelectorWindows(
+  selectors: ReadonlyArray<Extract<CssNode, { type: "Selector" }>>,
+  kind: SelectorMemberKind,
+  width: number,
+  initiallyUnavailable: boolean,
+): { keys: Set<string>; unavailable: boolean } {
+  const keys = new Set<string>();
+  let unavailable = initiallyUnavailable;
+  for (const selector of selectors) {
+    const nodes = selector.children.toArray();
+    for (let start = 0; start + width <= nodes.length; start++) {
+      const candidate = nodes
+        .slice(start, start + width)
+        .map((node) => generate(node))
+        .join("");
+      const key = selectorKey(candidate, kind);
+      if (key.status === "valid") keys.add(key.key);
+      if (key.status === "unsupported") unavailable = true;
+    }
+  }
+  return { keys, unavailable };
+}
+
 /** Compares consecutive selector nodes with an authored normalized subject. */
 function selectorContainsKey(
   selector: Extract<CssNode, { type: "Selector" }>,

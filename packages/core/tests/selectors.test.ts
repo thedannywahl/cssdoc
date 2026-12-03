@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
+import { createSelectorSubjectMatcher } from "../src/selector-normalization.ts";
 import { matchSelectorSubject, selectorKey } from "../src/selectors.ts";
 
 test.each([
@@ -16,6 +17,26 @@ test.each([
   [".icon", [".button["], "part", "unavailable"],
 ] as const)("matches %s against CSS selector ASTs", (subject, selectors, kind, expected) => {
   expect(matchSelectorSubject(subject, selectors, kind)).toBe(expected);
+});
+
+test("indexed matching preserves selector and unsupported-syntax semantics", () => {
+  const selectors = [
+    ".button:not(.hidden):is(.active, .ready)",
+    ".button > .icon:hover",
+    ".button[data-size=big]",
+    ".broken[",
+  ];
+  const indexed = createSelectorSubjectMatcher(selectors);
+  for (const [subject, kind] of [
+    [".hidden", "part"],
+    [".active", "part"],
+    [".button > .icon", "part"],
+    ['[data-size="big"]', "modifier"],
+    [".absent", "part"],
+    ["[broken=", "modifier"],
+  ] as const) {
+    expect(indexed(subject, kind)).toBe(matchSelectorSubject(subject, selectors, kind));
+  }
 });
 
 test("cached selector identities retain kind and aren't changed by callers", () => {

@@ -57,6 +57,28 @@ function makeCssFixture(recordCount) {
   }).join("\n\n");
 }
 
+function makeSelectorSurfaceFixture(count) {
+  const docs = Array.from(
+    { length: count },
+    (_, i) =>
+      ` * @part .bench__part-${i} - Part ${i}.\n * @modifier .bench--mod-${i} - Modifier ${i}.`,
+  ).join("\n");
+  const rules = Array.from(
+    { length: count },
+    (_, i) => `.bench__part-${i} { color: red; }\n.bench.bench--mod-${i} { color: blue; }`,
+  ).join("\n");
+  return `/**\n * @component bench - Benchmark record.\n${docs}\n */\n.bench {}\n${rules}`;
+}
+
+test("selector surfaces scale within a single record", async ({ bench }) => {
+  const css = makeSelectorSurfaceFixture(300);
+  const entries = parseCssDocs(css);
+  expect(entries).toHaveLength(1);
+  expect(entries[0].parts).toHaveLength(300);
+  expect(entries[0].modifiers).toHaveLength(300);
+  await bench(workloads.selectorSurfaces300, () => parseCssDocs(css)).run(BENCHMARK_SAMPLING);
+});
+
 const fixtures = [
   { name: "small", count: 1 },
   { name: "typical", count: 12 },

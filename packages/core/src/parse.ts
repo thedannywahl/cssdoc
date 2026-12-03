@@ -53,7 +53,11 @@ import {
   applyWrapperDescriptions,
 } from "./parse-surfaces.ts";
 import { segmentCssDocRecords } from "./record-segments.ts";
-import { matchSelectorSubject, selectorKey } from "./selector-normalization.ts";
+import {
+  createSelectorSubjectMatcher,
+  selectorKey,
+  type SelectorSubjectMatcher,
+} from "./selector-normalization.ts";
 
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
@@ -196,11 +200,12 @@ function buildEntry(
     inlineMode,
     ownScopeEligible,
   });
-  const selectedDoc = selectUniqueSurfaceDeclarations(doc, acc, matcher);
-  mergeAuthoredModifiers(selectedDoc, acc, matcher, inlineMode);
+  const matchSurface = createSelectorSubjectMatcher(acc.selectors);
+  const selectedDoc = selectUniqueSurfaceDeclarations(doc, acc, matcher, matchSurface);
+  mergeAuthoredModifiers(selectedDoc, acc, matcher, inlineMode, matchSurface);
   mergeAuthoredRelationships(selectedDoc, acc, matcher);
   mergeAuthoredEffects(selectedDoc, acc, matcher);
-  mergePartDescriptions(selectedDoc, acc, inlineMode);
+  mergePartDescriptions(selectedDoc, acc, inlineMode, matchSurface);
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(selectedDoc, acc, inlineMode);
   mergeStateDescriptions(selectedDoc, acc);
@@ -218,6 +223,7 @@ function selectUniqueSurfaceDeclarations(
   doc: ParsedDoc,
   acc: Collected,
   matcher: ModifierMatcher,
+  matchSurface: SelectorSubjectMatcher,
 ): ParsedDoc {
   const groups = new Map<string, DocSurfaceDeclaration[]>();
   for (const declaration of doc.surfaceDeclarations) {
@@ -239,7 +245,9 @@ function selectUniqueSurfaceDeclarations(
     wrappers: new Map(doc.wrappers),
     wrapperSelectors: new Map(doc.wrapperSelectors),
   };
-  for (const group of groups.values()) selectSurfaceGroup(group, selected, acc, matcher);
+  for (const group of groups.values()) {
+    selectSurfaceGroup(group, selected, acc, matcher, matchSurface);
+  }
   return selected;
 }
 
@@ -255,17 +263,14 @@ function conflictsWithStructure(
   first: DocSurfaceDeclaration,
   identities: ReadonlySet<string>,
   doc: ParsedDoc,
-  acc: Collected,
+  matchSurface: SelectorSubjectMatcher,
 ): boolean {
   const roots = [
     ...(doc.structure ?? []),
     ...(doc.structureVariants ?? []).flatMap((variant) => variant.nodes),
   ];
   return structureSelectorOccurrences(roots).some(({ name, selector }) => {
-    if (
-      name !== first.name ||
-      matchSelectorSubject(selector, acc.selectors, "wrapper") !== "found"
-    ) {
+    if (name !== first.name || matchSurface(selector, "wrapper") !== "found") {
       return false;
     }
     const key = selectorKey(selector, "wrapper");
@@ -280,8 +285,9 @@ function conflictsWithNamedSurface(
   doc: ParsedDoc,
   acc: Collected,
   matcher: ModifierMatcher,
+  matchSurface: SelectorSubjectMatcher,
 ): boolean {
-  if (first.kind === "wrapper") return conflictsWithStructure(first, identities, doc, acc);
+  if (first.kind === "wrapper") return conflictsWithStructure(first, identities, doc, matchSurface);
   const existing =
     first.kind === "modifier"
       ? acc.modifiers.get(matcher.normalizeMember(first.name))
@@ -305,11 +311,10 @@ function selectSurfaceGroup(
   selected: ParsedDoc,
   acc: Collected,
   matcher: ModifierMatcher,
+  matchSurface: SelectorSubjectMatcher,
 ): void {
   const backed = group.filter(
-    (item) =>
-      matchSelectorSubject(surfaceDeclarationSelector(item, matcher), acc.selectors, item.kind) ===
-      "found",
+    (item) => matchSurface(surfaceDeclarationSelector(item, matcher), item.kind) === "found",
   );
   const identities = new Set(
     backed.flatMap((item) => {
@@ -319,7 +324,7 @@ function selectSurfaceGroup(
   );
   if (
     identities.size > 1 ||
-    conflictsWithNamedSurface(group[0], identities, selected, acc, matcher)
+    conflictsWithNamedSurface(group[0], identities, selected, acc, matcher, matchSurface)
   ) {
     for (const item of group) removeSurfaceDeclaration(selected, item);
   } else if (group.length > 1 && backed.at(-1)) {

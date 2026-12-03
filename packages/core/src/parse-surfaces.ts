@@ -36,6 +36,7 @@ import {
   modifiersMatchingSelector,
   scopeKey,
   selectorKey,
+  type SelectorSubjectMatcher,
 } from "./selector-normalization.ts";
 
 /**
@@ -186,11 +187,11 @@ function matchesAuthoredSurface(
   subject: string,
   explicitSelector: string | undefined,
   existingSelector: string | undefined,
-  selectors: string[],
+  matchSurface: SelectorSubjectMatcher,
   kind: "modifier" | "part",
 ): boolean {
   if (!explicitSelector && existingSelector) return true;
-  if (matchSelectorSubject(subject, selectors, kind) !== "found") return false;
+  if (matchSurface(subject, kind) !== "found") return false;
   return !existingSelector || matchSelectorSubject(existingSelector, [subject], kind) === "found";
 }
 
@@ -214,6 +215,7 @@ function mergeAuthoredModifier(
   acc: Collected,
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
+  matchSurface: SelectorSubjectMatcher,
 ): void {
   const modName = matcher.normalizeMember(authoredName);
   const selector = doc.modifierSelectors.get(authoredName);
@@ -225,7 +227,7 @@ function mergeAuthoredModifier(
   const existingSelector = existing
     ? (existing.selector ?? matcher.selectorFor(existing.name))
     : undefined;
-  if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "modifier")) {
+  if (!matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")) {
     return;
   }
   const documentation = modifierDocumentation(mdoc);
@@ -246,9 +248,10 @@ export function mergeAuthoredModifiers(
   acc: Collected,
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
+  matchSurface: SelectorSubjectMatcher,
 ): void {
   for (const authored of doc.modifiers) {
-    mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode);
+    mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode, matchSurface);
   }
 }
 
@@ -296,13 +299,14 @@ function mergePartDescription(
   selector: string | undefined,
   acc: Collected,
   inlineMode: InlineCommentMode,
+  matchSurface: SelectorSubjectMatcher,
 ): void {
   const derivedName = selector ? splitPartArg(selector).name : part;
   const existing = acc.parts.get(derivedName);
   if (derivedName !== part && acc.parts.has(part)) return;
   const subject = selector ?? `.${part}`;
   const existingSelector = existing ? (existing.selector ?? `.${existing.name}`) : undefined;
-  if (!matchesAuthoredSurface(subject, selector, existingSelector, acc.selectors, "part")) {
+  if (!matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "part")) {
     return;
   }
   if (!existing) {
@@ -318,9 +322,17 @@ export function mergePartDescriptions(
   doc: ParsedDoc,
   acc: Collected,
   inlineMode: InlineCommentMode,
+  matchSurface: SelectorSubjectMatcher,
 ): void {
   for (const [part, description] of doc.parts) {
-    mergePartDescription(part, description, doc.partSelectors.get(part), acc, inlineMode);
+    mergePartDescription(
+      part,
+      description,
+      doc.partSelectors.get(part),
+      acc,
+      inlineMode,
+      matchSurface,
+    );
   }
 }
 
