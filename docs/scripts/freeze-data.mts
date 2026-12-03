@@ -61,7 +61,13 @@ function resolveLoader(
 
 /** Identifies imports that would bind a frozen page to live workspace sources. */
 function isLiveImport(specifier: string, sourceFile: string, dataRoot: string): boolean {
-  if (specifier.startsWith("@cssdoc/") || specifier.includes(".vitepress/")) return true;
+  if (
+    specifier.startsWith("@cssdoc/") ||
+    specifier.startsWith("@/") ||
+    specifier.includes(".vitepress/")
+  ) {
+    return true;
+  }
   if (!specifier.startsWith(".")) return false;
   const authoringRoot = resolve(dataRoot, "../../next");
   const fromAuthoring = relative(authoringRoot, resolve(dirname(sourceFile), specifier));

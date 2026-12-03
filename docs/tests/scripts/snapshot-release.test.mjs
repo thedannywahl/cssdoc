@@ -194,6 +194,13 @@ test("propagates loader failures and rejects non-serializable results", async ()
         '<script setup>\nimport { parseCssDocs } from "@cssdoc/core";\n</script>',
       ),
     ).rejects.toThrow("Unresolved live import");
+    await expect(
+      freezer.freeze(
+        join(root, "guide.md"),
+        join(root, "release/guide.md"),
+        '<script setup>\nimport example from "@/examples/example";\n</script>',
+      ),
+    ).rejects.toThrow("Unresolved live import");
   } finally {
     disposeMdItInstance();
     rmSync(root, { recursive: true, force: true });
