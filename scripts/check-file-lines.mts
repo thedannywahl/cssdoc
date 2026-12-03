@@ -264,7 +264,13 @@ export function checkFileLineExceptions(
 ): void {
   const baseline = policy.overrides.filter(
     ({ files: patterns }) =>
-      JSON.stringify(patterns) === JSON.stringify(["**/tests/**", "**/*.test.*"]) ||
+      (patterns.includes("**/tests/**") &&
+        patterns.every(
+          (pattern) =>
+            pattern === "**/tests/**" ||
+            (pattern.startsWith("**/*") &&
+              (pattern.endsWith(".test.*") || pattern.endsWith(".spec.*"))),
+        )) ||
       JSON.stringify(patterns) === JSON.stringify(["**/generated/**"]),
   );
   for (const override of policy.overrides) {
@@ -285,7 +291,9 @@ function checkFileLineException(
     override.files.some((pattern) => matchesGlob(file, pattern)),
   );
   if (override.files.length !== 1 || matches.length !== 1 || override.files[0] !== matches[0]) {
-    throw new Error("A file-length exception must name exactly one tracked file.");
+    throw new Error(
+      `A file-length exception must name exactly one tracked file: ${override.files.join(", ")}.`,
+    );
   }
   const file = matches[0];
   const baseLimit = baseline.reduce(
