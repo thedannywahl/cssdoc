@@ -26,6 +26,30 @@ test("the docs build checks dead links", () => {
   expect(config.ignoreDeadLinks).toBe(false);
 });
 
+test("the site head includes each light and dark favicon variant", () => {
+  const icons = config.head.filter(
+    ([tag, attributes]) => tag === "link" && attributes.rel === "icon",
+  );
+  expect(icons.map(([, attributes]) => attributes.href)).toEqual([
+    "/favicon.ico",
+    "/favicon-light.ico",
+    "/favicon-light.png",
+    "/icon.svg",
+    "/favicon-dark.ico",
+    "/favicon-dark.png",
+    "/icon-dark.svg",
+  ]);
+  expect(icons[2][1]).toMatchObject({
+    media: "(prefers-color-scheme: light)",
+    sizes: "512x512",
+    type: "image/png",
+  });
+  expect(icons[6][1]).toMatchObject({
+    media: "(prefers-color-scheme: dark)",
+    type: "image/svg+xml",
+  });
+});
+
 test("current and preview docs use their own trees and workspace API routes", () => {
   expect(config.rewrites("docs/src/guide/playground.md")).toBe("0.20/guide/playground.md");
   expect(config.rewrites("docs/src/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(

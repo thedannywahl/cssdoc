@@ -3,6 +3,7 @@ import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
+import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
 import { pageMetadata } from "./config/seo.ts";
 import { createSidebars } from "./config/sidebar.js";
@@ -67,103 +68,7 @@ const config: VitepressConfigInterface & {
     ],
   },
   markdown,
-  head: [
-    ["link", { rel: "apple-touch-icon", href: `${base}favicon-light.png`, sizes: "512x512" }],
-    ["link", { rel: "icon", href: `${base}favicon.ico`, type: "image/x-icon" }],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: light)",
-        href: `${base}favicon-light.ico`,
-        type: "image/x-icon",
-      },
-    ],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: light)",
-        href: `${base}favicon-light.png`,
-        type: "image/png",
-        sizes: "512x512",
-      },
-    ],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: light)",
-        href: `${base}icon.svg`,
-        type: "image/svg+xml",
-      },
-    ],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: dark)",
-        href: `${base}favicon-dark.ico`,
-        type: "image/x-icon",
-      },
-    ],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: dark)",
-        href: `${base}favicon-dark.png`,
-        type: "image/png",
-        sizes: "512x512",
-      },
-    ],
-    [
-      "link",
-      {
-        rel: "icon",
-        media: "(prefers-color-scheme: dark)",
-        href: `${base}icon-dark.svg`,
-        type: "image/svg+xml",
-      },
-    ],
-    ["meta", { name: "author", content: "Danny Wahl" }],
-    [
-      "meta",
-      {
-        name: "keywords",
-        content:
-          "CSS, CSS documentation, doc comments, TSDoc, design tokens, linting, stylelint, language server, IntelliSense, VS Code",
-      },
-    ],
-    // Social-card defaults so cssdoc.dev links unfurl into rich previews (Slack, iMessage, X,
-    // LinkedIn, Discord, Facebook). Per-page title/description/url are layered on in transformHead.
-    ["meta", { property: "og:type", content: "website" }],
-    ["meta", { property: "og:site_name", content: "cssdoc" }],
-    ["meta", { property: "og:locale", content: "en_US" }],
-    ["meta", { property: "og:image", content: `${hostname}/og.png` }],
-    ["meta", { property: "og:image:width", content: "1200" }],
-    ["meta", { property: "og:image:height", content: "630" }],
-    ["meta", { property: "og:image:alt", content: "cssdoc — TSDoc, for CSS" }],
-    ["meta", { name: "twitter:card", content: "summary_large_image" }],
-    ["meta", { name: "twitter:site", content: "@thedannywahl" }],
-    ["meta", { name: "twitter:creator", content: "@thedannywahl" }],
-    ["meta", { name: "twitter:image", content: `${hostname}/og.png` }],
-    ["meta", { name: "twitter:image:alt", content: "cssdoc — TSDoc, for CSS" }],
-    // Schema.org structured data describing the site and its author.
-    [
-      "script",
-      { type: "application/ld+json" },
-      JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        name: "cssdoc",
-        url: hostname,
-        description,
-        image: `${hostname}/og.png`,
-        author: { "@type": "Person", name: "Danny Wahl", url: "https://iywahl.com" },
-      }),
-    ],
-  ],
+  head: siteHead(base, hostname, description),
   transformHead: pageMetadata(hostname),
   themeConfig: {
     banner: {
