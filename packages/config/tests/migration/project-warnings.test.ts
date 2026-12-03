@@ -1,4 +1,4 @@
-import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
@@ -130,6 +130,61 @@ test.each([
     expect(result.report.files[0]?.issues.some(({ reason }) => reason.includes(message))).toBe(
       true,
     );
+  });
+});
+
+test("reports an incomplete provider instead of guessing project references", () => {
+  withProject((root) => {
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["*.css"],
+        providers: [{ path: "./missing.json" }],
+      }),
+    );
+    writeFileSync(
+      join(root, "card.css"),
+      "/** @component card - Card.\n * @extends missing\n */\n.card {}",
+    );
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["card.css"],
+      sourceVersion: "0.20.x",
+    });
+    const issues = result.report.files[0]?.issues ?? [];
+    expect(issues.some(({ reason }) => reason.includes("Cannot check migrated project"))).toBe(
+      true,
+    );
+    expect(issues.some(({ reason }) => reason.includes("reference-not-found"))).toBe(false);
+  });
+});
+
+test("reviews files with their nearest project configuration", () => {
+  withProject((root) => {
+    mkdirSync(join(root, "nested"));
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      '{"configVersion":1,"sources":["*.css"],"rules":{"missing-summary":"off"}}',
+    );
+    writeFileSync(
+      join(root, "nested", "cssdoc.json"),
+      '{"configVersion":1,"sources":["*.css"],"rules":{"missing-summary":"warn"}}',
+    );
+    for (const path of ["card.css", "nested/card.css"]) {
+      writeFileSync(join(root, path), "/** @component card */\n.card {}");
+    }
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["card.css", "nested/card.css"],
+      sourceVersion: "0.20.x",
+    });
+    expect(
+      result.report.files[0]?.issues.some(({ reason }) => reason.includes("missing-summary")),
+    ).toBe(false);
+    expect(
+      result.report.files[1]?.issues.some(({ reason }) => reason.includes("missing-summary")),
+    ).toBe(true);
   });
 });
 
