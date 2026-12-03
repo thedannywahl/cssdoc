@@ -90,3 +90,40 @@ test.each([
 ])("checks modern values for %s: %s", (syntax, value, ok) => {
   expect(matchesSyntax(syntax, value)).toEqual({ ok, skipped: false });
 });
+
+test.each([
+  ["<url>", "url(foo.png)"],
+  ["<url>", 'url("foo.png")'],
+  ["<image>", "url(a.png)"],
+  ["<image>", "image-set(url(a.png) 1x)"],
+  ["<color>", "oklch(from red l c h)"],
+  ["<color>", "hsl(from red h s l / alpha)"],
+  ["<color>", "hwb(from red h w b)"],
+  ["<color>", "lab(from red l a b)"],
+  ["<color>", "oklab(from red l a b)"],
+  ["<color>", "lch(from red l c h)"],
+  ["<color>", "rgb(from red b g r)"],
+  ["<color>", "color(from red srgb r g b)"],
+  ["<color>", "color(from red xyz x y z / 0.5)"],
+  ["<color>", "oklch(from red calc(l + 0.1) c h)"],
+  ["<color>", "lab(from oklch(0.5 0.1 200) l a b)"],
+])("checks %s with %s and accepts it", (syntax, value) => {
+  expect(matchesSyntax(syntax, value)).toEqual({ ok: true, skipped: false });
+});
+
+test("rejects channel keywords outside relative color syntax", () => {
+  expect(matchesSyntax("<color>", "oklch(l c h)")).toEqual({ ok: false, skipped: false });
+  expect(matchesSyntax("<color>", "oklch(from red 1px c h)")).toEqual({
+    ok: false,
+    skipped: false,
+  });
+  expect(matchesSyntax("<color>", "rgb(from rgb(0 0 0) r g 5px)")).toEqual({
+    ok: false,
+    skipped: false,
+  });
+});
+
+test("still reports mismatches that don't involve an uncheckable function", () => {
+  expect(matchesSyntax("<length>", "rgb(0 0 0)")).toEqual({ ok: false, skipped: false });
+  expect(matchesSyntax("<color>", "10px")).toEqual({ ok: false, skipped: false });
+});

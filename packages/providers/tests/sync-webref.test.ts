@@ -41,3 +41,34 @@ test("rejects a missing registered-property syntax component", () => {
     }),
   ).toThrow("Missing webref property syntax component");
 });
+
+test("keeps css-tree's url, adds relative color forms, and lists placeholder functions", () => {
+  const files = generateWebref({
+    cssVersion: "1",
+    elementsVersion: "1",
+    elements: [],
+    css: {
+      types: PROPERTY_SYNTAX_COMPONENT_NAMES.map((name) => ({
+        name,
+        href: `https://example.test/${name}`,
+        ...(name === "color" ? { syntax: "<oklch()> | <pick()>" } : {}),
+        ...(name === "url" ? { syntax: "<url()>" } : {}),
+      })),
+      functions: [
+        {
+          name: "oklch()",
+          href: "https://example.test/oklch",
+          syntax: "oklch( [from <color>]? [<number> | none]{3} )",
+        },
+        { name: "pick()", href: "https://example.test/pick", syntax: "pick( <color> && tbd-fg )" },
+      ],
+    },
+  });
+  const syntax = files["packages/providers/src/generated/css-syntax.ts"];
+  expect(syntax).not.toMatch(/"url\(?\)?": /u);
+  expect(files["packages/providers/src/generated/css-spec-links.ts"]).toContain('"url": ');
+  expect(syntax).toContain(
+    '"oklch()": "[ oklch( [from <color>]? [<number> | none]{3} ) | oklch( from <color> [<number> | none | r | g | b | h | s | l | w | a | c | x | y | z | alpha]{3} ) ]"',
+  );
+  expect(syntax).toMatch(/UNVERIFIED_FUNCTIONS[^\n]*= \[\n {2}"pick"\n\]/u);
+});

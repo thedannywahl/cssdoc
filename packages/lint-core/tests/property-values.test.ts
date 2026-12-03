@@ -99,3 +99,13 @@ test("unknown-custom-property checks var() names in the configured namespaces on
   expect(lint(["acme"])).toEqual(["`--acme-missing` is not a documented custom property."]);
   expect(lint()).toEqual([]);
 });
+
+test("an unquoted url() initial-value matches <url> and <image>", () => {
+  const css = `
+@property --icon { syntax: "<url>"; inherits: false; initial-value: url(a.png); }
+@property --bg { syntax: "<image>"; inherits: false; initial-value: url(a.png); }
+.card { --icon: url(b.png); --bg: image-set(url(c.png) 1x); }
+`;
+  expect(only(css, "invalid-default-value")).toEqual([]);
+  expect(only(css, "invalid-property-value")).toEqual([]);
+});
