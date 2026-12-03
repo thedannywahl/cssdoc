@@ -39,6 +39,44 @@ test("reports invalid or missing migration state with stable codes without modif
   });
 });
 
+test("retains known fingerprints when a previously migrated file is missing", () => {
+  withProject((root) => {
+    const config = join(root, "cssdoc.json");
+    const options = { root, files: ["cssdoc.json"], sourceVersion: "0.20.x" as const };
+    writeFileSync(config, '{ "rules": {} }\n');
+    const first = migrateConfigFiles(options).report.files[0];
+    const migratedContent = readFileSync(config, "utf8");
+    rmSync(config);
+
+    const missing = migrateConfigFiles({ ...options, resume: true }).report.files[0];
+    expect(missing).toMatchObject({
+      status: "needs-review",
+      beforeSha256: first?.beforeSha256,
+      afterSha256: first?.afterSha256,
+    });
+    expect(missing?.issues.map(({ code }) => code)).toContain("file-missing");
+
+    writeFileSync(config, migratedContent);
+    writeFileSync(
+      join(root, "resolution.json"),
+      JSON.stringify({
+        path: "cssdoc.json",
+        resolvedIssueIds: missing?.issues.map(({ id }) => id),
+        issueRanges: {},
+      }),
+    );
+    recordMigrationResolution({
+      root,
+      resolutionPath: "resolution.json",
+      reportPath: ".cssdoc-migration-report.json",
+      journalPath: ".cssdoc-migration-journal.json",
+    });
+    const resumed = migrateConfigFiles({ ...options, resume: true });
+    expect(resumed.report.files[0]?.issues).toEqual([]);
+    expect(readFileSync(config, "utf8")).toBe(migratedContent);
+  });
+});
+
 test("records reviewed issues in a saved report and resumes the edited file", () => {
   withProject((root) => {
     const source = '{ "render": { "sectionOrder": ["demo"] }, "unknownSetting": true }\n';

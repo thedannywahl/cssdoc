@@ -267,8 +267,8 @@ function missingFileOutcome(
   return {
     path,
     status: "needs-review",
-    beforeSha256: EMPTY_SHA256,
-    afterSha256: EMPTY_SHA256,
+    beforeSha256: previous?.beforeSha256 ?? EMPTY_SHA256,
+    afterSha256: previous?.afterSha256 ?? EMPTY_SHA256,
     issues: issues.some(({ id }) => id === issue.id) ? issues : [...issues, issue],
   };
 }
