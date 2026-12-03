@@ -4,6 +4,8 @@
  * - New cssdoc-specific rules (require-component-docs, valid-custom-properties)
  * - Configuration structure and plugin interface
  */
+import css from "@eslint/css";
+import { Linter } from "eslint";
 import { expect, test, vi } from "vite-plus/test";
 
 import packageMetadata from "../package.json" with { type: "json" };
@@ -218,42 +220,35 @@ test("valid-custom-properties create function returns object with Declaration vi
   expect(visitors.Declaration).toBeTypeOf("function");
 });
 
-test("valid-custom-properties applies each declared syntax on repeated visits", () => {
-  const messages: string[] = [];
-  const visitors = plugin.rules["valid-custom-properties"].create({
-    options: [],
-    filename: "test.css",
-    sourceCode: {
-      text: [
-        '@property --color { syntax: "<color>"; }',
-        '@property --length { syntax: "<length>"; }',
-        '@property --count { syntax: "<number>"; }',
-      ].join("\n"),
-      getLocFromIndex: () => ({ line: 1, column: 0 }),
-    },
-    report: ({ message }: { message: string }) => messages.push(message),
-  });
-  const visit = (property: string, value: string) => {
-    const node = { type: "Declaration", property, value };
-    visitors.Declaration(node);
-  };
-  visit("--color", "invalid");
-  visit("--length", "invalid");
-  visit("--count", "invalid");
-  visit("--color", "#fff");
-  visit("--length", "1.5rem");
-  visit("--count", "42");
-  visit("--length", "var(--gap)");
-  visit("--count", "var(--number)");
-  visit("--unknown", "invalid");
-  visit("color", "invalid");
-  visit("--color", "");
-  visit("--color", "invalid");
+test("valid-custom-properties reads registrations and values from the CSS AST", () => {
+  const source = `
+    /* @property --ignored { syntax: "<number>"; } */
+    .x { --color: invalid; --length: invalid; --count: invalid; --ignored: invalid; }
+    @property --color { syntax: '<color>'; }
+    @media screen {
+      @property --length { syntax: "<length>"; }
+    }
+    @property --count { syntax: "<number>"; }
+    .valid { --color: #fff; --length: 1.5rem; --count: 42; --length: var(--gap); }
+  `;
+  const messages = new Linter()
+    .verify(
+      source,
+      [
+        {
+          files: ["**/*.css"],
+          plugins: { css, cssdoc: plugin },
+          language: "css/css",
+          rules: { "cssdoc/valid-custom-properties": "error" },
+        },
+      ],
+      "test.css",
+    )
+    .map(({ message }) => message);
   expect(messages).toEqual([
     "Custom property --color requires a color value (syntax: <color>), got: invalid",
     "Custom property --length requires a length value (syntax: <length>), got: invalid",
     "Custom property --count requires a numeric value (syntax: <number>), got: invalid",
-    "Custom property --color requires a color value (syntax: <color>), got: invalid",
   ]);
 });
 

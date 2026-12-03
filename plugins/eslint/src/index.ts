@@ -54,12 +54,17 @@ import {
   checkClassUsage,
   resolveRuleSeverities,
 } from "@cssdoc/providers";
-import { type NamedRegExp, WHITESPACE_RUN, CSSDOC_CUSTOM_PROPERTY_TAG_NAME } from "@cssdoc/regex";
+import { WHITESPACE_RUN } from "@cssdoc/regex";
 import css from "@eslint/css";
 import type { JSSyntaxElement, Linter, Rule } from "eslint";
 
 import packageMetadata from "../package.json" with { type: "json" };
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import {
+  customPropertyError,
+  customPropertyName,
+  customPropertyValue,
+  propertyRegistration,
+} from "./custom-properties.ts";
 
 /** Stores a one-based source line and column. */
 type Position = { line: number; column: number };
@@ -71,25 +76,6 @@ const CLASS_WHITESPACE = WHITESPACE_RUN;
 const DEFAULT_COMPONENT_NAME = /^[A-Z]/;
 /** Splits component names at punctuation or uppercase boundaries. */
 const COMPONENT_NAME_SEPARATOR = /[-:]|(?=[A-Z])/;
-/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-/** Captures syntax descriptors from CSS property registrations. */
-const PROPERTY_SYNTAX =
-  /^@property\s+--[\w-]+\s*\{[\s\S]*?syntax:\s*"(?<syntax>[^"]+)"[\s\S]*?\}/gm as NamedRegExp<
-    LocalCaptureNames["index.PROPERTY_SYNTAX"]
-  >;
-/** Recognizes common CSS color values and var() references. */
-const COLOR_VALUE = /(?<value>#[0-9a-f]{3,8}|rgb|hsl|var)/i as NamedRegExp<
-  LocalCaptureNames["index.COLOR_VALUE"]
->;
-/** Recognizes common CSS lengths and var() references. */
-const LENGTH_VALUE = /^\d+(?<decimal>\.\d+)?(?<unit>px|em|rem|%|vh|vw)$|var\(/ as NamedRegExp<
-  LocalCaptureNames["index.LENGTH_VALUE"]
->;
-/** Recognizes numeric values and var() references. */
-const NUMBER_VALUE = /^\d+(?<decimal>\.\d+)?$|var\(/ as NamedRegExp<
-  LocalCaptureNames["index.NUMBER_VALUE"]
->;
-/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Requires an ESLint report descriptor to include its message. */
 type ReportDescriptor = Rule.ReportDescriptor & { message: string };
 
@@ -562,47 +548,6 @@ function isRuleDocumented(docComment: string, skipUtilities: boolean): boolean {
   );
 }
 
-/** Returns a declaration name when it is a CSS custom property. */
-function customPropertyName(node: JSSyntaxElement): string | undefined {
-  const name = "property" in node && typeof node.property === "string" ? node.property : undefined;
-  return name?.startsWith("--") ? name : undefined;
-}
-
-/** Finds the documented syntax for a custom property in the source. */
-function declaredPropertySyntax(source: string, propertyName: string): string | undefined {
-  const definitions = new Map<string, string>();
-  for (const match of source.matchAll(PROPERTY_SYNTAX)) {
-    const name = match[0].slice("@property".length).match(CSSDOC_CUSTOM_PROPERTY_TAG_NAME)?.[0];
-    const syntax = match.groups?.syntax;
-    if (name && syntax) definitions.set(name, syntax);
-  }
-  return definitions.get(propertyName);
-}
-
-/** Reads a string value from a CSS declaration node. */
-function customPropertyValue(node: JSSyntaxElement): string {
-  return "value" in node && typeof node.value === "string" ? node.value : "";
-}
-
-/** Validates a custom-property value against supported syntax categories. */
-function customPropertyError(
-  propertyName: string,
-  syntax: string,
-  value: string,
-): string | undefined {
-  if (!value) return undefined;
-  if (syntax === "<color>" && COLOR_VALUE.exec(value) === null) {
-    return `Custom property ${propertyName} requires a color value (syntax: <color>), got: ${value}`;
-  }
-  if (syntax === "<length>" && LENGTH_VALUE.exec(value) === null) {
-    return `Custom property ${propertyName} requires a length value (syntax: <length>), got: ${value}`;
-  }
-  if (syntax === "<number>" && NUMBER_VALUE.exec(value) === null) {
-    return `Custom property ${propertyName} requires a numeric value (syntax: <number>), got: ${value}`;
-  }
-  return undefined;
-}
-
 // ── cssdoc/require-component-docs (author-side, @eslint/css) ──────────────────────────────────────
 
 /**
@@ -670,17 +615,26 @@ const validCustomProperties: RuleModule = {
   },
   create(rawContext) {
     const context = ruleContext(rawContext);
-    // Load doc configuration to infer defaults for custom properties
-    loadDocConfig(dirname(context.filename ?? process.cwd()));
+    const definitions = new Map<string, string>();
+    const declarations: JSSyntaxElement[] = [];
 
     return {
+      Atrule(node: JSSyntaxElement): void {
+        const registration = propertyRegistration(node);
+        if (registration) definitions.set(...registration);
+      },
       Declaration(node: JSSyntaxElement): void {
-        const propertyName = customPropertyName(node);
-        if (!propertyName) return;
-        const syntax = declaredPropertySyntax(context.sourceCode.text, propertyName);
-        if (!syntax) return;
-        const message = customPropertyError(propertyName, syntax, customPropertyValue(node));
-        if (message) context.report({ node, message });
+        if (customPropertyName(node)) declarations.push(node);
+      },
+      "StyleSheet:exit"(): void {
+        for (const node of declarations) {
+          const propertyName = customPropertyName(node);
+          if (!propertyName) continue;
+          const syntax = definitions.get(propertyName);
+          if (!syntax) continue;
+          const message = customPropertyError(propertyName, syntax, customPropertyValue(node));
+          if (message) context.report({ node, message });
+        }
       },
     };
   },

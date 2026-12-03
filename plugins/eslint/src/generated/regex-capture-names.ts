@@ -2,8 +2,7 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "index.COLOR_VALUE": "value";
-  "index.LENGTH_VALUE": "decimal" | "unit";
-  "index.NUMBER_VALUE": "decimal";
-  "index.PROPERTY_SYNTAX": "syntax";
+  "custom-properties.COLOR_VALUE": "value";
+  "custom-properties.LENGTH_VALUE": "decimal" | "unit";
+  "custom-properties.NUMBER_VALUE": "decimal";
 }
