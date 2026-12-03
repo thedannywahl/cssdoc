@@ -232,3 +232,36 @@ function attributeUsages(text: string, index: CssDocIndex): UsageCandidate[] {
     attributeUsagesForTag(text, tag, index),
   );
 }
+
+/** The class tokens of the usage site under `offset` — for completion in `clsx(…)` / `:class` /
+ *  `class:name`, where the cursor sits in a string that isn't a `class="…"` attribute. */
+export function usageSiteAt(text: string, offset: number): string[] | undefined {
+  for (const site of scanClassUsages(text)) {
+    if (site.tokens.length === 0) continue;
+    const min = Math.min(...site.tokens.map((t) => t.start));
+    const max = Math.max(...site.tokens.map((t) => t.end));
+    if (offset >= min && offset <= max) return site.tokens.map((t) => t.token);
+  }
+  return undefined;
+}
+
+/**
+ * The class-usage token under `offset` — covers `class`/`className`, `clsx(…)` and similar helpers,
+ * Vue `:class`, and Svelte `class:name`, via the same scanner the usage diagnostics use.
+ */
+export function usageTokenAt(
+  text: string,
+  offset: number,
+  scopes: ConfigScope[],
+): UsageToken | undefined {
+  for (const site of scanClassUsages(text)) {
+    const member = site.tokens.find((m) => offset >= m.start && offset <= m.end);
+    if (member) {
+      const base = site.tokens
+        .map((t) => t.token)
+        .find((t) => scopes.some((s) => s.index.componentForClass(t)));
+      return { token: member.token, base };
+    }
+  }
+  return undefined;
+}

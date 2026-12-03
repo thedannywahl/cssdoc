@@ -8,19 +8,14 @@
  */
 import { isAbsolute, relative, sep } from "node:path";
 
-import { CssDocConfiguration, type CssPropertyDeclared, type ExampleFilter } from "@cssdoc/core";
+import { CssDocConfiguration, type ExampleFilter } from "@cssdoc/core";
 import {
   type CssDialect,
   type CssParse,
   dialectForFilename,
   resolveParser,
 } from "@cssdoc/dialects";
-import {
-  detectEmbeddedHost,
-  projectCss,
-  projectionDialect,
-  scanClassUsages,
-} from "@cssdoc/embedded";
+import { detectEmbeddedHost, projectCss, projectionDialect } from "@cssdoc/embedded";
 import { type CssDocIndex, type CssValueSites, createIndex, cssValueSites } from "@cssdoc/index";
 import {
   DEFAULT_RULE_SEVERITIES,
@@ -44,6 +39,7 @@ import { directiveTagCompletions, docTagCompletions } from "./service-completion
 import { authoringDefinition, classDefinition, propertyDefinition } from "./service-definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
+import { propertyHintTooltip } from "./service-inlay.ts";
 import {
   propertyAt,
   cssClassTokenAt,
@@ -65,8 +61,14 @@ import type {
   LspCodeAction,
   LspInlayHint,
 } from "./service-types.ts";
-import { classAttrAt, usageDiagnostics, type UsageToken } from "./service-usage.ts";
-import { CSS_LANGUAGES, hostForLanguageId, positionAt } from "./service-utils.ts";
+import {
+  classAttrAt,
+  usageDiagnostics,
+  usageSiteAt,
+  usageTokenAt,
+  type UsageToken,
+} from "./service-usage.ts";
+import { CSS_LANGUAGES, hostForLanguageId, offsetAt, positionAt } from "./service-utils.ts";
 
 export type {
   ConfigScope,
@@ -90,23 +92,6 @@ const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
   LocalCaptureNames["service.COMPLETION_VAR"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Builds an inlay tooltip from custom-property metadata. */
-function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {
-  const parts = [`Property: ${property.name}`, `Declared in: ${record}`];
-  if (property.description) parts.push(`Description: ${property.description}`);
-  if (property.defaultValue) parts.push(`Default: ${property.defaultValue}`);
-  if (property.inherits !== undefined) parts.push(`Inherits: ${property.inherits ? "yes" : "no"}`);
-  return parts.join("\n");
-}
-
-/** Converts a zero-based LSP position into a document offset. */
-function offsetAt(text: string, position: LspPosition): number {
-  const lines = text.split("\n");
-  let offset = 0;
-  for (let i = 0; i < position.line && i < lines.length; i++) offset += lines[i].length + 1;
-  return offset + position.character;
-}
-
 /** Builds a CSS index and falls back to an empty index on parse failure. */
 function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1]): CssDocIndex {
   try {
@@ -326,7 +311,7 @@ export class CssDocLanguageService {
     // Class completion — in a `class`/`className` attribute, or a usage helper (`clsx(…)`, Vue
     // `:class`, Svelte `class:name`). Offer the component's modifiers when a base is already present,
     // else the components.
-    const tokens = classAttrAt(text, offset)?.tokens ?? this.usageSiteAt(text, offset);
+    const tokens = classAttrAt(text, offset)?.tokens ?? usageSiteAt(text, offset);
     if (tokens) {
       const governing = this.scopeForPath(path);
       const scope =
@@ -379,18 +364,6 @@ export class CssDocLanguageService {
         );
       },
     };
-  }
-
-  /** The class tokens of the usage site under `offset` — for completion in `clsx(…)` / `:class` /
-   *  `class:name`, where the cursor sits in a string that isn't a `class="…"` attribute. */
-  private usageSiteAt(text: string, offset: number): string[] | undefined {
-    for (const site of scanClassUsages(text)) {
-      if (site.tokens.length === 0) continue;
-      const min = Math.min(...site.tokens.map((t) => t.start));
-      const max = Math.max(...site.tokens.map((t) => t.end));
-      if (offset >= min && offset <= max) return site.tokens.map((t) => t.token);
-    }
-    return undefined;
   }
 
   /**
@@ -473,7 +446,7 @@ export class CssDocLanguageService {
     const classScopes = governing.siblingIndex
       ? [...scopes, { ...governing, index: governing.siblingIndex }]
       : scopes;
-    const token = this.usageTokenAt(text, offset, classScopes);
+    const token = usageTokenAt(text, offset, classScopes);
     return token ? this.classUsageHover(token, classScopes, governing, exampleFilter) : undefined;
   }
 
@@ -641,27 +614,6 @@ export class CssDocLanguageService {
   }
 
   /**
-   * The class-usage token under `offset` — covers `class`/`className`, `clsx(…)` and similar helpers,
-   * Vue `:class`, and Svelte `class:name`, via the same scanner the usage diagnostics use.
-   */
-  private usageTokenAt(
-    text: string,
-    offset: number,
-    scopes: ConfigScope[],
-  ): UsageToken | undefined {
-    for (const site of scanClassUsages(text)) {
-      const member = site.tokens.find((m) => offset >= m.start && offset <= m.end);
-      if (member) {
-        const base = site.tokens
-          .map((t) => t.token)
-          .find((t) => scopes.some((s) => s.index.componentForClass(t)));
-        return { token: member.token, base };
-      }
-    }
-    return undefined;
-  }
-
-  /**
    * Definition at a position — the CSS rule for the thing under the cursor. Mirrors {@link hover}: it
    * jumps from a class *usage* (`class`/`className`, `clsx(…)`, Vue `:class`, Svelte `class:name`) to the
    * rule, and from a selector/property authored in a stylesheet or embedded CSS to its own rule.
@@ -695,7 +647,7 @@ export class CssDocLanguageService {
     const scopes = this.scopesFor(text, path);
     const prop = propertyAt(text, offset);
     if (prop) return propertyDefinition(prop.name, scopes);
-    const token = this.usageTokenAt(text, offset, scopes);
+    const token = usageTokenAt(text, offset, scopes);
     if (token) {
       return classDefinition(
         token,

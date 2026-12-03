@@ -57,3 +57,11 @@ export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined
       return undefined;
   }
 };
+
+/** Converts a zero-based LSP position into a document offset. */
+export function offsetAt(text: string, position: LspPosition): number {
+  const lines = text.split("\n");
+  let offset = 0;
+  for (let i = 0; i < position.line && i < lines.length; i++) offset += lines[i].length + 1;
+  return offset + position.character;
+}
