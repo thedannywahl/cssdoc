@@ -167,6 +167,13 @@ test("auto detection ignores a nested style tag inside a CSS template string", (
   expect(parseCssDocsFromSource(source, { host: "auto" }).map((entry) => entry.name)).toEqual([
     "card",
   ]);
+  const withCommentText = `const styles = css\`
+/** @component card */
+.card { content: "<style>/** not a comment</style>"; }
+\`;`;
+  expect(
+    parseCssDocsFromSource(withCommentText, { host: "auto" }).map((entry) => entry.name),
+  ).toEqual(["card"]);
 });
 
 test("host detection and style language matching retain their case and offset behavior", () => {

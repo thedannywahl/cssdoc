@@ -28,7 +28,12 @@ function validateRegionComment(projection: string, region: DialectRegion): void 
 
 /** Checks each region before parsing the combined projection. */
 function validateRegionComments(projection: string, regions: readonly DialectRegion[]): void {
-  for (const region of regions) validateRegionComment(projection, region);
+  let previousEnd = 0;
+  for (const region of regions.toSorted((a, b) => a.start - b.start)) {
+    if (region.end <= previousEnd) continue;
+    validateRegionComment(projection, region);
+    previousEnd = region.end;
+  }
 }
 
 /** Builds one offset-preserving projection for each stylesheet dialect. */
