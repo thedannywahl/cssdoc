@@ -468,14 +468,12 @@ export interface CssDocEntry {
   /** Original source of each inherited single-value prose field. */
   inheritedFields?: Partial<
     Record<
-      "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+      "summary" | "remarks" | "deprecated" | "structureDescription",
       NonNullable<CssDocEntry["inheritedFrom"]>
     >
   >;
   /** Single-value prose fields that contain private authoring content. */
-  privateFields?: Array<
-    "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription"
-  >;
+  privateFields?: Array<"summary" | "remarks" | "deprecated" | "structureDescription">;
   /** Source-preserving prose and its effective full-core interpretation. */
   prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
   /** Which kind of CSS surface this documents (defaults to `component`). */
@@ -488,8 +486,6 @@ export interface CssDocEntry {
   summary?: string;
   /** Extended prose from `@remarks`. */
   remarks?: string;
-  /** Legacy internal-only prose, omitted from public output. */
-  privateRemarks?: string;
   /** Release maturity from `@stage` or a legacy maturity flag tag. */
   releaseStage?: CssReleaseStage;
   /** Audience visibility; absent means public. */
@@ -498,8 +494,6 @@ export interface CssDocEntry {
   since?: string;
   /** A documentation group from `@group`. */
   group?: string;
-  /** Accessibility guidance retained for compatibility with existing models. */
-  accessibility?: string;
   /**
    * Set when this record carries a `@global` tag — its modifiers (and per-modifier `@global` flags)
    * apply to any record, not just this record's base class. Used during
@@ -522,7 +516,7 @@ export interface CssDocEntry {
   elements?: CssElementConstraints;
   /**
    * Internal to-do notes from `/* @todo … *\/` inline comments. Development notes,
-   * not public API — emitters may omit them (like {@link CssDocEntry.privateRemarks}).
+   * not public API — emitters may omit them.
    */
   todos: string[];
   /** General prose from unqualified `@token` tags, separate from named consumed tokens. */
@@ -562,18 +556,12 @@ export interface CssDocEntry {
   structureDescription?: string;
   /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
   deprecated?: string;
-  /** Cross-references retained for compatibility with existing models. */
-  see: CssDocText[];
-  /** Usage prose retained for compatibility with existing models. */
-  usage?: string;
   /** Local annotation definitions, in author order. */
   annotations: CssAnnotation[];
   /** Local annotation references from `@ref`, in author order. */
   refs: Array<number | string | CssAnnotationReference>;
   /** Record-level object-model decorators. */
   decorators: CssDecorator[];
-  /** Browser-support / feature-compatibility notes retained for existing models. */
-  compat: CssDocText[];
   /** Related components from `@related`. */
   related: CssRelated[];
   /**

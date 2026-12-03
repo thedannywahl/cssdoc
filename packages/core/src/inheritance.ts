@@ -271,24 +271,14 @@ export function mergeInheritedEntry(
   providerId?: string,
 ): CssDocEntry {
   const copy: CssDocEntry = { ...entry };
-  for (const field of [
-    "summary",
-    "remarks",
-    "usage",
-    "accessibility",
-    "deprecated",
-    "structureDescription",
-  ] as const) {
+  for (const field of ["summary", "remarks", "deprecated", "structureDescription"] as const) {
     inheritSingleField(copy, inherited, field, configuration, providerId);
   }
-  for (const field of ["compat", "see", "tokenProse"] as const) {
-    const policy = configuration.inheritancePolicy(field, true);
-    copy[field] = mergeInheritedArray(
-      copy[field] ?? [],
-      (inherited[field] ?? []).map((item) => inheritedItem(item, inherited, providerId)),
-      policy,
-    );
-  }
+  copy.tokenProse = mergeInheritedArray(
+    copy.tokenProse,
+    inherited.tokenProse.map((item) => inheritedItem(item, inherited, providerId)),
+    configuration.inheritancePolicy("tokenProse", true),
+  );
   inheritExamples(copy, inherited, configuration, providerId);
   copy.related = mergeInheritedArray(
     copy.related,

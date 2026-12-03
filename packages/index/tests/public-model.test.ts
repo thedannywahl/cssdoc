@@ -212,7 +212,6 @@ test("projects transitive single-value fields in their original file scope", () 
   const original = {
     ...base,
     source: { file: "base.css" },
-    accessibility: link,
     deprecated: link,
     structureDescription: link,
   };
@@ -242,10 +241,9 @@ test("projects transitive single-value fields in their original file scope", () 
     },
   });
   expect(projected.summary).toBe(link);
-  expect(projected.accessibility).toBe("See detail.");
   expect(projected.deprecated).toBe("See detail.");
   expect(projected.structureDescription).toBe("See detail.");
-  for (const path of ["accessibility", "deprecated", "structureDescription"]) {
+  for (const path of ["deprecated", "structureDescription"]) {
     expect(contexts).toContainEqual({ path, inheritedFrom: "base", inheritedFromFile: "base.css" });
   }
   expect(contexts).toContainEqual({
@@ -305,8 +303,6 @@ test("projects inherited prose items in their original scopes after private item
     ...base,
     source: { file: "base.css" },
     summary: "Public ancestor",
-    see: [{ text: link }],
-    compat: [{ text: link }],
     tokenProse: [{ text: link }],
     related: [{ name: "other", description: link }],
   };
@@ -316,15 +312,12 @@ test("projects inherited prose items in their original scopes after private item
       ...middle,
       visibility: "internal" as const,
       source: { file: "middle.css" },
-      usage: "Private middle",
     },
     original,
     config,
   );
   const child = mergeInheritedEntry(leaf, privateMiddle, config);
-  for (const field of ["see", "compat", "tokenProse"] as const) {
-    child[field].unshift({ text: "Private item", private: true });
-  }
+  child.tokenProse.unshift({ text: "Private item", private: true });
   child.related.unshift({ name: "private", description: "Private item", private: true });
   const privateIndex = createIndex("/** @component secret {@private} */ .secret {}");
   const contexts: Array<{ path: string; inheritedFromFile?: string }> = [];
@@ -335,14 +328,9 @@ test("projects inherited prose items in their original scopes after private item
     },
   });
   expect(projected.summary).toBe("Public ancestor");
-  expect(projected.usage).toBeUndefined();
-  expect(projected.see).toMatchObject([
-    { text: "See detail.", inheritedFrom: { file: "base.css" } },
-  ]);
-  expect(projected.compat[0].text).toBe("See detail.");
   expect(projected.tokenProse[0].text).toBe("See detail.");
   expect(projected.related[0].description).toBe("See detail.");
-  for (const path of ["see[1]", "compat[1]", "tokenProse[1]", "related[1].description"]) {
+  for (const path of ["tokenProse[1]", "related[1].description"]) {
     expect(contexts).toContainEqual({ path, inheritedFromFile: "base.css" });
   }
   expect(JSON.stringify(projected)).not.toContain("Private");
@@ -357,9 +345,6 @@ test("does not publish prose authored on an internal base, even through a public
     ...base,
     visibility: "internal" as const,
     summary: "Private summary",
-    usage: "Private usage",
-    see: [{ text: "Private see" }],
-    compat: [{ text: "Private compat" }],
     tokenProse: [{ text: "Private token" }],
     related: [{ name: "private-related", description: "Private relation" }],
   };
@@ -369,13 +354,10 @@ test("does not publish prose authored on an internal base, even through a public
     lookupFor: () => ({ workspace: { complete: true, sources: [] } }),
   });
   expect(projected.summary).toBeUndefined();
-  expect(projected.usage).toBeUndefined();
-  expect(projected.see).toEqual([]);
-  expect(projected.compat).toEqual([]);
   expect(projected.tokenProse).toEqual([]);
   expect(projected.related).toEqual([]);
   expect(JSON.stringify(projected)).not.toContain("Private");
-  expect(child.see[0].inheritedFrom?.name).toBe("base");
+  expect(child.tokenProse[0].inheritedFrom?.name).toBe("base");
 });
 
 test("projects private links throughout members and structure without mutating the model", () => {

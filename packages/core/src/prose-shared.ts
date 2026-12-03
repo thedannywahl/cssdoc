@@ -67,7 +67,7 @@ export interface DocCommentProse {
     providerId?: string;
   };
   /** Model field populated by this occurrence, when it is the effective value. */
-  field?: "summary" | "remarks" | "usage";
+  field?: "summary" | "remarks";
   /** Index into the record's examples, for example prose. */
   exampleIndex?: number;
   /** UTF-16 range relative to the original comment. */

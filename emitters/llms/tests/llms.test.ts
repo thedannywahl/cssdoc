@@ -256,7 +256,9 @@ test("omits internal records by default and includes them on request", () => {
 });
 
 test("summarizes less common component facets and modifier guidance", () => {
-  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const [entry] = parseCssDocs(
+    "/** @component card\n * @remarks a11y - Provide a label.\n */ .card {}",
+  );
   entry.parts.push({ name: "content" });
   entry.shadowParts.push({ name: "label", description: "Label text" }, { name: "icon" });
   entry.pseudoElements.push({ name: "before", description: "Decoration" }, { name: "after" });
@@ -270,7 +272,6 @@ test("summarizes less common component facets and modifier guidance", () => {
     { name: "alternate", prop: "alternate", alias: { note: "Equivalent" } },
   );
   entry.deprecated = "Replace this component.";
-  entry.accessibility = "Provide a label.";
   const digest = renderLlms([entry]);
   expect(digest).toContain("- Shadow parts: `::part(label)` (Label text), `::part(icon)`");
   expect(digest).toContain("- Parts: `.content`");

@@ -273,11 +273,11 @@ function projectBodyText(
 
 /** Projects repeatable prose with its original index and source. */
 function projectTextItems(
-  items: CssDocEntry["see"],
-  original: CssDocEntry["see"],
-  field: "see" | "compat" | "tokenProse",
+  items: CssDocEntry["tokenProse"],
+  original: CssDocEntry["tokenProse"],
+  field: "tokenProse",
   project: ReturnType<typeof proseProjector>,
-): CssDocEntry["see"] {
+): CssDocEntry["tokenProse"] {
   const indices = publicItemIndices(original);
   return items.map((item, i) => ({
     ...item,
@@ -303,8 +303,6 @@ function projectEntryProse(
 ) {
   return {
     tokenProse: projectTextItems(entry.tokenProse, original.tokenProse, "tokenProse", project),
-    see: projectTextItems(entry.see, original.see, "see", project),
-    compat: projectTextItems(entry.compat, original.compat, "compat", project),
     examples: projectExamples(entry, original, exampleIndices, project, options),
     ...(entry.prose
       ? { prose: projectProseBodies(entry, original, proseIndices, project, options) }
@@ -400,7 +398,7 @@ function projectPublicMembers(
 /** Finds the original author of a single-value field. */
 function fieldOrigin(
   entry: CssDocEntry,
-  field: "summary" | "remarks" | "usage" | "accessibility" | "deprecated" | "structureDescription",
+  field: "summary" | "remarks" | "deprecated" | "structureDescription",
 ): CssDocEntry["inheritedFrom"] {
   if (entry.inheritedFields?.[field]) return entry.inheritedFields[field];
   const body = entry.prose?.find((candidate) => candidate.field === field);
@@ -430,14 +428,6 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
       undefined,
       "remarks",
       fieldOrigin(original, "remarks"),
-    ),
-    usage: project(entry.usage, "usage", undefined, "usage", fieldOrigin(original, "usage")),
-    accessibility: project(
-      entry.accessibility,
-      "accessibility",
-      undefined,
-      "accessibility",
-      fieldOrigin(original, "accessibility"),
     ),
     deprecated: project(
       entry.deprecated,

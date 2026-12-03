@@ -57,13 +57,11 @@ test("projects private examples and prose without mutating their metadata", () =
   expect(projectPublicExamples(base)).toBe(base);
 });
 
-test("removes private remarks, usage, and todos while retaining public fields", () => {
+test("removes private remarks and todos while retaining public fields", () => {
   const base = parseCssDocs("/** @component button */\n.button {}")[0];
   const entry: CssDocEntry = {
     ...base,
     remarks: "hidden remarks",
-    usage: "hidden usage",
-    privateRemarks: "internal",
     todos: ["finish"],
     prose: [
       {
@@ -76,23 +74,21 @@ test("removes private remarks, usage, and todos while retaining public fields", 
         span: { start: 0, end: 14 },
       },
       {
-        tag: "usage",
+        tag: "remarks",
+        remarkKind: "usage",
         header: "",
         text: "hidden usage",
         mode: "plain",
         private: true,
-        field: "usage",
         span: { start: 0, end: 12 },
       },
     ],
   };
   const projected = projectPublicEntry(entry);
   expect(projected.remarks).toBeUndefined();
-  expect(projected.usage).toBeUndefined();
-  expect(projected.privateRemarks).toBeUndefined();
   expect(projected.todos).toEqual([]);
   expect(projected.prose).toBeUndefined();
-  expect(entry.privateRemarks).toBe("internal");
+  expect(entry.prose).toHaveLength(2);
   expect(projectPublicEntry(base)).toBe(base);
 });
 

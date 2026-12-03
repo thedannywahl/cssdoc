@@ -398,12 +398,10 @@ function entryHeaderFields(doc: ParsedDoc) {
     ...(doc.extends ? { extends: doc.extends } : {}),
     summary: doc.summary,
     remarks: doc.remarks,
-    privateRemarks: doc.privateRemarks,
     releaseStage: doc.releaseStage,
     visibility: doc.visibility,
     since: doc.since,
     group: doc.group,
-    accessibility: doc.accessibility,
   };
 }
 
@@ -435,8 +433,6 @@ function entryDocumentationFields(doc: ParsedDoc) {
     structureVariants: doc.structureVariants,
     structureDescription: doc.structureDescription,
     deprecated: doc.deprecated,
-    see: doc.see.map((text) => ({ text })),
-    usage: doc.usage,
     tokenProse: doc.tokenProse.map((text) => ({ text })),
   };
 }
@@ -517,7 +513,6 @@ function assembleEntry(
     annotations: entryAnnotations(doc, acc),
     refs: [...doc.refs, ...acc.refs, ...(doc.namedRefs ?? [])],
     decorators: entryDecorators(doc),
-    compat: doc.compat.map((text) => ({ text })),
     related: doc.related,
     ...(doc.memberOf ? { memberOf: doc.memberOf } : {}),
     ...(members.length > 0 ? { members } : {}),

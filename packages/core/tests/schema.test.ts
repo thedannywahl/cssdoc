@@ -17,6 +17,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.10": "871e2a5b3b5001d83851d11c47bc899232cbf032d0725747ac7cbd80d7aee399",
     "1.0.0-preview.11": "1d248d1d03173c121484ce96b978900aa4a72ca73795942275a8f870a0ce7588",
     "1.0.0-preview.12": "f61710a3f4e0eb46fc3b5cafab548ffe9ac17feecd36b6e4c3f34e8ad0d4a503",
+    "1.0.0-preview.13": "f8bf2b7cf927d25f626da513de5570aa97666de820330328520e5cbe915095c8",
   };
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
@@ -34,6 +35,29 @@ test("validates parsed models without changing them", () => {
   );
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("rejects removed legacy record fields while preserving named remark prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks usage - Usage.
+ * @remarks a11y - Accessibility.
+ * @remarks compat - Compatibility.
+ * @remarks see - References.
+ * @remarks {@private} - Internal.
+ */ .card {}`);
+  expect(
+    entry.prose?.filter((body) => body.tag === "remarks").map((body) => body.remarkKind),
+  ).toEqual(["usage", "a11y", "compat", "see", undefined]);
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+  for (const [field, value] of Object.entries({
+    usage: "legacy",
+    accessibility: "legacy",
+    privateRemarks: "legacy",
+    see: [],
+    compat: [],
+  })) {
+    expect(validateCssDocModel([{ ...entry, [field]: value }])).toBeInstanceOf(ArkErrors);
+  }
 });
 
 test("validates structured prose links with portable targets", () => {

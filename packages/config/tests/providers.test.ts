@@ -148,10 +148,10 @@ test("rejects provider snapshots with non-portable source provenance", () => {
       ...entry,
       examples: [{ text: "Example", inheritedFrom: { name: "base", file: "../base.css" } }],
     },
-    ...(["see", "compat", "tokenProse"] as const).map((field) => ({
+    {
       ...entry,
-      [field]: [{ text: "Text", inheritedFrom: { name: "base", file: "../base.css" } }],
-    })),
+      tokenProse: [{ text: "Text", inheritedFrom: { name: "base", file: "../base.css" } }],
+    },
     {
       ...entry,
       related: [{ name: "other", inheritedFrom: { name: "base", file: "../base.css" } }],

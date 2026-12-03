@@ -6,14 +6,13 @@ import {
 } from "@cssdoc/index";
 
 import { fencedBlock } from "./fence.ts";
-import { escProse, linkedProse, normalizeProseMarkdown } from "./prose.ts";
+import { linkedProse, normalizeProseMarkdown } from "./prose.ts";
 
 /** Prose body queued for a rendered remarks section. */
 type RemarkSectionBody = {
   text: string;
   mode: "plain" | "markdown";
   span?: { start: number; end: number };
-  listItem?: boolean;
   links?: readonly CssDocProseLink[];
 };
 
@@ -63,7 +62,7 @@ function addRemarkBody(
   sections.set(kind, bodies);
 }
 
-/** Collects source-mapped remarks and the legacy usage field. */
+/** Collects source-mapped remarks. */
 function collectProseRemarks(
   entry: CssDocEntry,
   sections: Map<string | undefined, RemarkSectionBody[]>,
@@ -82,31 +81,16 @@ function collectProseRemarks(
         links: body.links,
       });
     }
-    if (body.field === "usage" && entry.usage) {
-      addRemarkBody(sections, "usage", { text: entry.usage, mode: body.mode, span: body.span });
-    }
   }
 }
 
-/** Adds model-only prose retained from legacy tags or manually constructed entries. */
+/** Adds model-only general remarks from manually constructed entries. */
 function collectLegacyRemarks(
   entry: CssDocEntry,
   sections: Map<string | undefined, RemarkSectionBody[]>,
 ): void {
-  if (entry.usage && !entry.prose?.some((body) => body.field === "usage")) {
-    addRemarkBody(sections, "usage", { text: entry.usage, mode: "markdown" });
-  }
   if (entry.remarks && !entry.prose?.some((body) => body.field === "remarks")) {
     addRemarkBody(sections, undefined, { text: entry.remarks, mode: "markdown" });
-  }
-  for (const { text } of entry.compat) {
-    addRemarkBody(sections, "compat", { text, mode: "markdown", listItem: true });
-  }
-  if (entry.accessibility) {
-    addRemarkBody(sections, "a11y", { text: entry.accessibility, mode: "markdown" });
-  }
-  for (const { text } of entry.see) {
-    addRemarkBody(sections, "see", { text, mode: "plain", listItem: true });
   }
 }
 
@@ -122,7 +106,6 @@ function sortRemarkSections(sections: Map<string | undefined, RemarkSectionBody[
 
 /** Renders one remark body according to its retained prose mode. */
 function renderRemarkBody(body: RemarkSectionBody, references: ReferenceRenderContext): string {
-  if (body.listItem) return `- ${escProse(body.text)}`;
   return linkedProse(body, references, normalizeProseMarkdown);
 }
 

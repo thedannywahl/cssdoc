@@ -399,7 +399,7 @@ test("supplied private effective prose fields are removed from public JSON", () 
   };
   const output = parseModel(renderJson([supplied]))[0];
   expect(output.remarks).toBeUndefined();
-  expect(output.usage).toBeUndefined();
+  expect(output.prose?.some((body) => body.remarkKind === "usage")).not.toBe(true);
   expect(JSON.stringify(output)).not.toContain("Secret");
   expect(supplied.remarks).toBe("Secret usage.");
   expect(new Ajv().compile(cssDocSchema)(snapshot([output]))).toBe(true);

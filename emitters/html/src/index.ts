@@ -545,10 +545,6 @@ function htmlClosingSections(
         .join("\n"),
     );
   }
-  if (entry.accessibility) section("Accessibility", renderProse(entry.accessibility));
-  if (entry.see.length > 0) {
-    section("See also", `<ul>${entry.see.map((s) => `<li>${esc(s.text)}</li>`).join("")}</ul>`);
-  }
 }
 
 /**

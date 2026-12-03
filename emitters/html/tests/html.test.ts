@@ -525,7 +525,10 @@ test("escaped inline openers lose one backslash outside protected code", () => {
 });
 
 test("renders declaration, state, and member facets with missing and supplied descriptions", () => {
-  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks a11y - Provide a label.
+ * @remarks see - Card guide
+ */ .card {}`);
   entry.modifiers.push(
     { name: "old", prop: "old", deprecated: { canonical: "new" } },
     { name: "legacy", prop: "legacy", deprecated: { note: "Use new styles" } },
@@ -559,8 +562,6 @@ test("renders declaration, state, and member facets with missing and supplied de
     { type: "media", query: "(hover: hover)" },
   );
   entry.scopes.push({ prelude: "(.card)", description: "Scoped card rules" });
-  entry.accessibility = "Provide a label.";
-  entry.see.push({ text: "Card guide" });
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
   for (const expected of [
     "::part(label)",

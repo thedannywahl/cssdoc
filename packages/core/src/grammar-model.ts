@@ -113,14 +113,10 @@ export interface ParsedDoc {
   summary?: string;
   /** `@remarks` — extended prose. */
   remarks?: string;
-  /** Legacy internal-only prose retained for model compatibility. */
-  privateRemarks?: string;
   /** `@since` — version introduced. */
   since?: string;
   /** `@group` — a documentation group. */
   group?: string;
-  /** Accessibility guidance from an existing model. */
-  accessibility?: string;
   /** Release maturity from `@stage`. */
   releaseStage?: CssReleaseStage;
   /** Audience visibility from the record's privacy metadata. */
@@ -205,10 +201,6 @@ export interface ParsedDoc {
   structureDescription?: string;
   /** The `<replacement>` argument from a `@deprecated` tag. */
   deprecated?: string;
-  /** Cross-references retained for compatibility with existing parsed models. */
-  see: string[];
-  /** Usage prose retained for compatibility with existing parsed models. */
-  usage?: string;
   /** Parsed numeric annotation definitions, keyed by reference index. */
   annotations: Map<number, string>;
   /** Parsed `@ref` values in author order. */
@@ -238,8 +230,6 @@ export interface ParsedDoc {
   privateAnnotationIds: Set<string | number>;
   /** Record-level object-model decorators. */
   decorators: DocDecorators;
-  /** Browser-support / feature-compatibility notes from existing models. */
-  compat: string[];
   /** `@related` component cross-references. */
   related: CssRelated[];
   /** `@memberOf <component> {@restricted}`, when authored. */

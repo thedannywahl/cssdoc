@@ -67,7 +67,11 @@ test("renders legacy-looking modifier descriptions as prose, not alias relations
 });
 
 test("renders member, declaration, and modifier facets with optional details", () => {
-  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks compat - Modern browsers
+ * @remarks a11y - Add a label.
+ * @remarks see - Card guide
+ */ .card {}`);
   entry.since = "1.0";
   entry.group = "Surfaces";
   entry.deprecated = "Use panel.";
@@ -94,9 +98,6 @@ test("renders member, declaration, and modifier facets with optional details", (
   entry.layers.push({ name: "components" });
   entry.conditions.push({ type: "container", containerName: "card", query: "(width > 20px)" });
   entry.scopes.push({ prelude: "(.card)", description: "Card content." });
-  entry.compat.push({ text: "Modern browsers" });
-  entry.accessibility = "Add a label.";
-  entry.see.push({ text: "Card guide" });
   const page = renderEntry(entry, {
     includePrivate: true,
     classNames: { stage: { preview: "release-preview" } },

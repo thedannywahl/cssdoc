@@ -72,7 +72,7 @@ test.each(["accessibility", "a11y", "compat", "usage", "see", "todo", "annotatio
     const idx = createIndex(`/** @component card
  * @${tag} - Legacy guidance.
  */ .card {}`);
-    expect(idx.entries[0]?.accessibility).toBeUndefined();
+    expect(idx.entries[0]?.prose?.some((body) => body.tag === tag)).not.toBe(true);
     expect(lintModel(idx)).toContainEqual(
       expect.objectContaining({
         rule: "unknown-block-tag",

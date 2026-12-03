@@ -13,9 +13,6 @@ const entryDefinitions = {
       "className": {
         "type": "string"
       },
-      "compat": {
-        "$ref": "#/definitions/intersection458"
-      },
       "conditions": {
         "$ref": "#/definitions/intersection461"
       },
@@ -61,9 +58,6 @@ const entryDefinitions = {
       "scopes": {
         "$ref": "#/definitions/intersection462"
       },
-      "see": {
-        "$ref": "#/definitions/intersection458"
-      },
       "shadowParts": {
         "$ref": "#/definitions/intersection455"
       },
@@ -79,17 +73,14 @@ const entryDefinitions = {
       "tokenProse": {
         "$ref": "#/definitions/intersection458"
       },
-      "accessibility": {
-        "$ref": "#/definitions/union33"
-      },
       "customBlocks": {
-        "$ref": "#/definitions/union199"
+        "$ref": "#/definitions/union191"
       },
       "deprecated": {
         "$ref": "#/definitions/union33"
       },
       "elements": {
-        "$ref": "#/definitions/union197"
+        "$ref": "#/definitions/union189"
       },
       "extends": {
         "$ref": "#/definitions/union33"
@@ -101,31 +92,28 @@ const entryDefinitions = {
         "$ref": "#/definitions/union33"
       },
       "inheritance": {
-        "$ref": "#/definitions/union164"
+        "$ref": "#/definitions/union161"
       },
       "inheritedFields": {
-        "$ref": "#/definitions/union166"
+        "$ref": "#/definitions/union163"
       },
       "inheritedFrom": {
         "$ref": "#/definitions/union126"
       },
       "memberDeclarations": {
-        "$ref": "#/definitions/union196"
+        "$ref": "#/definitions/union188"
       },
       "memberOf": {
-        "$ref": "#/definitions/union194"
+        "$ref": "#/definitions/union186"
       },
       "members": {
-        "$ref": "#/definitions/union195"
+        "$ref": "#/definitions/union187"
       },
       "privateFields": {
-        "$ref": "#/definitions/union172"
-      },
-      "privateRemarks": {
-        "$ref": "#/definitions/union33"
+        "$ref": "#/definitions/union167"
       },
       "prose": {
-        "$ref": "#/definitions/union188"
+        "$ref": "#/definitions/union181"
       },
       "releaseStage": {
         "$ref": "#/definitions/union33"
@@ -137,10 +125,10 @@ const entryDefinitions = {
         "$ref": "#/definitions/union33"
       },
       "source": {
-        "$ref": "#/definitions/union198"
+        "$ref": "#/definitions/union190"
       },
       "structure": {
-        "$ref": "#/definitions/union189"
+        "$ref": "#/definitions/union182"
       },
       "structureDescription": {
         "$ref": "#/definitions/union33"
@@ -151,18 +139,14 @@ const entryDefinitions = {
       "summary": {
         "$ref": "#/definitions/union33"
       },
-      "usage": {
-        "$ref": "#/definitions/union33"
-      },
       "visibility": {
-        "$ref": "#/definitions/union183"
+        "$ref": "#/definitions/union177"
       }
     },
     "required": [
       "animations",
       "annotations",
       "className",
-      "compat",
       "conditions",
       "cssPropertiesConsumed",
       "cssPropertiesDeclared",
@@ -178,7 +162,6 @@ const entryDefinitions = {
       "refs",
       "related",
       "scopes",
-      "see",
       "shadowParts",
       "slots",
       "states",
@@ -199,12 +182,6 @@ const entryDefinitions = {
       "$ref": "#/definitions/intersection425"
     }
   },
-  "intersection458": {
-    "type": "array",
-    "items": {
-      "$ref": "#/definitions/intersection416"
-    }
-  },
   "intersection461": {
     "type": "array",
     "items": {
@@ -220,7 +197,7 @@ const entryDefinitions = {
   "intersection472": {
     "type": "array",
     "items": {
-      "$ref": "#/definitions/union177"
+      "$ref": "#/definitions/union172"
     }
   },
   "intersection463": {
@@ -257,7 +234,7 @@ const entryDefinitions = {
   "intersection471": {
     "type": "array",
     "items": {
-      "$ref": "#/definitions/union174"
+      "$ref": "#/definitions/union169"
     }
   },
   "intersection473": {
@@ -284,6 +261,22 @@ const entryDefinitions = {
       "type": "string"
     }
   },
+  "intersection458": {
+    "type": "array",
+    "items": {
+      "$ref": "#/definitions/intersection416"
+    }
+  },
+  "union191": {
+    "anyOf": [
+      {
+        "$ref": "#/definitions/intersection498"
+      },
+      {
+        "not": {}
+      }
+    ]
+  },
   "union33": {
     "anyOf": [
       {
@@ -294,17 +287,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union199": {
-    "anyOf": [
-      {
-        "$ref": "#/definitions/intersection498"
-      },
-      {
-        "not": {}
-      }
-    ]
-  },
-  "union197": {
+  "union189": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection317"
@@ -324,7 +307,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union164": {
+  "union161": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection443"
@@ -334,7 +317,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union166": {
+  "union163": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection397"
@@ -354,7 +337,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union196": {
+  "union188": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection487"
@@ -364,7 +347,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union194": {
+  "union186": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection431"
@@ -374,7 +357,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union195": {
+  "union187": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection293"
@@ -384,7 +367,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union172": {
+  "union167": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection451"
@@ -394,7 +377,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union188": {
+  "union181": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection474"
@@ -404,7 +387,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union198": {
+  "union190": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection440"
@@ -414,7 +397,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union189": {
+  "union182": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection319"
@@ -434,7 +417,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union183": {
+  "union177": {
     "anyOf": [
       {
         "const": "internal"
@@ -466,7 +449,7 @@ const entryDefinitions = {
     "type": "object",
     "properties": {
       "ref": {
-        "$ref": "#/definitions/union150"
+        "$ref": "#/definitions/union147"
       },
       "text": {
         "type": "string"
@@ -477,24 +460,6 @@ const entryDefinitions = {
     },
     "required": [
       "ref",
-      "text"
-    ],
-    "additionalProperties": false
-  },
-  "intersection416": {
-    "type": "object",
-    "properties": {
-      "text": {
-        "type": "string"
-      },
-      "inheritedFrom": {
-        "$ref": "#/definitions/union126"
-      },
-      "private": {
-        "$ref": "#/definitions/union53"
-      }
-    },
-    "required": [
       "text"
     ],
     "additionalProperties": false
@@ -554,7 +519,7 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
-  "union177": {
+  "union172": {
     "enum": [
       "frozen",
       "preventExtensions",
@@ -572,13 +537,13 @@ const entryDefinitions = {
         "$ref": "#/definitions/union126"
       },
       "labels": {
-        "$ref": "#/definitions/union141"
+        "$ref": "#/definitions/union138"
       },
       "private": {
         "$ref": "#/definitions/union53"
       },
       "prose": {
-        "$ref": "#/definitions/union144"
+        "$ref": "#/definitions/union141"
       }
     },
     "required": [
@@ -672,7 +637,7 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
-  "union174": {
+  "union169": {
     "anyOf": [
       {
         "type": "string"
@@ -743,6 +708,24 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
+  "intersection416": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string"
+      },
+      "inheritedFrom": {
+        "$ref": "#/definitions/union126"
+      },
+      "private": {
+        "$ref": "#/definitions/union53"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "additionalProperties": false
+  },
   "intersection498": {
     "type": "object",
     "additionalProperties": {
@@ -772,7 +755,7 @@ const entryDefinitions = {
     "type": "object",
     "properties": {
       "status": {
-        "$ref": "#/definitions/union163"
+        "$ref": "#/definitions/union160"
       }
     },
     "required": [
@@ -783,9 +766,6 @@ const entryDefinitions = {
   "intersection397": {
     "type": "object",
     "properties": {
-      "accessibility": {
-        "$ref": "#/definitions/union126"
-      },
       "deprecated": {
         "$ref": "#/definitions/union126"
       },
@@ -796,9 +776,6 @@ const entryDefinitions = {
         "$ref": "#/definitions/union126"
       },
       "summary": {
-        "$ref": "#/definitions/union126"
-      },
-      "usage": {
         "$ref": "#/definitions/union126"
       }
     },
@@ -847,7 +824,7 @@ const entryDefinitions = {
   "intersection451": {
     "type": "array",
     "items": {
-      "$ref": "#/definitions/union171"
+      "$ref": "#/definitions/union166"
     }
   },
   "intersection474": {
@@ -860,13 +837,13 @@ const entryDefinitions = {
     "type": "object",
     "properties": {
       "column": {
-        "$ref": "#/definitions/union157"
+        "$ref": "#/definitions/union154"
       },
       "file": {
         "$ref": "#/definitions/union33"
       },
       "line": {
-        "$ref": "#/definitions/union157"
+        "$ref": "#/definitions/union154"
       }
     },
     "additionalProperties": false
@@ -883,7 +860,7 @@ const entryDefinitions = {
       "$ref": "#/definitions/intersection324"
     }
   },
-  "union150": {
+  "union147": {
     "anyOf": [
       {
         "type": "string"
@@ -913,7 +890,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union141": {
+  "union138": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection229"
@@ -923,7 +900,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union144": {
+  "union141": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection404"
@@ -980,10 +957,10 @@ const entryDefinitions = {
     "type": "object",
     "properties": {
       "ref": {
-        "$ref": "#/definitions/union150"
+        "$ref": "#/definitions/union147"
       },
       "attachment": {
-        "$ref": "#/definitions/union155"
+        "$ref": "#/definitions/union152"
       },
       "private": {
         "$ref": "#/definitions/union53"
@@ -1053,7 +1030,7 @@ const entryDefinitions = {
       }
     ]
   },
-  "union163": {
+  "union160": {
     "enum": [
       "ambiguous",
       "cycle",
@@ -1078,14 +1055,12 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
-  "union171": {
+  "union166": {
     "enum": [
-      "accessibility",
       "deprecated",
       "remarks",
       "structureDescription",
-      "summary",
-      "usage"
+      "summary"
     ]
   },
   "intersection404": {
@@ -1095,7 +1070,7 @@ const entryDefinitions = {
         "type": "string"
       },
       "mode": {
-        "$ref": "#/definitions/union132"
+        "$ref": "#/definitions/union130"
       },
       "span": {
         "$ref": "#/definitions/intersection334"
@@ -1110,13 +1085,13 @@ const entryDefinitions = {
         "$ref": "#/definitions/union53"
       },
       "field": {
-        "$ref": "#/definitions/union140"
+        "$ref": "#/definitions/union137"
       },
       "inheritedFrom": {
         "$ref": "#/definitions/union126"
       },
       "links": {
-        "$ref": "#/definitions/union133"
+        "$ref": "#/definitions/union131"
       },
       "private": {
         "$ref": "#/definitions/union53"
@@ -1134,7 +1109,7 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
-  "union157": {
+  "union154": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection216"
@@ -1249,7 +1224,7 @@ const entryDefinitions = {
     },
     "additionalProperties": false
   },
-  "union155": {
+  "union152": {
     "anyOf": [
       {
         "const": "css"
@@ -1268,7 +1243,7 @@ const entryDefinitions = {
       "$ref": "#/definitions/intersection307"
     }
   },
-  "union132": {
+  "union130": {
     "enum": [
       "markdown",
       "plain"
@@ -1290,7 +1265,7 @@ const entryDefinitions = {
     ],
     "additionalProperties": false
   },
-  "union140": {
+  "union137": {
     "anyOf": [
       {
         "const": "remarks"
@@ -1300,13 +1275,10 @@ const entryDefinitions = {
       },
       {
         "not": {}
-      },
-      {
-        "const": "usage"
       }
     ]
   },
-  "union133": {
+  "union131": {
     "anyOf": [
       {
         "$ref": "#/definitions/intersection399"
@@ -1654,7 +1626,7 @@ export const cssDocSchema: Readonly<Record<string, unknown>> = {
         "$ref": "#/definitions/intersection506"
       },
       "modelSchemaVersion": {
-        "const": "1.0.0-preview.12"
+        "const": "1.0.0-preview.13"
       }
     },
     "required": [

@@ -88,18 +88,15 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),
   ]);
   if (
-    projected.privateRemarks === undefined &&
     projected.todos.length === 0 &&
     privateFields.size === 0 &&
     !projected.annotations.some((item) => item.private) &&
     !projected.refs.some((item) => typeof item === "object" && item.private) &&
-    ![projected.compat, projected.see, projected.tokenProse, projected.related].some((items) =>
-      items.some((item) => item.private),
-    )
+    ![projected.tokenProse, projected.related].some((items) => items.some((item) => item.private))
   ) {
     return projected;
   }
-  const { privateRemarks: _privateRemarks, privateFields: _privateFields, ...rest } = projected;
+  const { privateFields: _privateFields, ...rest } = projected;
   const result = {
     ...rest,
     inheritedFields: publicFieldOrigins(projected, privateFields),
@@ -110,8 +107,6 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
         ? { ref: item.ref, ...(item.attachment ? { attachment: item.attachment } : {}) }
         : item,
     ),
-    compat: projected.compat.filter((item) => !item.private),
-    see: projected.see.filter((item) => !item.private),
     tokenProse: projected.tokenProse.filter((item) => !item.private),
     related: projected.related.filter((item) => !item.private),
   };

@@ -386,7 +386,6 @@ function appendDigestCssFacets(
     "Layers",
     e.layers.map((l) => `\`${l.name}\``),
   );
-  if (e.accessibility) lines.push(`- Accessibility: ${clean(e.accessibility)}`);
   for (const body of e.prose ?? []) {
     if (body.tag === "remarks" && body.remarkKind === "a11y" && body.enabled !== false) {
       lines.push(`- Accessibility: ${digestBody(body, references)}`);

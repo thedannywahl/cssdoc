@@ -395,10 +395,7 @@ function addRecordHoverProse(
     context,
     "accessibility",
     context.icon("accessibility"),
-    [
-      ...(entry.accessibility ? [entry.accessibility] : []),
-      ...hoverRemarkKind(entry, "a11y", context.references),
-    ].join("\n\n"),
+    hoverRemarkKind(entry, "a11y", context.references).join("\n\n"),
   );
 }
 
@@ -598,12 +595,13 @@ function addRecordHoverListsSecond(entry: RecordHoverEntry, context: RecordHover
 
 /** Adds related links and private tasks to the record hover. */
 function addRecordHoverReferences(entry: RecordHoverEntry, context: RecordHoverContext): void {
-  setHoverList(context, "see", "references", "See also", [
-    ...entry.see.map((item) => `- ${escapeHoverProse(item.text)}`),
-    ...hoverRemarkKind(entry, "see", context.references).map(
-      (text) => `- ${escapeHoverProse(text)}`,
-    ),
-  ]);
+  setHoverList(
+    context,
+    "see",
+    "references",
+    "See also",
+    hoverRemarkKind(entry, "see", context.references).map((text) => `- ${escapeHoverProse(text)}`),
+  );
   setHoverList(
     context,
     "todos",
