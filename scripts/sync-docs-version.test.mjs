@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
-import { syncDocsVersion } from "./sync-docs-version.mts";
+import { refreshCurrentDocs, syncDocsVersion } from "./sync-docs-version.mts";
 
 vi.mock(import("node:child_process"), () => ({
   execFileSync: vi.fn((_command, args) =>
@@ -32,6 +32,12 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 });
 
 vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
+  snapshotDocs: vi.fn((_root, output) => {
+    mkdirSync(join(output, "reference"), { recursive: true });
+    writeFileSync(join(output, "reference/index.md"), "# Frozen API\n");
+    writeFileSync(join(output, "index.md"), "# Frozen current\n");
+    return Promise.resolve();
+  }),
   snapshotRelease: vi.fn((_root, target, _release, output) => {
     mkdirSync(join(target, "playground/dist"), { recursive: true });
     writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
@@ -246,6 +252,37 @@ test("stable patches replace current without archiving its line or changing prev
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+});
+
+test("refreshes current docs only on its clean release branch without changing artifacts", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  vi.mocked(execFileSync).mockReturnValueOnce("release/0.20\n").mockReturnValueOnce("");
+  await refreshCurrentDocs(root);
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(existsSync(join(root, "docs/releases"))).toBe(false);
+  expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+});
+
+test("rejects a docs refresh on the wrong branch or with current edits", async () => {
+  const { root } = fixture();
+  vi.mocked(execFileSync).mockReturnValueOnce("main\n");
+  await expect(refreshCurrentDocs(root)).rejects.toThrow("release/0.20");
+  vi.mocked(execFileSync)
+    .mockReturnValueOnce("release/0.20\n")
+    .mockReturnValueOnce(" M docs/current/index.md\n");
+  await expect(refreshCurrentDocs(root)).rejects.toThrow("before refreshing");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+});
+
+test("keeps current docs when a docs-only snapshot fails", async () => {
+  const { root } = fixture();
+  const { snapshotDocs } = await import("../docs/scripts/snapshot-release.mts");
+  vi.mocked(execFileSync).mockReturnValueOnce("release/0.20\n").mockReturnValueOnce("");
+  snapshotDocs.mockRejectedValueOnce(new Error("snapshot failed"));
+  await expect(refreshCurrentDocs(root)).rejects.toThrow("snapshot failed");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
 
 test("stable patches retain a newer preview and can resume the stable release", async () => {

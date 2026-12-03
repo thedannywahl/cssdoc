@@ -78,6 +78,46 @@ export async function syncDocsVersion(
   }
 }
 
+/** Refreshes current docs from the matching stable release branch without changing artifacts. */
+export async function refreshCurrentDocs(root: string): Promise<void> {
+  const registry = join(root, "docs/.vitepress/versions/versions.jsonc");
+  const state = parseDocsVersions(readFileSync(registry, "utf8"));
+  if (!Object.hasOwn(state.versions, state.latest)) {
+    throw new Error("Missing stable current documentation release");
+  }
+  const release = state.versions[state.latest];
+  if (releaseChannel(release.release).prerelease) {
+    throw new Error("Missing stable current documentation release");
+  }
+  const branch = execFileSync("git", ["branch", "--show-current"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  if (branch !== `release/${state.latest}`) {
+    throw new Error(
+      `Refresh current docs on release/${state.latest}, not ${branch || "detached HEAD"}`,
+    );
+  }
+  const changes = execFileSync(
+    "git",
+    ["status", "--porcelain", "--untracked-files=all", "--", "docs/current"],
+    {
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
+  if (changes) throw new Error("Commit or remove changes in docs/current before refreshing it");
+  const staging = mkdtempSync(join(root, "docs/.snapshot-"));
+  try {
+    const snapshot = join(staging, "current");
+    const { snapshotDocs } = await import("../docs/scripts/snapshot-release.mts");
+    await snapshotDocs(root, snapshot, { key: state.latest, version: release.release });
+    promoteDocs(root, snapshot, undefined);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 /** Only the prepared, tagged release may use its existing artifacts. */
 function assertPreparedResume(
   root: string,
@@ -210,7 +250,7 @@ function promoteDocs(
   root: string,
   snapshot: string,
   archiveKey: string | undefined,
-  writeRegistry: () => void,
+  writeRegistry?: () => void,
 ): void {
   const docs = join(root, "docs");
   const current = join(docs, "current");
@@ -229,7 +269,7 @@ function promoteDocs(
         mkdirSync(dirname(archive), { recursive: true });
         renameSync(previous, archive);
       }
-      writeRegistry();
+      writeRegistry?.();
       committed = true;
     } catch (error) {
       restoreDocs(current, previous, replacement, archive);
@@ -266,16 +306,25 @@ function verifySnapshot(target: string, schemas: Record<string, string>, stable:
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const root = fileURLToPath(new URL("..", import.meta.url));
+  if (process.argv[2] === "--snapshot") {
+    await refreshCurrentDocs(root);
+  } else {
+    await checkPreparedRelease(root, process.argv[2]);
+  }
+}
+
+/** Checks or resumes the release represented by the workspace manifest. */
+async function checkPreparedRelease(root: string, mode: string | undefined): Promise<void> {
   const state = parseDocsVersions(
     readFileSync(join(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
   );
   const { version } = type({ version: "string" }).assert(
     JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
   );
-  if (process.argv[2] === "--resume") {
+  if (mode === "--resume") {
     await syncDocsVersion(root, version, undefined, true);
-  } else if (process.argv[2] !== "--check") {
-    throw new Error("Usage: node scripts/sync-docs-version.mts --check|--resume");
+  } else if (mode !== "--check") {
+    throw new Error("Usage: node scripts/sync-docs-version.mts --check|--resume|--snapshot");
   }
   const active = docsReleaseEntry(state, version);
   if (active?.release !== version) {

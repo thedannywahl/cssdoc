@@ -13,12 +13,11 @@ import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
 import { createDataFreezer } from "./freeze-data.mts";
 import { freezeSnippets } from "./freeze-snippets.mts";
 
-/** Freezes the authored guides, generated API, dynamic reference data, and browser runtime. */
-export async function snapshotRelease(
+/** Freezes the authored guides, generated API, and dynamic reference data. */
+export async function snapshotDocs(
   root: string,
-  target: string,
-  release: { key: string; version: string },
   output: string,
+  release: { key: string; version: string },
 ): Promise<void> {
   const docs = join(root, "docs");
   execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
@@ -38,6 +37,17 @@ export async function snapshotRelease(
     )}\n`,
   );
   await freezeMarkdown(root, output, release);
+}
+
+/** Freezes the documentation and builds the release-owned browser runtime. */
+export async function snapshotRelease(
+  root: string,
+  target: string,
+  release: { key: string; version: string },
+  output: string,
+): Promise<void> {
+  const docs = join(root, "docs");
+  await snapshotDocs(root, output, release);
   const outDir = join(target, "playground/dist");
   await build({
     configFile: false,

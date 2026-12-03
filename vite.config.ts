@@ -311,6 +311,7 @@ const config: UserConfig = mergeConfig(
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
         "docs:build": { cache: false, command: "vp run @cssdoc/docs#docs:build" },
+        "docs:snapshot": { cache: false, command: "node scripts/sync-docs-version.mts --snapshot" },
         "docs:preview": { cache: false, command: "vp run @cssdoc/docs#docs:preview" },
         release: {
           cache: false,
