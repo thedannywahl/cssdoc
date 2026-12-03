@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/model-schema.ts";
+import { docsVersionPath } from "../.vitepress/versions/version-registry.ts";
 import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
 /** Reads the immutable release snapshot or the appropriate working-tree schema. */
@@ -97,11 +98,11 @@ export function publishNextRedirect(outDir: string): void {
 /** Collects historical schemas even after their release is no longer a switcher entry. */
 function schemaSnapshots(docsRoot: string): Map<string, string> {
   const snapshots = new Map<string, string>();
-  for (const version of Object.values(docsVersions.versions)) {
+  for (const [key, version] of Object.entries(docsVersions.versions)) {
     const releaseSnapshot = join(docsRoot, "releases", version.release, "snapshot");
     const snapshot = existsSync(releaseSnapshot)
       ? releaseSnapshot
-      : join(docsRoot, version.path, "snapshot");
+      : join(docsRoot, docsVersionPath(docsVersions, key), "snapshot");
     snapshots.set(version.release, snapshot);
   }
   const releases = join(docsRoot, "releases");

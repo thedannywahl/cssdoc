@@ -1,14 +1,25 @@
 import { expect, test } from "vite-plus/test";
 
+import { docsVersionPath } from "../docs/.vitepress/versions/version-registry.ts";
 import { advanceDocsVersion, compareReleases, releaseChannel } from "./release-version.mts";
 
 const current = {
   latest: "0.20",
   versions: {
-    0.18: { release: "0.18.1", path: "archive/0.18", label: "0.18", runtime: "0.18" },
-    "0.20": { release: "0.20.1", path: "current", label: "0.20", runtime: "0.20" },
+    0.18: { release: "0.18.1", label: "0.18" },
+    "0.20": { release: "0.20.1", label: "0.20" },
   },
 };
+
+test("derives version source paths and rejects unregistered or unsafe archive keys", () => {
+  const preview = advanceDocsVersion(current, "1.0.0-beta.1");
+  expect(docsVersionPath(preview, "0.18")).toBe("archive/0.18");
+  expect(docsVersionPath(preview, "0.20")).toBe("current");
+  expect(docsVersionPath(preview, "1.0.0")).toBe("next");
+  expect(() => docsVersionPath(preview, "missing")).toThrow("Unknown documentation version");
+  preview.versions["../outside"] = { release: "0.1.0", label: "bad" };
+  expect(() => docsVersionPath(preview, "../outside")).toThrow("Invalid documentation archive key");
+});
 
 test("prereleases advance next without replacing current or archived versions", () => {
   const alpha = advanceDocsVersion(current, "1.0.0-alpha.1");
@@ -20,7 +31,6 @@ test("prereleases advance next without replacing current or archived versions", 
   expect(beta.versions["1.0.0"]).toMatchObject({
     release: "1.0.0-beta.1",
     npmTag: "preview",
-    path: "next",
     vscode: { version: "0.20.1001", serverVersion: "1.0.0-beta.1" },
   });
   expect(alpha.versions["1.0.0"].vscode).toEqual({
@@ -45,14 +55,9 @@ test("stable promotion removes next, retains old current, and freezes the promot
     release: "1.0.0",
     label: "1.0",
     npmTag: "latest",
-    path: "current",
   });
   expect(stable.versions).not.toHaveProperty("1.0.0");
-  expect(stable.versions["0.20"]).toEqual({
-    ...current.versions["0.20"],
-    path: "archive/0.20",
-  });
-  expect(current.versions["0.20"].path).toBe("current");
+  expect(stable.versions["0.20"]).toEqual(current.versions["0.20"]);
   const nextCycle = advanceDocsVersion(stable, "1.1.0-beta.1");
   expect(nextCycle.versions["1.1.0"].vscode).toEqual({
     version: "1.0.1000",
@@ -83,14 +88,14 @@ test("stable patches update one line, and direct minors and majors rotate curren
   expect(() => advanceDocsVersion(current, "0.20.1")).toThrow("already current");
   const patch = advanceDocsVersion(current, "0.20.2");
   expect(patch.latest).toBe("0.20");
-  expect(patch.versions["0.20"].path).toBe("current");
+  expect(patch.versions["0.20"].release).toBe("0.20.2");
   expect(Object.keys(patch.versions)).toEqual(["0.18", "0.20"]);
   const minor = advanceDocsVersion(patch, "0.21.0");
   const major = advanceDocsVersion(minor, "1.0.0");
   expect(major.latest).toBe("1.0");
   expect(major.versions["0.20"].release).toBe("0.20.2");
   expect(major.versions["0.21"].release).toBe("0.21.0");
-  expect(major.versions["0.21"].path).toBe("archive/0.21");
+  expect(major.versions["0.21"].label).toBe("0.21");
 });
 
 test.each([

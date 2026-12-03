@@ -173,7 +173,6 @@ function versionEntry(
 ): DocsReleaseState["versions"][string] {
   return {
     release: candidate.version,
-    path: candidate.prerelease ? "next" : "current",
     label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
     npmTag: candidate.npmTag,
     ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
@@ -190,9 +189,6 @@ export function advanceDocsVersion(
   assertReleaseProgress(state, candidate);
   const versions = structuredClone(state.versions);
   const key = docsVersionKey(state, candidate);
-  if (!candidate.prerelease && key !== state.latest) {
-    versions[state.latest].path = `archive/${state.latest}`;
-  }
   versions[key] = versionEntry(state, candidate, key);
   const preserveNext = retainNewerPreview(state, candidate);
   if (state.next && state.next !== key && !preserveNext) delete versions[state.next];

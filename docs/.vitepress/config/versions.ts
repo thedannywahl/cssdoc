@@ -6,6 +6,7 @@ import { parseSidebar } from "@cssdoc/markdown";
 import { scope } from "arktype";
 import type { DefaultTheme } from "vitepress";
 
+import { docsVersionPath } from "../versions/version-registry.ts";
 import { docsVersions } from "../versions/versions-node.ts";
 
 /** Source root, independent of the caller's working directory. */
@@ -32,7 +33,7 @@ function validateArchives(): void {
     if (!entry.isDirectory()) continue;
     if (
       !Object.hasOwn(docsVersions.versions, entry.name) ||
-      docsVersions.versions[entry.name].path !== `archive/${entry.name}`
+      docsVersionPath(docsVersions, entry.name) !== `archive/${entry.name}`
     ) {
       throw new Error(`Unregistered documentation archive: ${entry.name}`);
     }
@@ -52,7 +53,7 @@ export const versionsConfig: {
 } = {
   current: docsVersions.latest,
   latest: docsVersions.latest,
-  sources: versionPath(docsVersions.versions[docsVersions.latest].path),
+  sources: versionPath(docsVersionPath(docsVersions, docsVersions.latest)),
   archive: versionPath("archive"),
   versions: Object.fromEntries(
     Object.entries(docsVersions.versions)
@@ -60,7 +61,7 @@ export const versionsConfig: {
       .map(([key, version]) => [
         key,
         key === docsVersions.next
-          ? { label: version.label, path: versionPath(version.path) }
+          ? { label: version.label, path: versionPath(docsVersionPath(docsVersions, key)) }
           : { label: version.label },
       ]),
   ),
@@ -82,9 +83,9 @@ const FrozenSidebar = scope({
 /** Restore release-owned guide and API navigation. */
 export function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
   const sidebars: Record<string, DefaultTheme.SidebarItem[]> = {};
-  for (const [key, version] of Object.entries(docsVersions.versions)) {
+  for (const key of Object.keys(docsVersions.versions)) {
     if (key === docsVersions.next) continue;
-    const file = join(docsRoot, version.path, "snapshot/sidebar.json");
+    const file = join(docsRoot, docsVersionPath(docsVersions, key), "snapshot/sidebar.json");
     const source: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (source === null || typeof source !== "object" || Array.isArray(source)) {
       throw new TypeError(`Invalid frozen navigation for ${key}`);

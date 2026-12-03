@@ -38,7 +38,6 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
 
   docsVersions.versions["2.0.0"] = {
     release: "2.0.0-alpha.1",
-    path: "current",
     label: "2.0.0 (next)",
   };
   const previousNext = docsVersions.next;
@@ -65,7 +64,6 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
 test("reports a missing release bundle instead of falling back to another runtime", () => {
   docsVersions.versions["2.0.0"] = {
     release: "2.0.0",
-    path: "archive/2.0.0",
     label: "2.0.0",
   };
   try {

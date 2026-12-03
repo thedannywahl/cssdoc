@@ -74,7 +74,7 @@ function fixture() {
       JSON.stringify({
         latest: "0.20",
         versions: {
-          "0.20": { release: "0.20.1", path: "current", label: "0.20", runtime: "0.20" },
+          "0.20": { release: "0.20.1", label: "0.20" },
         },
       }),
   );
@@ -84,7 +84,7 @@ function fixture() {
 test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
   const { root, registry, schema } = fixture();
   await syncDocsVersion(root, "1.0.0-beta.1");
-  expect(parseDocsVersions(readFileSync(registry, "utf8")).versions["1.0.0"].path).toBe("next");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("1.0.0");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
   const first = readFileSync(
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
@@ -98,8 +98,8 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   const state = parseDocsVersions(content);
   expect(state.latest).toBe("1.0");
   expect(state.next).toBeUndefined();
-  expect(state.versions["0.20"].path).toBe("archive/0.20");
-  expect(state.versions["1.0"].path).toBe("current");
+  expect(state.versions["0.20"].release).toBe("0.20.1");
+  expect(state.versions["1.0"].release).toBe("1.0.0");
   expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
     "# Existing current\n",
   );
@@ -247,7 +247,7 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
 test("stable patches replace current without archiving its line or changing preview sources", async () => {
   const { root, registry } = fixture();
   await syncDocsVersion(root, "0.20.2");
-  expect(parseDocsVersions(readFileSync(registry, "utf8")).versions["0.20"].path).toBe("current");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
   expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");

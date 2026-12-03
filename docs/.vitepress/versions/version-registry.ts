@@ -8,7 +8,6 @@ const docsVersionsDefinition = {
   versions: {
     "[string]": {
       release: "string",
-      path: "string",
       label: "string",
       "navigation?": "'legacy' | 'snapshot'",
       "npmTag?": "string",
@@ -31,4 +30,15 @@ export function parseDocsVersions(source: string): typeof DocsVersions.infer {
     throw new SyntaxError(`Invalid versions.jsonc: ${details}`);
   }
   return DocsVersions.assert(value);
+}
+
+/** Resolves a registered version to its source tree. */
+export function docsVersionPath(state: typeof DocsVersions.infer, key: string): string {
+  if (!Object.hasOwn(state.versions, key)) throw new Error(`Unknown documentation version: ${key}`);
+  if (key === state.latest) return "current";
+  if (key === state.next) return "next";
+  if (!key || key === "." || key === ".." || key.includes("/") || key.includes("\\")) {
+    throw new Error(`Invalid documentation archive key: ${key}`);
+  }
+  return `archive/${key}`;
 }
