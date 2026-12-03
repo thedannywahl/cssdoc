@@ -74,7 +74,7 @@ export async function snapshotRelease(
       outDir,
       emptyOutDir: true,
       lib: {
-        entry: join(docs, ".vitepress/theme/WorkspacePlayground.vue"),
+        entry: join(docs, ".vitepress/theme/playground/runtime/WorkspacePlayground.vue"),
         formats: ["es"],
         fileName: () => "playground.js",
         cssFileName: "playground",

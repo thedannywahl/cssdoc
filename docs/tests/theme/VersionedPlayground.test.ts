@@ -15,8 +15,8 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
     import("../../.vitepress/theme/Playground018.vue"),
     import("../../.vitepress/theme/Playground019.vue"),
     import("../../.vitepress/theme/Playground020.vue"),
-    import("../../.vitepress/theme/WorkspacePlayground.vue"),
-    import("../../.vitepress/theme/PlaygroundInputsNext.vue"),
+    import("../../.vitepress/theme/playground/runtime/WorkspacePlayground.vue"),
+    import("../../.vitepress/theme/playground/runtime/PlaygroundInputsNext.vue"),
     import("../../.vitepress/theme/playground/components/CssdocPlayground.vue"),
   ]);
   const presets = {

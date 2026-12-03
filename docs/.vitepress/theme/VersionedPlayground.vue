@@ -24,7 +24,9 @@ const versions = {
     inputs: defineAsyncComponent(() => import("./PlaygroundInputs020.vue")),
   },
 };
-const workspace = defineAsyncComponent(() => import("./WorkspacePlayground.vue"));
+const workspace = defineAsyncComponent(
+  () => import("./playground/runtime/WorkspacePlayground.vue"),
+);
 const snapshots = import.meta.glob<{ default: import("vue").Component }>(
   "../../releases/*/playground/dist/playground.js",
 );

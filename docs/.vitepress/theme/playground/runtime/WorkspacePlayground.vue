@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import CssdocPlayground from "./playground/components/CssdocPlayground.vue";
-import type { Preset } from "./playground/model/presets.ts";
+import CssdocPlayground from "../components/CssdocPlayground.vue";
+import type { Preset } from "../model/presets.ts";
 import PlaygroundInputsNext from "./PlaygroundInputsNext.vue";
 
 defineProps<{ schema?: string; presets?: Record<string, Preset> }>();
