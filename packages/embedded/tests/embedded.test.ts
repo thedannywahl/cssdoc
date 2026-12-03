@@ -1,3 +1,4 @@
+import { parseCssDocs } from "@cssdoc/core";
 import {
   CssDocConfiguration as ProviderConfiguration,
   CssDocTagDefinition as ProviderTagDefinition,
@@ -17,6 +18,7 @@ import {
   parseCssDocsFromSource,
   projectCss,
   projectionDialect,
+  recoverCssDocsFromSource,
   resolveModelInput,
   scanClassUsages,
 } from "../src/index.ts";
@@ -120,6 +122,72 @@ test("reports a later unfinished template comment with its UTF-16 position", () 
   const source =
     "const a = css`/** @component a */ .a {}`;\r\n😀 const b = css`/** unfinished`;\r\nconst c = css`/** @component c */ .c {}`;";
   expect(() => parseCssDocsFromSource(source, { host: "js" })).toThrow(/2:18: Unclosed comment/u);
+});
+
+test("recovers records around unfinished embedded comments with explicit source diagnostics", () => {
+  const source = [
+    "😀 const a = css`/** @component first */ .first {} /** unfinished`;",
+    "const b = css`/** @component second */ .second {}`;",
+  ].join("\r\n");
+  const result = recoverCssDocsFromSource(source, { host: "js" });
+  expect(result.entries.map((entry) => [entry.name, entry.source?.line])).toEqual([
+    ["first", 1],
+    ["second", 2],
+  ]);
+  expect(result.diagnostics).toMatchObject([
+    { reason: "Unclosed comment", line: 1, column: source.indexOf("/** unfinished") + 1 },
+  ]);
+  expect(result.diagnostics[0].offset).toBe(source.indexOf("/** unfinished"));
+  expect(result.projection).toHaveLength(source.length);
+  expect(
+    parseCssDocs(result.projection, { parse: result.parse }).map((entry) => entry.name),
+  ).toEqual(["first", "second"]);
+  expect(() => parseCssDocsFromSource(source, { host: "js" })).toThrow(/Unclosed comment/u);
+});
+
+test("drops an unfinished region rather than attaching its outer comment to another region", () => {
+  const source = [
+    "/** @component broken */",
+    "const a = css`.broken { /** unfinished`;",
+    "/** @component valid */",
+    "const b = css`.valid {}`;",
+  ].join("\n");
+  const result = recoverCssDocsFromSource(source, { host: "js" });
+  expect(result.entries.map((entry) => entry.name)).toEqual(["valid"]);
+  expect(result.diagnostics.map(({ reason }) => reason)).toEqual([
+    "Unclosed comment",
+    "Unclosed block",
+  ]);
+  const withoutSecondComment = source.replace("/** @component valid */\n", "");
+  expect(recoverCssDocsFromSource(withoutSecondComment, { host: "js" }).entries).toEqual([]);
+});
+
+test("recovers multiple unfinished comments in mixed-dialect regions", () => {
+  const source = [
+    '<style lang="scss">/** unfinished</style>',
+    '<style lang="less">/** @component good */ .good { .mixin(); }</style>',
+    '<style lang="less">/** another unfinished</style>',
+  ].join("\r\n");
+  const result = recoverCssDocsFromSource(source, { host: "html" });
+  expect(result.entries.map((entry) => entry.name)).toEqual(["good"]);
+  expect(result.diagnostics.map(({ line, reason }) => [line, reason])).toEqual([
+    [1, "Unclosed comment"],
+    [3, "Unclosed comment"],
+  ]);
+});
+
+test("recovery propagates other syntax errors and unexpected custom parser failures", () => {
+  expect(() => recoverCssDocsFromSource("<style>.broken {</style>", { host: "html" })).toThrow(
+    /Unclosed block/u,
+  );
+  expect(() =>
+    recoverCssDocsFromSource("<style>.valid {}</style>", {
+      host: "html",
+      parse: () => {
+        throw new Error("custom parser failed");
+      },
+    }),
+  ).toThrow("custom parser failed");
 });
 
 test("reports unsupported indented Sass in embedded and mixed-dialect sources", () => {

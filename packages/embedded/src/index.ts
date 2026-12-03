@@ -48,8 +48,10 @@ import {
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
+import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
+export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 
 /** A host language cssdoc can pull embedded CSS out of. */
 export type EmbeddedHost = "js" | "html" | "markdown";
@@ -605,15 +607,6 @@ function scan(
   };
 }
 
-/** Finds the closest preceding doc comment for an embedded region. */
-function nearestDocComment(comments: Mask[], start: number): Mask | undefined {
-  let best: Mask | undefined;
-  for (const comment of comments) {
-    if (comment.end <= start && (!best || comment.end > best.end)) best = comment;
-  }
-  return best;
-}
-
 /** Copies or masks a source range, decoding template backticks without changing offsets. */
 function writeProjectionRange(
   out: string[],
@@ -765,6 +758,15 @@ export function parseCssDocsFromSource(
 ): CssDocEntry[] {
   const parse = opts.parse ?? projectionParser(source, opts);
   return parseCssDocs(projectCss(source, opts), { ...opts, parse });
+}
+
+/** Parse embedded CSS while reporting and recovering unfinished block comments. */
+export function recoverCssDocsFromSource(
+  source: string,
+  opts: EmbeddedOptions & ParseOptions = {},
+): EmbeddedRecoveryResult {
+  const { regions, comments } = scan(source, opts);
+  return recoverCssDocs(projectCss(source, opts), regions, comments, opts);
 }
 
 /**

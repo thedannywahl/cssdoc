@@ -26,6 +26,14 @@ Parsing or linting errors from the projected CSS are reported to the caller rath
 an empty result. A block comment must close inside the embedded region where it starts; a later
 region can't close it. The editor reports an unclosed comment at its original source position.
 
+For authoring tools that need partial results, `recoverCssDocsFromSource` returns `entries` and
+`diagnostics`. It masks unfinished block comments without shifting source positions. If that leaves
+an unclosed block, it omits the affected region and reports both errors. Check `diagnostics` before
+using the entries: they may be incomplete. Other parsing failures still throw. The existing
+`parseCssDocsFromSource` and `lintCssDocsFromSource` APIs continue to throw on syntax errors.
+The result also provides the recovered `projection` and its `parse` function for tools that need
+to build a source-aware index.
+
 `projectCss` preserves source length and line endings while masking non-CSS text and JavaScript
 interpolations, so diagnostics and source spans point back to the host file. For direct calls,
 `parseCssDocsFromSource` and `lintCssDocsFromSource` select a host from the filename unless you
