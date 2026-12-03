@@ -152,6 +152,33 @@ test("default public JSON retains resolved structured links on parsed prose", ()
   ]);
 });
 
+test("JSON retains structured deprecation prose and resolved links", () => {
+  const entries = parseCssDocs(`/** @component button
+ * @deprecated - Use {@link card | cards} instead.
+ */ .button {}
+/** @component card */ .card {}`);
+  const [entry] = parseModel(renderJson(entries));
+  const body = entry.prose?.find((item) => item.tag === "deprecated");
+  expect(entry.deprecated).toContain("{@link card | cards}");
+  expect(body?.text).toContain("Use {@link card | cards} instead.");
+  expect(body?.links).toMatchObject([
+    { label: "cards", status: "resolved", target: { name: "card" } },
+  ]);
+  expect(body?.text.slice(body.links![0].start, body.links![0].end)).toBe("{@link card | cards}");
+});
+
+test("JSON removes private link targets from deprecation prose", () => {
+  const entries = parseCssDocs(`/** @component button
+ * @deprecated - Use {@link secret | the replacement}.
+ */ .button {}
+/** @component secret {@private} */ .secret {}`);
+  const json = renderJson(entries);
+  expect(json).not.toContain("secret");
+  const [entry] = parseModel(json);
+  expect(entry.deprecated).toContain("the replacement");
+  expect(entry.prose?.find((body) => body.tag === "deprecated")?.text).toContain("the replacement");
+});
+
 test("public JSON omits inherited private-base prose while internal output retains it", () => {
   const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
  * @example - Secret example.
