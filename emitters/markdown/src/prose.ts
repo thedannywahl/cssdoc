@@ -91,7 +91,7 @@ function escapeFree(text: string): string {
  * @param text - Authored Markdown.
  * @returns Safe Markdown with code regions preserved.
  */
-export function safeMarkdownProse(text: string): string {
+function safeMarkdownProse(text: string): string {
   return escapeMarkdown(sanitizeLinks(unescapeInlineOpeners(text, "markdown")));
 }
 

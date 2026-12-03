@@ -24,7 +24,7 @@ import { phaseTwoEmbeddedSource } from "../../../packages/embedded/tests/phase-t
 import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
 import { renderPage } from "../../html/src/index.ts";
 import { buildCssApi, buildSidebar, parseSidebar, renderEntry, renderIndex } from "../src/index.ts";
-import { plainProse, safeMarkdownBlock, safeMarkdownProse } from "../src/prose.ts";
+import { plainProse, safeMarkdownBlock } from "../src/prose.ts";
 import { cell, escProse } from "../src/render.ts";
 
 const CSS = `
@@ -44,7 +44,7 @@ const CSS = `
 test("safe Markdown preserves web and email autolinks without allowing HTML or unsafe links", async () => {
   const text =
     "<https://example.com/guide> <person@example.com> <javascript:alert> <img src=x> {{danger}}";
-  const markdown = safeMarkdownProse(text);
+  const markdown = escProse(text);
   const renderer = await createMarkdownRenderer(process.cwd());
   const html = renderer.render(markdown);
   const { document } = new Window();
@@ -55,7 +55,7 @@ test("safe Markdown preserves web and email autolinks without allowing HTML or u
   ]);
   expect(document.querySelector("img")).toBeNull();
   expect(html).toContain("&#123;&#123;danger}}");
-  expect(safeMarkdownProse("<https://example.com/{{danger}}>")).not.toContain("{{danger}}");
+  expect(escProse("<https://example.com/{{danger}}>")).not.toContain("{{danger}}");
   expect(
     compileTemplate({ source: html, filename: "autolink.vue", id: "autolink" }).errors,
   ).toEqual([]);
