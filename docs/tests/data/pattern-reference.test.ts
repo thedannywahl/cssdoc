@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
-import { PATTERN_DEFINITIONS } from "../../packages/regex/src/index.ts";
-import loader from "../.vitepress/data/pattern-reference.data.ts";
+import { PATTERN_DEFINITIONS } from "../../../packages/regex/src/index.ts";
+import loader from "../../.vitepress/data/pattern-reference.data.ts";
 
 const CODE_CONTENT = /<code>(?<content>[\s\S]*?)<\/code>/u;
 const TAB_IDS = /<input [^>]*id="(?<id>[^"]+)"/gu;

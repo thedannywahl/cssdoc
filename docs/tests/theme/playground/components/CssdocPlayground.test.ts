@@ -4,13 +4,13 @@ import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 import { nextTick } from "vue";
 
-import CodeEditor from "../../.vitepress/theme/playground/components/CodeEditor.vue";
-import CssdocPlayground from "../../.vitepress/theme/playground/components/CssdocPlayground.vue";
-import PlaygroundConfigEditor from "../../.vitepress/theme/playground/components/PlaygroundConfigEditor.vue";
-import PlaygroundCssOutput from "../../.vitepress/theme/playground/components/PlaygroundCssOutput.vue";
-import PlaygroundHtmlOutput from "../../.vitepress/theme/playground/components/PlaygroundHtmlOutput.vue";
-import PlaygroundPresetBar from "../../.vitepress/theme/playground/components/PlaygroundPresetBar.vue";
-import { presets } from "../../.vitepress/theme/playground/model/presets.ts";
+import CodeEditor from "../../../../.vitepress/theme/playground/components/CodeEditor.vue";
+import CssdocPlayground from "../../../../.vitepress/theme/playground/components/CssdocPlayground.vue";
+import PlaygroundConfigEditor from "../../../../.vitepress/theme/playground/components/PlaygroundConfigEditor.vue";
+import PlaygroundCssOutput from "../../../../.vitepress/theme/playground/components/PlaygroundCssOutput.vue";
+import PlaygroundHtmlOutput from "../../../../.vitepress/theme/playground/components/PlaygroundHtmlOutput.vue";
+import PlaygroundPresetBar from "../../../../.vitepress/theme/playground/components/PlaygroundPresetBar.vue";
+import { presets } from "../../../../.vitepress/theme/playground/model/presets.ts";
 
 test("updates parsed output and diagnostics as the editors and preset change", async () => {
   const wrapper = mount(CssdocPlayground, {

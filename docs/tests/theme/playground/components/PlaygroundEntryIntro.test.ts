@@ -4,7 +4,7 @@ import { parseCssDocs } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundEntryIntro from "../../.vitepress/theme/playground/components/PlaygroundEntryIntro.vue";
+import PlaygroundEntryIntro from "../../../../.vitepress/theme/playground/components/PlaygroundEntryIntro.vue";
 
 test("shows optional entry metadata and safely renders its summary", async () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];

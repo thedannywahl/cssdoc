@@ -5,7 +5,7 @@ import {
   block,
   inline,
   syntaxHtml as renderSyntax,
-} from "../../.vitepress/theme/playground/model/playground-prose.ts";
+} from "../../../../.vitepress/theme/playground/model/playground-prose.ts";
 
 const syntaxHtml = (syntax: string): string => renderSyntax(syntax, mdnUrlForType);
 

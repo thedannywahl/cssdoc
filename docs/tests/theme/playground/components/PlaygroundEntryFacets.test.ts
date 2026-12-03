@@ -4,9 +4,9 @@ import { parseCssDocs } from "@cssdoc/core";
 import { mount } from "@vue/test-utils";
 import { expect, test } from "vite-plus/test";
 
-import PlaygroundEntryFacets from "../../.vitepress/theme/playground/components/PlaygroundEntryFacets.vue";
-import PlaygroundMembers from "../../.vitepress/theme/playground/components/PlaygroundMembers.vue";
-import PlaygroundProperties from "../../.vitepress/theme/playground/components/PlaygroundProperties.vue";
+import PlaygroundEntryFacets from "../../../../.vitepress/theme/playground/components/PlaygroundEntryFacets.vue";
+import PlaygroundMembers from "../../../../.vitepress/theme/playground/components/PlaygroundMembers.vue";
+import PlaygroundProperties from "../../../../.vitepress/theme/playground/components/PlaygroundProperties.vue";
 
 test("renders optional accessibility and examples and forwards the entry to child facets", async () => {
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];
