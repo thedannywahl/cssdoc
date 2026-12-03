@@ -659,6 +659,8 @@ function migratedGrammarIssues(
     "unknown-block-tag",
     "unknown-inline-tag",
     "invalid-default-value",
+    "unknown-release-stage",
+    "property-descriptor-conflict",
   ]);
   return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
     const warning = localWarnings.has(diagnostic.rule);

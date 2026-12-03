@@ -195,6 +195,31 @@ test("reports source-local tag and property warnings without assuming inherited 
   ).toEqual([]);
 });
 
+test("reports source-local stage and descriptor warnings and honors directives", () => {
+  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
+  const css = `/** @component card - Card.
+ * @stage future
+ * @property --size {@syntax "<length>"} - Size.
+ */
+.card {}
+@property --size { syntax: "<color>"; }`;
+  const warnings = migrateCssDocDirectivesText(css, options).report.files[0]?.issues.filter(
+    ({ code }) => code === "post-migration-warning",
+  );
+  for (const rule of ["unknown-release-stage", "property-descriptor-conflict"]) {
+    const warning = warnings?.find(({ reason }) => reason.includes(rule));
+    expect(warning?.reason).toContain("check your project configuration");
+    expect(warning?.range).toBeDefined();
+  }
+  const suppressed = migrateCssDocDirectivesText(
+    `/* cssdoc-disable unknown-release-stage, property-descriptor-conflict - reviewed */\n${css}`,
+    options,
+  );
+  expect(
+    suppressed.report.files[0]?.issues.filter(({ code }) => code === "post-migration-warning"),
+  ).toEqual([]);
+});
+
 test("keeps an independent unknown inline tag beside a legacy block review issue", () => {
   const css = `/** @component card - Card.
  * @visibility internal - Review {@mystery}.
