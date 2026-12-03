@@ -15,21 +15,8 @@ import CodeEditor from "../../.vitepress/theme/playground/components/CodeEditor.
 import PlaygroundConfigEditor from "../../.vitepress/theme/playground/components/PlaygroundConfigEditor.vue";
 import { presets as next } from "../../.vitepress/theme/playground/model/presets.ts";
 import Playground020 from "../../.vitepress/theme/Playground020.vue";
-import { docsVersions } from "../../.vitepress/versions/versions.ts";
 
-const presets020 = historicalPresets("0.20");
-
-test("historical presets reject missing registry entries and files", () => {
-  expect(() => historicalPresets("missing")).toThrow("Missing examples");
-  const entry = docsVersions.versions["0.20"];
-  const original = entry.examples;
-  try {
-    entry.examples = "archive/missing/examples";
-    expect(() => historicalPresets("0.20")).toThrow("Missing 0.20 playground example: tabs.css");
-  } finally {
-    entry.examples = original;
-  }
-});
+const presets020 = historicalPresets;
 
 test.each([
   ["next", next, "f8f51c71d7befd54c80513abd89ecbb72984f42802b9e417119424b71a465f1d"],

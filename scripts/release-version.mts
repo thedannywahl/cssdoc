@@ -178,7 +178,6 @@ function versionEntry(
     runtime: candidate.prerelease
       ? "workspace"
       : `releases/${candidate.version}/playground/dist/playground.js`,
-    ...(candidate.prerelease ? { examples: "../examples" } : {}),
     npmTag: candidate.npmTag,
     ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
   };

@@ -22,14 +22,12 @@
       "path": "current",
       "label": "0.20",
       "runtime": "0.20",
-      "examples": "../fixtures/migration/0.20",
     },
     "1.0.0": {
       "release": "1.0.0-beta.1",
       "path": "next",
       "label": "1.0.0 (next)",
       "runtime": "workspace",
-      "examples": "../examples",
       "npmTag": "beta",
       "vscode": {
         "version": "0.20.1000",

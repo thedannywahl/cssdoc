@@ -1,33 +1,16 @@
-/// <reference types="vite/client" />
-
-import { docsVersions } from "../versions/versions.ts";
+import bareConfig from "../../../fixtures/migration/0.20/cssdoc.bare.jsonc?raw";
+import bemConfig from "../../../fixtures/migration/0.20/cssdoc.json?raw";
+import rscssConfig from "../../../fixtures/migration/0.20/cssdoc.rscss.json?raw";
 import { createPresets } from "./playground/model/playground-presets.ts";
 import type { Preset } from "./playground/model/playground-presets.ts";
 
-/** Frozen legacy files, keyed by their build-time import paths. */
-const examples = import.meta.glob<string>(
-  [
-    "../../../fixtures/migration/0.20/tabs*.css",
-    "../../../fixtures/migration/0.20/cssdoc*.json",
-    "../../../fixtures/migration/0.20/cssdoc*.jsonc",
-  ],
-  { eager: true, import: "default", query: "?raw" },
-);
+import bareCss from "../../../fixtures/migration/0.20/tabs.bare.css?raw";
+import bemCss from "../../../fixtures/migration/0.20/tabs.css?raw";
+import rscssCss from "../../../fixtures/migration/0.20/tabs.rscss.css?raw";
 
-/** Load the frozen inputs specified by a historical documentation version. */
-export function historicalPresets(version: string): Record<string, Preset> {
-  const directory = docsVersions.versions[version]?.examples;
-  if (directory === undefined) {
-    throw new Error(`Missing examples for documentation version: ${version}`);
-  }
-  const read = (file: string): string => {
-    const value = examples[`../../${directory}/${file}`];
-    if (value === undefined) throw new Error(`Missing ${version} playground example: ${file}`);
-    return value;
-  };
-  return createPresets({
-    bem: { css: read("tabs.css"), config: read("cssdoc.json") },
-    rscss: { css: read("tabs.rscss.css"), config: read("cssdoc.rscss.json") },
-    bare: { css: read("tabs.bare.css"), config: read("cssdoc.bare.jsonc") },
-  });
-}
+/** Frozen inputs for the last release that predates self-contained playground bundles. */
+export const historicalPresets: Record<string, Preset> = createPresets({
+  bem: { css: bemCss, config: bemConfig },
+  rscss: { css: rscssCss, config: rscssConfig },
+  bare: { css: bareCss, config: bareConfig },
+});
