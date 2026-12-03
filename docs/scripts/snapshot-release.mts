@@ -1,16 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { parseSidebar } from "@cssdoc/markdown";
 import vue from "@vitejs/plugin-vue";
 import { build } from "vite-plus";
+import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
+import { markdown } from "../.vitepress/config/markdown.ts";
 import { createSidebars } from "../.vitepress/config/sidebar.ts";
 import { renderButtonExample } from "../.vitepress/data/button-example.data.ts";
 import lintReference from "../.vitepress/data/lint-rule-reference.data.ts";
 import patternReference from "../.vitepress/data/pattern-reference.data.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
+import { freezeSnippets } from "./freeze-snippets.mts";
 
 /** Freezes the authored guides, generated API, dynamic reference data, and browser runtime. */
 export async function snapshotRelease(
@@ -52,7 +55,7 @@ export async function snapshotRelease(
     join(data, "pattern-reference.ts"),
     `export const data = ${JSON.stringify(await patternReference.load())};\n`,
   );
-  freezeMarkdown(root, output, release);
+  await freezeMarkdown(root, output, release);
   const outDir = join(target, "playground/dist");
   await build({
     configFile: false,
@@ -115,11 +118,13 @@ function forSnapshotFiles(directory: string, visit: (file: string) => void): voi
 }
 
 /** Replaces working-tree references with release-local data and immutable snippets. */
-function freezeMarkdown(
+async function freezeMarkdown(
   root: string,
   directory: string,
   release: { key: string; version: string },
-): void {
+): Promise<void> {
+  disposeMdItInstance();
+  const renderer = await createMarkdownRenderer(join(root, "docs"), markdown);
   forSnapshotFiles(directory, (file) => {
     if (file.endsWith(".md")) {
       let content = readFileSync(file, "utf8")
@@ -134,55 +139,19 @@ function freezeMarkdown(
           "https://github.com/thedannywahl/cssdoc/blob/main/",
           `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
         );
-      content = freezeSnippet(
+      content = freezeSnippets(
+        renderer,
+        join(root, "docs/next", relative(directory, file)),
         content,
-        root,
-        "packages/spec/grammar/CssDoc.grammarkdown",
-        "grammarkdown",
       );
-      content = freezeSnippet(content, root, "schemas/cssdoc.schema.json", "json");
-      content = freezeExampleSnippet(content, root, "examples/button/button.css", "component");
       content = content.replaceAll(
         "https://cssdoc.dev/schemas/next/",
         `https://cssdoc.dev/schemas/${release.key}/`,
       );
-      if (content.split("\n").some((line) => line.startsWith("<<<"))) {
+      if (content.split("\n").some((line) => line.trimStart().startsWith("<<<"))) {
         throw new Error(`Unresolved working-tree snippet in release snapshot: ${file}`);
       }
       writeFileSync(file, content);
     }
   });
-}
-
-/** Inlines a shared CSS region without retaining a link to the live source. */
-function freezeExampleSnippet(content: string, root: string, path: string, region: string): string {
-  const include = `<<< ../../../${path}#${region}{css}`;
-  if (!content.includes(include)) return content;
-  const source = readFileSync(join(root, path), "utf8");
-  const start = `/* #region ${region} */\n`;
-  const end = `\n/* #endregion ${region} */`;
-  const first = source.indexOf(start);
-  const last = source.indexOf(end, first + start.length);
-  if (
-    first === -1 ||
-    last === -1 ||
-    source.includes(start, first + start.length) ||
-    source.includes(end, last + end.length)
-  ) {
-    throw new Error(`Cannot freeze ${path}#${region}: region markers are missing or duplicated.`);
-  }
-  return content.replaceAll(
-    include,
-    `\`\`\`css\n${source.slice(first + start.length, last)}\n\`\`\``,
-  );
-}
-
-/** Inlines a known VitePress file include so later releases cannot change its content. */
-function freezeSnippet(content: string, root: string, path: string, language: string): string {
-  const include = `<<< @/../${path}{${language}}`;
-  if (!content.includes(include)) return content;
-  return content.replaceAll(
-    include,
-    `\`\`\`${language}\n${readFileSync(join(root, path), "utf8")}\n\`\`\``,
-  );
 }

@@ -13,8 +13,10 @@ import { fileURLToPath } from "node:url";
 
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
+import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import buttonExample from "../../.vitepress/data/button-example.data.ts";
+import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
 function markdownFiles(directory) {
@@ -66,6 +68,45 @@ test("snapshot link check rejects live example paths and accepts release-local p
   }
 });
 
+test("freezes VitePress snippets with region, metadata, and fence content intact", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-freeze-snippets-"));
+  try {
+    const sourceFile = join(directory, "guide.md");
+    writeFileSync(
+      join(directory, "example.css"),
+      '/* #region example */\n.button { content: "```"; }\n/* #endregion example */\n',
+    );
+    writeFileSync(join(directory, "settings.json"), '{ "name": "button" }\n');
+    const source = [
+      "---",
+      "title: Examples",
+      "---",
+      "",
+      "<<< @/example.css#example{css} [Example]",
+      "",
+      "<<< ./settings.json",
+      "",
+      "- <<< ./settings.json",
+      "",
+      "> <<< ./settings.json",
+    ].join("\n");
+    const renderer = await createMarkdownRenderer(directory);
+    const frozen = freezeSnippets(renderer, sourceFile, source);
+    expect(frozen).toMatch(/^---\ntitle: Examples\n---/);
+    expect(frozen).toContain("````css [Example]");
+    expect(frozen).toContain('content: "```"');
+    expect(frozen).not.toContain("<<<");
+    const expected = await renderer.renderAsync(source, { path: sourceFile });
+    await expect(renderer.renderAsync(frozen, { path: sourceFile })).resolves.toBe(expected);
+    expect(() => freezeSnippets(renderer, sourceFile, "<<< @/example.css#missing{css}")).toThrow(
+      'Code snippet region "missing" not found',
+    );
+  } finally {
+    disposeMdItInstance();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("builds a self-contained release playground and freezes API, reference data, and snippets", async () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
@@ -78,7 +119,7 @@ test("builds a self-contained release playground and freezes API, reference data
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
       .split("\n/* #endregion component */")[0];
-    expect(read("docs/guide/authoring.md")).toContain(`\`\`\`css\n${example}\n\`\`\``);
+    expect(read("docs/guide/authoring.md")).toContain(example);
     expect(read("docs/guide/authoring.md")).not.toContain("<<<");
     expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
     expect(read("docs/guide/authoring.md")).toContain("../snapshot/button-example");
