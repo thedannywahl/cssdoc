@@ -60,6 +60,19 @@ test("omits internal records and removes private target identities from descript
   expect(output).toContain("See internal details.");
 });
 
+test("renders structured links in manifest descriptions", () => {
+  const index = createIndex(`/** @component card - See {@link component:button | Button}.
+ * @deprecated - Use {@link component:button | Button}.
+ * @csspart label - See {@link component:button | Button}.
+ */
+.card::part(label) {}
+/** @component button */ .button {}`);
+  const card = toCem(index).modules[0].declarations.find(({ name }) => name === "card");
+  expect(card?.description).toBe("See [Button](./button.md).");
+  expect(card?.deprecated).toBe("Use [Button](./button.md).");
+  expect(card?.cssParts[0].description).toBe("See [Button](./button.md).");
+});
+
 test("writes a manifest with the requested module path and creates its parent directory", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-"));
   try {

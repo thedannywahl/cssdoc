@@ -112,6 +112,22 @@ export function markdownReference(link: CssDocProseLink, context: ReferenceRende
   return safeHref ? `[${safeLabel}](${safeHref})` : safeLabel;
 }
 
+/** Renders source-mapped links in one description as Markdown. */
+export function linkedMarkdownDescription(
+  entry: CssDocEntry,
+  text: string | undefined,
+  context: ReferenceRenderContext,
+): string | undefined {
+  const body = linkedProseBody(entry, text);
+  if (!body?.links) return text;
+  return mapProseReferences(
+    body.text,
+    body.links,
+    (fragment) => fragment,
+    (link) => markdownReference(link, context),
+  );
+}
+
 /** Replaces source-mapped links while preserving text between their UTF-16 ranges. */
 export function mapProseReferences(
   text: string,

@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  indexFromEntries,
+  linkedMarkdownDescription,
   projectPublicInput,
   type CssDocIndex,
   type ResolvedProject,
@@ -60,19 +60,33 @@ export interface HtmlCustomData {
 
 /** Build the `css.customData` document: the declared custom properties. */
 export function cssCustomData(index: CssDocIndex | ResolvedProject): CssCustomData {
-  const publicIndex = indexFromEntries([...projectPublicInput(index)]);
-  const properties = publicIndex.allCustomProperties().map(({ property }) => ({
-    name: property.name,
-    description:
-      [property.syntax && `syntax: \`${property.syntax}\``, property.description]
-        .filter(Boolean)
-        .join(" — ") || undefined,
-  }));
+  const references = {
+    baseHref: "./",
+    extension: ".md",
+    providers: "workspace" in index ? index.providers : undefined,
+  };
+  const properties = projectPublicInput(index).flatMap((entry) =>
+    entry.cssPropertiesDeclared.map((property) => ({
+      name: property.name,
+      description:
+        [
+          property.syntax && `syntax: \`${property.syntax}\``,
+          linkedMarkdownDescription(entry, property.description, references),
+        ]
+          .filter(Boolean)
+          .join(" — ") || undefined,
+    })),
+  );
   return { version: 1.1, properties };
 }
 
 /** Build the `html.customData` document: component classes and modifiers as `class` values. */
 export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustomData {
+  const references = {
+    baseHref: "./",
+    extension: ".md",
+    providers: "workspace" in index ? index.providers : undefined,
+  };
   const values: HtmlAttributeValue[] = [];
   const seen = new Set<string>();
   const add = (name: string, description?: string): void => {
@@ -81,11 +95,16 @@ export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustom
     values.push({ name, description });
   };
   for (const entry of projectPublicInput(index)) {
-    add(stripDot(entry.className), entry.summary);
+    add(stripDot(entry.className), linkedMarkdownDescription(entry, entry.summary, references));
     for (const m of entry.modifiers) {
       add(
         m.name,
-        [m.description, m.deprecated && "(deprecated)"].filter(Boolean).join(" ") || undefined,
+        [
+          linkedMarkdownDescription(entry, m.description, references),
+          m.deprecated && "(deprecated)",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined,
       );
     }
   }

@@ -61,6 +61,7 @@ export type {
 } from "./prose-projection.ts";
 export {
   linkedProseBody,
+  linkedMarkdownDescription,
   mapProseReferences,
   markdownReference,
   renderReference,

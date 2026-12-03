@@ -47,7 +47,9 @@ Run `node export-manifest.mjs`. Open `custom-elements.json` and look for the `x-
 with `label` under `cssParts`.
 
 The generators accept either an index or a resolved project. Pass a project for source-aware
-privacy projection across files and providers.
+privacy projection across files and providers. Manifest and VS Code custom-data descriptions render
+structured links to workspace records as relative Markdown page links (`./name.md`); provider links
+use their configured base URL.
 
 ## Export tokens and editor data
 

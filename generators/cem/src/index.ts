@@ -9,7 +9,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { projectPublicInput, type CssDocIndex, type ResolvedProject } from "@cssdoc/index";
+import {
+  linkedMarkdownDescription,
+  projectPublicInput,
+  type CssDocIndex,
+  type ResolvedProject,
+} from "@cssdoc/index";
 
 /** Removes a leading selector dot to produce a CEM tag name. */
 const stripDot = (name: string): string => (name.startsWith(".") ? name.slice(1) : name);
@@ -66,25 +71,36 @@ export function toCem(
   options: { path?: string } = {},
 ): CustomElementsManifest {
   const path = options.path ?? ("workspace" in index ? undefined : index.file) ?? "styles.css";
+  const references = {
+    baseHref: "./",
+    extension: ".md",
+    providers: "workspace" in index ? index.providers : undefined,
+  };
   const declarations: CemDeclaration[] = projectPublicInput(index).map((entry) => ({
     kind: "class",
     customElement: true,
     name: entry.name,
     tagName: stripDot(entry.className),
-    description: entry.summary,
-    deprecated: entry.deprecated,
+    description: linkedMarkdownDescription(entry, entry.summary, references),
+    deprecated: linkedMarkdownDescription(entry, entry.deprecated, references),
     cssProperties: entry.cssPropertiesDeclared.map((p) => ({
       name: p.name,
       syntax: p.syntax,
       default: p.initialValue ?? p.defaultValue,
-      description: p.description,
+      description: linkedMarkdownDescription(entry, p.description, references),
     })),
     // CEM `cssParts` are shadow-DOM `::part()` parts; class-based `parts` have no CEM slot.
-    cssParts: entry.shadowParts.map((p) => ({ name: p.name, description: p.description })),
+    cssParts: entry.shadowParts.map((p) => ({
+      name: p.name,
+      description: linkedMarkdownDescription(entry, p.description, references),
+    })),
     // CEM `cssStates` are custom `:state()` states only — not native pseudo-classes or state classes.
     cssStates: entry.states
       .filter((s) => s.kind === "custom")
-      .map((s) => ({ name: s.name, description: s.description })),
+      .map((s) => ({
+        name: s.name,
+        description: linkedMarkdownDescription(entry, s.description, references),
+      })),
   }));
   return { schemaVersion: "2.1.0", modules: [{ kind: "javascript-module", path, declarations }] };
 }

@@ -65,6 +65,24 @@ test("custom data omits internal records and private link identities", () => {
   expect(output).toContain("See details.");
 });
 
+test("custom data renders structured links in class and property descriptions", () => {
+  const indexed = createIndex(`/** @component card - See {@link component:button | Button}.
+ * @modifier .card--large - See {@link component:button | Button}.
+ * @property --card-size - See {@link component:button | Button}.
+ */
+.card {}
+.card--large {}
+@property --card-size { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/** @component button */ .button {}`);
+  const { values } = htmlCustomData(indexed).globalAttributes[0];
+  expect(values).toContainEqual({ name: "card", description: "See [Button](./button.md)." });
+  expect(values).toContainEqual({ name: "card--large", description: "See [Button](./button.md)." });
+  expect(cssCustomData(indexed).properties).toContainEqual({
+    name: "--card-size",
+    description: "syntax: `<length>` — See [Button](./button.md).",
+  });
+});
+
 test("writeVscodeCustomData writes both files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-vsc-"));
   const { cssPath, htmlPath } = writeVscodeCustomData({ index, outDir });
