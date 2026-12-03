@@ -105,11 +105,11 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
     expect.arrayContaining([
       { line: 1, text: "component" },
       { line: 1, text: "button" },
-      { line: 1, text: "Click me" },
       { line: 3, text: "deprecated" },
-      { line: 3, text: "Old" },
     ]),
   );
+  expect(tokenText.map((token) => token.text)).not.toContain("Click me");
+  expect(tokenText.map((token) => token.text)).not.toContain("Old");
 });
 
 test("semantic tokens follow configured block ownership in embedded CSS and incomplete fences", () => {

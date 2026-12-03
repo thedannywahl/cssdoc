@@ -4,7 +4,6 @@
 export interface CaptureNames {
   "service-hover.ANNOTATION_REF": "number";
   "service-selectors.CSS_CLASS_TOKEN": "name";
-  "service-semantic.SEMANTIC_TAG": "name" | "text";
   "service-usage.ATTRIBUTE_USAGE_TAG": "attributes" | "name";
   "service-usage.CLASS_ATTR": "quote" | "value";
   "service.COMPLETION_VAR": "name";
