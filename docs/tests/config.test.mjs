@@ -155,6 +155,30 @@ test("per-page metadata uses canonical clean URLs and page-specific content", ()
   );
 });
 
+test("archive and preview pages point search engines to the current release", () => {
+  for (const version of ["0.18", "0.19", "1.0.0"]) {
+    const head = headFor({ relativePath: `${version}/guide/authoring.md` });
+    expect(head).toContainEqual([
+      "link",
+      { rel: "canonical", href: "https://cssdoc.dev/0.20/guide/authoring" },
+    ]);
+    expect(head).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
+  }
+  expect(headFor({ relativePath: "0.20/guide/authoring.md" })).not.toContainEqual([
+    "meta",
+    { name: "robots", content: "noindex, follow" },
+  ]);
+});
+
+test("the sitemap contains only current-release pages and no version alternates", async () => {
+  const items = await config.sitemap.transformItems([
+    { url: "0.18/guide/authoring", links: [{ lang: "en", url: "0.18/guide/authoring" }] },
+    { url: "0.20/guide/authoring", links: [{ lang: "en", url: "1.0.0/guide/authoring" }] },
+    { url: "1.0.0/guide/authoring" },
+  ]);
+  expect(items).toEqual([{ url: "0.20/guide/authoring", links: [] }]);
+});
+
 test("Shiki applies diagnostic highlights and grammar production anchors", async () => {
   const markdown = await createMarkdownRenderer(process.cwd(), config.markdown);
   await expect(

@@ -5,7 +5,7 @@ import llmstxt from "vitepress-plugin-llms";
 
 import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
-import { pageMetadata } from "./config/seo.ts";
+import { currentSitemap, pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
 import { latestDocsDir, legacyArchiveVersions, versionsConfig } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
@@ -44,7 +44,7 @@ const config: VitepressConfigInterface & {
   title: "cssdoc",
   description,
   cleanUrls: true,
-  sitemap: { hostname },
+  sitemap: { hostname, transformItems: currentSitemap },
   srcExclude: ["releases/**", "reference/**", ...(docsVersions.next ? [] : ["next/**"])],
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
