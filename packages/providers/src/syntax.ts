@@ -13,9 +13,9 @@ import { type Lexer, fork } from "css-tree";
 // property name and match against that. Forked lexers are cached per syntax string.
 /** Temporary property name used to register custom syntax descriptors with css-tree. */
 const PROBE = "-cssdoc-syntax-probe";
-// CSS-wide keywords: initial, inherit, unset, revert, revert-layer (from CSS_KEYWORD pattern)
+// CSS-wide keywords: initial, inherit, unset, revert, revert-layer.
 /** Matches CSS-wide keywords that should bypass static syntax validation. */
-const CSS_WIDE: RegExp = /^(?:auto|inherit|initial|revert-layer|revert|unset)$/iu;
+const CSS_WIDE: RegExp = /^(?:inherit|initial|revert-layer|revert|unset)$/iu;
 // var() or env() substitution: use CSS_FUNCTION pattern which matches function calls
 /** Matches function-call-shaped values that may depend on runtime substitution. */
 const SUBSTITUTION: RegExp = /\b[a-z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*[ \t]*\(/iu;

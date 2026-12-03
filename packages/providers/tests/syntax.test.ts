@@ -16,6 +16,8 @@ test("handles alternations, multipliers, and keywords", () => {
   expect(matchesSyntax("<length>#", "4px, 8px").ok).toBe(true);
   expect(matchesSyntax("small | large", "small").ok).toBe(true);
   expect(matchesSyntax("small | large", "huge").ok).toBe(false);
+  expect(matchesSyntax("<length>", "auto")).toEqual({ ok: false, skipped: false });
+  expect(matchesSyntax("<length> | auto", "auto")).toEqual({ ok: true, skipped: false });
 });
 
 test("skips what can't be checked statically", () => {
