@@ -33,7 +33,8 @@ an unclosed block, it omits the affected region and reports both errors. Check `
 using the entries: they may be incomplete. Other parsing failures still throw. The existing
 `parseCssDocsFromSource` and `lintCssDocsFromSource` APIs continue to throw on syntax errors.
 The result also provides the recovered `projection` and its `parse` function for tools that need
-to build a source-aware index.
+to build a source-aware index. Unfinished JavaScript doc comments outside CSS templates stay masked
+and appear in the recovery diagnostics.
 
 `projectCss` preserves source length and line endings while masking non-CSS text and JavaScript
 interpolations, so diagnostics and source spans point back to the host file. For direct calls,

@@ -7,6 +7,7 @@ import { createDialectProjectionParser } from "./projection-parser.ts";
 interface Range {
   start: number;
   end: number;
+  incomplete?: boolean;
 }
 
 /** One region and any recovery applied to it. */
@@ -60,7 +61,9 @@ function recoveryRegions(regions: readonly RecoveryRegion[]): RecoveryRegion[] {
 export function nearestDocComment(comments: readonly Range[], start: number): Range | undefined {
   let nearest: Range | undefined;
   for (const comment of comments) {
-    if (comment.end <= start && (!nearest || comment.end > nearest.end)) nearest = comment;
+    if (!comment.incomplete && comment.end <= start && (!nearest || comment.end > nearest.end)) {
+      nearest = comment;
+    }
   }
   return nearest;
 }
@@ -170,15 +173,51 @@ function applyRecovery(
   return region && recoverRegion(region, diagnostic, projection) ? diagnostic : undefined;
 }
 
+/** Reports unfinished host-language doc comments without exposing them as CSS. */
+function outerCommentDiagnostic(source: string, offset: number): EmbeddedSyntaxDiagnostic {
+  let line = 1;
+  let column = 1;
+  for (let i = 0; i < offset; i++) {
+    if (source[i] === "\r") {
+      if (source[i + 1] === "\n" && i + 1 < offset) i++;
+      line++;
+      column = 1;
+    } else if (source[i] === "\n") {
+      line++;
+      column = 1;
+    } else {
+      column++;
+    }
+  }
+  const reason = "Unclosed JavaScript doc comment";
+  return { message: `${line}:${column}: ${reason}`, reason, line, column, offset };
+}
+
+/** Finds unfinished host-language doc comments outside embedded CSS regions. */
+function outerCommentDiagnostics(
+  source: string,
+  comments: readonly Range[],
+  regions: readonly RecoveryRegion[],
+): EmbeddedSyntaxDiagnostic[] {
+  return comments
+    .filter(
+      (comment) =>
+        comment.incomplete &&
+        !regions.some((region) => region.start <= comment.start && comment.start < region.end),
+    )
+    .map((comment) => outerCommentDiagnostic(source, comment.start));
+}
+
 /** Recovers incomplete comments without treating other parser failures as successful parses. */
 export function recoverCssDocs(
+  source: string,
   original: string,
   inputRegions: readonly RecoveryRegion[],
   comments: readonly Range[],
   options: ParseOptions,
 ): EmbeddedRecoveryResult {
   const regions = recoveryRegions(inputRegions);
-  const diagnostics: EmbeddedSyntaxDiagnostic[] = [];
+  const diagnostics = outerCommentDiagnostics(source, comments, regions);
   while (true) {
     const projection = recoveredProjection(original, regions, comments);
     const active = regions.filter((region) => !region.discarded);
@@ -186,7 +225,7 @@ export function recoverCssDocs(
     try {
       return {
         entries: parseCssDocs(projection, { ...options, parse }),
-        diagnostics,
+        diagnostics: diagnostics.toSorted((a, b) => a.offset - b.offset),
         projection,
         parse,
       };

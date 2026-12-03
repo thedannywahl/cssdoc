@@ -155,8 +155,8 @@ test("drops an unfinished region rather than attaching its outer comment to anot
   const result = recoverCssDocsFromSource(source, { host: "js" });
   expect(result.entries.map((entry) => entry.name)).toEqual(["valid"]);
   expect(result.diagnostics.map(({ reason }) => reason)).toEqual([
-    "Unclosed comment",
     "Unclosed block",
+    "Unclosed comment",
   ]);
   const withoutSecondComment = source.replace("/** @component valid */\n", "");
   expect(recoverCssDocsFromSource(withoutSecondComment, { host: "js" }).entries).toEqual([]);
@@ -769,6 +769,38 @@ test("an unfinished JS doc comment stays masked while it is being authored", () 
   const source = "/**\n * @";
   const projected = projectCss(source, { host: "js" });
   expect(projected).toBe("   \n    ");
+  const result = recoverCssDocsFromSource(source, { host: "js" });
+  expect(result.entries).toEqual([]);
+  expect(result.diagnostics).toMatchObject([
+    { reason: "Unclosed JavaScript doc comment", line: 1, column: 1, offset: 0 },
+  ]);
+});
+
+test("reports unfinished outer JS comments without losing earlier records", () => {
+  const source = "const a = css`/** @component a */ .a {}`;\r\n😀 /** @component b";
+  const result = recoverCssDocsFromSource(source, { host: "js" });
+  expect(result.entries.map((entry) => entry.name)).toEqual(["a"]);
+  expect(result.diagnostics).toMatchObject([
+    {
+      reason: "Unclosed JavaScript doc comment",
+      line: 2,
+      column: 4,
+      offset: source.lastIndexOf("/**"),
+    },
+  ]);
+  expect(
+    recoverCssDocsFromSource(source.replace("\r\n", "\r"), { host: "js" }).diagnostics[0],
+  ).toMatchObject({ line: 2, column: 4 });
+  const withBoth = "const a = css`/** unfinished`;\n/** outer";
+  expect(
+    recoverCssDocsFromSource(withBoth, { host: "js" }).diagnostics.map(({ reason }) => reason),
+  ).toEqual(["Unclosed comment", "Unclosed JavaScript doc comment"]);
+});
+
+test("does not mistake an unfinished embedded CSS comment for an outer JS comment", () => {
+  const source = "<style>/** unfinished</style>";
+  const result = recoverCssDocsFromSource(source, { host: "auto" });
+  expect(result.diagnostics.map(({ reason }) => reason)).toEqual(["Unclosed comment"]);
   expect(() => parseCssDocsFromSource(source, { host: "js" })).not.toThrow();
 });
 

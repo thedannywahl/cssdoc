@@ -202,6 +202,7 @@ interface Region {
 interface Mask {
   start: number;
   end: number;
+  incomplete?: boolean;
 }
 
 /** Maps a language attribute to a supported stylesheet dialect. */
@@ -308,8 +309,8 @@ function scanBlockComment(src: string, start: number, comments: Mask[]): number 
   while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
     end++;
   }
-  if (src[start + 2] === ASTERISK_CHAR && end < src.length) {
-    comments.push({ start, end: Math.min(end + 2, src.length) });
+  if (src[start + 2] === ASTERISK_CHAR) {
+    comments.push({ start, end: Math.min(end + 2, src.length), incomplete: end >= src.length });
   }
   return end + 1;
 }
@@ -766,7 +767,7 @@ export function recoverCssDocsFromSource(
   opts: EmbeddedOptions & ParseOptions = {},
 ): EmbeddedRecoveryResult {
   const { regions, comments } = scan(source, opts);
-  return recoverCssDocs(projectCss(source, opts), regions, comments, opts);
+  return recoverCssDocs(source, projectCss(source, opts), regions, comments, opts);
 }
 
 /**
