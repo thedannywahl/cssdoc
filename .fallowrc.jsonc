@@ -216,7 +216,7 @@
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
     "complexity-crap": "warn",
-    "complexity-file-lines": "warn",
+    "complexity-file-lines": "error",
   },
   "health": {
     "maxCyclomatic": 15,
