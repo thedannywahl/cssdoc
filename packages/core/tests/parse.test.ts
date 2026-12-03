@@ -155,6 +155,25 @@ test("@selector sets className to any CSS selector", () => {
   expect(host[0].className).toBe(":host");
 });
 
+test("@selector retains whitespace within functional selectors", () => {
+  const [entry] = parseCssDocs(`/** @component card - A card.
+ * @selector .card:is(.a, .b)
+ */
+.card:is(.a, .b) {}`);
+  expect(entry.className).toBe(".card:is(.a, .b)");
+});
+
+test("@selector ignores whitespace inside attributes when resolving scope ownership", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card - A card.
+ * @selector .card.is-ready[data-label="a b"]
+ */
+@scope (.card) { &.-open {} }`,
+    { modifierConvention: "rscss" },
+  );
+  expect(entry.modifiers.map((item) => item.name)).toContain("-open");
+});
+
 test("@class is ignored unless registered as a custom tag", () => {
   const css = `/**\n * @component badge\n * @selector #chosen\n * @class .ignored\n */\n.badge { color: red; }`;
   const [entry] = parseCssDocs(css);

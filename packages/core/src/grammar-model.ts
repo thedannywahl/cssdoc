@@ -109,6 +109,8 @@ export interface ParsedDoc {
    * base selector, without changing what `className` resolves to elsewhere.
    */
   fullSelector?: string;
+  /** Whether the full parser found a top-level combinator in the authored selector. */
+  selectorHasCombinator?: boolean;
   /** One-line intro from a record header. */
   summary?: string;
   /** `@remarks` — extended prose. */

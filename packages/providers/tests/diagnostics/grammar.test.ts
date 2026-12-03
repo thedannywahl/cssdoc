@@ -4,6 +4,24 @@ import { expect, test } from "vite-plus/test";
 
 import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
 
+test("selector tags reject prose and invalid CSS selector subjects", () => {
+  const index = createIndex(`/** @component first - First.
+ * @selector :host - Invalid prose.
+ */
+:host {}
+/** @component second - Second.
+ * @selector .card,
+ */
+.card {}`);
+  const diagnostics = lintModel(index).filter(({ tag }) => tag === "selector");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual([
+    "malformed-tag-header",
+    "invalid-surface-subject",
+  ]);
+  expect(diagnostics[0].message).toContain("does not accept prose");
+  expect(index.records[0].entry.className).toBe(":host");
+});
+
 test("duplicate singleton tags share canonical identity while repeatable tags remain valid", () => {
   const indexWithDuplicates = createIndex(`/**
  * @component button - A button.

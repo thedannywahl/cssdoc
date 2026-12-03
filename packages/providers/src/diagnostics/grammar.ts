@@ -4,7 +4,7 @@ import {
   parseCssDocPropertyName,
   parseElementToken,
 } from "@cssdoc/core/lite";
-import { sourcePositionAt, type CssDocIndex } from "@cssdoc/index";
+import { sourcePositionAt, validateSelectorMemberSubject, type CssDocIndex } from "@cssdoc/index";
 
 import type { Diagnostic, RuleOptions } from "../types.ts";
 
@@ -440,10 +440,37 @@ function emptyProseDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic 
   );
 }
 
+/** Reports selector syntax that can't be parsed as a single CSS selector. */
+function invalidSelectorDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
+  if (tag.canonicalName !== "selector") return undefined;
+  if (tag.hasDivider) {
+    return grammarDiagnostic(
+      "malformed-tag-header",
+      `Block tag "@${tag.name}" does not accept prose.`,
+      recordName,
+      tag.span,
+      tag.canonicalName,
+    );
+  }
+  const selector = headerArgumentWithoutMetadata(tag);
+  if (!selector || validateSelectorMemberSubject(selector, "wrapper") !== "invalid") {
+    return undefined;
+  }
+  return grammarDiagnostic(
+    "invalid-surface-subject",
+    `Invalid @selector subject ${JSON.stringify(selector)}.`,
+    recordName,
+    argumentTokenRange(tag, selector),
+    tag.canonicalName,
+  );
+}
+
 /** Returns the first body grammar failure, respecting malformed-header precedence. */
 function primaryGrammarDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
   const malformedHeader = malformedTagHeaderDiagnostic(tag, recordName);
   if (malformedHeader) return malformedHeader;
+  const invalidSelector = invalidSelectorDiagnostic(tag, recordName);
+  if (invalidSelector) return invalidSelector;
   const missingDivider = missingProseDividerDiagnostic(tag, recordName);
   return missingDivider ?? emptyProseDiagnostic(tag, recordName);
 }

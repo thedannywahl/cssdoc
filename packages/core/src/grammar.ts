@@ -543,8 +543,9 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   selector: (doc, rest) => {
     // Match a full selector token: consecutive bracket groups, :host(-context(…)), or a plain \S+ token.
 
-    doc.className = SELECTOR.exec(rest)?.[0] ?? "";
-    doc.fullSelector = rest.trim();
+    const { query } = splitQuery(rest);
+    doc.className = SELECTOR.exec(query)?.[0] ?? "";
+    doc.fullSelector = query;
   },
   stage: (doc, rest) => {
     doc.releaseStage = splitQuery(rest).query;

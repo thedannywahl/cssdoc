@@ -192,7 +192,10 @@ function buildEntry(
   // An authored `@selector` naming a descendant compound (e.g. `.pfx-list > li`) truncates to just its
   // leading class (see the `@selector` grammar case) — that truncated base is indistinguishable from
   // (often identical to) a PARENT record's own base, so `&`/`:scope` must never resolve to it here.
-  const ownScopeEligible = !doc.fullSelector || !SELECTOR_COMBINATOR.test(doc.fullSelector);
+  const ownScopeEligible = !(
+    doc.selectorHasCombinator ??
+    (doc.fullSelector !== undefined && SELECTOR_COMBINATOR.test(doc.fullSelector))
+  );
   collect(nodes, acc, {
     matcher,
     baseNoDot,

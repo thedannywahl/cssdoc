@@ -23,6 +23,8 @@ Without `@selector`, cssdoc looks for a bare single-class rule that matches the 
 with it. For `@component button`, `.app-button` takes precedence over an earlier `.helper` rule.
 If no class matches the name, cssdoc uses the first bare class. With no bare class it falls back to
 the record name with a leading dot. An explicit `@selector` skips inference.
+The tag takes one CSS selector and doesn't accept prose. Functional selectors and quoted attribute
+values can contain whitespace; for a selector with combinators, the first compound supplies the base.
 
 | Form                     | Example                                           |
 | ------------------------ | ------------------------------------------------- |
