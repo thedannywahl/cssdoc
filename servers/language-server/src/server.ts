@@ -5,13 +5,12 @@
  *
  * @module
  */
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
   CssDocConfigFile,
-  CSSDOC_CONFIG_FILENAMES,
   createProjectLoader,
   discoverProjectSources,
   findConfigFile,
@@ -41,6 +40,14 @@ import {
 
 import { registerFeatures } from "./server-features.ts";
 import { fsPathOf } from "./server-paths.ts";
+import {
+  canRefreshConfigScope,
+  configUsesProvider,
+  containsConfigPath,
+  mayBeConfig,
+  mayBeProjectSource,
+  mayBeProvider,
+} from "./server-watch-changes.ts";
 import { watcherPatterns } from "./server-watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
 import {
@@ -56,24 +63,6 @@ interface ScopeGroup {
   workspaceRoot?: string;
   configFile: CssDocConfigFile;
   files: string[];
-}
-
-/** Searches loaded configuration inheritance without revisiting shared ancestors. */
-function containsConfigPath(
-  configs: CssDocConfigFile[],
-  path: string,
-  includeErrors: boolean,
-): boolean {
-  const pending = [...configs];
-  const seen = new Set<string>();
-  while (pending.length > 0) {
-    const config = pending.pop();
-    if (!config || seen.has(config.filePath)) continue;
-    if (config.filePath === path || (includeErrors && config.hasErrors)) return true;
-    seen.add(config.filePath);
-    pending.push(...config.extendsFiles);
-  }
-  return false;
 }
 
 /** Connects LSP requests and workspace events to the shared CSSDoc language service. */
@@ -288,7 +277,7 @@ class LanguageServer {
       const matchingKeys = [...groups].flatMap(([key, group]) =>
         group.files.includes(path) ||
         containsConfigPath([group.configFile], path, false) ||
-        this.configUsesProvider(group.configFile, path)
+        configUsesProvider(this.watchChangeContext(), group.configFile, path)
           ? [key]
           : [],
       );
@@ -352,13 +341,21 @@ class LanguageServer {
     return `${root ?? ""}\0${dir}`;
   };
 
+  private watchChangeContext() {
+    return {
+      configFiles: this.configFiles,
+      providerInputs: this.providerInputs,
+      warn: (message: string) => this.connection.console.warn(message),
+    };
+  }
+
   private readonly watchedFilesChanged = (event: DidChangeWatchedFilesParams): void => {
     const paths = event.changes.flatMap(({ uri }) => {
       const path = fsPathOf(uri);
       return path ? [path] : [];
     });
     const configChanged =
-      paths.some((path) => this.mayBeConfig(path)) ||
+      paths.some((path) => mayBeConfig(this.watchChangeContext(), path)) ||
       event.changes.some(
         ({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")),
       );
@@ -367,7 +364,9 @@ class LanguageServer {
       event.changes.every(({ uri, type }) => {
         const path = fsPathOf(uri);
         return (
-          path !== undefined && type === FileChangeType.Changed && this.canRefreshConfigScope(path)
+          path !== undefined &&
+          type === FileChangeType.Changed &&
+          canRefreshConfigScope(this.watchChangeContext(), path)
         );
       });
     if (configChanged) this.configFiles.clear();
@@ -668,70 +667,6 @@ class LanguageServer {
     );
   };
 
-  /** Conservatively identifies new files that may match a configured project source. */
-  private mayBeProjectSource(path: string): boolean {
-    return [...this.configFiles.values()].some((config) => {
-      if (config.fileNotFound || config.hasErrors) return false;
-      const key = relative(dirname(config.filePath), path).split(sep).join("/");
-      if (!key || key === ".." || key.startsWith("../") || isAbsolute(key)) return false;
-      if (config.sources === undefined) return key.endsWith(".css");
-      return config.sources.some((pattern) =>
-        matchesGlob(key, pattern.startsWith("./") ? pattern.slice(2) : pattern),
-      );
-    });
-  }
-
-  /** Conservatively includes provider files that may not be project sources. */
-  private mayBeProvider(path: string): boolean {
-    return [...this.configFiles.values()].some((config) => this.configUsesProvider(config, path));
-  }
-
-  private configUsesProvider(config: CssDocConfigFile, path: string): boolean {
-    const inputs = this.providerInputs.get(config.filePath);
-    return config.providers.some((provider) =>
-      provider.path.startsWith(".")
-        ? matchesGlob(
-            path.split(sep).join("/"),
-            resolve(dirname(config.filePath), provider.path).split(sep).join("/"),
-          )
-        : this.packageProviderUsesPath(inputs, path),
-    );
-  }
-
-  private packageProviderUsesPath(
-    inputs: { sourcePaths: readonly string[]; complete: boolean } | undefined,
-    path: string,
-  ): boolean {
-    if (!inputs?.complete || inputs.sourcePaths.includes(path)) return true;
-    try {
-      return inputs.sourcePaths.includes(realpathSync(path));
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        this.connection.console.warn(`Cannot resolve changed path ${path}: ${String(error)}`);
-      }
-      return true;
-    }
-  }
-
-  private mayBeConfig(path: string): boolean {
-    const name = basename(path);
-    if (name === "package.json" || CSSDOC_CONFIG_FILENAMES.some((file) => file === name)) {
-      return true;
-    }
-    const pending = [...this.configFiles.values()];
-    return containsConfigPath(pending, path, name.endsWith(".json") || name.endsWith(".jsonc"));
-  }
-
-  private canRefreshConfigScope(path: string): boolean {
-    const configs = [...this.configFiles.values()];
-    return (
-      basename(path) !== "package.json" &&
-      existsSync(path) &&
-      !configs.some((config) => config.hasErrors) &&
-      containsConfigPath(configs, path, false)
-    );
-  }
-
   private readonly scheduleRefresh = (
     discover = true,
     changedPaths?: readonly string[],
@@ -987,15 +922,15 @@ class LanguageServer {
     });
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);
-      if (path && this.mayBeConfig(path)) {
-        const scoped = this.canRefreshConfigScope(path);
+      if (path && mayBeConfig(this.watchChangeContext(), path)) {
+        const scoped = canRefreshConfigScope(this.watchChangeContext(), path);
         this.configFiles.clear();
         this.scheduleRefresh(true, scoped ? [path] : undefined, true);
-      } else if (path && this.mayBeProvider(path)) {
+      } else if (path && mayBeProvider(this.watchChangeContext(), path)) {
         this.scheduleRefresh(true, [path]);
       } else if (path && this.cssPaths.includes(path)) {
         this.scheduleRefresh(false, [path]);
-      } else if (path && this.mayBeProjectSource(path)) {
+      } else if (path && mayBeProjectSource(this.watchChangeContext(), path)) {
         this.scheduleRefresh(true, [path]);
       }
     });
