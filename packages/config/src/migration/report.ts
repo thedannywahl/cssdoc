@@ -546,3 +546,19 @@ function reviewedMigrationFile(file: CssDocConfigMigrationFile, contentHash: str
 export function isStructureIgnoreList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
 }
+
+/** Builds a stable issue record for a particular file and source range. */
+export function migrationIssue(
+  path: string,
+  code: CssDocConfigMigrationIssueCode,
+  reason: string,
+  range?: CssDocConfigMigrationRange,
+): CssDocConfigMigrationIssue {
+  const identity = `${path}\0${code}\0${range?.start ?? ""}\0${reason}`;
+  return {
+    id: `config-${createHash("sha256").update(identity).digest("hex").slice(0, 16)}`,
+    code,
+    ...(range ? { range } : {}),
+    reason,
+  };
+}
