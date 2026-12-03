@@ -83,6 +83,10 @@ test("the 0.20 API and its frozen navigation come from the tagged release", () =
 });
 
 test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", (version) => {
+  expect(config.themeConfig.versioning.versions.filter((entry) => entry === version)).toHaveLength(
+    1,
+  );
+  expect(config.themeConfig.versioning.labels[version]).toBe(version);
   expect(config.themeConfig.versioning.routes[version]).not.toContain(
     `${version}/guide/playground.md`,
   );
@@ -182,6 +186,12 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
           runtime: "0.18",
           navigation: "legacy",
         },
+        0.19: {
+          label: "0.19",
+          path: "archive/0.19",
+          runtime: "0.19",
+          navigation: "legacy",
+        },
         "1.0.0": {
           label: "1.0.0",
           path: "current",
@@ -218,7 +228,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
   }
 });
 
-test("the site loads without the legacy archive in the registry", async () => {
+test("the site rejects an archive missing from the registry", async () => {
   vi.resetModules();
   vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
     docsVersions: {
@@ -228,23 +238,12 @@ test("the site loads without the legacy archive in the registry", async () => {
       },
     },
   }));
-  vi.doMock(import("node:fs"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      ...original,
-      readFileSync(path, ...args) {
-        if (String(path).includes("/archive/0.18/")) throw new Error("Legacy archive was read");
-        return original.readFileSync(path, ...args);
-      },
-    };
-  });
   try {
-    const { default: withoutArchive } = await import("../.vitepress/config.ts");
-    expect(withoutArchive.locales).not.toHaveProperty("0.18");
-    expect(withoutArchive.themeConfig.versioning.routes).not.toHaveProperty("0.18");
+    await expect(import("../.vitepress/config.ts")).rejects.toThrow(
+      "Unregistered documentation archive:",
+    );
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");
-    vi.doUnmock("node:fs");
     vi.resetModules();
   }
 });
@@ -255,10 +254,16 @@ test("legacy navigation is selected by registry metadata rather than version num
     docsVersions: {
       latest: "0.20",
       versions: {
-        0.17: {
-          label: "0.17",
+        0.18: {
+          label: "0.18",
           path: "archive/0.18",
           runtime: "0.18",
+          navigation: "snapshot",
+        },
+        0.19: {
+          label: "0.19",
+          path: "archive/0.19",
+          runtime: "0.19",
           navigation: "legacy",
         },
         "0.20": { label: "0.20", path: "current", runtime: "0.20" },
@@ -267,9 +272,13 @@ test("legacy navigation is selected by registry metadata rather than version num
   }));
   try {
     const { default: site } = await import("../.vitepress/config.ts");
-    expect(site.locales["0.17"].themeConfig.nav).toContainEqual({
+    expect(site.locales["0.19"].themeConfig.nav).toContainEqual({
       text: "API reference",
-      link: "/0.17/reference/",
+      link: "/0.19/reference/",
+    });
+    expect(site.locales["0.18"].themeConfig.nav).not.toContainEqual({
+      text: "API reference",
+      link: "/0.18/reference/",
     });
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");

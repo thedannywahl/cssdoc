@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +25,22 @@ export const legacyArchiveVersions: string[] = Object.entries(docsVersions.versi
   .filter(([, version]) => version.navigation === "legacy")
   .map(([key]) => key);
 
+/** Prevents the plugin's archive scan from silently publishing unregistered versions. */
+function validateArchives(): void {
+  const archive = join(docsRoot, "archive");
+  for (const entry of readdirSync(archive, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (
+      !Object.hasOwn(docsVersions.versions, entry.name) ||
+      docsVersions.versions[entry.name].path !== `archive/${entry.name}`
+    ) {
+      throw new Error(`Unregistered documentation archive: ${entry.name}`);
+    }
+  }
+}
+
+validateArchives();
+
 /** Version sources and labels used by the site and the LLM documentation generator. */
 export const versionsConfig: {
   current: string;
@@ -37,15 +53,15 @@ export const versionsConfig: {
   current: docsVersions.latest,
   latest: docsVersions.latest,
   sources: versionPath(docsVersions.versions[docsVersions.latest].path),
-  archive: versionPath(".archive"),
+  archive: versionPath("archive"),
   versions: Object.fromEntries(
     Object.entries(docsVersions.versions)
       .reverse()
       .map(([key, version]) => [
         key,
-        key === docsVersions.latest
-          ? { label: version.label }
-          : { label: version.label, path: versionPath(version.path) },
+        key === docsVersions.next
+          ? { label: version.label, path: versionPath(version.path) }
+          : { label: version.label },
       ]),
   ),
   versionSwitcher: false,
