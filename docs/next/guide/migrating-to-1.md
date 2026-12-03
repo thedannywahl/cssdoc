@@ -33,6 +33,7 @@ cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-version 0
 ```
 
 Dynamic host configs aren't rewritten; the report identifies them for manual migration.
+Replace boolean cssdoc rule severities in host options with `"off"`, `"warn"`, or `"error"`.
 
 ## Review reports and resume
 

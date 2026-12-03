@@ -165,7 +165,7 @@ interface Plugin {
 
 /** Holds configuration for author-side doc-comment validation. */
 interface DocCommentsOptions {
-  rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  rules?: Partial<Record<RuleName, RuleSeverity>>;
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
   modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;
@@ -256,7 +256,7 @@ function docCommentsRule(severity: "error" | "warning"): RuleModule {
         {
           type: "object",
           properties: {
-            rules: { type: "object" },
+            rules: { type: "object", additionalProperties: { enum: ["off", "warn", "error"] } },
             ruleSeveritiesByTag: { type: "object" },
             modifierConvention: { type: ["string", "object"] },
             naming: { type: "object" },

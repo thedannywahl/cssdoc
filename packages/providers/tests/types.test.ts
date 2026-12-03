@@ -2,10 +2,10 @@ import { expect, test } from "vite-plus/test";
 
 import { resolveNaming, resolveRuleOptions, resolveRuleSeverities } from "../src/types.ts";
 
-test("merges severity overrides, including legacy booleans and omitted values", () => {
+test("merges severity overrides and omitted values", () => {
   const resolved = resolveRuleSeverities({
-    "missing-summary": true,
-    "unknown-modifier": false,
+    "missing-summary": "off",
+    "unknown-modifier": "off",
     "invalid-default-value": "error",
     "duplicate-record-id": undefined,
   });
@@ -14,6 +14,14 @@ test("merges severity overrides, including legacy booleans and omitted values", 
   expect(resolved["invalid-default-value"]).toBe("error");
   expect(resolved["duplicate-record-id"]).toBe("error");
   expect(resolveRuleSeverities()["unknown-modifier"]).toBe("warn");
+});
+
+test("rejects boolean and unknown rule severities from untyped callers", () => {
+  for (const value of [true, false, "warning"]) {
+    expect(() => {
+      Reflect.apply(resolveRuleSeverities, undefined, [{ "unknown-modifier": value }]);
+    }).toThrow("Invalid severity for rule");
+  }
 });
 
 test("merges rule options without replacing the other family's defaults", () => {

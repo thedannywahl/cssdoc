@@ -66,7 +66,7 @@ function applyTagRuleSeverity(
 /** A later general severity supersedes an earlier per-tag severity for the same rule. */
 export function supersedeTagSeverities(
   target: Record<string, Record<string, RuleSeverityOverride>>,
-  authored: Readonly<Record<string, RuleSeverityOverride | boolean | null | undefined>> | null,
+  authored: Readonly<Record<string, RuleSeverityOverride | null | undefined>> | null,
 ): void {
   if (authored === null) return;
   for (const [rule, severity] of Object.entries(authored)) {

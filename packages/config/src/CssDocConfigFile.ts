@@ -615,7 +615,7 @@ export class CssDocConfigFile {
    */
   ruleSeveritiesByTagForFile(
     filePath?: string,
-    hostRules?: Readonly<Record<string, RuleSeverityOverride | boolean | undefined>>,
+    hostRules?: Readonly<Record<string, RuleSeverityOverride | undefined>>,
   ): Record<string, Record<string, RuleSeverityOverride>> {
     const severities: Record<string, Record<string, RuleSeverityOverride>> = {};
     const absoluteFilePath = filePath === undefined ? undefined : resolve(filePath);

@@ -80,6 +80,6 @@ test("properties without a declared syntax are not value-checked", () => {
 });
 
 test("a value rule can be toggled off", () => {
-  const off = lintCssDocs(CSS, { rules: { "invalid-property-value": false } });
+  const off = lintCssDocs(CSS, { rules: { "invalid-property-value": "off" } });
   expect(off.filter((v) => v.rule === "invalid-property-value")).toEqual([]);
 });

@@ -3,6 +3,20 @@ import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocHostConfigText } from "../../src/migrate.ts";
 
+test("reports boolean host severities for manual migration", () => {
+  const source = JSON.stringify({
+    rules: { "cssdoc/valid-doc-comments": [true, { rules: { "missing-summary": false } }] },
+  });
+  const result = migrateCssDocHostConfigText(source, {
+    host: "stylelint",
+    sourceVersion: "0.20.x",
+    path: ".stylelintrc.json",
+  });
+  const issue = result.report.files[0]?.issues[0];
+  expect(issue?.reason).toContain("boolean severity");
+  expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe("false");
+});
+
 test.each(["eslint", "stylelint"] as const)(
   "migrates static %s rule options and reports unknown settings",
   (host) => {

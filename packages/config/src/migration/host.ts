@@ -123,6 +123,16 @@ function reportUnknownHostRuleMap(
   issues: CssDocConfigMigrationIssue[],
 ): void {
   for (const rule of Object.keys(rules)) {
+    if (typeof rules[rule] === "boolean") {
+      issues.push(
+        migrationIssue(
+          path,
+          "unsupported-config-setting",
+          `${host} rule "${rule}" uses a boolean severity; replace it with "off", "warn", or "error".`,
+          sourceRange(source, [...optionsPath, "rules", rule]),
+        ),
+      );
+    }
     if (rule === "record-summary-conflict") continue;
     if (AUTHOR_RULE_NAME_SET.has(rule) || LEGACY_CONFIG_RULE_NAME_SET.has(rule)) continue;
     issues.push(

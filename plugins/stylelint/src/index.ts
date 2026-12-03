@@ -57,7 +57,7 @@ export const meta = {
  * `{ ruleSeveritiesByTag: { modifier: { "undocumented-surface": "error" } } }`.
  */
 interface SecondaryOptions {
-  rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  rules?: Partial<Record<RuleName, RuleSeverity>>;
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
   modifierConvention?: ModifierConventionInput;
   naming?: NamingRules;

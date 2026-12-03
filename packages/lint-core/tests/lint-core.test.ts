@@ -457,7 +457,7 @@ test("surface-not-found: an @affects modifier still warns when no record defines
 });
 
 test("rules can be disabled", () => {
-  const v = lintCssDocs(CSS, { rules: { "missing-summary": false } });
+  const v = lintCssDocs(CSS, { rules: { "missing-summary": "off" } });
   expect(byRule(v, "missing-summary")).toHaveLength(0);
 });
 

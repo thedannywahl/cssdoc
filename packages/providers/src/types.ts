@@ -179,18 +179,16 @@ export function validateRuleNames(rules: Readonly<Record<string, unknown>>, path
 }
 
 /**
- * Merge per-rule overrides over {@link DEFAULT_RULE_SEVERITIES}. A `boolean` override is accepted for
- * back-compat: `false` → `off`, `true` → the rule's default.
+ * Merge per-rule overrides over {@link DEFAULT_RULE_SEVERITIES}.
  *
  * @throws If an override names an unknown rule.
  */
 export function resolveRuleSeverities(
-  overrides?: Partial<Record<RuleId, RuleSeverity | boolean>>,
+  overrides?: Partial<Record<RuleId, RuleSeverity>>,
 ): RuleSeverities {
   const resolved: RuleSeverities & Record<string, RuleSeverity | undefined> = {
     ...DEFAULT_RULE_SEVERITIES,
   };
-  const defaults: Readonly<Record<string, RuleSeverity | undefined>> = DEFAULT_RULE_SEVERITIES;
   const explicitRules = new Set<string>();
   if (!overrides) {
     explicitRuleSeverities.set(resolved, explicitRules);
@@ -199,9 +197,13 @@ export function resolveRuleSeverities(
   validateRuleNames(overrides, "rules");
   for (const [rule, value] of Object.entries(overrides)) {
     if (value === undefined) continue;
+    if (value !== "off" && value !== "warn" && value !== "error") {
+      throw new TypeError(
+        `Invalid severity for rule ${JSON.stringify(rule)}: ${JSON.stringify(value)}.`,
+      );
+    }
     explicitRules.add(rule);
-    if (typeof value === "boolean") resolved[rule] = value ? defaults[rule] : "off";
-    else resolved[rule] = value;
+    resolved[rule] = value;
   }
   explicitRuleSeverities.set(resolved, explicitRules);
   return resolved;

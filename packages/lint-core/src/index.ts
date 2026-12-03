@@ -84,11 +84,10 @@ export interface LintOptions {
   /** The modifier convention (BEM by default; `rscss`, `bare`, or a custom object). */
   modifierConvention?: ModifierConventionInput;
   /**
-   * Per-rule severity (`off`/`warn`/`error`). A `boolean` is accepted for back-compat (`false` → off,
-   * `true` → the rule's default). Rules default to `warn`, except `missing-summary`, which defaults to
-   * `off`.
+   * Per-rule severity (`off`/`warn`/`error`). Rules default to `warn`, except `missing-summary`,
+   * which defaults to `off`.
    */
-  rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  rules?: Partial<Record<RuleName, RuleSeverity>>;
   /** Tag-scoped rule severities from the resolved cssdoc configuration. */
   ruleSeveritiesByTag?: RuleSeveritiesByTag;
   /** Rule-specific behavior options. */
@@ -207,7 +206,7 @@ export interface LintPolicySource {
   /** Effective tag severities, with host rule severities taking precedence. */
   ruleSeveritiesByTagForFile: (
     filePath?: string,
-    hostRules?: Readonly<Record<string, RuleSeverity | boolean | undefined>>,
+    hostRules?: Readonly<Record<string, RuleSeverity | undefined>>,
   ) => Record<string, Record<string, RuleSeverity>>;
 }
 
