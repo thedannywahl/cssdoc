@@ -1,9 +1,27 @@
-import { cardinalityToken, parseStructureRecordRef, type StructureNode } from "@cssdoc/core";
+import {
+  cardinalityToken,
+  parseStructureRecordRef,
+  toMermaid,
+  toMermaidVariants,
+  type CssDocEntry,
+  type StructureNode,
+} from "@cssdoc/core";
 import {
   CSS_CLASS_REFERENCE,
+  DOT_CHAR,
   CSSDOC_CARDINALITY_KEYWORDS,
   CSSDOC_STRUCTURE_SLOT_FULL,
 } from "@cssdoc/regex";
+
+import { fencedBlock } from "./fence.ts";
+import { escProse, safeMarkdownBlock } from "./prose.ts";
+
+interface StructureOptions {
+  resolveComponent?: (className: string) => { name: string; href: string } | undefined;
+  members?: ReadonlyArray<{ name: string; href: string }>;
+  structureView?: "text" | "diagram" | "both";
+  structureVariantView?: "diagram" | "sections";
+}
 
 type ComponentResolver =
   | ((className: string) => { name: string; href: string } | undefined)
@@ -30,7 +48,7 @@ const normalizedStructureRefSelector = (ref: {
 };
 
 /** Adds cardinality metadata to record refs throughout a structure tree. */
-export function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
+function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
   return nodes.map((node) => normalizeStructureRefCardinalityNode(node));
 }
 
@@ -118,7 +136,7 @@ function structureBase(
 }
 
 /** Flatten a `@structure` tree into indented text lines (two spaces per depth level). */
-export function renderTree(
+function renderTree(
   nodes: StructureNode[],
   self?: string,
   resolveComponent?: ComponentResolver,
@@ -208,7 +226,7 @@ function collectStructureSubcomponents(
 }
 
 /** Collects unique component references from one or more structure trees. */
-export function subcomponentsOf(
+function subcomponentsOf(
   groups: readonly StructureNode[][],
   self: string,
   resolve: (className: string) => ResolvedSubcomponent | undefined,
@@ -216,4 +234,178 @@ export function subcomponentsOf(
   const byName = new Map<string, ResolvedSubcomponent>();
   for (const nodes of groups) collectStructureSubcomponents(nodes, self, resolve, byName);
   return [...byName.values()];
+}
+
+/** Renders structure views and returns resolved child components. */
+function renderStructureContent(
+  entry: CssDocEntry,
+  options: StructureOptions,
+  fragments: Record<string, string[]>,
+): Array<{ name: string; href: string }> {
+  if (!entry.structure?.length && !entry.structureVariants?.length) return [];
+  fragments.structure.push("## Structure", "");
+  if (entry.structureDescription) {
+    fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
+  }
+  const { variants, normalizedStructure } = normalizedStructureContent(entry);
+  // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
+  // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
+  const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
+  const view = options.structureView ?? "both";
+  renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
+  return structureSubcomponents(variants, normalizedStructure, self, options.resolveComponent);
+}
+
+/** Normalizes structures and variants before their Markdown rendering. */
+function normalizedStructureContent(entry: CssDocEntry): {
+  variants: CssDocEntry["structureVariants"];
+  normalizedStructure: StructureNode[];
+} {
+  return {
+    variants: entry.structureVariants?.map((variant) => ({
+      ...variant,
+      nodes: normalizeStructureRefCardinality(variant.nodes),
+    })),
+    normalizedStructure: normalizeStructureRefCardinality(entry.structure ?? []),
+  };
+}
+
+/** Resolves the child components referenced by a normalized structure. */
+function structureSubcomponents(
+  variants: CssDocEntry["structureVariants"],
+  normalizedStructure: StructureNode[],
+  self: string,
+  resolveComponent: StructureOptions["resolveComponent"],
+): Array<{ name: string; href: string }> {
+  if (!resolveComponent) return [];
+  const groups = variants?.length
+    ? variants.map((variant) => variant.nodes)
+    : [normalizedStructure];
+  return subcomponentsOf(groups, self, resolveComponent);
+}
+
+/** Renders structure content and its combined subcomponent section. */
+export function structureSections(
+  entry: CssDocEntry,
+  options: StructureOptions,
+  fragments: Record<string, string[]>,
+): void {
+  // Structural children and declared sibling members both populate the Subcomponents section.
+  const structuralSubs = renderStructureContent(entry, options, fragments);
+  subcomponentSection(structuralSubs, options, fragments);
+}
+
+/** Merges structural and declared members into a sorted link list. */
+function subcomponentSection(
+  structuralSubs: Array<{ name: string; href: string }>,
+  options: StructureOptions,
+  fragments: Record<string, string[]>,
+): void {
+  const membersByName = new Map(structuralSubs.map((s) => [s.name, s]));
+  for (const m of options.members ?? []) membersByName.set(m.name, m);
+  if (membersByName.size > 0) {
+    fragments.subcomponents.push("## Subcomponents", "");
+    for (const s of [...membersByName.values()].toSorted((a, b) => a.name.localeCompare(b.name))) {
+      fragments.subcomponents.push(`- [${escProse(s.name)}](${s.href})`);
+    }
+    fragments.subcomponents.push("");
+  }
+}
+
+/** Selects single-tree or variant rendering based on options. */
+function renderStructureViews(
+  variants: CssDocEntry["structureVariants"],
+  normalizedStructure: StructureNode[],
+  self: string,
+  view: NonNullable<StructureOptions["structureView"]>,
+  options: StructureOptions,
+  lines: string[],
+): void {
+  if (!variants?.length) {
+    renderSingleStructure(normalizedStructure, self, view, options, lines);
+    return;
+  }
+  if ((options.structureVariantView ?? "diagram") === "sections") {
+    renderVariantSections(variants, self, view, options, lines);
+  } else {
+    renderCombinedVariants(variants, self, view, options, lines);
+  }
+}
+
+/** Renders one structure as text, a diagram, or both. */
+function renderSingleStructure(
+  structure: StructureNode[],
+  self: string,
+  view: NonNullable<StructureOptions["structureView"]>,
+  options: StructureOptions,
+  lines: string[],
+): void {
+  if (view !== "diagram") {
+    lines.push(
+      ...fencedBlock("text", renderTree(structure, self, options.resolveComponent).join("\n")),
+      "",
+    );
+  }
+  if (view === "text") return;
+  const mermaid = toMermaid(structure, { self, resolveComponent: options.resolveComponent });
+  if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+}
+
+/** Renders all variants as text blocks and/or one combined diagram. */
+function renderCombinedVariants(
+  variants: NonNullable<CssDocEntry["structureVariants"]>,
+  self: string,
+  view: NonNullable<StructureOptions["structureView"]>,
+  options: StructureOptions,
+  lines: string[],
+): void {
+  if (view !== "diagram") {
+    variants.forEach((variant, i) => {
+      lines.push(
+        `\`// Variant: ${variant.name ?? `Variant ${i + 1}`}\``,
+        "",
+        ...fencedBlock(
+          "text",
+          renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
+        ),
+        "",
+      );
+    });
+  }
+  if (view !== "text") {
+    const mermaid = toMermaidVariants(variants, {
+      self,
+      resolveComponent: options.resolveComponent,
+    });
+    if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+  }
+}
+
+/** Renders each structure variant in its own subsection. */
+function renderVariantSections(
+  variants: NonNullable<CssDocEntry["structureVariants"]>,
+  self: string,
+  view: NonNullable<StructureOptions["structureView"]>,
+  options: StructureOptions,
+  lines: string[],
+): void {
+  variants.forEach((variant, i) => {
+    lines.push(`### Variant: ${variant.name ?? `Variant ${i + 1}`}`, "");
+    if (view !== "diagram") {
+      lines.push(
+        ...fencedBlock(
+          "text",
+          renderTree(variant.nodes, self, options.resolveComponent).join("\n"),
+        ),
+        "",
+      );
+    }
+    if (view !== "text") {
+      const mermaid = toMermaid(variant.nodes, {
+        self,
+        resolveComponent: options.resolveComponent,
+      });
+      if (mermaid) lines.push(...fencedBlock("mermaid", mermaid), "");
+    }
+  });
 }
