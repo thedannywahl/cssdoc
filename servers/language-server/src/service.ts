@@ -21,17 +21,9 @@ import {
   projectionDialect,
   scanClassUsages,
 } from "@cssdoc/embedded";
-import {
-  type CssDocIndex,
-  type CssValueSites,
-  type SourceSpan,
-  createIndex,
-  cssValueSites,
-} from "@cssdoc/index";
-import { lintIndexedCssDocs } from "@cssdoc/lint-core";
+import { type CssDocIndex, type CssValueSites, createIndex, cssValueSites } from "@cssdoc/index";
 import {
   DEFAULT_RULE_SEVERITIES,
-  type Diagnostic,
   type HoverDetail,
   type HoverPresentation,
   type HoverReferenceContext,
@@ -39,7 +31,6 @@ import {
   type HoverSections,
   type NamingRules,
   type RuleSeverities,
-  type RuleSeveritiesByTag,
   completeClasses,
   completeCustomProperties,
   definitionForClass,
@@ -52,6 +43,7 @@ import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
+import { cssDiagnostics, severitiesForPath } from "./service-diagnostics.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service-hover.ts";
 import {
   propertyAt,
@@ -67,7 +59,6 @@ import {
 import type {
   ConfigScope,
   LspPosition,
-  LspRange,
   LspCompletion,
   LspHover,
   LspLocation,
@@ -124,86 +115,6 @@ function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1
   } catch {
     return createIndex("", options);
   }
-}
-
-/**
- * Restore a masked interpolation in a diagnostic message. `projected` is the CSS the linter saw
- * (interpolations blanked to filler); `source` is the original document. Since the projection is
- * character-for-character with the source, the token at `projected.indexOf(maskedName)` occupies the
- * same offsets in `source`, where it still reads `${…}`. No-op when there's nothing masked (direct CSS,
- * or the token isn't found).
- */
-function unmask(
-  message: string,
-  maskedName: string | undefined,
-  projected: string,
-  source: string,
-): string {
-  if (!maskedName || source === projected) return message;
-  const at = projected.indexOf(maskedName);
-  if (at === -1) return message;
-  const original = source.slice(at, at + maskedName.length);
-  return original === maskedName ? message : message.split(maskedName).join(original);
-}
-
-/** Convert a 1-based PostCSS {@link SourceSpan} to a 0-based LSP range. */
-function spanToRange(span: SourceSpan): LspRange {
-  return {
-    start: {
-      line: Math.max(0, span.start.line - 1),
-      character: Math.max(0, span.start.column - 1),
-    },
-    end: { line: Math.max(0, span.end.line - 1), character: Math.max(0, span.end.column - 1) },
-  };
-}
-
-/** Translates a shared lint diagnostic back to the editor's source coordinates. */
-function authoringDiagnostic(d: Diagnostic, text: string, source: string): LspDiagnostic {
-  return {
-    range: d.span
-      ? spanToRange(d.span)
-      : { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-    message: unmask(d.message, d.data?.maskedName, text, source),
-    severity: d.severity === "error" ? 1 : 2,
-    code: d.rule,
-  };
-}
-
-/** Selects file-specific global rule settings, falling back to the scope defaults. */
-function severitiesForPath(scope: ConfigScope, path?: string): RuleSeverities {
-  return path ? (scope.severitiesForFile?.(path) ?? scope.severities) : scope.severities;
-}
-
-/** Selects file-specific tag rule settings when a document path is available. */
-function tagSeveritiesForPath(scope: ConfigScope, path?: string): RuleSeveritiesByTag | undefined {
-  return path ? scope.tagSeveritiesForFile?.(path) : scope.tagSeverities;
-}
-
-/** Selects lint-only file policies while retaining the project membership policy. */
-function lintPolicyForPath(scope: ConfigScope, path?: string) {
-  const policy = path ? scope.lintPolicyForFile?.(path) : undefined;
-  return {
-    naming: policy?.naming ?? scope.naming,
-    structureIgnore: policy ? policy.ruleOptions.structureIgnore : scope.structureIgnore,
-    ruleOptions: {
-      ...(policy?.ruleOptions ?? scope.ruleOptions),
-      ...(scope.membership ? { membership: scope.membership } : {}),
-    },
-  };
-}
-
-/** Convert recoverable CSS syntax errors into editor diagnostics; propagate unexpected failures. */
-function cssParserDiagnostic(error: unknown): LspDiagnostic {
-  if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
-  const line = "line" in error && typeof error.line === "number" ? Math.max(0, error.line - 1) : 0;
-  const character =
-    "column" in error && typeof error.column === "number" ? Math.max(0, error.column - 1) : 0;
-  return {
-    range: { start: { line, character }, end: { line, character } },
-    message: error.message,
-    severity: 1,
-    code: "cssdoc-parser",
-  };
 }
 
 /** The language service. Construct with the component index (rebuild it when the CSS changes). */
@@ -844,7 +755,14 @@ export class CssDocLanguageService {
   diagnostics(text: string, languageId?: string, path?: string): LspDiagnostic[] {
     if (languageId && CSS_LANGUAGES.has(languageId)) {
       // Direct stylesheet: pick the parser from the extension (`.scss`/`.less` → dialect parser).
-      return this.cssDiagnostics(text, path, dialectForFilename(path));
+      return cssDiagnostics(
+        text,
+        path,
+        dialectForFilename(path),
+        text,
+        (file) => this.scopeForPath(file),
+        (...args) => this.documentIndex(...args),
+      );
     }
     const out: LspDiagnostic[] = [];
     // Host documents (`.vue`/`.ts`/`.md` …) carry embedded CSS: lint the doc comments in place by
@@ -853,7 +771,16 @@ export class CssDocLanguageService {
     if (host) {
       const dialect = projectionDialect(text, { host });
       // Pass the original text as `source` so masked interpolations are restored in messages.
-      out.push(...this.cssDiagnostics(projectCss(text, { host }), path, dialect, text));
+      out.push(
+        ...cssDiagnostics(
+          projectCss(text, { host }),
+          path,
+          dialect,
+          text,
+          (file) => this.scopeForPath(file),
+          (...args) => this.documentIndex(...args),
+        ),
+      );
     }
     // Consumer usage: check against every scope's index — the workspace scopes plus the document's own
     // embedded components (see `scopesFor`) — deduping identical diagnostics from any overlap. Use
@@ -864,51 +791,6 @@ export class CssDocLanguageService {
       out.push(...usageDiagnostics(text, scope, seen, severitiesForPath(scope, path)));
     }
     return out;
-  }
-
-  /**
-   * Lint an open stylesheet against its governing scope: doc hygiene + registered-property checks.
-   * `source` is the original document text; it differs from `text` only for embedded hosts, where `text`
-   * is the CSS projection (interpolations masked). The projection is character-for-character with the
-   * source, so a diagnostic's `maskedName` — the masked class token — can be restored for display by
-   * slicing `source` at the token's offset (found in `text`).
-   */
-  private cssDiagnostics(
-    text: string,
-    path: string | undefined,
-    dialect: CssDialect,
-    source: string = text,
-  ): LspDiagnostic[] {
-    try {
-      const scope = this.scopeForPath(path);
-      const severities = severitiesForPath(scope, path);
-      const policy = lintPolicyForPath(scope, path);
-      const parse = resolveParser(dialect);
-      const { index, valueSites } = this.documentIndex(
-        text,
-        path,
-        dialect,
-        scope.configuration,
-        parse,
-      );
-      const context = scope.lintContext?.(path, source, index);
-      const diags = lintIndexedCssDocs(text, {
-        index,
-        configuration: scope.configuration,
-        siblingIndex: context?.siblingIndex ?? scope.siblingIndex ?? scope.index,
-        referenceLookup: context?.referenceLookup,
-        severities,
-        naming: policy.naming,
-        structureIgnore: policy.structureIgnore,
-        ruleOptions: policy.ruleOptions,
-        ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
-        providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
-        valueSites,
-      });
-      return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
-    } catch (error) {
-      return [cssParserDiagnostic(error)];
-    }
   }
 
   /** Quick fixes for the given diagnostics (replace a deprecated modifier with its canonical). */
