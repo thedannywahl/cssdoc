@@ -163,6 +163,9 @@ section — without requiring the member to be nested in the parent's own `@stru
 a sub-component doesn't have one fixed position (a table's row/cell classes can plausibly be reused
 outside a table), or when it lives in a different file/sheet than its parent.
 
+Markdown builds resolve related links in the relationship's source scope and use the configured
+destination and base URL. Missing or ambiguous destinations render as plain names.
+
 ```css
 /** @component table */
 .table {

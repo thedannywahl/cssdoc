@@ -30,6 +30,7 @@ import { preflightOutputDestinations } from "@cssdoc/index/output";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import { PAGE_MANIFEST, readGeneratedPages, writeGeneratedPages } from "./build-manifest.ts";
+import { relatedResolver } from "./related.ts";
 import {
   type RenderEntryOptions,
   type RenderIndexOptions,
@@ -211,6 +212,11 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
     destinations: options.destinations,
     providers: options.project?.providers,
   };
+  const resolveRelated = relatedResolver(
+    entries,
+    references,
+    options.project?.lookupFor ?? options.lookupFor,
+  );
 
   const pages: string[] = [];
   for (const entry of entries) {
@@ -224,7 +230,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
       renderEntry(
         entry,
         { ...renderOptions, members: membersByParent.get(entry.name) },
-        references,
+        { ...references, resolveRelated },
       ),
     );
     pages.push(pagePath);

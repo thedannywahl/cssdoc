@@ -249,6 +249,14 @@ export interface RenderIndexOptions {
 /** Stores the rendered lines for each reorderable page section. */
 type Fragments = Record<string, string[]>;
 
+type MarkdownReferenceContext = ReferenceRenderContext & {
+  resolveRelated?: (
+    entry: CssDocEntry,
+    related: CssDocEntry["related"][number],
+    index: number,
+  ) => string;
+};
+
 /** Renders the effective summary with its source-preserved links. */
 function renderedSummary(
   summary: NonNullable<CssDocEntry["prose"]>[number],
@@ -539,16 +547,6 @@ function conditionSections(
   );
 }
 
-/** Renders consumed-token and trailing prose sections. */
-function trailingSections(
-  entry: CssDocEntry,
-  options: RenderEntryOptions,
-  fragments: Fragments,
-): void {
-  tokenSection(entry, options, fragments);
-  trailingProseSections(entry, options, fragments);
-}
-
 /** Maps retained 0.x section names to their 1.0 remark-kind keys. */
 function canonicalSectionKey(key: SectionKey): SectionKey {
   switch (key) {
@@ -622,34 +620,36 @@ function tokenSection(entry: CssDocEntry, options: RenderEntryOptions, fragments
   }
 }
 
-/** Renders related-record content. */
-function trailingProseSections(
-  entry: CssDocEntry,
-  options: RenderEntryOptions,
-  fragments: Fragments,
-): void {
-  relatedSection(entry, options, fragments);
-}
-
 /** Renders links or plain names for related records. */
 function relatedSection(
   entry: CssDocEntry,
   options: RenderEntryOptions,
   fragments: Fragments,
+  references: MarkdownReferenceContext,
 ): void {
-  if (entry.related.length > 0) {
-    const baseHref = options.baseHref ?? "./";
-    fragments.related.push("## Related", "");
-    for (const rel of entry.related) {
-      const link = baseHref
-        ? `[${escProse(rel.name)}](${baseHref}${rel.name}.md)`
-        : `\`${rel.name}\``;
-      fragments.related.push(
-        `- ${link}${rel.description ? ` — ${escProse(rel.description)}` : ""}`,
-      );
-    }
-    fragments.related.push("");
+  if (entry.related.length === 0) return;
+  const baseHref = options.baseHref ?? references.baseHref;
+  fragments.related.push("## Related", "");
+  for (const [index, rel] of entry.related.entries()) {
+    const link = relatedLink(entry, rel, index, baseHref, references);
+    fragments.related.push(`- ${link}${rel.description ? ` — ${escProse(rel.description)}` : ""}`);
   }
+  fragments.related.push("");
+}
+
+/** Renders a related name with an available destination, or without a link. */
+function relatedLink(
+  entry: CssDocEntry,
+  related: CssDocEntry["related"][number],
+  index: number,
+  baseHref: string,
+  references: MarkdownReferenceContext,
+): string {
+  if (!baseHref) return `\`${related.name}\``;
+  return (
+    references.resolveRelated?.(entry, related, index) ??
+    `[${escProse(related.name)}](${baseHref}${related.name}.md)`
+  );
 }
 
 /** Creates the initially empty built-in sections. */
@@ -684,7 +684,7 @@ function emptyFragments(): Fragments {
 export function renderEntry(
   sourceEntry: CssDocEntry,
   options: RenderEntryOptions = {},
-  context?: ReferenceRenderContext,
+  context?: MarkdownReferenceContext,
 ): string {
   const references = context ?? { baseHref: options.baseHref ?? "./", extension: ".md" };
   const [entry] = projectRenderSnapshot([sourceEntry], {
@@ -710,7 +710,8 @@ export function renderEntry(
   memberSections(entry, fragments, references);
   structureSections(entry, options, fragments);
   declarationSections(entry, fragments, references);
-  trailingSections(entry, options, fragments);
+  tokenSection(entry, options, fragments);
+  relatedSection(entry, options, fragments, references);
   const defaultSectionKeys = new Set<string>(DEFAULT_SECTION_ORDER);
   const order = options.sectionOrder ?? [
     ...DEFAULT_SECTION_ORDER,

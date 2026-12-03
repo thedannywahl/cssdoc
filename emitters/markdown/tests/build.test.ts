@@ -75,6 +75,112 @@ test("renders structured links using output destinations and keeps labels litera
   }
 });
 
+test("resolves related pages against configured destinations and the build base href", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-related-destination-"));
+  const css = `/** @component card
+ * @related other - An alternate component.
+ */ .card {}
+/** @component other */ .other {}`;
+  try {
+    buildCssApi({
+      css,
+      sourceKey: "card.css",
+      outDir,
+      destinations: { other: "widgets/other" },
+    });
+    expect(readFileSync(join(outDir, "card.md"), "utf8")).toContain("[other](/widgets/other.md)");
+    buildCssApi({
+      css,
+      sourceKey: "card.css",
+      outDir,
+      baseHref: "/api/",
+      destinations: { other: "widgets/other" },
+    });
+    expect(readFileSync(join(outDir, "card.md"), "utf8")).toContain(
+      "[other](/api/widgets/other.md)",
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("resolves inherited related pages in their provider scope", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-related-provider-"));
+  const workspace = createIndex(
+    `/** @component card
+ * @related other - An alternate component.
+ */ .card {}`,
+    { file: "card.css" },
+  );
+  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
+  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
+  const providerScope = {
+    complete: true,
+    sources: [{ index: provider, sourceKey: "other.css" }],
+    baseHref: "https://example.test/ui/",
+  };
+  const lookup = {
+    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
+    providers: new Map([["ui", providerScope]]),
+  };
+  try {
+    buildCssApi({
+      project: {
+        ...lookup,
+        messages: [],
+        lookupFor: ({ inheritedFromProvider }) =>
+          inheritedFromProvider ? { workspace: providerScope } : lookup,
+      },
+      outDir,
+      destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
+    });
+    expect(readFileSync(join(outDir, "card.md"), "utf8")).toContain(
+      "[other](https://example.test/ui/controls/other.md)",
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("uses source-qualified destinations and doesn't guess ambiguous related links", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-related-source-"));
+  const reader = createIndex(
+    `/** @component reader
+ * @related other - Alternate.
+ */ .reader {}`,
+    { file: "reader.css" },
+  );
+  const first = createIndex("/** @component other */ .other {}", { file: "first.css" });
+  const second = createIndex("/** @component other */ .other {}", { file: "second.css" });
+  const scope = {
+    complete: true,
+    sources: [
+      { index: reader, sourceKey: "reader.css" },
+      { index: first, sourceKey: "first.css" },
+    ],
+  };
+  const project = {
+    workspace: scope,
+    messages: [],
+    lookupFor: () => ({ workspace: scope }),
+  };
+  const destinations = {
+    'source("first.css")::component:other': "first/other",
+    'source("second.css")::component:other': "second/other",
+  };
+  try {
+    buildCssApi({ project, outDir, destinations });
+    expect(readFileSync(join(outDir, "reader.md"), "utf8")).toContain("[other](/first/other.md)");
+    scope.sources.push({ index: second, sourceKey: "second.css" });
+    buildCssApi({ project, outDir, destinations });
+    const page = readFileSync(join(outDir, "reader.md"), "utf8");
+    expect(page).toContain("- other — Alternate.");
+    expect(page).not.toContain("[other](");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("renders provider references with the consumer's provider prefix", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-provider-link-"));
   const workspace = createIndex(
