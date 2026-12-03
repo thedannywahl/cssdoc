@@ -15,8 +15,7 @@ import type { CssDocConfiguration } from "./configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { DocModifier } from "./grammar-model.ts";
 import { isCssIdentifier } from "./identifier.ts";
-import type { scanInlineMetadata } from "./inline.ts";
-import { scanSelectorHeaderMetadata, type InlineTag } from "./inline.ts";
+import { type scanInlineMetadata, scanSelectorHeaderMetadata, type InlineTag } from "./inline.ts";
 import type { StructureNode } from "./model.ts";
 import { analyzeDocCommentHeader, finalSelectorCompound } from "./structure-boundaries.ts";
 
@@ -28,6 +27,8 @@ const SELECTOR_ATTR_KEY = /^\[(?<name>[^=\s~^$*|[\]]+)/u as NamedRegExp<
 /** Matches leading non-word characters before an identifier. */
 const LEADING_NON_WORD: RegExp = /^\W+/u;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Matches a prose separator at the start of a description. */
+export const DESCRIPTION_MARKER: RegExp = /^(?:—|-)(?=\s|$)\s*/u;
 /** Matches a whitespace character. */
 const WHITESPACE: RegExp = /\s/u;
 /** Matches a complete selector token at an argument start. */

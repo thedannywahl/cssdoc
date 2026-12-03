@@ -13,6 +13,8 @@ export interface CaptureNames {
   "element.ELEMENT_TAG": "name";
   "grammar-examples.HEADER": "labels";
   "grammar-headers.SELECTOR_ATTR_KEY": "name";
+  "grammar-property.PROPERTY_TAIL": "description" | "syntax";
+  "grammar-property.QUOTED_PROPERTY_SYNTAX": "value";
   "grammar-structure.COLOC": "selector";
   "grammar-structure.SHORTHAND": "identifier";
   "grammar-structure.STRUCTURE_MEMBER": "name" | "profile" | "restricted";
@@ -26,8 +28,6 @@ export interface CaptureNames {
   "grammar.MEMBER": "name" | "restricted";
   "grammar.NAMED_REF_ROW": "description" | "name";
   "grammar.NUMERIC_REF_ROW": "description" | "number";
-  "grammar.PROPERTY_TAIL": "description" | "syntax";
-  "grammar.QUOTED_PROPERTY_SYNTAX": "value";
   "inline.NAME": "name";
   "modifier.PSEUDO_ELEMENT": "name";
   "modifier.PSEUDO_STATE": "name";
