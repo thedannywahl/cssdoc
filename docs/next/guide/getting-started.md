@@ -28,6 +28,8 @@ Create `button.css` in your project:
 
 `@component button` starts a documentation record named `button`. The default BEM convention lets
 cssdoc recognize `.button--quiet` as a modifier from the selector alone.
+Record comments can also appear inside at-rules such as `@layer` and `@media`. Each record owns the
+CSS after its comment, through the next record comment, including its enclosing at-rule context.
 
 ## Parse it
 

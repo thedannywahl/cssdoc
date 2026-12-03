@@ -3,6 +3,20 @@ import { expect, test } from "vite-plus/test";
 
 import { lintModel } from "../../src/index.ts";
 
+test("reports invalid documented surfaces in nested records at their source", () => {
+  const index = createIndex(`@layer components {
+  /** @component card
+   * @modifier .card--missing - Absent.
+   */
+  .card {}
+}`);
+  const diagnostic = lintModel(index).find(
+    ({ rule, record, tag }) =>
+      rule === "surface-not-found" && record === "card" && tag === "modifier",
+  );
+  expect(diagnostic?.span?.start.line).toBe(3);
+});
+
 test("undocumented CSS states use the shared surface rule and cssstate scope", () => {
   const index = createIndex(`/** @component button - A button. */\n.button:disabled {}`);
   const diagnostics = lintModel(index);

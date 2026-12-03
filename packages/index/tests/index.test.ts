@@ -39,6 +39,32 @@ const CSS = `
 
 let sharedIndex: CssDocIndex;
 
+test("indexes nested records with source spans and their own CSS", () => {
+  const index = createIndex(`@layer components {
+  /** @component card
+   * @modifier .card--missing - Absent.
+   */
+  .card {}
+  .card--active {}
+  @media (hover: hover) {
+    /** @component menu */
+    .menu {}
+    .menu--open {}
+  }
+}`);
+  const card = index.recordInfo("card")!;
+  const menu = index.recordInfo("menu")!;
+  expect(index.entries.map(({ name }) => name)).toEqual(["card", "menu"]);
+  expect(card.docCommentSpan?.start.line).toBe(2);
+  expect(card.ruleSpan?.start.line).toBe(5);
+  expect(card.memberSpans.get("modifier:card--active")?.start.line).toBe(6);
+  expect(card.selectorText).not.toContain(".menu");
+  expect(menu.docCommentSpan?.start.line).toBe(8);
+  expect(menu.ruleSpan?.start.line).toBe(9);
+  expect(menu.selectorText).not.toContain(".card");
+  expect(menu.mediaOccurrences).toHaveLength(1);
+});
+
 test("an index can retain local documentation for project-wide inheritance resolution", () => {
   const css = `/**
  * @component base - Base summary.

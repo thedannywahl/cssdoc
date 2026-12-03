@@ -4,6 +4,46 @@ import { expect, test } from "vite-plus/test";
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 
+test("collects nested record boundaries without mixing their CSS", () => {
+  const entries = parseCssDocs(`/** @component before */ .before {}
+@layer components {
+  .before--layered {}
+  /** @component card */ .prefix-card {}
+  .prefix-card--large { color: var(--card-color); }
+  @media (hover: hover) {
+    /** @component menu */ .prefix-menu {}
+    .prefix-menu--open {}
+    @supports (display: grid) {
+      /** @component panel */ .prefix-panel {}
+      .prefix-panel--wide {}
+    }
+  }
+}
+ .prefix-panel--after {}
+/** @component after */ .after {}`);
+  expect(entries.map(({ name }) => name)).toEqual(["before", "card", "menu", "panel", "after"]);
+  const [before, card, menu, panel, after] = entries;
+  expect(entries.map(({ className }) => className)).toEqual([
+    ".before",
+    ".prefix-card",
+    ".prefix-menu",
+    ".prefix-panel",
+    ".after",
+  ]);
+  expect(before.modifiers.map(({ name }) => name)).toEqual(["before--layered"]);
+  expect(card.modifiers.map(({ name }) => name)).toEqual(["prefix-card--large"]);
+  expect(card.cssPropertiesConsumed).toContainEqual({ name: "--card-color" });
+  expect(menu.modifiers.map(({ name }) => name)).toEqual(["prefix-menu--open"]);
+  expect(panel.modifiers.map(({ name }) => name)).toEqual([
+    "prefix-panel--after",
+    "prefix-panel--wide",
+  ]);
+  expect(after.modifiers).toEqual([]);
+  expect(card.layers.map(({ name }) => name)).toContain("components");
+  expect(menu.conditions).toContainEqual(expect.objectContaining({ type: "media" }));
+  expect(panel.conditions).toContainEqual(expect.objectContaining({ type: "supports" }));
+});
+
 test("annotation privacy comes from header metadata, not prose", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @annotation examples - Use \`{@private}\` sparingly.

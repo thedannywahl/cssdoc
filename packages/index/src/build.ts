@@ -7,6 +7,7 @@ import {
   parseDocComment,
   recordNameOf,
   readCssPropertyDescriptors,
+  segmentCssDocRecords,
   type CssDocEntry,
 } from "@cssdoc/core";
 import {
@@ -393,14 +394,12 @@ export function collectBuilds(
 ): Map<CssDocEntry, Build> {
   const queues = entryQueues(entries);
   const builds = new Map<CssDocEntry, Build>();
-  let current: Build | undefined;
-  for (const node of root.nodes) {
-    const build = buildForComment(node, css, queues, builds, configuration);
-    if (build) {
-      current = build;
-      continue;
-    }
-    if (current) scanNodes([node], current, current.entry.className, matcher);
+  const segments = segmentCssDocRecords(root, (node) =>
+    isCssDocComment(node, css) ? recordNameOf(node.toString(), configuration) : undefined,
+  );
+  for (const segment of segments) {
+    const build = buildForComment(segment.comment, css, queues, builds, configuration);
+    if (build) scanNodes(segment.nodes, build, build.entry.className, matcher);
   }
   return builds;
 }

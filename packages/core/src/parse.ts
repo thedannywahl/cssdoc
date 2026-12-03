@@ -52,6 +52,7 @@ import {
   entryConsumedTokens,
   applyWrapperDescriptions,
 } from "./parse-surfaces.ts";
+import { segmentCssDocRecords } from "./record-segments.ts";
 import { matchSelectorSubject, selectorKey } from "./selector-normalization.ts";
 
 /** Reuses the shared leading-dot pattern for class names. */
@@ -501,10 +502,7 @@ function assembleEntry(
 function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): string {
   let className = doc.className ?? "";
   if (!className) {
-    const bare = nodes
-      .filter((n): n is ChildNode & { selector: string } => n.type === "rule")
-      .map((n) => n.selector.trim())
-      .filter((sel) => SINGLE_CLASS.test(sel));
+    const bare = bareSelectors(nodes);
     const nameEsc = RegExp.escape(name);
     const endsWithName: RegExp = new RegExp(`(?:^|${DASH.source})${nameEsc}$`, "u");
     // A masked `${p}` prefix abuts the name with no `-` (`.aaaabadge`), so the boundary match above
@@ -521,6 +519,17 @@ function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): stri
   }
   if (!className) className = `${DOT_CHAR}${name}`;
   return className;
+}
+
+/** Finds bare style rules, including those nested in at-rules. */
+function bareSelectors(nodes: readonly ChildNode[]): string[] {
+  return nodes.flatMap((node) => {
+    if (node.type === "rule") {
+      const selector = node.selector.trim();
+      return SINGLE_CLASS.test(selector) ? [selector] : [];
+    }
+    return node.type === "atrule" && node.nodes ? bareSelectors(node.nodes) : [];
+  });
 }
 
 /** Creates an empty accumulator for one record's derived CSS facts. */
@@ -625,20 +634,12 @@ function collectDocRecords(
 ): CssDocRecord[] {
   const parse = options.parse ?? parsePostcss;
   const root = parse(css);
-  const records: CssDocRecord[] = [];
-  let current: CssDocRecord | null = null;
-  for (const node of root.nodes) {
-    if (node.type === "comment") {
-      const record = recordFromComment(node, css, configuration, parse, options);
-      if (record) {
-        current = record;
-        records.push(current);
-        continue;
-      }
-    }
-    if (current) current.nodes.push(node);
-  }
-  return records;
+  const records = new WeakMap<Extract<ChildNode, { type: "comment" }>, CssDocRecord>();
+  return segmentCssDocRecords(root, (comment) => {
+    const record = recordFromComment(comment, css, configuration, parse, options);
+    if (record) records.set(comment, record);
+    return record?.name;
+  }).map(({ comment, nodes }) => ({ ...records.get(comment)!, nodes }));
 }
 
 /**
