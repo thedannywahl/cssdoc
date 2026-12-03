@@ -2,21 +2,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import grammarkdownGrammar from "@cssdoc/grammarkdown-tmlanguage";
 import { parseSidebar } from "@cssdoc/markdown";
-import type { NamedRegExp } from "@cssdoc/regex";
-import cssdocGrammar, { cssdocAtRules } from "@cssdoc/tmlanguage";
 import { defineVersionedConfig, type VitepressConfigInterface } from "@viteplus/versions";
 import { scope } from "arktype";
 import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
+import { markdown } from "./config/markdown.ts";
 import { createSidebars } from "./config/sidebar.js";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
-import { mermaidPlugin } from "./plugins/vitepress-mermaid/index.js";
 import { docsVersions } from "./versions/versions-node.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still
@@ -31,17 +27,6 @@ const hostname = "https://cssdoc.dev";
 const INDEX_MARKDOWN = /index\.md$/;
 /** Matches the Markdown extension removed from generated page paths. */
 const MARKDOWN_EXTENSION = /\.md$/;
-/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-/** Captures a grammar production name from a rendered grammar line. */
-const GRAMMAR_PRODUCTION = /^(?<name>[A-Z][A-Z0-9]*)\s+:{1,3}(?=\s|$)/i as NamedRegExp<
-  LocalCaptureNames["config.GRAMMAR_PRODUCTION"]
->;
-/** Captures the severity and target from a diagnostic code-fence attribute. */
-const EXAMPLE_DIAGNOSTIC =
-  /(?:^|\s)diagnostic-(?<level>warning|error)="(?<target>[^"]+)"/ as NamedRegExp<
-    LocalCaptureNames["config.EXAMPLE_DIAGNOSTIC"]
-  >;
-/* oxlint-enable typescript/no-unsafe-type-assertion */
 // One site-wide description, ~139 chars — a subset of the home hero tagline, long enough for social
 // unfurl previews (which want 120–140). Feeds the meta description, Open Graph, Twitter, and JSON-LD.
 /** Shared metadata description for social previews and structured data. */
@@ -181,44 +166,7 @@ const config: VitepressConfigInterface & {
       }),
     ],
   },
-  // Register the grammarkdown grammar (for the Grammar page) and the cssdoc injection grammars (doc
-  // comments + typed record-reference at-rules in CSS examples).
-  markdown: {
-    languages: [grammarkdownGrammar, cssdocGrammar, cssdocAtRules],
-    codeTransformers: [
-      {
-        preprocess(code, options) {
-          /* oxlint-disable eslint/no-underscore-dangle -- Shiki exposes this metadata key. */
-          const diagnostic = EXAMPLE_DIAGNOSTIC.exec(options.meta?.__raw ?? "");
-          /* oxlint-enable eslint/no-underscore-dangle */
-          if (!diagnostic) return;
-          const [, level, target] = diagnostic;
-          const start = code.indexOf(target);
-          if (start === -1) {
-            throw new Error(`Diagnostic target missing from code example: ${target}`);
-          }
-          (options.decorations ??= []).push({
-            start,
-            end: start + target.length,
-            properties: { class: `cssdoc-example-${level}` },
-          });
-        },
-      },
-      {
-        line(node, line) {
-          if (this.options.lang !== "grammarkdown") return;
-          const text = this.tokens[line - 1]?.map(({ content }) => content).join("") ?? "";
-          const production = GRAMMAR_PRODUCTION.exec(text);
-          if (production) node.properties.id = `production-${production[1].toLowerCase()}`;
-        },
-      },
-    ],
-    config: (md) => {
-      // markdown-exit v2.0+ is a TypeScript rewrite of markdown-it with enhanced plugin support
-      // and async rendering capabilities. All markdown-it plugins are compatible.
-      md.use(mermaidPlugin);
-    },
-  },
+  markdown,
   head: [
     ["link", { rel: "apple-touch-icon", href: `${base}favicon-light.png`, sizes: "512x512" }],
     ["link", { rel: "icon", href: `${base}favicon.ico`, type: "image/x-icon" }],

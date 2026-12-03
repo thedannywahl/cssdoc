@@ -2,8 +2,8 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "config.EXAMPLE_DIAGNOSTIC": "level" | "target";
-  "config.GRAMMAR_PRODUCTION": "name";
+  "config/markdown.EXAMPLE_DIAGNOSTIC": "level" | "target";
+  "config/markdown.GRAMMAR_PRODUCTION": "name";
   "data/pattern-reference.data.CODE_GROUP_ATTRIBUTE": "attribute" | "identifier";
   "pattern-reference.test.CODE_CONTENT": "content";
   "pattern-reference.test.LABEL_TARGETS": "target";
