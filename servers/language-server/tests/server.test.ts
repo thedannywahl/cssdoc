@@ -927,6 +927,55 @@ test("nested projects do not resolve records from their parent project", async (
   }
 });
 
+test("closing external documents leaves unrelated workspace scopes intact", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-close-external-"));
+  const workspace = join(dir, "workspace");
+  const external = join(dir, "external");
+  const unrelated = join(dir, "unrelated");
+  for (const folder of [workspace, external, unrelated]) mkdirSync(folder);
+  for (const folder of [workspace, external]) {
+    writeFileSync(join(folder, "cssdoc.json"), '{"configVersion": 1}');
+    writeFileSync(join(folder, "card.css"), "/** @component card */ .card {}");
+  }
+  const discover = vi.spyOn(configApi, "discoverProjectSources");
+  const resolve = vi.spyOn(configApi, "resolveProviders");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(workspace).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    const openAndClose = async (folder: string): Promise<number> => {
+      const uri = pathToFileURL(join(folder, "example.html")).href;
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+      });
+      await delay(400);
+      discover.mockClear();
+      resolve.mockClear();
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+      await delay(400);
+      expect(resolve).not.toHaveBeenCalled();
+      return discover.mock.calls.length;
+    };
+    await expect(openAndClose(unrelated)).resolves.toBe(0);
+    await expect(openAndClose(external)).resolves.toBeGreaterThan(0);
+    await client.sendRequest("shutdown");
+  } finally {
+    discover.mockRestore();
+    resolve.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
 test.each(["workspace", "no workspace"] as const)(
   "open files outside %s use their governing project",
   async (mode) => {

@@ -39,11 +39,10 @@ import { fsPathOf } from "./server-paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server-scopes.ts";
 import {
   canRefreshConfigScope,
-  configUsesProvider,
-  containsConfigPath,
   mayBeConfig,
   mayBeProjectSource,
   mayBeProvider,
+  selectScopesToRefresh,
 } from "./server-watch-changes.ts";
 import { watcherPatterns } from "./server-watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
@@ -263,26 +262,6 @@ class LanguageServer {
     ]);
   };
 
-  private readonly selectScopesToRefresh = (
-    groups: Map<string, ScopeGroup>,
-    affectedPaths?: readonly string[],
-  ): { rebuildAll: boolean; affectedKeys: Set<string> } => {
-    let rebuildAll = affectedPaths === undefined;
-    const affectedKeys = new Set<string>();
-    for (const path of affectedPaths ?? []) {
-      const matchingKeys = [...groups].flatMap(([key, group]) =>
-        group.files.includes(path) ||
-        containsConfigPath([group.configFile], path, false) ||
-        configUsesProvider(this.watchChangeContext(), group.configFile, path)
-          ? [key]
-          : [],
-      );
-      if (matchingKeys.length === 0) rebuildAll = true;
-      for (const key of matchingKeys) affectedKeys.add(key);
-    }
-    return { rebuildAll, affectedKeys };
-  };
-
   private readonly updateScopeCache = (
     groups: Map<string, ScopeGroup>,
     rebuildAll: boolean,
@@ -334,8 +313,14 @@ class LanguageServer {
       this.resetScopes();
       return new Set();
     }
+    const { rebuildAll, affectedKeys } = selectScopesToRefresh(
+      groups,
+      affectedPaths,
+      this.scopeKeys,
+      this.scopeKeyForPath,
+      this.watchChangeContext(),
+    );
     this.scopeKeys = new Set(groups.keys());
-    const { rebuildAll, affectedKeys } = this.selectScopesToRefresh(groups, affectedPaths);
     this.updateScopeCache(groups, rebuildAll, affectedKeys);
     this.service.setScopes([...groups.keys()].map((key) => this.scopeCache.get(key)!));
     this.cleanInactiveConfigState(groups);
@@ -708,6 +693,32 @@ class LanguageServer {
     });
   }
 
+  private readonly documentClosed = (uri: string): void => {
+    this.cancelValidation(uri);
+    this.hoverFilters.delete(uri);
+    void this.connection.sendDiagnostics({ uri, diagnostics: [] });
+    const path = fsPathOf(uri);
+    if (!path) return;
+    this.service.closeDocument(path);
+    this.loadProject.forgetOverride(path);
+    const lastExternalDocument =
+      !this.rootFor(path) &&
+      !this.configForFolder(dirname(path)).fileNotFound &&
+      !this.documents.all().some((document) => {
+        const otherPath = fsPathOf(document.uri);
+        return (
+          otherPath !== undefined && this.scopeKeyForPath(otherPath) === this.scopeKeyForPath(path)
+        );
+      });
+    if (
+      this.cssPaths.includes(path) ||
+      mayBeProvider(this.watchChangeContext(), path) ||
+      lastExternalDocument
+    ) {
+      this.scheduleRefresh(true, [path]);
+    }
+  };
+
   private registerDocuments(): void {
     this.documents.onDidOpen((e) => {
       const path = fsPathOf(e.document.uri);
@@ -740,19 +751,7 @@ class LanguageServer {
         this.scheduleRefresh(true, [path]);
       }
     });
-    this.documents.onDidClose((e) => {
-      this.cancelValidation(e.document.uri);
-      this.hoverFilters.delete(e.document.uri);
-      void this.connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
-      const path = fsPathOf(e.document.uri);
-      if (path) {
-        this.service.closeDocument(path);
-        this.loadProject.forgetOverride(path);
-      }
-      if (path && (this.cssPaths.includes(path) || !this.rootFor(path))) {
-        this.scheduleRefresh(true, [path]);
-      }
-    });
+    this.documents.onDidClose((e) => this.documentClosed(e.document.uri));
     this.connection.onDidChangeWatchedFiles(this.watchedFilesChanged);
     this.connection.onShutdown(() => {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);

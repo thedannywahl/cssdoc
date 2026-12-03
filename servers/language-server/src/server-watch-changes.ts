@@ -3,14 +3,44 @@ import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } fr
 
 import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "@cssdoc/config";
 
+import type { ScopeGroup } from "./server-scopes.ts";
+
+/** Cached inputs and reporting needed to classify watched paths. */
 interface WatchChangeContext {
   configFiles: ReadonlyMap<string, CssDocConfigFile>;
   providerInputs: ReadonlyMap<string, { sourcePaths: readonly string[]; complete: boolean }>;
   warn: (message: string) => void;
 }
 
+/** Selects changed scopes while allowing removed external scopes to leave the cache. */
+export function selectScopesToRefresh(
+  groups: Map<string, ScopeGroup>,
+  affectedPaths: readonly string[] | undefined,
+  previousKeys: ReadonlySet<string>,
+  scopeKeyForPath: (path: string) => string,
+  context: WatchChangeContext,
+): { rebuildAll: boolean; affectedKeys: Set<string> } {
+  let rebuildAll = affectedPaths === undefined;
+  const affectedKeys = new Set<string>();
+  for (const path of affectedPaths ?? []) {
+    const matchingKeys = [...groups].flatMap(([key, group]) =>
+      group.files.includes(path) ||
+      containsConfigPath([group.configFile], path, false) ||
+      configUsesProvider(context, group.configFile, path)
+        ? [key]
+        : [],
+    );
+    const previousKey = scopeKeyForPath(path);
+    if (matchingKeys.length === 0 && !(previousKeys.has(previousKey) && !groups.has(previousKey))) {
+      rebuildAll = true;
+    }
+    for (const key of matchingKeys) affectedKeys.add(key);
+  }
+  return { rebuildAll, affectedKeys };
+}
+
 /** Searches loaded configuration inheritance without revisiting shared ancestors. */
-export function containsConfigPath(
+function containsConfigPath(
   configs: CssDocConfigFile[],
   path: string,
   includeErrors: boolean,
@@ -48,7 +78,7 @@ export function mayBeProvider(context: WatchChangeContext, path: string): boolea
 }
 
 /** Checks whether a configuration may use a changed provider path. */
-export function configUsesProvider(
+function configUsesProvider(
   context: WatchChangeContext,
   config: CssDocConfigFile,
   path: string,
@@ -64,6 +94,7 @@ export function configUsesProvider(
   );
 }
 
+/** Conservatively matches package provider inputs, including resolved paths. */
 function packageProviderUsesPath(
   context: WatchChangeContext,
   inputs: { sourcePaths: readonly string[]; complete: boolean } | undefined,
