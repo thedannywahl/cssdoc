@@ -1074,6 +1074,8 @@ test("doc-tag completion: `@` inside a /** */ comment in a stylesheet suggests c
   );
   const labels = completions.map((c) => c.label);
   expect(labels).toEqual(expect.arrayContaining(["@component", "@modifier", "@part", "@remarks"]));
+  expect(labels).not.toContain("@link");
+  expect(labels).not.toContain("@private");
   // Each suggestion carries a description of the tag's purpose alongside its kind.
   const remarks = completions.find((c) => c.label === "@remarks");
   expect(remarks?.kind).toBe(14);
@@ -1082,6 +1084,28 @@ test("doc-tag completion: `@` inside a /** */ comment in a stylesheet suggests c
   // Not offered outside a doc comment, or in a non-stylesheet document.
   expect(svc.completions("@", { line: 0, character: 1 }, "a.css", "css")).toEqual([]);
   expect(svc.completions("/**\n * @", { line: 1, character: 4 }, "a.ts", "typescript")).toEqual([]);
+});
+
+test("inline completion offers inline tags and replaces only the tag name", () => {
+  const svc = new CssDocLanguageService(createIndex(""));
+  const text = "/** @remarks - Read {@link card}. */";
+  const cursor = text.indexOf("@link") + 3;
+  const completions = svc.completions(text, { line: 0, character: cursor }, "a.css", "css");
+  expect(completions.map(({ label }) => label)).toContain("@link");
+  expect(completions.map(({ label }) => label)).not.toContain("@component");
+  expect(completions.find(({ label }) => label === "@link")?.textEdit).toEqual({
+    range: {
+      start: { line: 0, character: text.indexOf("@link") },
+      end: { line: 0, character: text.indexOf("@link") + "@link".length },
+    },
+    newText: "@link",
+  });
+  const unfinished = "/** @remarks - Read {@li";
+  expect(
+    svc
+      .completions(unfinished, { line: 0, character: unfinished.length }, "a.css", "css")
+      .map(({ label }) => label),
+  ).toContain("@link");
 });
 
 test("doc-tag completion replaces the complete tag without duplicating @", () => {

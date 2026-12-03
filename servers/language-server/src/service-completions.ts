@@ -8,6 +8,8 @@ import { CSS_LANGUAGES, hostForLanguageId, rangeOf } from "./service-utils.ts";
 
 /** Recognizes a partially typed documentation tag at the cursor. */
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
+/** Recognizes a partially typed inline tag after its opening brace. */
+const COMPLETION_INLINE_TAG = /\{@[\w-]*$/u;
 /** Captures the typed suffix of a documentation tag name. */
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
 /** Recognizes a release-stage value at the cursor. */
@@ -60,24 +62,28 @@ export function docTagCompletions(
   const config = configuration();
   const stages = stageValueCompletions(text, before, open, offset, config);
   if (stages !== undefined) return stages;
-  return blockTagCompletions(text, before, offset, config);
+  if (COMPLETION_INLINE_TAG.test(before)) {
+    return tagCompletions(text, before, offset, config, true);
+  }
+  if (!COMPLETION_TAG.test(before)) return undefined;
+  return tagCompletions(text, before, offset, config, false);
 }
 
-/** Complete a partially typed block tag. */
-function blockTagCompletions(
+/** Complete a partially typed tag within its syntactic context. */
+function tagCompletions(
   text: string,
   before: string,
   offset: number,
   configuration: CssDocConfiguration,
-): LspCompletion[] | undefined {
-  if (!COMPLETION_TAG.test(before)) return undefined;
+  inline: boolean,
+): LspCompletion[] {
   const seen = new Set<string>();
   const tagStart = before.lastIndexOf("@");
   const tagEnd = offset + (COMPLETION_TAG_SUFFIX.exec(text.slice(offset))?.[0].length ?? 0);
   const range = rangeOf(text, tagStart, tagEnd);
   return configuration.supportedTagDefinitions
     .filter((tag) => {
-      if (seen.has(tag.tagName)) return false;
+      if ((tag.syntaxKind === "inline") !== inline || seen.has(tag.tagName)) return false;
       seen.add(tag.tagName);
       return true;
     })

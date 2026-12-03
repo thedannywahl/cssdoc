@@ -296,6 +296,8 @@ test("directive tag completion is limited to CSS comment scopes and applicable c
   expect(completeDirectiveTags(reason, reason.length, config)).toBeUndefined();
   const second = "/* cssdoc-disable undocumented-surface(modifier, ";
   expect(completeDirectiveTags(second, second.length, config)?.tags).toContain("part");
+  config.setSupportForTag(config.tryGetTagDefinition("part")!, false);
+  expect(completeDirectiveTags(source, offset, config)?.tags).not.toContain("@part");
   const unsupported = "/* cssdoc-disable missing-summary(";
   expect(completeDirectiveTags(unsupported, unsupported.length, config)).toBeUndefined();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));

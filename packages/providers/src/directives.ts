@@ -155,7 +155,7 @@ export function completeDirectiveTags(
   let end = offset;
   while (end < source.length && directiveTagCharacter(source[end])) end++;
   const prefixAt = partial.startsWith("@") ? "@" : "";
-  const tags = configuration.tagDefinitions
+  const tags = configuration.supportedTagDefinitions
     .filter(
       (tag) =>
         tag.syntaxKind !== "inline" &&
