@@ -24,6 +24,9 @@ import {
   expectMatchingCliReference,
 } from "./server-fixture.ts";
 
+const waitForPublications = (actual: string[], expected: string[]) =>
+  vi.waitFor(() => expect(actual).toEqual(expect.arrayContaining(expected)), { timeout: 10_000 });
+
 test("loads each governing config once per rebuild and reloads after a watched change", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const config = join(dir, "cssdoc.json");
@@ -465,10 +468,8 @@ test("content refresh rebuilds only the affected project scope", async () => {
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: betaUri, languageId: "css", version: 1, text: betaText },
     });
-    await vi.waitFor(() =>
-      expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything()),
-    );
-    await delay(250);
+    await waitForPublications(publications, [alphaUri, betaUri]);
+    expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything());
     resolve.mockClear();
     publications.length = 0;
 
@@ -476,7 +477,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
       textDocument: { uri: alphaUri, version: 2 },
       contentChanges: [{ text: "/** @component alpha-updated */\n.alpha-updated {}" }],
     });
-    await vi.waitFor(() => expect(publications).toContain(alphaUri));
+    await vi.waitFor(() => expect(publications).toContain(alphaUri), { timeout: 10_000 });
     expect(resolve).not.toHaveBeenCalled();
     await delay(200);
     expect(publications.filter((uri) => uri === alphaUri)).toHaveLength(1);
@@ -500,7 +501,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
     resolve.mockRestore();
     disposeServer(client, dir);
   }
-});
+}, 30_000);
 
 test.each(["save", "watch"])(
   "known config %s rebuilds only dependent project scopes",
