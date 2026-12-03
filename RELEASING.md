@@ -80,10 +80,10 @@ If publication succeeds but tag synchronization fails, rerun
 newer `next` versions before making changes and verifies each package afterward.
 
 `docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
-Stable releases also retain their guides, generated API, navigation, version-pinned [example projects](examples/),
-and a self-contained playground
+Stable releases also retain their guides, generated API, navigation, and a self-contained playground
 under `docs/releases/<release>/`. The playground bundles the candidate before publication, so archiving doesn't
 depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
+Examples are inlined into the guides and bundled into the playground rather than copied separately.
 These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
 Release versions can't be reused. To verify an already prepared release, run
 `node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas

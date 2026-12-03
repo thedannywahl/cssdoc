@@ -49,7 +49,6 @@ test("stable promotion removes next, retains old current, and freezes the promot
     npmTag: "latest",
     path: "current",
     runtime: "releases/1.0.0/playground/dist/playground.js",
-    examples: "releases/1.0.0/examples",
   });
   expect(stable.versions).not.toHaveProperty("1.0.0");
   expect(stable.versions["0.20"]).toEqual({

@@ -23,9 +23,6 @@ export async function snapshotRelease(
   execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
   const output = join(target, "docs");
   cpSync(join(docs, "next"), output, { recursive: true });
-  const examples = join(target, "examples");
-  cpSync(join(root, "examples"), examples, { recursive: true });
-  freezeExampleSchemas(examples, release.key);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
   writeFileSync(
@@ -75,18 +72,6 @@ export async function snapshotRelease(
   });
   const entry = join(outDir, "playground.js");
   writeFileSync(entry, `import "./playground.css";\n${readFileSync(entry, "utf8")}`);
-}
-
-/** Pins copied example configs to the release rather than the live preview schema. */
-function freezeExampleSchemas(directory: string, version: string): void {
-  forSnapshotFiles(directory, (file) => {
-    if (!file.endsWith(".json") && !file.endsWith(".jsonc")) return;
-    const content = readFileSync(file, "utf8").replaceAll(
-      "https://cssdoc.dev/schemas/next/",
-      `https://cssdoc.dev/schemas/${version}/`,
-    );
-    writeFileSync(file, content);
-  });
 }
 
 /** Visits snapshot files without following symbolic links. */

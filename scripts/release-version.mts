@@ -165,9 +165,23 @@ function retainNewerPreview(state: DocsReleaseState, candidate: ReturnType<typeo
   );
 }
 
-/** Keeps preview inputs live and stable inputs in their release snapshot. */
-function docsExamplesPath(candidate: ReturnType<typeof releaseChannel>): string {
-  return candidate.prerelease ? "../examples" : `releases/${candidate.version}/examples`;
+/** Builds the metadata for one published documentation version. */
+function versionEntry(
+  state: DocsReleaseState,
+  candidate: ReturnType<typeof releaseChannel>,
+  key: string,
+): DocsReleaseState["versions"][string] {
+  return {
+    release: candidate.version,
+    path: candidate.prerelease ? "next" : "current",
+    label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
+    runtime: candidate.prerelease
+      ? "workspace"
+      : `releases/${candidate.version}/playground/dist/playground.js`,
+    ...(candidate.prerelease ? { examples: "../examples" } : {}),
+    npmTag: candidate.npmTag,
+    ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
+  };
 }
 
 /** Applies a release to the registry while retaining the existing stable and archive sources. */
@@ -183,17 +197,7 @@ export function advanceDocsVersion(
   if (!candidate.prerelease && key !== state.latest) {
     versions[state.latest].path = `archive/${state.latest}`;
   }
-  versions[key] = {
-    release: version,
-    path: candidate.prerelease ? "next" : "current",
-    label: candidate.prerelease ? `${candidate.version.split("-")[0]} (next)` : key,
-    runtime: candidate.prerelease
-      ? "workspace"
-      : `releases/${version}/playground/dist/playground.js`,
-    examples: docsExamplesPath(candidate),
-    npmTag: candidate.npmTag,
-    ...(candidate.prerelease ? { vscode: previewEditorVersion(state, candidate) } : {}),
-  };
+  versions[key] = versionEntry(state, candidate, key);
   const preserveNext = retainNewerPreview(state, candidate);
   if (state.next && state.next !== key && !preserveNext) delete versions[state.next];
   if (candidate.prerelease) {

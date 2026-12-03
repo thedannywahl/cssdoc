@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { MarkdownExit } from "markdown-exit";
@@ -28,42 +28,37 @@ function markdownFiles(directory) {
   });
 }
 
-function assertExampleLink(file, href, examples) {
+function assertExampleLink(file, href) {
   if (!href?.startsWith(".")) return;
   const hrefPath = href.split("#")[0].split("?")[0];
   if (!hrefPath.split("/").includes("examples")) return;
-  const path = resolve(dirname(file), hrefPath);
-  const fromExamples = relative(examples, path);
-  if (fromExamples === ".." || fromExamples.startsWith(`..${sep}`) || isAbsolute(fromExamples)) {
-    throw new Error(`Frozen page ${file} links outside its examples: ${href}`);
-  }
+  throw new Error(`Frozen page ${file} links to an examples directory: ${href}`);
 }
 
 function assertFrozenExampleLinks(target) {
   const markdown = new MarkdownExit();
-  const examples = join(target, "examples");
   for (const file of markdownFiles(join(target, "docs"))) {
     const source = readFileSync(file, "utf8");
     expect(source.split("\n").some((line) => line.trimStart().startsWith("<<<"))).toBe(false);
     for (const token of markdown.parse(source)) {
       for (const child of token.children ?? []) {
         const href = child.attrGet("href") ?? child.attrGet("src");
-        assertExampleLink(file, href, examples);
+        assertExampleLink(file, href);
       }
     }
   }
 }
 
-test("snapshot link check rejects live example paths and accepts release-local paths", () => {
+test("snapshot link check rejects links to example directories", () => {
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-links-"));
   try {
     const guide = join(target, "docs/guide");
     mkdirSync(guide, { recursive: true });
     const file = join(guide, "example.md");
     writeFileSync(file, "[example](../../examples/button/button.css#component)");
-    expect(() => assertFrozenExampleLinks(target)).not.toThrow();
+    expect(() => assertFrozenExampleLinks(target)).toThrow("links to an examples directory");
     writeFileSync(file, "[example](../../../examples/button/button.css)");
-    expect(() => assertFrozenExampleLinks(target)).toThrow("links outside its examples");
+    expect(() => assertFrozenExampleLinks(target)).toThrow("links to an examples directory");
   } finally {
     rmSync(target, { recursive: true, force: true });
   }
@@ -234,15 +229,7 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/guide/lint-reference.md")).toContain("../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");
-    expect(read("examples/tabs-bem/tabs.css")).toBe(
-      readFileSync(join(root, "examples/tabs-bem/tabs.css"), "utf8"),
-    );
-    expect(read("examples/tabs-bem/cssdoc.json")).toContain("schemas/1.0/cssdoc.schema.json");
-    expect(read("examples/tabs-bem/cssdoc.json")).not.toContain("schemas/next/");
-    expect(read("examples/tabs-bare/cssdoc.jsonc")).toContain("schemas/1.0/cssdoc.schema.json");
-    expect(readdirSync(join(target, "examples")).toSorted()).toEqual(
-      readdirSync(join(root, "examples")).toSorted(),
-    );
+    expect(existsSync(join(target, "examples"))).toBe(false);
     expect(existsSync(join(target, "docs/reference/typedoc-sidebar.json"))).toBe(true);
     expect(read("docs/snapshot/sidebar.json")).toContain("/reference/");
     expect(read("playground/dist/playground.js")).toContain('import "./playground.css";');
@@ -253,6 +240,7 @@ test("builds a self-contained release playground and freezes API, reference data
       .join("\n");
     expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
+    expect(scripts).toContain("A tabbed interface");
   } finally {
     rmSync(target, { recursive: true, force: true });
   }
