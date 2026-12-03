@@ -56,7 +56,8 @@ Its leading comment marks it as release-managed and is retained on every update:
   TypeDoc generates the workspace API into `docs/next/reference/`.
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.
-  Existing archives keep their original sources and runtimes.
+  Existing archives keep their original sources and runtimes. Archives marked `navigation: "legacy"`
+  use their original TypeDoc sidebar; all other frozen versions require a navigation snapshot.
 - **Stable patch:** update the current line without adding another switcher entry. A newer preview
   and its npm `next` tag remain unchanged.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the

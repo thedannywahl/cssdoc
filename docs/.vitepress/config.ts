@@ -62,9 +62,8 @@ const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
 
 /** TypeDoc sidebars generated from the legacy releases. */
 const legacyArchiveSidebars: Record<string, DefaultTheme.SidebarItem[]> = Object.fromEntries(
-  ["0.18", "0.19"].flatMap((key) => {
-    if (!Object.hasOwn(docsVersions.versions, key)) return [];
-    const version = docsVersions.versions[key];
+  Object.entries(docsVersions.versions).flatMap(([key, version]) => {
+    if (version.navigation !== "legacy") return [];
     return [
       [
         key,

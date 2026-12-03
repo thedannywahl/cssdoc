@@ -133,7 +133,12 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     docsVersions: {
       latest: "1.0.0",
       versions: {
-        0.18: { label: "0.18", path: "archive/0.18", runtime: "0.18" },
+        0.18: {
+          label: "0.18",
+          path: "archive/0.18",
+          runtime: "0.18",
+          navigation: "legacy",
+        },
         "1.0.0": {
           label: "1.0.0",
           path: "src",
@@ -196,6 +201,56 @@ test("the site loads without the legacy archive in the registry", async () => {
     expect(withoutArchive.themeConfig.versioning.routes).not.toHaveProperty("0.18");
   } finally {
     vi.doUnmock("./versions-node.ts");
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("legacy navigation is selected by registry metadata rather than version number", async () => {
+  vi.resetModules();
+  vi.doMock(import("./versions-node.ts"), () => ({
+    docsVersions: {
+      latest: "0.20",
+      versions: {
+        0.17: {
+          label: "0.17",
+          path: "archive/0.18",
+          runtime: "0.18",
+          navigation: "legacy",
+        },
+        "0.20": { label: "0.20", path: "src", runtime: "0.20" },
+      },
+    },
+  }));
+  try {
+    const { default: site } = await import("./config.ts");
+    expect(site.locales["0.17"].themeConfig.nav).toContainEqual({
+      text: "API reference",
+      link: "/0.17/reference/",
+    });
+  } finally {
+    vi.doUnmock("./versions-node.ts");
+    vi.resetModules();
+  }
+});
+
+test("a missing modern navigation snapshot fails instead of falling back to legacy", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readFileSync(path, ...args) {
+        if (String(path).endsWith("/src/snapshot/sidebar.json")) {
+          throw new Error("Missing modern snapshot");
+        }
+        return original.readFileSync(path, ...args);
+      },
+    };
+  });
+  try {
+    await expect(import("./config.ts")).rejects.toThrow("Missing modern snapshot");
+  } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
   }

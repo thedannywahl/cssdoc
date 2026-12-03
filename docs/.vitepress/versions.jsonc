@@ -8,6 +8,7 @@
       "path": "archive/0.18",
       "label": "0.18",
       "runtime": "0.18",
+      "navigation": "legacy",
       "examples": "archive/0.18/examples",
     },
     "0.19": {
@@ -15,6 +16,7 @@
       "path": "archive/0.19",
       "label": "0.19",
       "runtime": "0.19",
+      "navigation": "legacy",
       "examples": "archive/0.19/examples",
     },
     "0.20": {

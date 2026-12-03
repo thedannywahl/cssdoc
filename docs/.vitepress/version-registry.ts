@@ -11,6 +11,7 @@ const docsVersionsDefinition = {
       path: "string",
       label: "string",
       runtime: "string",
+      "navigation?": "'legacy' | 'snapshot'",
       "examples?": "string",
       "npmTag?": "string",
       "vscode?": { version: "string", serverVersion: "string" },
