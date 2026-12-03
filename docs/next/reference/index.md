@@ -24,4 +24,4 @@ Look up syntax and settings, or explore how cssdoc handles more involved cases.
 - [Formal grammar](/reference/specification/grammar) defines the syntax of a cssdoc comment.
 - [Regex patterns](/reference/specification/patterns) connects the patterns used by cssdoc to grammar productions.
 
-For installation and programmatic APIs, see [Packages](/api/packages) and the [API](/api/).
+For installation and programmatic APIs, see [Packages and API](/api/).

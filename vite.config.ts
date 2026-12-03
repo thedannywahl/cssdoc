@@ -82,7 +82,6 @@ const config: UserConfig = mergeConfig(
     fmt: {
       ignorePatterns: [
         "CHANGELOG.md",
-        "docs/archive/0.18/reference/**",
         "docs/releases/**",
         "docs/current/**",
         "docs/archive/**",
@@ -265,7 +264,7 @@ const config: UserConfig = mergeConfig(
         },
         test: {
           cache: false,
-          command: "vp test docs/.vitepress docs/scripts scripts && vp run -r test",
+          command: "vp test docs/tests scripts && vp run -r test",
         },
         "test:coverage": {
           cache: false,
@@ -312,6 +311,10 @@ const config: UserConfig = mergeConfig(
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
         "docs:build": { cache: false, command: "vp run @cssdoc/docs#docs:build" },
         "docs:snapshot": { cache: false, command: "node scripts/sync-docs-version.mts --snapshot" },
+        "docs:snapshot:accept": {
+          cache: false,
+          command: "node scripts/docs-snapshot-hash.mts --accept",
+        },
         "docs:preview": { cache: false, command: "vp run @cssdoc/docs#docs:preview" },
         release: {
           cache: false,

@@ -1,0 +1,24 @@
+/* #region components */
+/**
+ * @component table
+ * @modifier .table--stacked - Stacks the table.
+ * @affects modifier(.table--stacked) -> component:table-cell#pseudo-element(::before) - Adds a generated label.
+ */
+.table {
+  display: grid;
+}
+
+/* Stack the table's cells vertically. */
+.table--stacked {
+  grid-template-columns: 1fr;
+}
+
+/** @component table-cell */
+.table-cell {
+  padding: 0.5rem;
+}
+
+.table--stacked .table-cell::before {
+  content: attr(data-label);
+}
+/* #endregion components */

@@ -1,4 +1,8 @@
-/** Native regular expressions and literal syntax primitives for CSS and cssdoc. */
+/**
+ * Native regular expressions and literal syntax primitives for CSS and cssdoc.
+ *
+ * @module \@cssdoc/regex
+ */
 export type { NamedRegExp } from "./types.ts";
 export {
   CSSDOC_TYPED_REFERENCE,

@@ -831,6 +831,8 @@ test.each([
   ["tabs-bare", "cssdoc.jsonc", "tabs.css"],
   ["tabs-rscss", "cssdoc.json", "tabs.css"],
   ["x-banner", "cssdoc.jsonc", "banner.css"],
+  ["record-kinds", "cssdoc.json", "records.css"],
+  ["tabs-structure", "cssdoc.json", "tabs.css"],
 ] as const)(
   "lint hosts agree on the shared %s scenario and a malformed variant",
   async (scenario, configName, cssName) => {

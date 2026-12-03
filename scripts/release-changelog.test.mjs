@@ -16,14 +16,23 @@ vi.mock(import("./sync-zed-version.mts"), () => ({ syncZedVersion: vi.fn() }));
 vi.mock(import("./sync-docs-version.mts"), () => ({ syncDocsVersion: vi.fn() }));
 vi.mock(import("./sync-vscode-version.mts"), () => ({ syncVsCodeVersion: vi.fn() }));
 vi.mock(import("./release-channel.mts"), () => ({ writeReleaseChannel: vi.fn() }));
+vi.mock(import("./sync-schema.mts"), () => ({ syncSchemaId: vi.fn() }));
+vi.mock(import("./sync-model-schema.mts"), () => ({ syncModelSchema: vi.fn() }));
+vi.mock(import("./sync-readme-links.mts"), () => ({ syncReadmeLinks: vi.fn() }));
 
 test("release hook syncs Zed and generates notes for the package version", async () => {
   const { syncZedVersion } = await import("./sync-zed-version.mts");
   const { syncDocsVersion } = await import("./sync-docs-version.mts");
   const { syncVsCodeVersion } = await import("./sync-vscode-version.mts");
   const { writeReleaseChannel } = await import("./release-channel.mts");
+  const { syncSchemaId } = await import("./sync-schema.mts");
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   await import("./release-changelog.mts");
+  expect(syncSchemaId).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), version);
+  // The docs snapshot captures the packaged schema, so its ID must be pinned first.
+  expect(vi.mocked(syncSchemaId).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(syncDocsVersion).mock.invocationCallOrder[0],
+  );
   expect(syncZedVersion).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), true);
   expect(syncDocsVersion).toHaveBeenCalledWith(
     fileURLToPath(new URL("..", import.meta.url)),
@@ -57,5 +66,22 @@ test("release hook fails explicitly when the package version is missing", async 
   } finally {
     error.mockRestore();
     process.exitCode = previousExitCode;
+  }
+});
+
+test("release hook explains how to retry after a later step fails", async () => {
+  vi.resetModules();
+  const { syncVsCodeVersion } = await import("./sync-vscode-version.mts");
+  vi.mocked(syncVsCodeVersion).mockImplementationOnce(() => {
+    throw new Error("vscode failed");
+  });
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+  try {
+    await expect(import("./release-changelog.mts")).rejects.toThrow("vscode failed");
+    const message = String(error.mock.calls[0]?.[0]);
+    expect(message).toContain("git restore --source=HEAD --staged --worktree -- .");
+    expect(message).toMatch(/git clean -fd -- docs\/releases\/\S+ docs\/current docs\/archive/u);
+  } finally {
+    error.mockRestore();
   }
 });

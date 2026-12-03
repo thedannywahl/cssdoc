@@ -1,0 +1,31 @@
+/* #region records */
+/** @component alert
+ * @part .title — The alert heading.
+ */
+.alert {
+}
+.alert .title {
+}
+
+/** @utility visually-hidden
+ * @remarks todo - Confirm the clipping values against the design system.
+ */
+.visually-hidden {
+}
+
+/** @component app-shell
+ * @structure
+ * .app-shell { header {} main {} }
+ */
+.app-shell {
+}
+
+/** @declaration timeout
+ * @property --timeout — Maximum toast duration, in milliseconds.
+ */
+@property --timeout {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 5;
+}
+/* #endregion records */

@@ -1,9 +1,0 @@
-{
-  "$schema": "https://cssdoc.dev/schemas/0.20.1/cssdoc.schema.json",
-  // Components target third-party or immutable HTML via selectors, not convention-based classes.
-  "modifierConvention": "bare",
-  "rules": {
-    // @selector / @part declare selectors explicitly; CSS-drift detection is off.
-    "name-not-in-css": "off",
-  },
-}

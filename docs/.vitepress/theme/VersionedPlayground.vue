@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from "vue";
+import { computed, defineAsyncComponent, type Component } from "vue";
 
 import { docsVersions } from "../versions/versions.ts";
 import type { Preset } from "./playground/model/presets.ts";
@@ -10,7 +10,8 @@ const props = defineProps<{
   presets?: Record<string, Preset>;
 }>();
 
-const versions = {
+// The current release line runs from pinned npm packages, so it has no release bundle yet.
+const pinned: Partial<Record<string, { playground: Component; inputs: Component }>> = {
   "0.20": {
     playground: defineAsyncComponent(() => import("./Playground020.vue")),
     inputs: defineAsyncComponent(() => import("./PlaygroundInputs020.vue")),
@@ -19,7 +20,7 @@ const versions = {
 const workspace = defineAsyncComponent(
   () => import("./playground/runtime/WorkspacePlayground.vue"),
 );
-const snapshots = import.meta.glob<{ default: import("vue").Component }>(
+const snapshots = import.meta.glob<{ default: Component }>(
   "../../releases/*/playground/dist/playground.js",
 );
 const version = computed(() => props.version ?? docsVersions.next ?? docsVersions.latest);
@@ -30,11 +31,12 @@ const metadata = computed(() => {
 });
 const selected = computed(() => {
   if (version.value === docsVersions.next) return { component: workspace };
-  if (metadata.value.release === "0.20.1") return versions["0.20"];
   const runtime = `releases/${metadata.value.release}/playground/dist/playground.js`;
   const load = snapshots[`../../${runtime}`];
-  if (!load) throw new Error(`Missing playground runtime: ${runtime}`);
-  return { component: defineAsyncComponent(load) };
+  if (load) return { component: defineAsyncComponent(load) };
+  const runtimeInputs = pinned[version.value];
+  if (runtimeInputs) return runtimeInputs;
+  throw new Error(`Missing playground runtime: ${runtime}`);
 });
 </script>
 
@@ -43,14 +45,14 @@ const selected = computed(() => {
   <component
     :is="selected.component"
     v-if="'component' in selected"
-    :key="version"
+    :key="`runtime-${version}`"
     :schema="schema"
     :presets="presets"
   />
   <component
     :is="selected.inputs"
     v-else
-    :key="version"
+    :key="`pinned-${version}`"
     :playground="selected.playground"
     :schema="schema"
     :presets="presets"

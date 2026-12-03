@@ -30,7 +30,7 @@ features:
       light: /search-light.svg
       dark: /search-dark.svg
     title: Catch drift and misuse
-    details: Linter rules flag undocumented or drifted docs, and validate the classes and modifiers your HTML or JSX actually applies with confiurable rules.
+    details: Linter rules flag undocumented or drifted docs, and validate the classes and modifiers your HTML or JSX actually applies with configurable rules.
   - icon:
       light: /brain-light.svg
       dark: /brain-dark.svg

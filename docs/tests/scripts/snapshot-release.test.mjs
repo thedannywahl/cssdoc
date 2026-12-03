@@ -14,11 +14,8 @@ import { fileURLToPath } from "node:url";
 
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
-import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import buttonExample from "../../.vitepress/data/button-example.data.ts";
-import { createDataFreezer } from "../../scripts/freeze-data.mts";
-import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
 test("the release snapshot module loads in native Node", () => {
@@ -52,7 +49,6 @@ function assertFrozenExampleLinks(target) {
   const markdown = new MarkdownExit();
   for (const file of markdownFiles(join(target, "docs"))) {
     const source = readFileSync(file, "utf8");
-    expect(source.split("\n").some((line) => line.trimStart().startsWith("<<<"))).toBe(false);
     for (const token of markdown.parse(source)) {
       for (const child of token.children ?? []) {
         const href = child.attrGet("href") ?? child.attrGet("src");
@@ -74,144 +70,6 @@ test("snapshot link check rejects links to example directories", () => {
     expect(() => assertFrozenExampleLinks(target)).toThrow("links to an examples directory");
   } finally {
     rmSync(target, { recursive: true, force: true });
-  }
-});
-
-test("freezes VitePress snippets with region, metadata, and fence content intact", async () => {
-  const directory = mkdtempSync(join(tmpdir(), "cssdoc-freeze-snippets-"));
-  try {
-    const sourceFile = join(directory, "guide.md");
-    writeFileSync(
-      join(directory, "example.css"),
-      '/* #region example */\n.button { content: "```"; }\n/* #endregion example */\n',
-    );
-    writeFileSync(join(directory, "settings.json"), '{ "name": "button" }\n');
-    const source = [
-      "---",
-      "title: Examples",
-      "---",
-      "",
-      "<<< @/example.css#example{css} [Example]",
-      "",
-      "<<< ./settings.json",
-      "",
-      "- <<< ./settings.json",
-      "",
-      "> <<< ./settings.json",
-    ].join("\n");
-    const renderer = await createMarkdownRenderer(directory);
-    const frozen = freezeSnippets(renderer, sourceFile, source);
-    expect(frozen).toMatch(/^---\ntitle: Examples\n---/);
-    expect(frozen).toContain("````css [Example]");
-    expect(frozen).toContain('content: "```"');
-    expect(frozen).not.toContain("<<<");
-    const expected = await renderer.renderAsync(source, { path: sourceFile });
-    await expect(renderer.renderAsync(frozen, { path: sourceFile })).resolves.toBe(expected);
-    expect(() => freezeSnippets(renderer, sourceFile, "<<< @/example.css#missing{css}")).toThrow(
-      'Code snippet region "missing" not found',
-    );
-  } finally {
-    disposeMdItInstance();
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("freezes new nested loaders once across concurrent pages and preserves prose", async () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-freeze-data-"));
-  try {
-    const data = join(root, ".vitepress/data/nested");
-    const output = join(root, "release");
-    mkdirSync(data, { recursive: true });
-    writeFileSync(
-      join(data, "example.data.ts"),
-      "export default { async load() { globalThis.cssdocLoaderCalls = (globalThis.cssdocLoaderCalls ?? 0) + 1; await Promise.resolve(); return { count: globalThis.cssdocLoaderCalls }; } };",
-    );
-    const renderer = await createMarkdownRenderer(root);
-    const freezer = createDataFreezer(renderer, root, output);
-    const page = [
-      "---",
-      "title: Data",
-      "---",
-      "",
-      "<script setup>",
-      'import { data } from "../.vitepress/data/nested/example.data";',
-      "</script>",
-      "",
-      "Example path: `.vitepress/data/example`",
-    ].join("\n");
-    const frozen = await Promise.all(
-      ["first", "second"].map((name) =>
-        freezer.freeze(join(root, `guide/${name}.md`), join(output, `guide/${name}.md`), page),
-      ),
-    );
-    for (const result of frozen) {
-      expect(result).toContain('../snapshot/nested/example"');
-      expect(result).toContain("`.vitepress/data/example`");
-    }
-    expect(readFileSync(join(output, "snapshot/nested/example.ts"), "utf8")).toBe(
-      'export const data = {"count":1};\n',
-    );
-  } finally {
-    delete globalThis.cssdocLoaderCalls;
-    disposeMdItInstance();
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("propagates loader failures and rejects non-serializable results", async () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-freeze-data-errors-"));
-  try {
-    const data = join(root, ".vitepress/data");
-    mkdirSync(data, { recursive: true });
-    writeFileSync(
-      join(data, "failure.data.ts"),
-      'export default { load() { throw new Error("loader failed"); } };',
-    );
-    writeFileSync(
-      join(data, "invalid.data.ts"),
-      "export default { load() { return undefined; } };",
-    );
-    const renderer = await createMarkdownRenderer(root);
-    const freezer = createDataFreezer(renderer, root, join(root, "release"));
-    const freeze = (name) =>
-      freezer.freeze(
-        join(root, "guide.md"),
-        join(root, "release/guide.md"),
-        `<script setup>\nimport { data } from "./.vitepress/data/${name}.data";\n</script>`,
-      );
-    await expect(freeze("failure")).rejects.toThrow("loader failed");
-    await expect(freeze("invalid")).rejects.toThrow("non-serializable");
-    await expect(
-      freezer.freeze(
-        join(root, "guide.md"),
-        join(root, "release/guide.md"),
-        '<script setup>\nimport { data } from "@/.vitepress/data/example.data";\n</script>',
-      ),
-    ).rejects.toThrow("Unresolved live import");
-    await expect(
-      freezer.freeze(
-        join(root, "guide.md"),
-        join(root, "release/guide.md"),
-        '<script setup>\nconst data = import("./.vitepress/data/invalid.data");\n</script>',
-      ),
-    ).rejects.toThrow("Unsupported live data import");
-    await expect(
-      freezer.freeze(
-        join(root, "guide.md"),
-        join(root, "release/guide.md"),
-        '<script setup>\nimport { parseCssDocs } from "@cssdoc/core";\n</script>',
-      ),
-    ).rejects.toThrow("Unresolved live import");
-    await expect(
-      freezer.freeze(
-        join(root, "guide.md"),
-        join(root, "release/guide.md"),
-        '<script setup>\nimport example from "@/examples/example";\n</script>',
-      ),
-    ).rejects.toThrow("Unresolved live import");
-  } finally {
-    disposeMdItInstance();
-    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -262,7 +120,20 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");
     expect(existsSync(join(target, "examples"))).toBe(false);
     expect(existsSync(join(target, "docs/api/packages/typedoc-sidebar.json"))).toBe(true);
-    expect(read("docs/snapshot/sidebar.json")).toContain("/api/packages/");
+    const sidebar = JSON.parse(read("docs/snapshot/sidebar.json"));
+    const links = (items) =>
+      items.flatMap((item) => [...(item.link ? [item.link] : []), ...links(item.items ?? [])]);
+    const all = Object.values(sidebar).flatMap((items) => links(items));
+    expect(all.filter((link) => link.startsWith("/next/"))).toEqual([]);
+    expect(all).toContain("/api/packages/@cssdoc/core/");
+    expect(all).toContain("/api/packages/@cssdoc/regex/");
+    expect(all.filter((link) => link.includes("packages/packages/"))).toEqual([]);
+    expect(JSON.parse(read("docs/snapshot/nav.json"))).toEqual([
+      { text: "Guides", link: "/guide/" },
+      { text: "API", link: "/api/" },
+      { text: "Reference", link: "/reference/" },
+      { text: "Playground", link: "/playground" },
+    ]);
     expect(read("playground/dist/playground.js")).toContain('import "./playground.css";');
     expect(read("playground/dist/playground.css")).toContain(".code-editor");
     const scripts = readdirSync(join(target, "playground/dist"))

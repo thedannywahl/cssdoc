@@ -71,8 +71,6 @@ const reference: SidebarItem[] = [
 
 /** Route used for the documentation reference landing page. */
 const referenceHome = "/reference/";
-/** Route used for the generated package catalog. */
-const packageCatalog = "/api/packages";
 
 /** Organizes API packages into their documentation sidebar groups. */
 const apiGroups = [
@@ -133,8 +131,7 @@ const sectionSidebar = (
     ? {
         text: "API",
         items: [
-          { text: "Overview", link: "/api/" },
-          { text: "Packages", link: packageCatalog },
+          { text: "Packages", link: "/api/" },
           { text: "Syntax highlighting guide", link: "/api/syntax-highlighting" },
           ...apiItems,
         ],
@@ -147,11 +144,7 @@ const sectionSidebar = (
 /** Flattens TypeDoc's nested sidebar to package-level links. */
 const packageEntries = (items: SidebarItem[]): SidebarItem[] =>
   items.flatMap((item) => {
-    if (item.link) {
-      // Some TypeDoc modules use their source path rather than their package name as the title.
-      const text = item.link === "/api/packages/packages/regex/src/" ? "@cssdoc/regex" : item.text;
-      return [{ ...item, text }];
-    }
+    if (item.link) return [item];
     return packageEntries(item.items ?? []);
   });
 

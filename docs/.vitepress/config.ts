@@ -16,9 +16,9 @@ import { writeGuideRedirects } from "./config/redirects.ts";
 import { currentSitemap, pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
 import { latestDocsDir, versionsConfig } from "./config/versions.ts";
-import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
-import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
-import { checkSiteBudget } from "./plugins/site-budget/index.js";
+import { docsBundleBudget } from "./plugins/bundle-budget/index.ts";
+import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.ts";
+import { checkSiteBudget, oversizedPagesWarning, SITE_LIMIT } from "./plugins/site-budget/index.ts";
 import { docsVersionPath } from "./versions/version-registry.ts";
 import { docsVersions } from "./versions/versions-node.ts";
 
@@ -54,12 +54,7 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
   description,
   cleanUrls: true,
   sitemap: { hostname, transformItems: currentSitemap },
-  srcExclude: [
-    "README.md",
-    "releases/**",
-    "reference/**",
-    ...(docsVersions.next ? [] : ["next/**"]),
-  ],
+  srcExclude: ["README.md", "releases/**", ...(docsVersions.next ? [] : ["next/**"])],
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
@@ -71,7 +66,6 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
         title: "cssdoc",
         description,
         workDir: latestDocsDir,
-        ignoreFiles: ["internal/**"],
       }),
     ],
   },
@@ -89,14 +83,10 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
         latest: key === docsVersions.latest,
       })),
     );
-    const { bytes, oversizedPages, largestPage } = checkSiteBudget(siteConfig.outDir);
-    siteConfig.logger.info(`Site output: ${bytes} bytes (limit: 200000000 bytes).`);
-    if (largestPage) {
-      siteConfig.logger.warn(
-        `${oversizedPages} HTML pages exceed the 60000-byte guideline; ` +
-          `largest: ${largestPage.path} (${largestPage.bytes} bytes).`,
-      );
-    }
+    const budget = checkSiteBudget(siteConfig.outDir);
+    siteConfig.logger.info(`Site output: ${budget.bytes} bytes (limit: ${SITE_LIMIT} bytes).`);
+    const warning = oversizedPagesWarning(budget);
+    if (warning) siteConfig.logger.warn(warning);
   },
   themeConfig,
 };

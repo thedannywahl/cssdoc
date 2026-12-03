@@ -2,8 +2,11 @@ import { gzipSync } from "node:zlib";
 
 import type { Plugin } from "vite-plus";
 
-/** Default compressed and uncompressed limits for ordinary client chunks. */
-const ordinaryBudget = { bytes: 500_000, gzipBytes: 200_000 };
+/**
+ * Default compressed and uncompressed limits for ordinary client chunks. The raw limit leaves room
+ * for the workspace playground, which bundles the shared rule catalog (about 530 KB raw).
+ */
+const ordinaryBudget = { bytes: 600_000, gzipBytes: 200_000 };
 /** Match any of a payload's module path fragments. */
 const matchesAny =
   (...paths: string[]) =>

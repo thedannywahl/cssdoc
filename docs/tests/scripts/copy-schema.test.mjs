@@ -83,6 +83,20 @@ test("removes next aliases after promotion without removing exact release schema
   }
 });
 
+test("prunes schema folders that no registered release or preview publishes", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-schema-prune-"));
+  try {
+    mkdirSync(join(directory, "schemas/9.9.9-beta.1"), { recursive: true });
+    writeFileSync(join(directory, "schemas/9.9.9-beta.1/cssdoc.schema.json"), "{}\n");
+    writeFileSync(join(directory, "unrelated.txt"), "kept\n");
+    publishSchemas(directory);
+    expect(existsSync(join(directory, "schemas/9.9.9-beta.1"))).toBe(false);
+    expect(existsSync(join(directory, "unrelated.txt"))).toBe(true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("preview configuration schemas require configVersion", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-preview-schema-"));
   const { next } = docsVersions;

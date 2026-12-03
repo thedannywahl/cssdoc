@@ -14,8 +14,10 @@ import { fileURLToPath } from "node:url";
 
 import { writeReleaseChannel } from "./release-channel.mts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
+import { syncModelSchema } from "./sync-model-schema.mts";
 import { syncReadmeLinks } from "./sync-readme-links.mts";
 import { syncRuleDocsUrl } from "./sync-rule-docs-url.mts";
+import { syncSchemaId } from "./sync-schema.mts";
 import { syncVsCodeVersion } from "./sync-vscode-version.mts";
 import { syncZedVersion } from "./sync-zed-version.mts";
 
@@ -24,18 +26,45 @@ const pkg: unknown = JSON.parse(readFileSync(new URL("../package.json", import.m
 /** Release version from the root package manifest, when present. */
 const version = isRecord(pkg) ? pkg.version : undefined;
 if (typeof version === "string" && version.length > 0) {
-  syncRuleDocsUrl(fileURLToPath(new URL("..", import.meta.url)), version);
-  syncZedVersion(fileURLToPath(new URL("..", import.meta.url)), true);
-  writeReleaseChannel(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
-  await syncDocsVersion(fileURLToPath(new URL("..", import.meta.url)), version, process.argv[2]);
-  syncReadmeLinks(fileURLToPath(new URL("..", import.meta.url)), version);
-  syncVsCodeVersion(fileURLToPath(new URL("..", import.meta.url)));
-
-  // `--output` (no filename) writes CHANGELOG.md; `-r` sets the release version for the heading.
-  execFileSync("changelogen", ["--output", "-r", version], { stdio: "inherit" });
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  try {
+    await prepareRelease(root, version, process.argv[2]);
+  } catch (error) {
+    console.error(recoveryMessage(version));
+    throw error;
+  }
 } else {
   console.error("release-changelog: could not read version from package.json");
   process.exitCode = 1;
+}
+
+/** Writes every release-owned artifact, then prepends the changelog section. */
+async function prepareRelease(root: string, release: string, npmTag?: string): Promise<void> {
+  syncRuleDocsUrl(root, release);
+  syncSchemaId(root, release);
+  syncModelSchema(root, release);
+  syncZedVersion(root, true);
+  writeReleaseChannel(root, release, npmTag);
+  await syncDocsVersion(root, release, npmTag);
+  syncReadmeLinks(root, release);
+  syncVsCodeVersion(root);
+
+  // `--output` (no filename) writes CHANGELOG.md; `-r` sets the release version for the heading.
+  execFileSync("changelogen", ["--output", "-r", release], { stdio: "inherit" });
+}
+
+/**
+ * The hook isn't atomic: once the docs step registers a release and captures its artifacts, rerunning
+ * it refuses to overwrite them. bumpp also leaves the bumped versions in place. A retry therefore
+ * starts from the pre-release tree. Release from a clean tree so restoring it discards nothing else.
+ */
+function recoveryMessage(release: string): string {
+  return [
+    `release-changelog: preparing v${release} failed after changing release-owned files.`,
+    "To retry, discard the partial release (bumpp didn't commit or tag it) and rerun `vp run release`:",
+    "  git restore --source=HEAD --staged --worktree -- .",
+    `  git clean -fd -- docs/releases/${release} docs/current docs/archive release-channel.json`,
+  ].join("\n");
 }
 
 /**

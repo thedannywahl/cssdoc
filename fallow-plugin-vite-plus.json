@@ -19,7 +19,7 @@
   ],
   "usedExports": [
     {
-      "pattern": "docs/.vitepress/*.data.ts",
+      "pattern": "docs/.vitepress/data/*.data.ts",
       "exports": ["data", "default"]
     },
     {

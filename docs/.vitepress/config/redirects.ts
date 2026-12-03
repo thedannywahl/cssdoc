@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 
 /** Replacements for the flat guide routes used before the 1.0 layout. */
 export const guideRedirects: Readonly<Record<string, string>> = {
@@ -23,7 +23,7 @@ export const guideRedirects: Readonly<Record<string, string>> = {
   "embedded-css-support": "/reference/project/embedded-css-support",
   grammar: "/reference/specification/grammar",
   patterns: "/reference/specification/patterns",
-  packages: "/api/packages",
+  packages: "/api/",
   "syntax-highlighting": "/api/syntax-highlighting",
   playground: "/playground",
   "core-api": "/api/packages/@cssdoc/core/",
@@ -43,22 +43,60 @@ export function writeGuideRedirects(
   }
 }
 
+/** Generated API pages, relative to a version's source tree. */
+const apiPackages = "api/packages/@cssdoc";
+
+/** Builds a page that sends readers to a moved route. */
+function redirectPage(target: string): string {
+  return (
+    `<!doctype html>\n<meta http-equiv="refresh" content="0; url=${target}">\n` +
+    `<link rel="canonical" href="https://cssdoc.dev${target}">\n` +
+    `<title>Documentation moved</title>\n<a href="${target}">Continue to the documentation</a>\n`
+  );
+}
+
+/** Lists generated API pages as routes relative to the package directory. */
+function apiRoutes(directory: string): string[] {
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) =>
+      relative(directory, join(entry.parentPath, entry.name)).split(sep).join("/").slice(0, -3),
+    )
+    .toSorted();
+}
+
+/**
+ * Maps a generated API route to the old pages that served it. The 1.0 layout published the API
+ * under `/reference/@cssdoc/`, and rendered `@cssdoc/regex` at its source path.
+ */
+function oldApiPages(route: string): string[] {
+  const pages = [`reference/@cssdoc/${route}.html`];
+  if (route.startsWith("regex/")) {
+    pages.push(`reference/packages/regex/src/${route.slice("regex/".length)}.html`);
+  }
+  return pages;
+}
+
 /** Emit each redirect under the version and, for current, the root. */
 function writeVersionRedirects(
   outDir: string,
   base: string,
   version: { key: string; source: string; latest: boolean },
 ): void {
+  const prefixes = version.latest ? [version.key, ""] : [version.key];
   for (const [oldName, destination] of Object.entries(guideRedirects)) {
     if (oldName === "playground" && !existsSync(join(version.source, "playground.md"))) continue;
-    const target = `${base}${version.key}${destination}`;
-    const html =
-      `<!doctype html>\n<meta http-equiv="refresh" content="0; url=${target}">\n` +
-      `<link rel="canonical" href="https://cssdoc.dev${target}">\n` +
-      `<title>Documentation moved</title>\n<a href="${target}">Continue to the documentation</a>\n`;
-    for (const prefix of version.latest ? [version.key, ""] : [version.key]) {
-      const file = join(outDir, prefix, "guide", `${oldName}.html`);
-      writeRedirect(file, html);
+    const html = redirectPage(`${base}${version.key}${destination}`);
+    for (const prefix of prefixes) {
+      writeRedirect(join(outDir, prefix, "guide", `${oldName}.html`), html);
+    }
+  }
+  for (const route of apiRoutes(join(version.source, apiPackages))) {
+    const destination = route.endsWith("/index") ? route.slice(0, -"index".length) : route;
+    const html = redirectPage(`${base}${version.key}/${apiPackages}/${destination}`);
+    for (const page of oldApiPages(route)) {
+      for (const prefix of prefixes) writeRedirect(join(outDir, prefix, page), html);
     }
   }
 }

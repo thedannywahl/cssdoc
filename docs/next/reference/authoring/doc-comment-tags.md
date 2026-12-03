@@ -50,37 +50,7 @@ vocabulary. Remarks such as `@remarks todo` can be used on any record. Surface t
 `@modifier` describe matching selectors, while `@property` annotates a declared or consumed custom
 property. Use `@structure` when the record describes an element composition.
 
-```css
-/** @component alert
- * @part .title — The alert heading.
- */
-.alert {
-}
-.alert .title {
-}
-
-/** @utility visually-hidden
- * @remarks todo - Confirm the clipping values against the design system.
- */
-.visually-hidden {
-}
-
-/** @component app-shell
- * @structure
- * .app-shell { header {} main {} }
- */
-.app-shell {
-}
-
-/** @declaration timeout
- * @property --timeout — Maximum toast duration, in milliseconds.
- */
-@property --timeout {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 5;
-}
-```
+<<< ../../../../examples/record-kinds/records.css#records{css}
 
 `@utility` is a reader-facing classification for single-purpose classes.
 `@declaration` groups registered-property or custom-function declarations.

@@ -278,9 +278,9 @@ export class Widget extends LitElement {
 ## Resources
 
 - **[cssdoc Documentation](https://cssdoc.dev)** — Full guide and reference
-- **[Authoring Guide](https://cssdoc.dev/guide/authoring)** — How to write cssdoc comments
-- **[Configuration Guide](https://cssdoc.dev/guide/config)** — All config options
-- **[Editor Tooling Guide](https://cssdoc.dev/guide/editor)** — IDE features and shortcuts
+- **[Authoring Guide](https://cssdoc.dev/guide/write/authoring)** — How to write cssdoc comments
+- **[Configuration Guide](https://cssdoc.dev/guide/setup/config)** — All config options
+- **[Editor Tooling Guide](https://cssdoc.dev/guide/setup/editor)** — IDE features and shortcuts
 
 ---
 

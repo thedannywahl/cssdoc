@@ -17,7 +17,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
-import { refreshCurrentDocs, syncDocsVersion } from "./sync-docs-version.mts";
+import { restoreArchivedPlayground } from "../docs/scripts/retire-archived-playground.mts";
+import { checkDocsSnapshots } from "./check-docs-snapshots.mts";
+import { hashSnapshotFiles, readSnapshotTree } from "./docs-snapshot-hash.mts";
+import { checkPreparedRelease, refreshCurrentDocs, syncDocsVersion } from "./sync-docs-version.mts";
 
 vi.mock(import("node:child_process"), () => ({
   execFileSync: vi.fn((_command, args) =>
@@ -31,6 +34,11 @@ vi.mock(import("node:fs"), async (importOriginal) => {
     writeFileSync: vi.fn(original.writeFileSync),
     renameSync: vi.fn(original.renameSync),
   };
+});
+
+vi.mock(import("../docs/scripts/retire-archived-playground.mts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, restoreArchivedPlayground: vi.fn(original.restoreArchivedPlayground) };
 });
 
 vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
@@ -554,4 +562,133 @@ test("keeps a recoverable current backup if rollback itself fails", async () => 
     vi.mocked(writeFileSync).mockImplementation(write);
     vi.mocked(renameSync).mockImplementation(rename);
   }
+});
+
+/** Writes the root manifest that the release check reads. */
+function setPackageVersion(root, version) {
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+}
+
+test("checks a prepared untagged preview that the release hook hasn't registered", async () => {
+  const { root, registry } = fixture();
+  setPackageVersion(root, "1.0.0-beta.1");
+  await expect(checkPreparedRelease(root, "--check")).resolves.toBeUndefined();
+  await expect(checkPreparedRelease(root, "--resume")).rejects.toThrow("unprepared release");
+
+  // The hook (bumpp's "as-is" choice) then cuts the same version and registers it as next.
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  const state = parseDocsVersions(readFileSync(registry, "utf8"));
+  expect(state.next).toBe("next");
+  expect(state.versions.next.release).toBe("1.0.0-beta.1");
+  expect(existsSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"))).toBe(
+    true,
+  );
+  await expect(checkPreparedRelease(root, "--check")).resolves.toBeUndefined();
+});
+
+test("rejects unregistered versions that aren't a valid untagged preview", async () => {
+  const { root } = fixture();
+  const check = async (version) => {
+    setPackageVersion(root, version);
+    await expect(checkPreparedRelease(root, "--check")).rejects.toThrow(
+      "does not match package version",
+    );
+  };
+  await check("1.0.0");
+  await check("0.20.1-rc.1");
+  await check("0.19.0-beta.1");
+  setPackageVersion(root, "1.0.0-beta.1");
+  vi.mocked(execFileSync).mockReturnValueOnce("v1.0.0-beta.1\n");
+  await expect(checkPreparedRelease(root, "--check")).rejects.toThrow(
+    "does not match package version",
+  );
+});
+
+test("records content provenance when promoting or refreshing current docs", async () => {
+  const { root } = fixture();
+  await syncDocsVersion(root, "1.0.0");
+  const current = join(root, "docs/current");
+  const record = () => JSON.parse(readFileSync(join(current, "snapshot/provenance.json"), "utf8"));
+  expect(record()).toEqual({
+    source: "commit-id",
+    hash: hashSnapshotFiles(readSnapshotTree(current)),
+  });
+  expect(existsSync(join(root, "docs/archive/0.20/snapshot/provenance.json"))).toBe(false);
+
+  vi.mocked(execFileSync).mockReturnValueOnce("release/1.0\n").mockReturnValueOnce("");
+  await refreshCurrentDocs(root);
+  expect(record().hash).toBe(hashSnapshotFiles(readSnapshotTree(current)));
+});
+
+test("the CI guard accepts current docs exactly as promotion wrote them", async () => {
+  const { root } = fixture();
+  await syncDocsVersion(root, "1.0.0");
+  const { execFileSync: run } = await vi.importActual("node:child_process");
+  const git = (...args) => run("git", args, { cwd: root, encoding: "utf8" });
+  const mocked = vi.mocked(execFileSync).getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation(run);
+  try {
+    git("init", "-q");
+    git("add", "-A");
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "x");
+    expect(() => checkDocsSnapshots(root, "HEAD")).not.toThrow();
+  } finally {
+    vi.mocked(execFileSync).mockImplementation(mocked);
+  }
+});
+
+test("restores the source trees even when restoring the archived playground fails", async () => {
+  const { root, registry } = fixture();
+  addLegacyPlayground(root);
+  const before = readFileSync(registry, "utf8");
+  const originalIndex = readFileSync(join(root, "docs/current/index.md"), "utf8");
+  const write = vi.mocked(writeFileSync).getMockImplementation();
+  if (!write) throw new Error("Missing file writer");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
+    write(path, ...args);
+  });
+  vi.mocked(restoreArchivedPlayground).mockImplementationOnce(() => {
+    throw new Error("playground restore failed");
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("recover them from");
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).not.toBe(
+      "# Frozen current\n",
+    );
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+    expect(readFileSync(registry, "utf8")).toBe(before);
+    const retained = readdirSync(join(root, "docs")).filter((name) =>
+      name.startsWith(".promotion-"),
+    );
+    expect(retained).toHaveLength(1);
+    expect(
+      readFileSync(join(root, "docs", retained[0], "playground-backup/index.md"), "utf8"),
+    ).toBe(originalIndex);
+  } finally {
+    vi.mocked(writeFileSync).mockImplementation(write);
+  }
+});
+
+test("promotion never carries an examples folder into an archive", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  mkdirSync(join(root, "docs/current/examples"));
+  writeFileSync(join(root, "docs/current/examples/tabs.css"), ".tabs {}\n");
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("docs/current/examples");
+  expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+  expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  rmSync(join(root, "docs/current/examples"), { recursive: true });
+
+  const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
+  vi.mocked(snapshotRelease).mockImplementationOnce((_root, target, _release, output) => {
+    mkdirSync(join(target, "playground/dist"), { recursive: true });
+    writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
+    mkdirSync(join(output, "examples"), { recursive: true });
+    writeFileSync(join(output, "index.md"), "# Frozen current\n");
+    return Promise.resolve();
+  });
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("examples before promoting");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });

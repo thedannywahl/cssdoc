@@ -10,7 +10,7 @@ import { MarkdownExit } from "markdown-exit";
 import { parse } from "postcss";
 import { expect, test } from "vite-plus/test";
 
-const root = fileURLToPath(new URL("../next/", import.meta.url));
+const root = fileURLToPath(new URL("../../next/", import.meta.url));
 const authorRules = new Set<string>(AUTHOR_RULE_NAMES);
 const markdown = new MarkdownExit();
 
@@ -84,8 +84,12 @@ test.each([
   ["getting-started/button.css", ["button"]],
   ["button-states/button.css", ["button"]],
   ["layout/shell.css", ["site-header", "app-shell"]],
-])("shared guide example %s parses and lints", (file, names) => {
-  const css = readFileSync(new URL(`../../examples/${file}`, import.meta.url), "utf8");
+  ["record-kinds/records.css", ["alert", "visually-hidden", "app-shell", "timeout"]],
+  ["table-affects/table.css", ["table", "table-cell"]],
+  ["tabs-structure/tabs.css", ["tabs"]],
+  ["action-row/action-row.css", ["button", "action-row"]],
+])("shared docs example %s parses and lints", (file, names) => {
+  const css = readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8");
   expect(createIndex(css).entries.map((entry) => entry.name)).toEqual(names);
   expect(() => checkSnippet(css, "css", file)).not.toThrow();
 });

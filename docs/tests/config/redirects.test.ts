@@ -52,3 +52,51 @@ test("doesn't redirect an archived playground after its page is removed", () => 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("sends the catalog's old guide route to the API overview", () => {
+  expect(guideRedirects.packages).toBe("/api/");
+});
+
+test("redirects old 1.0 API pages under /reference/ to the generated package pages", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-api-redirects-"));
+  try {
+    const source = join(root, "current");
+    const output = join(root, "dist");
+    const api = join(source, "api/packages/@cssdoc");
+    mkdirSync(join(source, "guide/write"), { recursive: true });
+    mkdirSync(join(api, "core/functions"), { recursive: true });
+    mkdirSync(join(api, "regex/variables"), { recursive: true });
+    writeFileSync(join(source, "guide/write/authoring.md"), "# Authoring");
+    for (const page of [
+      "core/index.md",
+      "core/functions/parseCssDocs.md",
+      "core/functions/reindex.md",
+      "regex/index.md",
+      "regex/variables/ALPHA.md",
+    ]) {
+      writeFileSync(join(api, page), "# API");
+    }
+    writeGuideRedirects(output, "/docs/", [{ key: "1.0", source, latest: true }]);
+    const target = (file: string): string =>
+      readFileSync(join(output, file), "utf8").split("url=")[1].split('"')[0];
+    for (const prefix of ["", "1.0/"]) {
+      expect(target(`${prefix}reference/@cssdoc/core/index.html`)).toBe(
+        "/docs/1.0/api/packages/@cssdoc/core/",
+      );
+      expect(target(`${prefix}reference/@cssdoc/core/functions/parseCssDocs.html`)).toBe(
+        "/docs/1.0/api/packages/@cssdoc/core/functions/parseCssDocs",
+      );
+      expect(target(`${prefix}reference/@cssdoc/core/functions/reindex.html`)).toBe(
+        "/docs/1.0/api/packages/@cssdoc/core/functions/reindex",
+      );
+      expect(target(`${prefix}reference/packages/regex/src/index.html`)).toBe(
+        "/docs/1.0/api/packages/@cssdoc/regex/",
+      );
+      expect(target(`${prefix}reference/packages/regex/src/variables/ALPHA.html`)).toBe(
+        "/docs/1.0/api/packages/@cssdoc/regex/variables/ALPHA",
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

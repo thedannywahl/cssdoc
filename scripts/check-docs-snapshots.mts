@@ -3,76 +3,94 @@ import { resolve } from "node:path";
 import { env } from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { type } from "arktype";
+
+import {
+  PROVENANCE_PATH,
+  SnapshotProvenance,
+  hashSnapshotFiles,
+  type SnapshotFile,
+} from "./docs-snapshot-hash.mts";
+
+/** The published current-docs tree, relative to the repository root. */
+const CURRENT = "docs/current";
+/** The command that regenerates current docs and their provenance. */
+const REFRESH = "regenerate it with `vp run docs:snapshot` (or a release)";
+
 /** Reads git output relative to the repository being checked. */
 function git(root: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" });
 }
 
-/** Allows the one-time move of unchanged historical docs into the current tree. */
-function isUnchangedCurrentMove(root: string, commit: string): boolean {
-  const diff = git(
-    root,
-    "diff-tree",
-    "--no-commit-id",
-    "--name-status",
-    "-r",
-    "-M100%",
-    `${commit}^`,
-    commit,
-    "--",
-    "docs/src",
-    "docs/current",
-  ).trim();
-  return (
-    diff.length > 0 &&
-    diff.split("\n").every((line) => {
-      const [status, from, to] = line.split("\t");
-      return (
-        status === "R100" &&
-        from.startsWith("docs/src/") &&
-        to === from.replace("docs/src/", "docs/current/")
-      );
-    })
-  );
+/** Reads the current-docs tree committed at `head`, with paths relative to it. */
+function committedTree(root: string, head: string): SnapshotFile[] {
+  const entries = git(root, "ls-tree", "-r", "-z", head, "--", CURRENT)
+    .split("\0")
+    .filter(Boolean)
+    .map((line) => {
+      const [meta, path] = line.split("\t");
+      const [mode, kind, object] = meta.split(" ");
+      if (kind !== "blob" || mode === "120000") {
+        throw new Error(`Current docs can only contain files: ${path}`);
+      }
+      return { object, path: path.slice(CURRENT.length + 1) };
+    });
+  if (entries.length === 0) return [];
+  const output = execFileSync("git", ["cat-file", "--batch"], {
+    cwd: root,
+    input: entries.map(({ object }) => `${object}\n`).join(""),
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  let offset = 0;
+  return entries.map(({ path }) => {
+    const header = output.indexOf(10, offset);
+    const size = Number(output.subarray(offset, header).toString("utf8").split(" ")[2]);
+    const content = output.subarray(header + 1, header + 1 + size);
+    offset = header + 2 + size;
+    return { path, content };
+  });
 }
 
-/** A merge may select a parent's current tree but must not synthesize edits of its own. */
-function isUnchangedMerge(root: string, commit: string, parents: string): boolean {
-  const tree = git(root, "ls-tree", commit, "--", "docs/current");
-  return parents
-    .split(" ")
-    .some((parent) => git(root, "ls-tree", parent, "--", "docs/current") === tree);
+/** Without provenance, only an unchanged tree from a reachable base passes. */
+function checkWithoutProvenance(root: string, base: string, head: string): void {
+  let unchanged = false;
+  try {
+    git(root, "rev-parse", "--verify", "--quiet", `${base}^{commit}`);
+    unchanged = git(root, "diff", "--name-only", base, head, "--", CURRENT).trim() === "";
+  } catch {
+    // A force-push or new branch can leave `base` unreachable; treat the tree as unverified.
+  }
+  if (!unchanged) {
+    throw new Error(`Current docs are missing ${CURRENT}/${PROVENANCE_PATH}; ${REFRESH}`);
+  }
 }
 
-/** Validates the provenance of one commit that touches current documentation. */
-function checkCommit(root: string, line: string): void {
-  const [commit, parents, subject] = line.split("\t");
-  if (parents.includes(" ") && isUnchangedMerge(root, commit, parents)) return;
-  if (subject.startsWith("docs(snapshot): ") || subject.startsWith("chore(release): v")) return;
-  if (
-    subject === "refactor(docs): rename current release tree" &&
-    isUnchangedCurrentMove(root, commit)
-  ) {
+/**
+ * Verifies that committed current docs are exactly the snapshot their provenance describes. The
+ * check depends only on the tree at `head`, so squash merges, reverts, cherry-picks, and
+ * force-pushes pass or fail on content rather than on commit history. `base` matters only for a
+ * tree that predates provenance records.
+ */
+export function checkDocsSnapshots(root: string, base: string, head = "HEAD"): void {
+  const dirty = git(root, "status", "--porcelain", "--untracked-files=all", "--", CURRENT);
+  if (dirty) throw new Error("Commit or remove changes in docs/current before running the gate");
+  const files = committedTree(root, head);
+  if (files.length === 0) return;
+  const record = files.find(({ path }) => path === PROVENANCE_PATH);
+  if (!record) {
+    checkWithoutProvenance(root, base, head);
     return;
   }
-  throw new Error(`Current docs changed outside a snapshot commit: ${commit} ${subject}`);
-}
-
-/** Rejects current-tree edits that aren't release or explicit snapshot commits. */
-export function checkDocsSnapshots(root: string, base: string, head = "HEAD"): void {
-  const dirty = git(root, "status", "--porcelain", "--untracked-files=all", "--", "docs/current");
-  if (dirty) throw new Error("Commit or remove changes in docs/current before running the gate");
-  const commits = git(
-    root,
-    "log",
-    "--full-history",
-    "--format=%H%x09%P%x09%s",
-    `${base}..${head}`,
-    "--",
-    "docs/current",
-  ).trim();
-  if (!commits) return;
-  for (const line of commits.split("\n")) checkCommit(root, line);
+  const validate = SnapshotProvenance;
+  const provenance = validate(JSON.parse(Buffer.from(record.content).toString("utf8")));
+  if (provenance instanceof type.errors) {
+    throw new TypeError(`Invalid ${CURRENT}/${PROVENANCE_PATH}: ${provenance.summary}`);
+  }
+  if (hashSnapshotFiles(files) !== provenance.hash) {
+    throw new Error(
+      `Current docs don't match the snapshot recorded from ${provenance.source}; edit docs/next and ${REFRESH}`,
+    );
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

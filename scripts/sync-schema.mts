@@ -21,14 +21,22 @@
  *   node scripts/sync-schema.mts --check   verify every mirror is in sync (exit 1 on drift)
  *
  * `--check` runs as part of `vp run check` and is mirrored by a test in `@cssdoc/config`, so drift
- * fails CI either way.
+ * fails CI either way. It also requires the schema's `$id` to match the root package version: the
+ * release hook pins stable releases to `https://cssdoc.dev/schemas/<line>/cssdoc.schema.json` and
+ * prereleases to `/schemas/next/` (see {@link syncSchemaId}), so the npm-published copy never points
+ * at a preview alias that may not exist.
  *
  * @module
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
+
 import { cssDocSchema } from "../packages/config/src/schema.ts";
+import { releaseChannel } from "./release-version.mts";
+import { ruleDocsBaseUrl } from "./sync-rule-docs-url.mts";
 
 /** Committed, repo-root-relative paths that must mirror {@link cssDocSchema}, byte-for-byte. */
 const SCHEMA_TARGETS = [
@@ -42,6 +50,45 @@ const SCHEMA_JSON: string = `${JSON.stringify(cssDocSchema, null, 2)}\n`;
 
 /** Resolves a repository-relative schema path against this script's location. */
 const resolve = (rel: string): string => fileURLToPath(new URL(`../${rel}`, import.meta.url));
+
+/** The hand-edited schema source whose `$id` the release hook pins. */
+const SCHEMA_SOURCE = "packages/config/src/schema.ts";
+/** The single `$id` property in {@link SCHEMA_SOURCE}. */
+const SCHEMA_ID =
+  /(?<=\n {2}\$id: ")https:\/\/cssdoc\.dev\/schemas\/[^"/]+\/cssdoc\.schema\.json(?=",\n)/gu;
+
+/** The published config schema ID for a release: its stable line, or `next` for a prerelease. */
+export function schemaId(version: string): string {
+  const channel = releaseChannel(version);
+  const path = channel.prerelease ? "next" : channel.line;
+  return `https://cssdoc.dev/schemas/${path}/cssdoc.schema.json`;
+}
+
+/** Pins the schema source and every mirror to the release's schema ID. */
+export function syncSchemaId(root: string, version: string): void {
+  const id = schemaId(version);
+  const sourcePath = join(root, SCHEMA_SOURCE);
+  const source = readFileSync(sourcePath, "utf8");
+  if (source.match(SCHEMA_ID)?.length !== 1) {
+    throw new Error(`Expected one cssdoc.dev schema $id in ${SCHEMA_SOURCE}`);
+  }
+  const json = `${JSON.stringify({ ...cssDocSchema, $id: id }, null, 2).replaceAll(
+    RULE_DOCS_BASE_URL,
+    ruleDocsBaseUrl(version),
+  )}\n`;
+  writeFileSync(sourcePath, source.replaceAll(SCHEMA_ID, id));
+  for (const rel of SCHEMA_TARGETS) writeFileSync(join(root, rel), json);
+}
+
+/** Returns the expected schema ID when the source doesn't match the root package version. */
+function schemaIdDrift(): string | undefined {
+  const pkg: unknown = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+  const version =
+    pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
+  if (typeof version !== "string") throw new TypeError("Missing root package version");
+  const expected = schemaId(version);
+  return cssDocSchema.$id === expected ? undefined : expected;
+}
 
 /** Return the targets whose on-disk bytes differ from the source (missing files count as drifted). */
 export function findSchemaDrift(): string[] {
@@ -57,7 +104,11 @@ export function findSchemaDrift(): string[] {
 if (import.meta.main) {
   if (process.argv.includes("--check")) {
     const drifted = findSchemaDrift();
-    if (drifted.length > 0) {
+    const expectedId = schemaIdDrift();
+    if (expectedId) {
+      console.error(`cssdoc.schema.json $id must be ${expectedId} for the package version`);
+      process.exitCode = 1;
+    } else if (drifted.length > 0) {
       console.error("cssdoc.schema.json is out of sync — run `vp run sync:schema`:");
       for (const rel of drifted) console.error(`  ✗ ${rel}`);
       process.exitCode = 1;

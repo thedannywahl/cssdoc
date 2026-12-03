@@ -1,5 +1,5 @@
 {
-  "globs": ["**/*.md"],
+  "globs": ["**/*.md", "../.agents/*.md"],
   "ignores": [
     "**/node_modules/**",
     "**/dist/**",
@@ -7,13 +7,10 @@
     "**/.vitepress/cache/**",
     "**/.worktrees/**",
     "**/.claude/worktrees/**",
-    "reference/**",
     "next/api/packages/**",
-    "archive/0.18/reference/**",
     "releases/**",
     "current/**",
-    "archive/**",
-    "internal/**"
+    "archive/**"
   ],
   "config": {
     "default": false,

@@ -53,22 +53,7 @@ and flags `button--loud`.
 
 ::: code-group
 
-```css [button.css]
-/**
- * @component button - Triggers an action.
- * @modifier button--quiet — Use for secondary actions next to a
- *   primary button.
- * @token --button-radius — Adjusts the rounding of the corners.
- */
-.button {
-  padding: 0.5rem 1rem;
-  border-radius: var(--button-radius, 0.25rem);
-}
-
-.button--quiet {
-  background: transparent;
-}
-```
+<<< ../../../../examples/button/button.css#component{css} [button.css]
 
 <!-- prettier-ignore -->
 ```html [index.html] diagnostic-warning="button--loud"

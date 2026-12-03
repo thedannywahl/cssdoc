@@ -19,5 +19,5 @@ modifiers or what changing those properties will do.
 - [Check your docs with a linter](/guide/setup/linting) or [get hints in your editor](/guide/setup/editor).
 - [Document embedded CSS](/guide/write/embedded-css), such as styles in a Vue file or a tagged template.
 
-Each workflow uses the same parsed model. See [Packages](/api/packages) when you need to choose
+Each workflow uses the same parsed model. See [Packages](/api/) when you need to choose
 what to install.

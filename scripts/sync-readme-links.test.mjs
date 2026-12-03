@@ -25,7 +25,7 @@ test("release links follow the preview or stable line and skip private packages"
     writeFileSync(join(legacy, "README.md"), "# Legacy\n");
     syncReadmeLinks(root, "1.0.0");
     expect(readFileSync(readme, "utf8")).toContain(
-      "<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/1.0/api/packages)",
+      "<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/1.0/api/)",
     );
     expect(readFileSync(join(legacy, "README.md"), "utf8")).toBe("# Legacy\n");
     syncReadmeLinks(root, "0.20.2");
@@ -103,7 +103,7 @@ test("root and published package READMEs contain no code fences and have managed
       const text = readFileSync(join(fixture, relative(root, readme)), "utf8");
       expect({
         readme,
-        updated: text.includes("[Documentation](https://cssdoc.dev/1.0/api/packages)"),
+        updated: text.includes("[Documentation](https://cssdoc.dev/1.0/api/)"),
       }).toEqual({
         readme,
         updated: true,

@@ -30,6 +30,12 @@ jobs:
         run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
       - name: Gate
         run: vp run ready
+      # `ready` already built the docs. Check versioned search here so a broken search index stops
+      # the release before anything reaches npm, rather than failing the docs deploy afterward.
+      - name: Install browser for search checks
+        run: cd docs && vp exec playwright install --with-deps chromium
+      - name: Verify versioned search
+        run: vp run @cssdoc/docs#test:search
       - name: Smoke-test installed candidate packages
         run: vp run smoke:consumer
       - name: Upload consumer smoke reports

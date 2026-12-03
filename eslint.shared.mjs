@@ -26,8 +26,6 @@ export default defineConfig([
       "**/.vitepress/cache/**",
       "**/.worktrees/**",
       "**/.claude/worktrees/**",
-      "docs/reference/**",
-      "docs/archive/0.18/reference/**",
       ".agents/local/**",
       "servers/vscode/syntaxes/**",
       "servers/zed/target/**",

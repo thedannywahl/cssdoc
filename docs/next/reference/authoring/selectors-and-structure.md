@@ -129,30 +129,7 @@ A modifier sometimes changes how a _different, already-documented_ record render
 (`.table--stacked .table-cell::before {…}`). Nothing on `table`'s side would otherwise point a
 reader at that effect. Use a separate `@affects` block with a source modifier and typed target:
 
-```css
-/**
- * @component table
- * @modifier .table--stacked - Stacks the table.
- * @affects modifier(.table--stacked) -> component:table-cell#pseudo-element(::before) - Adds a generated label.
- */
-.table {
-  display: grid;
-}
-
-/* Stack the table's cells vertically. */
-.table--stacked {
-  grid-template-columns: 1fr;
-}
-
-/** @component table-cell */
-.table-cell {
-  padding: 0.5rem;
-}
-
-.table--stacked .table-cell::before {
-  content: attr(data-label);
-}
-```
+<<< ../../../../examples/table-affects/table.css#components{css}
 
 The source modifier must resolve in the current record. The target record and typed surface are
 checked when their source evidence is available. You can list targets separated by top-level commas;
@@ -258,44 +235,7 @@ that member is only valid under the declared parent (for example, `@member tab r
 uses the same restriction vocabulary as `@member` and `@memberOf` metadata. The source migrator
 rewrites the legacy trailing `private` keyword to `restricted`.
 
-```css
-/**
- * @component tabs - A tabbed panel.
- * @remarks - Roving-tabindex keyboard nav; one panel visible at a time.
- * @modifier tabs--quiet — Lower-emphasis controls.
- * @part .list — Holds the tab buttons.
- * @part .tab — A single tab.
- * @part .panel — Displays the active tab's content.
- * @cssstate [data-state="selected"] — The active tab.
- * @structure
- * .tabs {
- *   .list {
- *     .tab {}
- *   }
- *   .panel {}
- * }
- * @remarks a11y - Tabs use roving tabindex; panels are labelled by their tab.
- * @stage beta
- */
-.tabs {
-  display: grid;
-}
-.tabs--quiet {
-  gap: 0.25rem;
-}
-.tabs .list {
-  display: flex;
-}
-.tabs .tab {
-  padding: 0.5rem;
-}
-.tabs .tab[data-state="selected"] {
-  font-weight: bold;
-}
-.tabs .panel {
-  padding: 1rem;
-}
-```
+<<< ../../../../examples/tabs-structure/tabs.css#component{css}
 
 With [`render.structureView`](/reference/project/config#sections-and-structure-views) set to `"text"`,
 the generated Structure section shows this tree:
@@ -416,37 +356,7 @@ choice at _one child position_, not a whole-tree alternation: the rest of the tr
 that position is filled by exactly one of the alternatives. Useful when one slot holds either a single
 element or a wrapper around several:
 
-```css
-/** @component button */
-.button {
-  padding: 0.5rem;
-}
-
-/**
- * @component action-row
- * @slot — The row's content.
- * @part .button-group — Groups related actions.
- * @structure
- * .action-row {
- *   slot {}
- *   @variant single {
- *     @component button:optional {}
- *   }
- *   @variant group {
- *     .button-group:optional {
- *       @component button:one-or-more:max-2 {}
- *     }
- *   }
- * }
- */
-.action-row {
-  display: flex;
-}
-.action-row .button-group {
-  display: flex;
-  gap: 0.25rem;
-}
-```
+<<< ../../../../examples/action-row/action-row.css#components{css}
 
 Here `.action-row` always has its content slot, then either a single optional button or an optional
 `.button-group` wrapper holding one to two buttons — never both, and never a button-group with more than

@@ -20,6 +20,7 @@ import {
   retireArchivedPlayground,
 } from "../docs/scripts/retire-archived-playground.mts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
+import { writeSnapshotProvenance } from "./docs-snapshot-hash.mts";
 import { previewReleaseChannel } from "./release-channel.mts";
 import {
   advanceDocsVersion,
@@ -71,6 +72,7 @@ export async function syncDocsVersion(
     capturedStable = stable;
     const archiveKey = state.latest === next.latest ? undefined : state.latest;
     if (stagedDocs) {
+      writeSnapshotProvenance(stagedDocs, sourceCommit(root));
       promoteDocs(root, stagedDocs, archiveKey, writeRegistry);
     } else {
       writeRegistry();
@@ -117,10 +119,19 @@ export async function refreshCurrentDocs(root: string): Promise<void> {
     const snapshot = join(staging, "current");
     const { snapshotDocs } = await import("../docs/scripts/snapshot-release.mts");
     await snapshotDocs(root, snapshot, { key: state.latest, version: release.release });
+    writeSnapshotProvenance(snapshot, sourceCommit(root));
     promoteDocs(root, snapshot, undefined);
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
+}
+
+/** The commit a snapshot was generated from, recorded in its provenance. */
+function sourceCommit(root: string): string {
+  return execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
 }
 
 /** Only the prepared, tagged release may use its existing artifacts. */
@@ -263,6 +274,7 @@ function promoteDocs(
   const current = join(docs, "current");
   const archive = archiveKey ? join(docs, "archive", archiveKey) : undefined;
   if (archive && existsSync(archive)) throw new Error(`Refusing to overwrite archive ${archive}`);
+  assertNoExamples(snapshot, current);
   const staging = mkdtempSync(join(docs, ".promotion-"));
   const replacement = join(staging, "replacement");
   const previous = join(staging, "previous");
@@ -281,17 +293,44 @@ function promoteDocs(
       writeRegistry?.();
       committed = true;
     } catch (error) {
-      if (archive) {
-        restoreArchivedPlayground(archive, playgroundBackup, playgroundFiles);
+      let playgroundError: unknown;
+      try {
+        if (archive) restoreArchivedPlayground(archive, playgroundBackup, playgroundFiles);
+      } catch (restoreError) {
+        playgroundError = restoreError;
       }
+      // Restore the source trees even when the playground can't be restored.
       restoreDocs(current, previous, replacement, archive);
+      if (playgroundError !== undefined) {
+        throw new AggregateError(
+          [error, playgroundError],
+          `Promotion failed and restored docs/current without its playground files; recover them from ${playgroundBackup}`,
+          { cause: error },
+        );
+      }
       restored = true;
       throw error;
     }
   } finally {
     // Keep the backup if rollback itself fails.
-    if (committed || restored || promotionHasNoBackup(previous, archive)) {
+    if (
+      committed ||
+      restored ||
+      (promotionHasNoBackup(previous, archive) && !existsSync(playgroundBackup))
+    ) {
       rmSync(staging, { recursive: true, force: true });
+    }
+  }
+}
+
+/**
+ * Examples are inlined into guides and bundled into release playgrounds, so a copied `examples/`
+ * folder is unused and would be frozen into every later archive.
+ */
+function assertNoExamples(snapshot: string, current: string): void {
+  for (const tree of [snapshot, current]) {
+    if (existsSync(join(tree, "examples"))) {
+      throw new Error(`Remove ${join(tree, "examples")} before promoting documentation`);
     }
   }
 }
@@ -347,7 +386,7 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
 }
 
 /** Checks or resumes the release represented by the workspace manifest. */
-async function checkPreparedRelease(root: string, mode: string | undefined): Promise<void> {
+export async function checkPreparedRelease(root: string, mode: string | undefined): Promise<void> {
   const state = parseDocsVersions(
     readFileSync(join(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
   );
@@ -361,6 +400,7 @@ async function checkPreparedRelease(root: string, mode: string | undefined): Pro
   }
   const active = docsReleaseEntry(state, version);
   if (active?.release !== version) {
+    if (isPendingPreview(root, state, version)) return;
     throw new Error(`Docs release does not match package version ${version}`);
   }
   for (const name of ["cssdoc", "model"]) {
@@ -368,4 +408,26 @@ async function checkPreparedRelease(root: string, mode: string | undefined): Pro
       throw new Error(`Missing ${version} release ${name} schema`);
     }
   }
+}
+
+/**
+ * A prepared preview can sit at an untagged prerelease version before the release hook registers
+ * it as `next` and captures its schemas. It must still be a valid next step for the registry.
+ */
+function isPendingPreview(
+  root: string,
+  state: ReturnType<typeof parseDocsVersions>,
+  version: string,
+): boolean {
+  if (!releaseChannel(version).prerelease) return false;
+  try {
+    advanceDocsVersion(state, version);
+  } catch {
+    return false;
+  }
+  const tag = execFileSync("git", ["tag", "--list", `v${version}`], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  return !tag;
 }

@@ -41,9 +41,14 @@ function schemaContent(source: unknown, name: string, release: string): string {
   )}\n`;
 }
 
-/** Publishes each schema with the canonical ID of the version it represents. */
+/**
+ * Publishes each schema with the canonical ID of the version it represents. The `schemas/` folder is
+ * generated output, so it's cleared first: a release that's no longer registered, or a preview that
+ * has ended, leaves nothing behind.
+ */
 export function publishSchemas(outDir: string): void {
   const docsRoot = fileURLToPath(new URL("../", import.meta.url));
+  rmSync(join(outDir, "schemas"), { recursive: true, force: true });
   const snapshots = schemaSnapshots(docsRoot);
   for (const [release, snapshot] of snapshots) {
     for (const name of ["cssdoc", "model"] as const) {
@@ -99,14 +104,13 @@ function schemaSnapshots(docsRoot: string): Map<string, string> {
   return snapshots;
 }
 
-/** Updates or removes preview aliases when the registry gains or loses next. */
+/** Publishes preview schemas only while the registry has an active preview. */
 function publishPreview(outDir: string, name: "cssdoc" | "model"): void {
-  const preview = join(outDir, "schemas", "next", `${name}.schema.json`);
-  if (docsVersions.next) {
-    writeSchema(preview, schemaContent(workingSchema(name), name, "next"));
-  } else {
-    rmSync(preview, { force: true });
-  }
+  if (!docsVersions.next) return;
+  writeSchema(
+    join(outDir, "schemas", "next", `${name}.schema.json`),
+    schemaContent(workingSchema(name), name, "next"),
+  );
 }
 
 /** Writes a schema after creating its release directory. */

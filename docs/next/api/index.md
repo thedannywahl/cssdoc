@@ -2,70 +2,95 @@
 
 cssdoc is a set of composable packages. Install the packages you need, or start with
 [`@cssdoc/cssdoc`](/api/packages/@cssdoc/cssdoc/), which brings together the core, index, and providers.
-For installation and packages without a generated API, see [Packages](/api/packages).
+Each package name links to its generated API, and each npm link goes to its install page.
 
 ## Model and providers
 
 Parse CSS and doc comments into a model, configure the vocabulary, and query it through shared
 providers.
 
-| Package                                                 | What it does                                               |
-| ------------------------------------------------------- | ---------------------------------------------------------- |
-| [`@cssdoc/cssdoc`](/api/packages/@cssdoc/cssdoc/)       | Re-exports the core, index, and providers.                 |
-| [`@cssdoc/core`](/api/packages/@cssdoc/core/)           | Parses CSS documentation and provides the model.           |
-| [`@cssdoc/spec`](/api/packages/@cssdoc/spec/)           | Defines the tag vocabulary and grammar.                    |
-| [`@cssdoc/regex`](/api/packages/packages/regex/src/)    | Provides shared CSS and cssdoc patterns.                   |
-| [`@cssdoc/config`](/api/packages/@cssdoc/config/)       | Loads and resolves cssdoc configuration.                   |
-| [`@cssdoc/index`](/api/packages/@cssdoc/index/)         | Indexes records, usages, and source spans.                 |
-| [`@cssdoc/providers`](/api/packages/@cssdoc/providers/) | Supplies diagnostics, completions, hover, and definitions. |
-| [`@cssdoc/lint-core`](/api/packages/@cssdoc/lint-core/) | Exposes author-side lint rules.                            |
-| [`@cssdoc/embedded`](/api/packages/@cssdoc/embedded/)   | Extracts CSS from host languages.                          |
-| [`@cssdoc/dialects`](/api/packages/@cssdoc/dialects/)   | Resolves parsers for CSS dialects.                         |
+| Package                                                 | What it does                                               | Install                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| [`@cssdoc/cssdoc`](/api/packages/@cssdoc/cssdoc/)       | Re-exports the core, index, and providers.                 | [npm](https://www.npmjs.com/package/@cssdoc/cssdoc)    |
+| [`@cssdoc/core`](/api/packages/@cssdoc/core/)           | Parses CSS documentation and provides the model.           | [npm](https://www.npmjs.com/package/@cssdoc/core)      |
+| [`@cssdoc/spec`](/api/packages/@cssdoc/spec/)           | Defines the tag vocabulary and grammar.                    | [npm](https://www.npmjs.com/package/@cssdoc/spec)      |
+| [`@cssdoc/regex`](/api/packages/@cssdoc/regex/)         | Provides shared CSS and cssdoc patterns.                   | [npm](https://www.npmjs.com/package/@cssdoc/regex)     |
+| [`@cssdoc/rules`](/api/packages/@cssdoc/rules/)         | Catalogs diagnostic rules and their docs.                  | [npm](https://www.npmjs.com/package/@cssdoc/rules)     |
+| [`@cssdoc/config`](/api/packages/@cssdoc/config/)       | Loads and resolves cssdoc configuration.                   | [npm](https://www.npmjs.com/package/@cssdoc/config)    |
+| [`@cssdoc/index`](/api/packages/@cssdoc/index/)         | Indexes records, usages, and source spans.                 | [npm](https://www.npmjs.com/package/@cssdoc/index)     |
+| [`@cssdoc/providers`](/api/packages/@cssdoc/providers/) | Supplies diagnostics, completions, hover, and definitions. | [npm](https://www.npmjs.com/package/@cssdoc/providers) |
+| [`@cssdoc/lint-core`](/api/packages/@cssdoc/lint-core/) | Exposes author-side lint rules.                            | [npm](https://www.npmjs.com/package/@cssdoc/lint-core) |
+| [`@cssdoc/embedded`](/api/packages/@cssdoc/embedded/)   | Extracts CSS from host languages.                          | [npm](https://www.npmjs.com/package/@cssdoc/embedded)  |
+| [`@cssdoc/dialects`](/api/packages/@cssdoc/dialects/)   | Resolves parsers for CSS dialects.                         | [npm](https://www.npmjs.com/package/@cssdoc/dialects)  |
 
-The `@cssdoc/core/lite` entry point shares most exports with `@cssdoc/core`, but omits
-`parseCssDocs` and other exports that require the CSS parser. See its [source documentation](https://github.com/thedannywahl/cssdoc/blob/main/packages/core/src/lite.ts)
-for import guidance.
+### Embedding without postcss
+
+`@cssdoc/core` uses [postcss](https://postcss.org/) to parse CSS, but only `parseCssDocs` needs it. If
+you consume the model, the doc-comment grammar, the tag config, or the helpers (`toJson`, `toMermaid`)
+without parsing at runtime, import the **parse-free** entry so postcss never enters your bundle:
+
+```ts
+import type { CssDocEntry } from "@cssdoc/core/lite";
+import { parseDocComment, toJson, CssDocConfiguration } from "@cssdoc/core/lite";
+```
+
+`parseDocComment` accepts a complete doc comment or unframed text without leading comment markers.
+For a PostCSS comment node, pass `node.toString()` rather than `node.text`.
+
+`@cssdoc/core/lite` re-exports everything except `parseCssDocs`, and pulls in no CSS parser. The main
+`@cssdoc/core` entry statically imports postcss for `parseCssDocs`, so importing from it can still
+bundle postcss even if you only use parse-free names. When you _do_ parse, use `parseCssDocs` (postcss
+by default) or inject any parser through `ParseOptions.parse`, such as `resolveParser` from
+`@cssdoc/dialects` for SCSS and Less. See the
+[source documentation](https://github.com/thedannywahl/cssdoc/blob/main/packages/core/src/lite.ts) for
+import guidance.
 
 ## Emitters
 
 Turn the model into documentation.
 
-| Package                                               | Output                        |
-| ----------------------------------------------------- | ----------------------------- |
-| [`@cssdoc/markdown`](/api/packages/@cssdoc/markdown/) | Markdown pages and a sidebar. |
-| [`@cssdoc/html`](/api/packages/@cssdoc/html/)         | Standalone HTML pages.        |
-| [`@cssdoc/json`](/api/packages/@cssdoc/json/)         | JSON and JSON Schema.         |
-| [`@cssdoc/llms`](/api/packages/@cssdoc/llms/)         | A token-efficient LLM digest. |
+| Package                                               | Output                        | Install                                               |
+| ----------------------------------------------------- | ----------------------------- | ----------------------------------------------------- |
+| [`@cssdoc/markdown`](/api/packages/@cssdoc/markdown/) | Markdown pages and a sidebar. | [npm](https://www.npmjs.com/package/@cssdoc/markdown) |
+| [`@cssdoc/html`](/api/packages/@cssdoc/html/)         | Standalone HTML pages.        | [npm](https://www.npmjs.com/package/@cssdoc/html)     |
+| [`@cssdoc/json`](/api/packages/@cssdoc/json/)         | JSON and JSON Schema.         | [npm](https://www.npmjs.com/package/@cssdoc/json)     |
+| [`@cssdoc/llms`](/api/packages/@cssdoc/llms/)         | A token-efficient LLM digest. | [npm](https://www.npmjs.com/package/@cssdoc/llms)     |
 
 ## Standard formats
 
 Export documentation in standard interchange formats.
 
-| Package                                                                   | Output                            |
-| ------------------------------------------------------------------------- | --------------------------------- |
-| [`@cssdoc/cem`](/api/packages/@cssdoc/cem/)                               | A Custom Elements Manifest.       |
-| [`@cssdoc/dtcg`](/api/packages/@cssdoc/dtcg/)                             | W3C Design Tokens.                |
-| [`@cssdoc/vscode-custom-data`](/api/packages/@cssdoc/vscode-custom-data/) | VS Code CSS and HTML custom data. |
+| Package                                                                   | Output                            | Install                                                         |
+| ------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------- |
+| [`@cssdoc/cem`](/api/packages/@cssdoc/cem/)                               | A Custom Elements Manifest.       | [npm](https://www.npmjs.com/package/@cssdoc/cem)                |
+| [`@cssdoc/dtcg`](/api/packages/@cssdoc/dtcg/)                             | W3C Design Tokens.                | [npm](https://www.npmjs.com/package/@cssdoc/dtcg)               |
+| [`@cssdoc/vscode-custom-data`](/api/packages/@cssdoc/vscode-custom-data/) | VS Code CSS and HTML custom data. | [npm](https://www.npmjs.com/package/@cssdoc/vscode-custom-data) |
 
 ## Syntax highlighting
 
-Highlight cssdoc and grammarkdown in editors and documentation.
+Highlight cssdoc and grammarkdown in editors and documentation. See the
+[syntax highlighting guide](/api/syntax-highlighting) for integration examples.
 
-| Package                                                                             | What it does                           |
-| ----------------------------------------------------------------------------------- | -------------------------------------- |
-| [`@cssdoc/codemirror`](/api/packages/@cssdoc/codemirror/)                           | Highlights cssdoc in CodeMirror.       |
-| [`@cssdoc/tmlanguage`](/api/packages/@cssdoc/tmlanguage/)                           | Provides cssdoc TextMate grammars.     |
-| [`@cssdoc/grammarkdown-codemirror`](/api/packages/@cssdoc/grammarkdown-codemirror/) | Highlights grammarkdown in CodeMirror. |
-| [`@cssdoc/grammarkdown-tmlanguage`](/api/packages/@cssdoc/grammarkdown-tmlanguage/) | Provides a grammarkdown grammar.       |
+| Package                                                                             | What it does                           | Install                                                              |
+| ----------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |
+| [`@cssdoc/codemirror`](/api/packages/@cssdoc/codemirror/)                           | Highlights cssdoc in CodeMirror.       | [npm](https://www.npmjs.com/package/@cssdoc/codemirror)              |
+| [`@cssdoc/tmlanguage`](/api/packages/@cssdoc/tmlanguage/)                           | Provides cssdoc TextMate grammars.     | [npm](https://www.npmjs.com/package/@cssdoc/tmlanguage)              |
+| [`@cssdoc/grammarkdown-codemirror`](/api/packages/@cssdoc/grammarkdown-codemirror/) | Highlights grammarkdown in CodeMirror. | [npm](https://www.npmjs.com/package/@cssdoc/grammarkdown-codemirror) |
+| [`@cssdoc/grammarkdown-tmlanguage`](/api/packages/@cssdoc/grammarkdown-tmlanguage/) | Provides a grammarkdown grammar.       | [npm](https://www.npmjs.com/package/@cssdoc/grammarkdown-tmlanguage) |
 
 ## Integrations
 
 Use the shared model and providers from command-line, lint, documentation, and editor tools.
 
-| Package                                                               | What it does                                   |
-| --------------------------------------------------------------------- | ---------------------------------------------- |
-| [`@cssdoc/cli`](/api/packages/@cssdoc/cli/)                           | Lints CSS documentation from the command line. |
-| [`@cssdoc/eslint-plugin`](/api/packages/@cssdoc/eslint-plugin/)       | Checks doc comments and class usage in ESLint. |
-| [`@cssdoc/stylelint-plugin`](/api/packages/@cssdoc/stylelint-plugin/) | Checks doc comments in Stylelint.              |
-| [`@cssdoc/typedoc`](/api/packages/@cssdoc/typedoc/)                   | Emits CSS reference pages alongside TypeDoc.   |
-| [`@cssdoc/language-server`](/api/packages/@cssdoc/language-server/)   | Provides editor-agnostic language services.    |
+| Package                                                               | What it does                                   | Install                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| [`@cssdoc/cli`](/api/packages/@cssdoc/cli/)                           | Lints CSS documentation from the command line. | [npm](https://www.npmjs.com/package/@cssdoc/cli)              |
+| [`@cssdoc/eslint-plugin`](/api/packages/@cssdoc/eslint-plugin/)       | Checks doc comments and class usage in ESLint. | [npm](https://www.npmjs.com/package/@cssdoc/eslint-plugin)    |
+| [`@cssdoc/stylelint-plugin`](/api/packages/@cssdoc/stylelint-plugin/) | Checks doc comments in Stylelint.              | [npm](https://www.npmjs.com/package/@cssdoc/stylelint-plugin) |
+| [`@cssdoc/typedoc`](/api/packages/@cssdoc/typedoc/)                   | Emits CSS reference pages alongside TypeDoc.   | [npm](https://www.npmjs.com/package/@cssdoc/typedoc)          |
+| [`@cssdoc/language-server`](/api/packages/@cssdoc/language-server/)   | Provides editor-agnostic language services.    | [npm](https://www.npmjs.com/package/@cssdoc/language-server)  |
+
+The VS Code extension bundles the language server, so install it from the editor rather than npm:
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode) or
+[Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode) for Cursor, VSCodium, Windsurf, and
+other editors that don't use the Microsoft marketplace.

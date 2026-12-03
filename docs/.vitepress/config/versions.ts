@@ -21,18 +21,6 @@ export const apiSidebar: DefaultTheme.SidebarItem[] = existsSync(apiSidebarPath)
   ? parseSidebar(JSON.parse(readFileSync(apiSidebarPath, "utf8")))
   : [];
 
-/** Frozen locales with the old page layout, which need their own navigation. */
-export const legacyArchiveVersions: string[] = Object.keys(docsVersions.versions)
-  .filter((key) => key !== docsVersions.next)
-  .filter((key) =>
-    existsSync(join(docsRoot, docsVersionPath(docsVersions, key), "guide/introduction.md")),
-  );
-
-/** Identifies the frozen layout that had separate API and reference navigation. */
-export function hasLegacySectionNavigation(key: string): boolean {
-  return existsSync(join(docsRoot, docsVersionPath(docsVersions, key), "guide/reference.md"));
-}
-
 /** Prevents the plugin's archive scan from silently publishing unregistered versions. */
 function validateArchives(): void {
   const archive = join(docsRoot, "archive");
@@ -102,6 +90,29 @@ export function frozenSidebars(): Record<string, DefaultTheme.SidebarItem[]> {
     }
   }
   return sidebars;
+}
+
+/** Release-owned top navigation: links and link menus, without site chrome. */
+const FrozenNav = scope({
+  Link: { text: "string", link: "string", "activeMatch?": "string" },
+  Menu: { text: "string", items: "Link[]", "activeMatch?": "string" },
+  Item: "Link | Menu",
+})
+  .export()
+  .Item.array();
+
+/**
+ * Restore a released version's top navigation from `snapshot/nav.json`. Archives must carry one;
+ * the current line falls back to the workspace navigation until its snapshot exists.
+ */
+export function frozenNav(key: string): DefaultTheme.NavItem[] | undefined {
+  if (key === docsVersions.next) return undefined;
+  const file = join(docsRoot, docsVersionPath(docsVersions, key), "snapshot/nav.json");
+  if (!existsSync(file)) {
+    if (key === docsVersions.latest) return undefined;
+    throw new Error(`Missing frozen navigation for ${key}: ${file}`);
+  }
+  return FrozenNav.assert(JSON.parse(readFileSync(file, "utf8")));
 }
 
 /** Source directory of the latest stable version. */

@@ -9,9 +9,31 @@ import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import { markdown } from "../.vitepress/config/markdown.ts";
 import { createSidebars } from "../.vitepress/config/sidebar.ts";
+import { releaseNav } from "../.vitepress/config/theme.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
 import { createDataFreezer } from "./freeze-data.mts";
-import { freezeSnippets } from "./freeze-snippets.mts";
+import { assertSnippetsFrozen, freezeSnippets } from "./freeze-snippets.mts";
+
+/** Collects every link in a sidebar tree. */
+function sidebarLinks(items: ReadonlyArray<{ link?: string; items?: unknown }>): string[] {
+  return items.flatMap((item) => [
+    ...(item.link === undefined ? [] : [item.link]),
+    ...(Array.isArray(item.items) ? sidebarLinks(item.items) : []),
+  ]);
+}
+
+/** Reads TypeDoc's sidebar, whose links must be relative to the version root. */
+function generatedSidebar(file: string): ReturnType<typeof parseSidebar> {
+  const sidebar = parseSidebar(JSON.parse(readFileSync(file, "utf8")));
+  const link = sidebarLinks(sidebar).find((entry) => !entry.startsWith("/api/packages/"));
+  if (link !== undefined) {
+    throw new Error(`TypeDoc sidebar link isn't under /api/packages/: ${link} (check docsRoot)`);
+  }
+  return sidebar;
+}
+
+/** Source files that Vite bundles from a copied page tree and can import live sources. */
+const MODULE_EXTENSIONS = [".vue", ".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ".tsx", ".jsx"];
 
 /** Freezes the authored guides, generated API, and dynamic reference data. */
 export async function snapshotDocs(
@@ -27,15 +49,12 @@ export async function snapshotDocs(
   writeFileSync(
     join(data, "sidebar.json"),
     `${JSON.stringify(
-      createSidebars(
-        parseSidebar(
-          JSON.parse(readFileSync(join(docs, "next/api/packages/typedoc-sidebar.json"), "utf8")),
-        ),
-      ),
+      createSidebars(generatedSidebar(join(docs, "next/api/packages/typedoc-sidebar.json"))),
       null,
       2,
     )}\n`,
   );
+  writeFileSync(join(data, "nav.json"), `${JSON.stringify(releaseNav, null, 2)}\n`);
   await freezeMarkdown(root, output, release);
 }
 
@@ -107,10 +126,16 @@ async function freezeMarkdown(
   const renderer = await createMarkdownRenderer(join(root, "docs"), markdown);
   const freezer = createDataFreezer(renderer, join(root, "docs"), directory);
   const files: string[] = [];
+  const modules: string[] = [];
   forSnapshotFiles(directory, (file) => {
     if (file.endsWith(".md")) files.push(file);
+    else if (MODULE_EXTENSIONS.some((extension) => file.endsWith(extension))) modules.push(file);
   });
   /* oxlint-disable eslint/no-await-in-loop -- Loaders and the shared Markdown renderer run in a stable order. */
+  for (const file of modules) {
+    const sourceFile = join(root, "docs/next", relative(directory, file));
+    writeFileSync(file, await freezer.freezeModule(sourceFile, file, readFileSync(file, "utf8")));
+  }
   for (const file of files) {
     let content = readFileSync(file, "utf8")
       .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
@@ -125,9 +150,7 @@ async function freezeMarkdown(
       "https://cssdoc.dev/schemas/next/",
       `https://cssdoc.dev/schemas/${release.key}/`,
     );
-    if (content.split("\n").some((line) => line.trimStart().startsWith("<<<"))) {
-      throw new Error(`Unresolved working-tree snippet in release snapshot: ${file}`);
-    }
+    assertSnippetsFrozen(renderer, file, content);
     writeFileSync(file, content);
   }
   /* oxlint-enable eslint/no-await-in-loop */

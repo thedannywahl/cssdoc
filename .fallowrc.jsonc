@@ -100,7 +100,6 @@
     "docs/scripts/snapshot-release.mts",
     "examples/**/*.css",
     "fixtures/migration/*/*.css",
-    "docs/{current,archive/*}/examples/*.css",
   ],
   "supportEntry": [
     "packages/regex/vite.mutation.config.ts",
@@ -518,14 +517,7 @@
       },
       {
         "name": "docs",
-        "patterns": [
-          "docs/.vitepress/**",
-          "examples/**",
-          "fixtures/migration/**",
-          "docs/current/examples/**",
-          "docs/archive/*/examples/**",
-          "docs/env.d.ts",
-        ],
+        "patterns": ["docs/.vitepress/**", "examples/**", "fixtures/migration/**", "docs/env.d.ts"],
       },
       {
         "name": "editor-examples",
@@ -811,6 +803,8 @@
   "production": {
     "ignore": [
       "scripts/**",
+      // Release tooling imported only by scripts/sync-docs-version.mts.
+      "docs/scripts/retire-archived-playground.mts",
       "benchmarks/**",
       "docs/.vitepress/plugins/bundle-budget/index.ts",
       "docs/.vitepress/plugins/pantoken-theme/index.ts",

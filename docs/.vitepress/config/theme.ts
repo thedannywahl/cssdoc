@@ -4,40 +4,39 @@ import type { BannerConfig } from "vitepress-plugin-banner";
 
 import { docsVersions } from "../versions/versions-node.ts";
 import { search } from "./search.ts";
-import { createSidebars } from "./sidebar.js";
-import {
-  apiSidebar,
-  frozenSidebars,
-  hasLegacySectionNavigation,
-  legacyArchiveVersions,
-} from "./versions.ts";
+import { createSidebars } from "./sidebar.ts";
+import { apiSidebar, frozenNav, frozenSidebars } from "./versions.ts";
 
-/** Navigation for frozen versions that predate the current page layout. */
-function legacyNav(version: string): DefaultTheme.NavItem[] {
-  return [
-    { text: "Guides", link: "/guide/introduction" },
-    ...(hasLegacySectionNavigation(version)
-      ? [
-          { text: "API", link: "/api/" },
-          { text: "Reference", link: "/guide/reference" },
-        ]
-      : [
-          { text: "Packages", link: "/guide/packages" },
-          { text: "API reference", link: "/reference/" },
-        ]),
-    ...(version === docsVersions.latest ? [{ text: "Playground", link: "/guide/playground" }] : []),
-    { component: "VersionSwitcher" },
-  ];
-}
+/** The version switcher is site chrome, so frozen navigation snapshots leave it out. */
+const versionSwitcher: DefaultTheme.NavItem = { component: "VersionSwitcher" };
 
-/** Navigation for the current documentation layout. */
-const modernNav: DefaultTheme.NavItem[] = [
+/** Top navigation for the workspace layout, which release snapshots freeze as `nav.json`. */
+export const releaseNav: DefaultTheme.NavItem[] = [
   { text: "Guides", link: "/guide/" },
   { text: "API", link: "/api/" },
   { text: "Reference", link: "/reference/" },
   { text: "Playground", link: "/playground" },
-  { component: "VersionSwitcher" },
 ];
+
+/** Archiving retires the playground, in either page layout. */
+function isPlaygroundItem(item: DefaultTheme.NavItem): boolean {
+  return "link" in item && (item.link === "/playground" || item.link === "/guide/playground");
+}
+
+/** Per-version navigation restored from each release's snapshot. */
+function versionNavs(): Record<string, DefaultTheme.NavItem[]> {
+  const navs: Record<string, DefaultTheme.NavItem[]> = {};
+  for (const version of Object.keys(docsVersions.versions)) {
+    if (version === docsVersions.next) continue;
+    const frozen = frozenNav(version);
+    // Without a snapshot, the current line shares the root navigation.
+    if (frozen === undefined) continue;
+    const items =
+      version === docsVersions.latest ? frozen : frozen.filter((item) => !isPlaygroundItem(item));
+    navs[version] = [...items, versionSwitcher];
+  }
+  return navs;
+}
 
 /** Shared theme navigation and presentation. */
 export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
@@ -60,13 +59,11 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
         link: { href: "/", text: "View the current release." },
       },
       {
-        id: "current-home",
-        enabled: false,
-        label: "Announcement",
-        message: "1.0.0 is coming soon.",
+        id: "current-preview",
+        label: "Preview",
+        message: "cssdoc 1.0 is in preview.",
         color: "brand",
-        link: { href: "/next/", text: "Read more" },
-        when: { layouts: ["home"] },
+        link: { href: "/next/guide/migrating-to-1", text: "Read the migration guide." },
       },
     ],
   },
@@ -76,16 +73,8 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
   },
   logo: { light: "/icon.svg", dark: "/icon-dark.svg" },
   nav: {
-    root: modernNav,
-    ...Object.fromEntries(
-      Object.keys(docsVersions.versions)
-        .filter((version) => version !== docsVersions.latest && version !== docsVersions.next)
-        .map((version) => [
-          version,
-          modernNav.filter((item) => !("link" in item) || item.link !== "/playground"),
-        ]),
-    ),
-    ...Object.fromEntries(legacyArchiveVersions.map((version) => [version, legacyNav(version)])),
+    root: [...releaseNav, versionSwitcher],
+    ...versionNavs(),
   },
   sidebar: {
     ...createSidebars(apiSidebar),

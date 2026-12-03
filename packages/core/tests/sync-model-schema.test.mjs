@@ -1,49 +1,38 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test, vi } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
-vi.mock(import("node:fs"), async (importOriginal) => {
-  const original = await importOriginal();
-  return {
-    ...original,
-    readFileSync: vi.fn(original.readFileSync),
-    mkdirSync: vi.fn(),
-    writeFileSync: vi.fn(),
-  };
-});
+import { syncModelSchema } from "../../../scripts/sync-model-schema.mts";
 
-test("generates the committed model schema byte-for-byte", async () => {
-  await import("../../../scripts/sync-model-schema.mts");
-  const target = fileURLToPath(new URL("../src/generated/model-schema.ts", import.meta.url));
-  expect(mkdirSync).toHaveBeenCalledWith(
-    fileURLToPath(new URL("../src/generated", import.meta.url)),
-    {
-      recursive: true,
-    },
-  );
-  expect(writeFileSync).toHaveBeenCalledWith(target, readFileSync(target, "utf8"));
-});
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const target = "packages/core/src/generated/model-schema.ts";
+const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-test("check mode reports drift and leaves generated files untouched", async () => {
-  vi.resetModules();
-  vi.mocked(writeFileSync).mockClear();
-  vi.mocked(readFileSync).mockReturnValueOnce("outdated");
-  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
-  const previousExitCode = process.exitCode;
-  process.argv.push("--check");
+test("generates the committed model schema byte-for-byte", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-"));
   try {
-    await import("../../../scripts/sync-model-schema.mts");
-    expect(process.exitCode).toBe(1);
-    expect(readFileSync).toHaveBeenCalledWith(
-      fileURLToPath(new URL("../src/generated/model-schema.ts", import.meta.url)),
-      "utf8",
+    syncModelSchema(directory, version);
+    expect(readFileSync(join(directory, target), "utf8")).toBe(
+      readFileSync(join(root, target), "utf8"),
     );
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("Model JSON Schema is out of sync"));
-    expect(writeFileSync).not.toHaveBeenCalled();
   } finally {
-    process.argv.pop();
-    process.exitCode = previousExitCode;
-    error.mockRestore();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("check mode reports drift and leaves generated files untouched", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-check-"));
+  try {
+    syncModelSchema(directory, version);
+    writeFileSync(join(directory, target), "outdated");
+    expect(syncModelSchema(directory, version, true)).toBe(false);
+    expect(readFileSync(join(directory, target), "utf8")).toBe("outdated");
+    syncModelSchema(directory, version);
+    expect(syncModelSchema(directory, version, true)).toBe(true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

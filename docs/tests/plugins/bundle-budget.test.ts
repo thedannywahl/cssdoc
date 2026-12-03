@@ -18,19 +18,19 @@ function virtualEntry(code: string): Plugin {
 
 test("enforces the ordinary chunk limit in bytes, including at the exact boundary", () => {
   const chunk = { fileName: "app.js", moduleIds: ["/docs/.vitepress/theme/index.ts"] };
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(500_000) })).not.toThrow();
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(500_001) })).toThrow(
-    "500001/500000 bytes",
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_000) })).not.toThrow();
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_001) })).toThrow(
+    "600001/600000 bytes",
   );
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "é".repeat(250_001) })).toThrow(
-    "500002/500000 bytes",
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "é".repeat(300_001) })).toThrow(
+    "600002/600000 bytes",
   );
 });
 
 test("doesn't let ordinary code borrow an indivisible payload's larger budget", () => {
   const chunk = {
     fileName: "layout.js",
-    code: "x".repeat(600_000),
+    code: "x".repeat(700_000),
     moduleIds: ["/node_modules/elkjs/lib/elk.bundled.js"],
   };
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
@@ -48,7 +48,7 @@ test("applies the exceptions only to their corresponding payloads", () => {
     ["/guide/config-reference.md", "/.vitepress/theme/playground/components/CssdocPlayground.vue"],
   ]) {
     expect(() =>
-      assertDocsChunkBudget({ fileName: "payload.js", code: "x".repeat(600_000), moduleIds }),
+      assertDocsChunkBudget({ fileName: "payload.js", code: "x".repeat(700_000), moduleIds }),
     ).not.toThrow();
   }
 });
@@ -84,7 +84,7 @@ test("frozen pattern references retain the existing payload cap without covering
       "/docs/releases/1.0.0/docs/guide/patterns.md",
       "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
     ],
-    code: "x".repeat(600_000),
+    code: "x".repeat(700_000),
   };
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
@@ -103,7 +103,7 @@ test("the client build plugin rejects oversized generated chunks", async () => {
     build({
       configFile: false,
       logLevel: "silent",
-      plugins: [virtualEntry(`console.log("${"x".repeat(500_001)}")`), docsBundleBudget()],
+      plugins: [virtualEntry(`console.log("${"x".repeat(600_001)}")`), docsBundleBudget()],
       build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
     }),
   ).rejects.toThrow("ordinary code");
@@ -114,7 +114,7 @@ test("the bundle budget leaves server builds untouched", async () => {
     build({
       configFile: false,
       logLevel: "silent",
-      plugins: [virtualEntry(`console.log("${"x".repeat(500_001)}")`), docsBundleBudget()],
+      plugins: [virtualEntry(`console.log("${"x".repeat(600_001)}")`), docsBundleBudget()],
       build: {
         ssr: true,
         write: false,

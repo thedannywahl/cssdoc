@@ -18,14 +18,61 @@ const Semver = type("string.semver");
 /** Validated documentation release registry. */
 type DocsReleaseState = ReturnType<typeof parseDocsVersions>;
 
-/** Reads valid local release tags; release workflows fetch the complete tag history. */
-export function releaseTags(root: string): string[] {
-  const output = execFileSync("git", ["tag", "--list", "v*"], { cwd: root, encoding: "utf8" });
-  return output
+/** Explains how to repair an incomplete local tag history. */
+const FETCH_TAGS = "fetch the full history and tags with `git fetch --unshallow --tags origin`";
+
+/** Rejects shallow clones, whose tag history can't support release derivations. */
+function assertCompleteHistory(root: string): void {
+  const shallow = execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  if (shallow === "true") {
+    throw new Error(`Release tags can't be derived from a shallow clone; ${FETCH_TAGS}`);
+  }
+}
+
+/** Rejects a local tag set that's missing any release tag published on origin. */
+function assertTagsFetched(root: string, local: string[]): void {
+  let output: string;
+  try {
+    output = execFileSync("git", ["ls-remote", "--tags", "--refs", "origin", "refs/tags/v*"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+  } catch (error) {
+    throw new Error(`Can't compare release tags with origin; ${FETCH_TAGS}`, { cause: error });
+  }
+  const known = new Set(local);
+  const missing = output
+    .split("\n")
+    .map((line) => line.split("refs/tags/v")[1])
+    .filter((version) => version !== undefined && Semver.allows(version) && !known.has(version));
+  if (missing.length > 0) {
+    throw new Error(`Local release tags are missing v${missing[0]} from origin; ${FETCH_TAGS}`);
+  }
+}
+
+/**
+ * Reads valid local release tags in creation order. A shallow clone or an empty tag set fails
+ * instead of deriving release metadata from partial history; `remote` also requires every origin
+ * release tag locally.
+ */
+export function releaseTags(root: string, { remote = false }: { remote?: boolean } = {}): string[] {
+  assertCompleteHistory(root);
+  const output = execFileSync(
+    "git",
+    ["for-each-ref", "--sort=creatordate", "--format=%(refname:strip=2)", "refs/tags/v*"],
+    { cwd: root, encoding: "utf8" },
+  );
+  const tags = output
     .split("\n")
     .filter((tag) => tag.startsWith("v"))
     .map((tag) => tag.slice(1))
     .filter((version) => Semver.allows(version) && !version.includes("+"));
+  if (tags.length === 0) throw new Error(`No release tags found; ${FETCH_TAGS}`);
+  if (remote) assertTagsFetched(root, tags);
+  return tags;
 }
 
 /** Selects the prepared registry entry for a stable or prerelease version. */

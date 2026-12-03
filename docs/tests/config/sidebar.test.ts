@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, test } from "vite-plus/test";
 import type { DefaultTheme } from "vitepress";
 
@@ -29,24 +33,12 @@ const generated: Item[] = [
     ],
   },
   {
-    text: "packages",
+    text: "@cssdoc/regex",
+    link: "/api/packages/@cssdoc/regex/",
     items: [
       {
-        text: "regex",
-        items: [
-          {
-            text: "src",
-            link: "/api/packages/packages/regex/src/",
-            items: [
-              {
-                text: "Variables",
-                items: [
-                  { text: "ALPHA", link: "/api/packages/packages/regex/src/variables/ALPHA.md" },
-                ],
-              },
-            ],
-          },
-        ],
+        text: "Variables",
+        items: [{ text: "ALPHA", link: "/api/packages/@cssdoc/regex/variables/ALPHA.md" }],
       },
     ],
   },
@@ -97,6 +89,26 @@ describe("createSidebars guide navigation", () => {
   });
 });
 
+describe("TypeDoc sidebar links", () => {
+  test("are rooted at the version, so the versioned base isn't applied twice", () => {
+    const docs = fileURLToPath(new URL("../../", import.meta.url));
+    const config: unknown = JSON.parse(readFileSync(resolve(docs, "typedoc.json"), "utf8"));
+    if (
+      config === null ||
+      typeof config !== "object" ||
+      !("docsRoot" in config) ||
+      typeof config.docsRoot !== "string" ||
+      !("out" in config) ||
+      typeof config.out !== "string"
+    ) {
+      throw new TypeError("typedoc.json needs docsRoot and out");
+    }
+    // typedoc-vitepress-theme prefixes each link with the output path relative to docsRoot.
+    const prefix = relative(resolve(docs, config.docsRoot), resolve(docs, config.out));
+    expect(prefix.split("\\").join("/")).toBe("api/packages");
+  });
+});
+
 describe("createSidebars reference navigation", () => {
   test("shows the same grouped navigation on all reference pages", () => {
     const routes = createSidebars(generated);
@@ -139,9 +151,11 @@ describe("createSidebars package navigation", () => {
   test("lists the package catalog with the API pages", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
-    expect(sidebarFor(routes, "/api/packages.html")).toBe(overview);
-    expect(find(overview, "Overview")?.link).toBe("/api/");
-    expect(find(overview, "Packages")?.link).toBe("/api/packages");
+    expect(sidebarFor(routes, "/api/packages/index.html")).toBe(overview);
+    expect(find(overview, "API")?.items?.slice(0, 2)).toEqual([
+      { text: "Packages", link: "/api/" },
+      { text: "Syntax highlighting guide", link: "/api/syntax-highlighting" },
+    ]);
     expect(find(overview, "Reference")?.link).toBe("/reference/");
   });
 
@@ -149,16 +163,16 @@ describe("createSidebars package navigation", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
     const core = sidebarFor(routes, "/api/packages/@cssdoc/core/functions/parseCssDocs.html");
-    const regex = sidebarFor(routes, "/api/packages/packages/regex/src/variables/ALPHA.html");
-    expect(find(overview, "Model and providers")?.items?.map((item) => item.text)).toEqual([
-      "@cssdoc/core",
-      "@cssdoc/regex",
+    const regex = sidebarFor(routes, "/api/packages/@cssdoc/regex/variables/ALPHA.html");
+    expect(find(overview, "Model and providers")?.items).toEqual([
+      { text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" },
+      { text: "@cssdoc/regex", link: "/api/packages/@cssdoc/regex/" },
     ]);
     expect(find(overview, "@cssdoc/core")?.items).toBeUndefined();
     expect(find(core, "@cssdoc/core")?.link).toBe("/api/packages/@cssdoc/core/");
     expect(find(core, "parseCssDocs")).toBeUndefined();
     expect(find(core, "buildHtml")).toBeUndefined();
-    expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/packages/regex/src/");
+    expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/@cssdoc/regex/");
     expect(find(regex, "ALPHA")).toBeUndefined();
     expect(find(overview, "Syntax highlighting guide")?.link).toBe("/api/syntax-highlighting");
     expect(find(overview, "Syntax highlighting")?.items?.[0]?.link).toBe(
@@ -170,12 +184,14 @@ describe("createSidebars package navigation", () => {
         "cssdocHighlight",
       ),
     ).toBeUndefined();
-    expect(find(overview, "Other")?.items?.[0]?.link).toBe("/api/packages/@cssdoc/new-package/");
+    expect(find(overview, "Other")?.items).toEqual([
+      { text: "@cssdoc/new-package", link: "/api/packages/@cssdoc/new-package/" },
+    ]);
   });
 
   test("works without generated TypeDoc data and does not mutate it", () => {
     const before = structuredClone(generated);
-    expect(find(sidebarFor(createSidebars([]), "/api/index.html"), "Overview")?.link).toBe("/api/");
+    expect(find(sidebarFor(createSidebars([]), "/api/index.html"), "Packages")?.link).toBe("/api/");
     createSidebars(generated);
     expect(generated).toEqual(before);
   });

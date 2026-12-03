@@ -1,22 +1,48 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import type { HeadConfig, UserConfig } from "vitepress";
 
+import { docsVersionPath } from "../versions/version-registry.ts";
 import { docsVersions } from "../versions/versions-node.ts";
+
+/** Source root, independent of the caller's working directory. */
+const docsRoot = fileURLToPath(new URL("../../", import.meta.url));
 
 /** Matches generated index Markdown paths. */
 const INDEX_MARKDOWN = /index\.md$/;
 /** Matches the Markdown extension removed from generated page paths. */
 const MARKDOWN_EXTENSION = /\.md$/;
 
-/** Maps preview and archived pages to the corresponding current-release URL. */
-function canonicalMetadata(hostname: string, path: string): { url: string; nonCurrent: boolean } {
+/** Turns a Markdown source path into a clean page URL. */
+function pageUrl(hostname: string, path: string): string {
+  return `${hostname}/${path}`.replace(INDEX_MARKDOWN, "").replace(MARKDOWN_EXTENSION, "");
+}
+
+/** Whether the current release has a source page at a version-relative Markdown path. */
+function currentPageExists(path: string): boolean {
+  return existsSync(join(docsRoot, docsVersionPath(docsVersions, docsVersions.latest), path));
+}
+
+/**
+ * Maps preview and archived pages to the matching current-release URL. A page with no current
+ * counterpart gets no canonical link and keeps its own Open Graph URL, so it doesn't point search
+ * engines at a missing page.
+ */
+function canonicalMetadata(
+  hostname: string,
+  path: string,
+): { url: string; canonical?: string; nonCurrent: boolean } {
   const [version, ...rest] = path.split("/");
   const nonCurrent =
     Object.hasOwn(docsVersions.versions, version) && version !== docsVersions.latest;
-  const canonicalPath = nonCurrent ? [docsVersions.latest, ...rest].join("/") : path;
-  const url = `${hostname}/${canonicalPath}`
-    .replace(INDEX_MARKDOWN, "")
-    .replace(MARKDOWN_EXTENSION, "");
-  return { url, nonCurrent };
+  const own = pageUrl(hostname, path);
+  if (!nonCurrent) return { url: own, canonical: own, nonCurrent };
+  const currentPath = rest.join("/");
+  if (!currentPageExists(currentPath)) return { url: own, nonCurrent };
+  const canonical = pageUrl(hostname, [docsVersions.latest, currentPath].join("/"));
+  return { url: canonical, canonical, nonCurrent };
 }
 
 /** Build per-page social metadata and canonical URLs. */
@@ -35,9 +61,11 @@ export function pageMetadata(hostname: string): NonNullable<UserConfig["transfor
         ? "cssdoc — TSDoc, for CSS"
         : frontmatterTitle || pageData.title || siteData.title;
     const pageDescription = frontmatterDescription || pageData.description || siteData.description;
-    const { url, nonCurrent } = canonicalMetadata(hostname, pageData.relativePath);
+    const { url, canonical, nonCurrent } = canonicalMetadata(hostname, pageData.relativePath);
+    const canonicalLink: HeadConfig[] =
+      canonical === undefined ? [] : [["link", { rel: "canonical", href: canonical }]];
     const head: HeadConfig[] = [
-      ["link", { rel: "canonical", href: url }],
+      ...canonicalLink,
       ["meta", { property: "og:title", content: title }],
       ["meta", { property: "og:description", content: pageDescription }],
       ["meta", { property: "og:url", content: url }],

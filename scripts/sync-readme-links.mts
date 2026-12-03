@@ -18,7 +18,7 @@ const WORKSPACE_MANIFESTS = [
 /** Updates release-managed documentation links in public package READMEs. */
 export function syncReadmeLinks(root: string, version: string): void {
   const release = releaseChannel(version);
-  const catalog = compareReleases(version, "1.0.0") < 0 ? "guide/packages" : "api/packages";
+  const catalog = compareReleases(version, "1.0.0") < 0 ? "guide/packages" : "api/";
   const url = release.prerelease
     ? "https://cssdoc.dev/next/"
     : `https://cssdoc.dev/${release.line}/${catalog}`;

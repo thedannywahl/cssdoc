@@ -80,9 +80,32 @@ Releases must move forward from current. A stable patch on the current line may 
 preview; other releases must also move forward from next. Cut stable patches from the current
 release branch with its matching code and `docs/next/` authoring sources, and carry the newer
 registry entry forward without merging its preview sources into the release branch.
-VS Code preview versions use the latest earlier stable tag's major/minor and a patch starting at
-1000, incremented for each earlier prerelease tag on the candidate line. Fetch all tags before
-preparing a release; the bundled language-server version remains the package release version.
+VS Code preview versions use the major/minor of the latest stable tag that sorts below the preview
+and existed before it, with a patch starting at 1000. The patch counts every earlier preview tag on
+that base line, whatever its own release line, so `0.20.2-rc.1` and `1.0.0-beta.1` can't both take
+`0.20.1000`. A tagged preview's allocation is computed from the tags created before it, so tagging a
+later stable minor doesn't change it or break the `check` gate. An untagged prepared preview only
+needs a reserved patch on an earlier stable line that no tagged preview uses; the release hook
+reallocates it from the complete tag set. The bundled language-server version remains the package
+release version.
+Fetch all tags before preparing a release. The release hook stops in a shallow clone, without
+tags, or when `origin` has a release tag that the local repository lacks, rather than deriving
+the npm `next` channel or a Marketplace version from partial history. Run
+`git fetch --unshallow --tags origin` and retry.
+The release hook isn't atomic. If a step fails after the docs registry and release artifacts are
+written, a rerun refuses to overwrite them, and bumpp leaves the bumped versions uncommitted. Start
+releases from a clean tree. To retry, discard the partial release and rerun `vp run release`; the
+hook prints these commands when it fails:
+
+```sh
+git restore --source=HEAD --staged --worktree -- .
+git clean -fd -- docs/releases/<version> docs/current docs/archive release-channel.json
+```
+
+Staging directories from an interrupted run (`docs/.snapshot-*`, `docs/.promotion-*`, and
+`docs/releases/.staging-*`) are ignored, so `bumpp --all` never commits them. A failed promotion
+that can't restore the archived playground keeps its backup in `docs/.promotion-*` and names it in
+the error.
 If publication succeeds but tag synchronization fails, rerun
 `node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
 newer `next` versions before making changes and verifies each package afterward.
@@ -97,6 +120,10 @@ These generated snapshots are committed by `bumpp --all`; lint and format their 
 Release versions can't be reused. To verify an already prepared release, run
 `node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
 without changing the registry or release artifacts.
+Package versions can sit at an untagged prerelease, a prepared preview, before the registry has a
+`next` entry. The `check` gate accepts that state when the version is a valid next release and its
+tag doesn't exist; choose bumpp's **as-is** option to cut it, and the release hook registers `next`
+and captures its schemas.
 An untagged preview already listed in the registry can be cut at that same version: the release
 hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
 snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
@@ -107,14 +134,26 @@ For a docs-only fix, edit `docs/next/` or `examples/` on `release/<line>`, run
 `vp run docs:snapshot`, and commit the refreshed `docs/current/` as `docs(snapshot): <description>`.
 Cherry-pick that commit to `main` and port the source fix to `main`'s `docs/next/` when it still
 applies. The command refuses to overwrite uncommitted current-doc changes.
-The `check` and `ready` gates reject uncommitted current-doc changes and commits that change
-`docs/current/` without a `docs(snapshot):` or `chore(release):` subject.
+Promotion and `docs:snapshot` write `docs/current/snapshot/provenance.json` with the source commit
+and a SHA-256 hash of every other file in `docs/current/`. The `check` and `ready` gates reject
+uncommitted current-doc changes and recompute that hash from the committed tree, so a hand edit
+fails whatever its commit subject, while squash merges, reverts, and cherry-picks of real snapshots
+pass. A `docs/current/` tree without provenance passes only when it's unchanged since a reachable
+base. When a fix can't come from a release branch's sources, for example because the current tree was
+frozen before snapshots carried provenance, edit `docs/current/` directly, review the diff, run
+`vp run docs:snapshot:accept` to record the new hash, and commit both as
+`docs(snapshot): <description>`. Promotion also refuses an `examples/` folder in the current or staged tree, so one is never
+frozen into an archive.
 
 The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer
 have a switcher entry. While `next` exists, `/schemas/next/` exposes the working-tree schemas; promotion
 removes those preview aliases. The `/schemas/` and root schema URLs remain latest-stable aliases.
 Pin an exact-release URL for reproducible validation. Historical npm packages retain the IDs they
-shipped with. Schema format versions don't change just because the package version changes.
+shipped with. The release hook pins the packaged `cssdoc.schema.json` `$id` (and its source in
+`packages/config/src/schema.ts`) to `https://cssdoc.dev/schemas/<line>/cssdoc.schema.json` for a
+stable release and to `/schemas/next/` for a prerelease, before capturing the release snapshot.
+`node scripts/sync-schema.mts --check` requires the `$id` to match the root package version. The
+repository examples keep `/schemas/next/`; snapshots rewrite them. Schema format versions don't change just because the package version changes.
 
 Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
 

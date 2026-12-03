@@ -24,15 +24,13 @@ const VersionedLayout = {
     >();
     const route = useRoute();
     return () => {
-      const { layout } = page.value.frontmatter;
       const { banner } = theme.value;
       const kind = versionBannerKind(
         page.value.relativePath,
-        layout,
         theme.value.versioning,
         docsVersions.next,
         banner !== undefined && banner !== false
-          ? banner.rules.some((rule) => rule.id === "current-home" && rule.enabled !== false)
+          ? banner.rules.some((rule) => rule.id === "current-preview" && rule.enabled !== false)
           : false,
       );
       const previewPath = withBase("/next");

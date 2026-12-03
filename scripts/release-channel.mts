@@ -51,7 +51,8 @@ export function writeReleaseChannel(root: string, version: string, requestedTag?
       return;
     }
   }
-  const nextVersion = nextRelease(version, releaseTags(root));
+  // Stale or shallow tags would silently drop a newer preview and its npm `next` tag.
+  const nextVersion = nextRelease(version, releaseTags(root, { remote: true }));
   writeFileSync(
     path,
     `${JSON.stringify({ version, npmTag, ...(nextVersion ? { nextVersion } : {}) }, null, 2)}\n`,

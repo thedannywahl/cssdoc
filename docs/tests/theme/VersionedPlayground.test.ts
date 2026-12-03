@@ -74,3 +74,25 @@ test("reports a missing release bundle instead of falling back to another runtim
     delete docsVersions.versions["2.0.0"];
   }
 });
+
+test("a current-line patch release without a bundle keeps the pinned runtime", async () => {
+  const { default: PlaygroundInputs020 } =
+    await import("../../.vitepress/theme/PlaygroundInputs020.vue");
+  const entry = docsVersions.versions["0.20"];
+  const { release } = entry;
+  entry.release = "0.20.99";
+  try {
+    const wrapper = mount(VersionedPlayground, {
+      props: { version: "0.20" },
+      global: { stubs: { CodeEditor: true, "vitepress-mermaid": true } },
+    });
+    await flushPromises();
+    await vi.waitFor(() => expect(wrapper.findComponent(PlaygroundInputs020).exists()).toBe(true), {
+      timeout: 10_000,
+    });
+    expect(wrapper.text()).toContain("Playground runtime: 0.20.99");
+    wrapper.unmount();
+  } finally {
+    entry.release = release;
+  }
+}, 20_000);

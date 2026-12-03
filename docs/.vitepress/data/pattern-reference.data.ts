@@ -205,7 +205,7 @@ function patternReferenceRow(
 
 /** Load the registry at build time for the pattern reference. */
 const loader: { watch: string; load: () => Promise<PatternReferenceGroup[]> } = {
-  watch: "../packages/regex/src/**/*.ts",
+  watch: "../../../packages/regex/src/**/*.ts",
   async load(): Promise<PatternReferenceGroup[]> {
     const markdown = await createMarkdownRenderer(process.cwd());
     const authored = readAuthoredPatterns();

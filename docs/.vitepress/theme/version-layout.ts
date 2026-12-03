@@ -4,17 +4,14 @@ import { splitRoute } from "@viteplus/versions/fallback";
 /** Selects banner behavior from the version registry, independently of display labels. */
 export function versionBannerKind(
   relativePath: string,
-  frontmatterLayout: unknown,
   versioning: VersioningPluginInterface,
   nextVersion: string | undefined,
-  currentHomeBannerEnabled = false,
-): "next" | "archive" | "current-home" | "current" {
-  const { version, page } = splitRoute(relativePath, versioning);
+  previewBannerEnabled = false,
+): "next" | "archive" | "current-preview" | "current" {
+  const { version } = splitRoute(relativePath, versioning);
   if (version && version !== versioning.latestVersion) {
     return version === nextVersion ? "next" : "archive";
   }
-  if (currentHomeBannerEnabled && page === "" && frontmatterLayout === "home") {
-    return "current-home";
-  }
+  if (previewBannerEnabled && nextVersion !== undefined) return "current-preview";
   return "current";
 }

@@ -5,7 +5,7 @@ import { banner, type BannerRule, type BannerThemeConfig } from "vitepress-plugi
 import { computed } from "vue";
 
 const props = defineProps<{
-  kind: "next" | "archive" | "current-home" | "current";
+  kind: "next" | "archive" | "current-preview" | "current";
 }>();
 const { theme, frontmatter } = useData<
   BannerThemeConfig & { versioning: { latestVersion: string } }
@@ -28,7 +28,7 @@ function resolveRule(rule: Readonly<BannerRule>): BannerRule | false {
       },
     };
   }
-  if (rule.id === "current-home" && props.kind !== "current-home") return false;
+  if (rule.id === "current-preview" && props.kind !== "current-preview") return false;
   return { ...rule };
 }
 </script>

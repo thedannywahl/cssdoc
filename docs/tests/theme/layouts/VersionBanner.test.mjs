@@ -60,13 +60,12 @@ const rules = [
   { id: "next", label: "Preview", message: "Next release", color: "important" },
   { id: "archive", label: "Archived", message: "Older release", color: "warning" },
   {
-    id: "current-home",
+    id: "current-preview",
     enabled: false,
     label: "News",
     message: "A new release is coming.",
     color: "brand",
     link: { href: "/release-news", text: "Read more" },
-    when: { layouts: ["home"] },
   },
 ];
 
@@ -161,7 +160,7 @@ test("archive rules use the current release and the generic warning theme", asyn
   expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
 });
 
-test("the current home announcement remains opt-in and preserves the brand style", async () => {
+test("the current preview announcement respects its enabled flag and brand style", async () => {
   const { theme } = setup(
     "0.20/index.md",
     {
@@ -169,8 +168,7 @@ test("the current home announcement remains opt-in and preserves the brand style
       versions: ["0.20"],
       routes: {},
     },
-    "current-home",
-    "home",
+    "current-preview",
   );
   expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
   theme.value.banner.rules[2].enabled = true;
