@@ -101,7 +101,7 @@ export interface WriteJsonOptions extends Omit<ModelInput, "css">, JsonProjectio
   project?: ResolvedProject;
   /** The output directory (created if missing). */
   outDir: string;
-  /** Also write one file per record under `records/`, plus an `index.json` (default `false`). */
+  /** Also write versioned files per record under `records/`, plus an `index.json` (default `false`). */
   perRecord?: boolean;
   /** Explicit portable output slugs keyed by record reference. */
   destinations?: Readonly<Record<string, string>>;
@@ -161,7 +161,10 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
     for (const entry of entries) {
       const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, `${JSON.stringify(entry, null, 2)}\n`);
+      writeFileSync(
+        path,
+        `${JSON.stringify({ ...entry, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION }, null, 2)}\n`,
+      );
       result.recordPaths.push(path);
     }
     const index: JsonIndexRow[] = entries.map((e) => ({

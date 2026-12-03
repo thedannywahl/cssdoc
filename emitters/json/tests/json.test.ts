@@ -89,7 +89,7 @@ test("public JSON projects private links before aggregate, record, and index out
     const record: unknown = JSON.parse(
       readFileSync(join(outDir, "records", "visible.json"), "utf8"),
     );
-    expect(record).toEqual(visible);
+    expect(record).toEqual({ ...visible, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION });
     expect(output.entries.find((entry) => entry.name === "visible")).toMatchObject(visible);
     const rows: unknown = JSON.parse(readFileSync(output.indexPath!, "utf8"));
     expect(rows).toContainEqual(
@@ -617,6 +617,11 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
 
   expect(parseModel(readFileSync(result.modelPath, "utf8"))).toHaveLength(1);
   expect(result.recordPaths).toHaveLength(1);
+  const record: unknown = JSON.parse(readFileSync(result.recordPaths[0], "utf8"));
+  expect(record).toMatchObject({
+    name: "button",
+    modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+  });
   const index: unknown = JSON.parse(readFileSync(result.indexPath!, "utf8"));
   expect(index).toEqual([expect.objectContaining({ name: "button", kind: "component" })]);
   const schema: unknown = JSON.parse(readFileSync(result.schemaPath!, "utf8"));
