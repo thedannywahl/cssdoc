@@ -1039,6 +1039,8 @@ clear that inherited policy family, or an individual option to `null` to use its
 
 Set `component` and/or `part` to a naming preset (`pascalCase`, `camelCase`, or `lowercase`) or a custom
 regular-expression source. The corresponding name-case rule checks each configured class kind.
+Any other string is a custom pattern, so a misspelled preset is treated as a pattern. Invalid
+regular expressions produce a configuration error.
 Set a field to `null` to clear that inherited convention and use its default. Set `naming` to
 `null` to clear all inherited naming conventions.
 
