@@ -99,6 +99,8 @@ For a docs-only fix, edit `docs/next/` or `examples/` on `release/<line>`, run
 `vp run docs:snapshot`, and commit the refreshed `docs/current/` as `docs(snapshot): <description>`.
 Cherry-pick that commit to `main` and port the source fix to `main`'s `docs/next/` when it still
 applies. The command refuses to overwrite uncommitted current-doc changes.
+The `check` and `ready` gates reject uncommitted current-doc changes and commits that change
+`docs/current/` without a `docs(snapshot):` or `chore(release):` subject.
 
 The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer
 have a switcher entry. While `next` exists, `/schemas/next/` exposes the working-tree schemas; promotion

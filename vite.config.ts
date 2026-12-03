@@ -188,7 +188,7 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
+            "node scripts/check-docs-snapshots.mts && vp run sync:regex:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
