@@ -152,7 +152,8 @@ minimumReleaseAgeExclude:
   - fallow-type-aware
   - vitepress
   - vitepress-plugin-banner@1.0.1
-  - "@webref/css@8.8.2"
+  - "@webref/css"
+  - "@webref/elements"
 peerDependencyRules:
   allowAny:
     - vitest
