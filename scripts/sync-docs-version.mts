@@ -15,6 +15,10 @@ import { fileURLToPath } from "node:url";
 import { type } from "arktype";
 
 import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
+import {
+  restoreArchivedPlayground,
+  retireArchivedPlayground,
+} from "../docs/scripts/retire-archived-playground.mts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
 import { previewReleaseChannel } from "./release-channel.mts";
 import {
@@ -262,26 +266,52 @@ function promoteDocs(
   const staging = mkdtempSync(join(docs, ".promotion-"));
   const replacement = join(staging, "replacement");
   const previous = join(staging, "previous");
+  const playgroundBackup = join(staging, "playground-backup");
+  const playgroundFiles: string[] = [];
   let committed = false;
+  let restored = false;
   try {
     renameSync(snapshot, replacement);
     renameSync(current, previous);
     try {
       renameSync(replacement, current);
-      if (archive) {
-        mkdirSync(dirname(archive), { recursive: true });
-        renameSync(previous, archive);
+      if (archive && archiveKey) {
+        archivePreviousDocs(previous, archive, archiveKey, playgroundBackup, playgroundFiles);
       }
       writeRegistry?.();
       committed = true;
     } catch (error) {
+      if (archive) {
+        restoreArchivedPlayground(archive, playgroundBackup, playgroundFiles);
+      }
       restoreDocs(current, previous, replacement, archive);
+      restored = true;
       throw error;
     }
   } finally {
     // Keep the backup if rollback itself fails.
-    if (committed || !existsSync(previous)) rmSync(staging, { recursive: true, force: true });
+    if (committed || restored || promotionHasNoBackup(previous, archive)) {
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
+}
+
+/** Moves the previous current tree to its archive and retires its playground. */
+function archivePreviousDocs(
+  previous: string,
+  archive: string,
+  version: string,
+  backup: string,
+  files: string[],
+): void {
+  mkdirSync(dirname(archive), { recursive: true });
+  renameSync(previous, archive);
+  retireArchivedPlayground(archive, version, backup, files);
+}
+
+/** A failed rollback must retain staging whenever either original tree remains there or archived. */
+function promotionHasNoBackup(previous: string, archive: string | undefined): boolean {
+  return !existsSync(previous) && !existsSync(archive ?? previous);
 }
 
 /** Restores the prior source locations after a failed promotion. */

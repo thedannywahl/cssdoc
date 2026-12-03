@@ -15,6 +15,7 @@ test("writes each old guide route for new-layout versions without changing old r
     mkdirSync(join(source, "guide/write"), { recursive: true });
     mkdirSync(archive);
     writeFileSync(join(source, "guide/write/authoring.md"), "# Authoring");
+    writeFileSync(join(source, "playground.md"), "# Playground");
     writeGuideRedirects(output, "/docs/", [
       { key: "1.0", source, latest: true },
       { key: "0.20", source: archive, latest: false },
@@ -32,6 +33,21 @@ test("writes each old guide route for new-layout versions without changing old r
     expect(() => writeGuideRedirects(output, "/", [{ key: "1.0", source, latest: true }])).toThrow(
       "Refusing to overwrite documentation page",
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("doesn't redirect an archived playground after its page is removed", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-archive-redirects-"));
+  try {
+    const source = join(root, "archive");
+    const output = join(root, "dist");
+    mkdirSync(join(source, "guide/write"), { recursive: true });
+    writeFileSync(join(source, "guide/write/authoring.md"), "# Authoring");
+    writeGuideRedirects(output, "/", [{ key: "1.0", source, latest: false }]);
+    expect(existsSync(join(output, "1.0/guide/authoring.html"))).toBe(true);
+    expect(existsSync(join(output, "1.0/guide/playground.html"))).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

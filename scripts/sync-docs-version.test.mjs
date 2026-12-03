@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
@@ -80,6 +82,181 @@ function fixture() {
   );
   return { root, registry, schema };
 }
+
+function addLegacyPlayground(root) {
+  const source = fileURLToPath(new URL("../docs/current/", import.meta.url));
+  const current = join(root, "docs/current");
+  mkdirSync(join(current, "guide"), { recursive: true });
+  for (const file of [
+    "index.md",
+    "guide/introduction.md",
+    "guide/getting-started.md",
+    "guide/playground.md",
+  ]) {
+    cpSync(join(source, file), join(current, file));
+  }
+}
+
+test("retains the 0.20 playground for previews and removes it when archiving", async () => {
+  const { root } = fixture();
+  addLegacyPlayground(root);
+  const current = join(root, "docs/current");
+  const originalIndex = readFileSync(join(current, "index.md"), "utf8");
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  expect(readFileSync(join(current, "index.md"), "utf8")).toBe(originalIndex);
+  expect(existsSync(join(current, "guide/playground.md"))).toBe(true);
+
+  await syncDocsVersion(root, "1.0.0");
+  const archive = join(root, "docs/archive/0.20");
+  expect(existsSync(join(archive, "guide/playground.md"))).toBe(false);
+  for (const file of ["index.md", "guide/introduction.md", "guide/getting-started.md"]) {
+    expect(readFileSync(join(archive, file), "utf8")).not.toContain("/guide/playground");
+  }
+  expect(readFileSync(join(archive, "guide/introduction.md"), "utf8")).toContain(
+    "[Document your first component](/guide/getting-started).",
+  );
+  expect(readFileSync(join(current, "index.md"), "utf8")).toBe("# Frozen current\n");
+});
+
+test("restores the 0.20 playground and links when promotion fails after archiving", async () => {
+  const { root, registry } = fixture();
+  addLegacyPlayground(root);
+  const current = join(root, "docs/current");
+  const files = [
+    "index.md",
+    "guide/introduction.md",
+    "guide/getting-started.md",
+    "guide/playground.md",
+  ];
+  const originals = files.map((file) => readFileSync(join(current, file), "utf8"));
+  const originalWrite = vi.mocked(writeFileSync).getMockImplementation();
+  if (!originalWrite) throw new Error("Missing file writer");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
+    originalWrite(path, ...args);
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry write failed");
+    expect(files.map((file) => readFileSync(join(current, file), "utf8"))).toEqual(originals);
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+    expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
+  } finally {
+    vi.mocked(writeFileSync).mockImplementation(originalWrite);
+  }
+});
+
+test("retires a later archive's playground, navigation, and Markdown links", async () => {
+  const { root, registry } = fixture();
+  writeFileSync(
+    registry,
+    JSON.stringify({
+      latest: "1.0",
+      versions: { "1.0": { release: "1.0.0", label: "1.0" } },
+    }),
+  );
+  const current = join(root, "docs/current");
+  mkdirSync(join(current, "guide"), { recursive: true });
+  mkdirSync(join(current, "snapshot"), { recursive: true });
+  writeFileSync(join(current, "playground.md"), "# Playground\n");
+  writeFileSync(
+    join(current, "index.md"),
+    [
+      "---",
+      "hero:",
+      "  actions:",
+      "    - text: Guides",
+      "      link: /guide/",
+      "    - text: Try it",
+      "      link: /playground",
+      "---",
+      "See [guides](/guide/) or [try it](/playground).",
+      "",
+      "```md",
+      "[example](/playground)",
+      "```",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(join(current, "guide/index.md"), "[Try it](../playground#example)\n");
+  writeFileSync(
+    join(current, "snapshot/sidebar.json"),
+    JSON.stringify({
+      "/": [
+        { text: "Guide", link: "/guide/" },
+        { text: "Playground", link: "/playground" },
+      ],
+    }),
+  );
+  await syncDocsVersion(root, "1.1.0");
+  const archive = join(root, "docs/archive/1.0");
+  const home = readFileSync(join(archive, "index.md"), "utf8");
+  expect(existsSync(join(archive, "playground.md"))).toBe(false);
+  expect(home).toContain("link: /guide/");
+  expect(home).not.toContain("link: /playground");
+  expect(home).toContain("See [guides](/guide/).");
+  expect(home).toContain("[example](/playground)");
+  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).not.toContain("playground");
+  expect(JSON.parse(readFileSync(join(archive, "snapshot/sidebar.json"), "utf8"))).toEqual({
+    "/": [{ text: "Guide", link: "/guide/" }],
+  });
+});
+
+test("removes reference links and CRLF frontmatter actions without changing code examples", async () => {
+  const { root } = fixture();
+  const current = join(root, "docs/current");
+  writeFileSync(
+    join(current, "guide-playground.md"),
+    "See [play][try].\r\n\r\n[try]: /0.20/guide/playground\r\n",
+  );
+  writeFileSync(
+    join(current, "index.md"),
+    "---\r\nhero:\r\n  actions:\r\n    - text: Try\r\n      link: /guide/playground\r\n    - text: Guide\r\n      link: /guide/\r\n---\r\n\r\n`[try](/guide/playground)`\r\n",
+  );
+  await syncDocsVersion(root, "1.0.0");
+  const archive = join(root, "docs/archive/0.20");
+  expect(readFileSync(join(archive, "guide-playground.md"), "utf8")).toBe("See .\r\n\r\n\r\n");
+  const home = readFileSync(join(archive, "index.md"), "utf8");
+  expect(home).not.toContain("link: /guide/playground");
+  expect(home).toContain("    - text: Guide\r\n      link: /guide/\r\n");
+  expect(home).toContain("`[try](/guide/playground)`");
+});
+
+test.each(['<a href="/guide/playground">Try it</a>\n', "![try](/guide/playground)\n"])(
+  "rejects unsupported playground links without changing current docs: %s",
+  async (content) => {
+    const { root, registry } = fixture();
+    const current = join(root, "docs/current");
+    writeFileSync(join(current, "index.md"), content);
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Unsupported");
+    expect(readFileSync(join(current, "index.md"), "utf8")).toBe(content);
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+    expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
+  },
+);
+
+test("restores originals if writing a cleaned archive file fails", async () => {
+  const { root, registry } = fixture();
+  addLegacyPlayground(root);
+  const current = join(root, "docs/current");
+  const originalIndex = readFileSync(join(current, "index.md"), "utf8");
+  const originalWrite = vi.mocked(writeFileSync).getMockImplementation();
+  if (!originalWrite) throw new Error("Missing file writer");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path) === join(root, "docs/archive/0.20/index.md")) {
+      throw new Error("archive write failed");
+    }
+    originalWrite(path, ...args);
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("archive write failed");
+    expect(readFileSync(join(current, "index.md"), "utf8")).toBe(originalIndex);
+    expect(existsSync(join(current, "guide/playground.md"))).toBe(true);
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+    expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
+  } finally {
+    vi.mocked(writeFileSync).mockImplementation(originalWrite);
+  }
+});
 
 test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
   const { root, registry, schema } = fixture();

@@ -121,6 +121,34 @@ test("an active preview uses the next route", async () => {
   }
 });
 
+test("modern archived navigation omits the playground while current and preview retain it", async () => {
+  vi.resetModules();
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
+    docsVersions: {
+      latest: "1.1",
+      next: "next",
+      versions: { "1.0": {}, 1.1: {}, next: {} },
+    },
+  }));
+  vi.doMock(import("../.vitepress/config/versions.ts"), () => ({
+    apiSidebar: [],
+    frozenSidebars: () => ({}),
+    hasLegacySectionNavigation: () => false,
+    legacyArchiveVersions: [],
+  }));
+  try {
+    const { themeConfig } = await import("../.vitepress/config/theme.ts");
+    expect(themeConfig.nav.root).toContainEqual({ text: "Playground", link: "/playground" });
+    expect(themeConfig.nav["1.0"].some((item) => item.text === "Playground")).toBe(false);
+    expect(themeConfig.nav["1.1"]).toBeUndefined();
+    expect(themeConfig.nav.next).toBeUndefined();
+  } finally {
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
+    vi.doUnmock("../.vitepress/config/versions.ts");
+    vi.resetModules();
+  }
+});
+
 test("stable package catalog links remain available in current and archived versions", () => {
   for (const version of ["0.18", "0.19", "0.20"]) {
     expect(config.themeConfig.versioning.routes[version]).toContain(`${version}/guide/packages.md`);

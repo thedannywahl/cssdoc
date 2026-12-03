@@ -47,9 +47,10 @@ export function writeGuideRedirects(
 function writeVersionRedirects(
   outDir: string,
   base: string,
-  version: { key: string; latest: boolean },
+  version: { key: string; source: string; latest: boolean },
 ): void {
   for (const [oldName, destination] of Object.entries(guideRedirects)) {
+    if (oldName === "playground" && !existsSync(join(version.source, "playground.md"))) continue;
     const target = `${base}${version.key}${destination}`;
     const html =
       `<!doctype html>\n<meta http-equiv="refresh" content="0; url=${target}">\n` +

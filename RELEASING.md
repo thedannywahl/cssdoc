@@ -59,7 +59,8 @@ Its leading comment marks it as release-managed and is retained on every update:
 - **Stable major or minor:** the new line becomes current, and the previous current stays available
   as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.
   Existing archives keep their frozen content and navigation snapshots; archived playgrounds aren't
-  published. The current 0.20 playground keeps its historical runtime until 1.0 is promoted.
+  published. Promotion removes the previous current version's playground page and links when it
+  becomes an archive.
 - **Stable patch:** update the current line without adding another switcher entry. A newer preview
   and its npm `next` tag remain unchanged.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the

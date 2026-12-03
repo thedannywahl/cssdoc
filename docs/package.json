@@ -50,6 +50,7 @@
     "jsonc-parser": "catalog:",
     "markdown-exit": "catalog:",
     "markdownlint-cli2": "catalog:docs",
+    "mdast-util-from-markdown": "catalog:",
     "mermaid": "catalog:docs",
     "playwright": "catalog:docs",
     "postcss": "catalog:",
@@ -61,6 +62,7 @@
     "vitepress": "catalog:docs",
     "vitepress-plugin-banner": "catalog:docs",
     "vitepress-plugin-llms": "catalog:docs",
-    "vue": "catalog:"
+    "vue": "catalog:",
+    "yaml": "catalog:"
   }
 }

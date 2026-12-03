@@ -30,6 +30,15 @@ function legacyNav(version: string): DefaultTheme.NavItem[] {
   ];
 }
 
+/** Navigation for the current documentation layout. */
+const modernNav: DefaultTheme.NavItem[] = [
+  { text: "Guides", link: "/guide/" },
+  { text: "API", link: "/api/" },
+  { text: "Reference", link: "/reference/" },
+  { text: "Playground", link: "/playground" },
+  { component: "VersionSwitcher" },
+];
+
 /** Shared theme navigation and presentation. */
 export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
   banner: {
@@ -67,13 +76,15 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
   },
   logo: { light: "/icon.svg", dark: "/icon-dark.svg" },
   nav: {
-    root: [
-      { text: "Guides", link: "/guide/" },
-      { text: "API", link: "/api/" },
-      { text: "Reference", link: "/reference/" },
-      { text: "Playground", link: "/playground" },
-      { component: "VersionSwitcher" },
-    ],
+    root: modernNav,
+    ...Object.fromEntries(
+      Object.keys(docsVersions.versions)
+        .filter((version) => version !== docsVersions.latest && version !== docsVersions.next)
+        .map((version) => [
+          version,
+          modernNav.filter((item) => !("link" in item) || item.link !== "/playground"),
+        ]),
+    ),
     ...Object.fromEntries(legacyArchiveVersions.map((version) => [version, legacyNav(version)])),
   },
   sidebar: {

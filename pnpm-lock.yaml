@@ -330,6 +330,9 @@ catalogs:
     vue:
       specifier: ^3.5.45
       version: 3.5.45
+    yaml:
+      specifier: ^2.9.1
+      version: 2.9.1
   docs:
     '@codemirror/lang-css':
       specifier: ^6.3.1
@@ -706,6 +709,9 @@ importers:
       markdownlint-cli2:
         specifier: catalog:docs
         version: 0.24.2(supports-color@7.2.0)
+      mdast-util-from-markdown:
+        specifier: 'catalog:'
+        version: 2.1.0(supports-color@7.2.0)
       mermaid:
         specifier: catalog:docs
         version: 12.3.0
@@ -742,6 +748,9 @@ importers:
       vue:
         specifier: 'catalog:'
         version: 3.5.45(typescript@6.0.3)
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
 
   emitters/html:
     dependencies:
