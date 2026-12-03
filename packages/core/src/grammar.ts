@@ -48,15 +48,14 @@ import {
   POUND_CHAR,
   BRACKET_OPEN_CHAR,
   BRACKET_CLOSE_CHAR,
-  CARRIAGE_RETURN_CHAR,
-  LINE_FEED_CHAR,
 } from "@cssdoc/regex";
 
-import { blockSourceRange, collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
+import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration, type CssDocTagDefinition } from "./configuration.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { requiredCapture } from "./grammar-captures.ts";
+import { applyExampleBlock } from "./grammar-examples.ts";
 import type { DocModifier, ParsedDoc } from "./grammar-model.ts";
 import { parseStructure, parseStructureVariants, splitStructureBody } from "./grammar-structure.ts";
 import { isCssIdentifier } from "./identifier.ts";
@@ -98,20 +97,6 @@ const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 const WHITESPACE: RegExp = /\s/u;
 /** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
-/** Parses an example header with labels and privacy metadata. */
-const HEADER =
-  /^[ \t]*(?:(?:(?<labels>[a-z0-9]+(?:-[a-z0-9]+)*(?:[ \t]*,[ \t]*[a-z0-9]+(?:-[a-z0-9]+)*)*)(?:[ \t]+\{@private\})?|\{@private\})[ \t]*)?$/u as NamedRegExp<
-    LocalCaptureNames["grammar.HEADER"]
-  >;
-/**
- * Check whether an example header contains valid labels and privacy metadata.
- *
- * @param header - The text between `@example` and its divider.
- * @returns Whether the header conforms to the example grammar.
- */
-export function isExampleHeader(header: string): boolean {
-  return HEADER.test(header);
-}
 /** Matches a complete selector token at an argument start. */
 const SELECTOR: RegExp = new RegExp(`^(?:${CSSDOC_SELECTOR_TOKEN.source})`, "u");
 /** Detects punctuation that begins a selector token. */
@@ -412,7 +397,7 @@ function applySupportedDocBlock(
   }
   if (definition.syntaxKind === "inline") return false;
   if (definition.canonicalName === "example") {
-    applyExampleBlock(doc, block, tag, raw, configuration);
+    applyExampleBlock(doc, block, tag.tagName, raw, configuration);
     return false;
   }
   applyProseBlock(doc, block, tag, body, ownership, parse, configuration);
@@ -576,100 +561,6 @@ function isPrivateRecordBlock(block: DocCommentBlock): boolean {
       tag.nameEnd === tag.end - 1 &&
       (header[tag.start - 1] === " " || header[tag.start - 1] === "\t") &&
       (tag.end === header.length || header[tag.end] === " " || header[tag.end] === "\t"),
-  );
-}
-
-/** Associates parsed labels with the next example entry. */
-function storeExampleLabels(doc: ParsedDoc, labels: string): void {
-  (doc.exampleLabels ??= {})[doc.examples.length] = [
-    ...new Set(labels.split(",").map((label) => label.trim())),
-  ];
-}
-
-/** Stores an example body and its source span. */
-function appendStructuredExample(
-  doc: ParsedDoc,
-  block: DocCommentBlock,
-  raw: string,
-  proseStart: number,
-  firstLineLength: number,
-  firstLineEnd: number,
-): void {
-  let bodyEnd = block.text.length;
-  if (block.text.endsWith(CARRIAGE_RETURN_CHAR)) {
-    const last = blockSourceRange(block, bodyEnd - 1, bodyEnd);
-    if (raw[last.end] === LINE_FEED_CHAR) bodyEnd--;
-  }
-  let bodyStart = proseStart;
-  if (bodyStart === firstLineLength && firstLineEnd >= 0 && bodyStart < bodyEnd) {
-    const ending = FIRST_LINE_END.exec(block.text.slice(bodyStart));
-    if (ending?.index === 0) bodyStart += Math.min(ending[0].length, bodyEnd - bodyStart);
-  }
-  (doc.exampleSpans ??= {})[doc.examples.length] = blockSourceRange(block, bodyStart, bodyEnd);
-  doc.examples.push(block.text.slice(bodyStart, bodyEnd));
-}
-
-/** Parses labels and privacy metadata from an example header. */
-function exampleHeaderLabels(
-  header: string,
-  configuration: CssDocConfiguration,
-): string | undefined {
-  let labelHeader = header;
-  for (const metadata of scanInlineMetadata(header, configuration).toReversed()) {
-    if (!metadata.metadata?.parents.includes("example") || !metadata.closed) continue;
-    labelHeader = `${labelHeader.slice(0, metadata.start)} ${labelHeader.slice(metadata.end)}`;
-  }
-  return HEADER.exec(labelHeader)?.groups?.labels;
-}
-
-/** Parses labels and privacy metadata from an example header. */
-function parseExampleHeader(
-  block: DocCommentBlock,
-  tag: SupportedBlockTag,
-  configuration: CssDocConfiguration,
-): {
-  firstLine: string;
-  firstLineEnd: number;
-  proseStart: number | undefined;
-  header: string;
-  labels?: string;
-} {
-  const firstLineEnd = block.text.search(FIRST_LINE_END);
-  let firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
-  if (firstLineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) {
-    firstLine = firstLine.slice(0, -1);
-  }
-  const proseStart = block.header?.proseStart;
-  const header = firstLine.slice(tag.tagName.length + 1, block.header?.dividerStart);
-  const labels = exampleHeaderLabels(header, configuration);
-  return {
-    firstLine,
-    firstLineEnd,
-    proseStart,
-    header,
-    ...(labels ? { labels } : {}),
-  };
-}
-
-/** Parses and stores an example block and its metadata. */
-function applyExampleBlock(
-  doc: ParsedDoc,
-  block: DocCommentBlock,
-  tag: SupportedBlockTag,
-  raw: string,
-  configuration: CssDocConfiguration,
-): void {
-  const parsed = parseExampleHeader(block, tag, configuration);
-  if (parsed.proseStart === undefined) return;
-  if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
-  if (parsed.labels) storeExampleLabels(doc, parsed.labels);
-  appendStructuredExample(
-    doc,
-    block,
-    raw,
-    parsed.proseStart,
-    parsed.firstLine.length,
-    parsed.firstLineEnd,
   );
 }
 
@@ -1203,3 +1094,5 @@ export type {
   DocSurfaceDeclaration,
   ParsedDoc,
 } from "./grammar-model.ts";
+
+export { isExampleHeader } from "./grammar-examples.ts";
