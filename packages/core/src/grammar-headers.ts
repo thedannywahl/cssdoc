@@ -220,6 +220,15 @@ export function splitPartArg(
   /** Description after the separator, when supplied. */
   description?: string;
 } {
+  const { selector, name, description } = parsePartArg(rest, configuration);
+  return { selector, name, description };
+}
+
+/** Parses a part header while retaining an explicit documentation name. */
+export function parsePartArg(
+  rest: string,
+  configuration?: CssDocConfiguration,
+): { selector: string; name: string; description?: string; explicitName?: string } {
   const named = selectorDocumentationName(rest, configuration);
   const { query: selector, description: parsedDescription } = splitQuery(named.text);
   const description = parsedDescription || undefined;
@@ -228,6 +237,7 @@ export function splitPartArg(
     selector,
     name: named.name ?? deriveSelectorName(finalSeg),
     description,
+    ...(named.name === undefined ? {} : { explicitName: named.name }),
   };
 }
 

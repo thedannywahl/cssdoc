@@ -62,7 +62,13 @@ export interface DocModifier {
 /** An authored selector annotation, retained even when documentation names repeat. */
 export type DocSurfaceDeclaration =
   | { kind: "modifier"; name: string; selector: string; documentation: DocModifier }
-  | { kind: "part" | "wrapper"; name: string; selector: string; description: string };
+  | {
+      kind: "part" | "wrapper";
+      name: string;
+      selector: string;
+      description: string;
+      explicitName?: string;
+    };
 
 /** An authored conditional-support tag (`@container`/`@supports`/`@media`). */
 export interface DocCondition {

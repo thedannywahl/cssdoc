@@ -1,5 +1,5 @@
-import type { parseDocComment } from "@cssdoc/core";
 import {
+  type parseDocComment,
   type CssDocConfiguration,
   type CssDocTagDefinition,
   type DocCommentBlock,
@@ -11,7 +11,7 @@ import {
   scanSelectorHeaderMetadata,
   scanInlineTagCandidatesOutsideCode,
   splitModifierArg,
-  splitPartArg,
+  splitAstPartArg,
 } from "@cssdoc/core";
 import { COMMENT_LINE_PREFIX, LINE_ENDING, type NamedRegExp } from "@cssdoc/regex";
 
@@ -43,7 +43,7 @@ function recordAuthoredTagLine(
     recordFirstTagLine(modifierLines, name, span);
     return;
   }
-  const { name } = splitPartArg(argument.trimStart());
+  const { name } = splitAstPartArg(argument.trimStart());
   recordFirstTagLine(partLines, name, span);
 }
 

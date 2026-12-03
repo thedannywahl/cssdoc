@@ -1,18 +1,16 @@
-import { splitPartArg } from "@cssdoc/core";
+import { splitAstPartArg } from "@cssdoc/core";
+import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
   validateSelectorMemberSubject,
   type CssDocIndex,
   type RecordInfo,
 } from "@cssdoc/index";
-import { AT_CHAR, CSSDOC_FINAL_COMPOUND, DOT_CHAR } from "@cssdoc/regex";
+import { AT_CHAR, DOT_CHAR } from "@cssdoc/regex";
 
 import type { Diagnostic, ResolvedNaming } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { matchesSelectorDefinition } from "./selector-matching.ts";
-
-/** Reuses the shared final-compound selector pattern. */
-const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -20,7 +18,7 @@ const TERMINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
   const selector = `${DOT_CHAR}${name}`;
   const covered = [...info.authoredParts.values()].some(
-    (authored) => (TERMINAL_COMPOUND.exec(authored)?.[1] ?? authored) === selector,
+    (authored) => matchSelectorSubject(selector, [authored], "part") === "found",
   );
   if (covered) return undefined;
   return warn({
@@ -59,12 +57,21 @@ function authoredPartDeclarations(info: RecordInfo) {
     (tag) => tag.canonicalName === "part" && tag.known && tag.enabled,
   );
   return tags
-    ? tags.map((tag) => ({ ...splitPartArg(tag.argument), span: tag.span }))
+    ? tags.map((tag) => ({ ...splitAstPartArg(tag.argument), span: tag.span }))
     : [...info.authoredParts].map(([name, selector]) => ({
         name,
         selector,
         span: info.authoredPartLines.get(name),
       }));
+}
+
+/** Matches an authored subject against source selectors or legacy selector text. */
+function partSelectorDefined(info: RecordInfo, selector: string): boolean {
+  return (
+    (info.selectorSources !== undefined &&
+      matchSelectorSubject(selector, info.selectorSources, "part") === "found") ||
+    matchesSelectorDefinition(info.selectorText, selector)
+  );
 }
 
 /** Reports authored part selectors absent from the record's CSS. */
@@ -86,7 +93,7 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
       );
       continue;
     }
-    if (matchesSelectorDefinition(info.selectorText, selector)) continue;
+    if (partSelectorDefined(info, selector)) continue;
     result.push(
       warn({
         aspect: "part",

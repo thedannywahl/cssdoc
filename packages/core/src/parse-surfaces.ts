@@ -13,7 +13,6 @@ import type { InlineCommentMode } from "./configuration.ts";
 import {
   deriveSelectorName,
   splitModifierArg,
-  splitPartArg,
   type DocModifier,
   type ParsedDoc,
 } from "./grammar.ts";
@@ -28,6 +27,7 @@ import type {
 } from "./model.ts";
 import type { ModifierMatcher } from "./modifier.ts";
 import { requiredCapture, unquote, type Collected } from "./parse-collectors.ts";
+import { selectorPartName } from "./part-identity.ts";
 import { parseCssDocPropertyName } from "./property-name.ts";
 import { queryKey, supportsKey } from "./query-normalization.ts";
 import { parseReference } from "./reference.ts";
@@ -301,7 +301,7 @@ function mergePartDescription(
   inlineMode: InlineCommentMode,
   matchSurface: SelectorSubjectMatcher,
 ): void {
-  const derivedName = selector ? splitPartArg(selector).name : part;
+  const derivedName = selector ? selectorPartName(selector) : part;
   const existing = acc.parts.get(derivedName);
   if (derivedName !== part && acc.parts.has(part)) return;
   const subject = selector ?? `.${part}`;

@@ -55,9 +55,9 @@ import {
   DESCRIPTION_MARKER,
   isSeparatedHeaderMetadata,
   modifierHeader,
+  parsePartArg,
   removeHeaderMetadata,
   splitModifierArg,
-  splitPartArg,
   splitQuery,
 } from "./grammar-headers.ts";
 import type { ParsedDoc } from "./grammar-model.ts";
@@ -486,8 +486,14 @@ function applyPartDescription(
   rest: string,
   configuration: CssDocConfiguration,
 ): void {
-  const { name, selector, description } = splitPartArg(rest, configuration);
-  doc.surfaceDeclarations.push({ kind, name, selector, description: description ?? "" });
+  const { name, selector, description, explicitName } = parsePartArg(rest, configuration);
+  doc.surfaceDeclarations.push({
+    kind,
+    name,
+    selector,
+    description: description ?? "",
+    ...(explicitName === undefined ? {} : { explicitName }),
+  });
   descriptions.set(name, description ?? "");
   if (selector !== `${DOT_CHAR}${name}`) selectors.set(name, selector);
 }

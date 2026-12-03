@@ -94,6 +94,40 @@ test("@part class selectors match CSS identifiers with equivalent escapes", () =
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
+test.each([
+  [".card__icon:hover", ".card__icon:hover", "card__icon"],
+  [".card__icon.is-on", ".card__icon.is-on", "card__icon"],
+  [".card > .card__icon:hover", ".card > .card__icon:hover", "card__icon"],
+  [".card__icon:hover {@as glyph}", ".card__icon:hover", "glyph"],
+  [String.raw`.\63 ard__icon:hover`, ".card__icon:hover", "card__icon"],
+])("@part %s uses the final compound's CSS class identity", (authored, selector, name) => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part ${authored} - The icon.
+ */
+.card {}
+${selector} {}`);
+  const { parts } = indexed.records[0].entry;
+  expect(parts).toContainEqual(expect.objectContaining({ name, description: "The icon." }));
+  expect(parts).not.toContainEqual(expect.objectContaining({ name: "card__icon:hover" }));
+  expect(
+    lintModel(indexed).filter(
+      ({ rule, tag }) =>
+        tag === "part" && ["surface-not-found", "undocumented-surface"].includes(rule),
+    ),
+  ).toEqual([]);
+});
+
+test("a compound part declaration covers its CSS-derived class without prose", () => {
+  const indexed = createIndex(`/** @component card - A card.
+ * @part .card__icon:hover
+ */
+.card {}
+.card__icon:hover {}`);
+  expect(
+    lintModel(indexed).filter(({ rule, tag }) => rule === "undocumented-surface" && tag === "part"),
+  ).toEqual([]);
+});
+
 test("@part host selectors match CSS with equivalent functional spacing", () => {
   const indexed = createIndex(`/** @component card - A card.
  * @part :host(.icon) {@as host-icon} - The host icon.

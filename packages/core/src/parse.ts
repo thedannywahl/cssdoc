@@ -56,6 +56,7 @@ import {
 import { segmentCssDocRecords } from "./record-segments.ts";
 import {
   createSelectorSubjectMatcher,
+  matchSelectorSubject,
   selectorKey,
   type SelectorSubjectMatcher,
 } from "./selector-normalization.ts";
@@ -280,6 +281,33 @@ function conflictsWithStructure(
 }
 
 /** Checks a claimed name against an existing CSS-derived surface. */
+function conflictsWithPartSelector(
+  existingSelector: string,
+  identities: ReadonlySet<string>,
+): boolean {
+  return [...identities].some(
+    (identity) => matchSelectorSubject(existingSelector, [identity], "part") !== "found",
+  );
+}
+
+/** Returns the existing CSS selector for a claimed modifier or part name. */
+function namedSurfaceSelector(
+  first: DocSurfaceDeclaration,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): string | undefined {
+  if (first.kind === "modifier") {
+    const existing = acc.modifiers.get(matcher.normalizeMember(first.name));
+    return existing && (existing.selector ?? matcher.selectorFor(existing.name));
+  }
+  if (first.kind === "part") {
+    const existing = acc.parts.get(first.name);
+    return existing && (existing.selector ?? `.${existing.name}`);
+  }
+  return undefined;
+}
+
+/** Checks a claimed name against an existing CSS-derived surface. */
 function conflictsWithNamedSurface(
   first: DocSurfaceDeclaration,
   identities: ReadonlySet<string>,
@@ -289,17 +317,11 @@ function conflictsWithNamedSurface(
   matchSurface: SelectorSubjectMatcher,
 ): boolean {
   if (first.kind === "wrapper") return conflictsWithStructure(first, identities, doc, matchSurface);
-  const existing =
-    first.kind === "modifier"
-      ? acc.modifiers.get(matcher.normalizeMember(first.name))
-      : first.kind === "part"
-        ? acc.parts.get(first.name)
-        : undefined;
-  const existingSelector =
-    existing &&
-    (existing.selector ??
-      (first.kind === "modifier" ? matcher.selectorFor(existing.name) : `.${existing.name}`));
+  const existingSelector = namedSurfaceSelector(first, acc, matcher);
   const existingKey = existingSelector ? selectorKey(existingSelector, first.kind) : undefined;
+  if (first.kind === "part" && existingSelector) {
+    return conflictsWithPartSelector(existingSelector, identities);
+  }
   return (
     existingKey?.status === "valid" &&
     [...identities].some((identity) => identity !== existingKey.key)

@@ -41,14 +41,16 @@ key in the model) follows these rules:
 | Authored tag                                       | Stored name | Stored selector                |
 | -------------------------------------------------- | ----------- | ------------------------------ |
 | `@part .item — <desc>`                             | `item`      | _(class; selector is `.item`)_ |
+| `@part .item:hover — <desc>`                       | `item`      | `.item:hover`                  |
+| `@part .item.is-active — <desc>`                   | `item`      | `.item.is-active`              |
 | `@part [data-slot="action"] — <desc>`              | `data-slot` | `[data-slot="action"]`         |
 | `@part #dismiss — <desc>`                          | `dismiss`   | `#dismiss`                     |
 | `@part :host — <desc>`                             | `host`      | `:host`                        |
 | `@part [data-slot="action"] {@as action} — <desc>` | `action`    | `[data-slot="action"]`         |
 
 The last form uses `{@as action}` to override the documentation name without changing the selector.
-Pseudos that already have dedicated tags (`@pseudo`, `@cssstate`, `@csspart`) are
-excluded; `:host` and `:host-context(…)` are the only pseudo-class forms `@part` accepts.
+For a selector whose final compound contains classes, the first class supplies the part name; pseudo
+classes and later state classes don't become part of that name.
 
 The `surface-not-found` lint rule checks the stored selector (not the derived name) against the
 stylesheet, so `@part [data-slot="action"]` needs a matching selector in the record's CSS.
