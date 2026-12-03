@@ -175,6 +175,19 @@ test("parses and highlights only comment directives, excluding their reasons", (
   ]);
 });
 
+test("directives accept asterisks in reasons without consuming following comments", () => {
+  const source = [
+    "/* cssdoc-disable-next-line missing-summary - generated * content **/ ",
+    ".card {}",
+    "/* cssdoc-enable */",
+  ].join("\n");
+  expect(parseDirectives(source)).toMatchObject([
+    { kind: "disable-next-line", rules: ["missing-summary"], reason: "generated * content *" },
+    { kind: "enable", rules: null },
+  ]);
+  expect(applyDirectives([diagnostic("missing-summary", 2)], source)).toEqual([]);
+});
+
 test("keeps parenthesized rule scopes together when splitting directive entries", () => {
   const source =
     "/* cssdoc-disable undocumented-surface(modifier, part), missing-summary - explanation */";

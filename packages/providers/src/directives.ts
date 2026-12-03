@@ -65,7 +65,7 @@ const SCOPED_RULES: Readonly<
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches suppression directive comments and captures their kind and rule list. */
 const DIRECTIVE =
-  /\/\*\s*cssdoc-(?<kind>(?:disable-next-line|disable-line|disable|enable|expect-error)\b)(?<rules>[^*]*)\*\//dgu as NamedRegExp<
+  /\/\*\s*cssdoc-(?<kind>(?:disable-next-line|disable-line|disable|enable|expect-error)\b)(?<rules>(?:[^*]|\*(?!\/))*)\*\//dgu as NamedRegExp<
     LocalCaptureNames["directives.DIRECTIVE"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
