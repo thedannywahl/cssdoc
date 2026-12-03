@@ -47,6 +47,8 @@
     "postcss": "catalog:"
   },
   "devDependencies": {
+    "@cssdoc/core-018": "npm:@cssdoc/core@0.18.1",
+    "@cssdoc/core-020": "npm:@cssdoc/core@0.20.1",
     "@cssdoc/index-018": "npm:@cssdoc/index@0.18.1",
     "@cssdoc/index-020": "npm:@cssdoc/index@0.20.1",
     "@cssdoc/markdown": "workspace:*",

@@ -619,18 +619,9 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@cssdoc/core-018':
-        specifier: npm:@cssdoc/core@0.18.1
-        version: '@cssdoc/core@0.18.1'
-      '@cssdoc/core-019':
-        specifier: npm:@cssdoc/core@0.19.0
-        version: '@cssdoc/core@0.19.0'
       '@cssdoc/core-020':
         specifier: npm:@cssdoc/core@0.20.1
         version: '@cssdoc/core@0.20.1'
-      '@cssdoc/embedded-018':
-        specifier: npm:@cssdoc/embedded@0.18.1
-        version: '@cssdoc/embedded@0.18.1'
       '@cssdoc/embedded-020':
         specifier: npm:@cssdoc/embedded@0.20.1
         version: '@cssdoc/embedded@0.20.1'
@@ -640,12 +631,6 @@ importers:
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../packages/index
-      '@cssdoc/index-018':
-        specifier: npm:@cssdoc/index@0.18.1
-        version: '@cssdoc/index@0.18.1'
-      '@cssdoc/index-019':
-        specifier: npm:@cssdoc/index@0.19.0
-        version: '@cssdoc/index@0.19.0'
       '@cssdoc/index-020':
         specifier: npm:@cssdoc/index@0.20.1
         version: '@cssdoc/index@0.20.1'
@@ -655,18 +640,9 @@ importers:
       '@cssdoc/markdown':
         specifier: workspace:*
         version: link:../emitters/markdown
-      '@cssdoc/markdown-018':
-        specifier: npm:@cssdoc/markdown@0.18.1
-        version: '@cssdoc/markdown@0.18.1'
-      '@cssdoc/markdown-020':
-        specifier: npm:@cssdoc/markdown@0.20.1
-        version: '@cssdoc/markdown@0.20.1'
       '@cssdoc/providers':
         specifier: workspace:*
         version: link:../packages/providers
-      '@cssdoc/providers-018':
-        specifier: npm:@cssdoc/providers@0.18.1
-        version: '@cssdoc/providers@0.18.1'
       '@cssdoc/providers-020':
         specifier: npm:@cssdoc/providers@0.20.1
         version: '@cssdoc/providers@0.20.1'
@@ -1066,6 +1042,12 @@ importers:
         specifier: 'catalog:'
         version: 8.5.33
     devDependencies:
+      '@cssdoc/core-018':
+        specifier: npm:@cssdoc/core@0.18.1
+        version: '@cssdoc/core@0.18.1'
+      '@cssdoc/core-020':
+        specifier: npm:@cssdoc/core@0.20.1
+        version: '@cssdoc/core@0.20.1'
       '@cssdoc/index-018':
         specifier: npm:@cssdoc/index@0.18.1
         version: '@cssdoc/index@0.18.1'
@@ -2057,9 +2039,6 @@ packages:
   '@cssdoc/core@0.18.1':
     resolution: {integrity: sha512-hsg/AphwMi7PX9MVnpAHgGzSlP57SOQdg3bzFqglvyVTwtAmCqeUVWshYTIO/qV00SN1956+TDWocDkkwuslLw==}
 
-  '@cssdoc/core@0.19.0':
-    resolution: {integrity: sha512-dqgVyY/rsb8g6t+dERhY9qEciKDVYLWo5TWCIqK3Xaj9AFB39AX3WdSWKpOpQ50fbWYU9Z6HLbH3+rIVmP3Jzg==}
-
   '@cssdoc/core@0.20.1':
     resolution: {integrity: sha512-a/dUJF/pBoujWQvS7DqbulXmFizv9+ZErwxz8xDmwo4oYu8ARWtbt7gkDu53CkPifC1CYaahyHOlr1QUduzMiA==}
 
@@ -2077,9 +2056,6 @@ packages:
 
   '@cssdoc/index@0.18.1':
     resolution: {integrity: sha512-qdzcPIpyIFUrXtl4qpEdx+UHrMDI6w5dDmVSyrrv0pujbCpDjImfqVFh/mNcjjgws7l0GjA/hN5elyBx/H2qsA==}
-
-  '@cssdoc/index@0.19.0':
-    resolution: {integrity: sha512-uODZhf6V1ZQ7KJrfjc9SJiwUfYwWJbcRl7Q9HPmf1MN01bnxGzLtiNzcIcvplmOToZRVOT/1glErE1c22z1TtA==}
 
   '@cssdoc/index@0.20.1':
     resolution: {integrity: sha512-qzPp6ftX8xzqkc5ITaro4KYUwVsHaKjm3Gkyd2HeimbtoJktXtdccRx4hK48wnCLYpLFB0+XEVc6V/qIU+yU4w==}
@@ -2102,17 +2078,11 @@ packages:
   '@cssdoc/providers@0.20.1':
     resolution: {integrity: sha512-pC3ZV90j6FLesUZJ14qHCMb1H0o5ijRpmL0NLFtwylk/F5byUDeofUuGcuAzWdkWipL8uOnN0iaZ92udhgtHGw==}
 
-  '@cssdoc/regex@0.19.0':
-    resolution: {integrity: sha512-U1UW2M/PIzQDjDG5zK+KWA9ebV/AqvJJrRjemy2aQXNvQLAPYPxJcaCFnvgo0P1V/JIWhiTLIBgJvmknIkU40w==}
-
   '@cssdoc/regex@0.20.1':
     resolution: {integrity: sha512-C9U0O606yM+/32/J2qYghMHrqsMi8Og0LqtwcCGBl206Fjq/unqu5Jsxnn2nicD626NWbqrc24bCc2rl6rDYKQ==}
 
   '@cssdoc/spec@0.18.1':
     resolution: {integrity: sha512-9kFOToqeYgMmPvREy97NZ/vsIWzq8vVCNwaxZEVzxGIUHh7CY98RdMY9TZLDY7hXFU/aCXeQybArIPFDTDOsmQ==}
-
-  '@cssdoc/spec@0.19.0':
-    resolution: {integrity: sha512-EgZAjE2jcTsJ5aKmc7A4W0vOzwIQadEz39U+kSw0uunRz0QM6MKak3lvad8F9o/t9/MDVQbRtb+1cEoS63V6TA==}
 
   '@cssdoc/spec@0.20.1':
     resolution: {integrity: sha512-vJqaUttSwsCt/h/jsevq0Fu2Bnaam7sIygp0V+/9iKDHp/IH0cntz2Zp/rzKB6Ujv52Xh6zgWfNGuQAodYvEeA==}
@@ -7606,13 +7576,6 @@ snapshots:
       '@cssdoc/spec': 0.18.1
       postcss: 8.5.33
 
-  '@cssdoc/core@0.19.0':
-    dependencies:
-      '@cssdoc/regex': 0.19.0
-      '@cssdoc/spec': 0.19.0
-      arkregex: 0.0.15
-      postcss: 8.5.33
-
   '@cssdoc/core@0.20.1':
     dependencies:
       '@cssdoc/regex': 0.20.1
@@ -7650,13 +7613,6 @@ snapshots:
   '@cssdoc/index@0.18.1':
     dependencies:
       '@cssdoc/core': 0.18.1
-      postcss: 8.5.33
-      postcss-value-parser: 4.2.0
-
-  '@cssdoc/index@0.19.0':
-    dependencies:
-      '@cssdoc/core': 0.19.0
-      '@cssdoc/regex': 0.19.0
       postcss: 8.5.33
       postcss-value-parser: 4.2.0
 
@@ -7708,19 +7664,12 @@ snapshots:
       arkregex: 0.0.15
       css-tree: 3.2.1
 
-  '@cssdoc/regex@0.19.0':
-    dependencies:
-      arkregex: 0.0.15
-      arktype: 2.2.10
-
   '@cssdoc/regex@0.20.1':
     dependencies:
       arkregex: 0.0.15
       arktype: 2.2.10
 
   '@cssdoc/spec@0.18.1': {}
-
-  '@cssdoc/spec@0.19.0': {}
 
   '@cssdoc/spec@0.20.1': {}
 

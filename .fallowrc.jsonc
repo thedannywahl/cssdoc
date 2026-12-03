@@ -126,6 +126,7 @@
     "scripts/sync-schema.d.ts",
     "plugins/stylelint/src/index.d.ts",
     "fixtures/consumers/**",
+    "fixtures/migration/0.19/runtime.js",
     // Generated, immutable release artifacts; analyze their authored sources instead.
     "docs/releases/**",
     "docs/src/snapshot/**",
@@ -797,17 +798,14 @@
           "typedoc-plugin-markdown",
           "typedoc-vitepress-theme",
           "@cssdoc/codemirror-020",
-          "@cssdoc/core-018",
-          "@cssdoc/core-019",
           "@cssdoc/core-020",
-          "@cssdoc/embedded-018",
           "@cssdoc/embedded-020",
-          "@cssdoc/index-018",
-          "@cssdoc/index-019",
           "@cssdoc/index-020",
-          "@cssdoc/providers-018",
           "@cssdoc/providers-020",
         ],
+      },
+      "packages/config": {
+        "ignoreDependencies": ["@cssdoc/core-018", "@cssdoc/core-020"],
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],

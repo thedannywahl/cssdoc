@@ -15,16 +15,13 @@ identical-build control to distinguish cross-build private type identities from 
 
 ## Keep release-pinned documentation inputs visible to analysis
 
-Historical playgrounds import npm aliases such as `@cssdoc/core-018`. Fallow resolves those imports
+The 0.20 playground imports npm aliases such as `@cssdoc/core-020`. Fallow resolves those imports
 to the canonical package name and can report the alias itself as unused. Keep the narrowly named
 alias exceptions in the docs workspace settings while those imports exist; don't remove the pinned
 runtimes or lower the dependency and health gates to silence that resolver limitation.
 
-Archived CSS examples are still authored documentation inputs. Give them the docs boundary and
-declare standalone banner examples as entries, just like the current examples.
-
-The 0.19 registry release didn't publish every package. Its archived playground runtime bundles
-the parser, index, embedded scanner, and providers from the `v0.19.0` source tag; don't substitute
+The 0.19 registry release didn't publish every package. The migration test fixture bundles the
+parser, index, embedded scanner, and providers from the `v0.19.0` source tag; don't substitute
 another release's providers. Its API reference, schemas, grammar, and examples also come from that
 tag.
 
