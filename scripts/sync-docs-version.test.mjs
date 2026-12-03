@@ -32,12 +32,12 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 });
 
 vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
-  snapshotRelease: vi.fn((_root, target) => {
+  snapshotRelease: vi.fn((_root, target, _release, output) => {
     mkdirSync(join(target, "playground/dist"), { recursive: true });
     writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
-    mkdirSync(join(target, "docs/reference"), { recursive: true });
-    writeFileSync(join(target, "docs/reference/index.md"), "# Frozen API\n");
-    writeFileSync(join(target, "docs/index.md"), "# Frozen current\n");
+    mkdirSync(join(output, "reference"), { recursive: true });
+    writeFileSync(join(output, "reference/index.md"), "# Frozen API\n");
+    writeFileSync(join(output, "index.md"), "# Frozen current\n");
     return Promise.resolve();
   }),
 }));
@@ -102,9 +102,10 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   expect(
     readFileSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"), "utf8"),
   ).toBe(first);
-  expect(readFileSync(join(root, "docs/releases/1.0.0/docs/reference/index.md"), "utf8")).toBe(
+  expect(readFileSync(join(root, "docs/current/reference/index.md"), "utf8")).toBe(
     "# Frozen API\n",
   );
+  expect(existsSync(join(root, "docs/releases/1.0.0/docs"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0/playground/dist/playground.js"))).toBe(true);
   await syncDocsVersion(root, "1.0.0", undefined, true);
 });
@@ -242,6 +243,7 @@ test("stable patches replace current without archiving its line or changing prev
   await syncDocsVersion(root, "0.20.2");
   expect(parseDocsVersions(readFileSync(registry, "utf8")).versions["0.20"].path).toBe("current");
   expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+  expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
 });
@@ -271,6 +273,22 @@ test("promotion refuses to overwrite an existing archive", async () => {
   expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
     "# Retained archive\n",
   );
+  expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Refusing to overwrite archive");
+});
+
+test("refuses existing stable artifacts without changing them", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  const target = join(root, "docs/releases/1.0.0");
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "retained.txt"), "keep\n");
+  await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow(
+    "Refusing to overwrite stable release artifacts",
+  );
+  expect(readFileSync(join(target, "retained.txt"), "utf8")).toBe("keep\n");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
 
 test("a registry write failure restores the previous current tree and removes the new archive", async () => {

@@ -80,8 +80,9 @@ If publication succeeds but tag synchronization fails, rerun
 newer `next` versions before making changes and verifies each package afterward.
 
 `docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
-Stable releases also retain their guides, generated API, navigation, and a self-contained playground
-under `docs/releases/<release>/`. The playground bundles the candidate before publication, so archiving doesn't
+Stable releases retain a self-contained playground under `docs/releases/<release>/`; their guides,
+generated API, and navigation are staged directly into `docs/current/`. The playground bundles the
+candidate before publication, so archiving doesn't
 depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
 Examples are inlined into the guides and bundled into the playground rather than copied separately.
 These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
@@ -91,7 +92,7 @@ without changing the registry or release artifacts.
 An untagged preview already listed in the registry can be cut at that same version: the release
 hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
 snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
-Promotion copies the frozen release docs into `docs/current/` and archives the previous current tree.
+Promotion moves the staged release docs into `docs/current/` and archives the previous current tree.
 Stable patches replace `docs/current/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
 

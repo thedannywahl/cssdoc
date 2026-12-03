@@ -44,34 +44,52 @@ export async function syncDocsVersion(
     model: `${JSON.stringify(cssDocSchema, null, 2)}\n`,
   };
   if (resume) {
-    const active = docsReleaseEntry(state, version);
-    if (active?.release !== version || (npmTag !== undefined && active.npmTag !== npmTag)) {
-      throw new Error(`Cannot resume an unprepared release ${version}`);
-    }
-    assertResumeTag(root, version);
+    assertPreparedResume(root, state, version, npmTag);
     verifySnapshot(target, schemas, !channel.prerelease);
     return;
   }
   const { next, preparedPreview } = prepareDocsRelease(root, state, version, npmTag);
   const stable = !channel.prerelease;
   const key = stable ? next.latest : next.next!;
-  await captureSnapshot(root, version, key, schemas, stable, preparedPreview);
+  const docsStaging = mkdtempSync(join(root, "docs/.snapshot-"));
+  const stagedDocs = stable ? join(docsStaging, "current") : undefined;
+  let capturedStable = false;
+  let registryCommitted = false;
   const writeRegistry = () => {
-    const temporary = mkdtempSync(join(dirname(registry), ".registry-"));
-    try {
-      const file = join(temporary, "versions.jsonc");
-      writeFileSync(file, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
-      renameSync(file, registry);
-    } finally {
-      rmSync(temporary, { recursive: true, force: true });
-    }
+    const file = join(docsStaging, "versions.jsonc");
+    writeFileSync(file, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
+    renameSync(file, registry);
+    registryCommitted = true;
   };
-  const archiveKey = state.latest === next.latest ? undefined : state.latest;
-  if (stable) {
-    promoteDocs(root, target, archiveKey, writeRegistry);
-  } else {
-    writeRegistry();
+  try {
+    await captureSnapshot(root, version, key, schemas, stable, preparedPreview, stagedDocs);
+    capturedStable = stable;
+    const archiveKey = state.latest === next.latest ? undefined : state.latest;
+    if (stagedDocs) {
+      promoteDocs(root, stagedDocs, archiveKey, writeRegistry);
+    } else {
+      writeRegistry();
+    }
+  } catch (error) {
+    if (capturedStable && !registryCommitted) rmSync(target, { recursive: true, force: true });
+    throw error;
+  } finally {
+    rmSync(docsStaging, { recursive: true, force: true });
   }
+}
+
+/** Only the prepared, tagged release may use its existing artifacts. */
+function assertPreparedResume(
+  root: string,
+  state: ReturnType<typeof parseDocsVersions>,
+  version: string,
+  npmTag?: string,
+): void {
+  const active = docsReleaseEntry(state, version);
+  if (active?.release !== version || (npmTag !== undefined && active.npmTag !== npmTag)) {
+    throw new Error(`Cannot resume an unprepared release ${version}`);
+  }
+  assertResumeTag(root, version);
 }
 
 /** Reuses a prepared preview only when its release tag doesn't exist. */
@@ -105,10 +123,12 @@ async function captureSnapshot(
   schemas: Record<string, string>,
   stable: boolean,
   preparedPreview: boolean,
+  stagedDocs: string | undefined,
 ): Promise<void> {
   const releases = join(root, "docs/releases");
   const target = join(releases, version);
   if (existsSync(target)) {
+    if (stable) throw new Error(`Refusing to overwrite stable release artifacts in ${target}`);
     if (preparedPreview) refreshPreviewSnapshot(target, schemas);
     else verifySnapshot(target, schemas, stable);
     return;
@@ -121,8 +141,9 @@ async function captureSnapshot(
       writeFileSync(join(staging, "snapshot", `${name}.schema.json`), content);
     }
     if (stable) {
+      if (!stagedDocs) throw new Error("Missing staged documentation path");
       const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
-      await snapshotRelease(root, staging, { key, version });
+      await snapshotRelease(root, staging, { key, version }, stagedDocs);
     }
     renameSync(staging, target);
   } finally {
@@ -200,7 +221,7 @@ function promoteDocs(
   const previous = join(staging, "previous");
   let committed = false;
   try {
-    cpSync(join(snapshot, "docs"), replacement, { recursive: true });
+    renameSync(snapshot, replacement);
     renameSync(current, previous);
     try {
       renameSync(replacement, current);

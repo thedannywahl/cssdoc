@@ -206,7 +206,7 @@ test("builds a self-contained release playground and freezes API, reference data
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
   try {
-    await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" });
+    await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" }, join(target, "docs"));
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
     expect(read("docs/guide/playground.md")).toContain('<CssdocPlayground version="1.0" />');

@@ -18,10 +18,10 @@ export async function snapshotRelease(
   root: string,
   target: string,
   release: { key: string; version: string },
+  output: string,
 ): Promise<void> {
   const docs = join(root, "docs");
   execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
-  const output = join(target, "docs");
   cpSync(join(docs, "next"), output, { recursive: true });
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
