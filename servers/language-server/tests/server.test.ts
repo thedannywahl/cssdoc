@@ -242,6 +242,14 @@ test("content refresh skips discovery while a queued watched change still discov
   }
 });
 
+async function notifyWatchedChange(
+  client: ReturnType<typeof createMessageConnection>,
+  uri: string,
+): Promise<void> {
+  await client.sendNotification("workspace/didChangeWatchedFiles", { changes: [{ uri, type: 2 }] });
+  await delay(400);
+}
+
 test("saving unrelated documents skips discovery but sources and providers refresh", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-save-discovery-"));
   const configPath = join(dir, "cssdoc.json");
@@ -278,6 +286,10 @@ test("saving unrelated documents skips discovery but sources and providers refre
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: unrelated } });
     await delay(400);
     expect(discover).not.toHaveBeenCalled();
+    resolve.mockClear();
+    await notifyWatchedChange(client, unrelated);
+    expect(discover).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
 
     const text = "/** @component card */ .card {}";
     writeFileSync(newPath, text);
@@ -306,9 +318,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
       expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );
     resolve.mockClear();
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: providerUri, type: 2 }],
-    });
+    await notifyWatchedChange(client, providerUri);
     await vi.waitFor(() =>
       expect(resolve).toHaveBeenCalledWith(
         expect.objectContaining({ filePath: configPath }),

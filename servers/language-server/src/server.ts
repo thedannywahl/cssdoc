@@ -358,23 +358,34 @@ class LanguageServer {
   }
 
   private readonly watchedFilesChanged = (event: DidChangeWatchedFilesParams): void => {
-    const paths = event.changes.flatMap(({ uri }) => {
+    const context = this.watchChangeContext();
+    const changes = event.changes.filter(({ uri }) => {
+      const path = fsPathOf(uri);
+      return path
+        ? this.cssPaths.includes(path) ||
+            mayBeConfig(context, path) ||
+            mayBeProjectSource(context, path) ||
+            mayBeProvider(context, path)
+        : uri.endsWith(".json") || uri.endsWith(".jsonc");
+    });
+    if (changes.length === 0) return;
+    const paths = changes.flatMap(({ uri }) => {
       const path = fsPathOf(uri);
       return path ? [path] : [];
     });
     const configChanged =
-      paths.some((path) => mayBeConfig(this.watchChangeContext(), path)) ||
-      event.changes.some(
+      paths.some((path) => mayBeConfig(context, path)) ||
+      changes.some(
         ({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")),
       );
     const scopedConfigChange =
       configChanged &&
-      event.changes.every(({ uri, type }) => {
+      changes.every(({ uri, type }) => {
         const path = fsPathOf(uri);
         return (
           path !== undefined &&
           type === FileChangeType.Changed &&
-          canRefreshConfigScope(this.watchChangeContext(), path)
+          canRefreshConfigScope(context, path)
         );
       });
     if (configChanged) this.configFiles.clear();
