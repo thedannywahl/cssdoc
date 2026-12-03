@@ -4,7 +4,7 @@ import { LINE_ENDING as REGEX_LINE_ENDING } from "@cssdoc/regex";
 import type { LspPosition, LspRange } from "./types.ts";
 
 /** Converts a document offset into a zero-based LSP position. */
-export function positionAt(text: string, offset: number): LspPosition {
+function positionAt(text: string, offset: number): LspPosition {
   const LINE_ENDING: RegExp = new RegExp(REGEX_LINE_ENDING, "gu");
   const upto = text.slice(0, offset).split(LINE_ENDING);
   return { line: upto.length - 1, character: upto.at(-1)!.length };
