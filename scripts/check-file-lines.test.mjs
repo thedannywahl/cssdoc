@@ -51,6 +51,16 @@ test("handles Vue v-for expressions and their comments", () => {
   expect(sourceSuppressions("fixture.vue", directive)).toHaveLength(1);
 });
 
+test("finds Vue CSS comments embedded in selectors and declaration values", () => {
+  const source = `<style>
+    .example /* eslint-disable max-lines */ .child {
+      color: rgb(0 /* oxlint-disable max-lines */, 0, 0);
+      content: "/* fallow-ignore-file */";
+    }
+  </style>`;
+  expect(sourceSuppressions("fixture.vue", source)).toHaveLength(2);
+});
+
 test("fails closed for unsupported Vue blocks containing candidate directives", () => {
   expect(() =>
     sourceSuppressions("fixture.vue", '<style lang="scss">// eslint-disable max-lines</style>'),

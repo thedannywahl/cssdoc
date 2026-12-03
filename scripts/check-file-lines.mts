@@ -10,6 +10,7 @@ import {
   type ElementNode,
   type TemplateChildNode,
 } from "@vue/compiler-dom";
+import { tokenize, tokenTypes } from "css-tree";
 import { parseSync } from "oxc-parser";
 import { parse as parseCss } from "postcss";
 
@@ -147,9 +148,12 @@ function vueStyleSuppressions(path: string, body: string, lang: string | undefin
   if (lang && lang !== "css") {
     throw new Error(`${path}: unsupported Vue style language ${lang}.`);
   }
+  parseCss(body, { from: path });
   const comments: string[] = [];
-  parseCss(body, { from: path }).walkComments((comment) => {
-    if (forbiddenSuppression(comment.text)) comments.push(comment.text);
+  tokenize(body, (type, start, end) => {
+    if (type !== tokenTypes.Comment) return;
+    const comment = body.slice(start + 2, end - 2);
+    if (forbiddenSuppression(comment)) comments.push(comment);
   });
   return comments;
 }

@@ -501,6 +501,9 @@ importers:
       '@fallow-cli/fallow-cov':
         specifier: catalog:root
         version: 0.5.2
+      '@types/css-tree':
+        specifier: 'catalog:'
+        version: 3.2.0
       '@types/picomatch':
         specifier: catalog:root
         version: 4.0.3
@@ -525,6 +528,9 @@ importers:
       changelogen:
         specifier: catalog:root
         version: 0.6.2(magicast@0.5.5)
+      css-tree:
+        specifier: 'catalog:'
+        version: 3.2.1
       diff-cover-js:
         specifier: catalog:root
         version: 0.3.1
@@ -6633,10 +6639,6 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
-  source-map-js@1.2.2:
-    resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
-    engines: {node: '>=0.10.0'}
-
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
     engines: {node: '>=6.0.0'}
@@ -10135,7 +10137,7 @@ snapshots:
   css-tree@3.2.1:
     dependencies:
       mdn-data: 2.27.1
-      source-map-js: 1.2.2
+      source-map-js: 1.2.4
 
   csstype@3.2.3: {}
 
@@ -12272,8 +12274,6 @@ snapshots:
   slash@5.1.0: {}
 
   smol-toml@1.9.1: {}
-
-  source-map-js@1.2.2: {}
 
   source-map-js@1.2.4: {}
 
