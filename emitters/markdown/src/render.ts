@@ -386,7 +386,7 @@ function annotationSection(
       fragments.annotations.push(
         ...table(
           ["Ref", "Annotation"],
-          annotations.map((a) => [`\`${a.ref}\``, cell(a.text.replaceAll("\n", "<br>"))]),
+          annotations.map((a) => [`\`${a.ref}\``, cell(a.text).replaceAll("\n", "<br>")]),
         ),
       );
     }

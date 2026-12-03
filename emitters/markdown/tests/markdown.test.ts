@@ -69,6 +69,16 @@ test("renders related and token prose links in lists and token tables", () => {
   }
 });
 
+test("renders annotation line breaks without interpreting authored HTML", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @annotation 1 - First <tag>
+ * Second line.
+ */ .card {}`);
+  const page = renderEntry(entry, { includeAnnotations: true });
+  expect(page).toContain("First &lt;tag><br>Second line.");
+  expect(page).not.toContain("&lt;br>");
+});
+
 test("safe Markdown preserves web and email autolinks without allowing HTML or unsafe links", async () => {
   const text =
     "<https://example.com/guide> <person@example.com> <javascript:alert> <img src=x> {{danger}}";
