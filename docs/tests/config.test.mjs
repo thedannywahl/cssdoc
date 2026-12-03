@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { MarkdownExit } from "markdown-exit";
 import { expect, test, vi } from "vite-plus/test";
@@ -24,6 +26,21 @@ test("the site disables live announcements for version banners", () => {
 
 test("the docs build checks dead links", () => {
   expect(config.ignoreDeadLinks).toBe(false);
+});
+
+test("the completed build enforces the site budget and reports large pages", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-site-config-"));
+  const logger = { info: vi.fn(), warn: vi.fn() };
+  try {
+    const page = join(outDir, "index.html");
+    writeFileSync(page, "x".repeat(60_001));
+    await config.buildEnd({ outDir, logger });
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("60000-byte guideline"));
+    truncateSync(page, 200_000_001);
+    await expect(config.buildEnd({ outDir, logger })).rejects.toThrow("budget");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("the site head includes each light and dark favicon variant", () => {

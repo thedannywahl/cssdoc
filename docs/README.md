@@ -55,3 +55,5 @@ the release-owned trees or registry. For live-doc fixes and release steps, see
 The client bundle check enforces raw and compressed limits, with separate caps for large search,
 reference, and vendor payloads. If a build exceeds a cap, inspect the named chunk and reduce or
 split it rather than raising the cap without measuring the result.
+The full site has a 200 MB uncompressed limit. HTML pages over 60 KB are reported as guidance,
+not rejected. If the site approaches its limit, review the oldest archive before removing a line.

@@ -19,6 +19,7 @@ import {
 } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
+import { checkSiteBudget } from "./plugins/site-budget/index.js";
 import { docsVersionPath } from "./versions/version-registry.ts";
 import { docsVersions } from "./versions/versions-node.ts";
 
@@ -90,6 +91,14 @@ const config: VitepressConfigInterface & {
         latest: key === docsVersions.latest,
       })),
     );
+    const { bytes, oversizedPages, largestPage } = checkSiteBudget(siteConfig.outDir);
+    siteConfig.logger.info(`Site output: ${bytes} bytes (limit: 200000000 bytes).`);
+    if (largestPage) {
+      siteConfig.logger.warn(
+        `${oversizedPages} HTML pages exceed the 60000-byte guideline; ` +
+          `largest: ${largestPage.path} (${largestPage.bytes} bytes).`,
+      );
+    }
   },
   themeConfig,
 };
