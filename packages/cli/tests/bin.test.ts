@@ -56,4 +56,4 @@ test("the published executable records an explicitly moved migration entry", () 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 30_000);

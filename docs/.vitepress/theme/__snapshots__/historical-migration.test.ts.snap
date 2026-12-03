@@ -77,10 +77,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -260,10 +260,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -443,10 +443,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -626,10 +626,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -809,10 +809,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 
@@ -992,10 +992,10 @@ flowchart TD
 
 ## Custom properties
 
-| Property | Type | Default | Description |
+| Property | Type | Initial value | Description |
 | --- | --- | --- | --- |
-| \`--tabs-active-color\` | \`<color>\` | — | Foreground colour for the selected tab. |
-| \`--tabs-gap\` | \`<length>\` | — | Space between the tabs. |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
 
 ## CSS scopes
 

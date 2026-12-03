@@ -875,15 +875,15 @@ test("inlay hint requests return only hints within the requested range", async (
           uri,
           languageId: "html",
           version: 1,
-          text: "var(--button-color)\nvar(--button-color)\n",
+          text: "<style>\n.a { color: var(--button-color); }\n.b { color: var(--button-color); }\n</style>",
         },
       },
     });
     const reply = await request("textDocument/inlayHint", {
       textDocument: { uri },
-      range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } },
+      range: { start: { line: 2, character: 0 }, end: { line: 3, character: 0 } },
     });
-    expect(reply.result).toMatchObject([{ position: { line: 1 } }]);
+    expect(reply.result).toMatchObject([{ position: { line: 2 } }]);
   } finally {
     server.kill();
     rmSync(fixture, { recursive: true, force: true });
