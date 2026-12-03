@@ -370,11 +370,12 @@ function matchSelectorList(
   const state: { result: SelectorSubjectMatch } = { result: "missing" };
   walk(parsed, (node) => {
     if (node.type === "PseudoClassSelector" && node.name.toLowerCase() === "not") return walk.skip;
-    if (state.result === "found" || node.type !== "Selector") return;
+    if (state.result === "found" || node.type !== "Selector") return undefined;
     const match = selectorContainsKey(node, key, kind, width);
     if (match === "found" || (match === "unavailable" && state.result === "missing")) {
       state.result = match;
     }
+    return undefined;
   });
   return state.result;
 }
