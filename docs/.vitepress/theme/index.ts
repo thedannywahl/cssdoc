@@ -8,19 +8,13 @@ import DefaultTheme from "vitepress/theme";
 import { h } from "vue";
 
 import VitePressMermaid from "../plugins/mermaid/index.vue";
-import DocArchive from "./DocArchive.vue";
-import DocNext from "./DocNext.vue";
-import HomeArchive from "./HomeArchive.vue";
-import HomeCurrent from "./HomeCurrent.vue";
-import HomeNext from "./HomeNext.vue";
+import { docsVersions } from "../versions/versions.ts";
 import VersionBanner from "./layouts/VersionBanner.vue";
-import PageArchive from "./PageArchive.vue";
-import PageNext from "./PageNext.vue";
-import { versionLayoutName } from "./version-layout.ts";
+import { versionBannerKind } from "./version-layout.ts";
 
 import "./styles/custom.css";
 
-/** Selects one of the version-specific layouts from route and frontmatter context. */
+/** Selects version-specific banners while retaining VitePress's page layout. */
 const VersionedLayout = {
   setup() {
     const { page, theme } = useData<
@@ -31,22 +25,16 @@ const VersionedLayout = {
     return () => {
       const { layout } = page.value.frontmatter;
       const { banner } = theme.value;
-      const selected = versionLayoutName(
+      const kind = versionBannerKind(
         page.value.relativePath,
         layout,
         theme.value.versioning,
+        docsVersions.next,
         banner !== undefined && banner !== false
           ? banner.rules.some((rule) => rule.id === "current-home" && rule.enabled !== false)
           : false,
       );
-      if (selected === "page-next") return h(PageNext);
-      if (selected === "doc-next") return h(DocNext);
-      if (selected === "home-next") return h(HomeNext);
-      if (selected === "home-current") return h(HomeCurrent);
-      if (selected === "page-archive") return h(PageArchive);
-      if (selected === "doc-archive") return h(DocArchive);
-      if (selected === "home-archive") return h(HomeArchive);
-      return h(VersionBanner, { kind: "current" });
+      return h(VersionBanner, { kind });
     };
   },
 };
@@ -57,12 +45,6 @@ const theme: Theme = {
   Layout: VersionedLayout,
   enhanceApp({ app, router, siteData }): void {
     app.component("VersionSwitcher", VersionSwitcher);
-    app.component("page-next", PageNext);
-    app.component("doc-next", DocNext);
-    app.component("home-next", HomeNext);
-    app.component("page-archive", PageArchive);
-    app.component("doc-archive", DocArchive);
-    app.component("home-archive", HomeArchive);
     if (router !== undefined && siteData !== undefined) installVersionFallback(router, siteData);
     // Renders ```mermaid fences (rewritten to <vitepress-mermaid> by the markdown-it plugin).
     app.component("vitepress-mermaid", VitePressMermaid);

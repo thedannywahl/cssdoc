@@ -13,19 +13,7 @@ const { theme, frontmatter } = useData<
 const { createVersionMenuItem } = useVersionSwitcher({});
 const layout = computed(() => {
   const value: unknown = frontmatter.value.layout;
-  switch (value) {
-    case "home-next":
-    case "home-archive":
-      return "home";
-    case "page-next":
-    case "page-archive":
-      return "page";
-    case "doc-next":
-    case "doc-archive":
-      return "doc";
-    default:
-      return typeof value === "string" || typeof value === "boolean" ? value : undefined;
-  }
+  return typeof value === "string" || typeof value === "boolean" ? value : undefined;
 });
 
 /** Keep release semantics and dynamic version links in the consuming site. */
