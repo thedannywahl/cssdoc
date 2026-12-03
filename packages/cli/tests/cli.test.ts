@@ -301,6 +301,26 @@ test("lintFiles doesn't report missing cross-file references without a config", 
   }
 });
 
+test("lintFiles keeps each configuration's project references separate", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-project-scopes-"));
+  try {
+    for (const name of ["first", "second"]) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, "cssdoc.json"), configJson({ sources: ["*.css"] }));
+      writeFileSync(
+        join(dir, name, "child.css"),
+        `/** @component ${name}-child\n * @extends base\n */\n.${name}-child {}`,
+      );
+    }
+    writeFileSync(join(dir, "first", "base.css"), "/** @component base */\n.base {}");
+    const results = lintFiles(["**/child.css"], dir);
+    expect(results[0].violations.map(({ rule }) => rule)).not.toContain("reference-not-found");
+    expect(results[1].violations.map(({ rule }) => rule)).toContain("reference-not-found");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("discovery excludes generated and nested-project records from CLI scope", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-boundaries-"));
   try {

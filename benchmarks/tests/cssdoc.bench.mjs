@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
@@ -11,6 +13,7 @@ import {
   renderEntry,
   renderIndex as renderMarkdownIndex,
 } from "../../emitters/markdown/dist/index.mjs";
+import { lintFiles } from "../../packages/cli/dist/index.mjs";
 import { CssDocConfigFile, loadProject } from "../../packages/config/dist/index.mjs";
 import {
   parseDocComment as parseFullDocComment,
@@ -224,6 +227,24 @@ test("shared scenario projects load and resolve", async ({ bench }) => {
   await bench(workloads.scenarioProjectLoad, () =>
     scenarioConfigs.map((config) => loadProject(config)),
   ).run(BENCHMARK_SAMPLING);
+});
+
+test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-bench-cli-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ configVersion: 1, sources: ["*.css"] }),
+    );
+    for (let i = 0; i < 300; i++) {
+      writeFileSync(join(dir, `item-${i}.css`), `/** @component item-${i} */\n.item-${i} {}`);
+    }
+    const lint = () => lintFiles(["*.css"], dir);
+    expect(lint()).toHaveLength(300);
+    await bench(workloads.cliLint300Files, lint).run(BENCHMARK_SAMPLING);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("representative corpus renderers and parse-through-render pipeline", async ({ bench }) => {

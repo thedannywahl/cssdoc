@@ -179,13 +179,18 @@ export function lintFiles(
   options: Pick<LintCliOptions, "fix"> = {},
 ): FileResult[] {
   const loadProject = createProjectLoader();
+  const projects = new Map<string, ReturnType<typeof loadProject>>();
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
     const optionsForSource = () => {
       if (configFile.fileNotFound) {
         return lintOptionsForFile(configFile, file, { referenceScopeComplete: false });
       }
-      const project = loadProject(configFile);
+      let project = projects.get(configFile.filePath);
+      if (!project) {
+        project = loadProject(configFile);
+        projects.set(configFile.filePath, project);
+      }
       if (project.messages.length > 0) throw new Error(project.messages.join("\n"));
       return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
@@ -202,6 +207,7 @@ export function lintFiles(
       const fixed = applyFixes(source, violations);
       if (fixed !== source) {
         writeFileSync(file, fixed);
+        projects.clear();
         source = fixed;
         violations = lint(source);
       }

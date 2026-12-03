@@ -28,6 +28,7 @@ export const BENCHMARK_WORKLOADS = {
   corpusHtml: "corpus-html",
   corpusParseMarkdown: "corpus-parse-markdown",
   scenarioProjectLoad: "scenario-project-load",
+  cliLint300Files: "cli-lint-300-files",
   scalingValid128: "scaling-valid-128",
   scalingValid1024: "scaling-valid-1024",
   scalingValid8192: "scaling-valid-8192",
