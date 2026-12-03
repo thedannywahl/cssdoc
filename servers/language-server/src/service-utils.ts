@@ -1,3 +1,4 @@
+import type { EmbeddedHost } from "@cssdoc/embedded";
 import type { SourceSpan } from "@cssdoc/index";
 import { LINE_ENDING as REGEX_LINE_ENDING } from "@cssdoc/regex";
 
@@ -32,3 +33,27 @@ export function spanFromOffsets(text: string, start: number, end: number): Sourc
     end: { line: e.line + 1, column: e.character + 1 },
   };
 }
+
+/** Language ids handled as CSS (the value/hygiene checks run on these). */
+export const CSS_LANGUAGES: ReadonlySet<string> = new Set(["css", "scss", "less", "postcss"]);
+
+/** Map an editor `languageId` to an embedded host, for docs whose path extension isn't decisive. */
+export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined => {
+  switch (languageId) {
+    case "javascript":
+    case "javascriptreact":
+    case "typescript":
+    case "typescriptreact":
+      return "js";
+    case "html":
+    case "vue":
+    case "svelte":
+    case "astro":
+      return "html";
+    case "markdown":
+    case "mdx":
+      return "markdown";
+    default:
+      return undefined;
+  }
+};

@@ -22,9 +22,7 @@ import {
   resolveParser,
 } from "@cssdoc/dialects";
 import {
-  type EmbeddedHost,
   detectEmbeddedHost,
-  extractCssBlocks,
   projectCss,
   projectionDialect,
   scanClassUsages,
@@ -51,18 +49,17 @@ import {
   checkClassUsage,
   completeClasses,
   completeCustomProperties,
-  completeDirectiveTags,
   definitionForClass,
   definitionForCustomProperty,
   hoverForClass,
   hoverForCustomProperty,
-  releaseStageCompletions,
   resolveNaming,
   selectorDefines,
 } from "@cssdoc/providers";
-import { type NamedRegExp, COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
+import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { directiveTagCompletions, docTagCompletions } from "./service-completions.ts";
 import {
   propertyAt,
   cssClassTokenAt,
@@ -97,7 +94,7 @@ import {
   type UsageSiteContext,
   type UsageToken,
 } from "./service-usage.ts";
-import { positionAt, rangeOf, requiredCapture } from "./service-utils.ts";
+import { CSS_LANGUAGES, hostForLanguageId, positionAt, requiredCapture } from "./service-utils.ts";
 
 export type {
   ConfigScope,
@@ -110,8 +107,6 @@ export type {
   LspCodeAction,
 } from "./service-types.ts";
 
-/** Language ids handled as CSS (the value/hygiene checks run on these). */
-const CSS_LANGUAGES = new Set(["css", "scss", "less", "postcss"]);
 /** Checks whether a path resolves within a workspace root. */
 const containsPath = (root: string, path: string): boolean => {
   const rel = relative(root, path);
@@ -124,38 +119,11 @@ const DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?\*\//gu;
 const ANNOTATION_REF = /@ref\s+(?<number>\d+)\.?/gu as NamedRegExp<
   LocalCaptureNames["service.ANNOTATION_REF"]
 >;
-/** Recognizes a partially typed documentation tag at the cursor. */
-const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
-/** Captures the typed suffix of a documentation tag name. */
-const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
-/** Recognizes a release-stage value at the cursor. */
-const RELEASE_STAGE_VALUE = /@stage[ \t]+[\w-]*$/u;
 /** Captures a partially typed custom property inside var(). */
 const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
   LocalCaptureNames["service.COMPLETION_VAR"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Map an editor `languageId` to an embedded host, for docs whose path extension isn't decisive. */
-const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined => {
-  switch (languageId) {
-    case "javascript":
-    case "javascriptreact":
-    case "typescript":
-    case "typescriptreact":
-      return "js";
-    case "html":
-    case "vue":
-    case "svelte":
-    case "astro":
-      return "html";
-    case "markdown":
-    case "mdx":
-      return "markdown";
-    default:
-      return undefined;
-  }
-};
-
 /** Builds an inlay tooltip from custom-property metadata. */
 function propertyHintTooltip(property: CssPropertyDeclared, record: string): string {
   const parts = [`Property: ${property.name}`, `Declared in: ${record}`];
@@ -514,9 +482,21 @@ export class CssDocLanguageService {
   ): LspCompletion[] {
     const offset = offsetAt(text, position);
     const before = text.slice(0, offset);
-    const directiveTags = this.directiveTagCompletions(text, offset, path, languageId);
+    const directiveTags = directiveTagCompletions(
+      text,
+      offset,
+      path,
+      languageId,
+      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
+    );
     if (directiveTags !== undefined) return directiveTags;
-    const tags = this.docTagCompletions(text, offset, path, languageId);
+    const tags = docTagCompletions(
+      text,
+      offset,
+      path,
+      languageId,
+      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
+    );
     if (tags !== undefined) return tags;
 
     const scopes = this.scopesFor(text, path);
@@ -579,102 +559,6 @@ export class CssDocLanguageService {
         );
       },
     };
-  }
-
-  /** Complete canonical tag names inside an authoring directive. */
-  private directiveTagCompletions(
-    text: string,
-    offset: number,
-    path?: string,
-    languageId?: string,
-  ): LspCompletion[] | undefined {
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    if (!host && (!languageId || !CSS_LANGUAGES.has(languageId))) return undefined;
-    const projected = host ? projectCss(text, { host }) : text;
-    const configuration = this.scopeForPath(path).configuration ?? new CssDocConfiguration();
-    const context = completeDirectiveTags(projected, offset, configuration);
-    if (!context) return undefined;
-    const range = rangeOf(text, context.start, context.end);
-    return context.tags.map((tag) => ({
-      label: tag,
-      kind: 14,
-      detail: "directive tag",
-      textEdit: { range, newText: tag },
-    }));
-  }
-
-  private docTagCompletions(
-    text: string,
-    offset: number,
-    path?: string,
-    languageId?: string,
-  ): LspCompletion[] | undefined {
-    const before = text.slice(0, offset);
-    const open = before.lastIndexOf(DOC_COMMENT_START_TEXT);
-    if (open === -1 || open <= before.lastIndexOf(COMMENT_END_TEXT)) {
-      return undefined;
-    }
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    const authoring =
-      (languageId && CSS_LANGUAGES.has(languageId)) ||
-      (host !== undefined &&
-        extractCssBlocks(text, { host }).some(
-          (block) =>
-            offset >= block.start.offset && offset <= block.start.offset + block.css.length,
-        ));
-    if (!authoring) return undefined;
-    const config = this.scopeForPath(path).configuration ?? new CssDocConfiguration();
-    const stages = this.stageValueCompletions(text, before, open, offset, config);
-    if (stages !== undefined) return stages;
-    return this.blockTagCompletions(text, before, offset, config);
-  }
-
-  /** Complete a partially typed block tag. */
-  private blockTagCompletions(
-    text: string,
-    before: string,
-    offset: number,
-    configuration: CssDocConfiguration,
-  ): LspCompletion[] | undefined {
-    if (!COMPLETION_TAG.test(before)) return undefined;
-    const seen = new Set<string>();
-    const tagStart = before.lastIndexOf("@");
-    const tagEnd = offset + (COMPLETION_TAG_SUFFIX.exec(text.slice(offset))?.[0].length ?? 0);
-    const range = rangeOf(text, tagStart, tagEnd);
-    return configuration.supportedTagDefinitions
-      .filter((tag) => {
-        if (seen.has(tag.tagName)) return false;
-        seen.add(tag.tagName);
-        return true;
-      })
-      .map((tag) => ({
-        label: tag.tagName,
-        kind: 14,
-        detail: `${tag.syntaxKind} tag`,
-        documentation: tag.description,
-        textEdit: { range, newText: tag.tagName },
-      }));
-  }
-
-  /** Complete an `@stage` value without offering block-tag completions. */
-  private stageValueCompletions(
-    text: string,
-    before: string,
-    commentStart: number,
-    offset: number,
-    configuration: CssDocConfiguration,
-  ): LspCompletion[] | undefined {
-    if (!RELEASE_STAGE_VALUE.test(before.slice(commentStart))) return undefined;
-    const commentText = before.slice(commentStart);
-    const valueStart =
-      commentStart + Math.max(commentText.lastIndexOf(" "), commentText.lastIndexOf("\t")) + 1;
-    const end = offset + (COMPLETION_TAG_SUFFIX.exec(text.slice(offset))?.[0].length ?? 0);
-    return releaseStageCompletions(configuration).map((completion) => ({
-      label: completion.label,
-      kind: 14,
-      detail: completion.detail,
-      textEdit: { range: rangeOf(text, valueStart, end), newText: completion.label },
-    }));
   }
 
   /** The class tokens of the usage site under `offset` — for completion in `clsx(…)` / `:class` /
