@@ -41,6 +41,7 @@ import {
 
 import { registerFeatures } from "./server-features.ts";
 import { fsPathOf } from "./server-paths.ts";
+import { watcherPatterns } from "./server-watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
 import {
   type ClientSettings,
@@ -55,14 +56,6 @@ interface ScopeGroup {
   workspaceRoot?: string;
   configFile: CssDocConfigFile;
   files: string[];
-}
-
-/** A watcher glob, either workspace-wide or scoped to a relative base URI. */
-type WatchPattern = string | { baseUri: string; pattern: string };
-
-/** Rejects workspace-relative globs that could escape their configured root. */
-function isSafeWatcherPattern(pattern: string): boolean {
-  return !isAbsolute(pattern) && !pattern.replaceAll("\\", "/").split("/").includes("..");
 }
 
 /** Searches loaded configuration inheritance without revisiting shared ancestors. */
@@ -773,84 +766,6 @@ class LanguageServer {
     }, 200);
   };
 
-  private readonly addWatcherPattern = (
-    patterns: Map<string, { baseUri: string; pattern: string }>,
-    root: string,
-    pattern: string,
-  ): void => {
-    const baseUri = pathToFileURL(root).href;
-    patterns.set(`${baseUri}\0${pattern}`, { baseUri, pattern });
-  };
-
-  private readonly addExtendedConfigPatterns = (
-    patterns: Map<string, { baseUri: string; pattern: string }>,
-    root: string,
-    config: CssDocConfigFile,
-  ): void => {
-    const pending = [...config.extendsFiles];
-    const seen = new Set<string>();
-    while (pending.length > 0) {
-      const extended = pending.pop();
-      if (!extended || seen.has(extended.filePath)) continue;
-      seen.add(extended.filePath);
-      const extendedPath = relative(root, extended.filePath).split(sep).join("/");
-      if (!extendedPath.startsWith("../") && extendedPath !== "..") {
-        this.addWatcherPattern(patterns, root, extendedPath);
-      } else {
-        this.addWatcherPattern(
-          patterns,
-          dirname(extended.filePath),
-          extended.filePath.split(sep).at(-1) ?? "",
-        );
-      }
-      pending.push(...extended.extendsFiles);
-    }
-  };
-
-  private readonly addConfigWatcherPatterns = (
-    patterns: Map<string, { baseUri: string; pattern: string }>,
-    root: string,
-    config: CssDocConfigFile,
-  ): void => {
-    const prefix = relative(root, dirname(config.filePath)).split(sep).join("/");
-    const addConfigPattern = (pattern: string): void => {
-      if (!isSafeWatcherPattern(pattern)) return;
-      this.addWatcherPattern(patterns, root, [prefix, pattern].filter(Boolean).join("/"));
-    };
-    for (const pattern of config.sources ?? ["**/*.css"]) addConfigPattern(pattern);
-    for (const provider of config.providers) {
-      if (provider.path.startsWith(".")) addConfigPattern(provider.path);
-    }
-    for (const path of this.providerInputs.get(config.filePath)?.sourcePaths ?? []) {
-      this.addWatcherPattern(patterns, dirname(path), basename(path));
-    }
-    this.addExtendedConfigPatterns(patterns, root, config);
-  };
-
-  private readonly addWorkspaceWatcherPatterns = (
-    patterns: Map<string, { baseUri: string; pattern: string }>,
-    root: string,
-  ): void => {
-    for (const filename of CSSDOC_CONFIG_FILENAMES) {
-      this.addWatcherPattern(patterns, root, `**/${filename}`);
-    }
-    if (!findConfigFile(root)) this.addWatcherPattern(patterns, root, "**/*.css");
-    for (const config of this.configFiles.values()) {
-      if (this.rootFor(config.filePath) === root) {
-        this.addConfigWatcherPatterns(patterns, root, config);
-      }
-    }
-  };
-
-  private readonly watcherPatterns = (): WatchPattern[] => {
-    if (!this.supportsRelativePatterns || this.workspaceRoots.length === 0) {
-      return ["**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}"];
-    }
-    const patterns = new Map<string, { baseUri: string; pattern: string }>();
-    for (const root of this.workspaceRoots) this.addWorkspaceWatcherPatterns(patterns, root);
-    return [...patterns.values()];
-  };
-
   private readonly registerWatchers = async (): Promise<void> => {
     if (!this.watchFiles) return;
     const generation = ++this.watcherGeneration;
@@ -858,7 +773,13 @@ class LanguageServer {
       const registration = await this.connection.client.register(
         DidChangeWatchedFilesNotification.type,
         {
-          watchers: this.watcherPatterns().map((globPattern) => ({ globPattern })),
+          watchers: watcherPatterns({
+            supportsRelativePatterns: this.supportsRelativePatterns,
+            workspaceRoots: this.workspaceRoots,
+            configFiles: this.configFiles,
+            providerInputs: this.providerInputs,
+            rootFor: this.rootFor,
+          }).map((globPattern) => ({ globPattern })),
         },
       );
       if (generation !== this.watcherGeneration) {
