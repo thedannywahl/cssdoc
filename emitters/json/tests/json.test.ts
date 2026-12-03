@@ -64,8 +64,8 @@ test("public JSON projects private links before aggregate, record, and index out
  */ .visible {}
 /** @component other */ .other {}
 /** @component secret {@private} */ .secret {}`;
-  const index = createIndex(css);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const index = createIndex(css, { file: "card.css" });
+  const lookup = { workspace: { complete: true, sources: [{ index, sourceKey: "card.css" }] } };
   const options = { lookupFor: () => lookup };
   const original = JSON.stringify(index.entries);
   const aggregate = parseModel(renderJson(index.entries, options));
@@ -80,7 +80,7 @@ test("public JSON projects private links before aggregate, record, and index out
   expect(JSON.stringify(index.entries)).toBe(original);
   expect(new Ajv().compile(cssDocSchema)(snapshot(aggregate))).toBe(true);
 
-  for (const input of [{ entries: index.entries }, { css }]) {
+  for (const input of [{ entries: index.entries }, { css, sourceKey: "card.css" }]) {
     const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-link-"));
     const output = writeJson({ ...input, ...options, outDir, perRecord: true });
     expect(parseModel(readFileSync(output.modelPath, "utf8"))).toEqual(
@@ -104,6 +104,27 @@ test("public JSON projects private links before aggregate, record, and index out
   });
   expect(incomplete).not.toContain("{@link secret");
   expect(parseModel(incomplete)[0].summary).toContain("reference");
+});
+
+test("requires a single identified source for JSON output", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-source-"));
+  try {
+    expect(() => writeJson({ css: CSS, outDir })).toThrow(/sourceKey/u);
+    expect(() => writeJson({ css: CSS, sourceKey: "../card.css", outDir })).toThrow(/sourceKey/u);
+    expect(() =>
+      // @ts-expect-error Arrays are rejected for single-source builds.
+      writeJson({ css: [CSS], sourceKey: "card.css", outDir }),
+    ).toThrow(/single source/u);
+    expect(() => writeJson({ entries: [], css: CSS, sourceKey: "card.css", outDir })).toThrow(
+      /either entries/u,
+    );
+    expect(() => writeJson({ outDir })).toThrow(/required/u);
+    expect(writeJson({ css: CSS, sourceKey: "card.css", outDir }).entries[0].source?.file).toBe(
+      "card.css",
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 });
 
 test("renders missing links as labels with default options", () => {
@@ -256,7 +277,7 @@ test('lang: "js" extracts and emits records from a tagged template', () => {
  * @component button - The primary action control.
  */
 const Button = styled.button\`color: red;\`;`;
-  const result = writeJson({ css: ts, lang: "js", outDir });
+  const result = writeJson({ css: ts, sourceKey: "component.ts", lang: "js", outDir });
   const model = parseModel(readFileSync(result.modelPath, "utf8"));
   expect(model).toHaveLength(1);
   expect(model[0]).toMatchObject({ name: "button", summary: "The primary action control." });
@@ -586,7 +607,13 @@ test("bounded max-N cardinality and a nested @variant group round-trip through J
 
 test("writeJson writes the model, per-record files, an index, and the schema", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-"));
-  const result = writeJson({ css: CSS, outDir, perRecord: true, schema: true });
+  const result = writeJson({
+    css: CSS,
+    sourceKey: "component.css",
+    outDir,
+    perRecord: true,
+    schema: true,
+  });
 
   expect(parseModel(readFileSync(result.modelPath, "utf8"))).toHaveLength(1);
   expect(result.recordPaths).toHaveLength(1);
@@ -683,7 +710,9 @@ test("per-record output rejects a symlinked records directory before writing", (
   try {
     symlinkSync(outside, join(outDir, "records"), "dir");
     writeFileSync(join(outDir, "model.json"), "unchanged");
-    expect(() => writeJson({ css: CSS, outDir, perRecord: true })).toThrow("symbolic link");
+    expect(() =>
+      writeJson({ css: CSS, sourceKey: "component.css", outDir, perRecord: true }),
+    ).toThrow("symbolic link");
     expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("unchanged");
   } finally {
     rmSync(outDir, { recursive: true, force: true });

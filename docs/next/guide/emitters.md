@@ -43,7 +43,8 @@ buildCssApi({ project, outDir: "generated/css" });
 
 HTML, JSON, and llms emitters also accept a resolved project. It supplies the original lookup and
 configuration for privacy projection, and incomplete projects report their loading errors instead
-of writing partial output. Single-source Markdown and HTML builds require a portable `sourceKey`.
+of writing partial output. Single-source Markdown, HTML, JSON, and llms builds require a portable
+`sourceKey`.
 
 For in-memory output, use `renderEntry` and `renderIndex` for Markdown, `renderPage` and
 `renderIndex` for HTML, `renderJson` for a JSON snapshot, or `renderLlms` for a digest.

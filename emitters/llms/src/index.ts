@@ -394,7 +394,9 @@ function appendDigestFacet(lines: string[], label: string, items: string[]): voi
 }
 
 /** Options for {@link writeLlms}. */
-export interface WriteLlmsOptions extends ModelInput, RenderLlmsOptions {
+export interface WriteLlmsOptions extends Omit<ModelInput, "css">, RenderLlmsOptions {
+  /** One CSS source; omit when passing a project or entries. */
+  css?: string;
   /** Resolved authoring project from `@cssdoc/config`. */
   project?: ResolvedProject;
   /** Output file (default `llms.txt`). */

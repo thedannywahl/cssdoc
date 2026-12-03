@@ -112,7 +112,7 @@ function validateModelSource(input: ModelInput): void {
  * @throws If project and source input are supplied together.
  */
 export function resolveProjectModelInput<T extends object>(
-  input: ModelInput & { project?: T },
+  input: Omit<ModelInput, "css"> & { css?: string; project?: T },
 ): T | CssDocEntry[] {
   if (
     input.project !== undefined &&
@@ -125,7 +125,25 @@ export function resolveProjectModelInput<T extends object>(
   ) {
     throw new TypeError("Pass either a project or source entries and parser options, not both.");
   }
-  return input.project ?? resolveModelInput(input);
+  if (input.project !== undefined && input.project !== null) return input.project;
+  validateSingleModelInput(input);
+  return resolveModelInput(input);
+}
+
+/** Validates the single-source input accepted by output adapters. */
+function validateSingleModelInput(input: Omit<ModelInput, "css"> & { css?: string }): void {
+  if (input.entries !== undefined && (input.css !== undefined || input.sourceKey !== undefined)) {
+    throw new TypeError("Pass either entries or a CSS source, not both.");
+  }
+  if (input.entries === undefined && input.css === undefined) {
+    throw new TypeError("A project, entries, or CSS source is required.");
+  }
+  if (input.css !== undefined) {
+    if (typeof input.css !== "string") throw new TypeError("CSS must be a single source string.");
+    if (!isPortableSourceKey(input.sourceKey)) {
+      throw new TypeError("A portable sourceKey is required with CSS.");
+    }
+  }
 }
 
 /** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */

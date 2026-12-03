@@ -94,7 +94,9 @@ export interface JsonIndexRow {
 }
 
 /** Options for {@link writeJson}. */
-export interface WriteJsonOptions extends ModelInput, JsonProjectionOptions {
+export interface WriteJsonOptions extends Omit<ModelInput, "css">, JsonProjectionOptions {
+  /** One CSS source; omit when passing a project or entries. */
+  css?: string;
   /** Resolved authoring project from `@cssdoc/config`. */
   project?: ResolvedProject;
   /** The output directory (created if missing). */

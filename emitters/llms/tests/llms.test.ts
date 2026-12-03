@@ -291,13 +291,35 @@ test("writes a digest to a nested output path from embedded CSS", () => {
     const outFile = join(directory, "nested", "llms.txt");
     const result = writeLlms({
       css: "<style>/** @component card */ .card {}</style>",
+      sourceKey: "component.html",
       lang: "html",
       outFile,
       title: "Components",
     });
+
     expect(result.outFile).toBe(outFile);
     expect(readFileSync(outFile, "utf8")).toContain("## card");
     expect(readFileSync(outFile, "utf8")).toContain("# Components");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("requires a single identified source for llms output", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-llms-source-"));
+  const outFile = join(directory, "llms.txt");
+  try {
+    const css = "/** @component card */ .card {}";
+    expect(() => writeLlms({ css, outFile })).toThrow(/sourceKey/u);
+    expect(() => writeLlms({ css, sourceKey: "../card.css", outFile })).toThrow(/sourceKey/u);
+    expect(() =>
+      // @ts-expect-error Arrays are rejected for single-source builds.
+      writeLlms({ css: [css], sourceKey: "card.css", outFile }),
+    ).toThrow(/single source/u);
+    expect(() => writeLlms({ entries: [], css, sourceKey: "card.css", outFile })).toThrow(
+      /either entries/u,
+    );
+    expect(() => writeLlms({ outFile })).toThrow(/required/u);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
