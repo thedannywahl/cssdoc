@@ -401,6 +401,24 @@ test("modifier header metadata requires appropriate arguments and a deprecation 
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3, 4]);
 });
 
+test.each(["component", "utility", "declaration", "name"])(
+  "requires @%s private metadata after the record name without exposing the record",
+  (kind) => {
+    const invalid = createIndex(`/** @${kind} {@private} card - Internal. */
+.card {}`);
+    const diagnostics = lintModel(invalid).filter(({ rule }) => rule === "invalid-inline-tag");
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].message).toContain("must follow the record name");
+    expect(diagnostics[0].span?.start.column).toBe(`/** @${kind} `.length + 1);
+    expect(invalid.entries[0].visibility).toBe("internal");
+
+    const valid = createIndex(`/** @${kind} card {@private} - Internal. */
+.card {}`);
+    expect(lintModel(valid).filter(({ rule }) => rule === "invalid-inline-tag")).toEqual([]);
+    expect(valid.entries[0].visibility).toBe("internal");
+  },
+);
+
 test("accepts private remarks with and without a kind", () => {
   const privateIndex = createIndex(`/** @component card - Card.
  * @remarks {@private} - Secret.

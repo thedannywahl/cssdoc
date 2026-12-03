@@ -404,9 +404,11 @@ A `/* @todo … */` comment is captured as a to-do, not a description. For a doc
 ## Release stage and visibility
 
 Use `@stage alpha`, `@stage beta`, `@stage experimental`, or `@stage stable` to describe release
-maturity. [Config](./config-reference.md#stages) can add custom names or remove stages. Use
-`{@private}` in a record header for author-only records; collection emitters omit them
-by default and accept `includeInternal: true` to include them. Unmarked records are public.
+maturity. [Config](./config-reference.md#stages) can add custom names or remove stages. Put
+`{@private}` after the record name, as in `@component card {@private}`, for author-only records.
+Lint reports misplaced metadata, but the parser still keeps the record private. Collection emitters
+omit private records by default and accept `includeInternal: true` to include them. Unmarked records
+are public.
 
 ## Annotations and refs
 

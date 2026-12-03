@@ -7,6 +7,7 @@ import {
 import { sourcePositionAt, validateSelectorMemberSubject, type CssDocIndex } from "@cssdoc/index";
 
 import type { Diagnostic, RuleOptions } from "../types.ts";
+import { privateMetadataBeforeRecordName } from "./record-header.ts";
 
 /** The source-preserved representation of one authored block tag. */
 export type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
@@ -593,10 +594,26 @@ function invalidHeaderMetadataArgument(
   recordName: string,
 ): Diagnostic | undefined {
   return (
+    invalidRecordMetadataPlacement(tag, metadata, recordName) ??
     invalidBuiltInPropertyMetadataArgument(tag, metadata, recordName) ??
     invalidModifierMetadataArgument(tag, metadata, recordName) ??
     invalidIdentifierMetadataArgument(tag, metadata, recordName) ??
     invalidCustomMetadataArgument(tag, metadata, recordName)
+  );
+}
+
+/** Requires record visibility metadata to follow the record name. */
+function invalidRecordMetadataPlacement(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+  recordName: string,
+): Diagnostic | undefined {
+  if (!privateMetadataBeforeRecordName(tag, metadata)) return undefined;
+  return grammarDiagnostic(
+    "invalid-inline-tag",
+    'Inline metadata "{@private}" must follow the record name.',
+    recordName,
+    authoredTagRange(tag, metadata.start, metadata.end),
   );
 }
 
