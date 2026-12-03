@@ -9,10 +9,8 @@ import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import { markdown } from "../.vitepress/config/markdown.ts";
 import { createSidebars } from "../.vitepress/config/sidebar.ts";
-import { renderButtonExample } from "../.vitepress/data/button-example.data.ts";
-import lintReference from "../.vitepress/data/lint-rule-reference.data.ts";
-import patternReference from "../.vitepress/data/pattern-reference.data.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
+import { createDataFreezer } from "./freeze-data.mts";
 import { freezeSnippets } from "./freeze-snippets.mts";
 
 /** Freezes the authored guides, generated API, dynamic reference data, and browser runtime. */
@@ -30,11 +28,6 @@ export async function snapshotRelease(
   freezeExampleSchemas(examples, release.key);
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
-  const button = readFileSync(join(examples, "button/button.css"), "utf8");
-  writeFileSync(
-    join(data, "button-example.ts"),
-    `export const data = ${JSON.stringify(renderButtonExample(button))};\n`,
-  );
   writeFileSync(
     join(data, "sidebar.json"),
     `${JSON.stringify(
@@ -46,14 +39,6 @@ export async function snapshotRelease(
       null,
       2,
     )}\n`,
-  );
-  writeFileSync(
-    join(data, "lint-rule-reference.ts"),
-    `export const data = ${JSON.stringify(lintReference.load())};\n`,
-  );
-  writeFileSync(
-    join(data, "pattern-reference.ts"),
-    `export const data = ${JSON.stringify(await patternReference.load())};\n`,
   );
   await freezeMarkdown(root, output, release);
   const outDir = join(target, "playground/dist");
@@ -125,33 +110,30 @@ async function freezeMarkdown(
 ): Promise<void> {
   disposeMdItInstance();
   const renderer = await createMarkdownRenderer(join(root, "docs"), markdown);
+  const freezer = createDataFreezer(renderer, join(root, "docs"), directory);
+  const files: string[] = [];
   forSnapshotFiles(directory, (file) => {
-    if (file.endsWith(".md")) {
-      let content = readFileSync(file, "utf8")
-        .replaceAll("../../.vitepress/data/button-example.data", "../snapshot/button-example")
-        .replaceAll(
-          "../../.vitepress/data/lint-rule-reference.data",
-          "../snapshot/lint-rule-reference",
-        )
-        .replaceAll("../../.vitepress/data/pattern-reference.data", "../snapshot/pattern-reference")
-        .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
-        .replaceAll(
-          "https://github.com/thedannywahl/cssdoc/blob/main/",
-          `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
-        );
-      content = freezeSnippets(
-        renderer,
-        join(root, "docs/next", relative(directory, file)),
-        content,
-      );
-      content = content.replaceAll(
-        "https://cssdoc.dev/schemas/next/",
-        `https://cssdoc.dev/schemas/${release.key}/`,
-      );
-      if (content.split("\n").some((line) => line.trimStart().startsWith("<<<"))) {
-        throw new Error(`Unresolved working-tree snippet in release snapshot: ${file}`);
-      }
-      writeFileSync(file, content);
-    }
+    if (file.endsWith(".md")) files.push(file);
   });
+  /* oxlint-disable eslint/no-await-in-loop -- Loaders and the shared Markdown renderer run in a stable order. */
+  for (const file of files) {
+    let content = readFileSync(file, "utf8")
+      .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
+      .replaceAll(
+        "https://github.com/thedannywahl/cssdoc/blob/main/",
+        `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
+      );
+    const sourceFile = join(root, "docs/next", relative(directory, file));
+    content = await freezer.freeze(sourceFile, file, content);
+    content = freezeSnippets(renderer, sourceFile, content);
+    content = content.replaceAll(
+      "https://cssdoc.dev/schemas/next/",
+      `https://cssdoc.dev/schemas/${release.key}/`,
+    );
+    if (content.split("\n").some((line) => line.trimStart().startsWith("<<<"))) {
+      throw new Error(`Unresolved working-tree snippet in release snapshot: ${file}`);
+    }
+    writeFileSync(file, content);
+  }
+  /* oxlint-enable eslint/no-await-in-loop */
 }

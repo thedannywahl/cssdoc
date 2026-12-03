@@ -16,6 +16,7 @@ import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import buttonExample from "../../.vitepress/data/button-example.data.ts";
+import { createDataFreezer } from "../../scripts/freeze-data.mts";
 import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
@@ -104,6 +105,98 @@ test("freezes VitePress snippets with region, metadata, and fence content intact
   } finally {
     disposeMdItInstance();
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("freezes new nested loaders once across concurrent pages and preserves prose", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-freeze-data-"));
+  try {
+    const data = join(root, ".vitepress/data/nested");
+    const output = join(root, "release");
+    mkdirSync(data, { recursive: true });
+    writeFileSync(
+      join(data, "example.data.ts"),
+      "export default { async load() { globalThis.cssdocLoaderCalls = (globalThis.cssdocLoaderCalls ?? 0) + 1; await Promise.resolve(); return { count: globalThis.cssdocLoaderCalls }; } };",
+    );
+    const renderer = await createMarkdownRenderer(root);
+    const freezer = createDataFreezer(renderer, root, output);
+    const page = [
+      "---",
+      "title: Data",
+      "---",
+      "",
+      "<script setup>",
+      'import { data } from "../.vitepress/data/nested/example.data";',
+      "</script>",
+      "",
+      "Example path: `.vitepress/data/example`",
+    ].join("\n");
+    const frozen = await Promise.all(
+      ["first", "second"].map((name) =>
+        freezer.freeze(join(root, `guide/${name}.md`), join(output, `guide/${name}.md`), page),
+      ),
+    );
+    for (const result of frozen) {
+      expect(result).toContain('../snapshot/nested/example"');
+      expect(result).toContain("`.vitepress/data/example`");
+    }
+    expect(readFileSync(join(output, "snapshot/nested/example.ts"), "utf8")).toBe(
+      'export const data = {"count":1};\n',
+    );
+  } finally {
+    delete globalThis.cssdocLoaderCalls;
+    disposeMdItInstance();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("propagates loader failures and rejects non-serializable results", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-freeze-data-errors-"));
+  try {
+    const data = join(root, ".vitepress/data");
+    mkdirSync(data, { recursive: true });
+    writeFileSync(
+      join(data, "failure.data.ts"),
+      'export default { load() { throw new Error("loader failed"); } };',
+    );
+    writeFileSync(
+      join(data, "invalid.data.ts"),
+      "export default { load() { return undefined; } };",
+    );
+    const renderer = await createMarkdownRenderer(root);
+    const freezer = createDataFreezer(renderer, root, join(root, "release"));
+    const freeze = (name) =>
+      freezer.freeze(
+        join(root, "guide.md"),
+        join(root, "release/guide.md"),
+        `<script setup>\nimport { data } from "./.vitepress/data/${name}.data";\n</script>`,
+      );
+    await expect(freeze("failure")).rejects.toThrow("loader failed");
+    await expect(freeze("invalid")).rejects.toThrow("non-serializable");
+    await expect(
+      freezer.freeze(
+        join(root, "guide.md"),
+        join(root, "release/guide.md"),
+        '<script setup>\nimport { data } from "@/.vitepress/data/example.data";\n</script>',
+      ),
+    ).rejects.toThrow("Unresolved live import");
+    await expect(
+      freezer.freeze(
+        join(root, "guide.md"),
+        join(root, "release/guide.md"),
+        '<script setup>\nconst data = import("./.vitepress/data/invalid.data");\n</script>',
+      ),
+    ).rejects.toThrow("Unsupported live data import");
+    await expect(
+      freezer.freeze(
+        join(root, "guide.md"),
+        join(root, "release/guide.md"),
+        '<script setup>\nimport { parseCssDocs } from "@cssdoc/core";\n</script>',
+      ),
+    ).rejects.toThrow("Unresolved live import");
+  } finally {
+    disposeMdItInstance();
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
