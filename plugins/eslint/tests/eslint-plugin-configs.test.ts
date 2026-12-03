@@ -255,6 +255,23 @@ test("valid-custom-properties reads registrations and values from the CSS AST", 
   ]);
 });
 
+test("valid-custom-properties skips CSS that the shared index can't parse", () => {
+  const verify = (source: string) =>
+    new Linter().verify(
+      source,
+      [
+        {
+          files: ["**/*.css"],
+          plugins: { css, cssdoc: plugin },
+          language: "css/css",
+          rules: { "cssdoc/valid-custom-properties": "error" },
+        },
+      ],
+      "test.css",
+    );
+  expect(verify(".a { color: red; }\n/* open")).toEqual([]);
+});
+
 test("valid-custom-properties agrees with language-server value diagnostics", () => {
   const source = `/** @declaration properties */
 @property --color { syntax: "<color>"; inherits: false; initial-value: red; }
