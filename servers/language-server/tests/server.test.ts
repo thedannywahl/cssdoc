@@ -46,7 +46,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledOnce();
+    expect(loadFile).toHaveBeenCalledTimes(1);
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -475,6 +475,20 @@ test("content refresh rebuilds only the affected project scope", async () => {
     await delay(200);
     expect(publications.filter((uri) => uri === alphaUri)).toHaveLength(1);
     expect(publications.filter((uri) => uri === betaUri)).toHaveLength(0);
+
+    publications.length = 0;
+    const change = (version: number) =>
+      client.sendNotification("textDocument/didChange", {
+        textDocument: { uri: alphaUri, version },
+        contentChanges: [{ text: `/** @component alpha-${version} */\n.alpha-${version} {}` }],
+      });
+    await change(3);
+    await delay(110);
+    await change(4);
+    await delay(110);
+    await change(5);
+    await delay(110);
+    expect(publications.filter((uri) => uri === alphaUri).length).toBeGreaterThan(0);
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();

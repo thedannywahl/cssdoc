@@ -462,11 +462,13 @@ class LanguageServer {
     discover = true,
     changedPaths?: readonly string[],
     reregisterWatchers = false,
+    retainScheduledRefresh = false,
   ): void => {
     this.refreshNeedsDiscovery ||= discover;
     this.refreshWatcherRegistration ||= reregisterWatchers;
     if (changedPaths === undefined) this.refreshAllScopes = true;
     else for (const path of changedPaths) this.refreshPaths.add(path);
+    if (retainScheduledRefresh && this.refreshTimer) return;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
@@ -738,7 +740,7 @@ class LanguageServer {
       const path = fsPathOf(e.document.uri);
       if (path && this.cssPaths.includes(path)) {
         this.cancelValidation(e.document.uri);
-        this.scheduleRefresh(false, [path]);
+        this.scheduleRefresh(false, [path], false, true);
       } else {
         this.scheduleValidation(e.document.uri);
       }
