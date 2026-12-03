@@ -12,6 +12,8 @@
 SCSS and Less also work in supported style blocks with a `lang` attribute. For the editor's
 scan settings, see [Set up your editor](/guide/editor). cssdoc extracts CSS text from these hosts.
 Object styles, indented Sass, and Stylus are outside the supported syntax.
+Sass-labeled files and style blocks can use SCSS syntax; parse errors explain that indented Sass
+isn't supported.
 
 ## Extraction
 

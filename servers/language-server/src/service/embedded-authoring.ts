@@ -1,4 +1,4 @@
-import type { CssParse } from "@cssdoc/dialects";
+import { dialectForFilename, type CssDialect, type CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
   projectCss,
@@ -14,6 +14,15 @@ export const CSS_LANGUAGES: ReadonlySet<string> = new Set([
   "less",
   "postcss",
 ]);
+
+/** Uses the editor's preprocessor language when a document has no matching filename. */
+export function stylesheetDialect(path?: string, languageId?: string): CssDialect {
+  const dialect = dialectForFilename(path);
+  if (dialect !== "css") return dialect;
+  return languageId === "scss" || languageId === "sass" || languageId === "less"
+    ? languageId
+    : dialect;
+}
 
 /** Map an editor `languageId` to an embedded host, for docs whose path extension isn't decisive. */
 export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined => {

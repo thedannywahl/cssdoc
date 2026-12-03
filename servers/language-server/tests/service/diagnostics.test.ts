@@ -42,3 +42,26 @@ test("reports a parser diagnostic for unsupported indented Sass documents", () =
       .some(({ code }) => code === "cssdoc-parser"),
   ).toBe(false);
 });
+
+test("reports indented Sass in untitled and embedded documents", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const indented = ".card\n  color: red";
+  for (const [source, languageId, path] of [
+    [indented, "sass", undefined],
+    [`<style lang="sass">\n${indented}\n</style>`, "vue", "/app/card.vue"],
+  ] as const) {
+    const error = service
+      .diagnostics(source, languageId, path)
+      .find(({ code }) => code === "cssdoc-parser");
+    expect(error?.message).toContain("Indented Sass syntax isn't supported");
+  }
+});
+
+test("uses untitled preprocessor language IDs for CSS diagnostics", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  expect(
+    service
+      .diagnostics("/** @component box */\n.box { .mixin(); }", "less")
+      .some(({ code }) => code === "cssdoc-parser"),
+  ).toBe(false);
+});

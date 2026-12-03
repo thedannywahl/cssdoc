@@ -98,6 +98,21 @@ test("lintFiles checks each embedded stylesheet with its own dialect", () => {
   }
 });
 
+test.each([
+  ["card.sass", ".card\n  color: red"],
+  ["card.vue", '<style lang="sass">\n.card\n  color: red\n</style>'],
+])("lintFiles explains unsupported indented Sass in %s", (filename, source) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-sass-"));
+  try {
+    writeFileSync(join(dir, filename), source);
+    expect(() => lintFiles([filename], dir)).toThrow(
+      "Indented Sass syntax isn't supported; use SCSS instead.",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("--fix edits embedded CSS without changing its host", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-fix-"));
   try {

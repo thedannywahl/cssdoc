@@ -746,10 +746,7 @@ export function projectionParserKey(source: string, opts: EmbeddedOptions = {}):
 /** Selects a projection parser that preserves each embedded region's dialect. */
 export function projectionParser(source: string, opts: EmbeddedOptions = {}): CssParse {
   const projection = projectCss(source, opts);
-  const regions = scan(source, opts).regions.map((region) => ({
-    ...region,
-    dialect: region.dialect === "sass" ? ("scss" as const) : region.dialect,
-  }));
+  const { regions } = scan(source, opts);
   return createDialectProjectionParser(projection, regions, projectionDialect(source, opts));
 }
 

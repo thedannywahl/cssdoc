@@ -48,6 +48,7 @@ import {
   CSS_LANGUAGES,
   embeddedAuthoring,
   hostForLanguageId,
+  stylesheetDialect,
 } from "./service/embedded-authoring.ts";
 import { EmbeddedIndexCache } from "./service/embedded-index.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
@@ -415,7 +416,7 @@ export class CssDocLanguageService {
         text,
         offset,
         path,
-        resolveParser(dialectForFilename(path)),
+        resolveParser(stylesheetDialect(path, languageId)),
         text,
         project,
         siblings,
@@ -643,7 +644,7 @@ export class CssDocLanguageService {
         text,
         offset,
         path,
-        resolveParser(dialectForFilename(path)),
+        resolveParser(stylesheetDialect(path, languageId)),
         (file) => this.scopeForPath(file),
       );
     }
@@ -679,7 +680,7 @@ export class CssDocLanguageService {
       return cssDiagnostics(
         text,
         path,
-        dialectForFilename(path),
+        stylesheetDialect(path, languageId),
         text,
         (file) => this.scopeForPath(file),
         (...args) => this.documentIndex(...args),
@@ -756,7 +757,7 @@ export class CssDocLanguageService {
       ? projectionDialect(text, { host })
       : languageId === "scss" || languageId === "sass" || languageId === "less"
         ? languageId
-        : dialectForFilename(path);
+        : stylesheetDialect(path, languageId);
     return propertyInlayHints(
       text,
       projected,
@@ -773,7 +774,9 @@ export class CssDocLanguageService {
       ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
           file: path,
           configuration: scope.configuration,
-          parse: host ? projectionParser(text, { host }) : resolveParser(dialectForFilename(path)),
+          parse: host
+            ? projectionParser(text, { host })
+            : resolveParser(stylesheetDialect(path, languageId)),
         })
       : scope.index;
   }

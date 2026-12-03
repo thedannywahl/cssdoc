@@ -73,16 +73,14 @@ function lintPolicyForPath(scope: ConfigScope, path?: string) {
 }
 
 /** Convert recoverable CSS syntax errors into editor diagnostics; propagate unexpected failures. */
-function cssParserDiagnostic(error: unknown, path?: string): LspDiagnostic {
+function cssParserDiagnostic(error: unknown): LspDiagnostic {
   if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
   const line = "line" in error && typeof error.line === "number" ? Math.max(0, error.line - 1) : 0;
   const character =
     "column" in error && typeof error.column === "number" ? Math.max(0, error.column - 1) : 0;
   return {
     range: { start: { line, character }, end: { line, character } },
-    message: path?.toLowerCase().endsWith(".sass")
-      ? `${error.message} Indented Sass syntax isn't supported; use SCSS instead.`
-      : error.message,
+    message: error.message,
     severity: 1,
     code: "cssdoc-parser",
   };
@@ -143,6 +141,6 @@ export function cssDiagnostics(
     });
     return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
   } catch (error) {
-    return [cssParserDiagnostic(error, path)];
+    return [cssParserDiagnostic(error)];
   }
 }

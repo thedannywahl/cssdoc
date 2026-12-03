@@ -19,7 +19,7 @@ const SCSS = `$brand: #06c;
 
 test("dialectForFilename maps extensions", () => {
   expect(dialectForFilename("a.scss")).toBe("scss");
-  expect(dialectForFilename("a.sass")).toBe("scss");
+  expect(dialectForFilename("a.sass")).toBe("sass");
   expect(dialectForFilename("a.less")).toBe("less");
   expect(dialectForFilename("dir/A.SCSS")).toBe("scss");
   expect(dialectForFilename("a.scss1")).toBe("css");
@@ -61,4 +61,14 @@ test("the less parser reads a component with less syntax", () => {
 `;
   const [box] = parseCssDocs(less, { parse: resolveParser("less") });
   expect(box?.name).toBe("box");
+});
+
+test("Sass-labeled sources report the unsupported indented syntax", () => {
+  const parse = resolveParser(dialectForFilename("card.sass"));
+  expect(() => parse(".card\n  color: red")).toThrow(
+    "Indented Sass syntax isn't supported; use SCSS instead.",
+  );
+  expect(parseCssDocs("/** @component card */\n.card { color: red; }", { parse })[0]?.name).toBe(
+    "card",
+  );
 });

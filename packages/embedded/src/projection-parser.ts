@@ -39,7 +39,7 @@ export function createDialectProjectionParser(
 ): CssParse {
   const dialects = new Set(regions.map((region) => region.dialect));
   const parseFallback = resolveParser(fallback);
-  if (dialects.size < 2) return parseFallback;
+  if (dialects.size < 2) return resolveParser(regions[0]?.dialect ?? fallback);
   const groups = dialectProjections(projection, regions);
   return (css) => {
     if (css !== projection) return parseFallback(css);

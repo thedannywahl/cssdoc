@@ -83,6 +83,15 @@ test("surfaces syntax errors in the region's own dialect", () => {
   expect(() => parseCssDocsFromSource(source, { host: "html" })).toThrow(/unclosed block/iu);
 });
 
+test("reports unsupported indented Sass in embedded and mixed-dialect sources", () => {
+  for (const prefix of ["", '<style lang="less">.box { .mixin(); }</style>\n']) {
+    const source = `${prefix}<style lang="sass">\n.card\n  color: red\n</style>`;
+    expect(() => parseCssDocsFromSource(source, { host: "html" })).toThrow(
+      "Indented Sass syntax isn't supported; use SCSS instead.",
+    );
+  }
+});
+
 test("keeps an outer JavaScript doc comment and CRLF positions across mixed regions", () => {
   const source = [
     "/** @component button - Button. */",
