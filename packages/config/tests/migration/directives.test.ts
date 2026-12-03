@@ -165,3 +165,45 @@ test("reports source-local prose warnings and respects suppression directives", 
     suppressed.report.files[0]?.issues.some((issue) => issue.code === "post-migration-warning"),
   ).toBe(false);
 });
+
+test("reports source-local tag and property warnings without assuming inherited annotations", () => {
+  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
+  const css = `/** @component card - Card.
+ * @extends button
+ * @ref missing
+ * @mystery - Text.
+ * @remarks - A {@unknown foo}.
+ * @property --size - Size.
+ */
+.card { --size: 1px; }
+@property --size { syntax: "<length>"; inherits: false; initial-value: red; }`;
+  const warnings = migrateCssDocDirectivesText(css, options).report.files[0]?.issues.filter(
+    ({ code }) => code === "post-migration-warning",
+  );
+  for (const rule of ["unknown-block-tag", "unknown-inline-tag", "invalid-default-value"]) {
+    const warning = warnings?.find(({ reason }) => reason.includes(rule));
+    expect(warning?.reason).toContain("check your project configuration");
+    expect(warning?.range).toBeDefined();
+  }
+  expect(warnings?.some(({ reason }) => reason.includes("unknown-annotation-ref"))).toBe(false);
+  const suppressed = migrateCssDocDirectivesText(
+    `/* cssdoc-disable unknown-block-tag, unknown-inline-tag, invalid-default-value - reviewed */\n${css}`,
+    options,
+  );
+  expect(
+    suppressed.report.files[0]?.issues.filter(({ code }) => code === "post-migration-warning"),
+  ).toEqual([]);
+});
+
+test("keeps an independent unknown inline tag beside a legacy block review issue", () => {
+  const css = `/** @component card - Card.
+ * @visibility internal - Review {@mystery}.
+ */
+.card {}`;
+  const issues = migrateCssDocDirectivesText(css, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  }).report.files[0]?.issues;
+  expect(issues?.some(({ code }) => code === "ambiguous-legacy-syntax")).toBe(true);
+  expect(issues?.some(({ reason }) => reason.includes("unknown-inline-tag"))).toBe(true);
+});

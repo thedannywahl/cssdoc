@@ -636,7 +636,11 @@ function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
 }
 
 /** Reports source-local diagnostics without assuming project reference completeness. */
-function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
+function migratedGrammarIssues(
+  source: string,
+  path: string,
+  existing: readonly CssDocConfigMigrationIssue[],
+): CssDocConfigMigrationIssue[] {
   const index = createIndex(source);
   const grammarErrors = new Set([
     "malformed-tag-header",
@@ -652,6 +656,9 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     "empty-prose",
     "unattached-prose",
     "unsafe-prose-link",
+    "unknown-block-tag",
+    "unknown-inline-tag",
+    "invalid-default-value",
   ]);
   return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
     const warning = localWarnings.has(diagnostic.rule);
@@ -659,6 +666,21 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) {
       throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
+    }
+    if (
+      (diagnostic.rule === "unknown-block-tag" || diagnostic.rule === "unknown-inline-tag") &&
+      existing.some((issue) => {
+        if (!issue.range || issue.range.start > range.start || issue.range.end < range.end) {
+          return false;
+        }
+        const tag = diagnostic.message.split('"')[1];
+        return (
+          issue.range.start === range.start ||
+          (tag !== undefined && issue.reason.toLowerCase().includes(tag.toLowerCase()))
+        );
+      })
+    ) {
+      return [];
     }
     return [
       migrationIssue(
@@ -719,7 +741,7 @@ function migrateSourceText(
     path,
   );
   const issues = syntax.parseable
-    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path)]
+    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path, migrated.issues)]
     : migrated.issues;
   return migrationOutcome(source, migrated.content, path, sourceVersion, beforeSha256, issues);
 }
