@@ -735,9 +735,13 @@ class LanguageServer {
       }
     });
     this.documents.onDidChangeContent((e) => {
-      this.scheduleValidation(e.document.uri);
       const path = fsPathOf(e.document.uri);
-      if (path && this.cssPaths.includes(path)) this.scheduleRefresh(false, [path]);
+      if (path && this.cssPaths.includes(path)) {
+        this.cancelValidation(e.document.uri);
+        this.scheduleRefresh(false, [path]);
+      } else {
+        this.scheduleValidation(e.document.uri);
+      }
     });
     this.documents.onDidSave((event) => {
       const path = fsPathOf(event.document.uri);

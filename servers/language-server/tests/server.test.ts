@@ -46,7 +46,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
-    expect(loadFile).toHaveBeenCalledTimes(1);
+    expect(loadFile).toHaveBeenCalledOnce();
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -237,7 +237,7 @@ test("content refresh skips discovery while a queued watched change still discov
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: baseUri, languageId: "css", version: 1, text: baseText },
     });
-    await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(2));
+    await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(1));
     discover.mockClear();
     await client.sendNotification("textDocument/didChange", {
       textDocument: { uri: baseUri, version: 2 },
@@ -436,6 +436,10 @@ test("content refresh rebuilds only the affected project scope", async () => {
     new StreamMessageReader(transport.streams.output),
     new StreamMessageWriter(transport.streams.input),
   );
+  const publications: string[] = [];
+  client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
+    publications.push(params.uri);
+  });
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -455,6 +459,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
     );
     await delay(250);
     resolve.mockClear();
+    publications.length = 0;
 
     await client.sendNotification("textDocument/didChange", {
       textDocument: { uri: alphaUri, version: 2 },
@@ -467,6 +472,9 @@ test("content refresh rebuilds only the affected project scope", async () => {
       ),
     );
     expect(resolve.mock.calls.map(([config]) => config.filePath)).toEqual([alphaConfig]);
+    await delay(200);
+    expect(publications.filter((uri) => uri === alphaUri)).toHaveLength(1);
+    expect(publications.filter((uri) => uri === betaUri)).toHaveLength(0);
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();

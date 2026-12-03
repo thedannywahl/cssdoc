@@ -27,6 +27,7 @@ test("the source server handles LSP requests and document lifecycle over streams
   const file = join(dir, "button.css");
   const css =
     "/** @component button - Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(file, css);
   transport.streams = { input: new PassThrough(), output: new PassThrough() };
   startLanguageServer();
@@ -74,6 +75,7 @@ test("the source server handles LSP requests and document lifecycle over streams
     expect(tokens.data.length).toBeGreaterThan(0);
     await checkHintsAndActions(client, uri);
 
+    await vi.waitFor(() => expect(diagnosticUris.length).toBeGreaterThan(0));
     const diagnosticsBeforeChange = diagnosticUris.length;
     await client.sendNotification("textDocument/didChange", {
       textDocument: { uri, version: 2 },
