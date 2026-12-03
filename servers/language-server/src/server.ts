@@ -6,7 +6,7 @@
  * @module
  */
 import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -14,15 +14,11 @@ import {
   createProjectLoader,
   discoverProjectSources,
   findConfigFile,
-  projectLintContext,
-  resolveProviders,
 } from "@cssdoc/config";
-import { ModifierMatcher, type CssDocConfiguration, type ExampleFilter } from "@cssdoc/core";
-import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
+import type { ExampleFilter } from "@cssdoc/core";
 import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
-import { CssDocIndex, createIndex, indexFromEntries } from "@cssdoc/index";
-import { lintOptionsForFile } from "@cssdoc/lint-core";
-import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
+import { createIndex } from "@cssdoc/index";
+import { resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
   DiagnosticSeverity,
@@ -40,6 +36,7 @@ import {
 
 import { registerFeatures } from "./server-features.ts";
 import { fsPathOf } from "./server-paths.ts";
+import { ScopeBuilder, type ScopeGroup } from "./server-scopes.ts";
 import {
   canRefreshConfigScope,
   configUsesProvider,
@@ -56,14 +53,6 @@ import {
   parseClientSettings,
   parseInitializationOptions,
 } from "./workspace.ts";
-
-/** Collects files governed by one configuration within a workspace folder. */
-interface ScopeGroup {
-  dir: string;
-  workspaceRoot?: string;
-  configFile: CssDocConfigFile;
-  files: string[];
-}
 
 /** Connects LSP requests and workspace events to the shared CSSDoc language service. */
 class LanguageServer {
@@ -295,7 +284,19 @@ class LanguageServer {
     for (const [key, group] of groups) {
       if (!this.scopeCache.has(key)) affectedKeys.add(key);
       if (rebuildAll || affectedKeys.has(key)) {
-        this.scopeCache.set(key, this.createScope(group));
+        this.scopeCache.set(
+          key,
+          new ScopeBuilder({
+            loadProject: this.loadProject,
+            documentOverrides: () => this.documentOverrides(),
+            reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
+            readIndexable: this.readIndexable,
+            optionsFor: this.optionsFor,
+            providerInputs: this.providerInputs,
+            reportConfigErrors: (config) => this.reportConfigErrors(config),
+            console: this.connection.console,
+          }).createScope(group),
+        );
       }
     }
     for (const key of this.scopeCache.keys()) {
@@ -376,219 +377,6 @@ class LanguageServer {
       configChanged,
     );
   };
-
-  private groupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
-    if (!group.configFile.fileNotFound && !group.configFile.hasErrors) {
-      const project = this.loadProject(group.configFile, this.documentOverrides());
-      this.reportProjectErrors(group.configFile.filePath, project.messages);
-      const indexes = project.workspace.sources.map((source) => source.index);
-      const values = new Map(indexes.flatMap((index) => [...index.customPropertyValues]));
-      return new CssDocIndex(
-        indexes.flatMap((index) => index.records),
-        undefined,
-        indexes[0]?.matcher ?? new ModifierMatcher(configuration.modifierConvention),
-        values,
-        configuration.globalPrecedence,
-        configuration.releaseStageNames,
-      );
-    }
-    const parse = resolveParser(
-      group.files.some((file) => dialectForFilename(file) === "scss")
-        ? "scss"
-        : group.files.some((file) => dialectForFilename(file) === "less")
-          ? "less"
-          : "css",
-    );
-    try {
-      return createIndex(group.files.map(this.readIndexable).join("\n"), {
-        file: group.files.length === 1 ? group.files[0] : undefined,
-        configuration,
-        parse,
-      });
-    } catch (error) {
-      this.connection.console.warn(
-        `Cannot index CSS in ${group.dir || "workspace"}: ${String(error)}`,
-      );
-      return createIndex("", { configuration });
-    }
-  }
-
-  private groupProviders(group: ScopeGroup): ReturnType<typeof resolveProviders> {
-    const options = this.optionsFor(group.workspaceRoot);
-    try {
-      const providers = resolveProviders(group.configFile, {
-        expandGlobs: options.providerGlobs,
-        circularReferenceMode: options.circularReferenceMode,
-      });
-      this.providerInputs.set(group.configFile.filePath, {
-        sourcePaths: providers.sourcePaths,
-        complete: providers.complete,
-      });
-      return providers;
-    } catch (error) {
-      this.connection.console.error(`Cannot resolve providers for ${group.dir}: ${String(error)}`);
-      this.providerInputs.delete(group.configFile.filePath);
-      return {
-        entries: [],
-        sourcePaths: [],
-        complete: false,
-        messages: [],
-        byId: new Map(),
-        href: () => undefined,
-      };
-    }
-  }
-
-  private *sourceIndexes(
-    files: string[],
-    configuration: CssDocConfiguration,
-    cache: Map<string, ReturnType<typeof createIndex>>,
-  ): Iterable<ReturnType<typeof createIndex>> {
-    for (const file of files) {
-      let index = cache.get(file);
-      if (!index) {
-        try {
-          index = createIndex(this.readIndexable(file), {
-            file,
-            configuration,
-            parse: resolveParser(dialectForFilename(file)),
-          });
-          cache.set(file, index);
-        } catch (error) {
-          this.connection.console.warn(`Cannot index ${file}: ${String(error)}`);
-          continue;
-        }
-      }
-      yield index;
-    }
-  }
-
-  private createScope(group: ScopeGroup): ConfigScope {
-    this.reportConfigErrors(group.configFile);
-    const configuration = group.configFile.toConfiguration();
-    const index = this.groupIndex(group, configuration);
-    const providers = this.groupProviders(group);
-    for (const message of providers.messages) this.connection.console.warn(message);
-    const siblingIndex =
-      providers.entries.length > 0
-        ? indexFromEntries(
-            [...index.entries, ...providers.entries],
-            undefined,
-            undefined,
-            index.matcher,
-          )
-        : index;
-    const cache = new Map<string, ReturnType<typeof createIndex>>();
-    const defaultPolicy = lintOptionsForFile(group.configFile);
-    const filePolicy = (path: string) => lintOptionsForFile(group.configFile, path);
-    return {
-      dir: group.dir,
-      workspaceRoot: group.workspaceRoot,
-      perFileOnly: group.configFile.fileNotFound,
-      configuration,
-      index,
-      definitionIndexes: () =>
-        group.configFile.fileNotFound || group.configFile.hasErrors
-          ? this.sourceIndexes(group.files, configuration, cache)
-          : this.projectDefinitionIndexes(group),
-      siblingIndex,
-      lintContext: (path, source, current) => this.projectContext(group, path, source, current),
-      hoverReferences:
-        group.configFile.fileNotFound || group.configFile.hasErrors
-          ? undefined
-          : () => this.projectHoverReferences(group),
-      providerScopeComplete: !group.configFile.hasErrors && providers.complete,
-      providerHref: providers.href,
-      severities: resolveRuleSeverities(defaultPolicy.rules),
-      severitiesForFile: (path: string) => resolveRuleSeverities(filePolicy(path).rules),
-      tagSeverities: defaultPolicy.ruleSeveritiesByTag,
-      tagSeveritiesForFile: (path: string) => filePolicy(path).ruleSeveritiesByTag ?? {},
-      ruleOptions: { ...defaultPolicy.ruleOptions, membership: defaultPolicy.membership },
-      lintPolicyForFile: (path: string) => {
-        const policy = filePolicy(path);
-        return {
-          ruleOptions: { ...policy.ruleOptions, membership: policy.membership },
-          naming: resolveNaming(policy.naming),
-        };
-      },
-      naming: resolveNaming(defaultPolicy.naming),
-      structureIgnore: defaultPolicy.structureIgnore,
-    };
-  }
-
-  private projectHoverReferences(group: ScopeGroup) {
-    const project = this.loadProject(group.configFile, this.documentOverrides());
-    this.reportProjectErrors(group.configFile.filePath, project.messages);
-    return {
-      baseHref: group.configFile.render.baseHref ?? "/",
-      extension: ".md",
-      view: "author" as const,
-      destinations: group.configFile.render.destinations,
-      providers: project.providers,
-      lookupFor: project.lookupFor,
-    };
-  }
-
-  private *projectDefinitionIndexes(group: ScopeGroup): Iterable<CssDocIndex> {
-    const project = this.loadProject(group.configFile, this.documentOverrides());
-    this.reportProjectErrors(group.configFile.filePath, project.messages);
-    for (const source of project.workspace.sources) {
-      if (source.sourceKey === undefined) throw new Error("Project source has no source key.");
-      const { index } = source;
-      yield new CssDocIndex(
-        [...index.records],
-        resolve(group.dir, source.sourceKey),
-        index.matcher,
-        index.customPropertyValues,
-        index.globalPrecedence,
-        [...index.releaseStages],
-      );
-    }
-  }
-
-  private projectContext(
-    group: ScopeGroup,
-    path: string | undefined,
-    source: string,
-    current: ReturnType<typeof createIndex>,
-  ): ReturnType<NonNullable<ConfigScope["lintContext"]>> {
-    if (group.configFile.fileNotFound || group.configFile.hasErrors) {
-      return {
-        siblingIndex: current,
-        referenceLookup: { workspace: { complete: false, sources: [{ index: current }] } },
-        complete: !group.configFile.hasErrors,
-      };
-    }
-    const overrides = this.documentOverrides();
-    if (path) overrides.set(path, source);
-    const project = this.loadProject(group.configFile, overrides);
-    this.reportProjectErrors(group.configFile.filePath, project.messages);
-    const context = projectLintContext(project, group.configFile, path);
-    const siblingIndex = indexFromEntries(
-      [...current.entries, ...context.siblingEntries, ...context.providerEntries],
-      undefined,
-      current.globalPrecedence,
-      current.matcher,
-    );
-    const referenceLookup = context.referenceScopeComplete
-      ? context.referenceLookup
-      : {
-          ...context.referenceLookup,
-          workspace: {
-            ...context.referenceLookup.workspace,
-            sources: [...context.referenceLookup.workspace.sources, { index: current }],
-            complete: false,
-          },
-        };
-    return {
-      siblingIndex,
-      referenceLookup,
-      complete:
-        project.messages.length === 0 &&
-        project.workspace.complete &&
-        [...project.providers.values()].every((provider) => provider.complete),
-    };
-  }
 
   /** Reports changed project loading failures without repeating the same warning. */
   private reportProjectErrors(path: string, messages: readonly string[]): void {
