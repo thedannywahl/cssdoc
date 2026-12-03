@@ -9,6 +9,8 @@ import {
   type Identifier,
 } from "css-tree";
 
+import { cachedNormalization } from "./normalization-cache.ts";
+
 /** Selector-backed member kinds supported by CSS identity normalization. */
 export type SelectorMemberKind = "modifier" | "part" | "wrapper" | "state" | "pseudo-element";
 
@@ -63,7 +65,7 @@ function validIdentifierAst(ast: CssNode, layer: boolean): boolean {
 }
 
 /** Parses and canonicalizes a member identifier for exact comparison. */
-export function identifierKey(input: string, layer: boolean, empty: boolean): string[] | undefined {
+function parseIdentifierKey(input: string, layer: boolean, empty: boolean): string[] | undefined {
   if (empty) {
     let hasToken = false;
     tokenize(input, (type) => {
@@ -85,6 +87,19 @@ export function identifierKey(input: string, layer: boolean, empty: boolean): st
     if (error instanceof SyntaxError) return undefined;
     throw error;
   }
+}
+
+/** Cached identifier identities, including invalid results. */
+const identifierKeys = new Map<string, string[] | undefined>();
+
+/** Parses and canonicalizes a member identifier for exact comparison. */
+export function identifierKey(input: string, layer: boolean, empty: boolean): string[] | undefined {
+  const result = cachedNormalization(
+    identifierKeys,
+    `${Number(layer)}${Number(empty)}\0${input}`,
+    () => parseIdentifierKey(input, layer, empty),
+  );
+  return result === undefined ? undefined : [...result];
 }
 
 /** Represents a valid, invalid, or unsupported normalized selector key. */
@@ -110,7 +125,7 @@ function scopeComponent(
 }
 
 /** Parses a scope prelude and builds its canonical root/limit key. */
-export function scopeKey(input: string): SelectorKey {
+function parseScopeKey(input: string): SelectorKey {
   try {
     const ast = parse(input, {
       context: "atrulePrelude",
@@ -133,6 +148,14 @@ export function scopeKey(input: string): SelectorKey {
     if (error instanceof SyntaxError) return { status: "invalid" };
     throw error;
   }
+}
+
+/** Cached scope identities. */
+const scopeKeys = new Map<string, SelectorKey>();
+
+/** Parses a scope prelude and builds its canonical root/limit key. */
+export function scopeKey(input: string): SelectorKey {
+  return { ...cachedNormalization(scopeKeys, input, () => parseScopeKey(input)) };
 }
 
 /** Matches ASCII uppercase letters for CSS name normalization. */
@@ -279,10 +302,6 @@ function normalizedSelectorKey(ast: Extract<CssNode, { type: "Selector" }>): Sel
 
 /** Bounded cache shared by repeated selector identity queries. */
 const selectorKeys = new Map<string, SelectorKey>();
-/** Maximum number of cached identities. */
-const SELECTOR_CACHE_LIMIT = 512;
-/** Avoid retaining unusually large authored selectors. */
-const MAX_CACHED_SELECTOR_LENGTH = 2048;
 
 /** Parses and canonicalizes one selector-backed member subject. */
 function parseSelectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
@@ -305,18 +324,8 @@ function parseSelectorKey(input: string, kind: SelectorMemberKind): SelectorKey 
 
 /** Parses and canonicalizes one selector-backed member subject. */
 export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
-  if (input.length > MAX_CACHED_SELECTOR_LENGTH) return parseSelectorKey(input, kind);
   const cacheKey = `${kind}\0${input}`;
-  let result = selectorKeys.get(cacheKey);
-  if (result === undefined) {
-    result = parseSelectorKey(input, kind);
-    if (selectorKeys.size >= SELECTOR_CACHE_LIMIT) {
-      const oldest = selectorKeys.keys().next().value;
-      if (oldest !== undefined) selectorKeys.delete(oldest);
-    }
-    selectorKeys.set(cacheKey, result);
-  }
-  return { ...result };
+  return { ...cachedNormalization(selectorKeys, cacheKey, () => parseSelectorKey(input, kind)) };
 }
 
 /** Result of matching an authored subject against a record's CSS selectors. */

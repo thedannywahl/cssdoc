@@ -11,6 +11,7 @@ import {
   type StringNode,
 } from "css-tree";
 
+import { cachedNormalization } from "./normalization-cache.ts";
 import { asciiLower, selectorKey } from "./selector-normalization.ts";
 
 /** Converts a CSS numeric token to a precision-preserving canonical form. */
@@ -299,7 +300,7 @@ function normalizeSupportsKey(ast: CssNode, state: SupportsNormalization): Suppo
 }
 
 /** Parses and normalizes a supports prelude for comparison. */
-export function supportsKey(input: string): SupportsKey {
+function parseSupportsKey(input: string): SupportsKey {
   const parsed = parseSupportsPrelude(input);
   if (parsed.status !== "valid") return parsed;
   const state: SupportsNormalization = {
@@ -312,6 +313,14 @@ export function supportsKey(input: string): SupportsKey {
     nestedConditions: new Set(),
   };
   return normalizeSupportsKey(parsed.ast, state);
+}
+
+/** Cached supports identities. */
+const supportsKeys = new Map<string, SupportsKey>();
+
+/** Parses and normalizes a supports prelude for comparison. */
+export function supportsKey(input: string): SupportsKey {
+  return { ...cachedNormalization(supportsKeys, input, () => parseSupportsKey(input)) };
 }
 
 /** Represents a normalized query key and whether it contains opaque syntax. */
@@ -544,8 +553,18 @@ function normalizeQueryKey(
 }
 
 /** Parses and normalizes a media or container prelude for comparison. */
-export function queryKey(input: string, kind: "media" | "container"): QueryKey {
+function parseQueryKey(input: string, kind: "media" | "container"): QueryKey {
   const parsed = parseQueryPrelude(input, kind);
   if (parsed.status !== "valid") return parsed;
   return normalizeQueryKey(parsed.ast, kind, parsed.containerName);
+}
+
+/** Cached media and container identities. */
+const queryKeys = new Map<string, QueryKey>();
+
+/** Parses and normalizes a media or container prelude for comparison. */
+export function queryKey(input: string, kind: "media" | "container"): QueryKey {
+  return {
+    ...cachedNormalization(queryKeys, `${kind}\0${input}`, () => parseQueryKey(input, kind)),
+  };
 }

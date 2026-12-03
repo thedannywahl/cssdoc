@@ -1,7 +1,14 @@
 import { expect, test } from "vite-plus/test";
 
 import { createSelectorSubjectMatcher } from "../src/selector-normalization.ts";
-import { matchSelectorSubject, selectorKey } from "../src/selectors.ts";
+import {
+  identifierKey,
+  matchSelectorSubject,
+  queryKey,
+  scopeKey,
+  selectorKey,
+  supportsKey,
+} from "../src/selectors.ts";
 
 test.each([
   [".icon", [String.raw`.button > .\69 con:hover`], "part", "found"],
@@ -49,4 +56,31 @@ test("cached selector identities retain kind and aren't changed by callers", () 
     key: ".button .icon",
   });
   expect(selectorKey(".button .icon", "modifier")).toEqual({ status: "invalid" });
+});
+
+test("cached identifiers retain their parsing options and are isolated from callers", () => {
+  const first = identifierKey("theme.dark", true, false);
+  expect(first).toEqual(["theme", "dark"]);
+  first?.push("changed");
+  expect(identifierKey("theme.dark", true, false)).toEqual(["theme", "dark"]);
+  expect(identifierKey("theme.dark", false, false)).toBeUndefined();
+  expect(identifierKey(" ", false, true)).toEqual([]);
+  expect(identifierKey(" ", false, false)).toBeUndefined();
+});
+
+test("cached scope and query identities are isolated from callers", () => {
+  for (const get of [
+    () => scopeKey("(.card)"),
+    () => supportsKey("(display: grid)"),
+    () => queryKey("(width > 1px)", "media"),
+  ]) {
+    const first = get();
+    expect(first.status).toBe("valid");
+    if (first.status !== "valid") throw new Error("Expected a valid identity");
+    const { key } = first;
+    first.key = "changed";
+    expect(get()).toMatchObject({ status: "valid", key });
+  }
+  expect(queryKey("sidebar (width > 1px)", "container").status).toBe("valid");
+  expect(queryKey("sidebar (width > 1px)", "media").status).not.toBe("valid");
 });
