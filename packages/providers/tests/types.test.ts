@@ -54,14 +54,13 @@ test("merges rule options without replacing the other family's defaults", () => 
   });
 });
 
-test("accepts naming presets and custom patterns but disables blank or malformed patterns", () => {
+test("accepts naming presets and custom patterns and rejects malformed patterns", () => {
   const naming = resolveNaming({ component: "pascalCase", part: "^x-[a-z]+$" });
   expect(naming.component?.test("Button")).toBe(true);
   expect(naming.component?.test("button")).toBe(false);
   expect(naming.part?.test("x-label")).toBe(true);
   expect(naming.part?.test("label")).toBe(false);
-  expect(resolveNaming({ component: "", part: "[" })).toEqual({
-    component: undefined,
-    part: undefined,
-  });
+  expect(resolveNaming({ component: "" }).component).toBeUndefined();
+  expect(() => resolveNaming({ part: "[" })).toThrow(SyntaxError);
+  expect(resolveNaming({ component: "toString" }).component?.test("toString")).toBe(true);
 });

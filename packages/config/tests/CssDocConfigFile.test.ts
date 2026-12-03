@@ -104,6 +104,23 @@ test("reports malformed JSON, missing extends packages, and circular config chai
   }
 });
 
+test("reports invalid naming regexes in config layers and file overrides", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-"));
+  try {
+    const path = join(dir, "cssdoc.json");
+    writeConfigFile(path, {
+      naming: { component: "[" },
+      overrides: [{ files: "*.css", naming: { part: "(" } }],
+    });
+    const config = CssDocConfigFile.loadFile(path);
+    expect(config.hasErrors).toBe(true);
+    expect(config.getErrorSummary()).toContain("Invalid naming.component pattern");
+    expect(config.getErrorSummary()).toContain("Invalid naming.part pattern");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("requires configVersion 1 for every file in an extends chain", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-version-"));
   try {

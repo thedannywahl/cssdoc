@@ -363,13 +363,8 @@ export interface ResolvedNaming {
 /** Compile one {@link NameCase} to a regex: a preset, else the string as a custom pattern. */
 function compileNameCase(spec: NameCase | undefined): RegExp | undefined {
   if (spec === undefined || spec === "") return undefined;
-  if (spec in NAME_CASE_PRESETS) return NAME_CASE_PRESETS[spec];
-  try {
-    // Custom user pattern. Tested only against short class names; still the user's own config.
-    return new RegExp(spec, "u");
-  } catch {
-    return undefined; // an invalid pattern disables the check rather than throwing
-  }
+  if (Object.hasOwn(NAME_CASE_PRESETS, spec)) return NAME_CASE_PRESETS[spec];
+  return new RegExp(spec, "u");
 }
 
 /** Compile {@link NamingRules} to regexes once, for the record/part name-case checks. */

@@ -66,6 +66,7 @@ import {
   readStages,
   validatedRuleOptions,
   validatedTagRuleSeverities,
+  validateNamingSettings,
   validateTagSupport,
 } from "./config-validation.ts";
 import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
@@ -359,6 +360,7 @@ function providerAndRenderSettings(
 ) {
   validateRenderDestinations(raw.render, messages);
   validateProviderIds(raw.providers ?? [], messages);
+  validateNamingSettings(raw, messages);
   const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
   const tagSeverities = validatedTagRuleSeverities(
     raw.ruleSeveritiesByTag,

@@ -6,11 +6,36 @@ import type {
   RuleSeverityOverride,
   AuthoredRuleOptionsConfig,
   AuthoredStages,
+  AuthoredNamingOverride,
   RawConfig,
 } from "./config-types.ts";
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 export const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
+
+/** Reports invalid custom naming patterns in one authored config layer. */
+function validateNaming(
+  naming: AuthoredNamingOverride | null | undefined,
+  messages: string[],
+): void {
+  for (const kind of ["component", "part"] as const) {
+    const pattern = naming?.[kind];
+    if (pattern === undefined || pattern === null || pattern === "") continue;
+    try {
+      new RegExp(pattern, "u").test("");
+    } catch (error) {
+      messages.push(
+        `Invalid naming.${kind} pattern: ${isErrorInstance(error) ? error.message : String(error)}`,
+      );
+    }
+  }
+}
+
+/** Validates naming patterns at the top level and in every override. */
+export function validateNamingSettings(raw: RawConfig, messages: string[]): void {
+  validateNaming(raw.naming, messages);
+  for (const override of raw.overrides ?? []) validateNaming(override.naming, messages);
+}
 
 /** Rejects support settings for tags absent from the inherited and local vocabulary. */
 export function validateTagSupport(
