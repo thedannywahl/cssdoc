@@ -51,6 +51,7 @@
     "markdown-exit": "catalog:",
     "markdownlint-cli2": "catalog:docs",
     "mermaid": "catalog:docs",
+    "playwright": "catalog:docs",
     "postcss": "catalog:",
     "simple-icons": "catalog:docs",
     "typedoc": "catalog:",

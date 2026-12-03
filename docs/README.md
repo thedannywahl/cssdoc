@@ -31,6 +31,7 @@ vp run docs:dev
 vp run docs:build
 vp run docs:preview
 vp run @cssdoc/docs#docs:api
+vp run @cssdoc/docs#test:search
 vp run @cssdoc/docs#lint:markdown
 vp run docs:lint
 ```
@@ -40,6 +41,8 @@ The build publishes schemas and generates the preview API only when a preview is
 writes generated API pages to `next/api/packages/`; `scripts/copy-schema.mts` writes schema aliases
 to `public/`. `scripts/gen-og.mts` regenerates committed social images when branding changes.
 VitePress writes its ignored build output to `.vitepress/dist/`.
+After building, `test:search` checks each version's results and loaded index in Chromium. Install
+the browser once with `cd docs && vp exec playwright install chromium`.
 
 ## Editing and releasing
 

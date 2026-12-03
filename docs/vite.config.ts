@@ -25,6 +25,7 @@ const config: UserConfig = mergeConfig(
           command: "node scripts/prepare-build.mts && vitepress build",
           cache: false,
         },
+        "test:search": { command: "node scripts/check-search.mts", cache: false },
         "docs:preview": { command: "vitepress preview", cache: false },
       },
     },

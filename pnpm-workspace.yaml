@@ -121,6 +121,7 @@ catalogs:
     vitepress: 2.0.0-alpha.21
     vitepress-plugin-banner: ^1.0.1
     vitepress-plugin-llms: ^1.15.0
+    playwright: ^1.65.2
 
 overrides:
   vite@*: "catalog:"
