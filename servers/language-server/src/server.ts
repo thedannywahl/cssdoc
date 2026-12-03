@@ -7,7 +7,7 @@
  */
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import {
   CssDocConfigFile,
@@ -26,14 +26,12 @@ import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
-  CompletionItemTag,
   DiagnosticSeverity,
   DidChangeWatchedFilesNotification,
   FileChangeType,
   MessageType,
   ShowMessageNotification,
   type InitializeResult,
-  type InlayHintParams,
   ProposedFeatures,
   TextDocumentSyncKind,
   TextDocuments,
@@ -41,23 +39,15 @@ import {
   createConnection,
 } from "vscode-languageserver/node";
 
-import { hoverPlaintext } from "./plaintext.ts";
-import { type ConfigScope, CssDocLanguageService, type LspDiagnostic } from "./service.ts";
+import { registerFeatures } from "./server-features.ts";
+import { fsPathOf } from "./server-paths.ts";
+import { type ConfigScope, CssDocLanguageService } from "./service.ts";
 import {
   type ClientSettings,
   discoverConfigDirectories,
   parseClientSettings,
   parseInitializationOptions,
 } from "./workspace.ts";
-
-/** The absolute file path for a document URI, or `undefined` for non-file URIs. */
-const fsPathOf = (uri: string): string | undefined => {
-  try {
-    return fileURLToPath(uri);
-  } catch {
-    return undefined;
-  }
-};
 
 /** Collects files governed by one configuration within a workspace folder. */
 interface ScopeGroup {
@@ -1117,169 +1107,17 @@ class LanguageServer {
     });
   }
 
-  private registerCompletion(): void {
-    this.connection.onCompletion((params) => {
-      const doc = this.documents.get(params.textDocument.uri);
-      if (!doc) return [];
-      return this.service
-        .completions(
-          doc.getText(),
-          params.position,
-          fsPathOf(params.textDocument.uri),
-          doc.languageId,
-        )
-        .map((c) => ({
-          label: c.label,
-          kind: c.kind,
-          detail: c.detail,
-          documentation: c.documentation,
-          tags: c.deprecated ? [CompletionItemTag.Deprecated] : undefined,
-          sortText: c.sortText,
-          textEdit: c.textEdit,
-        }));
-    });
-  }
-
-  private registerHover(): void {
-    this.connection.onHover((params) => {
-      const doc = this.documents.get(params.textDocument.uri);
-      if (!doc) return null;
-      const path = fsPathOf(doc.uri);
-      const settings = this.optionsFor(path ? this.rootFor(path) : undefined);
-      this.service.setHoverDetail(
-        settings.hoverDetail ?? "full",
-        settings.hoverSections ?? {},
-        settings.hoverSectionOrder,
-      );
-      const hover = this.service.hover(
-        doc.getText(),
-        params.position,
-        path,
-        doc.languageId,
-        this.hoverFilterFor(doc.uri, path),
-      );
-      return hover
-        ? {
-            contents: {
-              kind: this.hoverFormat,
-              value:
-                this.hoverFormat === "plaintext" ? hoverPlaintext(hover.contents) : hover.contents,
-            },
-          }
-        : null;
-    });
-  }
-
-  private registerDefinition(): void {
-    this.connection.onDefinition((params) => {
-      const doc = this.documents.get(params.textDocument.uri);
-      if (!doc) return null;
-      const location = this.service.definition(
-        doc.getText(),
-        params.position,
-        fsPathOf(params.textDocument.uri),
-        doc.languageId,
-      );
-      if (!location?.uri) return null;
-      return { uri: pathToFileURL(location.uri).href, range: location.range };
-    });
-  }
-
-  private registerCodeAction(): void {
-    this.connection.onCodeAction((params) => {
-      const diagnostics: LspDiagnostic[] = params.context.diagnostics.map((d) => {
-        const data: unknown = d.data;
-        let replace: string | undefined;
-        if (typeof data === "object" && data !== null && "replace" in data) {
-          if (data.replace !== undefined && typeof data.replace !== "string") {
-            throw new TypeError("cssdoc diagnostic replacement must be a string");
-          }
-          replace = data.replace;
-        }
-        return {
-          range: d.range,
-          message: typeof d.message === "string" ? d.message : "",
-          severity: 2,
-          code: typeof d.code === "string" ? d.code : undefined,
-          data: replace === undefined ? undefined : { replace },
-        };
-      });
-      return this.service.codeActions(diagnostics, fsPathOf(params.textDocument.uri)).map((a) => ({
-        title: a.title,
-        kind: "quickfix" as const,
-        edit: {
-          changes: {
-            [params.textDocument.uri]: [{ range: a.edit.range, newText: a.edit.newText }],
-          },
-        },
-      }));
-    });
-  }
-
-  private registerSemanticTokens(): void {
-    this.connection.onRequest(
-      "textDocument/semanticTokens/full",
-      (params: {
-        textDocument: {
-          uri: string;
-        };
-      }) => {
-        const doc = this.documents.get(params.textDocument.uri);
-        if (!doc) return { data: [] };
-        const tokens = this.service.semanticTokens(doc.getText(), fsPathOf(doc.uri));
-        // Encode tokens in LSP format: build a delta array
-        const data: number[] = [];
-        let lastLine = 0;
-        let lastStart = 0;
-        for (const token of tokens.toSorted(
-          (a, b) => a.line - b.line || a.startCharacter - b.startCharacter,
-        )) {
-          data.push(
-            token.line - lastLine, // deltaLine
-            token.line === lastLine ? token.startCharacter - lastStart : token.startCharacter, // deltaStart
-            token.length, // length
-            token.tokenType, // tokenType
-            token.tokenModifiers,
-          );
-          lastLine = token.line;
-          lastStart = token.startCharacter;
-        }
-        return { data };
-      },
-    );
-  }
-
-  private registerInlayHints(): void {
-    this.connection.onRequest("textDocument/inlayHint", (params: InlayHintParams) => {
-      const doc = this.documents.get(params.textDocument.uri);
-      if (!doc) return [];
-      const hints = this.service.inlayHints(doc.getText(), fsPathOf(doc.uri));
-      const offset = (position: { line: number; character: number }): number =>
-        doc.offsetAt(position);
-      const start = offset(params.range.start);
-      const end = offset(params.range.end);
-      return hints
-        .filter((hint) => offset(hint.position) >= start && offset(hint.position) < end)
-        .map((h) => ({
-          position: h.position,
-          label: h.label,
-          kind: h.kind,
-          tooltip: h.tooltip,
-        }));
-    });
-  }
-
   listen(): void {
     this.registerInitialize();
     this.registerInitialized();
     this.registerDidChangeConfiguration();
     this.registerDocuments();
-    this.registerCompletion();
-    this.registerHover();
-    this.registerDefinition();
-    this.registerCodeAction();
-    this.registerSemanticTokens();
-    this.registerInlayHints();
+    registerFeatures(this.connection, this.documents, this.service, {
+      rootFor: this.rootFor,
+      optionsFor: this.optionsFor,
+      hoverFilterFor: this.hoverFilterFor,
+      hoverFormat: () => this.hoverFormat,
+    });
     this.documents.listen(this.connection);
     this.connection.listen();
   }
