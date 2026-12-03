@@ -31,6 +31,7 @@ const MIGRATION_REPORT_ISSUE_CODES = {
   "file-moved": true,
   "file-read-failed": true,
   "file-write-failed": true,
+  "source-edit-conflict": true,
   "report-missing": true,
   "report-invalid": true,
   "report-version-unsupported": true,

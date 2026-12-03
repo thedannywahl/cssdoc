@@ -29,6 +29,7 @@ import {
   type CssDocDirectiveMigrationOptions,
 } from "./migration/report.ts";
 import { LEGACY_TAG_RENAMES } from "./migration/settings.ts";
+import { applySourceMigration, SourceMigrationEditError } from "./migration/source-edits.ts";
 import {
   firstHeaderToken,
   authoredDocTags,
@@ -45,54 +46,6 @@ import {
 
 /** Legacy prose-only tags that only need the 1.0 divider. */
 const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["deprecated"]);
-
-/** Applies non-overlapping source edits and moves unresolved ranges with earlier edits. */
-function applySourceMigration(
-  source: string,
-  edits: readonly SourceMigrationEdit[],
-  issues: readonly SourceMigrationIssue[],
-  path: string,
-): { content: string; issues: CssDocConfigMigrationIssue[] } {
-  const ordered = edits.toSorted((a, b) => a.start - b.start || a.end - b.end);
-  for (const [index, edit] of ordered.entries()) {
-    const previous = ordered[index - 1];
-    if (
-      edit.start < 0 ||
-      edit.end < edit.start ||
-      edit.end > source.length ||
-      (previous !== undefined && (edit.start < previous.end || edit.start === previous.start))
-    ) {
-      throw new Error(`Overlapping or invalid source migration edits in ${path}`);
-    }
-  }
-  let content = source;
-  for (const edit of ordered.toReversed()) {
-    content = `${content.slice(0, edit.start)}${edit.text}${content.slice(edit.end)}`;
-  }
-  const fileIssues = issues.map(({ code, reason, start, end }) => {
-    const mappedStart = mapMigrationOffset(ordered, start, false);
-    const mappedEnd = mapMigrationOffset(ordered, end, true);
-    return migrationIssue(path, code, reason, { start: mappedStart, end: mappedEnd });
-  });
-  return { content, issues: fileIssues };
-}
-
-/** Maps an issue boundary through source edits, retaining any intersecting replacement. */
-function mapMigrationOffset(
-  edits: readonly SourceMigrationEdit[],
-  position: number,
-  end: boolean,
-): number {
-  const shift = edits
-    .filter(
-      (edit) => edit.end < position || (edit.end === position && (edit.start < position || !end)),
-    )
-    .reduce((offset, edit) => offset + edit.text.length - (edit.end - edit.start), 0);
-  const crossing = edits.find((edit) => edit.start < position && position < edit.end);
-  return crossing === undefined
-    ? position + shift
-    : crossing.start + shift + (end ? crossing.text.length : 0);
-}
 
 /** Whether a remarks tag needs author review. */
 function hasAmbiguousLegacyRemark(tag: AuthoredDocTag): boolean {
@@ -624,8 +577,8 @@ function inspectLegacyTagSyntax(source: string): SourceSyntaxInspection {
       parseable: true,
       edits: [
         ...safeTags.edits,
-        ...summaries.edits,
         ...visibility.edits,
+        ...summaries.edits,
         ...members.edits,
         ...names.edits,
         ...structureRestrictions.edits,
@@ -713,6 +666,22 @@ export function migrateCssDocDirectivesText(
   assertCssDocConfigSourceVersion(options.sourceVersion);
   const previous = priorDirectiveMigrationResult(source, options);
   if (previous !== undefined) return previous;
+  try {
+    return migrateSourceText(source, options);
+  } catch (error) {
+    if (!(error instanceof SourceMigrationEditError)) throw error;
+    const { path, sourceVersion } = options;
+    return migrationOutcome(source, source, path, sourceVersion, sha256(source), [
+      migrationIssue(path, "source-edit-conflict", error.message),
+    ]);
+  }
+}
+
+/** Plans and applies a source migration after validating its options and prior state. */
+function migrateSourceText(
+  source: string,
+  options: CssDocDirectiveMigrationOptions,
+): CssDocConfigMigrationResult {
   const { path, sourceVersion } = options;
   const beforeSha256 = sha256(source);
   const pre020 = sourceVersion === "0.20.x" ? { edits: [], issues: [] } : inspectPre020Tags(source);

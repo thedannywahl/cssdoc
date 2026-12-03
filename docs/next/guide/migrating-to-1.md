@@ -35,7 +35,8 @@ Dynamic host configs aren't rewritten; the report identifies them for manual mig
 ## Review reports and resume
 
 Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `needs-review`
-status, before and after hashes, and any issues with IDs, reasons, and source ranges. A command
+status, before and after hashes, and any issues with IDs, reasons, and source ranges when available.
+A `source-edit-conflict` leaves that file unchanged for manual review while other files continue. A command
 exits non-zero if files still need review or saved state can't be recovered.
 
 The default reports are `.cssdoc-migration-report.json`, `.cssdoc-source-migration-report.json`,

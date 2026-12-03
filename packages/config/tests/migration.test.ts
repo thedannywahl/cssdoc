@@ -575,6 +575,33 @@ test.each(["Tabs switch between panels.", "- Tabs switch between panels."])(
   },
 );
 
+test.each([
+  ["0.20.x", "@visibility internal"],
+  ["0.18.x", "@internal"],
+] as const)(
+  "migrates a summary and private record visibility from %s",
+  (sourceVersion, visibility) => {
+    const source = [
+      "/**",
+      " * @component card",
+      " * @summary A private card.",
+      ` * ${visibility}`,
+      " */",
+      ".card {}",
+    ].join("\n");
+    const result = migrateCssDocDirectivesText(source, { sourceVersion, path: "card.css" });
+
+    expect(result.content).toContain("@component card {@private} - A private card.");
+    expect(result.content).not.toContain("@summary");
+    expect(result.content).not.toContain(visibility);
+    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+    expect(parseCssDocs(result.content)[0]).toMatchObject({
+      visibility: "internal",
+      summary: "A private card.",
+    });
+  },
+);
+
 test.each(["\n", "\r\n"])(
   "preserves the full legacy summary around a prose-like divider with %j line endings",
   (newline) => {
