@@ -61,9 +61,39 @@ test("finds Vue CSS comments embedded in selectors and declaration values", () =
   expect(sourceSuppressions("fixture.vue", source)).toHaveLength(2);
 });
 
+test.each(["scss", "less"])("checks comments in Vue %s styles", (lang) => {
+  const source = `<style lang="${lang}">
+    .example /* eslint-disable max-lines */ {
+      content: "fallow-ignore-file";
+      background: url(//cdn.example.test/fallow-ignore-file);
+      color: rgb(0 /* oxlint-disable max-lines */, 0, 0);
+      // unrelated url(
+      // fallow-ignore-file complexity
+    }
+  </style>`;
+  expect(sourceSuppressions("fixture.vue", source)).toHaveLength(3);
+  expect(() =>
+    sourceSuppressions(
+      "fixture.vue",
+      `<style lang="${lang}">.x { a: url( // fallow-ignore-file\n x); }</style>`,
+    ),
+  ).toThrow("review malformed Vue style tokens");
+});
+
+test.each([
+  ["scss", "#{1 /* eslint-disable max-lines */}"],
+  ["less", "@{name /* eslint-disable max-lines */}"],
+  ["less", "${name /* eslint-disable max-lines */}"],
+  ["less", "`1 /* eslint-disable max-lines */`"],
+])("fails closed for Vue %s interpolation with candidate directives", (lang, value) => {
+  expect(() =>
+    sourceSuppressions("fixture.vue", `<style lang="${lang}">.x { value: ${value}; }</style>`),
+  ).toThrow("review Vue");
+});
+
 test("fails closed for unsupported Vue blocks containing candidate directives", () => {
   expect(() =>
-    sourceSuppressions("fixture.vue", '<style lang="scss">// eslint-disable max-lines</style>'),
+    sourceSuppressions("fixture.vue", '<style lang="stylus">// eslint-disable max-lines</style>'),
   ).toThrow("unsupported Vue style language");
 });
 

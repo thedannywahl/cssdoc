@@ -48,6 +48,8 @@
     "oxc-parser": "catalog:root",
     "picomatch": "catalog:root",
     "postcss": "catalog:",
+    "postcss-less": "catalog:",
+    "postcss-scss": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

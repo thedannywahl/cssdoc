@@ -570,6 +570,12 @@ importers:
       postcss:
         specifier: 'catalog:'
         version: 8.5.33
+      postcss-less:
+        specifier: 'catalog:'
+        version: 7.1.1(postcss@8.5.33)
+      postcss-scss:
+        specifier: 'catalog:'
+        version: 4.0.9(postcss@8.5.33)
       publint:
         specifier: 'catalog:'
         version: 0.3.25

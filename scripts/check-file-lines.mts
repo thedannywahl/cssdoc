@@ -13,6 +13,8 @@ import {
 import { tokenize, tokenTypes } from "css-tree";
 import { parseSync } from "oxc-parser";
 import { parse as parseCss } from "postcss";
+import { parse as parseLess } from "postcss-less";
+import { parse as parseScss } from "postcss-scss";
 
 import { fileLineLint, readFileLinePolicy } from "./file-line-policy.mts";
 
@@ -143,18 +145,72 @@ function vueScriptSuppressions(path: string, body: string, lang: string | undefi
   return scriptSuppressions(`${path}.${lang ?? "js"}`, body);
 }
 
-/** Parse comments in CSS while preserving quoted text. */
-function vueStyleSuppressions(path: string, body: string, lang: string | undefined): string[] {
-  if (lang && lang !== "css") {
+/** Validate a style block before scanning its tokens. */
+function validateVueStyle(path: string, body: string, lang: string | undefined): void {
+  if (lang && !["css", "scss", "less"].includes(lang)) {
     throw new Error(`${path}: unsupported Vue style language ${lang}.`);
   }
-  parseCss(body, { from: path });
+  if (
+    (lang === "scss" && body.includes("#{")) ||
+    (lang === "less" && (body.includes("@{") || body.includes("${") || body.includes("`")))
+  ) {
+    throw new Error(`${path}: review Vue ${lang} interpolation while checking suppressions.`);
+  }
+  if (lang === "scss") parseScss(body, { from: path });
+  else if (lang === "less") parseLess(body);
+  else parseCss(body, { from: path });
+}
+
+/** Read a line comment, stopping before malformed contents can consume later lines. */
+function styleLineComment(body: string, start: number, comments: string[]): number {
+  let end = start + 2;
+  while (end < body.length && !["\n", "\r", "\f"].includes(body[end])) end++;
+  const comment = body.slice(start + 2, end);
+  if (forbiddenSuppression(comment)) comments.push(comment);
+  return end;
+}
+
+/** Parse comments in styles while preserving quoted text and URLs. */
+function vueStyleSuppressions(path: string, body: string, lang: string | undefined): string[] {
+  validateVueStyle(path, body, lang);
   const comments: string[] = [];
-  tokenize(body, (type, start, end) => {
-    if (type !== tokenTypes.Comment) return;
-    const comment = body.slice(start + 2, end - 2);
-    if (forbiddenSuppression(comment)) comments.push(comment);
-  });
+  const stop = new Error("line comment");
+  let offset = 0;
+  const lineComments = lang === "scss" || lang === "less";
+  function visitToken(type: number, start: number, end: number): number | undefined {
+    if (
+      (type === tokenTypes.BadUrl || type === tokenTypes.BadString) &&
+      hasSuppressionCandidate(body.slice(start, end))
+    ) {
+      throw new Error(`${path}: review malformed Vue style tokens while checking suppressions.`);
+    }
+    if (lineComments && type === tokenTypes.Delim && body.slice(start, start + 2) === "//") {
+      return styleLineComment(body, start, comments);
+    }
+    if (type === tokenTypes.Comment) {
+      const comment = body.slice(start + 2, end - 2);
+      if (forbiddenSuppression(comment)) comments.push(comment);
+    }
+    return undefined;
+  }
+  while (offset < body.length) {
+    const segmentOffset = offset;
+    const state = { nextOffset: body.length };
+    try {
+      tokenize(body.slice(segmentOffset), (type, relativeStart, relativeEnd) => {
+        const start = relativeStart + segmentOffset;
+        const end = relativeEnd + segmentOffset;
+        const nextOffset = visitToken(type, start, end);
+        if (nextOffset !== undefined) {
+          state.nextOffset = nextOffset;
+          throw stop;
+        }
+      });
+    } catch (error) {
+      if (error !== stop) throw error;
+    }
+    offset = state.nextOffset;
+  }
   return comments;
 }
 
