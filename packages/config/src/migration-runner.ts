@@ -9,6 +9,7 @@ import { migrateConfigText } from "./migration/config.ts";
 import { migrateCssDocHostConfigText } from "./migration/host.ts";
 import {
   assertCssDocConfigSourceVersion,
+  isRecord,
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
@@ -22,7 +23,6 @@ import {
   assertExpectedCurrentHash,
   atomicWrite,
   hash,
-  isRecord,
   parseJournal,
   resolveProjectPath,
   type JournalFile,

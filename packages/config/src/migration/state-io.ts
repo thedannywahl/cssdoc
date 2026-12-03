@@ -14,6 +14,7 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 
 import {
   hasOnlyMigrationRecordKeys,
+  isRecord,
   isCssDocConfigSourceVersion,
   isMigrationProjectRelativePath,
   parseCssDocConfigMigrationReport,
@@ -95,11 +96,6 @@ function validatePathComponent(path: string, isParent: boolean, value: string): 
   if (isParent && !stat.isDirectory()) {
     throw new TypeError(`A parent path component is not a directory in ${value}.`);
   }
-}
-
-/** Narrows JSON values to plain records without accepting arrays. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Narrows the journal's progress state. */
