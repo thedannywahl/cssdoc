@@ -2,10 +2,10 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
+  "service-semantic.SEMANTIC_TAG": "name" | "text";
   "service.ANNOTATION_REF": "number";
   "service.ATTRIBUTE_USAGE_TAG": "attributes" | "name";
   "service.CLASS_ATTR": "quote" | "value";
   "service.COMPLETION_VAR": "name";
   "service.CSS_CLASS_TOKEN": "name";
-  "service.SEMANTIC_TAG": "name" | "text";
 }
