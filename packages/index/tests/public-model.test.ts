@@ -4,6 +4,54 @@ import { expect, test } from "vite-plus/test";
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("removes relationships to internal targets and their source-preserved headers", () => {
+  const entries = parseCssDocs(`/** @component parent
+ * @related secret - Secret relation.
+ * @related public - Public relation.
+ * @member secret, public
+ */
+.parent {}
+/** @component secret {@private} */ .secret {}
+/** @component public */ .public {}
+/** @component child
+ * @memberOf secret
+ */ .child {}`);
+
+  const projected = projectPublicSnapshot(entries);
+  const parent = projected.find((entry) => entry.name === "parent")!;
+  const child = projected.find((entry) => entry.name === "child")!;
+  expect(parent.related.map(({ name }) => name)).toEqual(["public"]);
+  expect(parent.members).toEqual(["public"]);
+  expect(parent.memberDeclarations?.map(({ name }) => name)).toEqual(["public"]);
+  expect(child.memberOf).toBeUndefined();
+  expect(JSON.stringify(projected)).not.toContain("secret");
+  expect(
+    projectPublicSnapshot(entries, { includeInternal: true }).find(
+      (entry) => entry.name === "parent",
+    )?.members,
+  ).toContain("secret");
+});
+
+test("doesn't expose ambiguous or unavailable relationship targets", () => {
+  const [parent, publicTarget, privateTarget] = parseCssDocs(`/** @component parent
+ * @related duplicate - Related.
+ * @member duplicate
+ */ .parent {}
+/** @component duplicate */ .duplicate {}
+/** @component duplicate {@private} */ .duplicate {}`);
+  const [ambiguous] = projectPublicSnapshot([parent, publicTarget, privateTarget]);
+  expect(ambiguous.related).toEqual([]);
+  expect(ambiguous.members).toEqual([]);
+  expect(JSON.stringify(ambiguous)).not.toContain("duplicate");
+
+  const [unavailable] = projectPublicModel([parent], {
+    lookupFor: () => ({ workspace: { complete: false, sources: [] } }),
+  });
+  expect(unavailable.related).toEqual([]);
+  expect(unavailable.members).toEqual([]);
+  expect(JSON.stringify(unavailable)).not.toContain("duplicate");
+});
+
 test("resolves source-qualified snapshot links against their own source, including private targets", () => {
   const [reader] = parseCssDocs(
     `/** @component reader - {@link source("public.css")::component:shared} and {@link source("private.css")::component:shared | restricted}. */ .reader {}`,

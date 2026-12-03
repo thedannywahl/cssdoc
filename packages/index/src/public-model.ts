@@ -11,6 +11,7 @@ import {
 } from "@cssdoc/core";
 
 import { projectResolvedProse } from "./prose-projection.ts";
+import { projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Source context for a prose field being projected. */
@@ -414,7 +415,7 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
     original.prose?.flatMap((body, index) => (body.private ? [] : [index])) ?? [];
   const project = proseProjector(original, options);
   const members = memberProjectors(project);
-  return {
+  const projected = {
     ...entry,
     summary: project(
       entry.summary,
@@ -456,6 +457,7 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
     ...projectPublicReferences(entry),
     ...projectEntryProse(entry, original, exampleIndices, proseIndices, project, members, options),
   };
+  return projectPublicRelationships(projected, original, options);
 }
 
 /**

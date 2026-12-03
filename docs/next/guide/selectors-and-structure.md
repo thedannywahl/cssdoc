@@ -238,7 +238,9 @@ member doesn't need to declare `@memberOf` back. A comma-separated `@member` lis
 restriction marker. The source migrator converts valid legacy `@members` lists to `@member` lists.
 
 Use `{@restricted}` when the relationship is only valid inside the parent. This affects usage
-validation, not output visibility.
+validation, not output visibility. Public output omits `@member`, `@memberOf`, and `@related`
+relationships to internal records. It also omits relationships when an incomplete lookup cannot
+establish target visibility.
 
 ## Structure trees
 

@@ -45,6 +45,18 @@ function snapshot(entries: readonly unknown[]): unknown {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
+test("public JSON doesn't expose private relationship targets or their prose headers", () => {
+  const entries = parseCssDocs(`/** @component parent
+ * @related secret - Secret relation.
+ * @member secret
+ */ .parent {}
+/** @component secret {@private} */ .secret {}`);
+  const json = renderJson(entries);
+  expect(json).not.toContain("secret");
+  expect(parseModel(json)[0]?.related).toEqual([]);
+  expect(parseModel(json)[0]?.members).toEqual([]);
+});
+
 test("public JSON projects private links before aggregate, record, and index output", () => {
   const css = `/** @component visible - Read {@link secret | **Authored**} and {@link secret}.
  * @remarks - Read {@link other} as well.

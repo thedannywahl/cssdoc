@@ -152,6 +152,22 @@ test("Markdown builds preserve public projection and explicitly included private
   }
 });
 
+test("doesn't publish links to private related or member records", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-related-"));
+  const css = `/** @component parent
+ * @related secret - Secret relation.
+ * @member secret
+ */ .parent {}
+/** @component secret {@private} */ .secret {}`;
+  try {
+    buildCssApi({ css, sourceKey: "fixture.css", outDir });
+    expect(readFileSync(join(outDir, "parent.md"), "utf8")).not.toContain("secret");
+    expect(existsSync(join(outDir, "secret.md"))).toBe(false);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("preflights duplicate Markdown output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-collision-"));
   expect(() =>
