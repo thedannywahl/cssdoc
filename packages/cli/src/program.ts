@@ -216,8 +216,12 @@ function runMigrationAction(
 ): void {
   if (files.length === 0 && !options.resume) {
     const inputKind = MIGRATION_COMMANDS[kind].input;
-    runtime.writeErr(
-      `Provide at least one ${inputKind} path, or use --resume with saved migration state.\n`,
+    writeLine(
+      (line) => runtime.writeErr(line),
+      JSON.stringify({
+        code: "invalid-migration-input",
+        message: `Provide at least one ${inputKind} path, or use --resume with saved migration state.`,
+      }),
     );
     runtime.setExitCode(1);
     return;
@@ -236,15 +240,16 @@ function writeMigrationReport(runtime: CliRuntime, report: CssDocConfigMigration
   runtime.setExitCode(report.files.some((file) => file.status === "needs-review") ? 1 : 0);
 }
 
-/** Writes a coded state error or the original failure message to standard error. */
+/** Writes a structured migration failure to standard error. */
 function reportMigrationFailure(runtime: CliRuntime, error: unknown): void {
-  const message =
+  const failure =
     error instanceof MigrationStateError
-      ? JSON.stringify({ code: error.code, path: error.path, message: error.message })
-      : error instanceof Error
-        ? error.message
-        : String(error);
-  writeLine((line) => runtime.writeErr(line), message);
+      ? { code: error.code, path: error.path, message: error.message }
+      : {
+          code: "migration-failed",
+          message: error instanceof Error ? error.message : String(error),
+        };
+  writeLine((line) => runtime.writeErr(line), JSON.stringify(failure));
   runtime.setExitCode(1);
 }
 

@@ -42,6 +42,11 @@ status, before and after hashes, and any issues with IDs, reasons, and source ra
 A `source-edit-conflict` leaves that file unchanged for manual review while other files continue. A command
 exits non-zero if files still need review or saved state can't be recovered.
 
+After command-line options are parsed, migration failures are JSON objects on standard error with
+`code` and `message` fields, and a `path` for state errors. Unclassified failures use
+`migration-failed`; missing input paths use `invalid-migration-input`. Option parsing errors use
+the CLI's regular text diagnostics.
+
 The default reports are `.cssdoc-migration-report.json`, `.cssdoc-source-migration-report.json`,
 and host-specific files such as `.cssdoc-eslint-migration-report.json`. Each command writes a
 pending journal before changing files and removes it after completing the run. Use `--report` and

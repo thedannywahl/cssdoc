@@ -322,7 +322,10 @@ test("migrate-config reports runner failures and rejects implicit source version
     throw new Error("saved report is invalid");
   };
   await runCli(["migrate-config", "cssdoc.json", "--source-version", "0.20.x"], failed.runtime);
-  expect(failed.err).toEqual(["saved report is invalid\n"]);
+  expect(JSON.parse(failed.err.join(""))).toEqual({
+    code: "migration-failed",
+    message: "saved report is invalid",
+  });
   expect(failed.exits.at(-1)).toBe(1);
 
   const missingVersion = createHarness();
@@ -332,7 +335,10 @@ test("migrate-config reports runner failures and rejects implicit source version
 
   const missingPaths = createHarness();
   await runCli(["migrate-config", "--source-version", "0.20.x"], missingPaths.runtime);
-  expect(missingPaths.err.join("")).toContain("Provide at least one config path");
+  expect(JSON.parse(missingPaths.err.join(""))).toEqual({
+    code: "invalid-migration-input",
+    message: "Provide at least one config path, or use --resume with saved migration state.",
+  });
   expect(missingPaths.exits.at(-1)).toBe(1);
   expect(missingPaths.migrationCalls).toEqual([]);
 });
