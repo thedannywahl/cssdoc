@@ -33,6 +33,10 @@ also need project settings, such as a naming convention or a custom-property pre
       </tr>
     </tbody>
   </table>
+  <details v-for="rule in group.rules" :key="`${rule.name}-examples`" :id="`${rule.name}-examples`" :class="$style.examples">
+    <summary><code>{{ rule.name }}</code> examples</summary>
+    <div v-html="rule.examplesHtml" />
+  </details>
 </section>
 
 ## Worked examples
@@ -198,6 +202,10 @@ The migration command rewrites legacy rule names to their equivalent scoped dire
 The `surface-not-found` rule also checks documented `@pseudo` descriptions against CSS selectors.
 
 <style module>
+.examples {
+  margin-block: 0.5rem;
+}
+
 .rules th,
 .rules td {
   padding: 0.375rem 0.625rem;
