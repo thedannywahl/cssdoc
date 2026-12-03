@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { DefaultTheme } from "vitepress";
 
-import { createSidebars } from "./sidebar.js";
+import { createSidebars } from "./config/sidebar.js";
 
 type Item = DefaultTheme.SidebarItem;
 

@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 
 vi.mock(import("node:child_process"), () => ({
@@ -53,7 +53,7 @@ afterEach(() => {
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-docs-release-"));
   directories.push(root);
-  const registry = join(root, "docs/.vitepress/versions.jsonc");
+  const registry = join(root, "docs/.vitepress/versions/versions.jsonc");
   const schema = join(root, "packages/config/cssdoc.schema.json");
   mkdirSync(dirname(registry), { recursive: true });
   mkdirSync(dirname(schema), { recursive: true });
@@ -147,7 +147,7 @@ test("resuming requires the same prepared release tag at HEAD", async () => {
 test("cuts the untagged preview from the committed registry and refreshes its stale snapshots", async () => {
   const { root, registry, schema } = fixture();
   const committed = readFileSync(
-    new URL("../docs/.vitepress/versions.jsonc", import.meta.url),
+    new URL("../docs/.vitepress/versions/versions.jsonc", import.meta.url),
     "utf8",
   );
   writeFileSync(registry, committed);

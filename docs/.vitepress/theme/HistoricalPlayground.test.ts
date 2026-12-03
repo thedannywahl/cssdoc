@@ -12,7 +12,7 @@ import { expect, test, vi } from "vite-plus/test";
 import { nextTick } from "vue";
 
 import { parseCssDocs as parse019 } from "../../archive/0.19/snapshot/runtime.js";
-import { docsVersions } from "../versions.ts";
+import { docsVersions } from "../versions/versions.ts";
 import CodeEditor from "./CodeEditor.vue";
 import { historicalPresets } from "./historical-presets.ts";
 import { runtime as runtime018 } from "./historical-runtime-018.ts";

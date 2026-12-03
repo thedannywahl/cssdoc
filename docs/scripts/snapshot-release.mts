@@ -6,11 +6,11 @@ import { parseSidebar } from "@cssdoc/markdown";
 import vue from "@vitejs/plugin-vue";
 import { build } from "vite-plus";
 
-import { renderButtonExample } from "../.vitepress/button-example.data.ts";
-import lintReference from "../.vitepress/lint-rule-reference.data.ts";
-import patternReference from "../.vitepress/pattern-reference.data.ts";
+import { createSidebars } from "../.vitepress/config/sidebar.ts";
+import { renderButtonExample } from "../.vitepress/data/button-example.data.ts";
+import lintReference from "../.vitepress/data/lint-rule-reference.data.ts";
+import patternReference from "../.vitepress/data/pattern-reference.data.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget.ts";
-import { createSidebars } from "../.vitepress/sidebar.ts";
 
 /** Freezes the authored guides, generated API, dynamic reference data, and browser runtime. */
 export async function snapshotRelease(
@@ -123,9 +123,12 @@ function freezeMarkdown(
   forSnapshotFiles(directory, (file) => {
     if (file.endsWith(".md")) {
       let content = readFileSync(file, "utf8")
-        .replaceAll("../../.vitepress/button-example.data", "../snapshot/button-example")
-        .replaceAll("../../.vitepress/lint-rule-reference.data", "../snapshot/lint-rule-reference")
-        .replaceAll("../../.vitepress/pattern-reference.data", "../snapshot/pattern-reference")
+        .replaceAll("../../.vitepress/data/button-example.data", "../snapshot/button-example")
+        .replaceAll(
+          "../../.vitepress/data/lint-rule-reference.data",
+          "../snapshot/lint-rule-reference",
+        )
+        .replaceAll("../../.vitepress/data/pattern-reference.data", "../snapshot/pattern-reference")
         .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
         .replaceAll(
           "https://github.com/thedannywahl/cssdoc/blob/main/",

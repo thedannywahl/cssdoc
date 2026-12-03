@@ -41,7 +41,7 @@ test("applies the exceptions only to their corresponding payloads", () => {
   for (const moduleIds of [
     ["/node_modules/@mermaid-js/parser/parser.js"],
     ["/@localSearchIndex"],
-    ["/guide/patterns.md", "/.vitepress/pattern-reference.data.ts"],
+    ["/guide/patterns.md", "/.vitepress/data/pattern-reference.data.ts"],
     ["/guide/config-reference.md", "/.vitepress/theme/CssdocPlayground.vue"],
   ]) {
     expect(() =>

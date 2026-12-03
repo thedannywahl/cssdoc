@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { compareReleases, docsReleaseEntry, releaseChannel } from "./release-version.mts";
 
 /** Workspace projects reported by the package manager. */
@@ -105,7 +105,7 @@ function preparedRelease(root: string) {
     JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")),
   );
   const state = parseDocsVersions(
-    readFileSync(resolve(root, "docs/.vitepress/versions.jsonc"), "utf8"),
+    readFileSync(resolve(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
   );
   const entry = docsReleaseEntry(state, version);
   if (entry?.release !== version || !entry.npmTag) {

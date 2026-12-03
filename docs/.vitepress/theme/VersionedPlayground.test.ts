@@ -3,7 +3,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 
-import { docsVersions } from "../versions.ts";
+import { docsVersions } from "../versions/versions.ts";
 import CodeEditor from "./CodeEditor.vue";
 import VersionedPlayground from "./VersionedPlayground.vue";
 

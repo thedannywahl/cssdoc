@@ -1,5 +1,5 @@
 <script setup>
-import { data } from "../../.vitepress/lint-rule-reference.data";
+import { data } from "../../.vitepress/data/lint-rule-reference.data";
 
 const severityBadge = { off: "info", warn: "warning", error: "danger" };
 </script>

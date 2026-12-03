@@ -12,11 +12,11 @@ test.each([
 ])("syncs the extension manifest for %s", (serverVersion, expectedVersion, vscode) => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-vscode-release-"));
   try {
-    mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+    mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
     mkdirSync(join(root, "servers/language-server"), { recursive: true });
     mkdirSync(join(root, "servers/vscode"), { recursive: true });
     writeFileSync(
-      join(root, "docs/.vitepress/versions.jsonc"),
+      join(root, "docs/.vitepress/versions/versions.jsonc"),
       JSON.stringify({
         latest: "current",
         ...(vscode ? { next: "next" } : {}),
@@ -63,11 +63,11 @@ test.each([
 test("refuses an unrecorded preview allocation without changing the manifest", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-vscode-release-"));
   try {
-    mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+    mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
     mkdirSync(join(root, "servers/language-server"), { recursive: true });
     mkdirSync(join(root, "servers/vscode"), { recursive: true });
     writeFileSync(
-      join(root, "docs/.vitepress/versions.jsonc"),
+      join(root, "docs/.vitepress/versions/versions.jsonc"),
       JSON.stringify({
         latest: "current",
         next: "next",
@@ -90,11 +90,11 @@ test("refuses an unrecorded preview allocation without changing the manifest", (
 test("syncs a stable patch while retaining a newer preview allocation", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-vscode-release-"));
   try {
-    mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+    mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
     mkdirSync(join(root, "servers/language-server"), { recursive: true });
     mkdirSync(join(root, "servers/vscode"), { recursive: true });
     writeFileSync(
-      join(root, "docs/.vitepress/versions.jsonc"),
+      join(root, "docs/.vitepress/versions/versions.jsonc"),
       JSON.stringify({
         latest: "current",
         next: "next",
@@ -127,10 +127,10 @@ test("syncs a stable patch while retaining a newer preview allocation", () => {
 test("rejects stable extension versions in the reserved preview patch range", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-vscode-release-"));
   try {
-    mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+    mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
     mkdirSync(join(root, "servers/language-server"), { recursive: true });
     writeFileSync(
-      join(root, "docs/.vitepress/versions.jsonc"),
+      join(root, "docs/.vitepress/versions/versions.jsonc"),
       JSON.stringify({
         latest: "current",
         versions: {

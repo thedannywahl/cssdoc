@@ -16,7 +16,7 @@ import { Ajv } from "ajv";
 import { parse as parseJsonc } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { docsVersions } from "../.vitepress/versions-node.ts";
+import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 import { createIndex as index019, lintModel as lint019 } from "../archive/0.19/snapshot/runtime.js";
 import { publishNextRedirect, publishSchemas } from "./copy-schema.mts";
 

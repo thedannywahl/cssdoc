@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from "vue";
 
-import { docsVersions } from "../versions.ts";
+import { docsVersions } from "../versions/versions.ts";
 import type { Preset } from "./presets.ts";
 
 const props = defineProps<{

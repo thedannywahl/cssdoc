@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/model-schema.ts";
-import { docsVersions } from "../.vitepress/versions-node.ts";
+import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
 /** Reads the immutable release snapshot or the appropriate working-tree schema. */
 function workingSchema(name: "cssdoc" | "model"): unknown {

@@ -1,6 +1,6 @@
 import { type } from "arktype";
 
-import type { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import type { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 
 /** Release versions supported by npm and the synchronized Zed manifests. */
 const ReleaseVersion = type("string.semver").narrow(

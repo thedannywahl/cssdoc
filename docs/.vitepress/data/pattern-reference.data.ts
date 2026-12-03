@@ -7,8 +7,8 @@ import {
   PATTERN_DEFINITIONS,
   type NamedRegExp,
   type UnifiedPatternDef,
-} from "../../packages/regex/src/index.ts";
-import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+} from "../../../packages/regex/src/index.ts";
+import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 
 /** One serializable pattern for the grammar reference. */
 interface PatternReferenceRow {
@@ -34,14 +34,14 @@ interface PatternReferenceGroup {
 export declare const data: PatternReferenceGroup[];
 
 /** Directory containing the native regex definitions shown in the reference. */
-const definitions = new URL("../../packages/regex/src/definitions/", import.meta.url);
+const definitions = new URL("../../../packages/regex/src/definitions/", import.meta.url);
 /** Matches rendered input and label tags in fenced code-group HTML. */
 const CODE_GROUP_TAG = /<(?:input|label) [^>]+>/gu;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures tab-group attributes that need unique IDs in each rendered pattern card. */
 const CODE_GROUP_ATTRIBUTE =
   /(?<attribute>name|id|for)="(?<identifier>(?:group|tab)-\d+)"/gu as NamedRegExp<
-    LocalCaptureNames["pattern-reference.data.CODE_GROUP_ATTRIBUTE"]
+    LocalCaptureNames["data/pattern-reference.data.CODE_GROUP_ATTRIBUTE"]
   >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Provides display names and descriptions for regex tiers. */

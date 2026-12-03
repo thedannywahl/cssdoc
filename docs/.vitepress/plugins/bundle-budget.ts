@@ -28,7 +28,7 @@ const payloadBudgets = [
     name: "pattern reference",
     matches: (id: string) =>
       id.includes("/guide/patterns.md") ||
-      id.includes("/.vitepress/pattern-reference.data.") ||
+      id.includes("/.vitepress/data/pattern-reference.data.") ||
       id.includes("/snapshot/pattern-reference.ts"),
     bytes: 750_000,
     gzipBytes: 45_000,

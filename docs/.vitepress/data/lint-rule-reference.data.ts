@@ -4,7 +4,7 @@ import {
   DEFAULT_RULE_SEVERITIES,
   type RuleId,
   type RuleSeverities,
-} from "../../packages/providers/src/index.ts";
+} from "../../../packages/providers/src/index.ts";
 
 /** Display metadata for each lint-rule reference section. */
 const sections = {

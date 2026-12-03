@@ -21,11 +21,11 @@ afterEach(() => {
 function fixture(version, npmTag) {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-publish-"));
   directories.push(root);
-  mkdirSync(join(root, "docs/.vitepress"), { recursive: true });
+  mkdirSync(join(root, "docs/.vitepress/versions"), { recursive: true });
   writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
   const prerelease = version.includes("-");
   writeFileSync(
-    join(root, "docs/.vitepress/versions.jsonc"),
+    join(root, "docs/.vitepress/versions/versions.jsonc"),
     "// Release-managed file. Do not edit manually.\n" +
       JSON.stringify({
         latest: "current",
@@ -145,7 +145,7 @@ test("removes next on stable promotion and refuses to replace a newer preview", 
 test("publishes a stable patch without replacing a newer prepared preview tag", () => {
   const root = fixture("0.20.2", "latest");
   writeFileSync(
-    join(root, "docs/.vitepress/versions.jsonc"),
+    join(root, "docs/.vitepress/versions/versions.jsonc"),
     JSON.stringify({
       latest: "current",
       next: "next",

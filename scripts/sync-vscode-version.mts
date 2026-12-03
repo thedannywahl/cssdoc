@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { docsReleaseEntry, releaseChannel } from "./release-version.mts";
 
 /** Validates the bundled language server's package version. */
@@ -32,7 +32,7 @@ function extensionVersion(
 /** Synchronizes the Marketplace version and bundled server version from the prepared release. */
 export function syncVsCodeVersion(root: string, check = false): void {
   const registry = parseDocsVersions(
-    readFileSync(join(root, "docs/.vitepress/versions.jsonc"), "utf8"),
+    readFileSync(join(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
   );
   const { version: serverVersion } = PackageVersion.assert(
     JSON.parse(readFileSync(join(root, "servers/language-server/package.json"), "utf8")),

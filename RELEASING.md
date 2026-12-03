@@ -47,7 +47,7 @@ The command then runs `git push --follow-tags` to ship the release.
 
 ## Documentation versions and schemas
 
-The release hook updates `docs/.vitepress/versions.jsonc`; don't rotate versions by hand.
+The release hook updates `docs/.vitepress/versions/versions.jsonc`; don't rotate versions by hand.
 Its leading comment marks it as release-managed and is retained on every update:
 
 - **Source layout:** edit `docs/next/`. The published current release lives in `docs/src/`;

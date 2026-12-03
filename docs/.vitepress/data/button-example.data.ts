@@ -5,7 +5,7 @@ import { parseCssDocs } from "@cssdoc/core";
 import { renderEntry } from "@cssdoc/markdown";
 
 /** Authoritative button scenario used by the authoring guide. */
-const source = fileURLToPath(new URL("../../examples/button/button.css", import.meta.url));
+const source = fileURLToPath(new URL("../../../examples/button/button.css", import.meta.url));
 
 /** Generated Markdown shown in the authoring guide. */
 export declare const data: string;

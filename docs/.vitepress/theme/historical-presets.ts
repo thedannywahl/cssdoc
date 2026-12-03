@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { docsVersions } from "../versions.ts";
+import { docsVersions } from "../versions/versions.ts";
 import { createPresets } from "./playground-presets.ts";
 import type { Preset } from "./playground-presets.ts";
 

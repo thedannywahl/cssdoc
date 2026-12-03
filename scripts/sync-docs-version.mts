@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
-import { parseDocsVersions } from "../docs/.vitepress/version-registry.ts";
+import { parseDocsVersions } from "../docs/.vitepress/versions/version-registry.ts";
 import { cssDocSchema } from "../packages/core/src/generated/model-schema.ts";
 import {
   advanceDocsVersion,
@@ -35,7 +35,7 @@ export async function syncDocsVersion(
   resume = false,
 ): Promise<void> {
   const channel = releaseChannel(version, npmTag);
-  const registry = join(root, "docs/.vitepress/versions.jsonc");
+  const registry = join(root, "docs/.vitepress/versions/versions.jsonc");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
   const releases = join(root, "docs/releases");
   const target = join(releases, version);
@@ -246,7 +246,7 @@ function verifySnapshot(target: string, schemas: Record<string, string>, stable:
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const state = parseDocsVersions(
-    readFileSync(join(root, "docs/.vitepress/versions.jsonc"), "utf8"),
+    readFileSync(join(root, "docs/.vitepress/versions/versions.jsonc"), "utf8"),
   );
   const { version } = type({ version: "string" }).assert(
     JSON.parse(readFileSync(join(root, "package.json"), "utf8")),

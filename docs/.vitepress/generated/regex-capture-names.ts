@@ -4,7 +4,7 @@
 export interface CaptureNames {
   "config.EXAMPLE_DIAGNOSTIC": "level" | "target";
   "config.GRAMMAR_PRODUCTION": "name";
-  "pattern-reference.data.CODE_GROUP_ATTRIBUTE": "attribute" | "identifier";
+  "data/pattern-reference.data.CODE_GROUP_ATTRIBUTE": "attribute" | "identifier";
   "pattern-reference.test.CODE_CONTENT": "content";
   "pattern-reference.test.LABEL_TARGETS": "target";
   "pattern-reference.test.TAB_IDS": "id";

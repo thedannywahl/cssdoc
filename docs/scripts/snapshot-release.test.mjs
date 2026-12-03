@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
 
-import buttonExample from "../.vitepress/button-example.data.ts";
+import buttonExample from "../.vitepress/data/button-example.data.ts";
 import { snapshotRelease } from "./snapshot-release.mts";
 
 function markdownFiles(directory) {

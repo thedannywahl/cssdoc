@@ -12,12 +12,12 @@ import type { DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
+import { createSidebars } from "./config/sidebar.js";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme.js";
 import { mermaidPlugin } from "./plugins/vitepress-mermaid/index.js";
-import { createSidebars } from "./sidebar.js";
-import { docsVersions } from "./versions-node.ts";
+import { docsVersions } from "./versions/versions-node.ts";
 
 // The site is served at its own apex domain (cssdoc.dev), so it lives at the root. DOCS_BASE can still
 // override this (e.g. to preview under a project-pages subpath).

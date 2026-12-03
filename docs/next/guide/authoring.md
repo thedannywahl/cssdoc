@@ -1,7 +1,7 @@
 # Document a component
 
 <script setup>
-import { data as buttonMarkdown } from "../../.vitepress/button-example.data";
+import { data as buttonMarkdown } from "../../.vitepress/data/button-example.data";
 </script>
 
 Give people enough information to use and customize a CSS component. Start with a summary, then

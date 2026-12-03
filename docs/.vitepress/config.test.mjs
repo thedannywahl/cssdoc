@@ -133,7 +133,7 @@ test("the configured Markdown plugin renders Mermaid fences", () => {
 
 test("frozen navigation leaves link prefixes to the version plugin", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions-node.ts"), () => ({
+  vi.doMock(import("./versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "1.0.0",
       versions: {
@@ -173,7 +173,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
     expect(frozen.srcExclude).toContain("next/**");
     expect(frozen.srcExclude).toContain("reference/**");
   } finally {
-    vi.doUnmock("./versions-node.ts");
+    vi.doUnmock("./versions/versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }
@@ -181,7 +181,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
 
 test("the site loads without the legacy archive in the registry", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions-node.ts"), () => ({
+  vi.doMock(import("./versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "0.20",
       versions: {
@@ -204,7 +204,7 @@ test("the site loads without the legacy archive in the registry", async () => {
     expect(withoutArchive.locales).not.toHaveProperty("0.18");
     expect(withoutArchive.themeConfig.versioning.routes).not.toHaveProperty("0.18");
   } finally {
-    vi.doUnmock("./versions-node.ts");
+    vi.doUnmock("./versions/versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }
@@ -212,7 +212,7 @@ test("the site loads without the legacy archive in the registry", async () => {
 
 test("legacy navigation is selected by registry metadata rather than version number", async () => {
   vi.resetModules();
-  vi.doMock(import("./versions-node.ts"), () => ({
+  vi.doMock(import("./versions/versions-node.ts"), () => ({
     docsVersions: {
       latest: "0.20",
       versions: {
@@ -233,7 +233,7 @@ test("legacy navigation is selected by registry metadata rather than version num
       link: "/0.17/reference/",
     });
   } finally {
-    vi.doUnmock("./versions-node.ts");
+    vi.doUnmock("./versions/versions-node.ts");
     vi.resetModules();
   }
 });

@@ -18,8 +18,17 @@
       "exports": ["plainProse"],
     },
     {
-      "file": "docs/.vitepress/button-example.data.ts",
-      "exports": ["renderButtonExample"],
+      "file": "docs/.vitepress/data/button-example.data.ts",
+      "exports": ["renderButtonExample", "data"],
+    },
+    // VitePress provides these virtual data exports to Markdown pages.
+    {
+      "file": "docs/.vitepress/data/lint-rule-reference.data.ts",
+      "exports": ["data"],
+    },
+    {
+      "file": "docs/.vitepress/data/pattern-reference.data.ts",
+      "exports": ["data"],
     },
     {
       "file": "packages/regex/vite.mutation.config.ts",
@@ -73,7 +82,7 @@
   "entry": [
     "servers/vscode/src/server-main.ts",
     "servers/vscode/src/shims/css-tree.ts",
-    "docs/.vitepress/*.data.ts",
+    "docs/.vitepress/data/*.data.ts",
     "examples/**/*.css",
     "docs/{src,archive/*}/examples/*.css",
   ],
