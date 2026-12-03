@@ -1,15 +1,19 @@
 import { resolve } from "node:path";
 
-import type { createProjectLoader } from "@cssdoc/config";
-import { projectLintContext, resolveProviders, type CssDocConfigFile } from "@cssdoc/config";
+import {
+  type createProjectLoader,
+  projectLintContext,
+  resolveProviders,
+  type CssDocConfigFile,
+} from "@cssdoc/config";
 import { ModifierMatcher, type CssDocConfiguration } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { CssDocIndex, createIndex, indexFromEntries } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 
-import type { ConfigScope } from "./service.ts";
-import type { ClientSettings } from "./workspace.ts";
+import type { ConfigScope } from "../service.ts";
+import type { ClientSettings } from "../workspace.ts";
 
 /** Collects files governed by one configuration within a workspace folder. */
 export interface ScopeGroup {

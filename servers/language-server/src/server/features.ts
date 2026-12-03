@@ -9,10 +9,10 @@ import {
   type TextDocuments,
 } from "vscode-languageserver/node";
 
-import { hoverPlaintext } from "./plaintext.ts";
-import { fsPathOf } from "./server-paths.ts";
-import type { CssDocLanguageService, LspDiagnostic } from "./service.ts";
-import type { ClientSettings } from "./workspace.ts";
+import { hoverPlaintext } from "../plaintext.ts";
+import type { CssDocLanguageService, LspDiagnostic } from "../service.ts";
+import type { ClientSettings } from "../workspace.ts";
+import { fsPathOf } from "./paths.ts";
 
 interface FeatureContext {
   connection: Connection;

@@ -34,17 +34,17 @@ import {
   createConnection,
 } from "vscode-languageserver/node";
 
-import { registerFeatures } from "./server-features.ts";
-import { fsPathOf } from "./server-paths.ts";
-import { ScopeBuilder, type ScopeGroup } from "./server-scopes.ts";
+import { registerFeatures } from "./server/features.ts";
+import { fsPathOf } from "./server/paths.ts";
+import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
 import {
   canRefreshConfigScope,
   mayBeConfig,
   mayBeProjectSource,
   mayBeProvider,
   selectScopesToRefresh,
-} from "./server-watch-changes.ts";
-import { watcherPatterns } from "./server-watch-patterns.ts";
+} from "./server/watch-changes.ts";
+import { watcherPatterns } from "./server/watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
 import {
   type ClientSettings,

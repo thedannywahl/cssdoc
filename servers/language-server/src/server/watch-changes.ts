@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } fr
 
 import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "@cssdoc/config";
 
-import type { ScopeGroup } from "./server-scopes.ts";
+import type { ScopeGroup } from "./scopes.ts";
 
 /** Cached inputs and reporting needed to classify watched paths. */
 interface WatchChangeContext {
