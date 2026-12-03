@@ -10,6 +10,7 @@ import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
 import { markdown } from "./config/markdown.ts";
+import { pageMetadata } from "./config/seo.ts";
 import { createSidebars } from "./config/sidebar.js";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.js";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.js";
@@ -23,10 +24,6 @@ const base = process.env.DOCS_BASE ?? "/";
 // Canonical origin, used for the sitemap, per-page canonical links, and absolute social-card URLs.
 /** Canonical origin used by sitemap and page metadata. */
 const hostname = "https://cssdoc.dev";
-/** Matches generated index Markdown paths. */
-const INDEX_MARKDOWN = /index\.md$/;
-/** Matches the Markdown extension removed from generated page paths. */
-const MARKDOWN_EXTENSION = /\.md$/;
 // One site-wide description, ~139 chars — a subset of the home hero tagline, long enough for social
 // unfurl previews (which want 120–140). Feeds the meta description, Open Graph, Twitter, and JSON-LD.
 /** Shared metadata description for social previews and structured data. */
@@ -264,38 +261,7 @@ const config: VitepressConfigInterface & {
       }),
     ],
   ],
-  // Layer per-page Open Graph / Twitter tags and a canonical link on top of the head defaults, so each
-  // shared URL previews with its own title, description, and address rather than the site-wide default.
-  transformHead: ({ pageData, siteData }) => {
-    // The home page has no title of its own (the hero renders it), so give it a fuller line than the
-    // bare site name — home is the most-shared URL and unfurls better with the tagline attached.
-    const frontmatterTitle: unknown = pageData.frontmatter.title;
-    const frontmatterDescription: unknown = pageData.frontmatter.description;
-    if (frontmatterTitle !== undefined && typeof frontmatterTitle !== "string") {
-      throw new TypeError("Page frontmatter title must be a string");
-    }
-    if (frontmatterDescription !== undefined && typeof frontmatterDescription !== "string") {
-      throw new TypeError("Page frontmatter description must be a string");
-    }
-    const title =
-      pageData.frontmatter.layout === "home"
-        ? "cssdoc — TSDoc, for CSS"
-        : frontmatterTitle || pageData.title || siteData.title;
-    const pageDescription = frontmatterDescription || pageData.description || siteData.description;
-    // relativePath is like "guide/introduction.md" or "index.md"; cleanUrls drops the extension and
-    // index files map to their directory root.
-    const url = `${hostname}/${pageData.relativePath}`
-      .replace(INDEX_MARKDOWN, "")
-      .replace(MARKDOWN_EXTENSION, "");
-    return [
-      ["link", { rel: "canonical", href: url }],
-      ["meta", { property: "og:title", content: title }],
-      ["meta", { property: "og:description", content: pageDescription }],
-      ["meta", { property: "og:url", content: url }],
-      ["meta", { name: "twitter:title", content: title }],
-      ["meta", { name: "twitter:description", content: pageDescription }],
-    ];
-  },
+  transformHead: pageMetadata(hostname),
   themeConfig: {
     banner: {
       position: "nav-bottom",
