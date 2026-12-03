@@ -13,18 +13,7 @@ npm install -D @cssdoc/cssdoc
 
 Create `button.css` in your project:
 
-```css
-/**
- * @component button - Triggers an action.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-
-.button--quiet {
-  background: transparent;
-}
-```
+<<< ../../../examples/getting-started/button.css#component{css}
 
 `@component button` starts a documentation record named `button`. The default BEM convention lets
 cssdoc recognize `.button--quiet` as a modifier from the selector alone.

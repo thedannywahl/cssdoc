@@ -7,24 +7,7 @@ state to describe how the component behaves under a condition, such as when a bu
 
 Add the quiet modifier and disabled state to your button stylesheet:
 
-```css
-/**
- * @component button - Triggers an action.
- * @modifier button--quiet — Use for secondary actions.
- * @cssstate :disabled — Shown when the action is unavailable.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-
-.button--quiet {
-  background: transparent;
-}
-
-.button:disabled {
-  opacity: 0.5;
-}
-```
+<<< ../../../examples/button-states/button.css#component{css}
 
 Use `class="button button--quiet"` for the quiet appearance. Set the `disabled` attribute on the
 `<button>` when the action is unavailable.

@@ -1,0 +1,21 @@
+/* #region components */
+/**
+ * @component site-header - Contains the site name and navigation.
+ */
+.site-header {
+  padding: 1rem;
+}
+
+/**
+ * @component app-shell - Places a site header above the main content.
+ * @structure
+ * .app-shell {
+ *   @component site-header {}
+ *   main {}
+ * }
+ */
+.app-shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+/* #endregion components */

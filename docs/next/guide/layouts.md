@@ -7,27 +7,7 @@ with one reusable component and one layout that contains it.
 
 Save this as `shell.css`:
 
-```css
-/**
- * @component site-header - Contains the site name and navigation.
- */
-.site-header {
-  padding: 1rem;
-}
-
-/**
- * @component app-shell - Places a site header above the main content.
- * @structure
- * .app-shell {
- *   @component site-header {}
- *   main {}
- * }
- */
-.app-shell {
-  display: grid;
-  grid-template-rows: auto 1fr;
-}
-```
+<<< ../../../examples/layout/shell.css#components{css}
 
 Inside `@structure`, nested rules represent parent and child elements. `@component site-header` refers to the
 documented component by kind and name. `main` names the element that holds the page content.

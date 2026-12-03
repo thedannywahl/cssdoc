@@ -80,6 +80,16 @@ test.each(markdownFiles(root))("%s has valid CSS examples", (file) => {
   }
 });
 
+test.each([
+  ["getting-started/button.css", ["button"]],
+  ["button-states/button.css", ["button"]],
+  ["layout/shell.css", ["site-header", "app-shell"]],
+])("shared guide example %s parses and lints", (file, names) => {
+  const css = readFileSync(new URL(`../../examples/${file}`, import.meta.url), "utf8");
+  expect(createIndex(css).entries.map((entry) => entry.name)).toEqual(names);
+  expect(() => checkSnippet(css, "css", file)).not.toThrow();
+});
+
 test("invalid markers require the named diagnostic rather than suppressing other errors", () => {
   const source = [
     "```css invalid=missing-prose-divider",

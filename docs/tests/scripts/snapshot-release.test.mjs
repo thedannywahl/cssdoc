@@ -219,6 +219,17 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/guide/authoring.md")).not.toContain("examples/button/");
     expect(read("docs/guide/authoring.md")).toContain("../snapshot/button-example");
     expect(read("docs/guide/authoring.md")).not.toContain(".vitepress/data/button-example");
+    for (const [page, source, region] of [
+      ["getting-started", "getting-started/button.css", "component"],
+      ["variants-and-states", "button-states/button.css", "component"],
+      ["layouts", "layout/shell.css", "components"],
+    ]) {
+      const css = readFileSync(join(root, "examples", source), "utf8")
+        .split(`/* #region ${region} */\n`)[1]
+        .split(`\n/* #endregion ${region} */`)[0];
+      expect(read(`docs/guide/${page}.md`)).toContain(css);
+      expect(read(`docs/guide/${page}.md`)).not.toContain("<<<");
+    }
     expect(read("docs/snapshot/button-example.ts")).toBe(
       `export const data = ${JSON.stringify(buttonExample.load())};\n`,
     );
