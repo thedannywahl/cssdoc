@@ -1,5 +1,5 @@
-import type { ModifierMatcher } from "@cssdoc/core";
 import {
+  type ModifierMatcher,
   CssDocConfiguration,
   containsStyleRule,
   docCommentPreludeRange,
@@ -18,8 +18,7 @@ import {
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
 } from "@cssdoc/regex";
-import type { parse as parsePostcss } from "postcss";
-import { type AtRule, type ChildNode, type Comment, type Rule } from "postcss";
+import type { parse as parsePostcss, AtRule, ChildNode, Comment, Rule } from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
 import { memberKey, stripDot } from "./member-key.ts";
