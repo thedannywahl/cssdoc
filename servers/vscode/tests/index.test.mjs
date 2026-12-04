@@ -72,7 +72,7 @@ test("activates the IPC client and formats CSS comments on document changes", as
   const replace = vi.fn();
   mocks.editors.push({ document, edit: (callback) => Promise.resolve(callback({ replace })) });
   const onChange = mocks.onChange.mock.calls[0][0];
-  onChange({ document, contentChanges: [{ text: "card" }] });
+  onChange({ document, contentChanges: [{ rangeOffset: 18, rangeLength: 0, text: "card" }] });
   expect(replace.mock.calls[0][1]).toContain("*/");
   deactivate();
   expect(mocks.stop).toHaveBeenCalledWith();
@@ -99,7 +99,7 @@ test("reports edit failures and permits later document changes", async () => {
   const onChange = mocks.onChange.mock.calls[0][0];
   const document = {
     languageId: "less",
-    getText: () => "/**\n * @component card",
+    getText: () => "/**\n * @component card\n",
     positionAt: (offset) => offset,
   };
   const error = new Error("editor rejected edit");
@@ -107,11 +107,11 @@ test("reports edit failures and permits later document changes", async () => {
   const log = vi.spyOn(console, "error").mockReturnValue(undefined);
   mocks.editors.push({ document, edit });
   try {
-    onChange({ document, contentChanges: [{ text: "\n" }] });
+    onChange({ document, contentChanges: [{ rangeOffset: 22, rangeLength: 0, text: "\n" }] });
     await vi.waitFor(() =>
       expect(log).toHaveBeenCalledWith("Could not format CSS doc comments:", error),
     );
-    onChange({ document, contentChanges: [] });
+    onChange({ document, contentChanges: [{ rangeOffset: 22, rangeLength: 0, text: "\n" }] });
     expect(edit).toHaveBeenCalledTimes(2);
   } finally {
     log.mockRestore();
