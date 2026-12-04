@@ -99,6 +99,28 @@ const alt = (names: readonly string[]): string => names.join("|");
  */
 const createTagAlternation = (tags: readonly string[]): string => `@(?:${alt(tags)})`;
 
+/** Rules shared by doc comments and prose following an ambiguous structure header. */
+function docCommentPatterns(): TmRule[] {
+  return [
+    { include: "#backtick-fence" },
+    { include: "#tilde-fence" },
+    { include: "#indented-code" },
+    { include: "#inline-code" },
+    { include: "#inline-tag" },
+    { include: "#record-tag" },
+    { include: "#modifier-tag" },
+    { include: "#part-tag" },
+    { include: "#property-tag" },
+    { include: "#ref-tag" },
+    { include: "#member-tag" },
+    { include: "#state-tag" },
+    { include: "#scope-tag" },
+    { include: "#structure-tag" },
+    { include: "#block-tag" },
+    { include: "#custom-property" },
+  ];
+}
+
 // Pattern builders for TextMate grammar (simple patterns from Tier 0/1 character classes)
 /** Builds the regex source for a simple identifier. */
 const buildIdentifier = (): string => `${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
@@ -141,24 +163,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
         name: "comment.block.documentation.cssdoc",
         begin: String.raw`/\*\*(?!/)`,
         end: String.raw`\*/`,
-        patterns: [
-          { include: "#backtick-fence" },
-          { include: "#tilde-fence" },
-          { include: "#indented-code" },
-          { include: "#inline-code" },
-          { include: "#inline-tag" },
-          { include: "#record-tag" },
-          { include: "#modifier-tag" },
-          { include: "#part-tag" },
-          { include: "#property-tag" },
-          { include: "#ref-tag" },
-          { include: "#member-tag" },
-          { include: "#state-tag" },
-          { include: "#scope-tag" },
-          { include: "#structure-tag" },
-          { include: "#block-tag" },
-          { include: "#custom-property" },
-        ],
+        patterns: docCommentPatterns(),
       },
       ...inlineRules(),
       ...recordRules(),
@@ -328,21 +333,30 @@ function valueRules(): InjectionGrammar["repository"] {
   };
 }
 
+/** CSS at-rules that can also be documentation tags. */
+const STRUCTURE_AT_RULES = ["scope", "media", "container", "supports", "layer", "keyframes"];
+/** Structure nodes that can also be documentation tags. */
+const STRUCTURE_NODE_TAGS = ["component", "modifier", "part", "member"];
+/** Optional doc-comment framing at the start of a line. */
+const STRUCTURE_LINE_PREFIX = String.raw`^[ \t]*(?:\*[ \t]?)?`;
+
 /** Finds a following documentation tag without ending inside a nested CSS block. */
-function structureEnd(): string {
-  const cssAtRules = new Set(["scope", "media", "container", "supports", "layer", "keyframes"]);
-  const structureTags = new Set(["component", "modifier", "part", "member"]);
+function structureEnd(ambiguous: boolean): string {
+  const cssAtRules = new Set(STRUCTURE_AT_RULES);
+  const structureTags = new Set(STRUCTURE_NODE_TAGS);
   const blockTags = alt(
     CSSDOC_TAGS.filter(
       (tag) => tag.kind !== "inline" && !cssAtRules.has(tag.name) && !structureTags.has(tag.name),
     ).map((tag) => tag.name),
   );
-  const cssTags = alt([...cssAtRules]);
-  const nodeTags = alt([...structureTags]);
+  const names = alt([...structureTags, ...cssAtRules]);
+  const atom = String.raw`[^()\[\]"'\\\r\n]|\\.|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'`;
+  const group = String.raw`(?<structureGroup>\((?:${atom}|\g<structureGroup>)*\)|\[(?:${atom}|\g<structureGroup>)*\])`;
+  const docDivider = String.raw`(?:${atom}|${group})*[ \t](?:-|—)(?=[ \t]|$)`;
   return (
-    `(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:${blockTags})\\b)` +
-    `|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:${nodeTags}|${cssTags})\\b` +
-    `(?=[^\\r\\n]*[ \\t](?:-|—)(?=[ \\t]|$)|(?![^\\r\\n]*\\{)))`
+    `(?=\\*/)|(?=${STRUCTURE_LINE_PREFIX}@(?:${blockTags})\\b)` +
+    `|(?=${STRUCTURE_LINE_PREFIX}@(?:${names})\\b` +
+    `(?=${docDivider}${ambiguous ? String.raw`|(?![^\r\n]*\{)` : ""}))`
   );
 }
 
@@ -377,17 +391,19 @@ function structureRules(): InjectionGrammar["repository"] {
     { include: "#structure-block" },
   ];
   return {
-    // The `@structure` body is nested CSS. We light up structure tags, nested @scope at-rules,
-    // parts (class selectors), slot declarations, cardinality modifiers, and braces that show nesting.
-    // The region runs to the next tag or the comment's end. Listed before `#block-tag` so it claims
-    // `@structure` first.
     "structure-tag": {
-      name: "meta.structure.cssdoc",
       begin: `(${AT.source}structure)${WORD_BOUNDARY.source}`,
       beginCaptures: { "1": { name: TAG_SCOPE } },
-      end: structureEnd(),
+      end: structureEnd(false),
+      patterns: [{ include: "#structure-pending" }, { include: "#structure-content" }],
+    },
+    "structure-content": {
+      name: "meta.structure.cssdoc",
+      begin: String.raw`(?=\S)`,
+      end: structureEnd(true),
       patterns: content,
     },
+    ...structurePendingRules(content),
     "structure-block": {
       begin: BRACE_OPEN.source,
       beginCaptures: { "0": { name: "punctuation.section.structure.cssdoc" } },
@@ -398,6 +414,51 @@ function structureRules(): InjectionGrammar["repository"] {
     "custom-property": {
       match: `(?<![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
       name: "support.type.custom-property.cssdoc",
+    },
+  };
+}
+
+/** Defers ambiguous headers until their block or prose continuation is seen. */
+function structurePendingRules(content: TmRule[]): InjectionGrammar["repository"] {
+  return {
+    // TextMate can't look ahead to later lines: defer the decision until a brace or prose appears.
+    "structure-pending": {
+      begin: String.raw`${STRUCTURE_LINE_PREFIX}(?=@(?:${alt([...STRUCTURE_NODE_TAGS, ...STRUCTURE_AT_RULES])})\b(?![^\r\n]*\{))`,
+      end: String.raw`\}|(?=\*/)`,
+      endCaptures: { "0": { name: "punctuation.section.structure.cssdoc" } },
+      patterns: [
+        { include: "#structure-pending-block" },
+        { include: "#structure-pending-parens" },
+        { include: "#inline-tag" },
+        { include: "#record-tag" },
+        { include: "#modifier-tag" },
+        { include: "#part-tag" },
+        { include: "#member-tag" },
+        { include: "#scope-tag" },
+        { include: "#block-tag" },
+        { include: "#structure-pending-prose" },
+      ],
+    },
+    "structure-pending-block": {
+      name: "meta.structure.cssdoc",
+      begin: BRACE_OPEN.source,
+      beginCaptures: { "0": { name: "punctuation.section.structure.cssdoc" } },
+      end: String.raw`(?=\})|(?=\*/)`,
+      patterns: content,
+    },
+    "structure-pending-parens": {
+      begin: PAREN_OPEN.source,
+      end: `${PAREN_CLOSE.source}|(?=\\*/)`,
+      patterns: [
+        { begin: '"', end: String.raw`"|(?=\*/)`, patterns: [{ match: String.raw`\\.` }] },
+        { begin: "'", end: String.raw`'|(?=\*/)`, patterns: [{ match: String.raw`\\.` }] },
+        { include: "#structure-pending-parens" },
+      ],
+    },
+    "structure-pending-prose": {
+      begin: `${STRUCTURE_LINE_PREFIX}(?=[^\\s*{])`,
+      end: String.raw`(?=\*/)`,
+      patterns: docCommentPatterns(),
     },
   };
 }

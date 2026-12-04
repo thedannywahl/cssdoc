@@ -140,6 +140,38 @@ test("semantic tokens include structure selectors and nested CSS at-rules", () =
   expect(values).toContain("{");
 });
 
+test("semantic tokens distinguish multiline structure at-rules from later undivided doc tags", () => {
+  const text = [
+    "/**",
+    " * @structure",
+    " * @media (",
+    " *   min-width: 20rem",
+    " * )",
+    " * {",
+    " *   .card { .label {} }",
+    " * }",
+    " * @media (min-width: 20rem)",
+    " * @component actual",
+    " */",
+  ].join("\n");
+  const lines = text.split("\n");
+  const service = new CssDocLanguageService(createIndex(""));
+  const values = service.semanticTokens(text).map((token) => ({
+    line: token.line,
+    text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    type: token.tokenType,
+  }));
+  expect(values).toEqual(
+    expect.arrayContaining([
+      { line: 2, text: "@media", type: 4 },
+      { line: 5, text: "{", type: 0 },
+      { line: 6, text: ".label", type: 1 },
+      { line: 8, text: "media", type: 4 },
+      { line: 9, text: "component", type: 4 },
+    ]),
+  );
+});
+
 test("semantic tokens use line-relative UTF-16 positions in multiline and inline comments", () => {
   const text = `/**\n * @component button - Click me\n */\n.💫 {} /** @deprecated Old */`;
   const lines = text.split("\n");

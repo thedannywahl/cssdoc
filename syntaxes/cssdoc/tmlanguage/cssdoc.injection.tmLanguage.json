@@ -250,14 +250,26 @@
       "name": "storage.type.class.cssdoc"
     },
     "structure-tag": {
-      "name": "meta.structure.cssdoc",
       "begin": "(@structure)\\b",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|csspart|property|cssstate|pseudo|wrapper|slot|token|function|structure|element|related|extends|memberOf)\\b)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?=[^\\r\\n]*[ \\t](?:-|—)(?=[ \\t]|$)|(?![^\\r\\n]*\\{)))",
+      "end": "(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|csspart|property|cssstate|pseudo|wrapper|slot|token|function|structure|element|related|extends|memberOf)\\b)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?=(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|(?<structureGroup>\\((?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\)|\\[(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\]))*[ \\t](?:-|—)(?=[ \\t]|$)))",
+      "patterns": [
+        {
+          "include": "#structure-pending"
+        },
+        {
+          "include": "#structure-content"
+        }
+      ]
+    },
+    "structure-content": {
+      "name": "meta.structure.cssdoc",
+      "begin": "(?=\\S)",
+      "end": "(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|csspart|property|cssstate|pseudo|wrapper|slot|token|function|structure|element|related|extends|memberOf)\\b)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?=(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|(?<structureGroup>\\((?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\)|\\[(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\]))*[ \\t](?:-|—)(?=[ \\t]|$)|(?![^\\r\\n]*\\{)))",
       "patterns": [
         {
           "match": "((?:@component|@variant|@modifier|@state|@part|@member))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
@@ -306,6 +318,188 @@
         },
         {
           "include": "#structure-block"
+        }
+      ]
+    },
+    "structure-pending": {
+      "begin": "^[ \\t]*(?:\\*[ \\t]?)?(?=@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?![^\\r\\n]*\\{))",
+      "end": "\\}|(?=\\*/)",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.structure.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#structure-pending-block"
+        },
+        {
+          "include": "#structure-pending-parens"
+        },
+        {
+          "include": "#inline-tag"
+        },
+        {
+          "include": "#record-tag"
+        },
+        {
+          "include": "#modifier-tag"
+        },
+        {
+          "include": "#part-tag"
+        },
+        {
+          "include": "#member-tag"
+        },
+        {
+          "include": "#scope-tag"
+        },
+        {
+          "include": "#block-tag"
+        },
+        {
+          "include": "#structure-pending-prose"
+        }
+      ]
+    },
+    "structure-pending-block": {
+      "name": "meta.structure.cssdoc",
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.structure.cssdoc"
+        }
+      },
+      "end": "(?=\\})|(?=\\*/)",
+      "patterns": [
+        {
+          "match": "((?:@component|@variant|@modifier|@state|@part|@member))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
+          "captures": {
+            "1": {
+              "name": "storage.type.class.cssdoc"
+            },
+            "2": {
+              "name": "storage.type.class.cssdoc"
+            }
+          }
+        },
+        {
+          "match": "@scope(?![\\w\\-])",
+          "name": "storage.type.class.cssdoc"
+        },
+        {
+          "match": "\\bslot\\b",
+          "name": "entity.other.attribute-name.part.cssdoc"
+        },
+        {
+          "match": ":[a-z]+|:max-\\d+",
+          "name": "variable.other.modifier.cssdoc"
+        },
+        {
+          "match": "\\.?[A-Za-z][\\w\\-]*",
+          "name": "entity.other.attribute-name.part.cssdoc"
+        },
+        {
+          "begin": "\"",
+          "end": "\"|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "begin": "'",
+          "end": "'|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "include": "#structure-block"
+        }
+      ]
+    },
+    "structure-pending-parens": {
+      "begin": "\\(",
+      "end": "\\)|(?=\\*/)",
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "begin": "'",
+          "end": "'|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "include": "#structure-pending-parens"
+        }
+      ]
+    },
+    "structure-pending-prose": {
+      "begin": "^[ \\t]*(?:\\*[ \\t]?)?(?=[^\\s*{])",
+      "end": "(?=\\*/)",
+      "patterns": [
+        {
+          "include": "#backtick-fence"
+        },
+        {
+          "include": "#tilde-fence"
+        },
+        {
+          "include": "#indented-code"
+        },
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#inline-tag"
+        },
+        {
+          "include": "#record-tag"
+        },
+        {
+          "include": "#modifier-tag"
+        },
+        {
+          "include": "#part-tag"
+        },
+        {
+          "include": "#property-tag"
+        },
+        {
+          "include": "#ref-tag"
+        },
+        {
+          "include": "#member-tag"
+        },
+        {
+          "include": "#state-tag"
+        },
+        {
+          "include": "#scope-tag"
+        },
+        {
+          "include": "#structure-tag"
+        },
+        {
+          "include": "#block-tag"
+        },
+        {
+          "include": "#custom-property"
         }
       ]
     },

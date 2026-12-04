@@ -7,7 +7,7 @@ import { computed, nextTick, reactive, ref } from "vue";
 import siteTheme from "../../../.vitepress/theme/index.ts";
 import VersionBanner from "../../../.vitepress/theme/layouts/VersionBanner.vue";
 
-const vitepress = vi.hoisted(() => ({ data: undefined, router: undefined }));
+const vitepress = vi.hoisted(() => ({ base: "", data: undefined, router: undefined }));
 
 vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({
   default: {},
@@ -17,11 +17,11 @@ vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
   dataSymbol: Symbol("vitepress-data"),
   useData: () => vitepress.data,
-  withBase: (path) => path,
+  withBase: (path) => `${vitepress.base}${path}`,
   useRouter: () => vitepress.router,
   useRoute: () => ({
     get path() {
-      return `/${vitepress.router.route.data.relativePath}`;
+      return `${vitepress.base}/${vitepress.router.route.data.relativePath}`;
     },
   }),
 }));
@@ -54,6 +54,7 @@ const wrappers = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   globalThis.document.body.replaceChildren();
+  vitepress.base = "";
 });
 
 const rules = [
@@ -137,10 +138,28 @@ test("expired preview paths show a current-docs link, but unrelated 404s do not"
   wrappers.push(layout);
   await settle();
   expect(layout.text()).toContain("This preview has been released");
+  expect(layout.find("main h1").text()).toBe("Preview no longer available");
   expect(layout.find("a[href='/']").text()).toBe("Current documentation");
+  route.data.relativePath = "nextish/missing";
+  await settle();
+  expect(layout.text()).not.toContain("This preview has been released");
   route.data.relativePath = "missing";
   await settle();
   expect(layout.text()).not.toContain("This preview has been released");
+});
+
+test("the expired preview link respects the site base", async () => {
+  vitepress.base = "/cssdoc";
+  const { wrapper } = setup(
+    "next/guide/missing",
+    { latestVersion: "0.20", versions: ["0.20"], routes: {} },
+    "current",
+  );
+  wrapper.unmount();
+  const layout = mount(siteTheme.Layout);
+  wrappers.push(layout);
+  await settle();
+  expect(layout.find("a[href='/cssdoc/']").text()).toBe("Current documentation");
 });
 
 test("archive rules use the current release and the generic warning theme", async () => {
