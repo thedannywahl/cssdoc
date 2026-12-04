@@ -1,6 +1,7 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { partModel } from "../../src/aspects/part.ts";
 import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
 
 test("reports a functional part subject as invalid rather than missing", () => {
@@ -89,4 +90,15 @@ test("detects ambiguous parts when an index omits optional selector metadata", (
   expect(lintModel(index)).toContainEqual(
     expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
   );
+});
+
+test("validates legacy part metadata when authored tags aren't available", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__title - Title.
+ */
+.card {}
+.card__title {}`);
+  delete index.records[0].authoredDocTags;
+
+  expect(partModel(index).filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
 });
