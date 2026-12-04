@@ -1,8 +1,25 @@
 import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
-import { parsePlainDocComment, recordNameOf } from "../src/grammar.ts";
+import { parsePlainDocComment, recordNameOf, stripCommentFraming } from "../src/grammar.ts";
 import { parseAffectsHeader } from "../src/reference.ts";
+
+test("preserves Markdown list markers in unframed text", () => {
+  expect(stripCommentFraming("@remarks - Details\n* item\n* other")).toBe(
+    "@remarks - Details\n* item\n* other",
+  );
+  const doc = parsePlainDocComment("/**\n@component card\n@remarks - Details\n* item\n* other\n*/");
+  expect(doc.remarks).toBe("Details\n* item\n* other");
+  expect(stripCommentFraming("/**\n@remarks - Details\n* item\n*/")).toBe(
+    "@remarks - Details\n* item",
+  );
+});
+
+test("does not include extra closing asterisks in comment prose", () => {
+  const doc = parsePlainDocComment("/** @component card - Card. **/");
+  expect(doc.summary).toBe("Card. ");
+  expect(stripCommentFraming("/** @remarks - Details **/")).toBe("@remarks - Details");
+});
 
 test("parses slot and deprecation dividers without retaining them in the model", () => {
   const doc = parsePlainDocComment(`/** @component card

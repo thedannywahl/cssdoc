@@ -4,8 +4,6 @@ import { CARRIAGE_RETURN_CHAR, LINE_FEED_CHAR } from "@cssdoc/regex";
 const FRAMED_COMMENT_LINE_PREFIX: RegExp = /^[ \t]*\* ?/u;
 /** Matches a block-comment opener at the beginning of the input. */
 const COMMENT_OPENING: RegExp = /^\/\*\*?/u;
-/** Matches a block-comment terminator at the end of the input. */
-const COMMENT_CLOSING: RegExp = /\*\/$/u;
 
 /** One comment line after optional framing removal, with offsets into the original input. */
 export interface FramedCommentLine {
@@ -51,6 +49,27 @@ function commentPrefixLength(rawLine: string, prefixes: "framed" | "none"): numb
   return FRAMED_COMMENT_LINE_PREFIX.exec(rawLine)?.[0].length ?? 0;
 }
 
+/** Determines whether the first nonempty continuation line uses comment framing. */
+function hasCommentFraming(raw: string, start: number, end: number): boolean {
+  const firstLineEnd = framedLineEnd(raw, start, end);
+  let cursor = firstLineEnd < end ? firstLineEnd + 1 : end;
+  while (cursor < end) {
+    const lineEnd = framedLineEnd(raw, cursor, end);
+    const line = raw.slice(cursor, lineEnd);
+    if (line.trim()) return FRAMED_COMMENT_LINE_PREFIX.test(line);
+    cursor = lineEnd + 1;
+  }
+  return false;
+}
+
+/** Excludes the closing delimiter and adjacent framing asterisks. */
+function commentContentEnd(raw: string, start: number): number {
+  if (start === 0 || !raw.endsWith("*/")) return raw.length;
+  let end = raw.length - 2;
+  while (end > start && raw[end - 1] === "*") end--;
+  return end;
+}
+
 /**
  * Remove comment delimiters and optionally remove leading comment markers without losing offsets.
  *
@@ -59,17 +78,16 @@ function commentPrefixLength(rawLine: string, prefixes: "framed" | "none"): numb
  * @returns The untrimmed lines and their ranges relative to `raw`.
  */
 export function frameCommentLines(raw: string, prefixes: "framed" | "none"): FramedCommentLine[] {
-  // `$` also matches before a final newline; only strip a terminator at the actual end.
-
   const start = COMMENT_OPENING.exec(raw)?.[0].length ?? 0;
-  const end = raw.length - (COMMENT_CLOSING.exec(raw.slice(start))?.[0].length ?? 0);
+  const end = commentContentEnd(raw, start);
+  const framing = start > 0 && hasCommentFraming(raw, start, end) ? prefixes : "none";
   const lines: FramedCommentLine[] = [];
 
   for (let cursor = start; cursor <= end;) {
     const lineEnd = framedLineEnd(raw, cursor, end);
     const ending = commentLineEnding(raw, lineEnd, end);
     const rawLine = raw.slice(cursor, lineEnd);
-    const prefixLength = commentPrefixLength(rawLine, prefixes);
+    const prefixLength = commentPrefixLength(rawLine, framing);
     const lineStart = cursor + prefixLength;
     lines.push({ text: raw.slice(lineStart, lineEnd), start: lineStart, end: lineEnd, ending });
     if (lineEnd === end) break;
