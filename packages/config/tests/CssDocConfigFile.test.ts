@@ -115,6 +115,22 @@ test("reports malformed JSON, missing extends packages, and circular config chai
   }
 });
 
+test.each([
+  ["  ", "Invalid JSON at offset 2: ValueExpected"],
+  ["null", "Config must be a JSON object with configVersion 1"],
+  ["[]", "Config must be a JSON object with configVersion 1"],
+])("reports invalid config root %j", (source, message) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-root-"));
+  const path = join(dir, "cssdoc.json");
+  try {
+    writeFileSync(path, source);
+
+    expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain(message);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("reports invalid naming regexes in config layers and file overrides", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-"));
   try {
