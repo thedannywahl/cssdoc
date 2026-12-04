@@ -17,8 +17,7 @@ import {
   isStructureIgnoreList,
   migrationIssue,
   migrationOutcome,
-  migrationResult,
-  parseMigrationFile,
+  priorMigrationResult,
   sha256,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationOptions,
@@ -280,7 +279,7 @@ export function migrateConfigText(
 ): CssDocConfigMigrationResult {
   assertCssDocConfigSourceVersion(options.sourceVersion);
   const beforeSha256 = sha256(source);
-  const previous = priorConfigMigrationResult(source, options, beforeSha256);
+  const previous = priorMigrationResult(source, options);
   if (previous !== undefined) return previous;
 
   const issues: CssDocConfigMigrationIssue[] = [];
@@ -298,36 +297,6 @@ export function migrateConfigText(
     issues,
     changes,
   );
-}
-
-/** Reuses a prior outcome or reports a file whose content diverged from that outcome. */
-function priorConfigMigrationResult(
-  source: string,
-  options: CssDocConfigMigrationOptions,
-  beforeSha256: string,
-): CssDocConfigMigrationResult | undefined {
-  const { previousFile } = options;
-  if (previousFile === undefined) return undefined;
-  const previous = parseMigrationFile(previousFile);
-  if (previous.path !== options.path) {
-    throw new TypeError(`Previous migration report path doesn't match ${options.path}.`);
-  }
-  if (previous.afterSha256 === beforeSha256) {
-    return migrationResult(source, options.sourceVersion, previous);
-  }
-  if (previous.beforeSha256 === beforeSha256) return undefined;
-  const issue = migrationIssue(
-    options.path,
-    "file-changed",
-    "The file matches neither the recorded before nor after hash; review it before migrating again.",
-  );
-  return migrationResult(source, options.sourceVersion, {
-    path: options.path,
-    status: "needs-review",
-    beforeSha256,
-    afterSha256: beforeSha256,
-    issues: [...previous.issues, issue],
-  });
 }
 
 /** Parses one config and applies the supported legacy conversions. */

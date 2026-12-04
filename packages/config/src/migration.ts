@@ -22,7 +22,7 @@ import {
   assertCssDocConfigSourceVersion,
   migrationOutcome,
   migrationIssue,
-  priorDirectiveMigrationResult,
+  priorMigrationResult,
   sha256,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationRange,
@@ -703,7 +703,7 @@ export function migrateCssDocDirectivesText(
   options: CssDocDirectiveMigrationOptions,
 ): CssDocConfigMigrationResult {
   assertCssDocConfigSourceVersion(options.sourceVersion);
-  const previous = priorDirectiveMigrationResult(source, options);
+  const previous = priorMigrationResult(source, options);
   if (previous !== undefined) return previous;
   try {
     return migrateSourceText(source, options);

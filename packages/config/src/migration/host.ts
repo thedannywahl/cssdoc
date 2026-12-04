@@ -6,7 +6,7 @@ import {
   isRecord,
   migrationIssue,
   migrationOutcome,
-  priorDirectiveMigrationResult,
+  priorMigrationResult,
   sha256,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationResult,
@@ -259,7 +259,7 @@ export function migrateCssDocHostConfigText(
   options: CssDocHostConfigMigrationOptions,
 ): CssDocConfigMigrationResult {
   assertCssDocConfigSourceVersion(options.sourceVersion);
-  const previous = priorDirectiveMigrationResult(source, options);
+  const previous = priorMigrationResult(source, options);
   if (previous !== undefined) return previous;
   const beforeSha256 = sha256(source);
   const issues: CssDocConfigMigrationIssue[] = [];

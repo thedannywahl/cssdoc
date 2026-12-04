@@ -322,7 +322,7 @@ function parseMigrationMetadata(
 }
 
 /** Validates a persisted per-file outcome and its status/hash invariants. */
-export function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
+function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   if (
     !isRecord(value) ||
     !hasOnlyMigrationRecordKeys(value, [
@@ -580,9 +580,9 @@ export function runnerMigrationIssue(
 }
 
 /** Reuses a prior outcome when the source matches a recorded migration fingerprint. */
-export function priorDirectiveMigrationResult(
+export function priorMigrationResult(
   source: string,
-  options: CssDocDirectiveMigrationOptions,
+  options: CssDocConfigMigrationOptions,
 ): CssDocConfigMigrationResult | undefined {
   const { path, sourceVersion, previousFile } = options;
   if (previousFile === undefined) return undefined;
