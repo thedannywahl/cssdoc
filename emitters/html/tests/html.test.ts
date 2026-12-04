@@ -26,6 +26,53 @@ test("renders a bare deprecation notice", () => {
   expect(renderPage(entry)).toContain("<strong>Deprecated</strong>");
 });
 
+test("orders remark kinds and sections like Markdown, including explicit aliases", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setRemarksSettings({ kinds: { troubleshooting: { enabled: true } } });
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @remarks troubleshooting - Check the connection.
+ * @remarks usage - Press to continue.
+ * @remarks - General guidance.
+ * @remarks compat - Recent browsers.
+ * @example - Example text.
+ */ .card {}`,
+    { configuration },
+  );
+  const html = renderPage(entry);
+  const positions = ["Examples", "Usage", "Remarks", "Browser support", "Troubleshooting"].map(
+    (title) => html.indexOf(`<h2>${title}</h2>`),
+  );
+  expect(positions).not.toContain(-1);
+  expect(positions).toEqual([...positions].toSorted((a, b) => a - b));
+  const selected = renderPage(entry, {
+    sectionOrder: ["remarks:compat", "usage", "remarks:usage"],
+  });
+  expect(selected.indexOf("<h2>Browser support</h2>")).toBeLessThan(
+    selected.indexOf("<h2>Usage</h2>"),
+  );
+  expect(selected.match(/<h2>Usage<\/h2>/gu)).toHaveLength(1);
+  expect(selected).not.toContain("<h2>Examples</h2>");
+  expect(selected).not.toContain("<h2>Troubleshooting</h2>");
+});
+
+test("buildHtml forwards sectionOrder to generated pages", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-order-"));
+  try {
+    buildHtml({
+      css: "/** @component card\n * @remarks usage - Use it.\n * @example - Example.\n */ .card {}",
+      sourceKey: "card.css",
+      outDir,
+      sectionOrder: ["usage"],
+    });
+    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    expect(page).toContain("<h2>Usage</h2>");
+    expect(page).not.toContain("<h2>Examples</h2>");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("single-record rendering hides unverified inline targets", () => {
   const [entry] =
     parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.

@@ -16,11 +16,14 @@ import {
   stateSelector,
 } from "@cssdoc/core";
 import {
+  canonicalSectionKey,
+  defaultSectionOrder,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
   type ReferenceLookup,
   type ReferenceRenderContext,
+  type SectionKey,
 } from "@cssdoc/index";
 import { LESS_THAN_CHAR, MARKDOWN_BACKTICK_FENCE_LINE_PREFIX, PIPE_CHAR } from "@cssdoc/regex";
 
@@ -44,6 +47,8 @@ import { tokenSection, type ResolveToken } from "./tokens.ts";
 export { groupEntries, KIND_GROUPS } from "./group.ts";
 export type { EntryGroup } from "./group.ts";
 export type { ResolveToken } from "./tokens.ts";
+export { DEFAULT_SECTION_ORDER } from "@cssdoc/index";
+export type { SectionKey } from "@cssdoc/index";
 export { cell, escProse, normalizeProseMarkdown } from "./prose.ts";
 
 /** Resolve a record to a source link (file/line), for the "Source" line. Supplied by the caller. */
@@ -55,67 +60,6 @@ export type ResolveSource = (entry: CssDocEntry) =>
       label?: string;
     }
   | undefined;
-
-/**
- * The reorderable `##` sections of a record page. Remark kinds use `remarks:<kind>` keys; the
- * unkinded `@remarks` block uses `remarks`. Pass {@link RenderEntryOptions.sectionOrder} to reorder
- * or drop sections.
- */
-export type SectionKey =
-  | "examples"
-  | "usage"
-  | "annotations"
-  | "modifiers"
-  | "parts"
-  | "shadowParts"
-  | "pseudoElements"
-  | "states"
-  | "slots"
-  | "structure"
-  | "subcomponents"
-  | "cssProperties"
-  | "functions"
-  | "animations"
-  | "layers"
-  | "conditions"
-  | "scopes"
-  | "tokensConsumed"
-  | "remarks"
-  | `remarks:${string}`
-  | "compat"
-  | "accessibility"
-  | "related"
-  | "see";
-
-/** The default order of the reorderable `##` sections. */
-export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
-  "examples",
-  "usage",
-  "annotations",
-  "modifiers",
-  "parts",
-  "shadowParts",
-  "pseudoElements",
-  "states",
-  "slots",
-  "structure",
-  "subcomponents",
-  "cssProperties",
-  "functions",
-  "animations",
-  "layers",
-  "conditions",
-  "scopes",
-  "tokensConsumed",
-  "remarks",
-  "remarks:compat",
-  "remarks:a11y",
-  "remarks:see",
-  "remarks:todo",
-  "remarks:deprecation",
-  "remarks:alias",
-  "related",
-];
 
 /** Options controlling how one entry renders. */
 export interface RenderEntryOptions {
@@ -527,22 +471,6 @@ function conditionSections(
   );
 }
 
-/** Maps retained 0.x section names to their 1.0 remark-kind keys. */
-function canonicalSectionKey(key: SectionKey): SectionKey {
-  switch (key) {
-    case "usage":
-      return "remarks:usage";
-    case "compat":
-      return "remarks:compat";
-    case "accessibility":
-      return "remarks:a11y";
-    case "see":
-      return "remarks:see";
-    default:
-      return key;
-  }
-}
-
 /** Renders links or plain names for related records. */
 function relatedSection(
   entry: CssDocEntry,
@@ -638,12 +566,7 @@ export function renderEntry(
   declarationSections(entry, fragments, references);
   tokenSection(entry, options.resolveToken, fragments.tokensConsumed, references);
   relatedSection(entry, options, fragments, references);
-  const defaultSectionKeys = new Set(DEFAULT_SECTION_ORDER.map((key) => canonicalSectionKey(key)));
-  const order = options.sectionOrder ?? [
-    ...DEFAULT_SECTION_ORDER.filter((key) => key !== "related"),
-    ...dynamicRemarkSections.filter((key) => !defaultSectionKeys.has(key)),
-    "related",
-  ];
+  const order = options.sectionOrder ?? defaultSectionOrder(dynamicRemarkSections);
   const rendered = new Set<SectionKey>();
   for (const requestedKey of order) {
     const key = canonicalSectionKey(requestedKey);

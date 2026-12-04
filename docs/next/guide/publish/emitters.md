@@ -58,6 +58,7 @@ The Markdown renderer accepts a `resolveToken(name)` hook to supply a consumed p
 and value, `resolveSource(entry)` for source links, `importSnippet(entry)` for usage snippets, and
 `sectionOrder` to reorder or omit sections. Without `resolveToken`, consumed properties appear by
 name. See the [Markdown API](/api/packages/@cssdoc/markdown/) for the complete options.
+The HTML renderer also accepts `sectionOrder`, using the same section keys and remark-kind aliases.
 
 When you set `destinations` programmatically, each slash-separated path segment must use lowercase
 letters or digits, with optional hyphens, and must not be a reserved Windows device name. Don't

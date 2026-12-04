@@ -1,5 +1,6 @@
 import type { CssDocEntry, CssDocProseLink } from "@cssdoc/core";
 import {
+  remarkSectionTitle,
   targetedModifierRemarkSpans,
   type TargetedModifierRemark,
   type ReferenceRenderContext,
@@ -15,29 +16,6 @@ type RemarkSectionBody = {
   span?: { start: number; end: number };
   links?: readonly CssDocProseLink[];
 };
-
-/** Display labels for built-in remark kinds. */
-const REMARK_SECTION_TITLES: Readonly<Record<string, string>> = {
-  usage: "Usage",
-  compat: "Browser support",
-  a11y: "Accessibility",
-  see: "See also",
-  todo: "To-do",
-  deprecation: "Deprecation",
-  alias: "Alias",
-};
-
-/** Builds the rendered section title for one remark kind. */
-function remarkSectionTitle(kind: string | undefined): string {
-  if (!kind) return "Remarks";
-  return (
-    REMARK_SECTION_TITLES[kind] ??
-    kind
-      .split("-")
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(" ")
-  );
-}
 
 /** Collects record-level remarks while leaving resolved targeted guidance beside its modifier. */
 function collectRemarkSections(

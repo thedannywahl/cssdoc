@@ -166,3 +166,10 @@ export type {
   SupportsMemberCandidate,
   SupportsMemberResolution,
 } from "./reference.ts";
+export {
+  canonicalSectionKey,
+  defaultSectionOrder,
+  DEFAULT_SECTION_ORDER,
+  remarkSectionTitle,
+} from "./sections.ts";
+export type { SectionKey } from "./sections.ts";

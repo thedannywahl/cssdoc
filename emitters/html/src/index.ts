@@ -19,6 +19,8 @@ import {
 } from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
+  canonicalSectionKey,
+  defaultSectionOrder,
   entriesForProject,
   formatModifierRelationship,
   linkedProseBody,
@@ -31,6 +33,7 @@ import {
   type ResolvedProject,
   type CssDocIndex,
   type TargetedModifierRemark,
+  type SectionKey,
 } from "@cssdoc/index";
 import {
   preflightOutputDestinations,
@@ -40,6 +43,7 @@ import {
 
 import { escapeHtml as esc, renderDocument as doc } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
+import { htmlSectionKey, remarksSections, type HtmlSectionTitle } from "./sections.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
@@ -124,26 +128,6 @@ function deprecatedSection(entry: CssDocEntry, references: ReferenceRenderContex
   return [`<div class="warn"><strong>Deprecated</strong>${reason}</div>`];
 }
 
-/** Renders record remarks using their configured prose mode. */
-function remarksSection(
-  entry: CssDocEntry,
-  omitRecordRemarks: boolean,
-  targetedSpans: ReadonlySet<string>,
-  references: ReferenceRenderContext,
-): string[] {
-  const bodies =
-    entry.prose?.filter(
-      (item) =>
-        item.tag === "remarks" &&
-        item.enabled !== false &&
-        !targetedSpans.has(`${item.span.start}:${item.span.end}`),
-    ) ?? [];
-  if (bodies.length > 0) {
-    return bodies.map((body) => renderLinkedProse(body, false, references));
-  }
-  return entry.remarks && !omitRecordRemarks ? [renderProse(entry.remarks)] : [];
-}
-
 /** Renders optional since and group metadata. */
 function pageMeta(entry: CssDocEntry): string[] {
   const meta = [
@@ -157,23 +141,20 @@ function pageMeta(entry: CssDocEntry): string[] {
 function pageIntro(
   entry: CssDocEntry,
   indexHref: string | undefined,
-  omitRecordRemarks: boolean,
-  targetedSpans: ReadonlySet<string>,
   references: ReferenceRenderContext,
 ): string[] {
   return [
     ...pageIndexLink(indexHref),
     pageHeading(entry, references),
     ...deprecatedSection(entry, references),
-    ...remarksSection(entry, omitRecordRemarks, targetedSpans, references),
     ...pageMeta(entry),
   ];
 }
 
 /** Creates a helper that appends non-empty titled sections. */
-function pageSection(parts: string[]): HtmlSection {
+function pageSection(parts: Map<SectionKey, string>): HtmlSection {
   return (title, html) => {
-    if (html) parts.push(`<h2>${title}</h2>`, html);
+    if (html) parts.set(htmlSectionKey(title), `<h2>${title}</h2>\n${html}`);
   };
 }
 
@@ -193,6 +174,7 @@ export function renderPage(
     exampleFilter?: ExampleFilter | null;
     includePrivate?: boolean;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+    sectionOrder?: readonly SectionKey[];
   } = {},
   context?: ReferenceRenderContext,
 ): string {
@@ -212,30 +194,39 @@ export function renderPage(
 /** Renders an entry after its full workspace has been projected. */
 function renderProjectedPage(
   entry: CssDocEntry,
-  options: { indexHref?: string; exampleFilter?: ExampleFilter | null; includePrivate?: boolean },
+  options: {
+    indexHref?: string;
+    exampleFilter?: ExampleFilter | null;
+    includePrivate?: boolean;
+    sectionOrder?: readonly SectionKey[];
+  },
   references: ReferenceRenderContext,
 ): string {
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
   const targetedSpans = targetedModifierRemarkSpans(targeted.byModifier);
-  const parts = pageIntro(
-    entry,
-    options.indexHref,
-    targeted.omitRecordRemarks,
-    targetedSpans,
-    references,
-  );
-  const section = pageSection(parts);
+  const parts = pageIntro(entry, options.indexHref, references);
+  const sections = new Map<SectionKey, string>();
+  const dynamic = remarksSections(entry, targetedSpans, references, sections);
+  const section = pageSection(sections);
   htmlMemberSections(entry, section, targeted.byModifier, references);
   htmlStateSections(entry, section, references);
   htmlDeclarationSections(entry, section, references);
   htmlClosingSections(entry, options.exampleFilter, section, references, options.includePrivate);
+  const seen = new Set<SectionKey>();
+  for (const requested of options.sectionOrder ?? defaultSectionOrder(dynamic)) {
+    const key = canonicalSectionKey(requested);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const content = sections.get(key);
+    if (content) parts.push(content);
+  }
   return doc(entry.name, parts.join("\n"));
 }
 
 /** Describes the callback used to append a titled HTML section. */
-type HtmlSection = (title: string, html: string) => void;
+type HtmlSection = (title: HtmlSectionTitle, html: string) => void;
 
 /** Formats deprecation and alias details for one modifier. */
 function modifierStatusDetails(
@@ -616,6 +607,8 @@ export interface BuildHtmlOptions extends Omit<ModelInput, "css"> {
   title?: string;
   /** Optional example-label filter for record pages. */
   exampleFilter?: ExampleFilter | null;
+  /** Reorder or omit record sections. */
+  sectionOrder?: readonly SectionKey[];
   /** Include records marked `{@private}`; defaults to false. */
   includeInternal?: boolean;
   /** Include private authoring content without public projection. */
@@ -713,6 +706,7 @@ function writePage(entry: CssDocEntry, options: BuildHtmlOptions): string {
           "/",
         ),
         exampleFilter: options.exampleFilter,
+        sectionOrder: options.sectionOrder,
         includePrivate: true,
       },
       {
