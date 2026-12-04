@@ -6,8 +6,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write # create the GitHub Release
-  id-token: write # OIDC for npm provenance / trusted publishing
+  contents: read
 
 concurrency:
   group: cssdoc-release
@@ -17,12 +16,16 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: write
+      id-token: write
     outputs:
       prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
@@ -41,7 +44,7 @@ jobs:
         run: vp run smoke:consumer
       - name: Upload consumer smoke reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: consumer-smoke-reports
           path: .consumer-smoke-reports/
@@ -56,7 +59,7 @@ jobs:
         env:
           NPM_CONFIG_PROVENANCE: "true"
       - name: GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           generate_release_notes: true
           prerelease: ${{ steps.release.outputs.prerelease }}
@@ -76,8 +79,12 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
@@ -100,7 +107,7 @@ jobs:
             exit 1
           fi
       - name: Attach .vsix to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           files: servers/vscode/cssdoc.vsix
           prerelease: ${{ needs.publish.outputs.prerelease }}
@@ -135,12 +142,16 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: wasm32-wasip2
       - name: Test Zed extension
@@ -154,7 +165,7 @@ jobs:
           fi
           vp run zed:package
       - name: Attach Zed extension to the release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           files: dist/cssdoc-zed-*.tar.gz
           fail_on_unmatched_files: true
@@ -171,9 +182,10 @@ jobs:
       group: zed-registry-update
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
