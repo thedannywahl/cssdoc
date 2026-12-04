@@ -388,6 +388,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
   });
 }
 
+/** Replaces the current source or marks the lookup incomplete during partial analysis. */
 function currentReferenceLookup(
   index: CssDocIndex,
   options: LintOptions,

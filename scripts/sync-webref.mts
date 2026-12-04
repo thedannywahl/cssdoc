@@ -13,10 +13,15 @@ import { definitionSyntax } from "css-tree";
 
 import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "../packages/spec/src/index.ts";
 
+/** Webref CSS feature metadata. */
 const Feature = type({ name: "string", href: "string", "syntax?": "string", "for?": "string[]" });
+/** Webref CSS types and functions. */
 const CssData = type({ types: Feature.array(), functions: Feature.array() });
+/** Webref element metadata. */
 const Element = type({ name: "string", "obsolete?": "boolean" });
+/** Webref element list. */
 const ElementData = type({ elements: Element.array() });
+/** Package metadata needed for provenance. */
 const PackageData = type({ version: "string" });
 
 /** Input needed to generate the published data. */
@@ -30,7 +35,9 @@ export interface WebrefInput {
   elementsVersion: string;
 }
 
+/** Resolver for installed webref packages. */
 const require = createRequire(import.meta.url);
+/** Repository root for generated output. */
 const root = fileURLToPath(new URL("..", import.meta.url));
 /** Types css-tree already matches at the token level, which webref's grammar can't express. */
 const NATIVE_TYPES = new Set(["url"]);
@@ -90,6 +97,7 @@ function withRelativeColor(syntax: string): string {
   return relative === syntax ? syntax : `[ ${syntax} | ${relative} ]`;
 }
 
+/** Orders generated object keys deterministically. */
 const ordered = <T,>(record: Record<string, T>): Record<string, T> =>
   Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 

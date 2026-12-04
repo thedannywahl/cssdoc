@@ -2,7 +2,9 @@ import { isCssIdentifier, parseCssString } from "@cssdoc/core/lite";
 import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "@cssdoc/spec";
 import { ident, tokenize, tokenTypes } from "css-tree";
 
+/** Recognized property syntax component names. */
 const COMPONENTS: ReadonlySet<string> = new Set(PROPERTY_SYNTAX_COMPONENT_NAMES);
+/** CSS-wide keywords forbidden as custom identifiers. */
 const RESERVED: ReadonlySet<string> = new Set([
   "initial",
   "inherit",

@@ -25,7 +25,7 @@ test.skipIf(process.platform === "win32")(
   "reports a directory sync failure after committing the write",
   () => {
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-atomic-sync-"));
-    const warning = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    const warning = vi.spyOn(process, "emitWarning").mockReturnValue(undefined);
     try {
       const path = join(dir, "report.json");
       atomicWrite(path, "written");

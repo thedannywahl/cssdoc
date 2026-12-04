@@ -50,6 +50,7 @@ export type DtcgDocument = Record<string, Record<string, DtcgToken>>;
 
 /** Selects the declared custom-property model used by the DTCG adapter. */
 type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][number];
+/** Entry that owns a declared property. */
 type Entry = CssDocIndex["entries"][number];
 
 /** Converts one declared custom property into a DTCG token. */

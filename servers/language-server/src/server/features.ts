@@ -14,6 +14,7 @@ import type { CssDocLanguageService, LspDiagnostic } from "../service.ts";
 import type { ClientSettings } from "../workspace.ts";
 import { fsPathOf } from "./paths.ts";
 
+/** Dependencies shared by the registered language-server handlers. */
 interface FeatureContext {
   connection: Connection;
   documents: TextDocuments<TextDocument>;
@@ -24,6 +25,7 @@ interface FeatureContext {
   hoverFormat: () => "markdown" | "plaintext";
 }
 
+/** Registers completion requests for open documents. */
 function registerCompletion(context: FeatureContext): void {
   const { connection, documents, service } = context;
   connection.onCompletion((params) => {
@@ -48,6 +50,7 @@ function registerCompletion(context: FeatureContext): void {
   });
 }
 
+/** Registers hover requests with per-workspace display settings. */
 function registerHover(context: FeatureContext): void {
   const { connection, documents, service, rootFor, optionsFor, hoverFilterFor, hoverFormat } =
     context;
@@ -79,6 +82,7 @@ function registerHover(context: FeatureContext): void {
   });
 }
 
+/** Registers definition requests and converts paths to file URIs. */
 function registerDefinition(context: FeatureContext): void {
   const { connection, documents, service } = context;
   connection.onDefinition((params) => {
@@ -95,6 +99,7 @@ function registerDefinition(context: FeatureContext): void {
   });
 }
 
+/** Registers quick fixes derived from diagnostic replacements. */
 function registerCodeAction(context: FeatureContext): void {
   const { connection, service } = context;
   connection.onCodeAction((params) => {
@@ -127,6 +132,7 @@ function registerCodeAction(context: FeatureContext): void {
   });
 }
 
+/** Registers semantic tokens encoded as LSP deltas. */
 function registerSemanticTokens(context: FeatureContext): void {
   const { connection, documents, service } = context;
   connection.onRequest(
@@ -161,6 +167,7 @@ function registerSemanticTokens(context: FeatureContext): void {
   );
 }
 
+/** Registers inlay hints for open documents. */
 function registerInlayHints(context: FeatureContext): void {
   const { connection, documents, service } = context;
   connection.onRequest("textDocument/inlayHint", (params: InlayHintParams) => {

@@ -208,6 +208,7 @@ function resolveProject(
   return { ...inputs, workspace, configuration, linkErrors, lookupFor };
 }
 
+/** Applies resolved membership entries to each indexed project source. */
 function resolveProjectMembership(
   workspace: ReferenceLookup["workspace"],
   providers: ReferenceLookup["providers"],

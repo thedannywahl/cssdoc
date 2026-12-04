@@ -34,6 +34,7 @@ test("unused public modules are tree-shaken but executable entries are retained"
     ],
     { cwd: root },
   );
+  /* oxlint-disable eslint/no-await-in-loop -- Keep esbuild jobs sequential to limit resource usage. */
   for (const path of manifests) {
     const manifest = JSON.parse(readFileSync(join(root, path), "utf8"));
     if (manifest.private) continue;
@@ -49,5 +50,6 @@ test("unused public modules are tree-shaken but executable entries are retained"
 
       await expect(bundledInputs(entry)).resolves.toContain(relative(root, entry));
     }
+    /* oxlint-enable eslint/no-await-in-loop */
   }
 }, 120_000);

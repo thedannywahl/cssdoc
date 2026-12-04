@@ -206,7 +206,7 @@ function executeMigration(
 ): MigrateConfigFilesResult {
   const migrationOptions = {
     root: process.cwd(),
-    ...(files.length > 0 ? { files: files.map(posixMigrationPath) } : {}),
+    ...(files.length > 0 ? { files: files.map((file) => posixMigrationPath(file)) } : {}),
     sourceVersion: options.sourceVersion,
     ...(options.report ? { reportPath: posixMigrationPath(options.report) } : {}),
     ...(options.journal ? { journalPath: posixMigrationPath(options.journal) } : {}),

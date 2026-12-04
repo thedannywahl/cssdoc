@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import * as config from "@cssdoc/config";
+import * as cssdocConfig from "@cssdoc/config";
 import { Application, ProjectReflection, RendererEvent, ValidatingFileRegistry } from "typedoc";
 import { expect, test, vi } from "vite-plus/test";
 
@@ -76,7 +76,7 @@ test("the render event reports incomplete project sources without writing pages"
 
 test("the render event forwards an explicitly set global precedence to the project loader", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-precedence-"));
-  const loadProject = vi.spyOn(config, "loadProject");
+  const loadProject = vi.spyOn(cssdocConfig, "loadProject");
   try {
     const app = await Application.bootstrap({ plugin: [] });
     load(app);

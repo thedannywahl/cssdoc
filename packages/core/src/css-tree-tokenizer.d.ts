@@ -7,6 +7,5 @@ declare module "css-tree/utils" {
 }
 
 declare module "css-tree/selector-parser" {
-  import { parse } from "css-tree";
-  export default parse;
+  export { parse as default } from "css-tree";
 }

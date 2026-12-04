@@ -41,6 +41,7 @@ function addKind(map: Map<string, Set<string>>, name: string, kind: string): voi
   map.set(name, kinds);
 }
 
+/** Indexes membership by entry, marking entries shared by multiple records incomplete. */
 function membershipByEntry(
   graph: ReadonlyMap<RecordInfo, MembershipResolution>,
 ): Map<CssDocEntry, MembershipResolution> {

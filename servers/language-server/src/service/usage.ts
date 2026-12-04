@@ -9,6 +9,7 @@ import type { CaptureNames as LocalCaptureNames } from "../generated/regex-captu
 import { rangeOf, spanFromOffsets } from "./position.ts";
 import type { ConfigScope, LspDiagnostic } from "./types.ts";
 
+/** Global scanner for tokens in attribute values. */
 const NON_WHITESPACE = new RegExp(NON_WHITESPACE_RUN, "gu");
 
 /** Stores a class or attribute token and its document offsets. */
@@ -232,6 +233,7 @@ function modifierUsages(text: string, scope: ConfigScope): UsageCandidate[] {
   return results;
 }
 
+/** Collects indexed attribute usages from every matching tag. */
 function attributeUsages(text: string, index: CssDocIndex): UsageCandidate[] {
   return [...text.matchAll(ATTRIBUTE_USAGE_TAG)].flatMap((tag) =>
     attributeUsagesForTag(text, tag, index),

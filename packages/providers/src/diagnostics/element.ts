@@ -11,9 +11,12 @@ import {
   type AuthoredTag,
 } from "./grammar.ts";
 
+/** Case-normalized known HTML elements. */
 const knownElements = new Set(KNOWN_ELEMENTS.map((name) => name.toLowerCase()));
+/** Case-normalized obsolete HTML elements. */
 const obsoleteElements = new Set(OBSOLETE_ELEMENTS.map((name) => name.toLowerCase()));
 
+/** Selects the diagnostic for an obsolete or unrecognized element name. */
 function elementRule(name: string): string | undefined {
   if (obsoleteElements.has(name)) return "obsolete-element";
   if (!knownElements.has(name) && HTML_CUSTOM_ELEMENT_NAME.exec(name)?.[0] !== name) {

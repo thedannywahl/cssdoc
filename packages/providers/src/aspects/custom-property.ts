@@ -149,7 +149,8 @@ export const customProperty = {
     if (usage.fallback) {
       const found = findProperty(index, usage.name);
       const property = found?.record.entry.cssPropertiesDeclared[found.index];
-      const syntax = property && found ? propertySyntax(property, found.record) : undefined;
+      const syntax =
+        property && found !== undefined ? propertySyntax(property, found.record) : undefined;
       if (syntax) {
         const m = matchesSyntax(syntax, usage.fallback);
         if (!m.skipped && !m.ok) {

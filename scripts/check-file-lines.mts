@@ -356,11 +356,10 @@ function checkFileLineException(
     );
   }
   const file = matches[0];
-  const baseLimit = baseline.reduce(
-    (current, entry) =>
-      entry.files.some((pattern) => matchesGlob(file, pattern)) ? entry.limit : current,
-    limit,
-  );
+  let baseLimit = limit;
+  for (const entry of baseline) {
+    if (entry.files.some((pattern) => matchesGlob(file, pattern))) baseLimit = entry.limit;
+  }
   const source = read(file);
   const lines = source.length === 0 ? 0 : source.split("\n").length - Number(source.endsWith("\n"));
   if (

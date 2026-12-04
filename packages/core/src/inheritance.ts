@@ -251,6 +251,7 @@ function inheritProse(
   copy.prose = prose;
 }
 
+/** Retains inherited surface and private field bodies needed for projection. */
 function retainRequiredBodies(
   prose: Array<NonNullable<CssDocEntry["prose"]>[number]>,
   inheritedBodies: NonNullable<CssDocEntry["prose"]>,
@@ -267,6 +268,7 @@ function retainRequiredBodies(
   }
 }
 
+/** Checks whether private prose still owns a populated inherited field. */
 function isRequiredPrivateProse(
   body: NonNullable<CssDocEntry["prose"]>[number],
   entry: CssDocEntry,

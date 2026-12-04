@@ -14,7 +14,9 @@ import {
 import { resolveProjectPath, type JournalFile } from "./state-io.ts";
 import { inheritedConfigRefs, parseInheritedConfig } from "./structure-context.ts";
 
+/** Prefix identifying a parent that still needs migration. */
 const LEGACY_PARENT = "Inherited config still needs migration: ";
+/** Prefix identifying a failed parent review. */
 const UNCHECKED_PARENTS = "Cannot check inherited configs: ";
 
 /** Collects legacy ancestors after all selected files have been written. */

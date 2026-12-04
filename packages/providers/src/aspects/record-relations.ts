@@ -150,10 +150,12 @@ export function documentationInheritanceDiagnostics(
   ];
 }
 
+/** Finds the membership resolution for a record or its shared entry. */
 function membershipResolution(info: RecordInfo, context: RecordModelContext) {
   return context.membershipGraph.get(info) ?? context.membershipByEntry.get(info.entry);
 }
 
+/** Reports conflicting child-side membership claims. */
 function childMembershipConflict(
   info: RecordInfo,
   resolution: MembershipResolution | undefined,
@@ -175,6 +177,7 @@ function childMembershipConflict(
   );
 }
 
+/** Checks a resolved child's reciprocity and restriction requirements. */
 function resolvedChildMembershipDiagnostics(
   info: RecordInfo,
   resolution: Extract<MembershipResolution, { status: "resolved" }>,
@@ -304,6 +307,7 @@ export function parentMemberDeclarationDiagnostics(
   return result;
 }
 
+/** Merges repeated parent-side declarations, preserving restrictions. */
 function coalescedMemberDeclarations(info: RecordInfo) {
   const declarations = new Map<string, { name: string; private: boolean }>();
   for (const claim of info.entry.memberDeclarations ?? []) {
@@ -314,6 +318,7 @@ function coalescedMemberDeclarations(info: RecordInfo) {
   return declarations.values();
 }
 
+/** Collects the distinct parent names claimed by a membership. */
 function membershipParentNames(
   membership: Exclude<MembershipResolution, { status: "none" }>,
 ): string[] {
@@ -341,8 +346,8 @@ function parentMemberClaimDiagnostics(
     membership.status === "resolved" ? membership.conflict : membership.reason === "conflict";
   const diagnostics: Diagnostic[] = [];
   if (conflict) {
-    const parentClaims = membership.claims.filter((claim) => claim.side === "parent");
-    if (parentClaims[0]?.owner.entry === info.entry) {
+    const parentClaim = membership.claims.find((claim) => claim.side === "parent");
+    if (parentClaim?.owner.entry === info.entry) {
       const parents = membershipParentNames(membership);
       diagnostics.push(
         structureWarning(

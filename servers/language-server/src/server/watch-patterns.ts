@@ -11,6 +11,7 @@ function isSafeWatcherPattern(pattern: string): boolean {
   return !isAbsolute(pattern) && !pattern.replaceAll("\\", "/").split("/").includes("..");
 }
 
+/** Workspace state used to build file-watcher registrations. */
 interface WatchContext {
   supportsRelativePatterns: boolean;
   workspaceRoots: readonly string[];
@@ -19,6 +20,7 @@ interface WatchContext {
   rootFor: (path: string) => string | undefined;
 }
 
+/** Adds a deduplicated glob rooted at a workspace or external directory. */
 function addWatcherPattern(
   patterns: Map<string, { baseUri: string; pattern: string }>,
   root: string,
@@ -28,6 +30,7 @@ function addWatcherPattern(
   patterns.set(`${baseUri}\0${pattern}`, { baseUri, pattern });
 }
 
+/** Watches every inherited configuration, including those outside the workspace. */
 function addExtendedConfigPatterns(
   patterns: Map<string, { baseUri: string; pattern: string }>,
   root: string,
@@ -53,6 +56,7 @@ function addExtendedConfigPatterns(
   }
 }
 
+/** Adds source, provider, and inherited configuration watchers. */
 function addConfigWatcherPatterns(
   context: WatchContext,
   patterns: Map<string, { baseUri: string; pattern: string }>,
@@ -74,6 +78,7 @@ function addConfigWatcherPatterns(
   addExtendedConfigPatterns(patterns, root, config);
 }
 
+/** Adds default and configuration-specific watchers for one workspace. */
 function addWorkspaceWatcherPatterns(
   context: WatchContext,
   patterns: Map<string, { baseUri: string; pattern: string }>,

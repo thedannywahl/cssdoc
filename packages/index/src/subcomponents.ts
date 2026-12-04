@@ -7,6 +7,7 @@ import {
 import { CSS_CLASS_REFERENCE } from "@cssdoc/regex";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- The cloned regex preserves the capture contract. */
+/** Matches class references throughout a structure selector. */
 const CLASS_REFERENCE = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 
@@ -39,6 +40,7 @@ export function unresolvedMemberNames(
   return [...new Set((parent.members ?? []).filter((name) => isMissingLocalMember(name, entries)))];
 }
 
+/** Checks whether a member reference lacks a local target. */
 function isMissingLocalMember(name: string, entries: readonly CssDocEntry[]): boolean {
   const parsed = parseReference(name);
   if (!parsed.ok || parsed.reference.member) return false;

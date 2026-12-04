@@ -390,6 +390,7 @@ function addProviderComponents(
   addProjectProviderComponents(componentByClass, options);
 }
 
+/** Adds component links from project provider scopes. */
 function addProjectProviderComponents(
   componentByClass: Map<string, ComponentLink>,
   options: BuildCssApiOptions,
@@ -399,6 +400,7 @@ function addProjectProviderComponents(
   }
 }
 
+/** Adds safe links for the components in one provider scope. */
 function addProjectProviderScope(
   componentByClass: Map<string, ComponentLink>,
   options: BuildCssApiOptions,
@@ -468,6 +470,7 @@ function memberLookup(
   return membersByParent;
 }
 
+/** Includes unresolved member names without inventing destinations. */
 function addUnresolvedMembers(
   membersByParent: Map<CssDocEntry, MemberLink[]>,
   entries: readonly CssDocEntry[],

@@ -115,6 +115,18 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   return result;
 }
 
+/** Removes a private inherited description and its origin from one surface. */
+function described<
+  T extends { description?: string; inheritedDescription?: { private?: boolean } },
+>(item: T): T {
+  if (!item.inheritedDescription?.private) return item;
+  const copy = { ...item };
+  delete copy.description;
+  delete copy.inheritedDescription;
+  return copy;
+}
+
+/** Removes private inherited descriptions from public surface projections. */
 function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
   const surfaces = [
     ...entry.modifiers,
@@ -134,17 +146,6 @@ function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
     ...entry.scopes,
   ];
   if (!surfaces.some((item) => item.inheritedDescription?.private)) return entry;
-  const described = <
-    T extends { description?: string; inheritedDescription?: { private?: boolean } },
-  >(
-    item: T,
-  ): T => {
-    if (!item.inheritedDescription?.private) return item;
-    const copy = { ...item };
-    delete copy.description;
-    delete copy.inheritedDescription;
-    return copy;
-  };
   const part = <
     T extends {
       description?: string;

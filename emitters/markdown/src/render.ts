@@ -257,6 +257,7 @@ function entryNotices(
   }
 }
 
+/** Returns the parent whose resolved or legacy membership restricts this entry. */
 function restrictedMembershipParent(entry: CssDocEntry): string | undefined {
   if (entry.membership?.status === "resolved") {
     return entry.membership.restricted ? entry.membership.parent.name : undefined;

@@ -73,6 +73,7 @@ export type MembershipResolution =
       claims: readonly MembershipClaim[];
     };
 
+/** A record paired with its source and authoring lookup. */
 interface IndexedRecord {
   record: RecordInfo;
   source: ReferenceSource;
@@ -177,11 +178,13 @@ function collectClaims(item: IndexedRecord): MembershipClaim[] {
   ];
 }
 
+/** Child-owned and inbound parent claims indexed by record. */
 interface ClaimsByRecord {
   own: Map<RecordInfo, MembershipClaim[]>;
   inbound: Map<RecordInfo, MembershipClaim[]>;
 }
 
+/** Appends a claim to a record's indexed claims. */
 function addClaim(
   map: Map<RecordInfo, MembershipClaim[]>,
   record: RecordInfo,
@@ -192,6 +195,7 @@ function addClaim(
   map.set(record, list);
 }
 
+/** Retains all possible targets of a parent-side claim. */
 function parentClaimTargets(claim: MembershipClaim): Set<RecordInfo> {
   const { resolution } = claim;
   if (resolution.status === "resolved") return new Set([resolution.candidate.record]);
@@ -228,7 +232,9 @@ function selectedParent(
     parentOwners.size > 1 ||
     (child !== undefined && [...parentOwners].some((item) => item !== child));
   if (!conflict) return { parent: child ?? parent, conflict: false };
-  if (policy.conflicts === "prefer-child" && child) return { parent: child, conflict: true };
+  if (policy.conflicts === "prefer-child" && child !== undefined) {
+    return { parent: child, conflict: true };
+  }
   if (policy.conflicts === "prefer-unique-parent" && parentOwners.size === 1) {
     return { parent, conflict: true };
   }
@@ -246,6 +252,7 @@ function impliedParent(item: IndexedRecord): ReturnType<typeof resolveRecordRefe
   );
 }
 
+/** Classifies incomplete, ambiguous, or invalid authored claims. */
 function claimFailure(
   own: readonly MembershipClaim[],
   inbound: readonly MembershipClaim[],
@@ -273,6 +280,7 @@ function claimFailure(
   return undefined;
 }
 
+/** Classifies an inconclusive inferred parent. */
 function inferredFailure(
   inferred: ReturnType<typeof resolveRecordReference> | undefined,
   claims: readonly MembershipClaim[],
@@ -284,6 +292,7 @@ function inferredFailure(
   return undefined;
 }
 
+/** Resolves the selected or implied parent after validating claims. */
 function completeSelection(
   item: IndexedRecord,
   chosen: { parent?: RecordInfo; conflict: boolean },
@@ -340,6 +349,7 @@ function resolveChild(
   return completeSelection(item, chosen, own, inbound, hasAuthoredTag, policy);
 }
 
+/** Summarizes the selected parent-child pair and its claim agreement. */
 function resolvedPair(
   parent: RecordInfo,
   own: readonly MembershipClaim[],
@@ -391,19 +401,21 @@ export function resolveMembershipGraph(
     seen.add(record);
   }
 
-  const allClaims = records.flatMap(collectClaims).map((claim) => {
-    if (
-      claim.resolution.status !== "resolved" ||
-      !duplicated.has(claim.resolution.candidate.record)
-    ) {
-      return claim;
-    }
+  const allClaims = records
+    .flatMap((record) => collectClaims(record))
+    .map((claim) => {
+      if (
+        claim.resolution.status !== "resolved" ||
+        !duplicated.has(claim.resolution.candidate.record)
+      ) {
+        return claim;
+      }
 
-    return {
-      ...claim,
-      resolution: { status: "unavailable" as const, candidates: [claim.resolution.candidate] },
-    };
-  });
+      return {
+        ...claim,
+        resolution: { status: "unavailable" as const, candidates: [claim.resolution.candidate] },
+      };
+    });
   const claims = indexClaims(allClaims);
   return new Map(
     records.map((item) => {

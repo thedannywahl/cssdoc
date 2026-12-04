@@ -50,9 +50,9 @@ function resolveSnapshotMembership(
       graph = {
         lookup,
         entries: new Map(
-          [...resolveMembershipEntries(lookup)].map(([record, resolved]) => [
+          [...resolveMembershipEntries(lookup)].map(([record, resolvedEntry]) => [
             record.entry,
-            resolved.membership === undefined ? record.entry : resolved,
+            resolvedEntry.membership === undefined ? record.entry : resolvedEntry,
           ]),
         ),
       };

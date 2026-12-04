@@ -320,11 +320,14 @@ test("defers only relationships that depend on an unavailable provider", () => {
 
 test("defers records reused in multiple source scopes", () => {
   const index = createIndex("/** @component parent */ .parent {}");
-  const graph = resolveMembershipGraph({
+  const membershipGraph = resolveMembershipGraph({
     workspace: { complete: true, sources: [{ index }, { index }] },
   });
 
-  expect(graph.get(index.records[0])).toMatchObject({ status: "unresolved", reason: "incomplete" });
+  expect(membershipGraph.get(index.records[0])).toMatchObject({
+    status: "unresolved",
+    reason: "incomplete",
+  });
 });
 
 test("resolves dotted names from model snapshots without inventing authored claims", () => {

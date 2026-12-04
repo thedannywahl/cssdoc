@@ -20,13 +20,26 @@ export function refreshClientFeatures(
   support: FeatureRefreshSupport,
 ): void {
   if (support.semantic) {
-    void connection.languages.semanticTokens.refresh().catch((error: unknown) => {
-      connection.console.warn(`Cannot refresh semantic tokens: ${String(error)}`);
-    });
+    void requestRefresh(
+      connection,
+      "semantic tokens",
+      connection.languages.semanticTokens.refresh(),
+    );
   }
   if (support.inlay) {
-    void connection.languages.inlayHint.refresh().catch((error: unknown) => {
-      connection.console.warn(`Cannot refresh inlay hints: ${String(error)}`);
-    });
+    void requestRefresh(connection, "inlay hints", connection.languages.inlayHint.refresh());
+  }
+}
+
+/** Reports a rejected client refresh without blocking other refresh requests. */
+async function requestRefresh(
+  connection: Connection,
+  feature: string,
+  refresh: PromiseLike<void>,
+): Promise<void> {
+  try {
+    await refresh;
+  } catch (error) {
+    connection.console.warn(`Cannot refresh ${feature}: ${String(error)}`);
   }
 }

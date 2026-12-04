@@ -9,6 +9,7 @@ import { PIPE_CHAR } from "@cssdoc/regex";
 import { code, surfaceLabel, table, tag } from "./format.ts";
 import { escProse, linkedProse, proseCell } from "./prose.ts";
 
+/** Marker classes used when rendering modifier rows. */
 interface ModifierOptions {
   classNames?: { interaction?: string; affects?: string; deprecated?: string; alias?: string };
 }

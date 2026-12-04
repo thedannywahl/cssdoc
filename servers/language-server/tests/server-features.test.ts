@@ -570,6 +570,33 @@ test("the source server applies file-specific lint policy", async () => {
   }
 });
 
+async function openRefreshDocument(
+  client: ReturnType<typeof createMessageConnection>,
+  dir: string,
+  uri: string,
+  refreshSupport: boolean,
+): Promise<void> {
+  await client.sendRequest("initialize", {
+    processId: null,
+    rootUri: pathToFileURL(dir).href,
+    capabilities: {
+      workspace: {
+        semanticTokens: { refreshSupport },
+        inlayHint: { refreshSupport },
+      },
+    },
+  });
+  await client.sendNotification("initialized", {});
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: {
+      uri,
+      languageId: "css",
+      version: 1,
+      text: "/** @component card */\n.card {}",
+    },
+  });
+}
+
 test.each([true, false])(
   "the source server refreshes open documents after config changes (client refresh support: %s)",
   async (refreshSupport) => {
@@ -607,25 +634,7 @@ test.each([true, false])(
     );
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: {
-          workspace: {
-            semanticTokens: { refreshSupport },
-            inlayHint: { refreshSupport },
-          },
-        },
-      });
-      await client.sendNotification("initialized", {});
-      await client.sendNotification("textDocument/didOpen", {
-        textDocument: {
-          uri,
-          languageId: "css",
-          version: 1,
-          text: "/** @component card */\n.card {}",
-        },
-      });
+      await openRefreshDocument(client, dir, uri, refreshSupport);
       await vi.waitFor(() => expect(latest).toBeDefined());
 
       expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);

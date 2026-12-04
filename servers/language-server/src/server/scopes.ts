@@ -23,6 +23,7 @@ export interface ScopeGroup {
   files: string[];
 }
 
+/** Workspace callbacks and state used to construct configuration scopes. */
 interface ScopeContext {
   loadProject: ReturnType<typeof createProjectLoader>;
   documentOverrides: () => Map<string, string>;

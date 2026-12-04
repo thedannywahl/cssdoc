@@ -17,6 +17,7 @@ import {
 import { fencedBlock } from "./fence.ts";
 import { escProse, safeMarkdownBlock } from "./prose.ts";
 
+/** Rendering and linking options for structure sections. */
 interface StructureOptions {
   resolveComponent?: (className: string) => { name: string; href: string } | undefined;
   members?: ReadonlyArray<{ name: string; href?: string }>;
@@ -24,6 +25,7 @@ interface StructureOptions {
   structureVariantView?: "diagram" | "sections";
 }
 
+/** Resolves a component selector to its documentation link. */
 type ComponentResolver =
   | ((className: string) => { name: string; href: string } | undefined)
   | undefined;

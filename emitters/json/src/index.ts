@@ -34,6 +34,7 @@ export { cssDocEntrySchema, cssDocSchema } from "./schema.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
+/** Tracks generated JSON pages for safe output cleanup. */
 const PAGE_MANIFEST = ".cssdoc-json-pages.json";
 
 /** Privacy options for JSON output. */

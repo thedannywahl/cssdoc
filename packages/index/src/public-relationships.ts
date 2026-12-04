@@ -25,10 +25,11 @@ export function projectPublicRelationships(
   });
   const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
   const hiddenMembership = projectMembership(result, entry, original, options);
-  if (result.membership?.status === "resolved") {
-    if (!membershipParentIsPublic(result.membership.parent, original, options)) {
-      delete result.membership;
-    }
+  if (
+    result.membership?.status === "resolved" &&
+    !membershipParentIsPublic(result.membership.parent, original, options)
+  ) {
+    delete result.membership;
   }
   const extendsVisible =
     entry.extends === undefined || referenceIsPublic(entry.extends, original, "extends", options);
@@ -48,6 +49,7 @@ export function projectPublicRelationships(
   return redactSurfaceOrigins(result, (origin) => originIsPublic(origin, original, options));
 }
 
+/** Checks whether a resolved membership parent is publicly visible. */
 function membershipParentIsPublic(
   parent: Extract<NonNullable<CssDocEntry["membership"]>, { status: "resolved" }>["parent"],
   entry: CssDocEntry,
@@ -227,6 +229,7 @@ function originIsPublic(
   );
 }
 
+/** Resolves a source-qualified identity and checks its visibility. */
 function identityIsPublic(
   name: string,
   kind: CssDocReference["kind"],

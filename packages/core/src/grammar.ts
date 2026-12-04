@@ -350,14 +350,12 @@ function applyProseBlock(
     applyPrivateProseBlock(doc, block, tag, body, ownership, parse, configuration);
     return;
   }
-  if (canonicalName === "remarks") {
-    if (body) {
-      if (body.remarkKind === undefined) {
-        ownership.remarks = body;
-        doc.remarks = doc.remarks ? `${doc.remarks}\n\n${body.text}` : body.text;
-      }
-      return;
+  if (canonicalName === "remarks" && body) {
+    if (body.remarkKind === undefined) {
+      ownership.remarks = body;
+      doc.remarks = doc.remarks ? `${doc.remarks}\n\n${body.text}` : body.text;
     }
+    return;
   }
   applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration);
 }
@@ -398,6 +396,7 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configura
   storeMembership(doc, names, Boolean(marker), child);
 };
 
+/** Records validated parent- or child-side membership claims. */
 function storeMembership(
   doc: ParsedDoc,
   names: string[],
@@ -467,6 +466,7 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
   return true;
 }
 
+/** Extracts the reference header's private marker and cleaned text. */
 function referenceHeader(rest: string, configuration: CssDocConfiguration) {
   const { query } = splitQuery(rest, false);
   const lineEnd = query.search(FIRST_LINE_END);

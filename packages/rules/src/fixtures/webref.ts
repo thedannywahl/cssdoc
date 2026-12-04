@@ -1,7 +1,9 @@
 import type { RuleFixtures } from "../types.ts";
 
+/** Builds a component fixture containing one authored tag. */
 const component = (tag: string): string =>
   `/** @component example - An example.\n * ${tag}\n */\n.example {}`;
+/** Builds a fixture with a property registration using the given syntax. */
 const registration = (syntax: string): string =>
   `/** @component example - An example. */\n.example {}\n@property --value { syntax: "${syntax}"; inherits: false; initial-value: 1px; }`;
 

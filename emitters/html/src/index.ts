@@ -66,6 +66,7 @@ import {
 
 export type { ModelInput } from "@cssdoc/embedded";
 
+/** Tracks generated HTML pages for safe output cleanup. */
 const PAGE_MANIFEST = ".cssdoc-html-pages.json";
 
 /** Renders optional prose as HTML. */

@@ -83,6 +83,7 @@ export type RelatedResolver = (
   index: number,
 ) => CssDocProseLink | undefined;
 
+/** Maps HTML section titles to shared ordering keys. */
 const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   Annotations: "annotations",
   Modifiers: "modifiers",

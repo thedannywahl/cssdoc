@@ -116,8 +116,9 @@ function undividedRemarkHeader(
   configuration: CssDocConfiguration,
 ): ProseHeader {
   const skipSpace = (offset: number): number => {
-    while (firstLine[offset] === " " || firstLine[offset] === "\t") offset++;
-    return offset;
+    let position = offset;
+    while (firstLine[position] === " " || firstLine[position] === "\t") position++;
+    return position;
   };
   let start = skipSpace(tagLength);
   const word = FIRST_WORD.exec(firstLine.slice(start))?.groups.word;

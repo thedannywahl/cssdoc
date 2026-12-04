@@ -60,6 +60,7 @@ export function renderSubcomponents(members: readonly Subcomponent[]): string {
   return `<ul>${items.join("")}</ul>`;
 }
 
+/** Link destinations and visibility settings for subcomponent pages. */
 interface ComponentOptions {
   destinations?: Readonly<Record<string, string>>;
   providers?: ReferenceLookup["providers"];
@@ -84,6 +85,7 @@ export function pageSubcomponents(
   return subcomponents(entry, members, componentResolver(entries, options, baseHref));
 }
 
+/** Builds a component-name and class lookup for local and provider links. */
 function componentResolver(
   entries: readonly CssDocEntry[],
   options: ComponentOptions,
@@ -104,6 +106,7 @@ function componentResolver(
   return (name) => components.get(name);
 }
 
+/** Adds linked components from each provider scope. */
 function addProviderComponents(
   options: ComponentOptions,
   add: (entry: CssDocEntry, href: string) => void,
@@ -113,6 +116,7 @@ function addProviderComponents(
   }
 }
 
+/** Adds visible components with safe destinations from a provider. */
 function addProviderScope(
   providerId: string,
   scope: ReferenceLookupScope,

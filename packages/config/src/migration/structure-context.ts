@@ -8,6 +8,7 @@ import { readUtf8File as readMigrationInput } from "../read-utf8.ts";
 import type { migrateConfigText } from "./config.ts";
 import { isStructureIgnoreList, sha256 as hash, type CssDocConfigMigrationFile } from "./report.ts";
 
+/** Text migration function used when reviewing inherited configuration. */
 type MigrationTextTransform = typeof migrateConfigText;
 /** Previously migrated layers keyed by a hash of their resolved path. */
 export type LegacyOperationMap = Map<

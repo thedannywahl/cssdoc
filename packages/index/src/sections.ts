@@ -73,7 +73,7 @@ export function canonicalSectionKey(key: SectionKey): SectionKey {
 
 /** Returns the default order with dynamic remark kinds before related records. */
 export function defaultSectionOrder(dynamic: ReadonlyArray<`remarks:${string}`>): SectionKey[] {
-  const builtins = new Set(DEFAULT_SECTION_ORDER.map(canonicalSectionKey));
+  const builtins = new Set(DEFAULT_SECTION_ORDER.map((key) => canonicalSectionKey(key)));
   return [
     ...DEFAULT_SECTION_ORDER.filter((key) => key !== "related"),
     ...dynamic.filter((key) => !builtins.has(key)),

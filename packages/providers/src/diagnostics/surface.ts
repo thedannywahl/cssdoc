@@ -306,6 +306,7 @@ export function invalidPropertySyntaxDiagnostics(
   return diagnostics;
 }
 
+/** Checks authored property syntax metadata independently of registrations. */
 function invalidAuthoredPropertySyntaxDiagnostics(
   recordInfo: CssDocIndex["records"][number],
 ): Diagnostic[] {

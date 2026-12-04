@@ -391,6 +391,30 @@ test("private authoring output resolves links in a single-source snapshot", () =
   }
 });
 
+/** Rejects mixing resolved project inputs with individual source inputs. */
+function expectProjectInputConflicts(project: ReturnType<typeof loadProject>, root: string): void {
+  expect(() => buildCssApi({ project, css: "", outDir: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => buildHtml({ project, entries: [], outDir: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => writeJson({ project, entries: [], outDir: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => writeJson({ project, sourceKey: "unused.css", outDir: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => renderJson(project, { lookupFor: project.lookupFor })).toThrow(/either a project/u);
+  expect(() => writeLlms({ project, css: "", outFile: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => writeLlms({ project, sourceKey: "unused.css", outFile: join(root, "bad") })).toThrow(
+    /either a project/u,
+  );
+  expect(() => renderLlms(project, { lookupFor: project.lookupFor })).toThrow(/either a project/u);
+}
+
 test("Markdown and HTML builds use the resolved project and source-qualified destinations", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-build-"));
   try {
@@ -419,30 +443,7 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
       'source("styles/second.css")::component:shared': "second/shared",
     };
 
-    expect(() => buildCssApi({ project, css: "", outDir: join(root, "bad") })).toThrow(
-      /either a project/u,
-    );
-    expect(() => buildHtml({ project, entries: [], outDir: join(root, "bad") })).toThrow(
-      /either a project/u,
-    );
-    expect(() => writeJson({ project, entries: [], outDir: join(root, "bad") })).toThrow(
-      /either a project/u,
-    );
-    expect(() =>
-      writeJson({ project, sourceKey: "unused.css", outDir: join(root, "bad") }),
-    ).toThrow(/either a project/u);
-    expect(() => renderJson(project, { lookupFor: project.lookupFor })).toThrow(
-      /either a project/u,
-    );
-    expect(() => writeLlms({ project, css: "", outFile: join(root, "bad") })).toThrow(
-      /either a project/u,
-    );
-    expect(() =>
-      writeLlms({ project, sourceKey: "unused.css", outFile: join(root, "bad") }),
-    ).toThrow(/either a project/u);
-    expect(() => renderLlms(project, { lookupFor: project.lookupFor })).toThrow(
-      /either a project/u,
-    );
+    expectProjectInputConflicts(project, root);
 
     const markdown = buildCssApi({ project, destinations, outDir: join(root, "markdown") });
     const html = buildHtml({ project, destinations, outDir: join(root, "html") });
