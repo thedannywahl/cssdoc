@@ -554,18 +554,17 @@ test("@ref has a dedicated numeric capture", () => {
   expect(g.repository["ref-tag"]?.captures?.["2"]?.name).toBe("constant.numeric.cssdoc");
 });
 
-test.each(["memberOf", "member"])("@%s highlights its name and private keyword", (tag) => {
+test.each(["memberOf", "member"])("@%s highlights its name without positional private", (tag) => {
   const rule = buildInjectionGrammar().repository["member-tag"];
   const pattern = new RegExp(rule?.match ?? "");
   const match = `@${tag} side-nav-bar private`.match(pattern);
-  expect(match?.slice(1)).toEqual([`@${tag}`, "side-nav-bar", "private"]);
-  expect(`@${tag} panel`.match(pattern)?.slice(1)).toEqual([`@${tag}`, "panel", undefined]);
-  expect(`@${tag} panel private-extra`.match(pattern)?.[3]).toBeUndefined();
+  expect(match?.[0]).toBe(`@${tag} side-nav-bar`);
+  expect(match?.slice(1)).toEqual([`@${tag}`, "side-nav-bar"]);
+  expect(`@${tag} panel`.match(pattern)?.slice(1)).toEqual([`@${tag}`, "panel"]);
   expect("@members tab, panel".match(pattern)).toBeNull();
   expect("private".match(pattern)).toBeNull();
   expect(rule?.captures?.["1"]?.name).toBe("storage.type.class.cssdoc");
   expect(rule?.captures?.["2"]?.name).toBe("entity.name.type.cssdoc");
-  expect(rule?.captures?.["3"]?.name).toBe("storage.modifier.cssdoc");
 });
 
 /* oxlint-enable eslint/require-unicode-regexp */

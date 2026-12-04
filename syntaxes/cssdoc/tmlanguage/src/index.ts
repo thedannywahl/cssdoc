@@ -307,11 +307,10 @@ function valueRules(): InjectionGrammar["repository"] {
       },
     },
     "member-tag": {
-      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+)(?:${SPACE_TAB.source}+(private)(?!${ALPHANUMERIC_EXTENDED.source}))?)?`,
+      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+))?`,
       captures: {
         "1": { name: TAG_SCOPE },
         "2": { name: "entity.name.type.cssdoc" },
-        "3": { name: "storage.modifier.cssdoc" },
       },
     },
     "scope-tag": {

@@ -220,16 +220,13 @@
       }
     },
     "member-tag": {
-      "match": "(@(?:memberOf|member))\\b(?:[ \\t]+([\\w\\-]+)(?:[ \\t]+(private)(?![\\w\\-]))?)?",
+      "match": "(@(?:memberOf|member))\\b(?:[ \\t]+([\\w\\-]+))?",
       "captures": {
         "1": {
           "name": "storage.type.class.cssdoc"
         },
         "2": {
           "name": "entity.name.type.cssdoc"
-        },
-        "3": {
-          "name": "storage.modifier.cssdoc"
         }
       }
     },
