@@ -9,6 +9,7 @@ import { h } from "vue";
 
 import VitePressMermaid from "../plugins/mermaid/index.vue";
 import { docsVersions } from "../versions/versions.ts";
+import PreviewNotFound from "./layouts/PreviewNotFound.vue";
 import VersionBanner from "./layouts/VersionBanner.vue";
 import { versionBannerKind } from "./version-layout.ts";
 
@@ -42,12 +43,7 @@ const VersionedLayout = {
         { kind },
         previewEnded
           ? {
-              "not-found": () =>
-                h("main", { class: "container" }, [
-                  h("h1", "Preview no longer available"),
-                  h("p", "This preview has been released. Visit the current documentation."),
-                  h("a", { href: withBase("/") }, "Current documentation"),
-                ]),
+              "not-found": () => h(PreviewNotFound),
             }
           : {},
       );
