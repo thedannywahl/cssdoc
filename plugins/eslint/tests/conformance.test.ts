@@ -32,6 +32,7 @@ interface Fixture {
 }
 
 const FIXTURES_DIR = resolve(import.meta.dirname, "fixtures");
+const UNSCOPED_FIXTURE = fileURLToPath(new URL("./fixtures/unscoped.css", import.meta.url));
 const DIAGNOSTIC_MESSAGE = /^\[([\w-]+)\](?:\s*\(line \d+\))?(.*)$/u;
 
 // One fixture per rule `#34` calls out "at minimum", plus config-scoping fixtures (provider
@@ -323,10 +324,9 @@ test("normalization strips stylelint's rule suffix and surrounding whitespace", 
 function runEslint(fixture: Fixture): Diagnostic[] {
   const filename =
     fixture.filename ??
-    resolve(
-      FIXTURES_DIR,
-      fixture.modifierConvention === "rscss" ? "rscss/input.css" : "unscoped.css",
-    );
+    (fixture.modifierConvention === "rscss"
+      ? resolve(FIXTURES_DIR, "rscss/input.css")
+      : UNSCOPED_FIXTURE);
   const recommended = eslintPlugin.configs.recommended[0];
   const options = fixture.naming ? { naming: fixture.naming } : {};
   const config: Linter.Config[] = [
@@ -361,10 +361,9 @@ async function runStylelint(fixture: Fixture): Promise<Diagnostic[]> {
     code: fixture.css,
     codeFilename:
       fixture.filename ??
-      resolve(
-        FIXTURES_DIR,
-        fixture.modifierConvention === "rscss" ? "rscss/input.css" : "unscoped.css",
-      ),
+      (fixture.modifierConvention === "rscss"
+        ? resolve(FIXTURES_DIR, "rscss/input.css")
+        : UNSCOPED_FIXTURE),
     config: {
       plugins: [stylelintPlugin],
       rules: {
