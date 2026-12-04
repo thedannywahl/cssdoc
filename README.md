@@ -13,15 +13,19 @@ and the CSS/HTML language services share one core.
 
 ### Model & config
 
-| Package                                   | Path                 | What it is                                                                                                                             |
-| ----------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@cssdoc/core`](packages/core)           | `packages/core`      | The parser + model. A formal grammar (grammarkdown) and an expansive tag vocabulary that documents the modern CSSOM surface AST-first. |
-| [`@cssdoc/regex`](packages/regex)         | `packages/regex`     | Shared CSS and cssdoc regex patterns and character primitives.                                                                         |
-| [`@cssdoc/rules`](packages/rules)         | `packages/rules`     | The shared diagnostic rule catalog and reference documentation.                                                                        |
-| [`@cssdoc/config`](packages/config)       | `packages/config`    | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`.                                            |
-| [`@cssdoc/index`](packages/index)         | `packages/index`     | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.                                              |
-| [`@cssdoc/providers`](packages/providers) | `packages/providers` | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.                                                      |
-| [`@cssdoc/lint-core`](packages/lint-core) | `packages/lint-core` | Author-side doc-hygiene rules, as a façade over the providers.                                                                         |
+| Package                                   | Path                 | What it is                                                                                  |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| [`@cssdoc/spec`](packages/spec)           | `packages/spec`      | The canonical tag vocabulary and formal grammar shared by parsers and editor grammars.      |
+| [`@cssdoc/core`](packages/core)           | `packages/core`      | Parses doc comments and the CSS AST into the serializable model.                            |
+| [`@cssdoc/cssdoc`](packages/cssdoc)       | `packages/cssdoc`    | Umbrella API re-exporting core, index, and providers.                                       |
+| [`@cssdoc/dialects`](packages/dialects)   | `packages/dialects`  | PostCSS parser selection for SCSS and Less.                                                 |
+| [`@cssdoc/embedded`](packages/embedded)   | `packages/embedded`  | Extracts source-mapped CSS from supported host languages.                                   |
+| [`@cssdoc/regex`](packages/regex)         | `packages/regex`     | Shared CSS and cssdoc regex patterns and character primitives.                              |
+| [`@cssdoc/rules`](packages/rules)         | `packages/rules`     | The shared diagnostic rule catalog and reference documentation.                             |
+| [`@cssdoc/config`](packages/config)       | `packages/config`    | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`. |
+| [`@cssdoc/index`](packages/index)         | `packages/index`     | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.   |
+| [`@cssdoc/providers`](packages/providers) | `packages/providers` | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.           |
+| [`@cssdoc/lint-core`](packages/lint-core) | `packages/lint-core` | Author-side doc-hygiene rules, as a façade over the providers.                              |
 
 ### Emitters
 
@@ -51,6 +55,15 @@ and the CSS/HTML language services share one core.
 | [`@cssdoc/language-server`](servers/language-server) | `servers/language-server` | An editor-agnostic LSP: completion, hover, definition, and deprecation quick-fixes.                                                                                        |
 | [`cssdoc-vscode`](servers/vscode)                    | `servers/vscode`          | A thin VS Code extension that runs the language server.                                                                                                                    |
 | [`cssdoc for Zed`](servers/zed)                      | `servers/zed`             | A Zed language-server extension in development.                                                                                                                            |
+
+### Syntax highlighting
+
+| Package                                                               | Path                               | What it is                                |
+| --------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------- |
+| [`@cssdoc/codemirror`](syntaxes/cssdoc/codemirror)                    | `syntaxes/cssdoc/codemirror`       | CodeMirror highlighting for cssdoc.       |
+| [`@cssdoc/tmlanguage`](syntaxes/cssdoc/tmlanguage)                    | `syntaxes/cssdoc/tmlanguage`       | TextMate grammar for cssdoc.              |
+| [`@cssdoc/grammarkdown-codemirror`](syntaxes/grammarkdown/codemirror) | `syntaxes/grammarkdown/codemirror` | CodeMirror highlighting for Grammarkdown. |
+| [`@cssdoc/grammarkdown-tmlanguage`](syntaxes/grammarkdown/tmlanguage) | `syntaxes/grammarkdown/tmlanguage` | TextMate grammar for Grammarkdown.        |
 
 ## Develop
 
