@@ -448,6 +448,28 @@ test("the site rejects an archive missing from the registry", async () => {
   }
 });
 
+test("the site rejects an archive directory assigned to the current version", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readdirSync: (path, ...args) =>
+        String(path).endsWith("/docs/archive")
+          ? [{ name: "0.20", isDirectory: () => true }]
+          : original.readdirSync(path, ...args),
+    };
+  });
+  try {
+    await expect(import("../.vitepress/config/versions.ts")).rejects.toThrow(
+      "Unregistered documentation archive: 0.20",
+    );
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
 /** Serves a navigation snapshot for the current line, which the checkout may not carry yet. */
 const currentNavSnapshot = [
   { text: "Guides", link: "/guide/introduction" },
@@ -507,6 +529,26 @@ test("an archive without a navigation snapshot fails the build", async () => {
         resolveConfig({ command: "build", mode: "production" }),
       ),
     ).rejects.toThrow("Missing frozen navigation for 0.19");
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("the current version uses workspace navigation when its snapshot is absent", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) =>
+        !String(path).endsWith("/current/snapshot/nav.json") && original.existsSync(path),
+    };
+  });
+  try {
+    const { frozenNav } = await import("../.vitepress/config/versions.ts");
+
+    expect(frozenNav("0.20")).toBeUndefined();
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
