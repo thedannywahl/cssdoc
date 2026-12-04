@@ -983,13 +983,14 @@ test("@member lists and @restricted preserve the membership constraint", () => {
   expect(item.memberOf).toEqual({ component: "tabs", private: true });
 });
 
-test("repeated @member lists merge in stable order with de-duplication", () => {
+test("repeated @member lists retain each claim while deduplicating member names", () => {
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab, panel\n * @member panel {@restricted}\n * @member item\n */\n.tabs {}`,
   );
   expect(tabs.members).toEqual(["tab", "panel", "item"]);
   expect(tabs.memberDeclarations).toEqual([
     { name: "tab", private: false },
+    { name: "panel", private: false },
     { name: "panel", private: true },
     { name: "item", private: false },
   ]);

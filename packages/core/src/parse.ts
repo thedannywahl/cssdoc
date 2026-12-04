@@ -525,8 +525,8 @@ function assembleEntry(
   const consumedTokens = entryConsumedTokens(doc, acc);
   applyWrapperDescriptions(doc);
   const elements = resolveElementConstraints(doc.elements, doc.elementDeclarations);
-  const memberDeclarations = entryMemberDeclarations(doc);
-  const members = memberDeclarations.map((m) => m.name);
+  const memberDeclarations = doc.memberEntries.map((member) => ({ ...member }));
+  const members = [...new Set(memberDeclarations.map((member) => member.name))];
   return {
     name,
     kind: doc.kind ?? "component",
@@ -627,21 +627,6 @@ function createCollected(className: string): Collected {
     annotations: new Map(),
     refs: [],
   };
-}
-
-/** Combines member names and declarations while preserving private flags. */
-function entryMemberDeclarations(doc: ParsedDoc): NonNullable<CssDocEntry["memberDeclarations"]> {
-  const memberDeclsByName = new Map<string, { name: string; private: boolean }>();
-  for (const member of doc.memberEntries) {
-    const existing = memberDeclsByName.get(member.name);
-    if (existing) {
-      existing.private ||= member.private;
-      continue;
-    }
-    memberDeclsByName.set(member.name, { ...member });
-  }
-  const memberDeclarations = [...memberDeclsByName.values()];
-  return memberDeclarations;
 }
 
 /**
