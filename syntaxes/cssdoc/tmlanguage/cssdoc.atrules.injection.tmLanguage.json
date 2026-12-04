@@ -3,46 +3,6 @@
   "name": "cssdoc-at-rules",
   "scopeName": "source.css.cssdoc.atrules",
   "injectionSelector": "L:source.css - comment - string, L:source.scss - comment - string, L:source.less - comment - string",
-  "patterns": [
-    {
-      "include": "#record-ref-atrule"
-    },
-    {
-      "include": "#untyped-ref-atrule"
-    },
-    {
-      "include": "#custom-property"
-    }
-  ],
-  "repository": {
-    "record-ref-atrule": {
-      "match": "(@(?:component|name|utility|declaration))\\b(?:[ \\t]+([A-Za-z][\\w\\-]*))?(?:[ \\t]+(\\(\\s*--[A-Za-z][\\w\\-]*\\s*\\)|:[A-Za-z][\\w\\-]*))?",
-      "captures": {
-        "1": {
-          "name": "storage.type.class.cssdoc"
-        },
-        "2": {
-          "name": "entity.name.type.cssdoc"
-        },
-        "3": {
-          "name": "support.type.custom-property.cssdoc"
-        }
-      }
-    },
-    "untyped-ref-atrule": {
-      "match": "(@(?!(?:charset|color-profile|container|counter-style|document|font-face|font-feature-values|font-palette-values|import|keyframes|layer|media|namespace|page|property|scope|starting-style|supports|view-transition)\\b)(?:[A-Za-z][\\w\\-]*))(?:[ \\t]+(\\(\\s*--[A-Za-z][\\w\\-]*\\s*\\)|:[A-Za-z][\\w\\-]*))?",
-      "captures": {
-        "1": {
-          "name": "storage.type.class.cssdoc"
-        },
-        "2": {
-          "name": "support.type.custom-property.cssdoc"
-        }
-      }
-    },
-    "custom-property": {
-      "match": "(?<![\\w-])--[A-Za-z][\\w\\-]*",
-      "name": "support.type.custom-property.cssdoc"
-    }
-  }
+  "patterns": [],
+  "repository": {}
 }

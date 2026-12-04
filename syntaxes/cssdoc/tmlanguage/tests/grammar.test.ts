@@ -384,23 +384,31 @@ test("the committed JSON is in sync with the builder (run `vp run build && vp ru
   expect(atRuleGrammar).toEqual(buildAtRuleInjectionGrammar());
 });
 
-test("at-rule grammar is a well-formed injection grammar", () => {
+test("legacy at-rule injection remains available without matching source CSS", () => {
   expect(atRuleGrammar.scopeName).toBe("source.css.cssdoc.atrules");
   expect(atRuleGrammar.injectionSelector).toContain("source.css");
-  expect(Array.isArray(atRuleGrammar.patterns)).toBe(true);
-  expect(atRuleGrammar.patterns.length).toBeGreaterThan(0);
+  expect(atRuleGrammar.patterns).toEqual([]);
 });
 
 test.each(["css", "scss", "less"] as const)(
-  "injects custom record at-rules into real %s grammar without touching native at-rules or comments",
+  "limits cssdoc tags to doc comments in real %s grammar",
   async (lang) => {
     const highlighter = await createHighlighter({
-      langs: [cssdocAtRules, lang],
+      langs: [cssdocGrammar, cssdocAtRules, lang],
       themes: ["github-light"],
     });
     try {
       const lines = highlighter.codeToTokensBase(
-        "@component card (--wide) {}\n@media screen {}\n/* @component hidden */\n",
+        [
+          "@component card (--wide) {}",
+          "@media screen {}",
+          "@include theme;",
+          "@mixin theme {}",
+          "@plugin theme;",
+          "@unknown-future-rule {}",
+          "/* @component hidden */",
+          "/** @component visible */",
+        ].join("\n"),
         { lang, theme: "github-light", includeExplanation: "scopeName" },
       );
       const tagged = (line: number) =>
@@ -409,15 +417,8 @@ test.each(["css", "scss", "less"] as const)(
             part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
           ),
         );
-      expect(tagged(0).map((token) => token.content)).toEqual(["@component"]);
-      expect(tagged(1)).toEqual([]);
-      expect(tagged(2)).toEqual([]);
-      const profile = lines[0].find((token) => token.content.includes("--wide"));
-      expect(
-        profile?.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "support.type.custom-property.cssdoc"),
-        ),
-      ).toBe(true);
+      for (let line = 0; line < 7; line++) expect(tagged(line)).toEqual([]);
+      expect(tagged(7).map((token) => token.content)).toEqual(["@component"]);
     } finally {
       highlighter.dispose();
     }
@@ -656,25 +657,6 @@ test("@annotation is highlighted as a block tag", () => {
 });
 
 /* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
-
-test("at-rule grammar highlights typed record refs and profile suffixes", () => {
-  const g = buildAtRuleInjectionGrammar();
-  const recordCaptures = g.repository["record-ref-atrule"]?.captures;
-  const untypedCaptures = g.repository["untyped-ref-atrule"]?.captures;
-  expect(g.repository["record-ref-atrule"]?.match).toContain("component");
-  expect(new RegExp(g.repository["record-ref-atrule"]?.match ?? "").test("@layout shell")).toBe(
-    false,
-  );
-  expect(g.repository["record-ref-atrule"]?.match).toContain("utility");
-  expect(g.repository["record-ref-atrule"]?.match).toContain("declaration");
-  expect(recordCaptures?.["1"]?.name).toBe("storage.type.class.cssdoc");
-  expect(recordCaptures?.["2"]?.name).toBe("entity.name.type.cssdoc");
-  expect(recordCaptures?.["3"]?.name).toBe("support.type.custom-property.cssdoc");
-  expect(g.repository["untyped-ref-atrule"]?.match).toContain("@(?!(?:");
-  expect(g.repository["untyped-ref-atrule"]?.match).toContain("media");
-  expect(untypedCaptures?.["1"]?.name).toBe("storage.type.class.cssdoc");
-  expect(untypedCaptures?.["2"]?.name).toBe("support.type.custom-property.cssdoc");
-});
 
 test("the removed record tag is not highlighted in doc comments", () => {
   const g = buildInjectionGrammar();

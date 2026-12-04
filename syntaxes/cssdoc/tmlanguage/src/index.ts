@@ -402,73 +402,21 @@ function structureRules(): InjectionGrammar["repository"] {
   };
 }
 
-/** Native CSS at-rules aren't untyped cssdoc references. */
-const NATIVE_CSS_AT_RULES = alt([
-  "charset",
-  "color-profile",
-  "container",
-  "counter-style",
-  "document",
-  "font-face",
-  "font-feature-values",
-  "font-palette-values",
-  "import",
-  "keyframes",
-  "layer",
-  "media",
-  "namespace",
-  "page",
-  "property",
-  "scope",
-  "starting-style",
-  "supports",
-  "view-transition",
-]);
-
 /**
- * Build an injection grammar that highlights cssdoc record-reference at-rules in source CSS, for
- * examples like `@component top-nav (--desktop-nav) {}`.
+ * Build the retained, empty legacy at-rule injection. Structure syntax is highlighted only inside
+ * doc comments by {@link buildInjectionGrammar}.
+ *
+ * @deprecated Use {@link buildInjectionGrammar}.
  */
 export function buildAtRuleInjectionGrammar(): InjectionGrammar {
-  const recordTags = alt(cssdocTagNamesByKind("record"));
   return {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     name: "cssdoc-at-rules",
     scopeName: "source.css.cssdoc.atrules",
     injectionSelector:
       "L:source.css - comment - string, L:source.scss - comment - string, L:source.less - comment - string",
-    patterns: [
-      { include: "#record-ref-atrule" },
-      { include: "#untyped-ref-atrule" },
-      { include: "#custom-property" },
-    ],
-    repository: {
-      // Typed record refs: @component nav, with optional :profile / (--profile).
-      "record-ref-atrule": {
-        match:
-          `(${AT.source}(?:${recordTags}))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${buildIdentifier()}))?` +
-          `(?:${SPACE_TAB.source}+(${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "entity.name.type.cssdoc" },
-          "3": { name: "support.type.custom-property.cssdoc" },
-        },
-      },
-      // Untyped refs: @nav / @header, with optional profile marker. Excludes native CSS at-rules.
-      "untyped-ref-atrule": {
-        match:
-          `(${AT.source}(?!(?:${NATIVE_CSS_AT_RULES})${WORD_BOUNDARY.source})(?:${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))` +
-          `(?:${SPACE_TAB.source}+(${PAREN_OPEN.source}\\s*${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*\\s*${PAREN_CLOSE.source}|${COLON.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*))?`,
-        captures: {
-          "1": { name: TAG_SCOPE },
-          "2": { name: "support.type.custom-property.cssdoc" },
-        },
-      },
-      "custom-property": {
-        match: `(?<![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,
-        name: "support.type.custom-property.cssdoc",
-      },
-    },
+    patterns: [],
+    repository: {},
   };
 }
 
@@ -497,7 +445,7 @@ export const injectTo: string[] = [
 /** The cssdoc doc-comment injection grammar, shaped as a Shiki `LanguageRegistration`. */
 export const cssdoc: InjectionLanguageRegistration = { ...buildInjectionGrammar(), injectTo };
 
-/** The cssdoc record-ref at-rule injection grammar for source CSS. */
+/** The retained empty legacy at-rule injection. @deprecated Use {@link cssdoc}. */
 export const cssdocAtRules: InjectionLanguageRegistration = {
   ...buildAtRuleInjectionGrammar(),
   injectTo,

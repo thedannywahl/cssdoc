@@ -32,19 +32,20 @@ uses `cm-grammarkdown-*` classes.
 
 ## TextMate and Shiki
 
-Register both cssdoc injections with Shiki or VitePress:
+Register the cssdoc injection with Shiki or VitePress:
 
 ```ts
-import cssdoc, { cssdocAtRules } from "@cssdoc/tmlanguage";
+import cssdoc from "@cssdoc/tmlanguage";
 
 export default {
-  markdown: { languages: [cssdoc, cssdocAtRules] },
+  markdown: { languages: [cssdoc] },
 };
 ```
 
-The raw grammars are exported as `@cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json` and
-`@cssdoc/tmlanguage/cssdoc.atrules.injection.tmLanguage.json`. Their scopes are `text.cssdoc`
-and `source.css.cssdoc.atrules`; inject them into `source.css` in a TextMate host.
+The raw grammar is exported as `@cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json`, with scope
+`text.cssdoc`; inject it into `source.css` in a TextMate host. It highlights cssdoc syntax inside
+doc comments, not source-language at-rules. The legacy `cssdocAtRules` injection remains available
+for compatibility but no longer matches anything.
 
 For grammarkdown, the default export of `@cssdoc/grammarkdown-tmlanguage` is a Shiki language.
 The package also exports `grammarkdown.tmLanguage.json` with scope `source.grammarkdown`.
