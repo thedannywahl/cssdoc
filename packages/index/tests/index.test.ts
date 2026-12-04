@@ -387,6 +387,14 @@ test("inheritance graph treats provider snapshots as resolved leaves", () => {
     providers: new Map([["ui", { complete: true, sources: [{ index: provider }] }]]),
   });
   expect(broken.get(child)).toEqual({ status: "missing" });
+  const parsedProvider = createIndex(`/** @component base
+ * @extends unavailable-to-consumer
+ */ .base {}`);
+  const parsedBroken = resolveInheritanceGraph({
+    workspace: { complete: true, sources: [{ index }] },
+    providers: new Map([["ui", { complete: true, sources: [{ index: parsedProvider }] }]]),
+  });
+  expect(parsedBroken.get(child)).toEqual({ status: "missing" });
 });
 
 test("projects private and unavailable links and rebases public provider links", () => {

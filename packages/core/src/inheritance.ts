@@ -1,5 +1,6 @@
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { CssDocEntry } from "./model.ts";
+import { parseReference } from "./reference.ts";
 
 /** Identifies the original author, anchored to a provider when crossing a provider boundary. */
 function inheritedOrigin(
@@ -303,12 +304,13 @@ export function resolveDocumentationInheritance(
     matches.push(entry);
     entriesByName.set(entry.name, matches);
   }
-  const resolved = new Map<CssDocEntry, CssDocEntry | undefined>();
+  const resolved = new Map<CssDocEntry, CssDocEntry>();
   const resolving = new Set<CssDocEntry>();
 
-  const resolve = (entry: CssDocEntry): CssDocEntry | undefined => {
-    if (resolved.has(entry)) return resolved.get(entry);
-    if (resolving.has(entry)) return undefined;
+  const resolve = (entry: CssDocEntry): CssDocEntry => {
+    const cached = resolved.get(entry);
+    if (cached) return cached;
+    if (resolving.has(entry)) return { ...entry, inheritance: { status: "cycle" } };
     if (!entry.extends?.trim()) {
       resolved.set(entry, entry);
       return entry;
@@ -316,28 +318,41 @@ export function resolveDocumentationInheritance(
     resolving.add(entry);
     const inherited = inheritanceBase(entry, entriesByName, resolve);
     resolving.delete(entry);
-    if (!inherited) {
-      resolved.set(entry, undefined);
-      return undefined;
-    }
-
-    const copy = mergeInheritedEntry(entry, inherited, configuration);
+    const copy =
+      inherited.status === "resolved"
+        ? {
+            ...mergeInheritedEntry(entry, inherited.entry, configuration),
+            inheritance: { status: "resolved" as const },
+          }
+        : { ...entry, inheritance: { status: inherited.status } };
     resolved.set(entry, copy);
     return copy;
   };
 
-  return entries.map((entry) => resolve(entry) ?? entry);
+  return entries.map((entry) => resolve(entry));
 }
 
 /** Resolves an unambiguous inheritance source. */
 function inheritanceBase(
   entry: CssDocEntry,
   entriesByName: ReadonlyMap<string, CssDocEntry[]>,
-  resolve: (entry: CssDocEntry) => CssDocEntry | undefined,
-): CssDocEntry | undefined {
+  resolve: (entry: CssDocEntry) => CssDocEntry,
+):
+  | { status: "resolved"; entry: CssDocEntry }
+  | { status: "missing" | "ambiguous" | "cycle" | "unavailable" } {
   const source = entry.extends?.trim();
-  if (!source) return undefined;
-  const bases = entriesByName.get(source) ?? [];
-  if (bases.length !== 1 || bases[0].name === entry.name) return undefined;
-  return resolve(bases[0]);
+  if (!source) return { status: "unavailable" };
+  const parsed = parseReference(source);
+  if (!parsed.ok || parsed.reference.member || parsed.reference.scope.kind !== "workspace") {
+    return { status: "unavailable" };
+  }
+  const { reference } = parsed;
+  const bases = (entriesByName.get(reference.name) ?? []).filter(
+    (base) => !reference.kind || base.kind === reference.kind,
+  );
+  if (bases.length === 0) return { status: "missing" };
+  if (bases.length > 1) return { status: "ambiguous" };
+  const base = resolve(bases[0]);
+  const status = base.inheritance?.status;
+  return status && status !== "resolved" ? { status } : { status: "resolved", entry: base };
 }

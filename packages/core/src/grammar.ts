@@ -693,7 +693,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.related.push({ name: query.replace(LEADING_DOT, ""), description });
   },
   extends: (doc, rest) => {
-    const source = rest.trim();
+    const source = splitQuery(rest, false).query;
     if (source) doc.extends = source;
   },
   memberOf: MEMBERSHIP_TAG,

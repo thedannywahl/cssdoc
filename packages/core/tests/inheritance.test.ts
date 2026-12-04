@@ -103,6 +103,48 @@ test("unresolved inheritance chains and cycles retain only local documentation",
   expect(byName.get("c")?.summary).toBeUndefined();
   expect(byName.get("child")?.summary).toBeUndefined();
   for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
+  for (const name of ["a", "b", "c"]) {
+    expect(byName.get(name)?.inheritance).toEqual({ status: "cycle" });
+  }
+  for (const name of ["parent", "child"]) {
+    expect(byName.get(name)?.inheritance).toEqual({ status: "missing" });
+  }
+});
+
+test("local inheritance resolves qualified references and reports incomplete scopes", () => {
+  const entries = parseCssDocs(`/** @component base.part - Base summary.
+ */ .base-part {}
+/** @component child
+ * @extends component:base.part - Inherited documentation.
+ */ .child {}
+/** @component external
+ * @extends provider("lib")::base
+ */ .external {}
+/** @component remote
+ * @extends source("other.css")::base
+ */ .remote {}`);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  expect(byName.get("child")).toMatchObject({
+    extends: "component:base.part",
+    inheritance: { status: "resolved" },
+    summary: "Base summary.",
+  });
+  expect(byName.get("external")?.inheritance).toEqual({ status: "unavailable" });
+  expect(byName.get("remote")?.inheritance).toEqual({ status: "unavailable" });
+});
+
+test("local inheritance distinguishes ambiguous and kind-qualified records", () => {
+  const entries = parseCssDocs(`/** @component base - First. */ .first {}
+/** @component base - Second. */ .second {}
+/** @component child
+ * @extends base
+ */ .child {}
+/** @component wrong-kind
+ * @extends utility:base
+ */ .wrong-kind {}`);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  expect(byName.get("child")?.inheritance).toEqual({ status: "ambiguous" });
+  expect(byName.get("wrong-kind")?.inheritance).toEqual({ status: "missing" });
 });
 
 test("parsing can defer inheritance for project-wide resolution", () => {
