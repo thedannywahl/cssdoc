@@ -56,13 +56,20 @@ export interface DocCommentHeaderAnalysis {
  *
  * @param line - The framing-free first line of one block.
  * @param argumentStart - Offset immediately after the matched tag name.
+ * @param cssSubject - Whether top-level quotes delimit CSS strings.
  * @returns Shared header ranges, or undefined when no top-level divider is present.
  */
 export function analyzeDocCommentHeader(
   line: string,
   argumentStart: number,
+  cssSubject = true,
 ): DocCommentHeaderAnalysis | undefined {
-  const result = scanStructure(line, { stack: [], comment: false, escaped: false }, true);
+  const result = scanStructure(
+    line,
+    { stack: [], comment: false, escaped: false },
+    true,
+    cssSubject,
+  );
   if (result.dividerAt === undefined || result.dividerLength === undefined) return undefined;
   const dividerEnd = result.dividerAt + result.dividerLength;
   let start = argumentStart;
@@ -296,6 +303,7 @@ function scanStructureCharacter(
   state: StructureBoundaryState,
   findDivider: boolean,
   result: StructureScanResult,
+  cssSubject: boolean,
 ): number {
   const consumed = consumeCssLexical(line, index, state);
   if (consumed) return consumed - 1;
@@ -308,7 +316,10 @@ function scanStructureCharacter(
       return 0;
     }
   }
-  const started = startCssQuoteOrComment(line, index, state);
+  const started =
+    cssSubject || state.stack.length > 0 || line[index] === FORWARD_SLASH_CHAR
+      ? startCssQuoteOrComment(line, index, state)
+      : 0;
   if (started) return started - 1;
   recordStatementBoundary(line[index], index, state, result);
   if (updateStructureNesting(line[index], state)) {
@@ -323,11 +334,12 @@ function scanStructure(
   input: string,
   state: StructureBoundaryState,
   findDivider: boolean,
+  cssSubject = true,
 ): StructureScanResult {
   const line = input.endsWith(CARRIAGE_RETURN_CHAR) ? input.slice(0, -1) : input;
   const result: StructureScanResult = { opened: false, divider: false };
   for (let i = 0; i < line.length; i++) {
-    const skipped = scanStructureCharacter(line, i, state, findDivider, result);
+    const skipped = scanStructureCharacter(line, i, state, findDivider, result, cssSubject);
     if (result.divider) break;
     i += skipped;
   }

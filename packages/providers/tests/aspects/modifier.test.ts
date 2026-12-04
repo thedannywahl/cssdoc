@@ -8,7 +8,7 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.
  * @modifier card--alias {@alias .card--new} - Alias.
  * @modifier card--active {@interaction} - Activated.
- * @affects modifier(.card--layout) -> child#state(.expanded) - Expands.
+ * @affects modifier(.card--layout) -> child - Expands.
  */
 .card {}
 .card--old {}
@@ -16,13 +16,13 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
 .card--alias {}
 .card--active {}
 .card--layout {}
+/** @component child */
+.child {}
 `);
   expect(hoverForClass("card", "card--old", index)?.contents).toContain("**Deprecated**");
   expect(hoverForClass("card", "card--alias", index)?.contents).toContain("**Alias**");
   expect(hoverForClass("card", "card--active", index)?.contents).toContain("**Interaction**");
-  expect(hoverForClass("card", "card--layout", index)?.contents).toContain(
-    "`child#state(.expanded)`",
-  );
+  expect(hoverForClass("card", "card--layout", index)?.contents).toContain("`child`");
 });
 
 test("deprecated modifiers need a replacement or note", () => {

@@ -14,6 +14,7 @@ test("parses slot and deprecation dividers without retaining them in the model",
   expect(doc.slots.get("")).toBe("Unnamed slot.");
   expect(doc.slots.has("default -")).toBe(false);
   expect(doc.deprecated).toBe("Use the new card.");
+  expect(doc.prose.find(({ tag }) => tag === "deprecated")?.text).toBe("Use the new card.");
 });
 
 test("record metadata does not become the record name", () => {
@@ -111,6 +112,46 @@ test("keeps stage and since identifiers separate from header prose", () => {
  */`);
   expect(doc.releaseStage).toBe("beta");
   expect(doc.since).toBe("1.0.0-beta.1+build");
+});
+
+test("keeps group names and header prose separate", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @group Forms - Form controls.
+ */`);
+  expect(doc.group).toBe("Forms");
+  expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Form controls.");
+});
+
+test("apostrophes in non-CSS subjects don't hide prose dividers", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @group Children's controls - Controls for children.
+ * @annotation author's-note - Notes.
+ */`);
+  expect(doc.group).toBe("Children's controls");
+  expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Controls for children.");
+  expect(doc.prose.find(({ tag }) => tag === "annotation")?.text).toBe("Notes.");
+});
+
+test("keeps dividers inside CSS strings out of selector headers", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @part [data-label="one - two"] - Label.
+ */`);
+  expect(doc.prose.find(({ tag }) => tag === "part")?.text).toBe("Label.");
+  expect(doc.surfaceDeclarations[0]).toMatchObject({
+    selector: '[data-label="one - two"]',
+    description: "Label.",
+  });
+});
+
+test("keeps dividers inside quoted reference qualifiers out of headers", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @related source("cards - old.css")::component:button - Related control.
+ */`);
+  expect(doc.prose.find(({ tag }) => tag === "related")?.text).toBe("Related control.");
+  expect(doc.related[0]).toEqual({
+    name: 'source("cards - old.css")::component:button',
+    description: "Related control.",
+  });
 });
 
 test("parses annotation references, state descriptions, examples, and membership", () => {

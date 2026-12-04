@@ -41,7 +41,7 @@ export function supportedBlockTag(
 
 /** Removes record metadata before reading the record name from its header. */
 export function recordNameFromHeader(rest: string, configuration: CssDocConfiguration): string {
-  const { query } = splitQuery(rest);
+  const { query } = splitQuery(rest, false);
   const metadata = privateHeaderMarkers(query, configuration);
   return removeHeaderMetadata(query, metadata).trim().split(WHITESPACE)[0] ?? "";
 }

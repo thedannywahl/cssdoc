@@ -86,9 +86,16 @@ function deriveModifierKey(sel: string): string {
 }
 
 /** Split a CSS subject from prose using the shared top-level tag-line divider. */
-export function splitQuery(rest: string): { query: string; description?: string } {
+export function splitQuery(
+  rest: string,
+  cssSubject = true,
+): { query: string; description?: string } {
   const lineEnd = rest.search(FIRST_LINE_END);
-  const header = analyzeDocCommentHeader(rest.slice(0, lineEnd < 0 ? undefined : lineEnd), 0);
+  const header = analyzeDocCommentHeader(
+    rest.slice(0, lineEnd < 0 ? undefined : lineEnd),
+    0,
+    cssSubject,
+  );
   if (header) {
     return {
       query: rest.slice(0, header.dividerStart).trim(),

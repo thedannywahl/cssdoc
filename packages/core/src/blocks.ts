@@ -30,6 +30,19 @@ const TAG_LINE = /^\s*@(?<name>[A-Za-z][\w-]*)/u as NamedRegExp<
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Recognizes indented at-rules that belong to a structure block. */
 const INDENTED_AT_RULE: RegExp = /^\s+@/u;
+/** Tags whose headers contain CSS selectors or query preludes. */
+const CSS_SUBJECT_TAGS: ReadonlySet<string> = new Set([
+  "selector",
+  "modifier",
+  "part",
+  "wrapper",
+  "cssstate",
+  "scope",
+  "media",
+  "supports",
+  "container",
+  "structure",
+]);
 
 /** A tag block and its source range within a doc-comment input. */
 export interface DocCommentBlock {
@@ -197,7 +210,11 @@ function startBlock(
 ): void {
   const tagStart = line.indexOf(AT_CHAR);
   const blockText = line.slice(tagStart);
-  const header = analyzeDocCommentHeader(blockText, tagName.length + 1);
+  const header = analyzeDocCommentHeader(
+    blockText,
+    tagName.length + 1,
+    CSS_SUBJECT_TAGS.has(tagName),
+  );
   state.blocks.push({
     text: blockText,
     start: sourceStart + tagStart,

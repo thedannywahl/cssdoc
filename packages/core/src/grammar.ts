@@ -445,7 +445,7 @@ function applyNumericReference(doc: ParsedDoc, cleaned: string, privateMarker: b
 }
 
 function referenceHeader(rest: string, configuration: CssDocConfiguration) {
-  const { query } = splitQuery(rest);
+  const { query } = splitQuery(rest, false);
   const lineEnd = query.search(FIRST_LINE_END);
   const header = query.slice(0, lineEnd < 0 ? undefined : lineEnd);
   const marker = privateHeaderMarkers(header, configuration).find((tag) => {
@@ -530,16 +530,16 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.fullSelector = query;
   },
   stage: (doc, rest) => {
-    doc.releaseStage = splitQuery(rest).query;
+    doc.releaseStage = splitQuery(rest, false).query;
   },
   remarks: (doc, rest) => {
     doc.remarks = rest.trim();
   },
   since: (doc, rest) => {
-    doc.since = splitQuery(rest).query;
+    doc.since = splitQuery(rest, false).query;
   },
   group: (doc, rest) => {
-    doc.group = rest.trim();
+    doc.group = splitQuery(rest, false).query;
   },
   structure: (doc, rest, parse) => {
     const { description, css } = splitStructureBody(rest);
@@ -652,7 +652,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   },
   annotation: (doc, rest, _parse, _canonical, configuration) => {
     const { privateMarker, cleaned } = referenceHeader(rest, configuration);
-    const { query, description } = splitQuery(cleaned);
+    const { query, description } = splitQuery(cleaned, false);
     if (description === undefined) return;
     const match = ANNOTATION_ROW.exec(query);
     if (!match || match.groups.description !== "") return;
@@ -685,7 +685,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     doc.decorators.frozen = true;
   },
   related: (doc, rest) => {
-    const { query, description } = splitQuery(rest);
+    const { query, description } = splitQuery(rest, false);
     doc.related.push({ name: query.replace(LEADING_DOT, ""), description });
   },
   extends: (doc, rest) => {
