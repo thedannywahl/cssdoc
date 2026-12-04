@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
@@ -8,6 +8,7 @@ import {
   migrateConfigFiles,
   recordMigrationResolution,
 } from "../../src/migrate.ts";
+import { resolveProjectPath } from "../../src/migration/state-io.ts";
 import { withProject } from "./project.ts";
 
 test("reports invalid or missing migration state with stable codes without modifying files", () => {
@@ -201,5 +202,24 @@ test("rejects paths outside the project before creating migration state", () => 
     ).toThrow("project-relative");
     expect(existsSync(join(root, ".cssdoc-migration-report.json"))).toBe(false);
     expect(existsSync(join(root, ".cssdoc-migration-journal.json"))).toBe(false);
+  });
+});
+
+test.skipIf(process.platform === "win32")("refuses symlinks in migration paths", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "regular"), "data");
+    symlinkSync("regular", join(root, "link"));
+
+    expect(() => resolveProjectPath(root, "link")).toThrow("Symbolic links are not allowed");
+  });
+});
+
+test("refuses non-directory parents in migration paths", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "regular"), "data");
+
+    expect(() => resolveProjectPath(root, "regular/nested.json")).toThrow(
+      "A parent path component is not a directory",
+    );
   });
 });
