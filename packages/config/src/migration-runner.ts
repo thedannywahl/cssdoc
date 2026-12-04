@@ -7,6 +7,7 @@ import { type } from "arktype";
 import { projectSourceMigration } from "./migration.ts";
 import { migrateConfigText } from "./migration/config.ts";
 import { migrateCssDocHostConfigText } from "./migration/host.ts";
+import { reviewLegacyParents } from "./migration/parent-review.ts";
 import {
   assertCssDocConfigSourceVersion,
   isRecord,
@@ -50,7 +51,9 @@ const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
 /** Hash used to represent missing file content. */
 const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
 /** Pure text transformation used for one migration run. */
-type MigrationTextTransform = typeof migrateConfigText;
+type MigrationTextTransform = typeof migrateConfigText & {
+  reviewReport?: typeof reviewLegacyParents;
+};
 /** Options for migrating config files beneath one project root. */
 export interface MigrateConfigFilesOptions {
   /** Project directory containing the files and migration state. */
@@ -430,11 +433,12 @@ function runJournal(
     journal.files[index] = outcome;
     persistJournal(journalPath, journal);
   }
-  const report = mergeFiles(
+  const merged = mergeFiles(
     previousReport,
     journal.files.map(({ file }) => file),
     journal.sourceVersion,
   );
+  const report = migrateText.reviewReport?.(root, merged, journal.files) ?? merged;
   persistReport(reportPath, report);
   unlinkSync(journalPath.absolute);
   return report;
@@ -701,6 +705,7 @@ export function migrateConfigFiles(options: MigrateConfigFilesOptions): MigrateC
     rememberLegacyOperations(root, withOperation.report.files, operations);
     return withOperation;
   };
+  migrateText.reviewReport = reviewLegacyParents;
   return migrateFiles(options, migrateText, DEFAULT_REPORT_PATH, DEFAULT_JOURNAL_PATH, (state) => {
     rememberLegacyOperations(root, state.previousReport?.files ?? [], operations);
     if (state.hasJournal) {

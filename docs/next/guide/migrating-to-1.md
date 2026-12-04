@@ -24,7 +24,9 @@ cssdoc migrate-config cssdoc.json --source-version 0.20.x
 cssdoc migrate-source src/components.css --source-version 0.20.x
 ```
 
-Include each config in an `extends` chain when migrating inherited settings. The config migrator
+Include each config in an `extends` chain when migrating inherited settings. A child needs review
+while an inherited config remains unmigrated; migrating the parent and resuming clears that issue.
+The config migrator
 preserves JSONC comments, adds `configVersion`, updates supported settings, and reports conflicts
 instead of choosing between them. The source migrator converts supported legacy tags, header
 metadata, and rule directives. For example, it converts `undocumented-modifier` directives to

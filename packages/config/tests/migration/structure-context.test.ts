@@ -12,6 +12,74 @@ import {
 } from "../../src/migrate.ts";
 import { withProject } from "./project.ts";
 
+test("reports an unmigrated parent and clears the issue after that parent is migrated", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "base.json"), "{}");
+    writeFileSync(join(root, "cssdoc.json"), '{"extends":["./base.json"]}');
+    const first = migrateConfigFiles({
+      root,
+      files: ["cssdoc.json"],
+      sourceVersion: "0.20.x",
+    });
+    const child = first.report.files[0];
+    expect(child).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "unsupported-config-setting" })],
+    });
+    expect(child?.issues[0]?.reason).toContain("base.json");
+    const resumed = migrateConfigFiles({
+      root,
+      files: ["base.json"],
+      sourceVersion: "0.20.x",
+      resume: true,
+    });
+    expect(resumed.report.files.find(({ path }) => path === "cssdoc.json")).toMatchObject({
+      status: "migrated",
+      issues: [],
+    });
+  });
+});
+
+test.each([
+  ["base.json", "cssdoc.json"],
+  ["cssdoc.json", "base.json"],
+])("reports a selected parent that couldn't migrate regardless of write order", (...files) => {
+  withProject((root) => {
+    writeFileSync(join(root, "base.json"), '{"structureIgnore":"invalid"}');
+    writeFileSync(join(root, "cssdoc.json"), '{"extends":["./base.json"]}');
+    const result = migrateConfigFiles({ root, files, sourceVersion: "0.20.x" });
+    const child = result.report.files.find(({ path }) => path === "cssdoc.json");
+    expect(child?.status).toBe("needs-review");
+    expect(child?.issues.some(({ reason }) => reason.includes("base.json"))).toBe(true);
+  });
+});
+
+test("rechecks parent versions when recovering a pending child journal", () => {
+  withProject((root) => {
+    const childPath = join(root, "cssdoc.json");
+    const source = '{"extends":["./base.json"]}';
+    writeFileSync(join(root, "base.json"), "{}");
+    writeFileSync(childPath, source);
+    const planned = migrateConfigText(source, {
+      path: "cssdoc.json",
+      sourceVersion: "0.20.x",
+    }).report.files[0];
+    writeFileSync(
+      join(root, ".cssdoc-migration-journal.json"),
+      JSON.stringify({
+        journalVersion: 1,
+        sourceVersion: "0.20.x",
+        targetVersion: "1.0",
+        files: [{ file: planned, state: "pending" }],
+      }),
+    );
+    const result = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+    expect(result.report.files[0]?.status).toBe("needs-review");
+    expect(result.report.files[0]?.issues[0]?.reason).toContain("base.json");
+    expect(readFileSync(childPath, "utf8")).toContain('"configVersion": 1');
+  });
+});
+
 test.each([
   ["base.json", "cssdoc.json"],
   ["cssdoc.json", "base.json"],

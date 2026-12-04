@@ -56,7 +56,7 @@ function inheritedStructureIgnore(
 }
 
 /** Parses one inherited config without accepting malformed input. */
-function parseInheritedConfig(text: string, file: string): object {
+export function parseInheritedConfig(text: string, file: string): object {
   const errors: ParseError[] = [];
   const value: unknown = parseJsonc(maskLeadingBom(text), errors, { allowTrailingComma: true });
   if (errors.length > 0 || typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -66,7 +66,7 @@ function parseInheritedConfig(text: string, file: string): object {
 }
 
 /** Reads the ordered config references from one layer. */
-function inheritedConfigRefs(config: object, file: string): string[] {
+export function inheritedConfigRefs(config: object, file: string): string[] {
   const refs: unknown = Reflect.get(config, "extends");
   if (refs === undefined) return [];
   if (!Array.isArray(refs) || !refs.every((ref: unknown) => typeof ref === "string")) {
