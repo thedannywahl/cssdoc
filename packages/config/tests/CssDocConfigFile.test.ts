@@ -140,6 +140,9 @@ test("requires configVersion 1 for every file in an extends chain", () => {
     expect(CssDocConfigFile.loadFile(missingPath).getErrorSummary()).toContain(
       "Missing required configVersion",
     );
+    expect(CssDocConfigFile.loadFile(missingPath).getErrorSummary()).toContain(
+      "cssdoc migrate-config",
+    );
     expect(CssDocConfigFile.loadFile(incompatiblePath).getErrorSummary()).toContain(
       "Unsupported configVersion 2",
     );
@@ -148,6 +151,9 @@ test("requires configVersion 1 for every file in an extends chain", () => {
     );
     expect(CssDocConfigFile.loadFile(childPath).getErrorSummary()).toContain(
       "Unsupported configVersion 0",
+    );
+    expect(CssDocConfigFile.loadFile(childPath).getErrorSummary()).toContain(
+      "cssdoc migrate-config",
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

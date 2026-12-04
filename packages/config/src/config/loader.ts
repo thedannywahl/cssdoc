@@ -2,6 +2,14 @@ import { statSync } from "node:fs";
 
 import { CssDocConfigFile, findConfigFile } from "../CssDocConfigFile.ts";
 
+/** An invalid cssdoc configuration and its validation diagnostics. */
+export class CssDocConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CssDocConfigError";
+  }
+}
+
 /**
  * Create a config loader that refreshes cached results when the file or an inherited layer changes.
  *
@@ -15,7 +23,7 @@ export function createConfigLoader(): (folder: string) => CssDocConfigFile {
     const cached = cache.get(path);
     if (cached && configVersionsMatch(cached.versions)) return cached.config;
     const config = CssDocConfigFile.loadFile(path);
-    if (config.hasErrors) throw new Error(config.getErrorSummary());
+    if (config.hasErrors) throw new CssDocConfigError(config.getErrorSummary());
     cache.set(path, { config, versions: configFileVersions(config) });
     return config;
   };

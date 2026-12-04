@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import {
   MigrationStateError,
@@ -374,6 +376,29 @@ test("unexpected errors from the lint runner propagate to the caller", async () 
   await expect(runCli(["lint", "a.css"], harness.runtime)).rejects.toBe(failure);
   expect(harness.exits).toEqual([]);
 });
+
+test.each(["pretty", "json"] as const)(
+  "lint reports invalid config in %s format",
+  async (format) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-config-"));
+    try {
+      writeFileSync(join(dir, "cssdoc.json"), '{"rules":{}}');
+      writeFileSync(join(dir, "input.css"), ".button {}");
+      const harness = createHarness();
+      harness.runtime.lint = runLint;
+      await runCli(["lint", join(dir, "input.css"), "--format", format], harness.runtime);
+      const output = harness.err.join("");
+      expect(output).toContain("cssdoc migrate-config");
+      expect(output).not.toContain("    at ");
+      const parsed: unknown = format === "json" ? JSON.parse(output) : { code: "invalid-config" };
+      expect(parsed).toMatchObject({ code: "invalid-config" });
+      expect(harness.out).toEqual([]);
+      expect(harness.exits.at(-1)).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 test("interactive pretty output uses the prompt presenter", async () => {
   const result = runLint({ globs: ["dirty/*.css"], cwd: FIXTURES });

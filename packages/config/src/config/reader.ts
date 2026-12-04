@@ -13,12 +13,18 @@ function validateConfigVersion(raw: unknown, messages: string[]): boolean {
     return false;
   }
   if (!Object.hasOwn(raw, "configVersion")) {
-    messages.push("Missing required configVersion; expected 1.");
+    messages.push(
+      "Missing required configVersion; expected 1. Migrate legacy configs with cssdoc migrate-config.",
+    );
     return false;
   }
   const configVersion: unknown = Reflect.get(raw, "configVersion");
   if (configVersion !== 1) {
-    messages.push(`Unsupported configVersion ${JSON.stringify(configVersion)}; expected 1.`);
+    const migration =
+      configVersion === 0 ? " Migrate legacy configs with cssdoc migrate-config." : "";
+    messages.push(
+      `Unsupported configVersion ${JSON.stringify(configVersion)}; expected 1.${migration}`,
+    );
     return false;
   }
   return true;

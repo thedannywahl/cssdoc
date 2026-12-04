@@ -3,6 +3,7 @@ import process from "node:process";
 import tab from "@bomb.sh/tab/commander";
 import * as clack from "@clack/prompts";
 import { Command, InvalidArgumentError, Option } from "@commander-js/extra-typings";
+import { CssDocConfigError } from "@cssdoc/config";
 import {
   MigrationStateError,
   migrateCssDocDirectiveFiles,
@@ -173,14 +174,27 @@ function runLintAction(
   runtime: CliRuntime,
   globs: string[],
   options: Omit<LintCliOptions, "globs">,
-): void {
-  const result = runtime.lint({ globs, ...options });
+): boolean {
+  let result: LintCliResult;
+  try {
+    result = runtime.lint({ globs, ...options });
+  } catch (error) {
+    if (!(error instanceof CssDocConfigError)) throw error;
+    const message =
+      options.format === "json"
+        ? JSON.stringify({ code: "invalid-config", message: error.message })
+        : error.message;
+    writeLine((line) => runtime.writeErr(line), message);
+    runtime.setExitCode(1);
+    return false;
+  }
   if (options.format === "pretty" && runtime.stdoutIsTTY) {
     presentInteractive(result, runtime.prompts);
   } else {
     writeLine((message) => runtime.writeOut(message), result.output);
   }
   runtime.setExitCode(result.exitCode);
+  return true;
 }
 
 /** Dispatches one migration to its matching journaled runner. */
@@ -290,12 +304,12 @@ async function runGuidedLint(runtime: CliRuntime): Promise<void> {
     return;
   }
 
-  runLintAction(runtime, [target.trim()], {
+  const completed = runLintAction(runtime, [target.trim()], {
     format: "pretty",
     fix,
     maxWarnings: strict ? 0 : -1,
   });
-  runtime.prompts.outro("Lint complete.");
+  if (completed) runtime.prompts.outro("Lint complete.");
 }
 
 /** Registers lint options and their runtime handler. */
