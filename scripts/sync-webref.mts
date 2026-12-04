@@ -108,6 +108,42 @@ interface Closure {
   unverified: Set<string>;
 }
 
+/** Selects an unscoped definition, or one belonging to a reachable grammar type. */
+function reachableFeature(
+  name: string,
+  features: WebrefInput["css"]["types"],
+  names: ReadonlySet<string>,
+): WebrefInput["css"]["types"][number] | undefined {
+  const matches = features.filter((feature) => feature.name === name);
+  return (
+    matches.find((item) => !item.for?.length) ??
+    matches.find((item) =>
+      item.for?.some((scope) =>
+        names.has(scope.startsWith("<") && scope.endsWith(">") ? scope.slice(1, -1) : scope),
+      ),
+    )
+  );
+}
+
+/** Collects one feature's grammar and queues its referenced types. */
+function collectFeatureSyntax(
+  name: string,
+  syntax: string | undefined,
+  expandNative: boolean,
+  state: Closure & { names: Set<string>; queue: string[] },
+): void {
+  if (!syntax || (!expandNative && NATIVE_TYPES.has(name))) return;
+  if (PLACEHOLDER.test(syntax) && name.endsWith("()")) state.unverified.add(name.slice(0, -2));
+  const definition = withRelativeColor(syntax);
+  state.syntax[name] = definition;
+  definitionSyntax.walk(definitionSyntax.parse(definition), (node) => {
+    const reference = node.type === "Type" ? node.name : undefined;
+    if (!reference || state.names.has(reference)) return;
+    state.names.add(reference);
+    state.queue.push(reference);
+  });
+}
+
 /**
  * Walks the grammar from the registered-property component names. With `expandNative`, it also
  * walks into types css-tree matches itself, such as `url`, so their parts still get spec links.
@@ -119,38 +155,19 @@ function closure(input: WebrefInput, expandNative: boolean): Closure {
   const syntax: Record<string, string> = {};
   const links: Record<string, string> = {};
   const queue = [...names];
+  const state = { syntax, links, unverified, names, queue };
   const processed = new Set<string>();
   let progressed = true;
   while (progressed) {
     progressed = false;
     for (const name of queue) {
       if (processed.has(name)) continue;
-      const matches = features.filter((feature) => feature.name === name);
-      const feature =
-        matches.find((item) => !item.for?.length) ??
-        matches.find((item) =>
-          item.for?.some((scope) =>
-            names.has(scope.startsWith("<") && scope.endsWith(">") ? scope.slice(1, -1) : scope),
-          ),
-        );
+      const feature = reachableFeature(name, features, names);
       if (!feature) continue;
       progressed = true;
       processed.add(name);
       links[name] = feature.href;
-      if (!feature.syntax || (!expandNative && NATIVE_TYPES.has(name))) continue;
-      // Keep a placeholder grammar so references to it resolve, and list the function so a value
-      // that doesn't match it is skipped rather than reported.
-      if (PLACEHOLDER.test(feature.syntax) && name.endsWith("()")) {
-        unverified.add(name.slice(0, -2));
-      }
-      const definition = withRelativeColor(feature.syntax);
-      syntax[name] = definition;
-      definitionSyntax.walk(definitionSyntax.parse(definition), (node) => {
-        const reference = node.type === "Type" ? node.name : undefined;
-        if (!reference || names.has(reference)) return;
-        names.add(reference);
-        queue.push(reference);
-      });
+      collectFeatureSyntax(name, feature.syntax, expandNative, state);
     }
   }
   return { syntax, links, unverified };
