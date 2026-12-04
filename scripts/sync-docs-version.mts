@@ -263,6 +263,34 @@ function assertResumeTag(root: string, version: string): void {
   if (tag !== head) throw new Error(`Release tag v${version} doesn't point to HEAD`);
 }
 
+/** Restores both documentation trees even if the archived playground cannot be restored. */
+function rollbackPromotion(
+  current: string,
+  previous: string,
+  replacement: string,
+  archive: string | undefined,
+  playgroundBackup: string,
+  playgroundFiles: string[],
+): unknown {
+  let playgroundError: unknown;
+  try {
+    if (archive) restoreArchivedPlayground(archive, playgroundBackup, playgroundFiles);
+  } catch (restoreError) {
+    playgroundError = restoreError;
+  }
+  restoreDocs(current, previous, replacement, archive);
+  return playgroundError;
+}
+
+/** Keeps the backup if rollback left a previous tree or playground behind. */
+function promotionHasNoRecoveryData(
+  previous: string,
+  archive: string | undefined,
+  playgroundBackup: string,
+): boolean {
+  return promotionHasNoBackup(previous, archive) && !existsSync(playgroundBackup);
+}
+
 /** Publishes a frozen current tree, restoring both source locations if promotion fails. */
 function promoteDocs(
   root: string,
@@ -293,14 +321,14 @@ function promoteDocs(
       writeRegistry?.();
       committed = true;
     } catch (error) {
-      let playgroundError: unknown;
-      try {
-        if (archive) restoreArchivedPlayground(archive, playgroundBackup, playgroundFiles);
-      } catch (restoreError) {
-        playgroundError = restoreError;
-      }
-      // Restore the source trees even when the playground can't be restored.
-      restoreDocs(current, previous, replacement, archive);
+      const playgroundError = rollbackPromotion(
+        current,
+        previous,
+        replacement,
+        archive,
+        playgroundBackup,
+        playgroundFiles,
+      );
       if (playgroundError !== undefined) {
         throw new AggregateError(
           [error, playgroundError],
@@ -313,11 +341,7 @@ function promoteDocs(
     }
   } finally {
     // Keep the backup if rollback itself fails.
-    if (
-      committed ||
-      restored ||
-      (promotionHasNoBackup(previous, archive) && !existsSync(playgroundBackup))
-    ) {
+    if (committed || restored || promotionHasNoRecoveryData(previous, archive, playgroundBackup)) {
       rmSync(staging, { recursive: true, force: true });
     }
   }
