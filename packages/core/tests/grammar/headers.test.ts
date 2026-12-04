@@ -5,6 +5,18 @@ import { splitModifierArg } from "../../src/grammar/headers.ts";
 import { scanSelectorHeaderMetadata } from "../../src/inline.ts";
 import { splitAstPartArg as splitPartArg } from "../../src/part-identity.ts";
 
+test("selector headers retain malformed selectors and resolve valid compound prefixes", () => {
+  const valid = parsePlainDocComment("/** @selector .card.active > .icon */");
+
+  expect(valid.className).toBe(".card.active");
+  expect(valid.selectorHasCombinator).toBe(true);
+
+  const invalid = parsePlainDocComment("/** @selector .card[ */");
+
+  expect(invalid.fullSelector).toBe(".card[");
+  expect(invalid.selectorHasCombinator).toBeUndefined();
+});
+
 test("recognizes selector metadata only outside CSS strings and nested functions", () => {
   const header =
     '@part :is([data-label="{@as hidden}"], [data-other="x"]) {@as visible} {@private}';
