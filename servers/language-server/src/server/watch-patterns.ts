@@ -1,4 +1,4 @@
-import { basename, dirname, isAbsolute, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, posix, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { CSSDOC_CONFIG_FILENAMES, findConfigFile, type CssDocConfigFile } from "@cssdoc/config";
@@ -66,7 +66,7 @@ function addConfigWatcherPatterns(
   const prefix = relative(root, dirname(config.filePath)).split(sep).join("/");
   const addConfigPattern = (pattern: string): void => {
     if (!isSafeWatcherPattern(pattern)) return;
-    addWatcherPattern(patterns, root, [prefix, pattern].filter(Boolean).join("/"));
+    addWatcherPattern(patterns, root, posix.normalize([prefix, pattern].filter(Boolean).join("/")));
   };
   for (const pattern of config.sources ?? ["**/*.css"]) addConfigPattern(pattern);
   for (const provider of config.providers) {
