@@ -547,71 +547,99 @@ test("the source server applies file-specific lint policy", async () => {
   }
 });
 
-test("the source server refreshes diagnostics after config changes with a document open", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-refresh-"));
-  const configPath = join(dir, "cssdoc.json");
-  const file = join(dir, "card.css");
-  const uri = pathToFileURL(file).href;
-  const config = (severity: "off" | "error"): string =>
-    JSON.stringify({ configVersion: 1, rules: { "missing-summary": severity } });
-  writeFileSync(configPath, config("off"));
-  writeFileSync(file, "/** @component card */\n.card {}");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
-  let latest: { uri: string; diagnostics: Array<{ code?: string; severity: number }> } | undefined;
-  client.onNotification(
-    "textDocument/publishDiagnostics",
-    (params: { uri: string; diagnostics: Array<{ code?: string; severity: number }> }) => {
-      if (params.uri === uri) latest = params;
-    },
-  );
-  client.listen();
-  try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: {
-        uri,
-        languageId: "css",
-        version: 1,
-        text: "/** @component card */\n.card {}",
-      },
-    });
-    await vi.waitFor(() => expect(latest).toBeDefined());
-    expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
-
-    writeFileSync(configPath, config("error"));
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(configPath).href, type: 2 }],
-    });
-    await vi.waitFor(() => {
-      expect(latest?.diagnostics).toContainEqual(
-        expect.objectContaining({
-          code: "missing-summary",
-          severity: 1,
-          codeDescription: { href: ruleDocsUrl("missing-summary") },
-        }),
-      );
-    });
-
+test.each([true, false])(
+  "the source server refreshes open documents after config changes (client refresh support: %s)",
+  async (refreshSupport) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-refresh-"));
+    const configPath = join(dir, "cssdoc.json");
+    const file = join(dir, "card.css");
+    const uri = pathToFileURL(file).href;
+    const config = (severity: "off" | "error"): string =>
+      JSON.stringify({ configVersion: 1, rules: { "missing-summary": severity } });
     writeFileSync(configPath, config("off"));
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(configPath).href, type: 2 }],
+    writeFileSync(file, "/** @component card */\n.card {}");
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    let latest:
+      | { uri: string; diagnostics: Array<{ code?: string; severity: number }> }
+      | undefined;
+    const refreshes: string[] = [];
+    client.onRequest("workspace/semanticTokens/refresh", () => {
+      refreshes.push("semantic");
+      return null;
     });
-    await vi.waitFor(() => {
+    client.onRequest("workspace/inlayHint/refresh", () => {
+      refreshes.push("inlay");
+      return null;
+    });
+    client.onNotification(
+      "textDocument/publishDiagnostics",
+      (params: { uri: string; diagnostics: Array<{ code?: string; severity: number }> }) => {
+        if (params.uri === uri) latest = params;
+      },
+    );
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: pathToFileURL(dir).href,
+        capabilities: {
+          workspace: {
+            semanticTokens: { refreshSupport },
+            inlayHint: { refreshSupport },
+          },
+        },
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: {
+          uri,
+          languageId: "css",
+          version: 1,
+          text: "/** @component card */\n.card {}",
+        },
+      });
+      await vi.waitFor(() => expect(latest).toBeDefined());
       expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
-    });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
-  } finally {
-    disposeServer(client, dir);
-  }
-});
+      await vi.waitFor(() => {
+        expect(refreshes.includes("semantic")).toBe(refreshSupport);
+        expect(refreshes.includes("inlay")).toBe(refreshSupport);
+      });
+      refreshes.length = 0;
+
+      writeFileSync(configPath, config("error"));
+      await client.sendNotification("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: pathToFileURL(configPath).href, type: 2 }],
+      });
+      await vi.waitFor(() => {
+        expect(latest?.diagnostics).toContainEqual(
+          expect.objectContaining({
+            code: "missing-summary",
+            severity: 1,
+            codeDescription: { href: ruleDocsUrl("missing-summary") },
+          }),
+        );
+      });
+      await vi.waitFor(() => {
+        expect(refreshes.includes("semantic")).toBe(refreshSupport);
+        expect(refreshes.includes("inlay")).toBe(refreshSupport);
+      });
+
+      writeFileSync(configPath, config("off"));
+      await client.sendNotification("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: pathToFileURL(configPath).href, type: 2 }],
+      });
+      await vi.waitFor(() => {
+        expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
+      });
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+      await client.sendRequest("shutdown");
+    } finally {
+      disposeServer(client, dir);
+    }
+  },
+);

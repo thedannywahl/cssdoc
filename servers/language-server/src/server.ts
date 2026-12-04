@@ -34,6 +34,7 @@ import {
 } from "vscode-languageserver/node";
 
 import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
+import { featureRefreshSupport, refreshClientFeatures } from "./server/feature-refresh.ts";
 import { registerFeatures } from "./server/features.ts";
 import { documentOverrides, fsPathOf } from "./server/paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
@@ -111,6 +112,8 @@ class LanguageServer {
   private supportsConfiguration = false;
 
   private supportsConfigurationChanges = false;
+
+  private refreshSupport = featureRefreshSupport({});
 
   private hoverFormat: "markdown" | "plaintext" = "plaintext";
 
@@ -488,14 +491,17 @@ class LanguageServer {
         pathsToRefresh.every((path) => !mayBeProvider(this.watchChangeContext(), path));
       const affectedScopes = this.rebuild(pathsToRefresh, reuseInputs);
       if (needsWatcherRegistration) void this.registerWatchers();
+      let refreshedDocument = false;
       for (const doc of this.documents.all()) {
         const path = fsPathOf(doc.uri);
         if (refreshAll || (path && affectedScopes.has(this.scopeKeyForPath(path)))) {
+          refreshedDocument = true;
           this.hoverFilters.delete(doc.uri);
           this.cancelValidation(doc.uri);
           this.validate(doc);
         }
       }
+      if (refreshedDocument) refreshClientFeatures(this.connection, this.refreshSupport);
     }, 200);
   };
 
@@ -559,6 +565,7 @@ class LanguageServer {
       );
       this.initializeWorkspaceRoots(params.workspaceFolders, params.rootUri);
       this.initialOptions = options;
+      this.refreshSupport = featureRefreshSupport(params.capabilities);
       this.configureHover(
         params.capabilities.textDocument?.hover?.contentFormat,
         options.hoverPresentation,
