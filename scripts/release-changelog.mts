@@ -10,13 +10,12 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../packages/core/src/model-version.ts";
 import { assertReleaseModelVersion } from "./check-model-release.mts";
 import { writeReleaseChannel } from "./release-channel.mts";
-import { syncDocsVersion } from "./sync-docs-version.mts";
-import { syncModelSchema } from "./sync-model-schema.mts";
 import { syncReadmeLinks } from "./sync-readme-links.mts";
 import { syncRuleDocsUrl } from "./sync-rule-docs-url.mts";
 import { syncSchemaId } from "./sync-schema.mts";
@@ -45,9 +44,13 @@ async function prepareRelease(root: string, release: string, npmTag?: string): P
   assertReleaseModelVersion(release, CSSDOC_MODEL_SCHEMA_VERSION);
   syncRuleDocsUrl(root, release);
   syncSchemaId(root, release);
-  syncModelSchema(root, release);
+  execFileSync(process.execPath, [join(root, "scripts/sync-model-schema.mts")], {
+    cwd: root,
+    stdio: "inherit",
+  });
   syncZedVersion(root, true);
   writeReleaseChannel(root, release, npmTag);
+  const { syncDocsVersion } = await import("./sync-docs-version.mts");
   await syncDocsVersion(root, release, npmTag);
   syncReadmeLinks(root, release);
   syncVsCodeVersion(root);

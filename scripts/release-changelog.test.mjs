@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
@@ -17,7 +18,6 @@ vi.mock(import("./sync-docs-version.mts"), () => ({ syncDocsVersion: vi.fn() }))
 vi.mock(import("./sync-vscode-version.mts"), () => ({ syncVsCodeVersion: vi.fn() }));
 vi.mock(import("./release-channel.mts"), () => ({ writeReleaseChannel: vi.fn() }));
 vi.mock(import("./sync-schema.mts"), () => ({ syncSchemaId: vi.fn() }));
-vi.mock(import("./sync-model-schema.mts"), () => ({ syncModelSchema: vi.fn() }));
 vi.mock(import("./sync-readme-links.mts"), () => ({ syncReadmeLinks: vi.fn() }));
 
 test("release hook syncs Zed and generates notes for the package version", async () => {
@@ -30,8 +30,19 @@ test("release hook syncs Zed and generates notes for the package version", async
   await import("./release-changelog.mts");
 
   expect(syncSchemaId).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), version);
+
+  const root = fileURLToPath(new URL("..", import.meta.url));
+
+  expect(execFileSync).toHaveBeenCalledWith(
+    process.execPath,
+    [join(root, "scripts/sync-model-schema.mts")],
+    { cwd: root, stdio: "inherit" },
+  );
   // The docs snapshot captures the packaged schema, so its ID must be pinned first.
   expect(vi.mocked(syncSchemaId).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(syncDocsVersion).mock.invocationCallOrder[0],
+  );
+  expect(vi.mocked(execFileSync).mock.invocationCallOrder[0]).toBeLessThan(
     vi.mocked(syncDocsVersion).mock.invocationCallOrder[0],
   );
   expect(syncZedVersion).toHaveBeenCalledWith(fileURLToPath(new URL("..", import.meta.url)), true);
