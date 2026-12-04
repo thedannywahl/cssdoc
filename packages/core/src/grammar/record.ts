@@ -3,7 +3,7 @@ import type { NamedRegExp } from "@cssdoc/regex";
 import { collectDocCommentBlocks, type DocCommentBlock } from "../blocks.ts";
 import { CssDocConfiguration, type CssDocTagDefinition } from "../configuration.ts";
 import type { CaptureNames } from "../generated/regex-capture-names.ts";
-import { scanInlineMetadata } from "../inline.ts";
+import { privateHeaderMarkers } from "../inline.ts";
 import { removeHeaderMetadata, splitQuery } from "./headers.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -42,9 +42,7 @@ export function supportedBlockTag(
 /** Removes record metadata before reading the record name from its header. */
 export function recordNameFromHeader(rest: string, configuration: CssDocConfiguration): string {
   const { query } = splitQuery(rest);
-  const metadata = scanInlineMetadata(query, configuration).filter(
-    (tag) => tag.tag === "private" && tag.closed,
-  );
+  const metadata = privateHeaderMarkers(query, configuration);
   return removeHeaderMetadata(query, metadata).trim().split(WHITESPACE)[0] ?? "";
 }
 

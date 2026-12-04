@@ -350,7 +350,7 @@ test("invalid example headers are diagnosed without losing example bodies", () =
     false,
     true,
     false,
-    true,
+    false,
   ]);
 });
 

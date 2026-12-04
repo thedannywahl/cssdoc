@@ -296,6 +296,7 @@ test("remarks identify the effective prose occurrence without matching text", ()
   const raw = `/** @component button
  * @remarks usage - **same**
  * @remarks note - **same**
+ * @remarks - **same**
  * @remarks todo - Private.
  */`;
   const config = new CssDocConfiguration();
@@ -307,7 +308,12 @@ test("remarks identify the effective prose occurrence without matching text", ()
   const full = parseFullDocComment(raw, config);
   const lite = parseLiteDocComment(raw, config);
   expect(full.remarks).toBe("**same**");
-  expect(full.prose.map((body) => body.field)).toEqual([undefined, "remarks", undefined]);
+  expect(full.prose.map((body) => body.field)).toEqual([
+    undefined,
+    undefined,
+    "remarks",
+    undefined,
+  ]);
   expect(full.prose.map((body) => body.field)).toEqual(lite.prose.map((body) => body.field));
   expect(full.prose.find((body) => body.field === "remarks")?.mode).toBe("plain");
   expect(full.prose.find((body) => body.remarkKind === "usage")?.mode).toBe("markdown");

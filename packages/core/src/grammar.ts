@@ -38,7 +38,6 @@
 import {
   type NamedRegExp,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
-  CSSDOC_PRIVATE_INLINE,
   LEADING_DOT as REGEX_LEADING_DOT,
   LINE_ENDING as REGEX_LINE_ENDING,
   DOT_CHAR,
@@ -53,7 +52,6 @@ import { applyExampleBlock } from "./grammar/examples.ts";
 import {
   SELECTOR,
   DESCRIPTION_MARKER,
-  isSeparatedHeaderMetadata,
   modifierHeader,
   parsePartArg,
   removeHeaderMetadata,
@@ -69,7 +67,7 @@ import {
 } from "./grammar/record.ts";
 import { parseStructure, parseStructureVariants, splitStructureBody } from "./grammar/structure.ts";
 import { isCssIdentifier } from "./identifier.ts";
-import { scanInlineMetadata, scanInlineTags } from "./inline.ts";
+import { privateHeaderMarkers, scanInlineMetadata } from "./inline.ts";
 import type { CssParse, CssRecordKind } from "./model.ts";
 import { collectProse, type DocCommentProse } from "./prose/shared.ts";
 import { parseAffectsHeader } from "./reference.ts";
@@ -77,8 +75,6 @@ import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Reuses the shared leading-dot pattern. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-/** Reuses the private inline-tag grammar. */
-const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 /** Reuses the shared line-ending pattern. */
 const FIRST_LINE_END: RegExp = REGEX_LINE_ENDING;
 /** Detects punctuation that begins a selector token. */
@@ -235,7 +231,7 @@ function applySupportedDocBlock(
       doc.summary = body.text;
       ownership.summary = body;
     }
-    return isPrivateRecordBlock(block);
+    return isPrivateRecordBlock(block, configuration);
   }
   if (definition.syntaxKind === "inline") return false;
   if (definition.canonicalName === "example") {
@@ -298,19 +294,12 @@ function createParsedDoc(
 }
 
 /** Detects a private marker in a record-tag header. */
-function isPrivateRecordBlock(block: DocCommentBlock): boolean {
+function isPrivateRecordBlock(block: DocCommentBlock, configuration: CssDocConfiguration): boolean {
   const firstLineEnd = block.text.search(FIRST_LINE_END);
   const firstLine = block.text.slice(0, firstLineEnd < 0 ? undefined : firstLineEnd);
   const proseStart = block.header?.proseStart ?? docProseStart(firstLine);
   const header = firstLine.slice(0, proseStart);
-  return scanInlineTags(header).some(
-    (tag) =>
-      tag.tag === "private" &&
-      tag.closed &&
-      tag.nameEnd === tag.end - 1 &&
-      (header[tag.start - 1] === " " || header[tag.start - 1] === "\t") &&
-      (tag.end === header.length || header[tag.end] === " " || header[tag.end] === "\t"),
-  );
+  return privateHeaderMarkers(header, configuration).length > 0;
 }
 
 /** Applies a private prose block without exposing private fields. */
@@ -325,10 +314,8 @@ function applyPrivateProseBlock(
 ): void {
   const { canonicalName, tagNameWithoutAt } = tag.definition;
   if (canonicalName === "remarks") return;
-  let safeRest = body.header
-    .slice(tag.tagName.length + 1)
-    .replace(PRIVATE, "")
-    .trim();
+  const header = body.header.slice(tag.tagName.length + 1);
+  let safeRest = removeHeaderMetadata(header, privateHeaderMarkers(header, configuration)).trim();
   if (canonicalName === "annotation" || canonicalName === "ref") {
     const headerRest = body.header.slice(tag.tagName.length + 1).trim();
     safeRest = body.text ? `${headerRest} - ${body.text}` : headerRest;
@@ -363,9 +350,11 @@ function applyProseBlock(
     return;
   }
   if (canonicalName === "remarks") {
-    ownership.remarks = body;
     if (body) {
-      doc.remarks = body.text;
+      if (body.remarkKind === undefined) {
+        ownership.remarks = body;
+        doc.remarks = doc.remarks ? `${doc.remarks}\n\n${body.text}` : body.text;
+      }
       return;
     }
   }
@@ -459,15 +448,10 @@ function referenceHeader(rest: string, configuration: CssDocConfiguration) {
   const { query } = splitQuery(rest);
   const lineEnd = query.search(FIRST_LINE_END);
   const header = query.slice(0, lineEnd < 0 ? undefined : lineEnd);
-  const marker = scanInlineMetadata(header, configuration).find((tag) => {
+  const marker = privateHeaderMarkers(header, configuration).find((tag) => {
     const subject = header.slice(0, tag.start).trim();
     const match = ANNOTATION_ROW.exec(subject);
-    return (
-      tag.tag === "private" &&
-      tag.nameEnd === tag.end - 1 &&
-      isSeparatedHeaderMetadata(tag, header) &&
-      match?.groups.description === ""
-    );
+    return match?.groups.description === "";
   });
   return {
     privateMarker: marker !== undefined,

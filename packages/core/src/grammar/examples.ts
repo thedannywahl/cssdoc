@@ -2,14 +2,13 @@ import {
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
   LINE_ENDING as FIRST_LINE_END,
-  CSSDOC_PRIVATE_INLINE as PRIVATE,
   type NamedRegExp,
 } from "@cssdoc/regex";
 
 import { blockSourceRange, type DocCommentBlock } from "../blocks.ts";
 import type { CssDocConfiguration } from "../configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
-import { scanInlineMetadata } from "../inline.ts";
+import { privateHeaderMarkers, scanInlineMetadata } from "../inline.ts";
 import type { ParsedDoc } from "./model.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -110,7 +109,9 @@ export function applyExampleBlock(
 ): void {
   const parsed = parseExampleHeader(block, tagName, configuration);
   if (parsed.proseStart === undefined) return;
-  if (PRIVATE.test(parsed.header)) (doc.privateExamples ??= []).push(doc.examples.length);
+  if (privateHeaderMarkers(parsed.header, configuration).length > 0) {
+    (doc.privateExamples ??= []).push(doc.examples.length);
+  }
   if (parsed.labels) storeExampleLabels(doc, parsed.labels);
   appendStructuredExample(
     doc,

@@ -275,6 +275,21 @@ export function scanInlineMetadata(
   return scanInlineTagsInScope(text, configuration, true);
 }
 
+/** Finds separated, argument-free private metadata in an active header. */
+export function privateHeaderMarkers(
+  text: string,
+  configuration: CssDocConfiguration,
+): InlineTag[] {
+  return scanInlineMetadata(text, configuration).filter(
+    (tag) =>
+      tag.tag === "private" &&
+      tag.closed &&
+      text.slice(tag.nameEnd, tag.end - 1).trim() === "" &&
+      (tag.start === 0 || text[tag.start - 1] === " " || text[tag.start - 1] === "\t") &&
+      (tag.end === text.length || text[tag.end] === " " || text[tag.end] === "\t"),
+  );
+}
+
 /** Tracks brackets and functions in a selector header. */
 function updateSelectorHeaderStack(stack: string[], char: string): void {
   if (char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) stack.push(char);

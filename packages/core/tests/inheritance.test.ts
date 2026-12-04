@@ -217,7 +217,7 @@ test.each([
   expect(
     remarks.filter((body) => body.remarkKind === "accessibility").map((body) => body.text),
   ).toEqual(["Base accessibility."]);
-  expect(child.remarks).toBe("Child usage.");
+  expect(child.remarks).toBeUndefined();
 });
 
 test("local-only remark kinds don't revive a removed legacy remarks field", () => {

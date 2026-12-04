@@ -129,7 +129,8 @@ test("targeted modifier remarks resolve by CSS selector identity and preserve pr
   });
   expect(publicRemarks?.[0]?.span.start).toBeTypeOf("number");
   expect(publicRemarks?.[0]?.span.end).toBeTypeOf("number");
-  expect(publicGuidance.omitRecordRemarks).toBe(true);
+  expect(entry.remarks).toBeUndefined();
+  expect(publicGuidance.omitRecordRemarks).toBe(false);
 
   const privateGuidance = resolveTargetedModifierRemarks(entry, { includePrivate: true });
   expect(privateGuidance.byModifier.get("card--old")).toHaveLength(2);

@@ -92,6 +92,19 @@ test("removes private remarks and todos while retaining public fields", () => {
   expect(projectPublicEntry(base)).toBe(base);
 });
 
+test("never publishes undivided private remarks alongside public remarks", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks todo Fix later.
+ * @remarks {@private } Secret.
+ * @remarks - Public.
+ * @remarks - More.
+ */ .card {}`);
+  const projected = projectPublicEntry(entry);
+  expect(projected.remarks).toBe("Public.\n\nMore.");
+  expect(JSON.stringify(projected)).not.toContain("Fix later.");
+  expect(JSON.stringify(projected)).not.toContain("Secret.");
+});
+
 test("removes a private record-header summary from public projection", () => {
   const entry = parseCssDocs("/** @component card {@private} - Secret.\n */\n.card {}")[0];
   expect(entry.summary).toBe("Secret.");

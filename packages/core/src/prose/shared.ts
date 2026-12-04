@@ -1,7 +1,6 @@
 import {
   type NamedRegExp,
   CSSDOC_LEADING_TAG,
-  CSSDOC_PRIVATE_INLINE,
   LINE_ENDING,
   CARRIAGE_RETURN_CHAR,
   LINE_FEED_CHAR,
@@ -10,6 +9,7 @@ import {
 import { blockSourceRange, type DocCommentBlock } from "../blocks.ts";
 import type { CssDocConfiguration } from "../configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { privateHeaderMarkers } from "../inline.ts";
 import type { CssDocReference } from "../reference.ts";
 import { analyzeDocCommentHeader } from "../structure-boundaries.ts";
 
@@ -31,8 +31,6 @@ export interface CssDocProseLink {
 const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
 /** Reuses the shared pattern for line endings in comment text. */
 const ENDING: RegExp = LINE_ENDING;
-/** Reuses the shared pattern for private inline remarks. */
-const PRIVATE: RegExp = CSSDOC_PRIVATE_INLINE;
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures the first header word used as a remark kind. */
 const FIRST_WORD = /^[ \t]*(?<word>[^\s{]+)/u as NamedRegExp<
@@ -110,17 +108,48 @@ interface ProseHeader {
   remarkKind?: string;
 }
 
+/** Reads the optional kind and privacy marker before undivided remark prose. */
+function undividedRemarkHeader(
+  firstLine: string,
+  lineEnd: number,
+  tagLength: number,
+  configuration: CssDocConfiguration,
+): ProseHeader {
+  const skipSpace = (offset: number): number => {
+    while (firstLine[offset] === " " || firstLine[offset] === "\t") offset++;
+    return offset;
+  };
+  let start = skipSpace(tagLength);
+  const word = FIRST_WORD.exec(firstLine.slice(start))?.groups.word;
+  const remarkKind = word && configuration.isRemarkKindKnown(word) ? word : undefined;
+  start = skipSpace(start + (remarkKind?.length ?? 0));
+  const marker = privateHeaderMarkers(firstLine.slice(start), configuration)[0];
+  if (marker?.start === 0) start = skipSpace(start + marker.end);
+  return {
+    firstLine,
+    lineEnd,
+    proseStart: start,
+    header: firstLine.slice(0, start),
+    ...(remarkKind ? { remarkKind } : {}),
+  };
+}
+
 /** Parses the tag header, description divider, and optional remark kind. */
 function proseHeader(
   block: DocCommentBlock,
   tag: string,
   tagLength: number,
+  configuration: CssDocConfiguration,
 ): ProseHeader | undefined {
   const lineEnd = block.text.search(ENDING);
   let firstLine = block.text.slice(0, lineEnd < 0 ? undefined : lineEnd);
   if (lineEnd >= 0 && firstLine.endsWith(CARRIAGE_RETURN_CHAR)) firstLine = firstLine.slice(0, -1);
   const ranges = block.header ?? analyzeDocCommentHeader(firstLine, tagLength);
-  if (!ranges) return undefined;
+  if (!ranges) {
+    return tag === "remarks"
+      ? undividedRemarkHeader(firstLine, lineEnd, tagLength, configuration)
+      : undefined;
+  }
   const { proseStart } = ranges;
   const header = firstLine.slice(0, ranges.dividerStart);
   const remarkKind =
@@ -137,7 +166,7 @@ function proseBody(
   exampleIndex: number | undefined,
   configuration: CssDocConfiguration,
 ): DocCommentProse | undefined {
-  const parsedHeader = proseHeader(block, tag, tagLength);
+  const parsedHeader = proseHeader(block, tag, tagLength, configuration);
   if (!parsedHeader) return undefined;
   const { firstLine, lineEnd, proseStart, header, remarkKind } = parsedHeader;
   const { start, end } = proseRange(raw, block, tag, firstLine, lineEnd, proseStart);
@@ -147,7 +176,7 @@ function proseBody(
     text: block.text.slice(start, end),
     mode: "plain",
     ...(remarkKind ? { remarkKind, enabled: configuration.isRemarkKindEnabled(remarkKind) } : {}),
-    ...(PRIVATE.test(header) ||
+    ...(privateHeaderMarkers(header, configuration).length > 0 ||
     tag === "todo" ||
     (remarkKind !== undefined && configuration.remarkVisibilityFor(remarkKind) === "private")
       ? { private: true }

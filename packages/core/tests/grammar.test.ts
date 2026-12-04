@@ -164,6 +164,57 @@ test("removes the prose divider from see remarks", () => {
   ]);
 });
 
+test("keeps undivided private remarks private while retaining public unkinded remarks", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @remarks todo Fix later.
+ * @remarks {@private} Secret.
+ * @remarks - Public.
+ * @remarks usage - Use carefully.
+ * @remarks - More.
+ */`);
+  expect(doc.prose.filter(({ tag }) => tag === "remarks")).toMatchObject([
+    { remarkKind: "todo", text: "Fix later.", private: true },
+    { text: "Secret.", private: true },
+    { text: "Public." },
+    { remarkKind: "usage", text: "Use carefully." },
+    { text: "More." },
+  ]);
+  expect(doc.remarks).toBe("Public.\n\nMore.");
+});
+
+test("detects only separated enabled private markers across record and example headers", () => {
+  for (const marker of ["{@private}", "{@private }"]) {
+    const doc = parsePlainDocComment(`/** @component card ${marker}
+ * @example docs ${marker} - Secret.
+ * @remarks ${marker} - Secret.
+ */`);
+    expect(doc.visibility).toBe("internal");
+    expect(doc.privateExamples).toEqual([0]);
+    expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBe(true);
+  }
+  for (const marker of [String.raw`\{@private}`, "a{@private}"]) {
+    const doc = parsePlainDocComment(`/** @component card ${marker}
+ * @example docs ${marker} - Public.
+ * @remarks ${marker} - Public.
+ */`);
+    expect(doc.visibility).not.toBe("internal");
+    expect(doc.privateExamples).toBeUndefined();
+    expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBeUndefined();
+  }
+  const configuration = new CssDocConfiguration();
+  configuration.setSupportForTag(configuration.tryGetTagDefinition("private")!, false);
+  const doc = parsePlainDocComment(
+    `/** @component card {@private}
+ * @example docs {@private} - Public.
+ * @remarks {@private} - Public.
+ */`,
+    configuration,
+  );
+  expect(doc.visibility).not.toBe("internal");
+  expect(doc.privateExamples).toBeUndefined();
+  expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBeUndefined();
+});
+
 test("parses annotation references, legacy examples, and conditions on private records", () => {
   const doc = parsePlainDocComment(`/**
  * @component card {@private}
