@@ -6,6 +6,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const script = resolve("scripts/check-diff-coverage.mts");
+const collector = resolve("scripts/collect-coverage.mts");
 const source = "packages/core/src/coverage-probe.ts";
 const temporary = [];
 
@@ -142,13 +143,15 @@ function mockVp(directory, covered, afterTest = "") {
 case "$1" in
   run) exit 0 ;;
   test)
-    printf '%s\\n' "$@" > .coverage-reports/args
+    printf '%s\\n' "$@" >> .coverage-reports/args
+    merge=false
     for arg do
       case "$arg" in
         --coverage.reportsDirectory=*) report=$(printf '%s' "$arg" | cut -d = -f 2-) ;;
+        --mergeReports=*) merge=true ;;
       esac
     done
-    cp .coverage-reports/template.lcov "$report/lcov.info"
+    if "$merge"; then cp .coverage-reports/template.lcov "$report/lcov.info"; fi
     ${afterTest}
     ;;
 esac
@@ -170,6 +173,9 @@ test.runIf(process.platform !== "win32")(
     expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).toContain(
       "--config\nvite.coverage.config.ts\n",
     );
+    expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).toContain(
+      "--config\nscripts/vitest.root-coverage.config.ts\n",
+    );
     expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
   },
 );
@@ -183,6 +189,42 @@ test.runIf(process.platform !== "win32")("stops if the staged test run fails", (
   expect(result.stdout).not.toContain("Overall diff coverage");
   expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
 });
+
+test.runIf(process.platform !== "win32")("stops if root-config coverage fails", () => {
+  const { directory } = fixture();
+  stageSource(directory);
+  const env = mockVp(
+    directory,
+    20,
+    'case "$*" in *scripts/vitest.root-coverage.config.ts*) exit 7 ;; esac',
+  );
+  const result = run(directory, [], env);
+
+  expect(result.status).toBe(7);
+  expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).not.toContain(
+    "--mergeReports=",
+  );
+  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+});
+
+test.runIf(process.platform !== "win32")(
+  "full coverage enforces thresholds on the merged report",
+  () => {
+    const { directory } = fixture();
+    const result = spawnSync(process.execPath, [collector], {
+      cwd: directory,
+      env: mockVp(directory, 20),
+      encoding: "utf8",
+    });
+    const calls = readFileSync(join(directory, ".coverage-reports/args"), "utf8");
+    const merge = calls.slice(calls.indexOf("--mergeReports="));
+
+    expect(result.status).toBe(0);
+    expect(merge).toContain("--coverage.reportsDirectory=");
+    expect(merge).not.toContain("--coverage.thresholds.");
+    expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+  },
+);
 
 test.runIf(process.platform !== "win32")(
   "rejects index changes made during staged coverage",

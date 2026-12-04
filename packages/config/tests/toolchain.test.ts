@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import docsConfig from "../../../docs/vite.config.ts";
 import htmlConfig from "../../../emitters/html/vite.config.ts";
 import stylelintConfig from "../../../plugins/stylelint/vite.config.ts";
 import typedocConfig from "../../../plugins/typedoc/vite.config.ts";
+import rootCoverageConfig from "../../../scripts/vitest.root-coverage.config.ts";
 import vscodeConfig from "../../../servers/vscode/vite.config.ts";
 import codemirrorConfig from "../../../syntaxes/cssdoc/codemirror/vite.config.ts";
 import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
@@ -35,6 +36,14 @@ vi.setConfig({ testTimeout: 30_000 });
 
 afterAll(() => vi.resetConfig());
 
+test("root config coverage measures both files from outside the nested project", () => {
+  expect(rootCoverageConfig.root).toBe(fileURLToPath(new URL("..", import.meta.url)));
+  expect(rootCoverageConfig.test?.coverage?.allowExternal).toBe(true);
+  expect(rootCoverageConfig.test?.coverage?.include).toContain(
+    "../../vite.{config,coverage.config}.ts",
+  );
+});
+
 test("coverage resolves workspace JavaScript exports to source without rewriting package metadata", () => {
   const aliases = coverageConfig.resolve?.alias;
   if (!Array.isArray(aliases)) throw new TypeError("Missing coverage source aliases");
@@ -46,10 +55,42 @@ test("coverage resolves workspace JavaScript exports to source without rewriting
     return isObject(alias) && typeof alias.replacement === "string" ? alias.replacement : undefined;
   };
 
-  expect(sourceFor("@cssdoc/index")).toMatch(/packages\/index\/src\/index\.ts$/u);
-  expect(sourceFor("@cssdoc/core/lite")).toMatch(/packages\/core\/src\/lite\.ts$/u);
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+
+  expect(sourceFor("@cssdoc/index")).toBe(join(root, "packages/index/src/index.ts"));
+  expect(sourceFor("@cssdoc/core/lite")).toBe(join(root, "packages/core/src/lite.ts"));
   expect(sourceFor("@cssdoc/index/package.json")).toBeUndefined();
   expect(sourceFor("@cssdoc/core/lite-extra")).toBeUndefined();
+});
+
+test.each([
+  [null, "Invalid package manifest"],
+  [{ name: "@probe", exports: [] }, "Invalid exports"],
+  [{ name: "@probe", exports: { ".": 1 } }, "Unsupported export"],
+  [{ name: "@probe", exports: { ".": "./dist/index.js" } }, "Unsupported export"],
+  [{ name: "@probe", exports: { ".": "./dist/missing.mjs" } }, "Missing source"],
+])("coverage rejects invalid package manifests", async (manifest, message) => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const fs = await importOriginal();
+    return {
+      ...fs,
+      globSync: new Proxy(fs.globSync, { apply: () => ["packages/probe/package.json"] }),
+      readFileSync: new Proxy(fs.readFileSync, {
+        apply: (target, _thisArg, args: Parameters<typeof fs.readFileSync>) =>
+          String(args[0]).endsWith(join("packages", "probe", "package.json"))
+            ? JSON.stringify(manifest)
+            : target(...args),
+      }),
+      existsSync: () => false,
+    };
+  });
+  try {
+    await expect(import("../../../vite.coverage.config.ts")).rejects.toThrow(message);
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
 });
 
 test("published packages declare the root Node.js requirement", () => {
@@ -89,6 +130,34 @@ test("root lint fixtures use a gitignored temporary directory", () => {
 
     expect(result.status).toBe(0);
     expect(dirname(directory)).toBe(join(root, ".test-tmp"));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Git checks out generated schemas and migration fixtures with LF on Windows", () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const directory = createRootFixture(root, "checkout-eol-");
+  const output = join(directory, "checkout");
+  const git = (...args: string[]) => {
+    const result = spawnSync("git", ["-c", "core.autocrlf=true", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+    });
+    if (result.status !== 0) throw new Error(result.stderr);
+  };
+  try {
+    writeFileSync(join(directory, ".gitattributes"), readFileSync(join(root, ".gitattributes")));
+    for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
+      writeFileSync(join(directory, file), "first\nsecond\n");
+    }
+    mkdirSync(output);
+    git("init", "-q");
+    git("add", ".gitattributes", "schema.json", "migration.css", "snapshot.snap");
+    git("checkout-index", "--all", "--prefix=checkout/");
+    for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
+      expect(readFileSync(join(output, file), "utf8")).toBe("first\nsecond\n");
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

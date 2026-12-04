@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -14,6 +14,7 @@ import type { FileDiff } from "diff-cover-js";
 import picomatch from "picomatch";
 
 import config from "../vite.config.ts";
+import { collectCoverage, runVp } from "./collect-coverage.mts";
 
 /** Minimum changed-line coverage required for a patch. */
 const patchFloor = 85;
@@ -73,19 +74,6 @@ function assertSameStagedSnapshot(snapshot: string): void {
 }
 
 /**
- * Run Vite+ and return its exit status.
- *
- * @param args - Vite+ command arguments.
- * @returns Vite+ process exit status.
- */
-function runVp(args: string[]): number {
-  const result = spawnSync("vp", args, { stdio: "inherit" });
-  if (result.error) throw result.error;
-  if (result.status === null) throw new Error(`Vite+ interrupted: ${String(result.signal)}.`);
-  return result.status;
-}
-
-/**
  * Score changed source lines against an LCOV report.
  *
  * @param files - Changed files in Vitest's coverage scope.
@@ -131,20 +119,7 @@ function collectAndScoreStaged(files: FileDiff[], snapshot: string): number {
   mkdirSync(temp, { recursive: true });
   const directory = mkdtempSync(join(temp, "staged-coverage-"));
   try {
-    const status = runVp([
-      "test",
-      "--run",
-      "--coverage",
-      "--config",
-      "vite.coverage.config.ts",
-      "--coverage.reporter=lcovonly",
-      `--coverage.reportsDirectory=${directory}`,
-      "--coverage.thresholds.perFile=false",
-      "--coverage.thresholds.statements=0",
-      "--coverage.thresholds.branches=0",
-      "--coverage.thresholds.functions=0",
-      "--coverage.thresholds.lines=0",
-    ]);
+    const status = collectCoverage(directory, true);
     if (status !== 0) return status;
     assertSameStagedSnapshot(snapshot);
     return scorePatch(files, join(directory, "lcov.info"));

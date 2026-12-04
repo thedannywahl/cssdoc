@@ -66,7 +66,8 @@ includes the docs site; neither report is a complete measurement of subprocess o
 V8 coverage doesn't measure Rust or shell scripts.
 The coverage runner resolves public workspace JavaScript exports to their source entry points so
 cross-package tests contribute to the source report. Ordinary tests and consumer smoke checks still
-exercise the built package exports.
+exercise the built package exports. A separate nested-root run measures the root Vite configuration
+files that Vitest otherwise excludes; Vitest merges both reports before enforcing thresholds.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
 `vp run test:coverage` and CI use Vitest's native thresholds to enforce 85% for every applicable
@@ -79,7 +80,7 @@ scope. It compares the PR against its target and reuses the existing Vitest LCOV
 Run `vp run coverage:staged` for the same check against the staged changes. Stage or stash
 remaining changes first so the tests and the diff measure the same snapshot. The local task skips
 the build and tests when there are no staged additions in scope. Otherwise it builds the workspace
-and runs coverage once. It is an on-demand task outside the commit hook.
+and runs both coverage passes. It is an on-demand task outside the commit hook.
 
 Each benchmark run writes `vitest.json`, `bencher.json`, and a completed-run manifest to a new
 directory under the ignored `.bench-reports/` directory. Vitest times built package artifacts.

@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
 import { CssDocConfigFile, discoverProjectSources } from "../../src/index.ts";
+
+const toPosixPath = (path: string): string => path.split(sep).join("/");
 
 test("discovers project CSS without generated, hidden, or nested project files", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-"));
@@ -26,20 +28,16 @@ test("discovers project CSS without generated, hidden, or nested project files",
     write("nested/component.css");
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.jsonc"));
 
-    expect(discoverProjectSources(config).map((path) => relative(root, path))).toEqual([
-      "src/a.css",
-      "src/b.css",
-    ]);
+    expect(discoverProjectSources(config).map((path) => toPosixPath(relative(root, path)))).toEqual(
+      ["src/a.css", "src/b.css"],
+    );
 
     write("cssdoc.jsonc", '{"configVersion": 1, "sources": ["dist/*.css", "src/*"]}');
     const explicit = CssDocConfigFile.loadFile(join(root, "cssdoc.jsonc"));
 
-    expect(discoverProjectSources(explicit).map((path) => relative(root, path))).toEqual([
-      "dist/generated.css",
-      "src/a.css",
-      "src/b.css",
-      "src/other.scss",
-    ]);
+    expect(
+      discoverProjectSources(explicit).map((path) => toPosixPath(relative(root, path))),
+    ).toEqual(["dist/generated.css", "src/a.css", "src/b.css", "src/other.scss"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

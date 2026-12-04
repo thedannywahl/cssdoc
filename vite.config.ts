@@ -276,8 +276,7 @@ const config: UserConfig = mergeConfig(
         },
         "test:coverage": {
           cache: false,
-          command:
-            "vp test --run --coverage --config vite.coverage.config.ts && node scripts/summarize-coverage.mts",
+          command: "node scripts/collect-coverage.mts && node scripts/summarize-coverage.mts",
         },
         "coverage:staged": {
           cache: false,

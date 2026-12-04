@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 
 import {
   MigrationStateError,
@@ -17,6 +17,7 @@ import { runCli } from "../src/cli.ts";
 import { runLint, type LintCliOptions, type LintCliResult } from "../src/index.ts";
 import { createCssDocProgram, type CliRuntime } from "../src/program.ts";
 
+const toPosixPath = (path: string): string => path.split(sep).join("/");
 const FIXTURES = resolve(import.meta.dirname, "fixtures");
 const { version: packageVersion } = packageMetadata;
 
@@ -450,7 +451,7 @@ test("interactive pretty output uses the prompt presenter", async () => {
   await runCli(["lint", "dirty/*.css"], harness.runtime);
 
   expect(harness.out).toEqual([]);
-  expect(harness.promptEvents).toContain("message:dirty/a.css");
+  expect(harness.promptEvents.map(toPosixPath)).toContain("message:dirty/a.css");
   expect(harness.promptEvents.some((event) => event.startsWith("warn:8:0"))).toBe(true);
   expect(harness.promptEvents).toContain("info:1 problems (0 errors, 1 warnings)");
 });

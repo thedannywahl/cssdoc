@@ -65,6 +65,11 @@
       "file": "commitlint.legacy.config.mjs",
       "exports": ["default"],
     },
+    // Loaded by Vitest's root-configuration coverage pass.
+    {
+      "file": "scripts/vitest.root-coverage.config.ts",
+      "exports": ["default"],
+    },
     {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
       "exports": ["cssdoc"],
@@ -122,7 +127,9 @@
     "scripts/check-file-lines.mts",
     "scripts/check-coverage-ratchet.mts",
     "scripts/check-diff-coverage.mts",
+    "scripts/collect-coverage.mts",
     "scripts/summarize-coverage.mts",
+    "scripts/vitest.root-coverage.config.ts",
     "scripts/benchmark-metadata.mts",
     "scripts/prepare-benchmark-results.mts",
     "scripts/sync-model-schema.mts",

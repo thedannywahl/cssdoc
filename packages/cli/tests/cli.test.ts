@@ -1,11 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
 import { formatResults, lintFiles, resolveFiles, runLint } from "../src/index.ts";
 
+const toPosixPath = (path: string): string => path.split(sep).join("/");
 const FIXTURES = resolve(import.meta.dirname, "fixtures");
 const configJson = (value: object): string => JSON.stringify({ configVersion: 1, ...value });
 
@@ -33,7 +34,9 @@ test("resolveFiles honors root .gitignore patterns and negations", () => {
   writeFileSync(join(dir, "src", "keep.css"), "");
   mkdirSync(join(dir, "build"));
   writeFileSync(join(dir, "build", "a.css"), "");
-  const files = resolveFiles(["**/*.css"], dir).map((file) => file.slice(dir.length + 1));
+  const files = resolveFiles(["**/*.css"], dir).map((file) =>
+    toPosixPath(file.slice(dir.length + 1)),
+  );
 
   expect(files).toEqual(["keep.css", "src/keep.css"]);
 });
@@ -51,7 +54,7 @@ test("resolveFiles always excludes node_modules", () => {
 test("missing-summary is off by default", () => {
   const [result] = lintFiles(["dirty/*.css"], FIXTURES);
 
-  expect(result?.file).toBe("dirty/a.css");
+  expect(toPosixPath(result?.file ?? "")).toBe("dirty/a.css");
   expect(result?.violations.some((v) => v.rule === "missing-summary")).toBe(false);
 });
 
@@ -223,8 +226,10 @@ test("lintFiles applies per-glob rule overrides from cssdoc.jsonc", () => {
 
   const results = lintFiles(["**/*.css"], dir);
 
-  expect(results.find((r) => r.file === "src/a.css")?.violations[0]?.severity).toBe("error");
-  expect(results.find((r) => r.file === "docs/a.css")?.violations).toEqual([]);
+  expect(results.find((r) => toPosixPath(r.file) === "src/a.css")?.violations[0]?.severity).toBe(
+    "error",
+  );
+  expect(results.find((r) => toPosixPath(r.file) === "docs/a.css")?.violations).toEqual([]);
 });
 
 test("lintFiles applies a child rule after a matching inherited override", () => {
@@ -303,7 +308,7 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
     );
     const results = lintFiles(["**/*.css"], dir);
     const global = results.find((result) => result.file === "a.css");
-    const overridden = results.find((result) => result.file === "docs/a.css");
+    const overridden = results.find((result) => toPosixPath(result.file) === "docs/a.css");
     for (const name of names) {
       const rule = name === "restricted-member-outside-structure" ? name : "reference-not-found";
 
@@ -562,7 +567,7 @@ test("formatResults: json includes the rule and file", () => {
   const json: unknown = JSON.parse(formatResults(results, "json"));
   if (!Array.isArray(json)) throw new TypeError("Expected JSON results to be an array");
 
-  expect(json[0]).toHaveProperty("file", "dirty/a.css");
+  expect(json[0]).toHaveProperty("file", join("dirty", "a.css"));
 });
 
 test("formatResults: github emits an annotation per violation", () => {
