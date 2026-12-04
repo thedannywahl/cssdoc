@@ -1,3 +1,4 @@
+import { stateSelector } from "@cssdoc/core";
 import { identifierKey } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -331,14 +332,6 @@ function stateSurfaceLookup(index: CssDocIndex): ReferenceLookup {
       return span ? [{ kind: "state", selector: stateSelector(state), span }] : [];
     }),
   );
-}
-
-/** Derives the selector used to resolve a state occurrence. */
-export function stateSelector(state: RecordInfo["entry"]["states"][number]): string {
-  if (state.selector !== undefined && state.selector !== null) return state.selector;
-  if (state.kind === "pseudo-class") return `:${state.name}`;
-  if (state.kind === "custom") return `:state(${state.name})`;
-  return `.${state.name}`;
 }
 
 /** Reports invalid or unmatched authored state subjects. */

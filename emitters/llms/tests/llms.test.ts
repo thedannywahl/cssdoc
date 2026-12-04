@@ -267,7 +267,12 @@ test("summarizes less common component facets and modifier guidance", () => {
   entry.parts.push({ name: "content" });
   entry.shadowParts.push({ name: "label", description: "Label text" }, { name: "icon" });
   entry.pseudoElements.push({ name: "before", description: "Decoration" }, { name: "after" });
-  entry.states.push({ name: "disabled", kind: "pseudo-class" }, { name: "is-open", kind: "class" });
+  entry.states.push(
+    { name: "disabled", kind: "pseudo-class" },
+    { name: "is-open", kind: "class" },
+    { name: "aria-expanded", kind: "attribute", selector: '[aria-expanded="true"]' },
+    { name: "aria-busy", kind: "attribute" },
+  );
   entry.slots.push({ name: "" }, { name: "actions" });
   entry.functions.push({ name: "--scale", parameters: ["--size"] });
   entry.cssPropertiesDeclared.push({ name: "--card-color" });
@@ -282,7 +287,9 @@ test("summarizes less common component facets and modifier guidance", () => {
   expect(digest).toContain("- Parts: `.content`");
   expect(digest).toContain("- Custom properties: `--card-color`");
   expect(digest).toContain("- Pseudo-elements: `::before` (Decoration), `::after`");
-  expect(digest).toContain("- States: `:disabled`, `.is-open`");
+  expect(digest).toContain(
+    '- States: `:disabled`, `.is-open`, `[aria-expanded="true"]`, `[aria-busy]`',
+  );
   expect(digest).toContain("- Slots: `(default)`, `actions`");
   expect(digest).toContain("- Functions: `--scale(--size)`");
   expect(digest).toContain("- Layers: `components`");

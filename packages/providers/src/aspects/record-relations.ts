@@ -1,6 +1,7 @@
 import {
   parseAffectsHeader,
   parseReference,
+  stateSelector,
   structureSelectorOccurrences,
   type CssDocReference,
   type StructureNode,
@@ -28,7 +29,7 @@ import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import type { RecordModelContext } from "./record-context.ts";
 import { parentStructureReferences, structureGroups, structureWarning } from "./structure.ts";
-import { atRuleSurfaceOccurrences, stateSelector, type AuthoredRecordTag } from "./surface.ts";
+import { atRuleSurfaceOccurrences, type AuthoredRecordTag } from "./surface.ts";
 
 /** Resolves the uniquely named parent for an authored `@memberOf` relationship. */
 function memberOfParent(

@@ -10,6 +10,17 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders attribute state selectors instead of class names", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.states = [
+    { name: "aria-expanded", kind: "attribute", selector: '[aria-expanded="true"]' },
+    { name: "aria-busy", kind: "attribute" },
+  ];
+  const html = renderPage(entry);
+  expect(html).toContain("<code>[aria-expanded=&quot;true&quot;]</code>");
+  expect(html).toContain("<code>[aria-busy]</code>");
+});
+
 test("renders a bare deprecation notice", () => {
   const [entry] = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
   expect(renderPage(entry)).toContain("<strong>Deprecated</strong>");

@@ -15,6 +15,7 @@ import {
   isPortableSourceKey,
   safeProseUrl,
   selectExampleIndices,
+  stateSelector,
 } from "@cssdoc/core";
 import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
 import {
@@ -379,16 +380,7 @@ function htmlStateSections(
     "States",
     table(
       ["State", "Description"],
-      entry.states.map((s) => [
-        code(
-          s.kind === "custom"
-            ? `:state(${s.name})`
-            : s.kind === "pseudo-class"
-              ? `:${s.name}`
-              : `.${s.name}`,
-        ),
-        description(s.description) || "—",
-      ]),
+      entry.states.map((s) => [code(stateSelector(s)), description(s.description) || "—"]),
     ),
   );
   section(

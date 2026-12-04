@@ -13,6 +13,7 @@ import {
   literalMarkdownText,
   resolveEntryDestination,
   selectExampleIndices,
+  stateSelector,
 } from "@cssdoc/core";
 import {
   projectRenderSnapshot,
@@ -432,18 +433,7 @@ function memberSections(
     fragments.states,
     "States",
     ["State", "Description"],
-    entry.states.map((state) => [
-      code(
-        state.kind === "custom"
-          ? `:state(${state.name})`
-          : state.kind === "pseudo-class"
-            ? `:${state.name}`
-            : state.kind === "attribute"
-              ? (state.selector ?? `[${state.name}]`)
-              : `.${state.name}`,
-      ),
-      description(state.description),
-    ]),
+    entry.states.map((state) => [code(stateSelector(state)), description(state.description)]),
   );
   appendTableSection(
     fragments.slots,

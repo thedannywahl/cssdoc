@@ -14,6 +14,7 @@ import {
   type CssDocProseLink,
   type CssModifier,
   literalMarkdownText,
+  stateSelector,
 } from "@cssdoc/core";
 import {
   markdownAutolinkRanges,
@@ -340,10 +341,7 @@ function appendDigestStatesAndSlots(e: CssDocEntry, lines: string[]): void {
   appendDigestFacet(
     lines,
     "States",
-    e.states.map(
-      (s) =>
-        `\`${s.kind === "custom" ? `:state(${s.name})` : s.kind === "pseudo-class" ? `:${s.name}` : `.${s.name}`}\``,
-    ),
+    e.states.map((s) => `\`${stateSelector(s)}\``),
   );
   appendDigestFacet(
     lines,

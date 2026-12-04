@@ -78,6 +78,7 @@ export { fenceContentOffset, inlineCodeRanges, scanCodeBoundaryLine } from "./co
 export type { CodeBoundaryState } from "./code-boundaries.ts";
 export { safeProseUrl } from "./prose/url.ts";
 export { parseCssDocPropertyName } from "./property-name.ts";
+export { stateSelector } from "./state.ts";
 export type { CssDocPropertyName } from "./property-name.ts";
 export {
   CSSDOC_HEADER_METADATA_PARENTS,
