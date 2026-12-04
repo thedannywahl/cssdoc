@@ -470,6 +470,31 @@ test("the site rejects an archive directory assigned to the current version", as
   }
 });
 
+test("the site ignores non-directory archive entries and missing generated API navigation", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) =>
+        !String(path).endsWith("/next/api/packages/typedoc-sidebar.json") &&
+        original.existsSync(path),
+      readdirSync: (path, ...args) =>
+        String(path).endsWith("/docs/archive")
+          ? [{ name: "README.md", isDirectory: () => false }]
+          : original.readdirSync(path, ...args),
+    };
+  });
+  try {
+    const { apiSidebar } = await import("../.vitepress/config/versions.ts");
+
+    expect(apiSidebar).toEqual([]);
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
 /** Serves a navigation snapshot for the current line, which the checkout may not carry yet. */
 const currentNavSnapshot = [
   { text: "Guides", link: "/guide/introduction" },
@@ -551,6 +576,31 @@ test("the current version uses workspace navigation when its snapshot is absent"
     expect(frozenNav("0.20")).toBeUndefined();
   } finally {
     vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("the preview uses workspace navigation instead of a frozen snapshot", async () => {
+  vi.resetModules();
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      docsVersions: {
+        ...original.docsVersions,
+        next: "next",
+        versions: {
+          ...original.docsVersions.versions,
+          next: { label: "Next", release: "1.0.0-beta.1" },
+        },
+      },
+    };
+  });
+  try {
+    const { frozenNav } = await import("../.vitepress/config/versions.ts");
+
+    expect(frozenNav("next")).toBeUndefined();
+  } finally {
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.resetModules();
   }
 });
