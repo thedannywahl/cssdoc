@@ -8,15 +8,19 @@ import {
 
 // Execute the adapter hooks through their callable forms without starting a full site build.
 function hooks() {
-  const { transform, load } = splitLocalSearchIndex();
-  if (typeof transform !== "function" || typeof load !== "function") {
+  const { transform, load, resolveId } = splitLocalSearchIndex();
+  if (
+    typeof transform !== "function" ||
+    typeof load !== "function" ||
+    typeof resolveId !== "function"
+  ) {
     throw new TypeError("Expected callable search hooks");
   }
-  return { transform, load };
+  return { transform, load, resolveId };
 }
 
 test("search parts reconstruct the entire original index, including Unicode and locale identity", () => {
-  const { transform, load } = hooks();
+  const { transform, load, resolveId } = hooks();
   const source = JSON.stringify({
     title: "x".repeat(149_989) + "🧩",
     index: "word".repeat(500_000),
@@ -47,6 +51,7 @@ test("search parts reconstruct the entire original index, including Unicode and 
     const id = JSON.parse(quotedId);
     if (typeof id !== "string") throw new TypeError("Expected module ID");
 
+    expect(resolveId.call({}, id)).toBe(id);
     expect(searchPartChunkName(id)).toContain("next");
 
     const content = load.call({}, id);
@@ -61,7 +66,7 @@ test("search parts reconstruct the entire original index, including Unicode and 
 });
 
 test("small indexes, locale routers, SSR, and ordinary code remain unchanged", () => {
-  const { transform } = hooks();
+  const { transform, resolveId, load } = hooks();
   for (const [environment, code, id] of [
     ["client", 'export default "small"', "/@localSearchIndexnext"],
     ["client", "export default {}", "/@localSearchIndex"],
@@ -72,6 +77,8 @@ test("small indexes, locale routers, SSR, and ordinary code remain unchanged", (
   }
 
   expect(searchPartChunkName("/application.ts")).toBeUndefined();
+  expect(resolveId.call({}, "/application.ts")).toBeUndefined();
+  expect(load.call({}, "/application.ts")).toBeUndefined();
 });
 
 test("changed upstream module formats fail visibly instead of dropping search data", () => {
