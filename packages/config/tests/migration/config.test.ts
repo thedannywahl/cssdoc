@@ -6,6 +6,19 @@ import { migrateConfigText } from "../../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
+test("migrates a single-parent config without inventing a structure-ignore conflict", () => {
+  const result = migrateConfigText(
+    JSON.stringify({ extends: ["./base.json"], rules: { "missing-summary": "warn" } }),
+    migrationOptions,
+  );
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    extends: ["./base.json"],
+    rules: { "missing-summary": "warn" },
+  });
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
 test("migrates BOM-prefixed JSONC without discarding the BOM", () => {
   const result = migrateConfigText(
     '\uFEFF{ "rules": { "missing-summary": "error" } }',

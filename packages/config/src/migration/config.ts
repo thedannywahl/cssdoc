@@ -386,6 +386,13 @@ function unsafeStructureIgnoreMigration(
   if (!Array.isArray(config.extends) || config.extends.length === 0) return false;
   const { ruleOptions } = config;
   if (isRecord(ruleOptions) && Object.hasOwn(ruleOptions, "structureIgnore")) return false;
+  if (
+    config.extends.length === 1 &&
+    ruleOptions !== null &&
+    options.structureIgnoreContextError === undefined
+  ) {
+    return false;
+  }
   if (options.inheritedStructureIgnore === undefined) return true;
   return ruleOptions === null && options.inheritedStructureIgnore.length > 0;
 }
