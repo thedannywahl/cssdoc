@@ -255,7 +255,7 @@
       "end": "(?=@)|(?=\\*/)",
       "patterns": [
         {
-          "match": "((?:@component|@variant|@modifier|@state|@part))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
+          "match": "((?:@component|@variant|@modifier|@state|@part|@member))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
           "captures": {
             "1": {
               "name": "storage.type.class.cssdoc"

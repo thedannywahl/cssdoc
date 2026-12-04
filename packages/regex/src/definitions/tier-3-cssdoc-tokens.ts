@@ -77,7 +77,8 @@ export const TOKEN_PSEUDO_CLASS_OPTIONAL: RegExp = /(?::?[A-Za-z][\w\-]*(?:\([\w
 /** Inline content (anything except closing brace) */
 export const TOKEN_INLINE_CONTENT: RegExp = /[^}]*/;
 /** Structure tag keyword (\@component, \@variant, etc.) */
-export const CSSDOC_STRUCTURE_TAG: RegExp = /(?:@component|@variant|@modifier|@state|@part)/;
+export const CSSDOC_STRUCTURE_TAG: RegExp =
+  /(?:@component|@variant|@modifier|@state|@part|@member)/;
 /** Inline tag tokenizer: \{\@tag content\}. Used for capturing inline doc-comment tags. */
 export const TOKENIZER_INLINE_TAG =
   /(?<inline>\{(?<itag>@\w+)\b[ \t]*(?<itext>[^}]*)\}?)/ as NamedRegExp<
@@ -493,7 +494,12 @@ export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = 
     regex: CSSDOC_STRUCTURE_TAG,
     description: "Structure tag keyword (@component, @variant, etc.)",
     fixtures: {
-      passes: [{ input: "@component" }, { input: "@variant" }, { input: "@part" }],
+      passes: [
+        { input: "@component" },
+        { input: "@variant" },
+        { input: "@part" },
+        { input: "@member" },
+      ],
       fails: [
         { input: "component", reason: "no @" },
         { input: "@unknown", reason: "not a structure tag" },

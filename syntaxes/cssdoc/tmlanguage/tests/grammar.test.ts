@@ -485,6 +485,9 @@ test("@structure region highlights nested @scope and @variant with names", () =>
   expect(variantMatch?.[1]).toBe("@variant");
   expect(variantMatch?.[2]).toBe("compact");
   expect(structureTagPattern.captures).toBeDefined();
+  const memberMatch = VARIANT.exec("@member menu");
+  expect(memberMatch?.[1]).toBe("@member");
+  expect(memberMatch?.[2]).toBe("menu");
 });
 
 test.each([
