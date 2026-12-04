@@ -10,7 +10,7 @@ The extensions use CodeMirror 6 as peer dependencies. Install `@codemirror/state
 
 Add cssdoc highlighting after the CSS language extension:
 
-<<< ../../../../examples/documentation/guide-setup-syntax-highlighting/codemirror.ts{ts}
+<<< ../../../../examples/documentation/guide-setup-syntax-highlighting/codemirror.ts.txt{ts}
 
 The extension scans comment nodes, not CSS at-rules. Pass a `CssDocConfiguration` to
 `cssdocHighlight` for custom and disabled tags. Override its base theme using `cm-cssdoc-*`
@@ -25,7 +25,7 @@ uses `cm-grammarkdown-*` classes.
 
 Register the cssdoc injection with Shiki or VitePress:
 
-<<< ../../../../examples/documentation/guide-setup-syntax-highlighting/textmate-and-shiki.ts{ts}
+<<< ../../../../examples/documentation/guide-setup-syntax-highlighting/textmate-and-shiki.ts.txt{ts}
 
 The raw grammar is exported as `@cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json`, with scope
 `text.cssdoc`; inject it into `source.css` in a TextMate host. It highlights cssdoc syntax inside

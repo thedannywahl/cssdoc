@@ -36,6 +36,12 @@ Member links currently lead to the owning record's page.
 | `{@for}`                           | Local CSS-backed modifier for deprecation/alias guidance     |
 | `{@link}`                          | Supported record/member reference or safe external URL       |
 
+For example, the effect header is
+`@affects modifier(.table--stacked) -> component:table-cell#pseudo-element(::before) - Adds a label.`
+Separate targets with top-level commas; they share prose and metadata. Repeat the block when those differ.
+The source modifier must be CSS-backed in the current record, but an authored effect doesn't require
+a connecting CSS selector between endpoints.
+
 An inline prose link never creates an alias, membership, or modifier relationship.
 
 ## Outcomes

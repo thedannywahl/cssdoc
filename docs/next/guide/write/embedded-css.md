@@ -7,7 +7,7 @@ write it inside the `<style>` block so the parser and linters configured for Vue
 
 Save this as `Button.vue`:
 
-<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file.vue{vue}
+<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file.vue.txt{vue}
 
 To inspect what cssdoc found, install the embedded CSS parser:
 
@@ -17,7 +17,7 @@ npm install -D @cssdoc/embedded@1.0.0-beta.1
 
 Save this as `inspect-vue.mjs` beside the Vue file:
 
-<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file-2.mjs{js}
+<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file-2.mjs.txt{js}
 
 Run `node inspect-vue.mjs`. It prints `button .button`.
 

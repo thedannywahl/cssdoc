@@ -46,7 +46,7 @@ supported shells are `zsh`, `bash`, `fish`, and `powershell`.
 Install `stylelint` and `@cssdoc/stylelint-plugin`. Add the plugin and rule to your Stylelint config.
 For a fresh project, save this as `stylelint.config.mjs`:
 
-<<< ../../../../examples/documentation/guide-setup-linting/add-cssdoc-to-stylelint.mjs{js}
+<<< ../../../../examples/documentation/guide-setup-linting/add-cssdoc-to-stylelint.mjs.txt{js}
 
 Run `npx stylelint button.css`. For Vue files or tagged templates, see
 [embedded CSS lint setup](/reference/project/embedded-css-support#linting).
@@ -77,12 +77,12 @@ lack a doc comment. Configure its `pattern` and `skipUtilities` options to match
 
 For a manual flat config, enable both severity rules on the CSS language:
 
-<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs.mjs{js}
+<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs.mjs.txt{js}
 
 To check JSX and HTML class usage with ESLint, install `@html-eslint/parser` for HTML and configure
 the usage rule separately:
 
-<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-2.mjs{js}
+<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-2.mjs.txt{js}
 
 The usage rule loads the nearest cssdoc project and its providers. Without a governing config, it
 doesn't report class-usage diagnostics. It leaves utility classes alone when no documented component

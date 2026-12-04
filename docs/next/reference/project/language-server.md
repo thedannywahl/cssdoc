@@ -6,7 +6,7 @@ the service in code, see the generated [`@cssdoc/language-server` API](/api/pack
 
 The pure service can also be embedded without the LSP runtime:
 
-<<< ../../../../examples/documentation/reference-project-language-server/language-server.ts{ts}
+<<< ../../../../examples/documentation/reference-project-language-server/language-server.ts.txt{ts}
 
 ## Starting the server
 

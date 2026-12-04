@@ -16,6 +16,7 @@ import { writeCem } from "@cssdoc/cem";
 import { cssDocSchema } from "@cssdoc/config";
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { writeDtcg } from "@cssdoc/dtcg";
+import { parseCssDocsFromSource } from "@cssdoc/embedded";
 import { buildHtml } from "@cssdoc/html";
 import { createIndex } from "@cssdoc/index";
 import { writeJson } from "@cssdoc/json";
@@ -59,14 +60,14 @@ test("the imported first-run and Markdown scripts produce the documented result"
       join(directory, "button.css"),
       readFileSync(join(repository, "examples/getting-started/button.css")),
     );
-    expect(run("examples/documentation/guide-getting-started/parse-it.mjs")).toContain(
+    expect(run("examples/documentation/guide-getting-started/parse-it.mjs.txt")).toContain(
       "button .button",
     );
     writeFileSync(
       join(directory, "button.css"),
       readFileSync(join(repository, "examples/button/button.css")),
     );
-    run("examples/documentation/guide-publish-emitters/write-a-build-script.mjs");
+    run("examples/documentation/guide-publish-emitters/write-a-build-script.mjs.txt");
     expect(readFileSync(join(directory, "generated/css/button.md"), "utf8")).toContain(
       "--button-radius",
     );
@@ -78,7 +79,7 @@ test("the imported first-run and Markdown scripts produce the documented result"
         join(repository, "examples/documentation/guide-publish-emitters/build-a-project.json"),
       ),
     );
-    run("examples/documentation/guide-publish-emitters/build-a-project-2.mjs");
+    run("examples/documentation/guide-publish-emitters/build-a-project-2.mjs.txt");
     expect(readFileSync(join(directory, "generated/css/css-sidebar.json"), "utf8")).toContain(
       "button",
     );
@@ -97,6 +98,19 @@ test("other output surfaces and generators accept the documented keyed source or
     writeDtcg({ index, outFile: join(directory, "tokens.json") });
     const custom = writeVscodeCustomData({ index, outDir: directory });
     expect(JSON.parse(readFileSync(custom.cssPath, "utf8"))).toMatchObject({ version: 1.1 });
+    symlinkSync(join(repository, "docs/node_modules"), join(directory, "node_modules"), "dir");
+    writeFileSync(join(directory, "toggle.css"), css);
+    writeFileSync(
+      join(directory, "export-manifest.mjs"),
+      readFileSync(
+        join(
+          repository,
+          "examples/documentation/guide-publish-generators/export-a-web-component-s-shadow-part.mjs.txt",
+        ),
+      ),
+    );
+    execFileSync(process.execPath, ["export-manifest.mjs"], { cwd: directory });
+    expect(readFileSync(join(directory, "custom-elements.json"), "utf8")).toContain('"label"');
     const input = { css, sourceKey: "toggle.css", outDir: directory };
     buildHtml(input);
     const json = writeJson({ ...input, perRecord: true, schema: true });
@@ -115,11 +129,11 @@ test("other output surfaces and generators accept the documented keyed source or
 
 // Host integration fragments aren't repository application code. Still reject malformed TypeScript
 // before VitePress displays them; complete runnable workflows above are exercised without rewriting.
-test.each([...globSync("examples/documentation/**/*.{ts,tsx,mjs}", { cwd: repository })])(
+test.each([...globSync("examples/documentation/**/*.{ts,tsx,mjs}.txt", { cwd: repository })])(
   "%s has valid JavaScript/TypeScript syntax",
   (file) => {
     const result = ts.transpileModule(readFileSync(join(repository, file), "utf8"), {
-      fileName: file,
+      fileName: file.replace(/\.txt$/u, ""),
       reportDiagnostics: true,
       compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.Preserve, allowJs: true },
     });
@@ -128,5 +142,15 @@ test.each([...globSync("examples/documentation/**/*.{ts,tsx,mjs}", { cwd: reposi
         (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
       ),
     ).toEqual([]);
+  },
+);
+
+test.each([...globSync("examples/documentation/**/*.vue.txt", { cwd: repository })])(
+  "%s contains parseable embedded CSS",
+  (file) => {
+    const entries = parseCssDocsFromSource(readFileSync(join(repository, file), "utf8"), {
+      filename: "example.vue",
+    });
+    expect(entries.length).toBeGreaterThan(0);
   },
 );

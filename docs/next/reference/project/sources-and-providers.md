@@ -22,6 +22,8 @@ Each provider has a `path` to a stylesheet or a versioned model. Paths starting 
 relative to the config; package specifiers use Node resolution. Give providers explicit unique `id`
 values using lowercase kebab-case, for example `ui`, for qualified references. The current beta's
 loader also accepts entries without IDs; those cannot be addressed through a named provider scope.
+Project loading reports ID-less providers in messages, so publication through a resolved project
+requires fixing them even though the raw config shape permits omission.
 Provider lists belong to the current config and aren't inherited.
 
 One glob uses one ID. Its source/kind/name identities must be unambiguous. `baseHref` points to the

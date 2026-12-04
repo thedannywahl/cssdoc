@@ -13,7 +13,7 @@ npm install -D @cssdoc/markdown@1.0.0-beta.1
 
 Save this as build-css-docs.mjs:
 
-<<< ../../../../examples/documentation/guide-publish-emitters/write-a-build-script.mjs{js}
+<<< ../../../../examples/documentation/guide-publish-emitters/write-a-build-script.mjs.txt{js}
 
 Run `node build-css-docs.mjs`. Open generated/css/button.md: it contains the button description,
 quiet modifier, and consumed custom property. The build also writes index.md and css-sidebar.json.
@@ -27,7 +27,7 @@ For multiple files, install @cssdoc/config at the same beta version and create c
 
 Use the project loader in your build script:
 
-<<< ../../../../examples/documentation/guide-publish-emitters/build-a-project-2.mjs{js}
+<<< ../../../../examples/documentation/guide-publish-emitters/build-a-project-2.mjs.txt{js}
 
 The resolved project supplies cross-file references and the original context for private links.
 Fix project loading errors before publishing. Builds remove only previously tracked generated pages;

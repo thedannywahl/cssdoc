@@ -57,7 +57,7 @@ Inside a template, escape backticks in fenced `@example` blocks so they survive 
 
 In `Card.vue`, put the doc comment inside the SCSS block:
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file.vue{vue}
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file.vue.txt{vue}
 
 Use `lang: "html"` to extract the style block. cssdoc reads `lang="scss"` on the tag and
 selects the SCSS parser. If you move the contents of that block to `card.scss`, use
@@ -65,9 +65,9 @@ selects the SCSS parser. If you move the contents of that block to `card.scss`, 
 
 ::: code-group
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-2.mjs{js} [Vue file]
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-2.mjs.txt{js} [Vue file]
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-3.mjs{js} [Standalone SCSS]
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-3.mjs.txt{js} [Standalone SCSS]
 
 :::
 
@@ -87,16 +87,16 @@ server also recognize the same comment immediately above the declaration.
 
 ::: code-group
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components.tsx{tsx} [Inside the template]
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components.tsx.txt{tsx} [Inside the template]
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-2.tsx{tsx} [Above the declaration]
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-2.tsx.txt{tsx} [Above the declaration]
 
 :::
 
 With `postcss-styled-syntax` installed, add a matching override to your
 [Stylelint config](/guide/setup/linting#add-cssdoc-to-stylelint):
 
-<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-3.mjs{js}
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-3.mjs.txt{js}
 
 Stylelint receives the comment inside the template. For the comment above the declaration,
 use cssdoc's embedded parser or the language server.

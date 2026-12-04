@@ -10,7 +10,7 @@ when run manually.
   while a preview is active.
   - `guide/` groups task-oriented pages under `write/`, `publish/`, and `setup/`.
   - `reference/` groups authoring, project behavior, and specification references.
-  - `api/` contains the package catalog, syntax guide, and generated `packages/` API. TypeDoc
+  - `api/` contains the package directory, an old highlighting-route redirect, and generated `packages/` API. TypeDoc
     writes `packages/` at build time, and Git ignores it.
   - `playground.md` hosts the preview playground.
 - `current/` contains the frozen latest stable docs. `archive/<line>/` contains older stable lines.
@@ -80,3 +80,36 @@ reference, and vendor payloads. If a build exceeds a cap, inspect the named chun
 split it rather than raising the cap without measuring the result.
 The full site has a 200 MB uncompressed limit. The build lists every HTML page over 60 KB, largest
 first, as guidance, but doesn't reject them. If the site approaches its limit, review the oldest archive before removing a line.
+
+## Content ownership and checks
+
+Keep Guides task-oriented, Reference complete, and API symbol pages generated from source TSDoc.
+Substantive CSS, markup, config, and script examples live in `examples/documentation/` (or existing
+shared `examples/` projects) and are included with VitePress `<<<`. Prefer whole files for copyable
+instructions and named regions for excerpts. Commands, output, and small syntax forms can stay inline.
+JavaScript/TypeScript templates use .mjs.txt/.ts.txt/.tsx.txt so they stay source assets rather than
+repository application modules. Imports display the intended filename and language. Content tests
+parse their syntax, validate JSONC configs, resolve displayed CSS imports, and copy complete scripts
+unchanged to executable filenames before running first-use workflows.
+
+Rule data has a separate owner: import catalog facts from `@cssdoc/rules` and descriptions/fixtures
+from `@cssdoc/rules/docs` through build-time data loaders. Render consumer/config context with each
+fixture, and improve explanations in the rules package rather than copying them into Markdown.
+Release tooling freezes both snippets and data, so historical pages don't read current inputs.
+
+Public TSDoc documents accepted inputs, defaults, returned outcomes, effects/errors, and useful
+examples. Private comments can be shorter: explain consequential assumptions, source units,
+ownership, ordering, and lifecycle rather than restating local types. Keep internals out of API
+navigation. TypeDoc validates named declarations; `api-comments.test.mjs` checks public class/interface
+members separately from inferred catalog data cells, whose explanations belong to the rule data.
+Generated Webref declarations get their comments from `scripts/sync-webref.mts`.
+
+The 1.0 rewrite covers 16 task guides and focused authoring/project/specification references. The
+27-package API directory and public subpaths are generated at build time. Imported-example tests
+exercise configuration schemas, first-run parsing, single-source/project Markdown builds, and
+HTML/JSON/digest/generator output. Preserve old page anchors when splitting topics.
+
+When no preview is registered yet, the ordinary site build intentionally omits `next/`. Check the
+preview using an isolated copy prepared with the release tooling; don't manually promote the
+registry or rewrite historical snapshots just to preview content. Registry availability of beta
+install commands remains a publication-time check; local tests use built workspace packages.

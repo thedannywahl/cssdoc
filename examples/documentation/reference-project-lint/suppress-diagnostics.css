@@ -4,8 +4,7 @@
 }
 
 .button--quiet {
-  /* [!code warning] */
-  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */ /* [!code warning] */
-  /* has no @modifier description. */ /* [!code warning] */
+  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */
+  /* has no @modifier description. */
   background: transparent;
 }

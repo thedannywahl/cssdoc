@@ -24,7 +24,7 @@ CSS after its comment, through the next record comment, including its enclosing 
 
 Create `inspect.mjs` next to `button.css`:
 
-<<< ../../../examples/documentation/guide-getting-started/parse-it.mjs{js}
+<<< ../../../examples/documentation/guide-getting-started/parse-it.mjs.txt{js}
 
 Run it:
 

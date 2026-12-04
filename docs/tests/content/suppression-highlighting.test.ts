@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { createMarkdownRenderer } from "vitepress";
+import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import cssdocGrammar from "../../../syntaxes/cssdoc/tmlanguage/src/index.ts";
 
@@ -29,4 +29,17 @@ test("highlights suppression directives and rules without highlighting reasons o
   expect(color("- reason")).not.toBe(color("undocumented-surface"));
   expect(html).toContain("prose cssdoc-disable missing-summary");
   expect(html).not.toContain('">cssdoc-disable</span>');
+});
+
+test("renders imported lint examples with the site's diagnostic decorations", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { fileURLToPath } = await import("node:url");
+  const { markdown: options } = await import("../../.vitepress/config/markdown.ts");
+  const docs = fileURLToPath(new URL("../../", import.meta.url));
+  const file = fileURLToPath(new URL("../../next/reference/project/lint.md", import.meta.url));
+  disposeMdItInstance();
+  const renderer = await createMarkdownRenderer(docs, options);
+  const html = await renderer.renderAsync(readFileSync(file, "utf8"), { path: file });
+  expect(html).toContain("cssdoc-example-warning");
+  expect(html).toContain("cssdoc-example-error");
 });

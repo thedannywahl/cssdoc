@@ -41,7 +41,7 @@ file must retain doc comments, and cssdoc lint uses that same project source.
 
 Call `emitCssApi` from a build script to pass Markdown rendering hooks such as `resolveToken`:
 
-<<< ../../../../examples/documentation/guide-publish-publish-with-typedoc/emit-programmatically.ts{ts}
+<<< ../../../../examples/documentation/guide-publish-publish-with-typedoc/emit-programmatically.ts.txt{ts}
 
 `emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
 and destinations. For a single source, pass its text as `css` and its portable path as `sourceKey`.

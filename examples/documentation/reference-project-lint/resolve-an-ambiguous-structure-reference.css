@@ -10,16 +10,16 @@
   display: flex;
 }
 
-/** @component badge */ /* [!code warning] */
-/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */ /* [!code warning] */
-/* across kinds (component, utility); use typed structure refs like @component badge. */ /* [!code warning] */
+/** @component badge */
+/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */
+/* across kinds (component, utility); use typed structure refs like @component badge. */
 .badge {
   display: inline-block;
 }
 
-/** @utility badge */ /* [!code warning] */
-/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */ /* [!code warning] */
-/* across kinds (component, utility); use typed structure refs like @component badge. */ /* [!code warning] */
+/** @utility badge */
+/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */
+/* across kinds (component, utility); use typed structure refs like @component badge. */
 .badge-utility {
   font-weight: bold;
 }

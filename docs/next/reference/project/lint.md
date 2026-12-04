@@ -61,7 +61,6 @@ and flags `button--loud`.
 
 <<< ../../../../examples/button/button.css#component{css} [button.css]
 
-<!-- prettier-ignore -->
 <<< ../../../../examples/documentation/reference-project-lint/class-usage.html{html diagnostic-warning="button--loud"} [index.html]
 
 :::
@@ -71,7 +70,6 @@ and flags `button--loud`.
 If a component and a utility share the ID `badge`, cssdoc reports
 [`ambiguous-reference`](#ambiguous-reference) for the untyped `@badge` reference:
 
-<!-- prettier-ignore -->
 <<< ../../../../examples/documentation/reference-project-lint/resolve-an-ambiguous-structure-reference.css{css diagnostic-warning="@badge" invalid=ambiguous-reference,duplicate-record-id-cross-kind}
 
 Use `@component badge {}` inside the structure tree to select the component. The shared ID still
@@ -93,7 +91,6 @@ length. Replacing the fallback `red` with `0.5rem` clears
 
 <<< ../../../../examples/documentation/reference-project-lint/registered-custom-properties.jsonc{jsonc} [cssdoc.jsonc]
 
-<!-- prettier-ignore -->
 <<< ../../../../examples/documentation/reference-project-lint/registered-custom-properties-2.css{css diagnostic-error="var(--card-gap, red)" invalid=invalid-fallback-value} [card.css]
 
 :::
@@ -115,7 +112,6 @@ directive with the suppressed example:
 
 ::: code-group
 
-<!-- prettier-ignore -->
 <<< ../../../../examples/documentation/reference-project-lint/suppress-diagnostics.css{css diagnostic-warning=".button--quiet" invalid=undocumented-surface} [Without suppression]
 
 <<< ../../../../examples/documentation/reference-project-lint/suppress-diagnostics-2.css{css} [With suppression]
