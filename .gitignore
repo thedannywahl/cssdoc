@@ -35,3 +35,4 @@ coverage/
 .pnpm-store/
 **/.probe/
 *-probe*
+*-lint-check-*
