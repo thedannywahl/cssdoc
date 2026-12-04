@@ -15,6 +15,7 @@ import { stripDot } from "./selector-matching.ts";
 export interface RecordModelContext {
   siblingIndex: CssDocIndex;
   referenceLookup: ReferenceLookup;
+  effectLookup?: ReferenceLookup;
   inheritance: ReadonlyMap<RecordInfo, InheritanceResolution>;
   membership: {
     conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";

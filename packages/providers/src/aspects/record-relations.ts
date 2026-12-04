@@ -17,9 +17,10 @@ import {
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
-  type CssDocIndex,
   type NamedMemberOccurrence,
   type ReferenceLookup,
+  type ReferenceLookupScope,
+  type ReferenceSource,
   type RecordInfo,
   type SelectorMemberOccurrence,
 } from "@cssdoc/index";
@@ -341,7 +342,8 @@ function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] 
 }
 
 /** Builds source-backed selector occurrences for effect target resolution. */
-function effectLookup(index: CssDocIndex): ReferenceLookup {
+function effectSource(source: ReferenceSource): ReferenceSource {
+  const { index } = source;
   const occurrences = new Map<RecordInfo, SelectorMemberOccurrence[]>();
   const named = new Map<RecordInfo, NamedMemberOccurrence[]>();
   for (const info of index.records) {
@@ -375,19 +377,31 @@ function effectLookup(index: CssDocIndex): ReferenceLookup {
     ]);
   }
   return {
-    workspace: {
-      complete: true,
-      sources: [
-        {
-          index,
-          membersComplete: true,
-          namedMemberOccurrences: named,
-          selectorMembersComplete: true,
-          selectorMemberOccurrences: occurrences,
-        },
-      ],
-    },
+    ...source,
+    membersComplete: source.membersComplete ?? source.namedMemberOccurrences === undefined,
+    namedMemberOccurrences: source.namedMemberOccurrences ?? named,
+    selectorMembersComplete:
+      source.selectorMembersComplete ?? source.selectorMemberOccurrences === undefined,
+    selectorMemberOccurrences: source.selectorMemberOccurrences ?? occurrences,
   };
+}
+
+/** Adds effect occurrences without changing scope completeness or source provenance. */
+function effectScope(scope: ReferenceLookupScope): ReferenceLookupScope {
+  return { ...scope, sources: scope.sources.map(effectSource) };
+}
+
+/** Builds effect lookups once for each record-diagnostic context. */
+function effectLookup(context: RecordModelContext): ReferenceLookup {
+  if (context.effectLookup) return context.effectLookup;
+  const { workspace, providers } = context.referenceLookup;
+  context.effectLookup = {
+    workspace: effectScope(workspace),
+    ...(providers
+      ? { providers: new Map([...providers].map(([id, scope]) => [id, effectScope(scope)])) }
+      : {}),
+  };
+  return context.effectLookup;
 }
 
 /** Checks whether an otherwise matching structure node has indeterminate CSS backing. */
@@ -504,7 +518,7 @@ export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext
     (tag) => tag.canonicalName === "affects" && tag.known && tag.enabled,
   );
   if (tags.length === 0) return [];
-  const lookup = effectLookup(context.siblingIndex);
+  const lookup = effectLookup(context);
   return tags.flatMap((tag) => {
     const header = parseAffectsHeader(tag.argument);
     if (!header) {

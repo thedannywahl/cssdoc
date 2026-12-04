@@ -586,6 +586,63 @@ test("@affects validates each authored target and retains its source line", () =
   expect(diagnostics.some(({ message }) => message.includes("provider(remote)"))).toBe(false);
 });
 
+test("@affects respects workspace and provider scope completeness", () => {
+  const index = createIndex(`/** @component card
+ * @affects modifier(.card--wide) -> missing, provider(ready)::component:remote#slot(label), provider(ready)::component:absent, provider(failed)::component:absent - Effects.
+ */
+.card {}
+.card--wide {}`);
+  const remote = createIndex(`/** @component remote
+ * @slot label - Label.
+ */
+.remote {}`);
+  const lookup = {
+    workspace: { complete: false, sources: [{ index }] },
+    providers: new Map([
+      ["ready", { complete: true, sources: [{ index: remote }] }],
+      ["failed", { complete: false, sources: [{ index: remote }] }],
+    ]),
+  };
+  const diagnostics = lintModel(
+    index,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    lookup,
+  ).filter((item) => item.tag === "affects");
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
+  expect(diagnostics[0].message).toContain("provider(ready)::component:absent");
+});
+
+test("@affects defers member diagnostics when supplied occurrence completeness is unknown", () => {
+  const index = createIndex(`/** @component card
+ * @affects modifier(.card--wide) -> card#slot(missing) - Effect.
+ */
+.card {}
+.card--wide {}`);
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [{ index, namedMemberOccurrences: new Map([[index.records[0], []]]) }],
+    },
+  };
+  const diagnostics = lintModel(
+    index,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    lookup,
+  ).filter((item) => item.tag === "affects");
+  expect(diagnostics).toEqual([]);
+});
+
 test("@affects resolves CSS-backed wrapper targets and reports missing ones", () => {
   const css = `/** @component card
  * @affects modifier(.card--wide) -> card#wrapper([data-slot=body]), card#wrapper(.missing) - Changes layout.
