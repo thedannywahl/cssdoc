@@ -47,3 +47,16 @@ test("resolves class ownership and masked sibling references", () => {
   expect(siblingComponentClass("prefix-button", current, project)).toBe("prefix-button");
   expect(siblingComponentClass("unrelated", current, project)).toBeUndefined();
 });
+
+test("selector lookup ignores noncomponent classes and sibling prefixes without a match", () => {
+  const project = createIndex(`/** @component card */ .prefix-card {}
+/** @component button */ .prefix-button {}`);
+  const current = createIndex("/** @component card */ .prefix-card {}");
+  const unprefixed = createIndex("/** @component card */ .card {}");
+
+  expect(baseComponentInSelector(".unknown > .child", 17, project)).toBeUndefined();
+  expect(siblingComponentClass("prefix-missing", current, project)).toBeUndefined();
+  expect(siblingComponentClass("button", unprefixed, project)).toBeUndefined();
+  expect(cssClassAttrSelectorAt("[class~='card']", 0)?.value).toBe("card");
+  expect(cssClassAttrSelectorAt('[class="card"]', 7)?.op).toBe("");
+});
