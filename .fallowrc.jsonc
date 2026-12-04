@@ -828,6 +828,7 @@
       "docs/scripts/retire-archived-playground.mts",
       "benchmarks/**",
       "docs/.vitepress/plugins/bundle-budget/index.ts",
+      "docs/.vitepress/plugins/local-search/index.ts",
       "docs/.vitepress/plugins/pantoken-theme/index.ts",
     ],
   },

@@ -17,6 +17,7 @@ import { currentSitemap, pageMetadata } from "./config/seo.ts";
 import { themeConfig } from "./config/theme.ts";
 import { latestDocsDir, versionsConfig } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.ts";
+import { splitLocalSearchIndex } from "./plugins/local-search/index.ts";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.ts";
 import { checkSiteBudget, oversizedPagesWarning, SITE_LIMIT } from "./plugins/site-budget/index.ts";
 import { docsVersionPath } from "./versions/version-registry.ts";
@@ -60,6 +61,7 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
     build: { cssCodeSplit: false },
     plugins: [
       banner(),
+      splitLocalSearchIndex(),
       docsBundleBudget(),
       pruneThemeBundle(),
       llmstxt({

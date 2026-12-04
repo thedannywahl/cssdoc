@@ -113,3 +113,8 @@ When no preview is registered yet, the ordinary site build intentionally omits `
 preview using an isolated copy prepared with the release tooling; don't manually promote the
 registry or rewrite historical snapshots just to preview content. Registry availability of beta
 install commands remains a publication-time check; local tests use built workspace packages.
+
+The local-search build adapter splits large serialized indexes into separate data chunks and
+reconstructs the exact original string before MiniSearch loads it. It preserves every indexed page,
+locale isolation, and the existing chunk budgets. No search fields or examples are dropped to fit
+a limit. Tests verify reconstruction, Unicode boundaries, unchanged small/SSR inputs, and budgets.

@@ -2,6 +2,8 @@ import { gzipSync } from "node:zlib";
 
 import type { Plugin } from "vite-plus";
 
+import { searchPartChunkName } from "../local-search/index.ts";
+
 /**
  * Default compressed and uncompressed limits for ordinary client chunks. The raw limit leaves room
  * for the workspace playground, which bundles the shared rule catalog (about 530 KB raw).
@@ -28,7 +30,8 @@ const payloadBudgets = [
   },
   {
     name: "local search index",
-    matches: (id: string) => id.startsWith("/@localSearchIndex"),
+    matches: (id: string) =>
+      id.startsWith("/@localSearchIndex") || searchPartChunkName(id) !== undefined,
     bytes: 1_800_000,
     gzipBytes: 360_000,
   },
@@ -58,6 +61,8 @@ const payloadBudgets = [
 
 /** Keeps frozen runtime modules separate as well as splitting live package dependencies. */
 function dependencyChunkName(id: string): string | null {
+  const searchPart = searchPartChunkName(id);
+  if (searchPart !== undefined) return searchPart;
   const release = id.split("/releases/")[1]?.split("/playground/dist/");
   if (release?.length === 2) return `cssdoc-${release[0]}-${release[1]}`;
   const dependency = id.split("/node_modules/").at(-1);
