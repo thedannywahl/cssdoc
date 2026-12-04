@@ -105,7 +105,7 @@ export interface RenderEntryOptions {
     /** URL of the member's page, when known. */
     href?: string;
   }>;
-  /** Reorder (or drop) the `##` sections; defaults to {@link DEFAULT_SECTION_ORDER}. */
+  /** Reorder (or drop) the `##` sections; defaults to the standard section order. */
   sectionOrder?: readonly SectionKey[];
   /**
    * Emit the `## Annotations` section. Defaults to `true`; private content is filtered separately.
