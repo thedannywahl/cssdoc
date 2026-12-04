@@ -24,6 +24,12 @@ import {
 } from "../src/index.ts";
 import { preflightOutputDestinations } from "../src/output.ts";
 
+test("member keys distinguish unnamed members from named members, including colons in IDs", () => {
+  expect(memberKey("condition")).toBe("condition");
+  expect(memberKey("condition", "")).toBe("condition");
+  expect(memberKey("condition", "media:(hover: hover)")).toBe("condition:media:(hover: hover)");
+});
+
 test("output collisions identify records and sources and suggest distinct destinations", () => {
   const first = createIndex("/** @component duplicate */ .first {}", { file: "first.css" });
   const second = createIndex("/** @component duplicate */ .second {}", { file: "second.css" });
