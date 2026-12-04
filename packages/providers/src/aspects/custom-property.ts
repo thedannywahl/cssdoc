@@ -98,6 +98,25 @@ function propertyValueDiagnostic(
   });
 }
 
+/** Validates a custom property's fallback against its declared syntax. */
+function fallbackDiagnostic(usage: PropertyUsage, index: CssDocIndex): Diagnostic | undefined {
+  if (!usage.fallback) return undefined;
+  const found = findProperty(index, usage.name);
+  if (!found) return undefined;
+  const property = found.record.entry.cssPropertiesDeclared.at(found.index);
+  if (!property) return undefined;
+  const syntax = propertySyntax(property, found.record);
+  if (!syntax) return undefined;
+  const match = matchesSyntax(syntax, usage.fallback);
+  if (match.skipped || match.ok) return undefined;
+  return warn({
+    aspect: "custom-property",
+    rule: "invalid-fallback-value",
+    message: `${codeSpan(`var${PAREN_OPEN_CHAR}${usage.name}, …${PAREN_CLOSE_CHAR}`)} fallback ${codeSpan(usage.fallback)} doesn't match the declared syntax ${codeSpan(syntax)}.`,
+    span: usage.loc,
+  });
+}
+
 /** Providers for custom property documentation and usage. */
 export const customProperty = {
   /** Author-side: registered initial values must match their syntax. */
@@ -145,26 +164,8 @@ export const customProperty = {
   /** Check a property reference's fallback and, when configured, whether its name is known. */
   propertyUsage(usage: PropertyUsage, index: CssDocIndex, options: UsageOptions): Diagnostic[] {
     const out: Diagnostic[] = [];
-    // A `var(--x, fallback)` fallback must match --x's declared syntax.
-    if (usage.fallback) {
-      const found = findProperty(index, usage.name);
-      const property = found?.record.entry.cssPropertiesDeclared[found.index];
-      const syntax =
-        property && found !== undefined ? propertySyntax(property, found.record) : undefined;
-      if (syntax) {
-        const m = matchesSyntax(syntax, usage.fallback);
-        if (!m.skipped && !m.ok) {
-          out.push(
-            warn({
-              aspect: "custom-property",
-              rule: "invalid-fallback-value",
-              message: `${codeSpan(`var${PAREN_OPEN_CHAR}${usage.name}, …${PAREN_CLOSE_CHAR}`)} fallback ${codeSpan(usage.fallback)} doesn't match the declared syntax ${codeSpan(syntax)}.`,
-              span: usage.loc,
-            }),
-          );
-        }
-      }
-    }
+    const fallback = fallbackDiagnostic(usage, index);
+    if (fallback) out.push(fallback);
     // Unknown custom property, checked only inside the project's own namespaces.
     if (
       options.propertyNamespaces?.some((namespace) =>
