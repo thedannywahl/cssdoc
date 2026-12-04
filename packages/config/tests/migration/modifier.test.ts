@@ -165,6 +165,45 @@ test("migrates a legacy inline effect targeting a documented state", () => {
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
+test("migrates a legacy inline effect targeting a documented part", () => {
+  const source = `/** @component table
+ * @modifier .table--stacked - @affects cell.label
+ */
+.table--stacked {}
+/** @component cell
+ * @part .label - Label.
+ */
+.cell .label {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "table.css",
+  });
+
+  expect(result.content).toContain("@affects modifier(.table--stacked) -> cell#part(.label)");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
+test.each(["cell", "missing.label", "cell.missing"])(
+  "leaves an unresolved legacy effect target %s for review",
+  (target) => {
+    const source = `/** @component table
+ * @modifier .table--stacked - @affects ${target}
+ */
+.table--stacked {}
+/** @component cell */ .cell {}`;
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "table.css",
+    });
+
+    expect(result.content).toBe(source);
+    expect(result.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+    });
+  },
+);
+
 test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
   const source =
     "/** @component button - Button.\n * @modifier .button--busy {@global} - @interaction is prose.\n */\n.button--busy {}";
