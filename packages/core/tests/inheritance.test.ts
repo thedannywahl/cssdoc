@@ -35,6 +35,92 @@ test("inherits descriptions only for uniquely matching canonical surfaces", () =
   ).toBeUndefined();
 });
 
+test("inherits prose for matching CSS surface kinds without creating missing surfaces", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.modifiers = [{ name: "shared", prop: "shared", description: "Modifier." }];
+  child.modifiers = [{ name: "shared", prop: "shared" }];
+  base.states = [{ name: "disabled", kind: "pseudo-class", description: "State." }];
+  child.states = [{ name: "disabled", kind: "pseudo-class" }];
+  base.shadowParts = [{ name: "thumb", description: "Shadow part." }];
+  child.shadowParts = [{ name: "thumb" }];
+  base.pseudoElements = [{ name: "before", description: "Pseudo." }];
+  child.pseudoElements = [{ name: "before" }];
+  base.cssPropertiesConsumed = [{ name: "--color", description: "Token." }];
+  child.cssPropertiesConsumed = [{ name: "--color" }];
+  base.functions = [{ name: "--mix", parameters: [], description: "Function." }];
+  child.functions = [{ name: "--mix", parameters: [] }];
+  base.animations = [{ name: "fade", description: "Animation." }];
+  child.animations = [{ name: "fade" }];
+  base.layers = [{ name: "theme.dark", description: "Layer." }];
+  child.layers = [{ name: "theme.dark" }];
+  base.scopes = [{ prelude: "(.card)", description: "Scope." }];
+  child.scopes = [{ prelude: "(.card)" }];
+  base.conditions = [
+    { type: "supports", query: "(display: grid)", description: "Supports." },
+    {
+      type: "container",
+      containerName: "sidebar",
+      query: "(width > 1px)",
+      description: "Container.",
+    },
+  ];
+  child.conditions = [
+    { type: "supports", query: "(display: grid)" },
+    { type: "container", containerName: "sidebar", query: "(width > 1px)" },
+  ];
+
+  const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect([
+    merged.modifiers[0].description,
+    merged.states[0].description,
+    merged.shadowParts[0].description,
+    merged.pseudoElements[0].description,
+    merged.cssPropertiesConsumed[0].description,
+    merged.functions[0].description,
+    merged.animations[0].description,
+    merged.layers[0].description,
+    merged.scopes[0].description,
+    ...merged.conditions.map(({ description }) => description),
+  ]).toEqual([
+    "Modifier.",
+    "State.",
+    "Shadow part.",
+    "Pseudo.",
+    "Token.",
+    "Function.",
+    "Animation.",
+    "Layer.",
+    "Scope.",
+    "Supports.",
+    "Container.",
+  ]);
+});
+
+test("inherits part modifier prose only through a uniquely matching part", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "label",
+      modifiers: [{ name: "label--large", prop: "large", description: "Large label." }],
+    },
+  ];
+  child.parts = [{ name: "label", modifiers: [{ name: "label--large", prop: "large" }] }];
+  const config = new CssDocConfiguration();
+
+  expect(mergeInheritedEntry(child, base, config).parts[0].modifiers?.[0].description).toBe(
+    "Large label.",
+  );
+
+  base.parts.push({ name: "label", modifiers: [] });
+
+  expect(
+    mergeInheritedEntry(child, base, config).parts[0].modifiers?.[0].description,
+  ).toBeUndefined();
+});
+
 test("inherits authored prose without creating child CSS surfaces", () => {
   const entries = parseCssDocs(`/** @component base
  * @part .label - Label description.
