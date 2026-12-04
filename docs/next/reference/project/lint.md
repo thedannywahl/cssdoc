@@ -22,6 +22,7 @@ also need project settings, such as a naming convention or custom-property names
       <tr>
         <th scope="col">Rule</th>
         <th scope="col">Default</th>
+        <th scope="col">Applies to</th>
         <th scope="col">Triggers when</th>
       </tr>
     </thead>
@@ -29,6 +30,7 @@ also need project settings, such as a naming convention or custom-property names
       <tr v-for="rule in group.rules" :key="rule.name" :id="rule.name">
         <th scope="row"><code>{{ rule.name }}</code></th>
         <td><Badge :type="severityBadge[rule.severity]" :text="rule.severity" /></td>
+        <td>{{ rule.applicability }}</td>
         <td v-html="rule.descriptionHtml" />
       </tr>
     </tbody>

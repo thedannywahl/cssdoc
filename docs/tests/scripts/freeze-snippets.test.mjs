@@ -132,3 +132,16 @@ test("rejects VitePress Markdown includes, which would read the working tree", a
     }
   });
 });
+
+test("freezes expected diagnostic metadata for imported invalid examples", async () => {
+  await withRenderer((renderer, directory) => {
+    const page = join(directory, "page.md");
+    writeFileSync(join(directory, "invalid.css"), "/** @component card */\n.card {}\n");
+    const frozen = freezeSnippets(renderer, page, "<<< ./invalid.css{css invalid=missing-summary}");
+    expect(frozen).toContain("invalid=missing-summary");
+    expect(frozen).toContain(".card {}");
+    expect(() => freezeSnippets(renderer, page, "<<< ./missing.css")).toThrow(
+      "Code snippet path not found",
+    );
+  });
+});

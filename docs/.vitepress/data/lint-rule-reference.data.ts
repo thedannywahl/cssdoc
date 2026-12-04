@@ -7,6 +7,8 @@ import { createMarkdownRenderer } from "vitepress";
 interface LintRuleReferenceRow {
   name: RuleId;
   severity: RuleSeverity;
+  /** Whether this check applies to stylesheet authoring, consumer usage, or both. */
+  applicability: "authoring" | "usage" | "both";
   descriptionHtml: string;
   /** Highlighted passing and failing examples. */
   examplesHtml: string;
@@ -69,6 +71,7 @@ const loader = {
               {
                 name,
                 severity: RULE_CATALOG[name].severity,
+                applicability: RULE_CATALOG[name].applicability,
                 descriptionHtml: inline.renderInline(RULE_DOCS[name].description),
                 examplesHtml: await blocks.renderAsync(examplesMarkdown(name)),
               },

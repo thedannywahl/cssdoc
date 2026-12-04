@@ -9,10 +9,14 @@ import { WHITESPACE_RUN } from "@cssdoc/regex";
 import { MarkdownExit } from "markdown-exit";
 import { parse } from "postcss";
 import { expect, test } from "vite-plus/test";
+import { createMarkdownRenderer } from "vitepress";
+
+import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 
 const root = fileURLToPath(new URL("../../next/", import.meta.url));
 const authorRules = new Set<string>(AUTHOR_RULE_NAMES);
 const markdown = new MarkdownExit();
+const snippets = createMarkdownRenderer(fileURLToPath(new URL("../../", import.meta.url)));
 
 function markdownFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true })
@@ -67,8 +71,8 @@ function checkSnippet(css: string, info: string, where: string): void {
   }
 }
 
-test.each(markdownFiles(root))("%s has valid CSS examples", (file) => {
-  const source = readFileSync(file, "utf8");
+test.each(markdownFiles(root))("%s has valid CSS examples", async (file) => {
+  const source = freezeSnippets(await snippets, file, readFileSync(file, "utf8"));
   const blocks = markdown
     .parse(source)
     .filter(
