@@ -67,6 +67,30 @@ const sidebarFor = (routes: Record<string, Item[]>, path: string): Item[] => {
   return key ? routes[key] : [];
 };
 
+function typedocEntryPoints(docs: string): string[] {
+  const config: unknown = JSON.parse(readFileSync(resolve(docs, "typedoc.json"), "utf8"));
+  if (
+    typeof config !== "object" ||
+    config === null ||
+    !("entryPoints" in config) ||
+    !Array.isArray(config.entryPoints) ||
+    !config.entryPoints.every((entry: unknown) => typeof entry === "string")
+  ) {
+    throw new TypeError("typedoc.json needs string entryPoints");
+  }
+  return config.entryPoints;
+}
+
+function packageExports(root: string, manifest: string): { name: string; exports: object } {
+  const pkg: unknown = JSON.parse(readFileSync(resolve(root, manifest), "utf8"));
+  if (typeof pkg !== "object" || pkg === null || !("name" in pkg) || typeof pkg.name !== "string") {
+    throw new TypeError(`${manifest} needs a package name`);
+  }
+  const exports =
+    "exports" in pkg && typeof pkg.exports === "object" && pkg.exports !== null ? pkg.exports : {};
+  return { name: pkg.name, exports };
+}
+
 describe("createSidebars guide navigation", () => {
   test("groups guides by task and keeps API and reference reachable", () => {
     const sidebar = sidebarFor(createSidebars(generated), "/guide/setup/config.html");
@@ -94,17 +118,7 @@ describe("TypeDoc sidebar links", () => {
   test("documents every public JavaScript subpath under its package name", () => {
     const docs = fileURLToPath(new URL("../../", import.meta.url));
     const root = resolve(docs, "..");
-    const config: unknown = JSON.parse(readFileSync(resolve(docs, "typedoc.json"), "utf8"));
-    if (
-      typeof config !== "object" ||
-      config === null ||
-      !("entryPoints" in config) ||
-      !Array.isArray(config.entryPoints) ||
-      !config.entryPoints.every((entry: unknown) => typeof entry === "string")
-    ) {
-      throw new TypeError("typedoc.json needs string entryPoints");
-    }
-    const entryPoints: string[] = config.entryPoints;
+    const entryPoints = typedocEntryPoints(docs);
     const manifests = globSync(
       [
         "packages/*/package.json",
@@ -117,16 +131,7 @@ describe("TypeDoc sidebar links", () => {
       { cwd: root },
     );
     for (const manifest of manifests) {
-      const pkg: unknown = JSON.parse(readFileSync(resolve(root, manifest), "utf8"));
-      if (
-        typeof pkg !== "object" ||
-        pkg === null ||
-        !("name" in pkg) ||
-        typeof pkg.name !== "string"
-      ) {
-        throw new TypeError(`${manifest} needs a package name`);
-      }
-      if (!("exports" in pkg) || typeof pkg.exports !== "object" || pkg.exports === null) continue;
+      const pkg = packageExports(root, manifest);
       for (const [subpath, target] of Object.entries(pkg.exports)) {
         if (subpath === "." || typeof target !== "string" || !target.endsWith(".mjs")) continue;
         const source = resolve(root, manifest, "..", "src", `${subpath.slice(2)}.ts`);
