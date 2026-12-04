@@ -92,6 +92,13 @@ test("auto detects resolved reference and image-reference Markdown", () => {
   expect(missingImage.prose[0].mode).toBe("plain");
 });
 
+test("auto mode preserves code spans when an apparent inline tag crosses their boundary", () => {
+  const config = new CssDocConfiguration();
+  config.setProseSettings({ mode: "auto" });
+  const parsed = parseFullDocComment("@remarks - `{@link button` }", config);
+  expect(parsed.prose[0].mode).toBe("markdown");
+});
+
 test("inline scanner preserves UTF-16 ranges, escapes, nested targets, and incomplete tags", () => {
   const text = String.raw`😀 \{@link escaped} \\{@link source("a|b.css")::component:x | one\} two} {@link unfinished`;
   const tags = scanInlineTags(text);

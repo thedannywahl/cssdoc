@@ -242,7 +242,10 @@ function effectiveMode(
     "thematicBreak",
     "break",
   ]);
-  const tree = fromMarkdown(maskInlineTags(text, scanInlineTags(text, configuration)));
+  const code = markdownCodeRanges(text, configuration);
+  const tree = fromMarkdown(
+    maskInlineTags(text, scanInlineTagsOutsideCode(text, code, configuration)),
+  );
   const references = new Set<string>();
   const collectReferences = (node: unknown): void => {
     if (typeof node !== "object" || node === null) return;
