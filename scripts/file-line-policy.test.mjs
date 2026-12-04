@@ -54,6 +54,72 @@ test("derives ordered lint rules and rejects malformed file-length policy", () =
   expect(() => readFileLinePolicy(pathToFileURL(path))).toThrow("requires files, a reason");
 });
 
+test.each([
+  [null, "must contain health and rules objects"],
+  [{ health: {}, rules: { "complexity-file-lines": "off" } }, "must be warn or error"],
+  [
+    { health: { maxFileLines: 0 }, rules: { "complexity-file-lines": "error" } },
+    "positive integer",
+  ],
+  [
+    {
+      health: { maxFileLines: 10, thresholdOverrides: {} },
+      rules: { "complexity-file-lines": "error" },
+    },
+    "must be an array",
+  ],
+  [
+    {
+      health: { maxFileLines: 10, thresholdOverrides: [null] },
+      rules: { "complexity-file-lines": "error" },
+    },
+    "entry must be an object",
+  ],
+  [
+    {
+      health: {
+        maxFileLines: 10,
+        thresholdOverrides: [{ files: ["**/*.ts"], reason: "Tests", maxFileLines: -1 }],
+      },
+      rules: { "complexity-file-lines": "warn" },
+    },
+    "must be a nonnegative integer",
+  ],
+  [
+    {
+      health: {
+        maxFileLines: 10,
+        thresholdOverrides: [{ files: [], reason: "Tests", maxFileLines: 20 }],
+      },
+      rules: { "complexity-file-lines": "warn" },
+    },
+    "requires files, a reason",
+  ],
+  [
+    {
+      health: {
+        maxFileLines: 10,
+        thresholdOverrides: [
+          { files: ["**/*.ts"], functions: ["x"], reason: "Tests", maxFileLines: 20 },
+        ],
+      },
+      rules: { "complexity-file-lines": "warn" },
+    },
+    "requires files, a reason",
+  ],
+])("rejects malformed file-length policy", (config, message) => {
+  const { path } = fixture(config);
+
+  expect(() => readFileLinePolicy(pathToFileURL(path))).toThrow(message);
+});
+
+test("reports invalid JSONC instead of accepting a partial policy", () => {
+  const { path } = fixture({});
+  writeFileSync(path, '{"health":');
+
+  expect(() => readFileLinePolicy(pathToFileURL(path))).toThrow("Invalid Fallow configuration");
+});
+
 test("Fallow uses the last matching file threshold", () => {
   const config = {
     entry: ["index.ts"],
