@@ -219,14 +219,28 @@ test("keeps removed alias rule settings and flags them for review", () => {
     rules: { "alias-requires-canonical": "error" },
     overrides: [{ rules: { "alias-requires-canonical": "warn" } }],
   });
+
   expect(result.report.files[0]?.status).toBe("needs-review");
   const removed = result.report.files[0]?.issues.filter((issue) =>
     issue.reason.startsWith('"alias-requires-canonical" was removed'),
   );
   expect(removed).toHaveLength(2);
+  expect(result.report.files[0]?.issues).toHaveLength(2);
   for (const issue of removed ?? []) {
     expect(issue.code).toBe("ambiguous-rule-mapping");
     expect(issue.range).toBeDefined();
     expect(issue.reason).toContain("invalid-inline-tag");
   }
+});
+
+test("reports a removed rule once at its final location after earlier edits", () => {
+  const result = migrateConfigText(
+    '{ "render": { "sectionOrder": ["usage"] }, "rules": { "alias-requires-canonical": "warn" } }',
+    migrationOptions,
+  );
+  const issues = result.report.files[0]?.issues ?? [];
+  expect(issues).toHaveLength(1);
+  expect(result.content.slice(issues[0]?.range?.start, issues[0]?.range?.end)).toBe(
+    '"alias-requires-canonical"',
+  );
 });

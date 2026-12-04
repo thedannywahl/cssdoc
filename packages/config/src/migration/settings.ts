@@ -201,7 +201,6 @@ export function migrateRuleSettings(
       content = migrateExactRuleMap(content, value.rules, [...settingsPath, "rules"], path, issues);
     }
     content = migrateScopedRuleMap(content, value, settingsPath, path, issues);
-    reportRemovedRules(content, value, settingsPath, path, issues);
   }
   const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
   if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
@@ -209,6 +208,19 @@ export function migrateRuleSettings(
   content = migrateParserTagSettings(content, updated, path, issues);
   reportRemovedTagSettings(content, updated, path, issues);
   return content;
+}
+
+/** Reports retained removed-rule settings after all config edits have finished. */
+export function reportRemovedRuleSettings(
+  content: string,
+  path: string,
+  issues: CssDocConfigMigrationIssue[],
+): void {
+  const updated: unknown = parse(content, undefined, { allowTrailingComma: true });
+  if (!isRecord(updated)) throw new Error(`Cannot read migrated settings in ${path}.`);
+  for (const { value, path: settingsPath } of configSettingLayers(updated)) {
+    reportRemovedRules(content, value, settingsPath, path, issues);
+  }
 }
 
 /** Selects parser support and prose tag maps with their config paths. */

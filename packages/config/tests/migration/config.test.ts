@@ -146,7 +146,18 @@ test("reports a demo-only section for review without silently enabling all examp
   expect(demoIssue?.reason).toContain("without `examples`");
   expect(demoIssue?.range?.start).toBeTypeOf("number");
   expect(demoIssue?.range?.end).toBeTypeOf("number");
-  expect(issues.some((issue) => issue.code === "unsupported-config-setting")).toBe(true);
+  expect(issues).toHaveLength(1);
+});
+
+test("reports one demo issue when earlier section names are rewritten", () => {
+  const result = migrateConfigText(
+    '{ "render": { "sectionOrder": ["usage", "demo"] } }',
+    migrationOptions,
+  );
+  const issues = result.report.files[0]?.issues ?? [];
+  expect(issues).toHaveLength(1);
+  expect(issues[0]?.reason).toContain("without `examples`");
+  expect(result.content.slice(issues[0]?.range?.start, issues[0]?.range?.end)).toBe('"demo"');
 });
 
 test("merges demo and example sections once and reports changed relative placement", () => {

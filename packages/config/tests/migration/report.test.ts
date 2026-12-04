@@ -138,11 +138,8 @@ test("records author resolutions, refreshes remaining ranges, and retains other 
   );
   const file = first.report.files[0];
   const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
-  const demoSettingIssues =
-    file?.issues.filter((issue) => issue.reason.includes("render.sectionOrder.0")) ?? [];
   const settingIssue = file?.issues.find((issue) => issue.reason.includes("unknownSetting"));
   expect(demoIssue).toBeDefined();
-  expect(demoSettingIssues.length).toBeGreaterThan(0);
   expect(settingIssue).toBeDefined();
   if (file === undefined || demoIssue === undefined || settingIssue === undefined) {
     throw new Error("Missing migration fixture issues.");
@@ -150,7 +147,7 @@ test("records author resolutions, refreshes remaining ranges, and retains other 
 
   const reviewedContent = first.content.replace('"demo"', '"examples"');
   const settingStart = reviewedContent.indexOf('"unknownSetting"');
-  const resolvedIssueIds = [demoIssue.id, ...demoSettingIssues.map((issue) => issue.id)];
+  const resolvedIssueIds = [demoIssue.id];
   const issueRanges = Object.fromEntries(
     file.issues
       .filter((issue) => !resolvedIssueIds.includes(issue.id))

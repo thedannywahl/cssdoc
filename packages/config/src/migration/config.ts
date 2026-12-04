@@ -21,9 +21,10 @@ import {
   sha256,
   type CssDocConfigMigrationIssue,
   type CssDocConfigMigrationOptions,
+  type CssDocConfigMigrationRange,
   type CssDocConfigMigrationResult,
 } from "./report.ts";
-import { migrateRuleSettings } from "./settings.ts";
+import { migrateRuleSettings, reportRemovedRuleSettings } from "./settings.ts";
 
 /** Adds issues for settings that the target config schema cannot represent. */
 function validateMigratedConfig(
@@ -45,22 +46,55 @@ function reportUnsupportedConfigSchemaErrors(
   issues: CssDocConfigMigrationIssue[],
 ): void {
   for (const error of validateRawConfigSchema.errors ?? []) {
-    const location = validationPath(error);
-    const range = sourceRange(content, location);
-    const additionalProperty =
-      error.keyword === "additionalProperties" &&
-      isRecord(error.params) &&
-      typeof error.params.additionalProperty === "string";
-    const setting = location.length > 0 ? location.join(".") : "config";
-    issues.push(
-      migrationIssue(
-        path,
-        "unsupported-config-setting",
-        `${setting}: ${error.message ?? "is not supported by configVersion 1"}`,
-        additionalProperty ? (sourceKeyRange(content, location) ?? range) : range,
-      ),
-    );
+    const issue = schemaErrorIssue(content, path, issues, error);
+    if (issue) issues.push(issue);
   }
+}
+
+/** Maps one schema error unless a more specific migration issue already covers it. */
+function schemaErrorIssue(
+  content: string,
+  path: string,
+  issues: readonly CssDocConfigMigrationIssue[],
+  error: NonNullable<typeof validateRawConfigSchema.errors>[number],
+): CssDocConfigMigrationIssue | undefined {
+  const location = validationPath(error);
+  const range = sourceRange(content, location);
+  const additionalProperty =
+    error.keyword === "additionalProperties" &&
+    isRecord(error.params) &&
+    typeof error.params.additionalProperty === "string";
+  const setting = location.length > 0 ? location.join(".") : "config";
+  const issueRange = additionalProperty ? (sourceKeyRange(content, location) ?? range) : range;
+  if (issueRange && hasSpecificIssue(content, issueRange, setting, additionalProperty, issues)) {
+    return undefined;
+  }
+  return migrationIssue(
+    path,
+    "unsupported-config-setting",
+    `${setting}: ${error.message ?? "is not supported by configVersion 1"}`,
+    issueRange,
+  );
+}
+
+/** Avoids generic schema errors when an actionable issue already covers the same setting. */
+function hasSpecificIssue(
+  content: string,
+  range: CssDocConfigMigrationRange,
+  setting: string,
+  additionalProperty: boolean,
+  issues: readonly CssDocConfigMigrationIssue[],
+): boolean {
+  const isDemo =
+    setting.startsWith("render.sectionOrder.") &&
+    content.slice(range.start, range.end) === '"demo"';
+  return issues.some(
+    (issue) =>
+      issue.range?.start === range.start &&
+      issue.range.end === range.end &&
+      ((additionalProperty && issue.code === "ambiguous-rule-mapping") ||
+        (isDemo && issue.code === "ambiguous-legacy-syntax")),
+  );
 }
 
 /** Converts deterministic legacy section names without changing their order. */
@@ -77,15 +111,22 @@ function migrateSectionOrder(
   const order: unknown[] = render.sectionOrder;
   const demoIndex = order.indexOf("demo");
   const examplesIndex = order.indexOf("examples");
-  reportDemoSectionIssues(content, path, issues, demoIndex, examplesIndex);
   const sections = order.map((section) => migrateSectionName(section));
   const migrated =
     demoIndex === -1 || examplesIndex === -1
       ? sections
       : sections.filter((_, index) => order[index] !== "demo" || index === examplesIndex);
-  return migrated.some((section, index) => section !== order[index])
+  const result = migrated.some((section, index) => section !== order[index])
     ? setValue(content, ["render", "sectionOrder"], migrated)
     : content;
+  reportDemoSectionIssues(
+    examplesIndex === -1 ? result : content,
+    path,
+    issues,
+    demoIndex,
+    examplesIndex,
+  );
+  return result;
 }
 
 /** Converts retained legacy section names into their 1.0 remark-kind keys. */
@@ -230,6 +271,7 @@ function migrateUnversionedConfig(
     content = migrateStructureIgnore(content, value, options, changes);
   }
   content = migrateSectionOrder(content, path, issues);
+  reportRemovedRuleSettings(content, path, issues);
   validateMigratedConfig(content, path, issues);
   return content;
 }
