@@ -478,6 +478,9 @@ export const baseConfig: UserConfig = defineConfig({
       // Numeric comparison matchers can't replace lexicographic sortText comparisons.
       "vitest/prefer-comparison-matcher": "off",
       "vitest/prefer-expect-resolves": "warn",
+      // These inverse rules both belong to style; choose the dedicated single-call matcher.
+      "vitest/prefer-called-times": "off",
+      "vitest/prefer-called-once": "warn",
       "vitest/consistent-test-it": ["warn", { fn: "test", withinDescribe: "test" }],
       // Feature and grammar titles needn't mirror a function name or use one capitalization.
       "vitest/prefer-lowercase-title": "off",
