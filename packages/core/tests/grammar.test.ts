@@ -2,7 +2,15 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { parsePlainDocComment, recordNameOf, stripCommentFraming } from "../src/grammar.ts";
+import { requiredCapture } from "../src/grammar/captures.ts";
 import { parseAffectsHeader } from "../src/reference.ts";
+
+test("required grammar captures reject missing groups but accept empty captures", () => {
+  expect(requiredCapture("")).toBe("");
+  expect(() => requiredCapture(undefined)).toThrow(
+    "Required doc-grammar capture did not participate",
+  );
+});
 
 test("preserves Markdown list markers in unframed text", () => {
   expect(stripCommentFraming("@remarks - Details\n* item\n* other")).toBe(
