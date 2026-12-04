@@ -116,7 +116,10 @@ function preparedRelease(root: string) {
 export function publishRelease(root: string, mode?: string): void {
   const { version, channel, nextVersion } = preparedRelease(root);
   if (mode === "--metadata") {
-    console.log(`npm-tag=${channel.npmTag}\nprerelease=${Boolean(channel.prerelease)}`);
+    const deployDocs = Boolean(channel.prerelease) || nextVersion === undefined;
+    console.log(
+      `npm-tag=${channel.npmTag}\nprerelease=${Boolean(channel.prerelease)}\ndeploy-docs=${deployDocs}`,
+    );
     return;
   }
   if (mode !== undefined && mode !== "--dry-run" && mode !== "--sync-tags") {

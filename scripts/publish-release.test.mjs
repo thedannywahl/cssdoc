@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,8 +63,25 @@ test.each([
   const root = fixture(version, tag);
   const output = vi.spyOn(console, "log").mockReturnValue(undefined);
   publishRelease(root, "--metadata");
-  expect(output).toHaveBeenCalledWith(`npm-tag=${tag}\nprerelease=${prerelease}`);
+  expect(output).toHaveBeenCalledWith(`npm-tag=${tag}\nprerelease=${prerelease}\ndeploy-docs=true`);
   expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("stable releases preserve an unrelated preview by deferring the docs deployment", () => {
+  const root = fixture("0.20.2", "latest");
+  writeFileSync(
+    join(root, "release-channel.json"),
+    JSON.stringify({ version: "0.20.2", npmTag: "latest", nextVersion: "1.0.0-beta.1" }),
+  );
+  const output = vi.spyOn(console, "log").mockReturnValue(undefined);
+  publishRelease(root, "--metadata");
+  expect(output).toHaveBeenCalledWith("npm-tag=latest\nprerelease=false\ndeploy-docs=false");
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  expect(workflow).toContain("deploy-docs: ${{ steps.release.outputs.deploy-docs }}");
+  expect(workflow).toContain("if: ${{ needs.publish.outputs.deploy-docs == 'true' }}");
 });
 
 test("rejects unprepared channels, tag mismatches, and unsafe npm channels before publication", () => {

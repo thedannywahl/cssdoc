@@ -68,7 +68,9 @@ Its leading comment marks it as release-managed and is retained on every update:
   published. Promotion removes the previous current version's playground page and links when it
   becomes an archive.
 - **Stable patch:** update the current line without adding another switcher entry. A newer preview
-  and its npm `next` tag remain unchanged.
+  and its npm `next` tag remain unchanged. When a newer preview exists, the release skips the docs
+  deployment to avoid replacing preview pages with the release branch's older sources. After
+  integrating the patched current snapshot into `main`, run the Deploy docs workflow from `main`.
 - **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
   first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and
   `1.0.0-rc.1` to `rc`. CI also moves npm's `next` tag to that release on every public package.

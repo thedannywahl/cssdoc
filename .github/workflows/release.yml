@@ -21,6 +21,7 @@ jobs:
       id-token: write
     outputs:
       prerelease: ${{ steps.release.outputs.prerelease }}
+      deploy-docs: ${{ steps.release.outputs.deploy-docs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -69,6 +70,7 @@ jobs:
   # publish (below) never blocks it.
   docs:
     needs: publish
+    if: ${{ needs.publish.outputs.deploy-docs == 'true' }}
     permissions:
       contents: read
       pages: write
