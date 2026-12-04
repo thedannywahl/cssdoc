@@ -30,10 +30,17 @@ Checks for registered custom-property values follow current CSS specifications. 
 substitution functions such as `var()` and `env()` are skipped because their result isn't known
 statically.
 
+```markdown-vue
+{{ buttonMarkdown }}
+```
+
 <details>
 <summary>Show the generated Markdown</summary>
 
-<pre><code>{{ buttonMarkdown }}</code></pre>
+```markdown-vue
+{{ buttonMarkdown }}
+```
+
 </details>
 
 ## Next steps
