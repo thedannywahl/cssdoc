@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -90,6 +90,51 @@ describe("createSidebars guide navigation", () => {
 });
 
 describe("TypeDoc sidebar links", () => {
+  test("documents every public JavaScript subpath under its package name", () => {
+    const docs = fileURLToPath(new URL("../../", import.meta.url));
+    const root = resolve(docs, "..");
+    const config: unknown = JSON.parse(readFileSync(resolve(docs, "typedoc.json"), "utf8"));
+    if (
+      typeof config !== "object" ||
+      config === null ||
+      !("entryPoints" in config) ||
+      !Array.isArray(config.entryPoints) ||
+      !config.entryPoints.every((entry: unknown) => typeof entry === "string")
+    ) {
+      throw new TypeError("typedoc.json needs string entryPoints");
+    }
+    const entryPoints: string[] = config.entryPoints;
+    const manifests = globSync(
+      [
+        "packages/*/package.json",
+        "emitters/*/package.json",
+        "generators/*/package.json",
+        "plugins/*/package.json",
+        "syntaxes/*/*/package.json",
+        "servers/language-server/package.json",
+      ],
+      { cwd: root },
+    );
+    for (const manifest of manifests) {
+      const pkg: unknown = JSON.parse(readFileSync(resolve(root, manifest), "utf8"));
+      if (
+        typeof pkg !== "object" ||
+        pkg === null ||
+        !("name" in pkg) ||
+        typeof pkg.name !== "string"
+      ) {
+        throw new TypeError(`${manifest} needs a package name`);
+      }
+      if (!("exports" in pkg) || typeof pkg.exports !== "object" || pkg.exports === null) continue;
+      for (const [subpath, target] of Object.entries(pkg.exports)) {
+        if (subpath === "." || typeof target !== "string" || !target.endsWith(".mjs")) continue;
+        const source = resolve(root, manifest, "..", "src", `${subpath.slice(2)}.ts`);
+        expect(entryPoints.map((entry) => resolve(docs, entry))).toContain(source);
+        expect(readFileSync(source, "utf8")).toContain(`@module \\${pkg.name}/${subpath.slice(2)}`);
+      }
+    }
+  });
+
   test("are rooted at the version, so the versioned base isn't applied twice", () => {
     const docs = fileURLToPath(new URL("../../", import.meta.url));
     const config: unknown = JSON.parse(readFileSync(resolve(docs, "typedoc.json"), "utf8"));

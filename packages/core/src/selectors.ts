@@ -1,4 +1,8 @@
-/** CSS selector and query identity normalization. */
+/**
+ * CSS selector and query identity normalization.
+ *
+ * @module \@cssdoc/core/selectors
+ */
 export {
   asciiLower,
   explicitModifierTarget,

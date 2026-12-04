@@ -1,3 +1,4 @@
+/** @module \@cssdoc/rules/docs */
 import type { RuleId } from "./catalog.ts";
 import { DIRECTIVES } from "./definitions/directives.ts";
 import { DOC_COMMENTS } from "./definitions/doc-comments.ts";

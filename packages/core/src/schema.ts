@@ -2,7 +2,7 @@
  * Runtime definitions of the documentation model. JSON Schema exports are generated from these
  * ArkType definitions; lightweight consumers use the static exports from `@cssdoc/core/lite`.
  *
- * @module
+ * @module \@cssdoc/core/schema
  */
 
 import { ArkErrors, type JsonSchema, scope, type } from "arktype";

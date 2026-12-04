@@ -1,4 +1,8 @@
-/** Markdown-aware prose interpretation without a CSS parser. */
+/**
+ * Markdown-aware prose interpretation without a CSS parser.
+ *
+ * @module \@cssdoc/core/prose
+ */
 export {
   escapedInlineOpenerRanges,
   markdownCodeRanges,

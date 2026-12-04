@@ -8,7 +8,15 @@
     "../generators/*/src/index.ts",
     "../plugins/*/src/index.ts",
     "../syntaxes/*/*/src/index.ts",
-    "../servers/language-server/src/index.ts"
+    "../servers/language-server/src/index.ts",
+    "../packages/config/src/migrate.ts",
+    "../packages/core/src/lite.ts",
+    "../packages/core/src/prose.ts",
+    "../packages/core/src/schema.ts",
+    "../packages/core/src/selectors.ts",
+    "../packages/index/src/output.ts",
+    "../packages/providers/src/highlighting.ts",
+    "../packages/rules/src/docs.ts"
   ],
   "tsconfig": "tsconfig.typedoc.json",
   "out": "next/api/packages",

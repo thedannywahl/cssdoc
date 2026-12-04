@@ -1,12 +1,12 @@
 /**
  * `@cssdoc/core/lite` — the parse-free surface of `@cssdoc/core`: the model, the doc-comment grammar,
  * the tag configuration, the modifier matcher, and helpers like {@link toJson} / {@link toMermaid} — but
- * NOT {@link parseCssDocs}, the one export that needs a CSS parser (postcss).
+ * NOT `parseCssDocs`, the one export that needs a CSS parser (postcss).
  *
  * Import from here to use cssdoc in a browser bundle without linking postcss. (The main `@cssdoc/core`
- * entry statically imports postcss for {@link parseCssDocs}, so importing from it can still bundle postcss
+ * entry statically imports postcss for `parseCssDocs`, so importing from it can still bundle postcss
  * even when only parse-free names are used.) When you do need to parse CSS, use `@cssdoc/core`'s
- * {@link parseCssDocs}, or inject your own parser via `ParseOptions.parse` (e.g. `@cssdoc/dialects`'s
+ * `parseCssDocs`, or inject your own parser via `ParseOptions.parse` (e.g. `@cssdoc/dialects`'s
  * `resolveParser`).
  *
  * @module \@cssdoc/core/lite

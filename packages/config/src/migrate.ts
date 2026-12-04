@@ -1,4 +1,8 @@
-/** Migration APIs are separate so config consumers don't load migration tooling. */
+/**
+ * Migration APIs are separate so config consumers don't load migration tooling.
+ *
+ * @module \@cssdoc/config/migrate
+ */
 export { migrateConfigText } from "./migration/config.ts";
 export { migrateCssDocDirectivesText } from "./migration.ts";
 export { migrateCssDocHostConfigText } from "./migration/host.ts";

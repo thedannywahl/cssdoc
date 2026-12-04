@@ -1,3 +1,4 @@
+/** @module \@cssdoc/providers/highlighting */
 import {
   CssDocConfiguration,
   blockSourceRange,
