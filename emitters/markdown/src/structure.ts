@@ -18,7 +18,7 @@ import { escProse, safeMarkdownBlock } from "./prose.ts";
 
 interface StructureOptions {
   resolveComponent?: (className: string) => { name: string; href: string } | undefined;
-  members?: ReadonlyArray<{ name: string; href: string }>;
+  members?: ReadonlyArray<{ name: string; href?: string }>;
   structureView?: "text" | "diagram" | "both";
   structureVariantView?: "diagram" | "sections";
 }
@@ -301,12 +301,16 @@ function subcomponentSection(
   options: StructureOptions,
   fragments: Record<string, string[]>,
 ): void {
-  const membersByName = new Map(structuralSubs.map((s) => [s.name, s]));
+  const membersByName = new Map<string, { name: string; href?: string }>(
+    structuralSubs.map((s) => [s.name, s]),
+  );
   for (const m of options.members ?? []) membersByName.set(m.name, m);
   if (membersByName.size > 0) {
     fragments.subcomponents.push("## Subcomponents", "");
     for (const s of [...membersByName.values()].toSorted((a, b) => a.name.localeCompare(b.name))) {
-      fragments.subcomponents.push(`- [${escProse(s.name)}](${s.href})`);
+      fragments.subcomponents.push(
+        s.href ? `- [${escProse(s.name)}](${s.href})` : `- ${escProse(s.name)}`,
+      );
     }
     fragments.subcomponents.push("");
   }

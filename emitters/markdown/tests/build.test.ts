@@ -579,8 +579,31 @@ test("does not duplicate a member declared from both sides", () => {
       outDir,
       baseHref: "/api/",
     });
+
     const page = readFileSync(join(outDir, "panel.md"), "utf8");
     expect(page.match(/\[tab\]\(\/api\/tab\.md\)/gu)).toHaveLength(1);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("links declared members only when their generated destination is known", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-members-destination-"));
+  try {
+    buildCssApi({
+      css: `/** @component panel
+ * @member component:tab, missing
+ */ .panel {}
+/** @component tab */ .tab {}`,
+      sourceKey: "fixture.css",
+      outDir,
+      baseHref: "/api/",
+      destinations: { tab: "widgets/tab" },
+    });
+    const page = readFileSync(join(outDir, "panel.md"), "utf8");
+    expect(page).toContain("- [tab](/api/widgets/tab.md)");
+    expect(page).toContain("- missing");
+    expect(page).not.toContain("missing.md");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

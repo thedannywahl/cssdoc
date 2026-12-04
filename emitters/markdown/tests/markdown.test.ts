@@ -673,7 +673,8 @@ test("renders Usage (with importSnippet), Browser support, and Related sections"
   expect(md).toContain("Uses `@scope`; needs a recent browser.");
   expect(md).toContain("Anchor positioning is progressively enhanced.");
   expect(md).toContain("## Related");
-  expect(md).toContain("- [button](./button.md) — The action inside a card.");
+  expect(md).toContain("- `button` — The action inside a card.");
+  expect(md).not.toContain("./button.md");
 });
 
 test("resolveSource adds a Source link to the meta line", () => {

@@ -134,7 +134,7 @@ export interface RenderEntryOptions {
    * alongside any authored `@usage` prose (e.g. the `@import` line and class-prefix convention).
    */
   importSnippet?: (entry: CssDocEntry) => string | undefined;
-  /** Base href for `@related` cross-links (defaults to `./`). Set to `""` to render names without links. */
+  /** Base href for resolved cross-links (defaults to `./`). Set to `""` to render related names without links. */
   baseHref?: string;
   /**
    * Resolve a bare class name to the component whose base class it is (for `@structure` sibling
@@ -158,8 +158,8 @@ export interface RenderEntryOptions {
   members?: ReadonlyArray<{
     /** Member record name. */
     name: string;
-    /** URL of the member's page. */
-    href: string;
+    /** URL of the member's page, when known. */
+    href?: string;
   }>;
   /** Reorder (or drop) the `##` sections; defaults to {@link DEFAULT_SECTION_ORDER}. */
   sectionOrder?: readonly SectionKey[];
@@ -572,10 +572,7 @@ function relatedLink(
   references: MarkdownReferenceContext,
 ): string {
   if (!baseHref) return code(related.name);
-  return (
-    references.resolveRelated?.(entry, related, index) ??
-    `[${escProse(related.name)}](${baseHref}${related.name}.md)`
-  );
+  return references.resolveRelated?.(entry, related, index) ?? code(related.name);
 }
 
 /** Creates the initially empty built-in sections. */

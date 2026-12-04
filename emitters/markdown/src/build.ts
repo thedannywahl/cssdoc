@@ -12,6 +12,7 @@ import {
   literalMarkdownText,
   isPortableSourceKey,
   parseCssDocs,
+  parseReference,
   resolveEntryDestination,
   type CssDocConfiguration,
   type CssDocEntry,
@@ -229,7 +230,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
       pagePath,
       renderEntry(
         entry,
-        { ...renderOptions, members: options.members ?? membersByParent.get(entry.name) },
+        { ...renderOptions, members: options.members ?? membersByParent.get(entry) },
         { ...references, resolveRelated },
       ),
     );
@@ -339,7 +340,7 @@ function validateProjectInput(options: BuildCssApiOptions): void {
 /** Stores a component display name and its generated or provider page URL. */
 type ComponentLink = { name: string; href: string };
 /** Stores a member display name and its generated page URL. */
-type MemberLink = { name: string; href: string };
+type MemberLink = { name: string; href?: string };
 
 /** Adds local record names and selector classes to the component lookup. */
 function addLocalComponents(
@@ -400,46 +401,67 @@ function componentLookup(entries: CssDocEntry[], options: BuildCssApiOptions, ba
 
 /** Adds member links declared from each member's `@memberOf` relationship. */
 function addMemberOfLinks(
-  membersByParent: Map<string, MemberLink[]>,
+  membersByParent: Map<CssDocEntry, MemberLink[]>,
   entries: CssDocEntry[],
   baseHref: string,
   destinations: BuildCssApiOptions["destinations"],
 ): void {
   for (const entry of entries) {
     if (!entry.memberOf) continue;
-    const list = membersByParent.get(entry.memberOf.component) ?? [];
+    const parent = localMemberRecord(entry.memberOf.component, entries);
+    if (!parent) continue;
+    const list = membersByParent.get(parent) ?? [];
     list.push({
       name: entry.name,
       href: `${baseHref}${resolveEntryDestination(entry, destinations)}.md`,
     });
-    membersByParent.set(entry.memberOf.component, list);
+    membersByParent.set(parent, list);
   }
 }
 
+/** Finds a uniquely identified generated record for a membership reference. */
+function localMemberRecord(name: string, entries: readonly CssDocEntry[]): CssDocEntry | undefined {
+  const parsed = parseReference(name);
+  if (!parsed.ok || parsed.reference.member || parsed.reference.scope.kind === "provider") {
+    return undefined;
+  }
+  const { reference } = parsed;
+  const matches = entries.filter(
+    (candidate) =>
+      candidate.name === reference.name &&
+      (!reference.kind || candidate.kind === reference.kind) &&
+      (reference.scope.kind !== "source" || candidate.source?.file === reference.scope.sourceKey),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** Adds parent-declared member links, avoiding duplicates by member name. */
-function declaredMemberHref(
+function declaredMemberLink(
   name: string,
   entries: readonly CssDocEntry[],
   baseHref: string,
   destinations: BuildCssApiOptions["destinations"],
-): string {
-  const member = entries.find((candidate) => candidate.name === name);
-  return `${baseHref}${member ? resolveEntryDestination(member, destinations) : name}.md`;
+): MemberLink {
+  const target = localMemberRecord(name, entries);
+  return target
+    ? { name: target.name, href: `${baseHref}${resolveEntryDestination(target, destinations)}.md` }
+    : { name };
 }
 
 /** Adds parent-declared member links, avoiding duplicates by member name. */
 function addDeclaredMemberLinks(
-  membersByParent: Map<string, MemberLink[]>,
+  membersByParent: Map<CssDocEntry, MemberLink[]>,
   entries: CssDocEntry[],
   baseHref: string,
   destinations: BuildCssApiOptions["destinations"],
 ): void {
   for (const entry of entries) {
     for (const name of entry.members ?? []) {
-      const list = membersByParent.get(entry.name) ?? [];
-      if (list.some((member) => member.name === name)) continue;
-      list.push({ name, href: declaredMemberHref(name, entries, baseHref, destinations) });
-      membersByParent.set(entry.name, list);
+      const list = membersByParent.get(entry) ?? [];
+      const link = declaredMemberLink(name, entries, baseHref, destinations);
+      if (list.some((member) => member.name === link.name)) continue;
+      list.push(link);
+      membersByParent.set(entry, list);
     }
   }
 }
@@ -452,7 +474,7 @@ function memberLookup(
 ) {
   // `@memberOf` feeds the parent's Subcomponents section from the inverse direction — a member doesn't
   // need to be nested in the parent's own `@structure` tree.
-  const membersByParent = new Map<string, MemberLink[]>();
+  const membersByParent = new Map<CssDocEntry, MemberLink[]>();
   addMemberOfLinks(membersByParent, entries, baseHref, destinations);
   // `@member` declares the relationship from the parent's side, including names that don't dot off
   // this record — merged in, de-duped by name.
