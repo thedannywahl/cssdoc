@@ -80,13 +80,18 @@ export function syncSchemaId(root: string, version: string): void {
   for (const rel of SCHEMA_TARGETS) writeFileSync(join(root, rel), json);
 }
 
-/** Returns the expected schema ID when the source doesn't match the root package version. */
-function schemaIdDrift(directory: string): string | undefined {
+/** Reads the version shared by the root package and generated schemas. */
+export function rootPackageVersion(directory: string): string {
   const pkg: unknown = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
   const version =
     pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
   if (typeof version !== "string") throw new TypeError("Missing root package version");
-  const expected = schemaId(version);
+  return version;
+}
+
+/** Returns the expected schema ID when the source doesn't match the root package version. */
+function schemaIdDrift(directory: string): string | undefined {
+  const expected = schemaId(rootPackageVersion(directory));
   return cssDocSchema.$id === expected ? undefined : expected;
 }
 

@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createModelJsonSchemas } from "../packages/core/src/schema.ts";
-import { schemaId } from "./sync-schema.mts";
+import { rootPackageVersion, schemaId } from "./sync-schema.mts";
 
 /** Generated JSON Schema module, relative to the repository root. */
 const TARGET = "packages/core/src/generated/model-schema.ts";
@@ -86,11 +86,7 @@ export function syncModelSchema(root: string, version: string, check = false): b
 
 /** Runs the schema generator against one workspace and its command-line arguments. */
 export function runModelSchemaCli(root: string, args: readonly string[]): void {
-  const pkg: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  const version =
-    pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
-  if (typeof version !== "string") throw new TypeError("Missing root package version");
-  if (!syncModelSchema(root, version, args.includes("--check"))) {
+  if (!syncModelSchema(root, rootPackageVersion(root), args.includes("--check"))) {
     console.error("Model JSON Schema is out of sync — run `vp run @cssdoc/core#sync:model-schema`");
     process.exitCode = 1;
   }
