@@ -1,5 +1,15 @@
-import type { CssDocEntry } from "@cssdoc/core";
-import { remarkSectionTitle, type ReferenceRenderContext, type SectionKey } from "@cssdoc/index";
+import {
+  safeProseUrl,
+  type CssDocEntry,
+  type CssDocProseLink,
+  type CssRelated,
+} from "@cssdoc/core";
+import {
+  remarkSectionTitle,
+  renderReference,
+  type ReferenceRenderContext,
+  type SectionKey,
+} from "@cssdoc/index";
 
 import { escapeHtml } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
@@ -21,7 +31,15 @@ export type HtmlSectionTitle =
   | "Animations"
   | "Cascade layers"
   | "Conditions"
-  | "CSS scopes";
+  | "CSS scopes"
+  | "Related";
+
+/** Resolves a related record with the scope that authored it. */
+export type RelatedResolver = (
+  entry: CssDocEntry,
+  related: CssRelated,
+  index: number,
+) => CssDocProseLink | undefined;
 
 const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   Annotations: "annotations",
@@ -40,11 +58,30 @@ const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   "Cascade layers": "layers",
   Conditions: "conditions",
   "CSS scopes": "scopes",
+  Related: "related",
 };
 
 /** Returns the shared ordering key for an HTML section. */
-export function htmlSectionKey(title: HtmlSectionTitle): SectionKey {
+function htmlSectionKey(title: HtmlSectionTitle): SectionKey {
   return HTML_SECTION_KEYS[title];
+}
+
+/** Adds nonempty HTML sections by their shared ordering key. */
+export function pageSection(
+  sections: Map<SectionKey, string>,
+): (title: HtmlSectionTitle, html: string) => void {
+  return (title, html) => {
+    if (html) sections.set(htmlSectionKey(title), `<h2>${title}</h2>\n${html}`);
+  };
+}
+
+/** Adds a safe link back to the index when one is available. */
+export function pageIndexLink(indexHref: string | undefined): string[] {
+  if (!indexHref) return [];
+  const link = safeProseUrl(indexHref)
+    ? `<a href="${escapeHtml(indexHref)}">← Index</a>`
+    : "← Index";
+  return [`<p>${link}</p>`];
 }
 
 /** Groups rendered remarks without duplicating modifier-targeted guidance. */
@@ -93,4 +130,22 @@ export function remarksSections(
     if (kind !== undefined) dynamic.push(`remarks:${kind}`);
   }
   return dynamic;
+}
+
+/** Renders visible related records using their original reference scope. */
+export function relatedSection(
+  entry: CssDocEntry,
+  references: ReferenceRenderContext,
+  resolveRelated: RelatedResolver | undefined,
+  description: (text: string) => string,
+): string {
+  const rows = entry.related.map((related, index) => {
+    const reference = resolveRelated?.(entry, related, index);
+    const result = reference ? renderReference(reference, references) : undefined;
+    const label = escapeHtml(result?.label ?? related.name);
+    const name = result?.href ? `<a href="${escapeHtml(result.href)}">${label}</a>` : label;
+    const detail = related.description ? ` — ${description(related.description)}` : "";
+    return `<li>${name}${detail}</li>`;
+  });
+  return rows.length > 0 ? `<ul>${rows.join("")}</ul>` : "";
 }

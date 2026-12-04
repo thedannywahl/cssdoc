@@ -73,6 +73,69 @@ test("buildHtml forwards sectionOrder to generated pages", () => {
   }
 });
 
+test("HTML related records use safe relative links and omit private targets", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-"));
+  try {
+    buildHtml({
+      css: `/** @component card
+ * @related other - Read the guide.
+ * @related secret - Internal.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`,
+      sourceKey: "card.css",
+      outDir,
+      destinations: { card: "nested/card" },
+    });
+    const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
+    expect(page).toContain("<h2>Related</h2>");
+    expect(page).toContain('<a href="../other.html">other</a>');
+    expect(page).toContain("Read the guide.");
+    expect(page).not.toContain("secret");
+    expect(page).not.toContain("Internal.");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("HTML resolves inherited related records in their provider scope", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-provider-"));
+  const workspace = createIndex(
+    `/** @component card
+ * @related other - Alternate.
+ */ .card {}`,
+    { file: "card.css" },
+  );
+  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
+  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
+  const providerScope = {
+    complete: true,
+    sources: [{ index: provider, sourceKey: "other.css" }],
+    baseHref: "https://example.test/ui/",
+  };
+  const lookup = {
+    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
+    providers: new Map([["ui", providerScope]]),
+  };
+  try {
+    buildHtml({
+      project: {
+        ...lookup,
+        messages: [],
+        lookupFor: ({ inheritedFromProvider }) =>
+          inheritedFromProvider ? { workspace: providerScope } : lookup,
+      },
+      outDir,
+      destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
+    });
+    expect(readFileSync(join(outDir, "card.html"), "utf8")).toContain(
+      '<a href="https://example.test/ui/controls/other.html">other</a>',
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("single-record rendering hides unverified inline targets", () => {
   const [entry] =
     parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.

@@ -173,3 +173,4 @@ export {
   remarkSectionTitle,
 } from "./sections.ts";
 export type { SectionKey } from "./sections.ts";
+export { relatedReferenceResolver } from "./related-reference.ts";

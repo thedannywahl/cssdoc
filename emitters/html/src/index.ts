@@ -25,6 +25,7 @@ import {
   formatModifierRelationship,
   linkedProseBody,
   projectRenderSnapshot,
+  relatedReferenceResolver,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
   type PublicProseContext,
@@ -43,7 +44,14 @@ import {
 
 import { escapeHtml as esc, renderDocument as doc } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
-import { htmlSectionKey, remarksSections, type HtmlSectionTitle } from "./sections.ts";
+import {
+  pageSection,
+  pageIndexLink,
+  relatedSection,
+  remarksSections,
+  type HtmlSectionTitle,
+  type RelatedResolver,
+} from "./sections.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
@@ -90,13 +98,6 @@ function structureList(nodes: StructureNode[]): string {
     })
     .join("");
   return `<ul>${items}</ul>`;
-}
-
-/** Adds a safe link back to the index when one is available. */
-function pageIndexLink(indexHref: string | undefined): string[] {
-  if (!indexHref) return [];
-  const link = safeProseUrl(indexHref) ? `<a href="${esc(indexHref)}">← Index</a>` : "← Index";
-  return [`<p>${link}</p>`];
 }
 
 /** Renders a record title, release metadata, class, and summary. */
@@ -151,13 +152,6 @@ function pageIntro(
   ];
 }
 
-/** Creates a helper that appends non-empty titled sections. */
-function pageSection(parts: Map<SectionKey, string>): HtmlSection {
-  return (title, html) => {
-    if (html) parts.set(htmlSectionKey(title), `<h2>${title}</h2>\n${html}`);
-  };
-}
-
 /**
  * Render one record to a standalone HTML page with inline styles.
  *
@@ -188,7 +182,12 @@ export function renderPage(
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
   });
-  return renderProjectedPage(entry, options, references);
+  return renderProjectedPage(
+    entry,
+    options,
+    references,
+    options.lookupFor ? relatedReferenceResolver([sourceEntry], options.lookupFor) : undefined,
+  );
 }
 
 /** Renders an entry after its full workspace has been projected. */
@@ -201,6 +200,7 @@ function renderProjectedPage(
     sectionOrder?: readonly SectionKey[];
   },
   references: ReferenceRenderContext,
+  resolveRelated?: RelatedResolver,
 ): string {
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
@@ -214,6 +214,12 @@ function renderProjectedPage(
   htmlStateSections(entry, section, references);
   htmlDeclarationSections(entry, section, references);
   htmlClosingSections(entry, options.exampleFilter, section, references, options.includePrivate);
+  section(
+    "Related",
+    relatedSection(entry, references, resolveRelated, (text) =>
+      linkedDescription(entry, text, references),
+    ),
+  );
   const seen = new Set<SectionKey>();
   for (const requested of options.sectionOrder ?? defaultSectionOrder(dynamic)) {
     const key = canonicalSectionKey(requested);
@@ -661,7 +667,11 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     (path) => path.endsWith(".html") && path.toLowerCase() !== "index.html",
   );
   mkdirSync(options.outDir, { recursive: true });
-  const pages = entries.map((entry) => writePage(entry, options));
+  const resolveRelated = relatedReferenceResolver(
+    originalEntries,
+    options.project?.lookupFor ?? options.lookupFor,
+  );
+  const pages = entries.map((entry) => writePage(entry, options, resolveRelated));
   const indexPath = join(options.outDir, "index.html");
   writeFileSync(
     indexPath,
@@ -692,7 +702,11 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
 }
 
 /** Writes a record page with workspace links relative to its output directory. */
-function writePage(entry: CssDocEntry, options: BuildHtmlOptions): string {
+function writePage(
+  entry: CssDocEntry,
+  options: BuildHtmlOptions,
+  resolveRelated: RelatedResolver,
+): string {
   const path = join(options.outDir, `${resolveEntryDestination(entry, options.destinations)}.html`);
   mkdirSync(dirname(path), { recursive: true });
   const baseHref = relative(dirname(path), options.outDir).replaceAll("\\", "/") || ".";
@@ -715,6 +729,7 @@ function writePage(entry: CssDocEntry, options: BuildHtmlOptions): string {
         destinations: options.destinations,
         providers: options.project?.providers,
       },
+      resolveRelated,
     ),
   );
   return path;
