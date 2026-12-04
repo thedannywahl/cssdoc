@@ -2,7 +2,17 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { expect, test } from "vite-plus/test";
 
+import manifest from "../package.json" with { type: "json" };
 import { grammarkdownHighlight, tokenizeGrammarkdown } from "../src/index.ts";
+
+test("uses the consumer's CodeMirror 6 packages as peers", () => {
+  expect(manifest).toMatchObject({
+    peerDependencies: { "@codemirror/state": "^6.0.0", "@codemirror/view": "^6.0.0" },
+  });
+  for (const name of ["@codemirror/state", "@codemirror/view"]) {
+    expect(Object.hasOwn(manifest.dependencies, name)).toBe(false);
+  }
+});
 
 const label = (src: string) =>
   tokenizeGrammarkdown(src).map((token) => ({

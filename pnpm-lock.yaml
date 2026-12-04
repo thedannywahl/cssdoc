@@ -1669,15 +1669,6 @@ importers:
 
   syntaxes/cssdoc/codemirror:
     dependencies:
-      '@codemirror/language':
-        specifier: 'catalog:'
-        version: 6.13.1
-      '@codemirror/state':
-        specifier: 'catalog:'
-        version: 6.7.6
-      '@codemirror/view':
-        specifier: 'catalog:'
-        version: 6.43.15
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../../../packages/core
@@ -1688,6 +1679,15 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/spec
     devDependencies:
+      '@codemirror/language':
+        specifier: 'catalog:'
+        version: 6.13.1
+      '@codemirror/state':
+        specifier: 'catalog:'
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 'catalog:'
+        version: 6.43.15
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1746,12 +1746,6 @@ importers:
 
   syntaxes/grammarkdown/codemirror:
     dependencies:
-      '@codemirror/state':
-        specifier: 'catalog:'
-        version: 6.7.6
-      '@codemirror/view':
-        specifier: 'catalog:'
-        version: 6.43.15
       '@cssdoc/grammarkdown-tmlanguage':
         specifier: workspace:*
         version: link:../tmlanguage
@@ -1759,6 +1753,12 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/regex
     devDependencies:
+      '@codemirror/state':
+        specifier: 'catalog:'
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 'catalog:'
+        version: 6.43.15
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

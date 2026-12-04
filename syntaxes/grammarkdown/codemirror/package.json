@@ -34,12 +34,12 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@codemirror/state": "catalog:",
-    "@codemirror/view": "catalog:",
     "@cssdoc/grammarkdown-tmlanguage": "workspace:*",
     "@cssdoc/regex": "workspace:*"
   },
   "devDependencies": {
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "publint": "catalog:",
@@ -47,6 +47,10 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0"
   },
   "engines": {
     "node": ">=26.0.0"

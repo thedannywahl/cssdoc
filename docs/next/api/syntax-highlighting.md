@@ -5,6 +5,9 @@ comes from `@cssdoc/spec`.
 
 ## CodeMirror
 
+The extensions use CodeMirror 6 as peer dependencies. Install `@codemirror/state` and
+`@codemirror/view`; `@cssdoc/codemirror` also needs `@codemirror/language`.
+
 Add cssdoc highlighting after the CSS language extension:
 
 ```ts
