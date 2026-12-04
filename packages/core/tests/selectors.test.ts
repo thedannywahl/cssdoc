@@ -1,6 +1,13 @@
 import { expect, test, vi } from "vite-plus/test";
 
 import { cachedNormalization } from "../src/normalization-cache.ts";
+import {
+  isStandalonePartUnion,
+  selectorPartCandidates,
+  selectorPartClassNames,
+  selectorPartName,
+  splitAstPartArg,
+} from "../src/part-identity.ts";
 import { createSelectorSubjectMatcher } from "../src/selector-normalization.ts";
 import {
   identifierKey,
@@ -10,6 +17,22 @@ import {
   selectorKey,
   supportsKey,
 } from "../src/selectors.ts";
+
+test("derives part identities only from the final selector compound", () => {
+  const selector = String.raw`.card .\69 con.large:not(.nested)`;
+
+  expect(selectorPartClassNames(selector)).toEqual(["icon", "large"]);
+  expect(selectorPartCandidates(selector, new Set(["icon"]))).toEqual(["icon"]);
+  expect(selectorPartName(selector)).toBe("icon");
+  expect(selectorPartClassNames(".broken[")).toEqual([]);
+  expect(isStandalonePartUnion(":is(.icon, .label)")).toBe(true);
+  expect(isStandalonePartUnion(".card:is(.icon, .label)")).toBe(false);
+  expect(isStandalonePartUnion(":is(")).toBe(false);
+  expect(splitAstPartArg(".card .icon {@as glyph} - Icon")).toMatchObject({
+    selector: ".card .icon",
+    name: "glyph",
+  });
+});
 
 test.each([
   [".icon", [String.raw`.button > .\69 con:hover`], "part", "found"],
