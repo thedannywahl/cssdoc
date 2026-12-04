@@ -84,14 +84,18 @@ export function syncModelSchema(root: string, version: string, check = false): b
   return true;
 }
 
-if (import.meta.main) {
-  const root = fileURLToPath(new URL("..", import.meta.url));
+/** Runs the schema generator against one workspace and its command-line arguments. */
+export function runModelSchemaCli(root: string, args: readonly string[]): void {
   const pkg: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const version =
     pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
   if (typeof version !== "string") throw new TypeError("Missing root package version");
-  if (!syncModelSchema(root, version, process.argv.includes("--check"))) {
+  if (!syncModelSchema(root, version, args.includes("--check"))) {
     console.error("Model JSON Schema is out of sync — run `vp run @cssdoc/core#sync:model-schema`");
     process.exitCode = 1;
   }
+}
+
+if (import.meta.main) {
+  runModelSchemaCli(fileURLToPath(new URL("..", import.meta.url)), process.argv.slice(2));
 }

@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
 
-import { syncModelSchema } from "../../../scripts/sync-model-schema.mts";
+import {
+  modelSchemaSource,
+  runModelSchemaCli,
+  syncModelSchema,
+} from "../../../scripts/sync-model-schema.mts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const target = "packages/core/src/generated/model-schema.ts";
@@ -53,6 +57,36 @@ test("the model schema CLI checks the committed generated file", () => {
 
   expect(result.status).toBe(0);
   expect(result.stderr).toBe("");
+});
+
+test("the model schema CLI reports drift and rejects an invalid root version", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-cli-"));
+  const previousExitCode = process.exitCode;
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+  try {
+    writeFileSync(join(directory, "package.json"), JSON.stringify({ version }));
+    runModelSchemaCli(directory, ["--check"]);
+
+    expect(process.exitCode).toBe(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("out of sync"));
+
+    process.exitCode = 0;
+    runModelSchemaCli(directory, []);
+
+    expect(readFileSync(join(directory, target), "utf8")).toBe(modelSchemaSource(version));
+
+    runModelSchemaCli(directory, ["--check"]);
+
+    expect(process.exitCode).toBe(0);
+
+    writeFileSync(join(directory, "package.json"), "{}");
+
+    expect(() => runModelSchemaCli(directory, ["--check"])).toThrow("Missing root package version");
+  } finally {
+    error.mockRestore();
+    process.exitCode = previousExitCode;
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test.each([
