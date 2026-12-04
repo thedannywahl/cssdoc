@@ -60,21 +60,28 @@ function snippetFence(content: string): string {
   return fence;
 }
 
+/** Returns the end of a complete, single-line Markdown include comment. */
+function includeEnd(content: string, index: number): number | undefined {
+  let start = index + "<!--".length;
+  while (start < content.length && content[start].trim() === "") start++;
+  if (!content.startsWith("@include:", start)) return undefined;
+  const lineEnd = content.indexOf("\n", start);
+  const close = content.indexOf("-->", start);
+  const target = content.slice(start + "@include:".length, close).trim();
+  return close !== -1 && (lineEnd === -1 || close < lineEnd) && target !== ""
+    ? close + "-->".length
+    : undefined;
+}
+
 /** Finds the first VitePress Markdown include, matching the forms its include plugin expands. */
 function findInclude(content: string): string | undefined {
-  let index = content.indexOf("<!--");
-  while (index !== -1) {
-    let start = index + "<!--".length;
-    while (start < content.length && content[start].trim() === "") start++;
-    if (content.startsWith("@include:", start)) {
-      const lineEnd = content.indexOf("\n", start);
-      const close = content.indexOf("-->", start);
-      const target = content.slice(start + "@include:".length, close).trim();
-      if (close !== -1 && (lineEnd === -1 || close < lineEnd) && target !== "") {
-        return content.slice(index, close + "-->".length);
-      }
-    }
-    index = content.indexOf("<!--", index + 1);
+  for (
+    let index = content.indexOf("<!--");
+    index !== -1;
+    index = content.indexOf("<!--", index + 1)
+  ) {
+    const end = includeEnd(content, index);
+    if (end !== undefined) return content.slice(index, end);
   }
   return undefined;
 }
