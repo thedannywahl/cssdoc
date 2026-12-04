@@ -1,7 +1,9 @@
 import { parseCssDocs } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
+import { inspectLegacyModifierSyntax } from "../../src/migration/modifier.ts";
 
 test("reports standalone interaction and alias tags for CSS-backed migration", () => {
   const source = [
@@ -79,6 +81,27 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
   expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
 });
 
+test("refuses to migrate a modifier flag when its source no longer matches the index", () => {
+  const source =
+    "/** @component button\n * @modifier .button--busy - @interaction Toggled.\n */\n.button--busy {}";
+  const index = createIndex(source);
+  const record = index.records[0];
+  const tag = record.authoredDocTags?.find(({ name }) => name === "modifier");
+  if (!tag) throw new Error("Missing authored modifier tag");
+
+  const result = inspectLegacyModifierSyntax(
+    source.replace("@interaction", "@interactIon"),
+    index,
+    record,
+    tag,
+  );
+
+  expect(result.edits).toEqual([]);
+  expect(result.issues).toHaveLength(1);
+  expect(result.issues[0]?.code).toBe("ambiguous-legacy-syntax");
+  expect(result.issues[0]?.reason).toContain("could not be migrated safely");
+});
+
 test("migrates an inline effect only when both CSS-backed endpoints are unique", () => {
   const source = [
     "/**",
@@ -120,6 +143,26 @@ test("reports an unresolvable legacy inline effect without changing it", () => {
     status: "needs-review",
     issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
   });
+});
+
+test("migrates a legacy inline effect targeting a documented state", () => {
+  const source = `/** @component table - Table.
+ * @modifier .table--stacked - @affects cell.disabled — Disables the cell.
+ */
+.table--stacked {}
+/** @component cell - Cell.
+ * @cssstate :disabled - Disabled.
+ */
+.cell:disabled {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "table.css",
+  });
+
+  expect(result.content).toContain(
+    "@affects modifier(.table--stacked) -> cell#state(:disabled) - Disables the cell.",
+  );
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
 test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
