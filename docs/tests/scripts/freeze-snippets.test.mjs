@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import { assertSnippetsFrozen, freezeSnippets } from "../../scripts/freeze-snippets.mts";
@@ -117,6 +117,38 @@ test("reads snippet content without queueing highlighter work", async () => {
 
     expect(frozen).toBe("```css [example.css]\n.button { color: red; }\n```");
     expect(renderer.placeholderMap.size).toBe(0);
+  });
+});
+
+test("preserves numbered list containers and handles incomplete include comments", async () => {
+  await withRenderer((renderer, directory) => {
+    const page = join(directory, "page.md");
+    writeFileSync(join(directory, "example.css"), ".button {}\n");
+    const source = "12. <<< ./example.css\n\n<!-- @include: ./unfinished.md";
+    const frozen = freezeSnippets(renderer, page, source);
+
+    expect(frozen).toContain("12. ```css [example.css]\n    .button {}\n    ```");
+    expect(frozen).toContain("<!-- @include: ./unfinished.md");
+    expect(() => assertSnippetsFrozen(renderer, page, frozen)).not.toThrow();
+  });
+});
+
+test("fails explicitly when the Markdown renderer cannot map snippets", async () => {
+  await withRenderer((renderer) => {
+    vi.spyOn(renderer, "parse").mockReturnValue([{ type: "fence", meta: { src: "example.css" } }]);
+
+    expect(() => assertSnippetsFrozen(renderer, "page.md", "<<< example.css")).toThrow(
+      "Unresolved working-tree snippet in release snapshot: page.md",
+    );
+    expect(() => freezeSnippets(renderer, "page.md", "<<< example.css")).toThrow(
+      "Missing snippet location in page.md",
+    );
+
+    renderer.renderer.rules.fence = undefined;
+
+    expect(() => freezeSnippets(renderer, "page.md", "<<< example.css")).toThrow(
+      "VitePress snippet renderer is unavailable",
+    );
   });
 });
 
