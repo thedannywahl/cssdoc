@@ -141,8 +141,9 @@ function readReportBytes(path: ProjectPath): {
   report: CssDocConfigMigrationReport;
 } {
   try {
-    const bytes = readFileSync(path.absolute);
-    const source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    const source = readMigrationInput(path.absolute);
+    // Strict UTF-8 decoding preserves the original bytes, including any BOM, when re-encoded.
+    const bytes = Buffer.from(source, "utf8");
     const value: unknown = JSON.parse(source);
     if (isRecord(value) && typeof value.reportVersion === "number" && value.reportVersion !== 1) {
       throw new MigrationStateError(
