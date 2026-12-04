@@ -1,7 +1,7 @@
 # Document a component
 
 <script setup>
-import { data as buttonMarkdown } from "../../../.vitepress/data/button-example.data";
+  import { data as buttonMarkdown } from "../../../.vitepress/data/button-example.data";
 </script>
 
 Give people enough information to use and customize a CSS component. Start with a summary, then
@@ -30,17 +30,9 @@ Checks for registered custom-property values follow current CSS specifications. 
 substitution functions such as `var()` and `env()` are skipped because their result isn't known
 statically.
 
-```markdown-vue
-{{ buttonMarkdown }}
-```
-
 <details>
-<summary>Show the generated Markdown</summary>
-
-```markdown-vue
-{{ buttonMarkdown }}
-```
-
+  <summary>Generated Markdown</summary>
+  <div v-html="buttonMarkdown"></div>
 </details>
 
 ## Next steps

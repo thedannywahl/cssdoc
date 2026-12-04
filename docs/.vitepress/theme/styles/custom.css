@@ -234,3 +234,48 @@
 .VPSocialLink > svg {
   fill: none !important;
 }
+
+details {
+  margin-top: 1.25rem;
+}
+
+summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.1875rem 1rem;
+  border: 1px solid var(--vp-c-brand-1);
+  border-radius: 1rem;
+  color: var(--vp-c-brand-1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition:
+    border-color 0.25s,
+    color 0.25s;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-top: 0.3rem solid transparent;
+  border-bottom: 0.3rem solid transparent;
+  border-left: 0.4rem solid currentColor;
+  content: "";
+  transition: transform 0.25s;
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+summary:hover {
+  border-color: var(--vp-c-brand-2);
+  color: var(--vp-c-brand-2);
+}
