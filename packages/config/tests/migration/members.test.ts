@@ -1,7 +1,9 @@
 import { parseCssDocs } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
+import { inspectLegacyNames } from "../../src/migration/members.ts";
 
 test("migrates legacy member lists to the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
@@ -161,4 +163,36 @@ test("reports prose that could be mistaken for positional membership metadata", 
   expect(result.report.files[0]?.issues[0]?.reason).toContain(
     "trailing `private` in membership prose is ambiguous",
   );
+});
+
+test("refuses to rewrite membership restrictions against stale source", () => {
+  const source = "/** @component tabs\n * @member panel private\n */\n.tabs {}";
+  const index = createIndex(source);
+  const result = inspectLegacyNames(source.replace("private", "Private"), index);
+
+  expect(result.edits).toEqual([]);
+  expect(result.issues[0]?.reason).toContain("couldn't be mapped");
+});
+
+test("reports positional membership restrictions combined with prose", () => {
+  const source = "/** @component tabs\n * @member panel private - Explanation.\n */\n.tabs {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "tabs.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues[0]?.reason).toContain("combined with unsupported syntax");
+});
+
+test("refuses a positional surface alias when the indexed source has changed", () => {
+  const source = `/** @component card
+ * @part .icon glyph - Icon.
+ */
+.card .icon {}`;
+  const index = createIndex(source);
+  const result = inspectLegacyNames(source.replace("glyph", "other"), index);
+
+  expect(result.edits).toEqual([]);
+  expect(result.issues[0]?.reason).toContain("positional alias or a descendant selector");
 });
