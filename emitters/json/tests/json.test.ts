@@ -698,7 +698,9 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
     modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
   });
   const index: unknown = JSON.parse(readFileSync(result.indexPath!, "utf8"));
-  expect(index).toEqual([expect.objectContaining({ name: "button", kind: "component" })]);
+  expect(index).toEqual([
+    expect.objectContaining({ name: "button", kind: "component", path: "records/button.json" }),
+  ]);
   const schema: unknown = JSON.parse(readFileSync(result.schemaPath!, "utf8"));
   expect(schema).toHaveProperty("$id", "https://cssdoc.dev/schemas/next/model.schema.json");
 });
@@ -732,6 +734,10 @@ test("per-record output preflights collisions and supports nested destinations",
     expect(result.recordPaths).toEqual([
       join(outDir, "records/components/card.json"),
       join(outDir, "records/utilities/card.json"),
+    ]);
+    expect(JSON.parse(readFileSync(result.indexPath!, "utf8"))).toEqual([
+      expect.objectContaining({ kind: "component", path: "records/components/card.json" }),
+      expect.objectContaining({ kind: "utility", path: "records/utilities/card.json" }),
     ]);
     expect(JSON.parse(readFileSync(result.recordPaths[0], "utf8"))).toMatchObject({
       kind: "component",

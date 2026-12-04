@@ -87,7 +87,7 @@ export function renderJson(
   )}\n`;
 }
 
-/** A lightweight index row (name, kind, class, summary) for `index.json`. */
+/** A lightweight index row for `index.json`. */
 export interface JsonIndexRow {
   /** Record name. */
   name: string;
@@ -95,6 +95,8 @@ export interface JsonIndexRow {
   kind: string;
   /** Base class selector. */
   className: string;
+  /** POSIX path to the record file relative to `index.json`. */
+  path: string;
   /** Authored summary, when present. */
   summary?: string;
 }
@@ -217,6 +219,7 @@ function writeRecordFiles(
     name: e.name,
     kind: e.kind,
     className: e.className,
+    path: `records/${resolveEntryDestination(e, options.destinations)}.json`,
     summary: e.summary,
   }));
   result.indexPath = join(options.outDir, "index.json");

@@ -91,7 +91,8 @@ and image sources are omitted.
 JSON output is a versioned snapshot with `modelSchemaVersion` and `entries`. `cssDocSchema` validates
 the envelope, while `cssDocEntrySchema` describes an individual record. Per-record files include
 `modelSchemaVersion` alongside the record fields. Per-record output supports `destinations` and validates
-output paths and collisions before writing. Outputs omit private content
+output paths and collisions before writing. Each `index.json` row includes a `path` relative to the
+index file. Outputs omit private content
 by default; use a resolved project when references span files or providers so their original scope is
 available to the projection.
 
