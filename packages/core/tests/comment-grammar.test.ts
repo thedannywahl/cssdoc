@@ -10,6 +10,7 @@ import {
   CssDocConfiguration,
   CssDocTagDefinition,
   parseCssDocs,
+  parseCssDocPropertyName,
   parseDocComment as parseFullDocComment,
   parseInlineLink,
   parseReference,
@@ -1385,6 +1386,27 @@ test("custom-property doc subjects normalize bare names and decode CSS escapes",
     { name: "--acme-space", syntax: "<length>", description: "Spacing." },
   ]);
 });
+
+test.each([
+  [String.raw`--a\0 b`, "--a\uFFFDb"],
+  [String.raw`a\d800 b`, "--a\uFFFDb"],
+  [String.raw`a\110000 b`, "--a\uFFFDb"],
+  [String.raw`a\1f600 b`, "--a😀b"],
+  [String.raw`--a\+b`, "--a+b"],
+] as const)("decodes custom-property subject %s", (authoredName, canonicalName) => {
+  expect(parseCssDocPropertyName(`${authoredName} - description`)).toEqual({
+    authoredName,
+    canonicalName,
+    prefixed: authoredName.startsWith("--"),
+  });
+});
+
+test.each(["", "--foo!", "--foo\\", "  --foo", "12"])(
+  "rejects invalid custom-property subject %s",
+  (subject) => {
+    expect(parseCssDocPropertyName(subject)).toBeUndefined();
+  },
+);
 
 test("part parsing handles a long whitespace run without a description separator", () => {
   const selector = `.part${" ".repeat(100_000)}!`;
