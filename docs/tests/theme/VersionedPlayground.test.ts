@@ -92,6 +92,51 @@ test("reports a missing release bundle instead of falling back to another runtim
   }
 });
 
+test("reports an unknown playground version", () => {
+  expect(() => mount(VersionedPlayground, { props: { version: "unknown" } })).toThrow(
+    "Unknown playground version: unknown",
+  );
+});
+
+test("defaults to the active preview when no version is provided", async () => {
+  docsVersions.versions["2.0.0"] = { release: "2.0.0-beta.1", label: "Preview" };
+  const previousNext = docsVersions.next;
+  docsVersions.next = "2.0.0";
+  try {
+    const wrapper = mount(VersionedPlayground, {
+      global: { stubs: { CodeEditor: true, "vitepress-mermaid": true } },
+    });
+
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Playground runtime: 2.0.0-beta.1");
+
+    wrapper.unmount();
+  } finally {
+    delete docsVersions.versions["2.0.0"];
+    docsVersions.next = previousNext;
+  }
+});
+
+test("defaults to the latest release when there is no active preview", async () => {
+  const previousNext = docsVersions.next;
+  docsVersions.next = undefined;
+  try {
+    const wrapper = mount(VersionedPlayground, {
+      global: { stubs: { CodeEditor: true, "vitepress-mermaid": true } },
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      `Playground runtime: ${docsVersions.versions[docsVersions.latest].release}`,
+    );
+
+    wrapper.unmount();
+  } finally {
+    docsVersions.next = previousNext;
+  }
+});
+
 test("a current-line patch release without a bundle keeps the pinned runtime", async () => {
   const { default: PlaygroundInputs020 } =
     await import("../../.vitepress/theme/PlaygroundInputs020.vue");
