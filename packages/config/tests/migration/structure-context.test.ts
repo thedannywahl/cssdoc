@@ -10,7 +10,24 @@ import {
   migrateConfigText,
   recordCssDocConfigMigrationResolution,
 } from "../../src/migrate.ts";
+import {
+  inheritedConfigRefs,
+  parseInheritedConfig,
+} from "../../src/migration/structure-context.ts";
 import { withProject } from "./project.ts";
+
+test("rejects malformed inherited configurations and non-string extends entries", () => {
+  for (const source of ["null", "[]", "{"]) {
+    expect(() => parseInheritedConfig(source, "base.json")).toThrow(
+      "Cannot parse config base.json",
+    );
+  }
+
+  expect(() => inheritedConfigRefs({ extends: ["./base.json", 1] }, "child.json")).toThrow(
+    "Invalid extends in child.json",
+  );
+  expect(inheritedConfigRefs({}, "child.json")).toEqual([]);
+});
 
 test("reports an unmigrated parent and clears the issue after that parent is migrated", () => {
   withProject((root) => {
