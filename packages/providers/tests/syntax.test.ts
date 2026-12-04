@@ -1,8 +1,17 @@
 import { expect, test } from "vite-plus/test";
 
+import { escapeHoverProse, linkedSyntax } from "../src/aspects/hover-format.ts";
 import { mdnUrlForType, specUrlForType } from "../src/mdn.ts";
 import { propertySyntaxError, registrationSyntax } from "../src/property-syntax.ts";
 import { matchesSyntax } from "../src/syntax.ts";
+
+test("formats hover syntax and escapes HTML outside code spans", () => {
+  expect(linkedSyntax("auto")).toBe("`auto`");
+  expect(linkedSyntax("<length>")).toContain("[spec](");
+  expect(linkedSyntax("<constructor>")).toContain("Values/constructor");
+  expect(linkedSyntax("<constructor>")).not.toContain("[spec](");
+  expect(escapeHoverProse("A <tag> and `<code>`")).toBe("A &lt;tag> and `<code>`");
+});
 
 test("type links ignore inherited object properties", () => {
   expect(specUrlForType("constructor")).toBeUndefined();
