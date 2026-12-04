@@ -68,8 +68,10 @@ import { parseStructure, parseStructureVariants, splitStructureBody } from "./gr
 import { isCssIdentifier } from "./identifier.ts";
 import { privateHeaderMarkers, scanInlineMetadata } from "./inline.ts";
 import type { CssParse, CssRecordKind } from "./model.ts";
+import { resolvePartDeclarations } from "./part-identity.ts";
 import { collectProse, type DocCommentProse } from "./prose/shared.ts";
 import { parseAffectsHeader, parseRecordReferenceList } from "./reference.ts";
+import { resolveSelectorHeader } from "./selector-header.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Reuses the shared leading-dot pattern. */
@@ -170,6 +172,8 @@ export function parsePlainDocCommentBlocks(
   if (privateRecord) doc.visibility = "internal";
   resolveAuthoredParentMembership(doc);
   inferParentMembership(doc);
+  resolvePartDeclarations(doc);
+  resolveSelectorHeader(doc);
   return doc;
 }
 

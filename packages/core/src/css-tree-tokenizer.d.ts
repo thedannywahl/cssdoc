@@ -3,5 +3,10 @@ declare module "css-tree/tokenizer" {
 }
 
 declare module "css-tree/utils" {
-  export { string } from "css-tree";
+  export { ident, string } from "css-tree";
+}
+
+declare module "css-tree/selector-parser" {
+  import { parse } from "css-tree";
+  export default parse;
 }

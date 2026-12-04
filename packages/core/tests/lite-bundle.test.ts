@@ -394,7 +394,7 @@ test("prose-only parsing does not bundle the semantic tag interpreter", async ()
   );
 });
 
-test("lite reaches css-tree's tokenizer and utils, not its lexer or syntax data", async () => {
+test("lite reaches css-tree's selector parser, not its full parser, lexer, or syntax data", async () => {
   const graph = await build({
     absWorkingDir: workspaceRoot,
     entryPoints: ["packages/core/src/lite.ts"],
@@ -406,10 +406,13 @@ test("lite reaches css-tree's tokenizer and utils, not its lexer or syntax data"
   });
   const inputs = Object.keys(graph.metafile.inputs).map((path) => path.replaceAll("\\", "/"));
   expect(inputs.some((path) => path.includes("css-tree/lib/tokenizer/"))).toBe(true);
+  expect(inputs.some((path) => path.includes("css-tree/lib/parser/parse-selector.js"))).toBe(true);
   expect(
     inputs.filter(
       (path) =>
         path.includes("css-tree/lib/lexer/") ||
+        path.includes("css-tree/lib/parser/index.js") ||
+        path.includes("css-tree/lib/syntax/config/parser.js") ||
         path.includes("css-tree/lib/data") ||
         path.includes("/mdn-data/"),
     ),

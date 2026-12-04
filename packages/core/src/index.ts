@@ -16,11 +16,11 @@
  * ## Parsing comments without CSS
  *
  * Import `parseDocComment` from `@cssdoc/core/lite` to inspect complete or unframed comments
- * without loading a CSS parser. Blocks include unknown and disabled tags and UTF-16 offsets;
+ * without loading a stylesheet parser. Blocks include unknown and disabled tags and UTF-16 offsets;
  * `blockSourceRange` maps offsets back to the input, preserving line endings and whitespace. The
  * lite entry treats prose as plain text.
  *
- * `@cssdoc/core/prose` provides Markdown-aware parsing without a CSS parser. `scanInlineTags`
+ * `@cssdoc/core/prose` provides Markdown-aware parsing without a stylesheet parser. `scanInlineTags`
  * finds enabled inline tags with offsets, `parseInlineLink` decodes labels and validates external
  * URLs, and `parseReference` validates reference framing. Use `@cssdoc/index` to resolve references
  * against a project scope.

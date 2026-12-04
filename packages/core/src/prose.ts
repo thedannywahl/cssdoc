@@ -1,5 +1,5 @@
 /**
- * Markdown-aware prose interpretation without a CSS parser.
+ * Markdown-aware prose interpretation without a stylesheet parser.
  *
  * @module \@cssdoc/core/prose
  */

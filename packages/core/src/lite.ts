@@ -1,7 +1,8 @@
 /**
- * `@cssdoc/core/lite` — the parse-free surface of `@cssdoc/core`: the model, the doc-comment grammar,
+ * `@cssdoc/core/lite` — the stylesheet-parse-free surface of `@cssdoc/core`: the model, the doc-comment grammar,
  * the tag configuration, the modifier matcher, and helpers like {@link toJson} / {@link toMermaid} — but
- * NOT `parseCssDocs`, the one export that needs a CSS parser (postcss).
+ * NOT `parseCssDocs`, the one export that needs a stylesheet parser (postcss). A selector-only
+ * CSS parser resolves selector subjects in documentation comments.
  *
  * Import from here to use cssdoc in a browser bundle without linking postcss. (The main `@cssdoc/core`
  * entry statically imports postcss for `parseCssDocs`, so importing from it can still bundle postcss
@@ -26,10 +27,10 @@ export {
   recordNameOf,
   RECORD_TAGS,
   splitModifierArg,
-  splitPartArg,
   structureSelectorOccurrences,
   stripCommentFraming,
 } from "./grammar.ts";
+export { splitAstPartArg as splitPartArg } from "./part-identity.ts";
 export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition, DocScope } from "./grammar.ts";
 export {
   blockSourceRange,

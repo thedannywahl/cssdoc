@@ -17,9 +17,7 @@ import {
   type InlineTag,
 } from "./inline.ts";
 import type { CssParse } from "./model.ts";
-import { resolvePartDeclarations } from "./part-identity.ts";
 import { collectProse, type DocCommentProse } from "./prose/shared.ts";
-import { resolveSelectorHeader } from "./selector-header.ts";
 
 /**
  * Find CommonMark inline and block code ranges in framing-free prose.
@@ -322,8 +320,6 @@ export function parseDocComment(
   parse?: CssParse,
 ): ParsedDoc {
   const doc = parsePlainDocComment(raw, configuration, parse);
-  resolvePartDeclarations(doc);
-  resolveSelectorHeader(doc);
   return {
     ...doc,
     prose: interpretProse(doc.prose, configuration),
@@ -338,7 +334,5 @@ export function parseDocCommentBlocks(
   parse?: CssParse,
 ): ParsedDoc {
   const doc = parsePlainDocCommentBlocks(raw, blocks, configuration, parse);
-  resolvePartDeclarations(doc);
-  resolveSelectorHeader(doc);
   return { ...doc, prose: interpretProse(doc.prose, configuration) };
 }

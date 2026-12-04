@@ -1,4 +1,4 @@
-import { parse } from "css-tree";
+import parse from "css-tree/selector-parser";
 
 import type { ParsedDoc } from "./grammar/model.ts";
 

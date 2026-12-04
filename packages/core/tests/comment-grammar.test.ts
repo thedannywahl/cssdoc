@@ -1,3 +1,4 @@
+import { ident, parse as parseCssTree } from "css-tree";
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
@@ -23,9 +24,45 @@ import {
   selectExamples,
   toJson,
 } from "../src/index.ts";
-import { inlineCodeRanges, parseDocComment as parseLiteDocComment } from "../src/lite.ts";
+import {
+  inlineCodeRanges,
+  parseDocComment as parseLiteDocComment,
+  splitPartArg as splitLitePartArg,
+} from "../src/lite.ts";
 import { createModelJsonSchemas } from "../src/schema.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
+
+test.each([
+  [".button.primary > [data-slot] .label.active", "label"],
+  [String.raw`.root > .\6c abel:hover`, "label"],
+  [":is(.button, .link) > span.label", "label"],
+  ['.root[data-value="a > b"] .item:nth-child(2n + 1 of .active)', "item"],
+  [":host(.active) > [part=label]", "part"],
+])("lite and full use CSS selector AST identities for %s", (selector, expectedName) => {
+  const ast = parseCssTree(selector, { context: "selector", positions: true });
+  if (ast.type !== "Selector") throw new Error("Expected a selector");
+  const nodes = ast.children.toArray();
+  const firstCombinator = nodes.findIndex((node) => node.type === "Combinator");
+  const last = nodes[(firstCombinator === -1 ? nodes.length : firstCombinator) - 1];
+  if (!last.loc) throw new Error("Expected selector positions");
+  const finalCompound = nodes.slice(nodes.findLastIndex((node) => node.type === "Combinator") + 1);
+  const firstClass = finalCompound.find((node) => node.type === "ClassSelector");
+  const raw = `/** @component test
+ * @selector ${selector}
+ * @part ${selector} - Description.
+ */`;
+  const lite = parseLiteDocComment(raw);
+  const full = parseFullDocComment(raw);
+  expect(lite.className).toBe(selector.slice(0, last.loc.end.offset).trim());
+  expect(lite.selectorHasCombinator).toBe(firstCombinator !== -1);
+  expect(lite.className).toBe(full.className);
+  expect(lite.parts).toEqual(full.parts);
+  expect(firstClass?.type === "ClassSelector" ? ident.decode(firstClass.name) : expectedName).toBe(
+    expectedName,
+  );
+  expect([...lite.parts.keys()]).toEqual([expectedName]);
+  expect(splitLitePartArg(`${selector} - Description.`).name).toBe(expectedName);
+});
 
 test("full and lite share prose spans while respecting mode precedence", () => {
   const raw = [

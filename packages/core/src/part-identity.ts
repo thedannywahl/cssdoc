@@ -1,4 +1,6 @@
-import { ident, parse, type CssNode } from "css-tree";
+import type { CssNode } from "css-tree";
+import parse from "css-tree/selector-parser";
+import { ident } from "css-tree/utils";
 
 import type { CssDocConfiguration } from "./configuration.ts";
 import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
