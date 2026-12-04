@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Ajv } from "ajv";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
 import { publishSchemas } from "../../scripts/copy-schema.mts";
@@ -123,6 +124,83 @@ test("preview configuration schemas require configVersion", () => {
   } finally {
     if (next === undefined) delete docsVersions.next;
     else docsVersions.next = next;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the schema publication entry point writes to the public directory", async () => {
+  const writeFile = vi.fn();
+  const previous = process.argv[1];
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => ({
+    ...(await importOriginal()),
+    mkdirSync: vi.fn(),
+    rmSync: vi.fn(),
+    writeFileSync: writeFile,
+  }));
+  process.argv[1] = fileURLToPath(new URL("../../scripts/copy-schema.mts", import.meta.url));
+  try {
+    await import("../../scripts/copy-schema.mts");
+
+    expect(writeFile).toHaveBeenCalledWith(
+      fileURLToPath(new URL("../../public/cssdoc.schema.json", import.meta.url)),
+      expect.any(String),
+    );
+  } finally {
+    process.argv[1] = previous;
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("rejects malformed release schemas instead of publishing them", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readFileSync: (path, ...args) =>
+        String(path).endsWith("cssdoc.schema.json")
+          ? JSON.stringify({ $schema: "wrong", type: "object" })
+          : original.readFileSync(path, ...args),
+      mkdirSync: vi.fn(),
+      rmSync: vi.fn(),
+      writeFileSync: vi.fn(),
+    };
+  });
+
+  try {
+    const { publishSchemas: publish } = await import("../../scripts/copy-schema.mts");
+
+    expect(() => publish("/unused")).toThrow("Invalid cssdoc schema");
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
+});
+
+test("publishes registered schemas when the releases directory is absent", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-schemas-no-releases-"));
+  const releases = fileURLToPath(new URL("../../releases", import.meta.url));
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) =>
+        String(path) === releases || String(path).startsWith(`${releases}/`)
+          ? false
+          : original.existsSync(path),
+    };
+  });
+  try {
+    const { publishSchemas: publish } = await import("../../scripts/copy-schema.mts");
+    publish(directory);
+
+    expect(existsSync(join(directory, "schemas/0.20.1/model.schema.json"))).toBe(true);
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
     rmSync(directory, { recursive: true, force: true });
   }
 });
