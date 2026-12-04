@@ -1,7 +1,32 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { modifier, resolveAstBackedModifier } from "../../src/aspects/modifier.ts";
 import { hoverForClass, lintModel, resolveRuleSeverities } from "../../src/index.ts";
+
+test("validates legacy modifier metadata when authored tags aren't available", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card--large - Large.
+ * @modifier card--missing - Missing.
+ */
+.card {}
+.card--large {}`);
+  delete index.records[0].authoredDocTags;
+
+  const missing = modifier.model(index).filter(({ rule }) => rule === "surface-not-found");
+
+  expect(missing).toHaveLength(1);
+  expect(missing[0].message).toContain("card--missing");
+});
+
+test("resolves modifier guidance only to valid CSS-backed subjects", () => {
+  const index = createIndex("/** @component card */ .card {} .card--large {}");
+  const info = index.records[0];
+
+  expect(resolveAstBackedModifier(index, info, ".card--large").status).toBe("resolved");
+  expect(resolveAstBackedModifier(index, info, ".card--missing").status).toBe("missing");
+  expect(resolveAstBackedModifier(index, info, "[").status).toBe("invalid-subject");
+});
 
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
