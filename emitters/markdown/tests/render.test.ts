@@ -5,6 +5,17 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("single-record rendering hides unverified inline targets", () => {
+  const [entry] =
+    parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.
+ */ .visible {}`);
+  const output = renderEntry(entry);
+  expect(output).toContain("reference");
+  expect(output).toContain("Guide");
+  expect(output).not.toContain("secret");
+  expect(output).not.toContain("hidden");
+});
+
 test("renders registered initial values instead of legacy defaults", () => {
   const [entry] = parseCssDocs(`/** @component card - Card. */ .card {}
 @property --color { syntax: "<color>"; inherits: false; initial-value: red; }`);

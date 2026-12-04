@@ -198,6 +198,9 @@ export function renderPage(
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
+    proseLookupFor: options.lookupFor
+      ? undefined
+      : () => ({ workspace: { complete: false, sources: [] } }),
     includeInternal: sourceEntry.visibility === "internal",
     literalText: (text) => esc(text),
   });

@@ -630,6 +630,9 @@ export function renderEntry(
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
+    proseLookupFor: options.lookupFor
+      ? undefined
+      : () => ({ workspace: { complete: false, sources: [] } }),
     includeInternal: sourceEntry.visibility === "internal",
     literalText: projectionLiteral,
   });

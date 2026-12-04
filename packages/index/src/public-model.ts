@@ -61,6 +61,8 @@ export function entriesForProject(project: ResolvedProject): CssDocEntry[] {
 export interface PublicModelOptions {
   /** Resolve each field in the lookup belonging to its original source. */
   lookupFor: (context: PublicProseContext) => ReferenceLookup;
+  /** Override the lookup used for inline prose links. */
+  proseLookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** Configuration used to recognize inline tags. */
   configuration?: CssDocConfiguration;
   /** Retain internal records, while still removing their private content. */
@@ -113,7 +115,7 @@ function projectStructured(
   entry: CssDocEntry,
   options: PublicModelOptions,
 ) {
-  const lookup = options.lookupFor({
+  const lookup = (options.proseLookupFor ?? options.lookupFor)({
     entry,
     path: sourcePath,
     inheritedFrom: origin?.name,

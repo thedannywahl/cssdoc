@@ -51,6 +51,8 @@ of writing partial output. Single-source Markdown, HTML, JSON, and llms builds r
 For in-memory output, use `renderEntry` and `renderIndex` for Markdown, `renderPage` and
 `renderIndex` for HTML, `renderJson` for a JSON snapshot, or `renderLlms` for a digest.
 `parseSidebar` validates an existing Markdown sidebar before merging it and rejects malformed nodes.
+Single-record renderers need `lookupFor` to resolve inline record links; without it, they show the
+authored label or `reference` rather than exposing an unverified target.
 
 The Markdown renderer accepts a `resolveToken(name)` hook to supply a consumed property's syntax
 and value, `resolveSource(entry)` for source links, `importSnippet(entry)` for usage snippets, and

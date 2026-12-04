@@ -10,6 +10,17 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("single-record rendering hides unverified inline targets", () => {
+  const [entry] =
+    parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.
+ */ .visible {}`);
+  const output = renderPage(entry);
+  expect(output).toContain("reference");
+  expect(output).toContain("Guide");
+  expect(output).not.toContain("secret");
+  expect(output).not.toContain("hidden");
+});
+
 test("removes stale generated HTML pages without touching authored files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-stale-"));
   try {
