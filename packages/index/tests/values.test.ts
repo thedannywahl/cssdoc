@@ -1,7 +1,22 @@
 import { decl, parse, root } from "postcss";
 import { expect, test } from "vite-plus/test";
 
-import { cssValueSites } from "../src/index.ts";
+import { recordFromBuild } from "../src/build.ts";
+import { createIndex, cssValueSites } from "../src/index.ts";
+
+test("records without a source build retain their entry and empty source metadata", () => {
+  const entry = createIndex("/** @component card */ .card {}").entries[0];
+  const info = recordFromBuild(entry, undefined, false);
+
+  expect(info.entry).toBe(entry);
+  expect(info.span).toBeUndefined();
+  expect(info.selectorText).toBe("");
+  expect(info.memberSpans.size).toBe(0);
+  expect(info.authoredParts.size).toBe(0);
+  expect(info.propertyValues.size).toBe(0);
+  expect(info.resetValueUsages).toEqual([]);
+  expect(info.scopeOccurrences).toBeUndefined();
+});
 
 test("custom parsers can return declarations without source locations", () => {
   const parsed = root({
