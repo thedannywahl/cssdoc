@@ -241,6 +241,7 @@ function simulatedVp(args, cwd, packages, state) {
     writeFileSync(args[3], readFileSync(join(cwd, "package.json")));
   } else if (args[0] === "install") {
     state.consumer = cwd;
+    state.dependencies = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).dependencies;
     simulatedInstall(cwd);
   } else throw new Error(`Unexpected simulated vp command: ${args.join(" ")}`);
   return subprocessResult();
@@ -301,6 +302,7 @@ function simulatedCommands(failDeclarations = false) {
         name: `@cssdoc/${name}`,
         version: "1.0.0",
         dependencies: name === "core" ? { postcss: "8.0.0" } : { "@cssdoc/core": "1.0.0" },
+        ...(name === "core" ? { peerDependencies: { "hidden-tool": "*" } } : {}),
         ...(name === "cli" ? { bin: { cssdoc: "dist/index.mjs" } } : {}),
         ...(name === "language-server"
           ? { bin: { "cssdoc-language-server": "dist/index.mjs" } }
@@ -312,6 +314,14 @@ function simulatedCommands(failDeclarations = false) {
       return { name: manifest.name, path, manifest };
     },
   );
+  const hidden = join(workspace, "node_modules/hidden-tool");
+  mkdirSync(join(hidden, "dist"), { recursive: true });
+  writeFileSync(
+    join(hidden, "package.json"),
+    JSON.stringify({ name: "hidden-tool", version: "2.3.4", exports: "./dist/index.js" }),
+  );
+  writeFileSync(join(hidden, "dist/package.json"), JSON.stringify({ name: "other", version: "0" }));
+  writeFileSync(join(hidden, "dist/index.js"), "");
   const state = { out: "", consumer: "", broken: false };
   const logs = vi.spyOn(console, "log").mockReturnValue(undefined);
   vi.mocked(spawnSync).mockImplementation((executable, args, { cwd }) => {
@@ -339,6 +349,7 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
 
     expect(report.status).toBe("passed");
     expect(report.artifacts).toHaveLength(6);
+    expect(state.dependencies["hidden-tool"]).toBe("2.3.4");
     expect(state.exports).toContain("@cssdoc/html");
     expect(report.checks.map(({ name }) => name)).toEqual([
       "build",
