@@ -1,6 +1,7 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { consumedTokenSurfaceDiagnostics } from "../../src/diagnostics/surface.ts";
 import { lintModel, resolveRuleSeverities } from "../../src/index.ts";
 
 test("reports invalid registered and authored syntax on their own spans without value cascades", () => {
@@ -111,6 +112,15 @@ test("consumed-token tags diagnose malformed and unconsumed names", () => {
   expect(sourceIndex.records[0]?.entry.cssPropertiesConsumed.map(({ name }) => name)).toEqual([
     "--used",
   ]);
+});
+
+test("doesn't invent a missing token for an empty token subject", () => {
+  const index = createIndex(`/** @component example
+ * @token - Description without a subject.
+ */
+.example {}`);
+
+  expect(consumedTokenSurfaceDiagnostics(index.records[0])).toEqual([]);
 });
 
 test.each([" - Size.", ""])("rejects positional property syntax before%s", (suffix) => {
