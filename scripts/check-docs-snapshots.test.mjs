@@ -1,12 +1,16 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { checkDocsSnapshots } from "./check-docs-snapshots.mts";
-import { writeSnapshotProvenance } from "./docs-snapshot-hash.mts";
+import {
+  hashSnapshotFiles,
+  readSnapshotTree,
+  writeSnapshotProvenance,
+} from "./docs-snapshot-hash.mts";
 
 const directories = [];
 
@@ -125,4 +129,37 @@ test("trees without current docs pass", () => {
   const base = commit(root, "chore: initial");
 
   expect(() => checkDocsSnapshots(root, base)).not.toThrow();
+});
+
+test("snapshot provenance removes ignored metadata and rejects symbolic links", () => {
+  const { current } = repository();
+  writeFileSync(join(current, "guide/.DS_Store"), "metadata");
+  writeSnapshotProvenance(current, "source-2");
+
+  expect(existsSync(join(current, "guide/.DS_Store"))).toBe(false);
+
+  symlinkSync("../index.md", join(current, "guide/link.md"));
+
+  expect(() => readSnapshotTree(current)).toThrow(
+    "Docs snapshots can only contain files and directories: guide/link.md",
+  );
+});
+
+test("snapshot hashes are independent of file order and the provenance record", () => {
+  const { current } = repository();
+  const files = readSnapshotTree(current);
+
+  expect(hashSnapshotFiles(files)).toBe(hashSnapshotFiles(files.toReversed()));
+  expect(hashSnapshotFiles(files)).toBe(
+    hashSnapshotFiles(files.filter(({ path }) => path !== "snapshot/provenance.json")),
+  );
+});
+
+test("snapshot provenance CLI requires explicit acceptance", () => {
+  const result = spawnSync(process.execPath, [resolve("scripts/docs-snapshot-hash.mts")], {
+    encoding: "utf8",
+  });
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("Usage: node scripts/docs-snapshot-hash.mts --accept");
 });
