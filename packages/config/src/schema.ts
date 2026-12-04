@@ -458,7 +458,7 @@ export const cssDocSchema: Record<string, unknown> = {
                 'Ordered entries: "remarks", "remarks.<kind>", "example", or "example.<label>"; an empty array selects no entries.',
               items: {
                 type: "string",
-                pattern: String.raw`^(?:remarks|example)(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?$`,
+                pattern: String.raw`^(?:remarks(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?|example(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?)$`,
               },
             },
             propertyNameForm: {

@@ -65,7 +65,8 @@ export function readStages(raw: RawConfig, messages: string[]): AuthoredStages |
 }
 
 /** Restricts order entries to parent tags and their named remark kinds or example labels. */
-const TAG_ORDER_ENTRY: RegExp = /^(?:remarks|example)(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?$/u;
+const TAG_ORDER_ENTRY: RegExp =
+  /^(?:remarks(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?|example(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)?)$/u;
 
 /** Validates the ordered block-tag, remark-kind, and example-label entries. */
 function validateTagOrder(

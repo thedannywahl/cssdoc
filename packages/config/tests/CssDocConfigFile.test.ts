@@ -950,6 +950,13 @@ test("1.0 rule options replace arrays, reset fields, and validate since patterns
     expect(invalidOrder.getErrorSummary()).toContain("must match pattern");
     expect(invalidOrder.ruleOptions).toEqual({});
 
+    write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.1usage"] } });
+    expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).getErrorSummary()).toContain(
+      "must match pattern",
+    );
+    write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.usage", "example.1"] } });
+    expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).getErrorSummary()).toBe("");
+
     write("cssdoc.json", { ruleOptions: { tagOrder: ["example.docs", "example.docs"] } });
     const duplicateOrder = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
     expect(duplicateOrder.getErrorSummary()).toContain('Duplicate tagOrder entry "example.docs"');
