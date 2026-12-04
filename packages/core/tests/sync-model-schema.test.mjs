@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { syncModelSchema } from "../../../scripts/sync-model-schema.mts";
 
@@ -27,6 +28,8 @@ test("generates the committed model schema byte-for-byte", () => {
 test("check mode reports drift and leaves generated files untouched", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-check-"));
   try {
+    expect(syncModelSchema(directory, version, true)).toBe(false);
+
     syncModelSchema(directory, version);
     writeFileSync(join(directory, target), "outdated");
 
@@ -38,5 +41,44 @@ test("check mode reports drift and leaves generated files untouched", () => {
     expect(syncModelSchema(directory, version, true)).toBe(true);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the model schema CLI checks the committed generated file", () => {
+  const result = spawnSync(
+    process.execPath,
+    [join(root, "scripts/sync-model-schema.mts"), "--check"],
+    { encoding: "utf8" },
+  );
+
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe("");
+});
+
+test.each([
+  [{ entry: {}, model: { definitions: {} } }, "Both model schemas must provide definition maps"],
+  [{ entry: { definitions: {} }, model: {} }, "Both model schemas must provide definition maps"],
+  [
+    { entry: { definitions: null }, model: { definitions: {} } },
+    "Both model schemas must provide definition maps",
+  ],
+  [
+    { entry: { definitions: [] }, model: { definitions: {} } },
+    "Both model schemas must provide definition maps",
+  ],
+  [
+    { entry: { definitions: { Record: { type: "string" } } }, model: { definitions: {} } },
+    "The model schema must retain the entry definition Record",
+  ],
+])("rejects inconsistent generated model definitions", async (schemas, message) => {
+  vi.resetModules();
+  vi.doMock(import("../src/schema.ts"), () => ({ createModelJsonSchemas: () => schemas }));
+  try {
+    const { modelSchemaSource } = await import("../../../scripts/sync-model-schema.mts");
+
+    expect(() => modelSchemaSource(version)).toThrow(message);
+  } finally {
+    vi.doUnmock("../src/schema.ts");
+    vi.resetModules();
   }
 });
