@@ -17,7 +17,7 @@ import {
   DOT_CHAR,
 } from "@cssdoc/regex";
 import { HTML_ELEMENT_NAMES } from "@cssdoc/spec";
-import { parse as parsePostcss, type ChildNode } from "postcss";
+import { parse as parsePostcss, type ChildNode, type Root } from "postcss";
 
 import { collectDocCommentBlocks } from "./blocks.ts";
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
@@ -34,11 +34,12 @@ import type {
   CssDocEntry,
   CssElementConstraints,
   CssElementProfile,
+  CssPropertyDeclared,
   CssSource,
   ParseOptions,
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
-import { collect, type Collected } from "./parse/collectors.ts";
+import { collect, readCssPropertyRegistration, type Collected } from "./parse/collectors.ts";
 import {
   mergeAuthoredModifiers,
   mergeAuthoredRelationships,
@@ -183,6 +184,7 @@ function buildEntry(
   nodes: ChildNode[],
   matcher: ModifierMatcher,
   inlineMode: InlineCommentMode,
+  registrations: ReadonlyMap<string, CssPropertyDeclared>,
   source?: CssSource,
 ): { entry: CssDocEntry; partNames: readonly string[] } {
   const className = inferEntryClass(name, doc, nodes);
@@ -217,6 +219,13 @@ function buildEntry(
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(selectedDoc, acc, inlineMode);
   mergeStateDescriptions(selectedDoc, acc);
+  for (const propertyName of new Set([
+    ...acc.declared.keys(),
+    ...selectedDoc.cssProperties.map((property) => property.name),
+  ])) {
+    const registration = registrations.get(propertyName);
+    if (registration) acc.declared.set(propertyName, registration);
+  }
   mergePropertyDescriptions(selectedDoc, acc);
   mergeDirectDescriptions(selectedDoc.functions, acc.functions);
   mergeDirectDescriptions(selectedDoc.animations, acc.animations);
@@ -692,11 +701,11 @@ function recordFromComment(
 /** Split a stylesheet into record segments using its configured documentation boundaries. */
 function collectDocRecords(
   css: string,
+  root: Root,
   configuration: CssDocConfiguration,
   options: ParseOptions,
 ): CssDocRecord[] {
   const parse = options.parse ?? parsePostcss;
-  const root = parse(maskLeadingBom(css));
   const records = new WeakMap<Extract<ChildNode, { type: "comment" }>, CssDocRecord>();
   return segmentCssDocRecords(root, (comment) => {
     const record = recordFromComment(comment, css, configuration, parse, options);
@@ -735,13 +744,20 @@ export function parseCssDocsWithPartNames(
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );
-  const records = collectDocRecords(css, configuration, options).map((record) =>
+  const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
+  const registrations = new Map<string, CssPropertyDeclared>();
+  root.walkAtRules("property", (node) => {
+    const property = readCssPropertyRegistration(node);
+    registrations.set(property.name, property);
+  });
+  const records = collectDocRecords(css, root, configuration, options).map((record) =>
     buildEntry(
       record.name,
       record.doc,
       record.nodes,
       matcher,
       configuration.inlineComments,
+      registrations,
       record.source,
     ),
   );

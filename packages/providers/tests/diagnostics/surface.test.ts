@@ -189,6 +189,44 @@ test("matching authored property descriptors don't conflict with CSS registratio
   ).toEqual([]);
 });
 
+test("bare inherits metadata compares as true against the CSS registration", () => {
+  const index = createIndex(`/** @component example
+ * @property --conflict {@inherits} - A value.
+ * @property --match {@inherits} - Another value.
+ */ .example {}
+@property --conflict { syntax: "*"; inherits: false; }
+@property --match { syntax: "*"; inherits: true; }`);
+  const conflicts = lintModel(index).filter(({ rule }) => rule === "property-descriptor-conflict");
+  expect(conflicts).toHaveLength(1);
+  expect(conflicts[0].message).toContain("--conflict");
+});
+
+test("stylesheet registrations override and diagnose properties across record boundaries", () => {
+  const index =
+    createIndex(`@property --before { syntax: "*"; inherits: false; initial-value: 2px; }
+/** @component first
+ * @property --before {@inherits} {@initial 1px} - Before the record.
+ * @property --after {@inherits true} {@initial 3px} - After the next record.
+ * @property --escaped {@initial 1px} - Escaped property name.
+ */ .first {}
+/** @component second */ .second {}
+@property --after { syntax: "*"; inherits: false; initial-value: 4px; }
+@property --esc\\61 ped { syntax: "*"; inherits: false; initial-value: 2px; }`);
+  const first = index.records[0].entry;
+  expect(first.cssPropertiesDeclared).toMatchObject([
+    { name: "--after", inherits: false, initialValue: "4px", inheritsSource: "css" },
+    { name: "--before", inherits: false, initialValue: "2px", inheritsSource: "css" },
+    { name: "--escaped", inherits: false, initialValue: "2px", inheritsSource: "css" },
+  ]);
+  expect(index.records[1].entry.cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+    "--after",
+    "--escaped",
+  ]);
+  const conflicts = lintModel(index).filter(({ rule }) => rule === "property-descriptor-conflict");
+  expect(conflicts).toHaveLength(5);
+  expect(conflicts.every(({ record }) => record === "first")).toBe(true);
+});
+
 test("initial-value conflicts compare normalized CSS tokens regardless of rule severity", () => {
   const sourceIndex = createIndex(`/** @component example - Component.
  * @property --equivalent {@initial calc(1px  +  2px)} - Equivalent spacing.

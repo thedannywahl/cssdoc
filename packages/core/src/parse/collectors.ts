@@ -34,6 +34,7 @@ import type {
   CssState,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
+import { parseCssDocPropertyName } from "../property-name.ts";
 import { ampStaysAtScope, neutralizeAmp, scopeMatchesBase, scopePreludeBase } from "./scope.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -232,9 +233,22 @@ function decodePropertySyntax(syntax: string | undefined): string | undefined {
 
 /** Collects the descriptors declared by an `@property` rule. */
 function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
-  const name = node.params.trim();
+  const property = readCssPropertyRegistration(node);
+  acc.declared.set(property.name, property);
+}
+
+/** Converts CSS registration descriptors into model fields. */
+export function readCssPropertyRegistration(
+  node: Extract<ChildNode, { type: "atrule" }>,
+): CssPropertyDeclared {
+  const rawName = node.params.trim();
+  const parsedName = parseCssDocPropertyName(rawName);
+  const name =
+    parsedName?.prefixed && parsedName.authoredName === rawName
+      ? parsedName.canonicalName
+      : rawName;
   const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
-  acc.declared.set(name, {
+  return {
     name,
     syntax: decodePropertySyntax(syntax),
     ...(syntax === undefined ? {} : { syntaxSource: "css" as const }),
@@ -242,7 +256,7 @@ function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
     ...(inherits === undefined ? {} : { inheritsSource: "css" as const }),
     initialValue: initial === undefined ? undefined : initial.trim(),
     ...(initial === undefined ? {} : { initialValueSource: "css" as const }),
-  });
+  };
 }
 
 /**

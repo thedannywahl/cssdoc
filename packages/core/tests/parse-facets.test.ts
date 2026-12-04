@@ -672,6 +672,20 @@ test("CSS property descriptors take precedence over conflicting authored descrip
   });
 });
 
+test("standalone parsing uses stylesheet registrations outside a record", () => {
+  const entries = parseCssDocs(`@property --before { inherits: false; initial-value: 2px; }
+/** @component first
+ * @property --before {@inherits} {@initial 1px} - Before.
+ * @property --escaped {@initial 3px} - After.
+ */ .first {}
+/** @component second */ .second {}
+@property --esc\\61 ped { inherits: true; initial-value: 4px; }`);
+  expect(entries[0].cssPropertiesDeclared).toMatchObject([
+    { name: "--before", inherits: false, initialValue: "2px", initialValueSource: "css" },
+    { name: "--escaped", inherits: true, initialValue: "4px", initialValueSource: "css" },
+  ]);
+});
+
 test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
   const [entry] = parseCssDocs(`/** @component token - Token.
  * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.

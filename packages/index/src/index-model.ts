@@ -17,6 +17,8 @@ import {
   ModifierMatcher,
   maskLeadingBom,
   parseCssDocsWithPartNames,
+  parseCssDocPropertyName,
+  readCssPropertyDescriptors,
   resolveModifierConvention,
   splitModifierArg,
 } from "@cssdoc/core";
@@ -365,9 +367,11 @@ export function createIndex(
   });
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const builds = collectBuilds(root, css, entries, matcher, options.configuration);
+  const stylesheetPropertyRegistrations = collectStylesheetRegistrations(root);
 
   const records = entries.map((entry, index) => ({
     ...recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
+    stylesheetPropertyRegistrations,
     cssPartNames: partNames[index],
   }));
 
@@ -396,6 +400,23 @@ export function createIndex(
   );
   applyOccurrenceTagDescriptions(index);
   return index;
+}
+
+/** Collects property descriptors independently of record ownership. */
+function collectStylesheetRegistrations(
+  root: ReturnType<typeof parsePostcss>,
+): NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> {
+  const registrations: NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> = new Map();
+  root.walkAtRules("property", (node) => {
+    const rawName = node.params.trim();
+    const parsedName = parseCssDocPropertyName(rawName);
+    const name =
+      parsedName?.prefixed && parsedName.authoredName === rawName
+        ? parsedName.canonicalName
+        : rawName;
+    registrations.set(name, readCssPropertyDescriptors(node));
+  });
+  return registrations;
 }
 
 /** Reconciles scope and condition prose with uniquely resolved CSS occurrences. */

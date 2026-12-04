@@ -173,7 +173,9 @@ function registeredPropertyDescriptor(
   name: string,
   field: PropertyDescriptorField,
 ): string | undefined {
-  const registration = recordInfo.cssPropertyRegistrations?.get(name);
+  const registration =
+    recordInfo.stylesheetPropertyRegistrations?.get(name) ??
+    recordInfo.cssPropertyRegistrations?.get(name);
   if (!registration) return undefined;
   if (field === "syntax") return registration.syntax;
   if (field === "inherits") return registration.inherits;
@@ -243,7 +245,9 @@ function propertyMetadataConflict(
 ): Diagnostic | undefined {
   if (!isPropertyDescriptorField(metadata.tag)) return undefined;
   const end = metadata.end - (metadata.closed ? 1 : 0);
-  const value = tag.headerText.slice(metadata.nameEnd, end).trim();
+  const value =
+    tag.headerText.slice(metadata.nameEnd, end).trim() ||
+    (metadata.tag === "inherits" ? "true" : "");
   if (!value) return undefined;
   return propertyDescriptorConflictDiagnostic(
     recordInfo,

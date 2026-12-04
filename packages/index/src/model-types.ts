@@ -191,6 +191,11 @@ export interface RecordInfo {
     string,
     { syntax?: string; syntaxSpan?: SourceSpan; inherits?: string; initialValue?: string }
   >;
+  /** Descriptors registered anywhere in the stylesheet, for documented properties. */
+  stylesheetPropertyRegistrations?: Map<
+    string,
+    { syntax?: string; inherits?: string; initialValue?: string }
+  >;
   /** CSS scope occurrences; absent when the index was built without source CSS. */
   scopeOccurrences?: readonly ScopeOccurrence[];
   /** CSS media occurrences; absent when the source can't be analyzed as plain CSS. */

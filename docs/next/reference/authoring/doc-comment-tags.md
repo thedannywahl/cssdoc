@@ -171,7 +171,8 @@ CSS surface reports `surface-not-found`, while an AST-derived surface without au
 `undocumented-surface`.
 
 Property metadata uses `{@syntax "<length>"}`, `{@inherits false}`, and `{@initial 0px}` before
-the divider. CSS `@property` descriptors take precedence when they disagree with authored metadata.
+the divider. CSS `@property` descriptors anywhere in the stylesheet take precedence when they
+disagree with authored metadata. A bare `{@inherits}` means `true`.
 
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
 `var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-
