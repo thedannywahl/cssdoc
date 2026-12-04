@@ -618,6 +618,35 @@ test("@affects respects workspace and provider scope completeness", () => {
   expect(diagnostics[0].message).toContain("provider(ready)::component:absent");
 });
 
+test("reports unconfigured providers while deferring failed provider scopes", () => {
+  const index = createIndex(`/** @component card
+ * @extends provider(missing)::component:base
+ * @member provider(missing)::component:child
+ * @memberOf provider(missing)::component:parent
+ * @affects modifier(.card--wide) -> provider(missing)::component:other, provider(failed)::component:other - Effects.
+ */
+.card {}
+.card--wide {}`);
+  const lookup = {
+    workspace: { complete: true, sources: [{ index }] },
+    providers: new Map([["failed", { complete: false, sources: [] }]]),
+  };
+  const diagnostics = lintModel(
+    index,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    lookup,
+  ).filter(({ rule }) => rule === "reference-not-found");
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["extends", "memberOf", "member", "affects"]);
+  for (const diagnostic of diagnostics) {
+    expect(diagnostic.message).toContain('provider "missing"');
+  }
+});
+
 test("@affects defers member diagnostics when supplied occurrence completeness is unknown", () => {
   const index = createIndex(`/** @component card
  * @affects modifier(.card--wide) -> card#slot(missing) - Effect.

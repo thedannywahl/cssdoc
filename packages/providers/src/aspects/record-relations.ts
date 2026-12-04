@@ -39,6 +39,8 @@ function memberOfParent(
   context: RecordModelContext,
 ): { parent: RecordInfo } | { diagnostics: Diagnostic[] } {
   const resolution = resolveMembershipReference(relation.component, context);
+  const unknownProvider = unknownProviderDiagnostic(info, "memberOf", resolution);
+  if (unknownProvider) return { diagnostics: [unknownProvider] };
   if (resolution?.status === "missing") {
     return {
       diagnostics: [
@@ -77,6 +79,24 @@ function resolveMembershipReference(name: string, context: RecordModelContext) {
   return resolveRecordReference(parsed.reference, context.referenceLookup);
 }
 
+/** Reports a provider ID absent from an explicitly supplied provider registry. */
+function unknownProviderDiagnostic(
+  info: RecordInfo,
+  tag: string,
+  resolution: ReturnType<typeof resolveRecordReference> | undefined,
+): Diagnostic | undefined {
+  if (resolution?.status !== "unavailable" || resolution.reason !== "unknown-provider") {
+    return undefined;
+  }
+  return structureWarning(
+    info,
+    "reference-not-found",
+    `Unknown provider "${resolution.providerId}".`,
+    undefined,
+    tag,
+  );
+}
+
 /** Whether a membership reference resolves to a specific record. */
 function refersToRecord(name: string, record: RecordInfo, context: RecordModelContext): boolean {
   const resolution = resolveMembershipReference(name, context);
@@ -103,6 +123,8 @@ export function documentationInheritanceDiagnostics(
     ];
   }
   const resolution = resolveRecordReference(parsed.reference, context.referenceLookup);
+  const unknownProvider = unknownProviderDiagnostic(info, "extends", resolution);
+  if (unknownProvider) return [unknownProvider];
   if (resolution.status === "missing") {
     return [
       structureWarning(
@@ -196,6 +218,11 @@ export function unknownMembersDiagnostics(
   const result: Diagnostic[] = [];
   for (const memberName of info.entry.members ?? []) {
     const resolution = resolveMembershipReference(memberName, context);
+    const unknownProvider = unknownProviderDiagnostic(info, "member", resolution);
+    if (unknownProvider) {
+      result.push(unknownProvider);
+      continue;
+    }
     if (resolution?.status === "missing") {
       result.push(
         structureWarning(
@@ -499,17 +526,27 @@ function effectTargetDiagnostics(
       effectWarning(info, tag, "malformed-tag-header", `Invalid @affects target "${target}".`),
     ];
   }
+  const owner = resolveRecordReference(parsed.reference, lookup);
+  if (owner.status === "unavailable" && owner.reason === "unknown-provider") {
+    return [
+      effectWarning(info, tag, "reference-not-found", `Unknown provider "${owner.providerId}".`),
+    ];
+  }
   const result = resolveEffectTarget(parsed.reference, lookup);
   if (result.status === "resolved" || result.status === "unavailable") return [];
-  const rule =
-    result.status === "missing"
-      ? "reference-not-found"
-      : result.status === "invalid-subject"
-        ? "invalid-surface-subject"
-        : "stage" in result && result.stage === "member"
-          ? "ambiguous-surface"
-          : "ambiguous-reference";
+  const rule = effectResolutionRule(result);
   return [effectWarning(info, tag, rule, `@affects target "${target}" is ${result.status}.`)];
+}
+
+/** Maps a failed effect resolution to its diagnostic rule. */
+function effectResolutionRule(
+  result: Exclude<ReturnType<typeof resolveEffectTarget>, { status: "resolved" | "unavailable" }>,
+): string {
+  if (result.status === "missing") return "reference-not-found";
+  if (result.status === "invalid-subject") return "invalid-surface-subject";
+  return "stage" in result && result.stage === "member"
+    ? "ambiguous-surface"
+    : "ambiguous-reference";
 }
 
 /** Reports malformed or unresolvable authored effect references. */

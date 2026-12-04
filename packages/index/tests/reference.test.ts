@@ -251,6 +251,19 @@ test("reference resolution retains duplicates and distinguishes unavailable scop
   expect(resolve("provider(absent)::component:button")).toEqual({
     status: "unavailable",
     candidates: [],
+    reason: "unknown-provider",
+    providerId: "absent",
+  });
+  const member = parseReference("provider(absent)::component:button#slot(label)");
+  if (!member.ok) throw new Error(member.error);
+  expect(resolveNamedMemberReference(member.reference, lookup)).toMatchObject({
+    status: "unavailable",
+    reason: "unknown-provider",
+    providerId: "absent",
+  });
+  expect(resolveRecordReference(member.reference, { workspace: lookup.workspace })).toEqual({
+    status: "unavailable",
+    candidates: [],
   });
   expect(resolve("component:absent")).toEqual({ status: "missing" });
   expect(

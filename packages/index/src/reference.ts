@@ -120,6 +120,16 @@ function collectReferenceCandidates(
   return { candidates, unknownSource };
 }
 
+/** Distinguishes an unknown provider from an unavailable provider registry. */
+function unavailableProviderScope(
+  providerId: string | undefined,
+  providers: ReferenceLookup["providers"],
+): RecordReferenceResolution {
+  return providerId !== undefined && providers !== undefined
+    ? { status: "unavailable", candidates: [], reason: "unknown-provider", providerId }
+    : { status: "unavailable", candidates: [] };
+}
+
 /**
  * Resolve a reference's record identity without discarding duplicates.
  *
@@ -137,7 +147,7 @@ export function resolveRecordReference(
 ): RecordReferenceResolution {
   const providerId = reference.scope.kind === "provider" ? reference.scope.providerId : undefined;
   const scope = providerId === undefined ? lookup.workspace : lookup.providers?.get(providerId);
-  if (!scope) return { status: "unavailable", candidates: [] };
+  if (!scope) return unavailableProviderScope(providerId, lookup.providers);
   const sourceKey = reference.scope.kind === "workspace" ? undefined : reference.scope.sourceKey;
   const { candidates, unknownSource } = collectReferenceCandidates(
     scope,

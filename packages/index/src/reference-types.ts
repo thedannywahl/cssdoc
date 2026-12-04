@@ -89,7 +89,7 @@ export interface ReferenceLookupScope {
 export interface ReferenceLookup {
   /** Candidate set used by unqualified and local source-qualified references. */
   workspace: ReferenceLookupScope;
-  /** Provider candidate sets keyed by the consumer-side provider ID. */
+  /** Provider candidate sets keyed by consumer-side ID; omit when the registry is unknown. */
   providers?: ReadonlyMap<string, ReferenceLookupScope>;
 }
 
@@ -113,6 +113,22 @@ export interface ReferenceCandidate {
   selectorMembersComplete?: boolean;
 }
 
+/** An inconclusive reference lookup and its known candidates. */
+type UnavailableReferenceResolution = {
+  /** Required scope, source provenance, or member evidence is unavailable. */
+  status: "unavailable";
+  /** Known record candidates; their uniqueness cannot be established. */
+  candidates: readonly ReferenceCandidate[];
+} & (
+  | {
+      /** An explicitly configured provider registry does not contain this ID. */
+      reason: "unknown-provider";
+      /** The unconfigured provider ID. */
+      providerId: string;
+    }
+  | { reason?: never; providerId?: never }
+);
+
 /** Result of resolving the record portion of a reference. */
 export type RecordReferenceResolution =
   | {
@@ -131,12 +147,7 @@ export type RecordReferenceResolution =
       /** Matching records retained without deduplication. */
       candidates: readonly ReferenceCandidate[];
     }
-  | {
-      /** The required scope or source provenance is incomplete. */
-      status: "unavailable";
-      /** Known record candidates; their uniqueness cannot be established. */
-      candidates: readonly ReferenceCandidate[];
-    };
+  | UnavailableReferenceResolution;
 
 /** Adds the record-ambiguity stage to member-resolution results. */
 export type MemberRecordResolution =
@@ -156,7 +167,6 @@ export type MemberCandidatesResolution<Candidate> =
 /** Carries a resolved record and validated key into member lookup. */
 export type PreparedMemberReference<Key extends { status: "valid" }> =
   | { status: "invalid-subject" }
-  | { status: "unavailable"; candidates: [] }
   | Exclude<MemberRecordResolution, { status: "resolved" }>
   | { status: "resolved"; candidate: ReferenceCandidate; key: Key };
 
@@ -210,12 +220,7 @@ export type NamedMemberResolution =
       /** Matching named-member occurrences retained without deduplication. */
       candidates: readonly NamedMemberCandidate[];
     }
-  | {
-      /** Required records or named-member occurrences are incomplete or unsupported. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is invalid for the requested named-member type. */
       status: "invalid-subject";
@@ -257,12 +262,7 @@ export type SelectorMemberResolution =
       /** Matching selector occurrences retained without deduplication. */
       candidates: readonly SelectorMemberCandidate[];
     }
-  | {
-      /** Required records, selector occurrences, or selector syntax are unavailable. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is not a valid selector for the requested member type. */
       status: "invalid-subject";
@@ -307,12 +307,7 @@ export type ScopeMemberResolution =
       /** Matching scope occurrences retained without deduplication. */
       candidates: readonly ScopeMemberCandidate[];
     }
-  | {
-      /** Required records, scope occurrences, or scope syntax are unavailable. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is not a valid CSS scope prelude. */
       status: "invalid-subject";
@@ -354,12 +349,7 @@ export type MediaMemberResolution =
       /** Matching media occurrences retained without deduplication. */
       candidates: readonly MediaMemberCandidate[];
     }
-  | {
-      /** Required records, media occurrences, or media syntax are unavailable. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is not a valid CSS media prelude. */
       status: "invalid-subject";
@@ -401,12 +391,7 @@ export type ContainerMemberResolution =
       /** Matching container occurrences retained without deduplication. */
       candidates: readonly ContainerMemberCandidate[];
     }
-  | {
-      /** Required records, container occurrences, or container syntax are unavailable. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is not a valid CSS container prelude. */
       status: "invalid-subject";
@@ -448,12 +433,7 @@ export type SupportsMemberResolution =
       /** Matching supports occurrences retained without deduplication. */
       candidates: readonly SupportsMemberCandidate[];
     }
-  | {
-      /** Required records, supports occurrences, or supports syntax are unavailable. */
-      status: "unavailable";
-      /** Known records whose member lookup could not be completed. */
-      candidates: readonly ReferenceCandidate[];
-    }
+  | UnavailableReferenceResolution
   | {
       /** The authored subject is not a valid CSS supports prelude. */
       status: "invalid-subject";

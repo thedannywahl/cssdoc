@@ -17,7 +17,9 @@
  * `resolveRecordReference` resolves the record portion across explicitly supplied workspace or
  * provider indexes. Supply portable source keys and scope completeness; results distinguish
  * missing, ambiguous, and unavailable lookups. Source-qualified lookups are unavailable if an
- * otherwise matching input lacks a source key. Member resolution is separate.
+ * otherwise matching input lacks a source key. When an explicitly supplied provider map lacks an ID,
+ * the unavailable result carries `reason: "unknown-provider"` and `providerId`; an omitted map
+ * leaves provider configuration unknown. Member resolution is separate.
  *
  * `resolveNamedMemberReference` resolves `csspart`, `slot`, `property`, `token`, `function`,
  * `keyframes`, and `layer` members. Set `membersComplete` only when every occurrence is available.
