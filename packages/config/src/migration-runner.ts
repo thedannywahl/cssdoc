@@ -93,9 +93,9 @@ export interface RecordMigrationResolutionOptions {
   /** Project-relative JSON file with path, resolvedIssueIds, and remaining issueRanges. */
   resolutionPath: string;
   /** Project-relative saved migration report. */
-  reportPath: string;
+  reportPath?: string;
   /** Project-relative pending journal; resolution requires no journal. */
-  journalPath: string;
+  journalPath?: string;
 }
 
 /** A migration state failure that cannot safely be written into its own report. */
@@ -751,8 +751,8 @@ export function recordMigrationResolution(
 ): CssDocConfigMigrationReport {
   const root = realpathSync(options.root);
   if (!lstatSync(root).isDirectory()) throw new TypeError("Migration root must be a directory.");
-  const reportPath = resolveProjectPath(root, options.reportPath);
-  const journalPath = resolveProjectPath(root, options.journalPath);
+  const reportPath = resolveProjectPath(root, options.reportPath ?? DEFAULT_REPORT_PATH);
+  const journalPath = resolveProjectPath(root, options.journalPath ?? DEFAULT_JOURNAL_PATH);
   const resolutionPath = resolveProjectPath(root, options.resolutionPath);
   if (new Set([reportPath.absolute, journalPath.absolute, resolutionPath.absolute]).size !== 3) {
     throw new TypeError("Report, journal, and resolution paths must be different.");

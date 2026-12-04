@@ -68,8 +68,6 @@ test("retains known fingerprints when a previously migrated file is missing", ()
     recordMigrationResolution({
       root,
       resolutionPath: "resolution.json",
-      reportPath: ".cssdoc-migration-report.json",
-      journalPath: ".cssdoc-migration-journal.json",
     });
     const resumed = migrateConfigFiles({ ...options, resume: true });
     expect(resumed.report.files[0]?.issues).toEqual([]);

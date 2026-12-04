@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import process from "node:process";
 
 import {
   hasOnlyMigrationRecordKeys,
@@ -192,10 +193,10 @@ export function atomicWrite(path: string, content: string, expectedCurrentHash?:
     descriptor = undefined;
     assertExpectedCurrentHash(path, expectedCurrentHash);
     renameSync(temporary, path);
-    syncParentDirectory(path);
   } catch (error) {
     cleanupFailedAtomicWrite(temporary, descriptor, error);
   }
+  syncParentDirectory(path);
 }
 
 /** Ensures the target has not changed since its migration was prepared. */
@@ -213,11 +214,18 @@ export function assertExpectedCurrentHash(
 
 /** Makes the directory entry durable after replacing its file. */
 function syncParentDirectory(path: string): void {
-  const descriptor = openSync(dirname(path), "r");
+  if (process.platform === "win32") return;
   try {
-    fsyncSync(descriptor);
-  } finally {
-    closeSync(descriptor);
+    const descriptor = openSync(dirname(path), "r");
+    try {
+      fsyncSync(descriptor);
+    } finally {
+      closeSync(descriptor);
+    }
+  } catch (error) {
+    process.emitWarning(
+      `Migration file ${path} was written, but syncing its parent directory failed: ${String(error)}`,
+    );
   }
 }
 

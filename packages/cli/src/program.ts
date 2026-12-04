@@ -206,10 +206,10 @@ function executeMigration(
 ): MigrateConfigFilesResult {
   const migrationOptions = {
     root: process.cwd(),
-    ...(files.length > 0 ? { files } : {}),
+    ...(files.length > 0 ? { files: files.map(posixMigrationPath) } : {}),
     sourceVersion: options.sourceVersion,
-    ...(options.report ? { reportPath: options.report } : {}),
-    ...(options.journal ? { journalPath: options.journal } : {}),
+    ...(options.report ? { reportPath: posixMigrationPath(options.report) } : {}),
+    ...(options.journal ? { journalPath: posixMigrationPath(options.journal) } : {}),
     resume: options.resume,
   };
   if (kind === "host") {
@@ -219,6 +219,11 @@ function executeMigration(
     return runtime.migrateHostConfig({ ...migrationOptions, host: options.host });
   }
   return (kind === "config" ? runtime.migrateConfig : runtime.migrateSource)(migrationOptions);
+}
+
+/** Normalizes CLI paths to the migration model's portable separator. */
+function posixMigrationPath(path: string): string {
+  return path.replaceAll("\\", "/");
 }
 
 /** Validates the selected migration inputs and reports the versioned result as JSON. */
@@ -377,15 +382,15 @@ function registerResolutionCommand(program: Command, runtime: CliRuntime): void 
     .command("resolve-migration")
     .description("Record reviewed migration issues and updated ranges.")
     .argument("<resolution>", "project-relative JSON resolution file")
-    .requiredOption("--report <path>", "project-relative migration report path")
-    .requiredOption("--journal <path>", "project-relative migration journal path")
+    .option("--report <path>", "project-relative migration report path")
+    .option("--journal <path>", "project-relative migration journal path")
     .action((resolutionPath, options) => {
       try {
         const report = runtime.recordResolution({
           root: process.cwd(),
-          resolutionPath,
-          reportPath: options.report,
-          journalPath: options.journal,
+          resolutionPath: posixMigrationPath(resolutionPath),
+          ...(options.report ? { reportPath: posixMigrationPath(options.report) } : {}),
+          ...(options.journal ? { journalPath: posixMigrationPath(options.journal) } : {}),
         });
         writeMigrationReport(runtime, report);
       } catch (error) {

@@ -182,6 +182,30 @@ test("resolve-migration forwards the reviewed file and state paths", async () =>
   expect(harness.exits.at(-1)).toBe(0);
 });
 
+test("migration commands normalize Windows separators and resolution uses default state paths", async () => {
+  const harness = createHarness();
+  await runCli(
+    [
+      "migrate-config",
+      String.raw`config\cssdoc.json`,
+      "--source-version",
+      "0.20.x",
+      "--report",
+      String.raw`state\report.json`,
+    ],
+    harness.runtime,
+  );
+  expect(harness.migrationCalls[0]).toMatchObject({
+    files: ["config/cssdoc.json"],
+    reportPath: "state/report.json",
+  });
+  await runCli(["resolve-migration", String.raw`state\review.json`], harness.runtime);
+  expect(harness.resolutionCalls[0]).toEqual({
+    root: process.cwd(),
+    resolutionPath: "state/review.json",
+  });
+});
+
 test("migration commands print coded state errors as JSON", async () => {
   const harness = createHarness();
   harness.runtime.migrateConfig = () => {

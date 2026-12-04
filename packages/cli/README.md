@@ -7,6 +7,8 @@ for diagnostics and fixes.
 
 Invalid configuration exits with code 1 and reports the error on stderr. With `--format json`,
 the error is a JSON object with `code` and `message` fields.
+Migration commands accept slash or backslash path separators. `resolve-migration` uses the config
+migration report and journal paths by default; pass `--report` and `--journal` for other runs.
 
 <!-- cssdoc-docs-link -->
 
