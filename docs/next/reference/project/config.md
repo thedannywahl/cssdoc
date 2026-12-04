@@ -77,39 +77,6 @@ Use explicit unique IDs for provider-qualified references. Read the full
 [source/provider contract](/reference/project/sources-and-providers) for source keys, errors, globs,
 prefix rewriting, supported model revisions, and completeness.
 
-## Legacy anchors
-
-These links preserve navigation from earlier preview pages while the settings have focused homes.
-
-<span id="configversion"></span>
-<span id="tags"></span>
-<span id="nostandardtags"></span>
-<span id="tagdefinitions"></span>
-<span id="supportfortags"></span>
-<span id="stages"></span>
-<span id="modifierconvention"></span>
-<span id="inlinecomments"></span>
-<span id="globalprecedence"></span>
-<span id="documentation-inheritance"></span>
-
-[Tag, selector, prose, stage, and relationship settings](/reference/project/config-parsing).
-
-<span id="lint-rules"></span>
-<span id="rules"></span>
-<span id="ruleseveritiesbytag"></span>
-<span id="overrides"></span>
-<span id="ruleoptions"></span>
-<span id="naming"></span>
-<span id="ruleoptions-structureignore"></span>
-
-[Rule severities, overrides, naming, and rule options](/reference/project/config-lint).
-
-<span id="render-options"></span>
-<span id="example-filtering"></span>
-<span id="sections-and-structure-views"></span>
-
-[Render defaults, sections, examples, and destinations](/reference/project/config-render).
-
 ## Complete JSON Schema
 
 <<< @/../schemas/cssdoc.schema.json{json}

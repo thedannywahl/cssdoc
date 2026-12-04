@@ -48,8 +48,7 @@ silently becoming standard guidance. `{@private}` makes the block private. Use
 Write `@example docs, demo -` followed by authored Markdown, usually including a fenced code block.
 Labels are unique lowercase alphanumeric/hyphenated identifiers; an example matches a label filter
 when any label matches. Labels aren't headings and don't appear in published example bodies.
-Repeat the tag for separate examples. There is no `@demo` field, automatic preview fence, or
-`resolveDemo` hook. A `demo` fence is ordinary Markdown; interactive previews belong to a consumer.
+Repeat the tag for separate examples.
 
 `{@private}` before the divider hides an example and its labels. Public projection happens before
 label filtering, so selecting a label never reveals private content. Per-surface filter objects
